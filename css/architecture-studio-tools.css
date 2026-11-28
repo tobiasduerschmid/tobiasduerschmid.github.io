@@ -1,0 +1,221 @@
+.architecture-studio textarea {
+  box-sizing: border-box;
+  display: block;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 6em;
+  padding: .5em;
+  resize: vertical;
+  border: 1px solid var(--studio-border);
+  border-radius: .3em;
+  background: var(--studio-bg);
+  color: var(--studio-text);
+  font: inherit;
+  font-family: ui-monospace, Consolas, monospace;
+}
+
+.architecture-studio .studio-dsl-pane .studio-help { margin-block: .2em .8em; }
+
+.architecture-studio .studio-dsl-source-frame { gap: 0; }
+
+.architecture-studio .studio-dsl-source-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .22em .7em;
+  margin: 0;
+  padding: .25em .48em .25em .8em;
+  border: 1px solid var(--studio-border);
+  border-block-end: 0;
+  border-radius: .4em .4em 0 0;
+  background: var(--studio-surface);
+  font-weight: 700;
+}
+
+.architecture-studio .studio-dsl-source-header label { margin: 0; }
+
+.architecture-studio .studio-dsl-editor {
+  position: relative;
+  min-inline-size: 0;
+  border-radius: 0 0 .4em .4em;
+  background: var(--studio-bg);
+  --dsl-keyword: #184f88;
+  --dsl-string: #8a3527;
+  --dsl-number: #584391;
+  --dsl-value: #075e55;
+}
+
+html.dark-mode .architecture-studio .studio-dsl-editor {
+  --dsl-keyword: #a0cdff;
+  --dsl-string: #ffb697;
+  --dsl-number: #d8c1ff;
+  --dsl-value: #86dfc6;
+}
+
+.architecture-studio .studio-dsl-editor > textarea,
+.architecture-studio .studio-dsl-mirror > pre {
+  margin: 0;
+  padding: .72em .85em;
+  font: inherit;
+  font-family: ui-monospace, Consolas, monospace;
+  font-variant-ligatures: none;
+  letter-spacing: inherit;
+  word-spacing: inherit;
+  line-height: 1.55;
+  tab-size: 2;
+  white-space: pre;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+.architecture-studio .studio-dsl-editor > textarea {
+  position: relative;
+  border-radius: inherit;
+  overflow: auto;
+}
+
+.architecture-studio .studio-dsl-mirror {
+  position: absolute;
+  inset: 1px auto auto 1px;
+  inline-size: var(--source-width, 0px);
+  block-size: var(--source-height, 0px);
+  overflow: hidden;
+  visibility: hidden;
+}
+
+.architecture-studio .studio-dsl-mirror > pre {
+  inline-size: max-content;
+  min-inline-size: 100%;
+  max-inline-size: none;
+  transform: translate(var(--source-scroll-x, 0px), var(--source-scroll-y, 0px));
+  overflow: visible;
+  border: 0;
+  background: transparent;
+  color: var(--studio-text);
+}
+
+.architecture-studio .studio-dsl-editor.is-highlighted:not(.is-composing) .studio-dsl-mirror { visibility: visible; }
+.architecture-studio .studio-dsl-editor.is-highlighted:not(.is-composing) > textarea {
+  background: transparent;
+  caret-color: var(--studio-text);
+  -webkit-text-fill-color: transparent;
+}
+
+.architecture-studio .studio-dsl-editor > textarea::selection {
+  background-color: var(--studio-emphasis);
+  color: var(--studio-emphasis-text);
+  -webkit-text-fill-color: var(--studio-emphasis-text);
+}
+
+.architecture-studio .studio-dsl-editor > textarea:focus-visible { outline-offset: -3px; }
+
+.architecture-studio .studio-dsl-token-keyword { color: var(--dsl-keyword); }
+.architecture-studio .studio-dsl-token-string { color: var(--dsl-string); }
+.architecture-studio .studio-dsl-token-number { color: var(--dsl-number); }
+.architecture-studio :is(.studio-dsl-token-choice, .studio-dsl-token-unit) { color: var(--dsl-value); }
+.architecture-studio :is(.studio-dsl-token-comment, .studio-dsl-token-symbol) { color: var(--studio-muted); }
+
+.architecture-studio .studio-dsl-suggestions {
+  position: absolute;
+  z-index: 2;
+  inset: var(--completion-y, 2px) auto auto var(--completion-x, 2px);
+  inline-size: min(25em, calc(var(--source-width, 100%) - 4px));
+  max-block-size: 9.5em;
+  overflow: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  margin: 0;
+  padding: .18em;
+  border: 1px solid var(--studio-border);
+  border-radius: .35em;
+  background: var(--studio-bg);
+  color: var(--studio-text);
+  box-shadow: var(--diagram-shadow);
+}
+
+.architecture-studio .studio-dsl-suggestions > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .08em 1em;
+  min-block-size: 1.95em;
+  margin: 0;
+  padding: .23em .48em;
+  border-inline-start: .18em solid transparent;
+  border-radius: .2em;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.architecture-studio .studio-dsl-suggestions > li span:first-child {
+  font-family: ui-monospace, Consolas, monospace;
+}
+
+.architecture-studio .studio-dsl-suggestions > li span:last-child { color: var(--studio-muted); font-size: .95em; }
+.architecture-studio .studio-dsl-suggestions > li:hover { background: var(--studio-surface); }
+.architecture-studio .studio-dsl-suggestions > li[aria-selected="true"] {
+  border-inline-start-color: var(--studio-accent);
+  background: var(--studio-emphasis);
+}
+
+@media (forced-colors: active) {
+  .architecture-studio .studio-dsl-editor.is-highlighted:not(.is-composing) .studio-dsl-mirror { visibility: hidden; }
+  .architecture-studio .studio-dsl-editor.is-highlighted:not(.is-composing) > textarea {
+    background: Canvas;
+    color: CanvasText;
+    caret-color: CanvasText;
+    -webkit-text-fill-color: CanvasText;
+  }
+  .architecture-studio .studio-dsl-suggestions > li[aria-selected="true"] {
+    border-inline-start-color: Highlight;
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+}
+
+@media print {
+  .architecture-studio :is(.studio-dsl-source-header button, .studio-dsl-suggestions) { display: none; }
+}
+
+.architecture-studio .studio-dsl-pane [role="alert"]:not(:empty) {
+  padding: .45em .72em;
+  border-inline-start: .2em solid var(--studio-error);
+  background: var(--studio-error-bg);
+  color: var(--studio-error);
+}
+
+.architecture-studio .studio-definition-card {
+  margin-block-start: .7em;
+}
+
+.architecture-studio .studio-definition-data {
+  max-block-size: 22em;
+  overflow: auto;
+  max-inline-size: 100%;
+  margin-block: .6em;
+  padding: .75em .85em;
+  border: 1px solid var(--studio-divider);
+  border-radius: .35em;
+  background: var(--studio-surface);
+  color: var(--studio-text);
+  font: inherit;
+  font-family: ui-monospace, Consolas, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.architecture-studio [data-studio-tactic-preview],
+.architecture-studio [data-studio-tactic-comparison] {
+  margin-block-start: 1em;
+}
+
+.architecture-studio .studio-subgroup legend,
+.architecture-studio .studio-table-scroll caption {
+  color: var(--studio-text);
+}
+
+@media (max-width: 680px) {
+  .architecture-studio .studio-dsl-editor > textarea { block-size: clamp(12em, 34vh, 18em); }
+}

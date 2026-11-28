@@ -501,6 +501,11 @@
   description: A decimal unit of data size equal to one million bytes. Download progress on this site uses decimal megabytes.
   related: [GB]
 
+- term: Mbps
+  definition: Megabits per second
+  description: A decimal data rate of one million bits per second. In Architecture Studio, it is the serialization capacity of one physical link direction.
+  related: [MB, ms]
+
 - term: ms
   definition: millisecond
   description: One thousandth of a second, the usual unit for frame times, latencies, and response times.

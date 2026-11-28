@@ -1,0 +1,255 @@
+import { routingLibrary, styleProfiles } from './analysis.mjs';
+import { keyword } from './studio-dsl-schema.mjs';
+
+const value = (note, index = 0) => {
+  const token = note?.args[index];
+  return token && !token.incomplete && typeof token.value === 'string' ? token.value : undefined;
+};
+
+const is = (note, name) => keyword(note?.name?.value, name);
+const children = (note, name) => note?.body.filter(child => is(child, name)) ?? [];
+const child = (note, name) => children(note, name)[0];
+const ids = (note, name) => children(note, name).map(entry => value(entry)).filter(Boolean);
+const byId = (items = []) => new Map(items.filter(item => item.id).map(item => [item.id, item]));
+
+function enclosing(node, ...names) {
+  for (let current = node; current; current = current.parent) {
+    if (names.some(name => is(current, name))) return current;
+  }
+}
+
+function portsOf(note, statement, direction) {
+  return children(note, statement).filter(port => keyword(value(port, 1), direction))
+    .map(port => ({ id: value(port), event: value(port, 2) })).filter(port => port.id && port.event);
+}
+
+function componentType(note) {
+  return {
+    id: value(note), inputs: portsOf(note, 'Port', 'Input'), outputs: portsOf(note, 'Port', 'Output'),
+    states: ids(note, 'State'),
+    handlers: children(note, 'On').map(handler => ({ requestClass: value(child(handler, 'RequestClass')) })),
+  };
+}
+
+function readAttachments(note) {
+  return children(note, 'Attachment').map(attachment => ({
+    endpoint: value(attachment), role: value(attachment, 2), note: attachment,
+  }));
+}
+
+function readStructure(note) {
+  const direct = readAttachments(note);
+  const connectors = children(note, 'Connector').flatMap(connector => {
+    const id = value(connector);
+    if (!id) return [];
+    const attachments = [...readAttachments(connector), ...direct.filter(entry => entry.role?.split('.')[0] === id)];
+    return [{ id, type: value(connector, 2), mode: value(child(connector, 'Mode')), attachments }];
+  });
+  return {
+    id: value(note),
+    hostRoles: ids(note, 'HostRole'),
+    inputs: portsOf(note, 'Boundary', 'Input'), outputs: portsOf(note, 'Boundary', 'Output'),
+    instances: children(note, 'Component').map(member => ({ id: value(member), type: value(member, 2) })).filter(member => member.id),
+    assemblies: children(note, 'Assembly').map(member => ({ id: value(member), definition: value(member, 2) })).filter(member => member.id),
+    connections: connectors.filter(connector => connector.type === undefined).map(link => ({
+      ...link,
+      from: link.attachments.find(attachment => attachment.role === `${link.id}.source`)?.endpoint,
+      to: link.attachments.find(attachment => attachment.role === `${link.id}.destination`)?.endpoint,
+    })),
+    connectorInstances: connectors.filter(connector => connector.type !== undefined),
+  };
+}
+
+function connectorType(note) {
+  return {
+    id: value(note),
+    roles: children(note, 'Role').map(role => ({
+      id: value(role), direction: value(role, 1)?.toLowerCase(), event: value(role, 2),
+    })).filter(role => role.id && role.event),
+  };
+}
+
+function modelSymbols(model, root) {
+  const note = root.body[0];
+  const system = is(note, 'System') ? note : undefined;
+  const library = is(note, 'Library') ? note : child(system, 'Library');
+  const deployment = is(note, 'Deployment') ? note : child(system, 'Deployment');
+  const workloads = is(note, 'Workloads') ? note : child(system, 'Workloads');
+  const rootScope = system ? readStructure(system) : model;
+  const types = byId(library ? children(library, 'ComponentType').map(componentType) : model.types);
+  const definitions = byId(library ? children(library, 'Representation').map(readStructure) : model.assemblyLibrary);
+  const connectorTypes = byId(library ? children(library, 'ConnectorType').map(connectorType) : model.connectorTypes);
+  if (is(note, 'Behavior') && value(note)) types.set(value(note), componentType(note));
+  if (is(note, 'Representation') && value(note)) definitions.set(value(note), readStructure(note));
+  return {
+    types, definitions, connectorTypes, rootScope,
+    hosts: deployment && value(deployment) === undefined ? ids(deployment, 'Host') : model.hosts.map(host => host.id),
+    workloads: workloads ? children(workloads, 'Workload').map(entry => ({
+      id: value(entry), requestClass: value(child(entry, 'RequestClass')),
+    })) : model.workloads,
+  };
+}
+
+function endpoints(scope, { types, definitions }) {
+  const ports = new Map();
+  for (const member of [...scope.instances, ...scope.assemblies ?? []]) {
+    const signature = member.type !== undefined ? types.get(member.type) : definitions.get(member.definition);
+    for (const [direction, key] of [['input', 'inputs'], ['output', 'outputs']]) {
+      for (const port of signature?.[key] ?? []) {
+        ports.set(`${member.id}.${port.id}`, { direction, event: port.event, member });
+      }
+    }
+  }
+  return ports;
+}
+
+function pathRecords(catalog) {
+  const result = [];
+  function visit(scope, path, entered) {
+    for (const entry of scope.instances) result.push({ path, entry, kind: 'instance' });
+    for (const entry of scope.connections) result.push({ path, entry, kind: 'connection' });
+    for (const entry of scope.assemblies ?? []) {
+      result.push({ path, entry, kind: 'occurrence' });
+      const definition = catalog.definitions.get(entry.definition);
+      if (!definition || entered.has(definition.id) || result.length >= 1500) continue;
+      visit(definition, [...path, entry.id], new Set([...entered, definition.id]));
+    }
+  }
+  visit(catalog.rootScope, [], new Set());
+  return result;
+}
+
+const qualified = (path, id) => [...path, id].join('/');
+const options = (names, detail) => [...new Set(names.filter(Boolean))].map(label => ({ label, detail }));
+const portOptions = (ports, direction, event) => [...ports].flatMap(([label, port]) => (
+  (!direction || port.direction === direction) && (!event || port.event === event)
+    ? [{ label, detail: `${port.direction === 'input' ? 'Input' : 'Output'} · ${port.event}` }] : []
+));
+
+function attachmentCandidates(scope, ports, node, parent, completingRole, connectorTypes) {
+  const endpoint = value(node);
+  const role = value(node, 2);
+  const inConnector = is(parent, 'Connector');
+  const connectorId = inConnector ? value(parent) : role?.split('.')[0];
+  const namedConnectors = (scope.connectorInstances ?? []).filter(item => !inConnector || item.id === connectorId);
+  const namedScopes = namedConnectors.flatMap(instance => (connectorTypes.get(instance.type)?.roles ?? []).map(definition => ({
+    label: `${instance.id}.${definition.id}`, direction: definition.direction === 'input' ? 'output' : 'input', event: definition.event,
+  })));
+  const roleDirection = side => side === 'source' ? 'output' : 'input';
+  const opposite = side => side === 'source' ? 'destination' : 'source';
+  const roleSide = endpointDirection => endpointDirection === 'output' ? 'source' : 'destination';
+  const oppositePort = (connector, side) => ports.get(side === 'source' ? connector.to : connector.from);
+  const isTaken = (connector, side) => connector.attachments?.some(attachment =>
+    attachment.note !== node && attachment.role === `${connector.id}.${side}`);
+  const connector = scope.connections.find(link => link.id === connectorId);
+  if (!completingRole) {
+    const knownRole = namedScopes.find(candidate => candidate.label === role);
+    if (knownRole) return portOptions(ports, knownRole.direction, knownRole.event);
+    const explicitSide = role?.split('.')[1];
+    const available = ['source', 'destination'].filter(side => !isTaken(connector ?? {}, side));
+    const side = ['source', 'destination'].includes(explicitSide) ? explicitSide :
+      (connector && available.length === 1 ? available[0] : undefined);
+    return portOptions(ports, side && roleDirection(side), connector && side && oppositePort(connector, side)?.event);
+  }
+  const known = ports.get(endpoint);
+  const namedOptions = namedScopes.filter(candidate => !known || (known.direction === candidate.direction && known.event === candidate.event))
+    .map(candidate => ({ label: candidate.label, detail: `Connector role · ${candidate.event}` }));
+  const legacyOptions = (inConnector ? [connector].filter(Boolean) : scope.connections).flatMap(link =>
+    (known ? [roleSide(known.direction)] : ['source', 'destination']).flatMap(side => {
+      const peer = oppositePort(link, side);
+      return !isTaken(link, side) && (!known || !peer || known.event === peer.event)
+        ? options([`${link.id}.${side}`], `Connector ${side}`) : [];
+    }));
+  return [...namedOptions, ...legacyOptions];
+}
+
+function routeNames(policy, operation, position) {
+  return children(policy, 'Step').concat(children(policy, 'OnChoose'), children(policy, 'OnSettle'))
+    .filter(note => keyword(value(note), operation)).map(note => value(note, position));
+}
+
+/** Resolve the declared symbols that make sense in this grammar position. */
+export function visibleDslSymbols({ model, view, root, parent, node }) {
+  let catalog;
+  let rootPorts;
+  let scopePorts;
+  let paths;
+  return domain => {
+    catalog ??= modelSymbols(model, root);
+    const { types, definitions, connectorTypes, hosts, workloads, rootScope } = catalog;
+    const representation = enclosing(parent, 'Representation');
+    const assembly = value(representation) ?? view.assembly;
+    const scope = definitions.get(assembly) ?? rootScope;
+    const behavior = enclosing(parent, 'Behavior', 'ComponentType');
+    const local = types.get(value(behavior) ?? view.typeId);
+    const style = enclosing(parent, 'Style');
+    const stylePath = value(child(style, 'InAssembly'));
+    const policy = enclosing(parent, 'Policy');
+    const pathNames = (kind, accept = () => true) => (paths ??= pathRecords(catalog))
+      .filter(record => record.kind === kind && accept(record.entry, record.path)).map(record => qualified(record.path, record.entry.id));
+
+    switch (domain) {
+      case 'componentType': return options([...types.keys()], 'Component type');
+      case 'connectorType': return options([...connectorTypes.keys()], 'Connector type');
+      case 'representation': return options([...definitions.keys()], 'Representation');
+      case 'physicalHost': return options(hosts, 'Host');
+      case 'networkDestination': return options(hosts.filter(host => host !== value(child(parent, 'From'))), 'Host');
+      case 'host': {
+        const deployment = enclosing(parent, 'Deployment');
+        const roles = deployment && value(deployment) !== undefined ? ids(deployment, 'HostRole') : scope.hostRoles;
+        return assembly ? options(roles ?? [], 'Host role') : options(hosts, 'Host');
+      }
+      case 'instance': return options(scope.instances.map(instance => instance.id), 'Instance');
+      case 'workload': return options(workloads.map(workload => workload.id), 'Workload');
+      case 'localInput': return options(local?.inputs.map(port => port.id) ?? [], 'Input port');
+      case 'localOutput': return options(local?.outputs.map(port => port.id) ?? [], 'Output port');
+      case 'state': return options(local?.states ?? [], 'State');
+      case 'event': return options([...types.values(), ...definitions.values()]
+        .flatMap(type => [...type.inputs, ...type.outputs].map(port => port.event)), 'Event type');
+      case 'requestClass': return options([...workloads.map(workload => workload.requestClass),
+        ...[...types.values()].flatMap(type => type.handlers.map(handler => handler.requestClass))], 'Request class');
+      case 'inputEndpoint': return portOptions(rootPorts ??= endpoints(rootScope, catalog), 'input');
+      case 'outputEndpoint': return portOptions(rootPorts ??= endpoints(rootScope, catalog), 'output');
+      case 'boundaryInput': return portOptions(scopePorts ??= endpoints(scope, catalog), 'input', value(node, 2));
+      case 'boundaryOutput': return portOptions(scopePorts ??= endpoints(scope, catalog), 'output', value(node, 2));
+      case 'attachmentEndpoint':
+      case 'connectorRole': return attachmentCandidates(scope, scopePorts ??= endpoints(scope, catalog), node, parent, domain === 'connectorRole', connectorTypes);
+      case 'assemblyHostRole': {
+        const definition = definitions.get(value(enclosing(parent, 'Assembly'), 2));
+        return options(definition?.hostRoles ?? [], 'Host role');
+      }
+      case 'memberHostRole': return options((scope.assemblies ?? []).flatMap(member =>
+        (definitions.get(member.definition)?.hostRoles ?? []).map(role => `${member.id}.${role}`)), 'Assembly host role');
+      case 'policy': return options(Object.keys(routingLibrary), 'Routing policy');
+      case 'routeDestination': {
+        const route = enclosing(parent, 'Route');
+        const destinations = [rootScope, ...definitions.values()].flatMap(owner => {
+          const members = new Set(owner.instances.filter(member => member.type === local?.id).map(member => member.id));
+          return owner.connections.filter(link => link.mode?.toLowerCase() === 'dispatch' &&
+            members.has(link.from?.split('.')[0]) && link.from.split('.')[1] === value(route)).map(link => link.to);
+        });
+        return options(destinations, 'Dispatch destination');
+      }
+      case 'cursor': return options([...routeNames(policy, 'Rotate', 1), ...routeNames(policy, 'Advance', 1)], 'Cursor');
+      case 'ledger': return options([...routeNames(policy, 'Minimize', 3),
+        ...routeNames(policy, 'Reserve', 1), ...routeNames(policy, 'Release', 1)], 'Ledger');
+      case 'styleProfile': return options(Object.keys(styleProfiles), 'Style profile');
+      case 'styleRole': return options(Object.keys(styleProfiles[value(style, 2)]?.roles ?? {}), 'Style role');
+      case 'occurrencePath': return options(pathNames('occurrence'), 'Assembly occurrence');
+      case 'instancePath': return options(pathNames('instance'), 'Execution instance');
+      case 'styleMember': {
+        const at = stylePath?.split('/') ?? [];
+        const inScope = (_entry, path) => path.join('/') === at.join('/');
+        return options([...pathNames('instance', inScope), ...pathNames('occurrence', inScope)]
+          .map(path => path.split('/').at(-1)), 'Scoped member');
+      }
+      case 'callPath': return options(pathNames('connection', link => link.mode === 'call'), 'Blocking connection');
+      case 'ingressPath': {
+        const instance = value(child(enclosing(parent, 'Tactic'), 'Instance'));
+        return options(pathNames('connection', (link, path) => (!instance || link.to &&
+          qualified(path, link.to.split('.')[0]) === instance) && link.mode !== 'call'), 'Ingress connection');
+      }
+      default: return [];
+    }
+  };
+}

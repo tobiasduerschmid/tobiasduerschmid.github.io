@@ -1,0 +1,29 @@
+export function unusedId(prefix, taken) {
+  const ids = new Set(taken);
+  for (let index = 1; ; index += 1) {
+    const suffix = String(index);
+    const id = `${prefix.slice(0, 40 - suffix.length)}${suffix}`;
+    if (!ids.has(id)) return id;
+  }
+}
+
+export function addHost(model) {
+  const id = unusedId('Host', model.hosts.map(host => host.id));
+  model.hosts.push({ id, slots: 1, mttfMs: null, mttrMs: null, idleW: 0, activeW: 0, downW: 0 });
+  return id;
+}
+
+export function normalizeOutcomeMass(outcomes, selected = null, probability = 1) {
+  if (!Number.isFinite(probability) || probability < 0 || probability > 1) throw new Error('Enter a probability between 0 and 1.');
+  const adjusted = outcomes.filter(item => item !== selected);
+  if (!adjusted.length) {
+    if (probability !== 1) throw new Error('An only outcome must have probability 1.');
+    return;
+  }
+  const mass = adjusted.reduce((sum, item) => sum + item.probability, 0);
+  const remaining = selected ? 1 - probability : 1;
+  for (const [index, item] of adjusted.entries()) {
+    item.probability = mass ? item.probability * remaining / mass : (index ? 0 : remaining);
+  }
+  if (selected) selected.probability = probability;
+}

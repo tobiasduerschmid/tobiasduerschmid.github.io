@@ -19,6 +19,7 @@
     view         choices that stay in the bar, before the view controls,
                  such as a lesson's code language
     settings     settings that only this kind of player offers
+    demonstration  true for a continuous walkthrough without study controls
 {%- endcomment -%}
 {%- if include.article -%}{%- assign track_name = 'section' -%}{%- else -%}{%- assign track_name = 'scene' -%}{%- endif -%}
 {%- assign controls_duration = include.duration | default: 0 | floor -%}
@@ -74,7 +75,7 @@
       {%- endunless %}
       <label>Caption size<select class="vn-caption-size">{% include narration-caption-sizes.html %}</select></label>
       <label class="nja-motion"><input type="checkbox" class="vn-landscape" checked> Landscape in full screen</label>
-      {% unless include.article %}
+      {% unless include.article or include.demonstration %}
       <label class="nja-motion"><input type="checkbox" data-setting="prediction" checked> Pause and predict</label>
       <label class="nja-motion"><input type="checkbox" data-setting="final-check-only"> Only pause for the final knowledge check</label>
       {% endunless %}

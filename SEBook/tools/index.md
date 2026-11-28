@@ -61,6 +61,10 @@ explicit copy-in/copy-out, macro expansion, and Python argument binding.
 
 [The UML Editor](/SEBook/tools/uml-editor), [UML Playground](/SEBook/tools/uml-playground), and [ArchUML syntax reference](/SEBook/tools/uml-reference.html) support live diagram authoring. The [UML Class Diagrams in Python](/SEBook/tools/uml-class-diagram-python) and [UML Sequence Diagrams in Python](/SEBook/tools/uml-sequence-diagram-python) tutorials connect code to diagrams.
 
+# Architecture Studio
+
+Use [Architecture Studio]({{ '/SEBook/tools/architecture-studio' | relative_url }}) to edit a component architecture and simulate how it responds to workloads and host failures.
+
 # Supplemental Tooling
 
 [Haskell](/SEBook/tools/haskell.html) explains pure expressions, types, recursion, higher-order functions, laziness, and persistent data through worked examples. Its three interactive tutorials turn those concepts into practice: [Expressions, Types, and Recursion](/SEBook/tools/haskell-tutorial), [Functions and Laziness](/SEBook/tools/haskell-functions-tutorial), and [Data and Persistent Programs](/SEBook/tools/haskell-data-tutorial).

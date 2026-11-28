@@ -88,6 +88,12 @@ visuals" and knowledge check), and full screen. The compact bar stays at the
 bottom in both modes, with checks and closer looks sharing one marker lane.
 Outside fullscreen, a synchronized play/pause shortcut sits at the upper left
 beside the scene header. Settings open above the bottom bar.
+
+For a continuous demonstration, set `demonstration: true` in the script's
+`lesson` metadata. Use descriptive cue headings and omit task prompts,
+checkpoints, and prediction cues. The playback, captions, transcript, and
+print views are available. The player skips the study controls.
+
 On phones the header uses smaller text (at least 16px), two horizontally
 scrolling navigation rows, and a compact title and task. In touch fullscreen
 the header hides with the playback bar and releases its height to the picture.

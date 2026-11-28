@@ -1,0 +1,27 @@
+scenario-requirement:
+  - The display has three applicable offers and an 80 ms deadline.
+  - All six offers need the archive within 700 ms.
+scenario-shared:
+  - Both designs use three devices and two full-duplex 1 Gbps venue links.
+  - A 64-byte cue crosses one link in 0.001512 ms.
+  - Narrated times are rounded to the nearest millisecond.
+call-design:
+  - A stage cue follows display request, matched reply, archive request, and matched reply.
+  - The desk confirms completed work. An operator note takes the archive-only call path.
+call-trace:
+  - The second stage cue appears at 280 ms and is recorded at 660 ms.
+  - The desk confirms completed work at 780 ms.
+events-design:
+  - The display matches stage cues. The archive receives every topic.
+  - The publication acknowledgment precedes subscriber completion.
+events-trace:
+  - The second stage cue appears at 80 ms and is recorded at 360 ms.
+comparison-display:
+  - Stage display on time rises from one of three to all three.
+  - Display mean falls from 180 to 20 ms.
+comparison-confirmation:
+  - Both architectures archive all six by their 700 ms deadlines.
+  - A publication acknowledgment and a completed-work confirmation have different contracts.
+comparison-choice:
+  - The event design meets the two modeled deadlines for this workload.
+  - Matched replies give the desk direct evidence of work completion.

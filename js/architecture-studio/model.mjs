@@ -1,0 +1,342 @@
+const VERSION = 1;
+const MAX_TIME_MS = 1e12;
+const MAX_FILE_LENGTH = 512 * 1024;
+const ID = /^[A-Za-z][A-Za-z0-9_-]{0,39}$/;
+const ADDRESS = /^[A-Za-z][A-Za-z0-9_-]{0,39}\.[A-Za-z][A-Za-z0-9_-]{0,39}$/;
+const MODES = ['queue', 'call', 'dispatch'];
+const SCHEDULES = ['once', 'periodic', 'poisson'];
+
+function isRecord(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isId(value) {
+  return typeof value === 'string' && ID.test(value);
+}
+
+function rows(list, path, report, limit = 32) {
+  if (!Array.isArray(list) || list.length > limit) {
+    report(path, `Enter a list with at most ${limit} items.`);
+    return [];
+  }
+  const entries = [];
+  for (const [index, row] of list.entries()) {
+    const itemPath = `${path}[${index}]`;
+    if (isRecord(row)) entries.push([row, itemPath]);
+    else report(itemPath, 'Enter an object.');
+  }
+  return entries;
+}
+
+function indexById(entries, report) {
+  const indexed = new Map();
+  for (const [row, path] of entries) {
+    if (!isId(row.id)) report(`${path}.id`, 'Use an identifier up to 40 characters that starts with a letter and contains only letters, digits, underscores, or hyphens.');
+    else if (indexed.has(row.id)) report(`${path}.id`, `The identifier ${row.id} is already in use here.`);
+    else indexed.set(row.id, row);
+  }
+  return indexed;
+}
+
+function checkInteger(value, min, max, path, report) {
+  if (!Number.isInteger(value) || value < min || value > max) {
+    report(path, `Enter a whole number from ${min} to ${max}.`);
+  }
+}
+
+function checkQuantity(value, path, report, { positive = false, max = MAX_TIME_MS } = {}) {
+  if (!Number.isFinite(value) || value < 0 || (positive && value === 0) || value > max) {
+    report(path, `Enter a finite number ${positive ? 'greater than zero' : 'at least zero'} and at most ${max}.`);
+  }
+}
+
+function checkPorts(list, path, report) {
+  const ports = rows(list, path, report);
+  for (const [port, portPath] of ports) {
+    if (!isId(port.event)) report(`${portPath}.event`, 'Enter a valid event type identifier.');
+  }
+  return indexById(ports, report);
+}
+
+function checkHandler(handler, path, definition, report) {
+  const alternatives = rows(handler.outcomes, `${path}.outcomes`, report, 24);
+  let mass = 0;
+  for (const [outcome, item] of alternatives) {
+    checkQuantity(outcome.probability, `${item}.probability`, report, { max: 1 });
+    checkQuantity(outcome.durationMs, `${item}.durationMs`, report);
+    mass += typeof outcome.probability === 'number' ? outcome.probability : 0;
+    if (outcome.nextState !== undefined && !definition.states.has(outcome.nextState)) {
+      report(`${item}.nextState`, 'Choose a declared component state.');
+    }
+    if (outcome.timers !== undefined) {
+      for (const [timer, timerPath] of rows(outcome.timers, `${item}.timers`, report)) {
+        if (!definition.inputs.has(timer.input)) report(`${timerPath}.input`, 'Choose a local input port.');
+        checkQuantity(timer.delayMs, `${timerPath}.delayMs`, report);
+      }
+    }
+    if (!Array.isArray(outcome.emit) || outcome.emit.length > 32) {
+      report(`${item}.emit`, 'Enter a list of up to 32 output port identifiers.');
+      continue;
+    }
+    for (const output of outcome.emit) {
+      if (!definition.outputs.has(output)) report(`${item}.emit`, 'Each emission must name an output port on this component type.');
+    }
+  }
+  if (Math.abs(mass - 1) > 1e-9) report(`${path}.outcomes`, 'Alternative probabilities must sum to 1.');
+}
+
+function checkStates(type, path, report) {
+  const states = new Set();
+  if (type.states !== undefined && (!Array.isArray(type.states) || type.states.length > 32)) {
+    report(`${path}.states`, 'Enter up to 32 state identifiers.');
+  } else {
+    for (const state of type.states ?? []) {
+      if (!isId(state) || states.has(state)) report(`${path}.states`, 'Use unique state identifiers.');
+      else states.add(state);
+    }
+  }
+  if ((states.size || type.initialState !== undefined) && !states.has(type.initialState)) {
+    report(`${path}.initialState`, 'Choose a declared initial state.');
+  }
+  return states;
+}
+
+function checkTypes(types, report) {
+  indexById(types, report);
+  const definitions = new Map();
+  for (const [type, path] of types) {
+    const inputs = checkPorts(type.inputs, `${path}.inputs`, report);
+    const outputs = checkPorts(type.outputs, `${path}.outputs`, report);
+    for (const id of inputs.keys()) {
+      if (outputs.has(id)) report(`${path}.outputs`, `Use distinct identifiers for inputs and outputs. Both have ${id}.`);
+    }
+    const states = checkStates(type, path, report);
+    const handlers = new Set();
+    const guards = new Set();
+    for (const [handler, item] of rows(type.handlers, `${path}.handlers`, report)) {
+      if (!inputs.has(handler.input)) report(`${item}.input`, 'Choose an input port on this component type.');
+      if (handler.state !== undefined && !states.has(handler.state)) report(`${item}.state`, 'Choose a declared guard state.');
+      if (handler.requestClass !== undefined && !isId(handler.requestClass)) {
+        report(`${item}.requestClass`, 'Enter a valid request class identifier.');
+      }
+      const guard = JSON.stringify([handler.input, handler.state, handler.requestClass]);
+      if (guards.has(guard)) report(`${item}.input`, 'Use one handler for each input and guard. Put its alternatives in that handler.');
+      guards.add(guard);
+      checkHandler(handler, item, { inputs, outputs, states }, report);
+      handlers.add(handler.input);
+    }
+    definitions.set(type.id, { inputs, outputs, handlers });
+  }
+  return definitions;
+}
+
+function checkHosts(hosts, report) {
+  for (const [host, path] of hosts) {
+    checkInteger(host.slots, 1, 64, `${path}.slots`, report);
+    if (host.mttfMs !== null || host.mttrMs !== null) {
+      checkQuantity(host.mttfMs, `${path}.mttfMs`, report, { positive: true });
+      checkQuantity(host.mttrMs, `${path}.mttrMs`, report, { positive: true });
+    }
+    for (const field of ['idleW', 'activeW', 'downW']) {
+      checkQuantity(host[field], `${path}.${field}`, report, { max: 1e9 });
+    }
+  }
+  return indexById(hosts, report);
+}
+
+function indexPorts(instances, types, hosts, report) {
+  indexById(instances, report);
+  const inputs = new Map();
+  const outputs = new Map();
+  const streams = new Set();
+  for (const [instance, path] of instances) {
+    const definition = types.get(instance.type);
+    if (!definition) report(`${path}.type`, 'Choose an existing component type.');
+    if (!hosts.has(instance.host)) report(`${path}.host`, 'Choose an existing host.');
+    checkInteger(instance.queue, 0, 10000, `${path}.queue`, report);
+    const stream = instance.streamId ?? instance.id;
+    if (instance.streamId !== undefined && (typeof stream !== 'string' || !stream || stream.length > 512)) {
+      report(`${path}.streamId`, 'Use a stable routing or behavior stream identity up to 512 characters.');
+    } else if (streams.has(stream)) {
+      report(`${path}.streamId`, 'Each instance must have a distinct behavior stream identity.');
+    }
+    streams.add(stream);
+    if (!definition || !isId(instance.id)) continue;
+    for (const [id, port] of definition.inputs) {
+      inputs.set(`${instance.id}.${id}`, { event: port.event, typeId: instance.type, hasHandler: definition.handlers.has(id) });
+    }
+    for (const [id, port] of definition.outputs) outputs.set(`${instance.id}.${id}`, port);
+  }
+  return { inputs, outputs };
+}
+
+export function missingHandlerIssue(path, endpoint, typeId, portId, event) {
+  return {
+    path, missingHandler: { endpoint, typeId, portId, event },
+    message: `${endpoint} accepts ${event} events. Its component type ${typeId} has no handler for ${portId}, so the simulator cannot process an event arriving there. In ${typeId} behavior, select ${portId} and choose Add Handler.`,
+  };
+}
+
+function checkEndpoint(ports, address, path, direction, report, requireHandler = false) {
+  const port = typeof address === 'string' && ADDRESS.test(address) && ports.get(address);
+  if (!port) report(path, `Choose an existing instance ${direction} port.`);
+  else if (requireHandler && !port.hasHandler) {
+    const issue = missingHandlerIssue(path, address, port.typeId, address.split('.')[1], port.event);
+    report(path, issue.message, { missingHandler: issue.missingHandler });
+  }
+  return port;
+}
+
+function hasCallCycle(graph) {
+  const current = new Set();
+  const visited = new Set();
+  function visit(instance) {
+    if (current.has(instance)) return true;
+    if (visited.has(instance)) return false;
+    current.add(instance);
+    if ((graph.get(instance) || []).some(visit)) return true;
+    current.delete(instance);
+    visited.add(instance);
+    return false;
+  }
+  return [...graph.keys()].some(visit);
+}
+
+function checkConnections(connections, ports, report, forRun) {
+  indexById(connections, report);
+  const routes = new Map();
+  const calls = new Map();
+  for (const [link, path] of connections) {
+    const output = checkEndpoint(ports.outputs, link.from, `${path}.from`, 'output', report);
+    const input = checkEndpoint(ports.inputs, link.to, `${path}.to`, 'input', report, forRun);
+    if (output && input && output.event !== input.event) report(path, 'Both ports must have the same event type.');
+    if (!MODES.includes(link.mode)) report(`${path}.mode`, 'Choose queued, blocking call, or dispatch.');
+    checkQuantity(link.delayMs, `${path}.delayMs`, report);
+    if (link.weight !== undefined) {
+      if (link.mode !== 'dispatch') report(`${path}.weight`, 'Weights apply to dispatch connections.');
+      checkQuantity(link.weight, `${path}.weight`, report, { positive: true });
+    }
+    if (!output || !input) continue;
+
+    if (!routes.has(link.from)) routes.set(link.from, { mode: link.mode, delayMs: link.delayMs, targets: new Set() });
+    const route = routes.get(link.from);
+    if (route.targets.has(link.to)) report(`${path}.to`, 'This output already connects to that input.');
+    if (route.mode !== link.mode) report(`${path}.mode`, 'Use one routing mode for each output.');
+    if (route.mode === 'call' && route.targets.size) report(`${path}.mode`, 'A blocking call output has exactly one destination.');
+    if (route.mode === 'dispatch' && route.delayMs !== link.delayMs) report(`${path}.delayMs`, 'Targets of a dispatch output must share the same delay.');
+    route.targets.add(link.to);
+
+    if (link.mode === 'call') {
+      const sender = link.from.split('.')[0];
+      if (!calls.has(sender)) calls.set(sender, []);
+      calls.get(sender).push(link.to.split('.')[0]);
+    }
+  }
+  if (hasCallCycle(calls)) report('connections', 'Blocking calls contain a cycle. Use a queued connector for feedback.');
+}
+
+function checkWorkloadObservations(value, outputs, path, report) {
+  const entries = rows(value, path, report, 16);
+  indexById(entries, report);
+  for (const [observation, item] of entries) {
+    checkEndpoint(outputs, observation.output, `${item}.output`, 'output', report);
+    if (observation.deadlineMs !== undefined) checkQuantity(observation.deadlineMs, `${item}.deadlineMs`, report, { positive: true });
+    const { requestClasses } = observation;
+    if (requestClasses !== undefined && (!Array.isArray(requestClasses) || requestClasses.length > 32 ||
+      requestClasses.some(value => !isId(value)) || new Set(requestClasses).size !== requestClasses.length)) {
+      report(`${item}.requestClasses`, 'Use up to 32 distinct request class identifiers.');
+    }
+  }
+}
+
+function checkWorkloads(workloads, ports, report, forRun) {
+  indexById(workloads, report);
+  if (forRun && workloads.length === 0) report('workloads', 'Add at least one workload to run the simulation.');
+  for (const [workload, path] of workloads) {
+    checkEndpoint(ports.inputs, workload.target, `${path}.target`, 'input', report, forRun);
+    checkEndpoint(ports.outputs, workload.completion, `${path}.completion`, 'output', report);
+    if (workload.requestClass !== undefined && !isId(workload.requestClass)) {
+      report(`${path}.requestClass`, 'Enter a valid request class identifier.');
+    }
+    if (workload.assertions !== undefined) {
+      for (const [assertion, item] of rows(workload.assertions, `${path}.assertions`, report)) {
+        checkEndpoint(ports.outputs, assertion.output, `${item}.output`, 'output', report);
+        checkInteger(assertion.count, 0, 10000, `${item}.count`, report);
+        if (assertion.withinMs !== undefined) checkQuantity(assertion.withinMs, `${item}.withinMs`, report);
+      }
+    }
+    if (workload.observations !== undefined) checkWorkloadObservations(workload.observations, ports.outputs, `${path}.observations`, report);
+    if (!SCHEDULES.includes(workload.schedule)) report(`${path}.schedule`, 'Choose once, periodic, or Poisson arrivals.');
+    if (workload.schedule === 'once') {
+      if (workload.intervalMs !== null) report(`${path}.intervalMs`, 'A one-time input has no interval.');
+    } else {
+      checkQuantity(workload.intervalMs, `${path}.intervalMs`, report, { positive: true });
+    }
+    checkQuantity(workload.startMs, `${path}.startMs`, report);
+    if (workload.untilMs !== null) {
+      checkQuantity(workload.untilMs, `${path}.untilMs`, report);
+      if (workload.untilMs < workload.startMs) report(`${path}.untilMs`, 'End the input window at or after its start.');
+    }
+    checkQuantity(workload.deadlineMs, `${path}.deadlineMs`, report, { positive: true });
+  }
+}
+
+function checkExperiment(experiment, report) {
+  if (!isRecord(experiment)) {
+    report('experiment', 'Enter the experiment settings.');
+    return;
+  }
+  checkQuantity(experiment.horizonMs, 'experiment.horizonMs', report, { positive: true });
+  checkInteger(experiment.replications, 1, 200, 'experiment.replications', report);
+  checkInteger(experiment.seed, 0, 0xffffffff, 'experiment.seed', report);
+  const { observationStartMs = 0, observationEndMs = experiment.horizonMs } = experiment;
+  if (experiment.observationStartMs !== undefined || experiment.observationEndMs !== undefined) {
+    checkQuantity(observationStartMs, 'experiment.observationStartMs', report);
+    checkQuantity(observationEndMs, 'experiment.observationEndMs', report, { positive: true });
+    if (observationEndMs <= observationStartMs || observationEndMs > experiment.horizonMs) {
+      report('experiment.observationWindow', 'The observation window needs positive length within the experiment horizon.');
+    }
+  }
+}
+
+export function blankModel() {
+  return {
+    version: VERSION, title: 'Untitled architecture',
+    types: [], instances: [], hosts: [], connections: [], workloads: [],
+    experiment: { horizonMs: 10000, replications: 8, seed: 17 },
+  };
+}
+
+/** Validate a saved draft or an executable snapshot without changing it. */
+export function validateModel(model, { forRun = false } = {}) {
+  const issues = [];
+  const report = (path, message, detail = {}) => issues.push({ path, message, ...detail });
+  if (!isRecord(model) || model.version !== VERSION) {
+    report('version', `Use an Architecture Studio model with version ${VERSION}.`);
+    return issues;
+  }
+  if (typeof model.title !== 'string' || !model.title.trim() || model.title.length > 120) {
+    report('title', 'Enter a design title with 1 to 120 characters.');
+  }
+  checkExperiment(model.experiment, report);
+  const types = checkTypes(rows(model.types, 'types', report), report);
+  const hosts = checkHosts(rows(model.hosts, 'hosts', report), report);
+  const ports = indexPorts(rows(model.instances, 'instances', report, 64), types, hosts, report);
+  checkConnections(rows(model.connections, 'connections', report, 192), ports, report, forRun);
+  checkWorkloads(rows(model.workloads, 'workloads', report), ports, report, forRun);
+  return issues;
+}
+
+/** Read a validated, editable version 1 snapshot from JSON. */
+export function parseModel(text) {
+  if (typeof text !== 'string' || text.length > MAX_FILE_LENGTH) throw new Error('Choose a JSON design smaller than 512 KB.');
+  let model;
+  try {
+    model = JSON.parse(text);
+  } catch {
+    throw new Error('This file is not valid JSON.');
+  }
+  const [firstIssue] = validateModel(model);
+  if (firstIssue) throw new Error(`${firstIssue.path}: ${firstIssue.message}`);
+  return model;
+}

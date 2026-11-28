@@ -1,0 +1,217 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:04.960
+A concert stage manager sends cues to the
+display and records them in a show log.
+
+2
+00:00:04.960 --> 00:00:09.960
+In this burst, three stage cues need
+to be visible within eighty milliseconds.
+
+3
+00:00:09.960 --> 00:00:13.040
+Three operator notes
+go only to the archive.
+
+4
+00:00:13.040 --> 00:00:18.170
+The archive must record all six within
+seven hundred milliseconds of their offers.
+
+5
+00:00:18.710 --> 00:00:23.210
+In Studio, the workload and deployments
+stay the same across the comparison.
+
+6
+00:00:23.210 --> 00:00:26.590
+The display takes
+twenty milliseconds to process a cue.
+
+7
+00:00:26.590 --> 00:00:28.990
+The archive takes one hundred twenty.
+
+8
+00:00:28.990 --> 00:00:33.170
+The desk, display, and archive
+each run on their own device.
+
+9
+00:00:33.170 --> 00:00:36.700
+The measurements follow
+outputs for each original cue.
+
+10
+00:00:37.140 --> 00:00:38.840
+In the call and return design,
+
+11
+00:00:38.840 --> 00:00:42.280
+the desk starts a synchronous
+display call for a stage cue.
+
+12
+00:00:42.280 --> 00:00:45.080
+The display reply leads
+to the archive call.
+
+13
+00:00:45.080 --> 00:00:48.820
+For an operator note the desk
+calls the archive directly.
+
+14
+00:00:48.820 --> 00:00:52.340
+Its confirmation follows
+the matched archive reply.
+
+15
+00:00:52.340 --> 00:00:55.930
+Studio shows the request
+and reply roles for both calls.
+
+16
+00:00:56.370 --> 00:01:00.950
+I run this design. The second stage cue
+arrives at sixty milliseconds.
+
+17
+00:01:00.950 --> 00:01:03.550
+It appears on screen
+at two hundred eighty.
+
+18
+00:01:03.550 --> 00:01:07.070
+The archive finishes recording
+it at six hundred sixty.
+
+19
+00:01:07.070 --> 00:01:09.990
+The desk confirms it
+at seven hundred eighty.
+
+20
+00:01:09.990 --> 00:01:12.810
+The same original cue
+travels through the trace.
+
+21
+00:01:12.810 --> 00:01:16.640
+Blocking waits put later
+work behind earlier calls.
+
+22
+00:01:17.100 --> 00:01:20.040
+The event-oriented
+design has one named bus.
+
+23
+00:01:20.040 --> 00:01:24.300
+The desk publishes to it.
+The display subscribes to stage cues,
+
+24
+00:01:24.300 --> 00:01:27.020
+and the archive subscribes to every cue.
+
+25
+00:01:27.020 --> 00:01:30.180
+The desk's accepted output
+follows publication.
+
+26
+00:01:30.180 --> 00:01:32.830
+The subscribers complete
+their work independently.
+
+27
+00:01:33.670 --> 00:01:37.230
+I follow that same second
+stage cue in the event design.
+
+28
+00:01:37.230 --> 00:01:40.170
+Publication is accepted
+at sixty milliseconds.
+
+29
+00:01:40.170 --> 00:01:42.290
+The display output is at eighty,
+
+30
+00:01:42.290 --> 00:01:45.650
+and the archive output
+is at three hundred sixty.
+
+31
+00:01:45.650 --> 00:01:49.920
+Archive work still queues, while
+the display can continue independently.
+
+32
+00:01:50.720 --> 00:01:55.500
+In the comparison, one of three stage cues
+meets the display deadline with calls.
+
+33
+00:01:55.500 --> 00:01:58.740
+The observed mean is one
+hundred eighty milliseconds.
+
+34
+00:01:58.740 --> 00:02:03.200
+With the bus, all three meet
+the deadline and the mean is twenty.
+
+35
+00:02:03.200 --> 00:02:06.230
+Operator notes are outside
+the display requirement.
+
+36
+00:02:06.730 --> 00:02:11.490
+Both versions archive all six within seven
+hundred milliseconds of their offers.
+
+37
+00:02:11.490 --> 00:02:15.910
+The synchronous desk confirms after
+completed work and matched replies.
+
+38
+00:02:15.910 --> 00:02:19.170
+The event desk confirms
+publication acceptance.
+
+39
+00:02:19.170 --> 00:02:23.920
+The separate archive result and trace
+show when recording actually finishes.
+
+40
+00:02:24.520 --> 00:02:27.500
+For this burst I choose
+publish and subscribe.
+
+41
+00:02:27.500 --> 00:02:31.320
+It meets the display and archive
+obligations in the modeled run,
+
+42
+00:02:31.320 --> 00:02:34.280
+while the archive can
+process at its own pace.
+
+43
+00:02:34.280 --> 00:02:37.720
+When the desk must confirm
+that the work itself completed,
+
+44
+00:02:37.720 --> 00:02:40.550
+the matched call replies
+give it that evidence.

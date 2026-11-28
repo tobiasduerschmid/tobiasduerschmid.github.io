@@ -1,0 +1,95 @@
+import type { SimulatedObservation, TraceEntry, Workload, WorkloadObservation } from './contracts.ts';
+import { atOrBefore } from './event-queue.ts';
+import { probabilityBounds, ReplicationRatio, Samples } from './statistics.ts';
+
+const histogramBins = 8;
+const tally = () => ({ eligible: 0, onTime: 0, late: 0, duplicates: 0, earlyObservations: 0 });
+
+type Tally = ReturnType<typeof tally>;
+type RequestEvidence = { arrival: number; observedMilestones?: Set<string> };
+type ActiveObservation = { measure: ObservationMeasurements; count: Tally };
+
+/** Accumulate first-observation latency and the eligible demand ratio across replications. */
+export class ObservationMeasurements {
+  readonly deadline: number;
+  readonly latency = new Samples({ quantiles: true });
+  private readonly proportion = new ReplicationRatio();
+  private readonly count = tally();
+  private offered = 0;
+  private applicable = 0;
+
+  constructor(readonly definition: WorkloadObservation, workloadDeadline: number) {
+    this.deadline = definition.deadlineMs ?? workloadDeadline;
+  }
+
+  addRun(offered: number, count?: Tally): void {
+    this.offered += offered;
+    if (!count) return;
+    this.applicable += offered;
+    for (const key of Object.keys(this.count) as (keyof Tally)[]) this.count[key] += count[key];
+    this.proportion.add(count.onTime, count.eligible);
+  }
+
+  summary(): SimulatedObservation {
+    const { id, output, requestClasses } = this.definition;
+    const { eligible, onTime, late, earlyObservations } = this.count;
+    return {
+      id, output, deadlineMs: this.deadline, ...(requestClasses !== undefined && { requestClasses: [...requestClasses] }),
+      offered: this.offered, applicable: this.applicable, ...this.count,
+      observed: onTime + late + earlyObservations, missing: eligible - onTime - late,
+      censored: this.applicable - eligible - earlyObservations,
+      deadlineProbability: this.proportion.interval(probabilityBounds), latency: this.latency.durations(),
+      latencyDistribution: this.latency.histogram(histogramBins),
+    };
+  }
+}
+
+/** Count each applicable request once for each configured output, irrespective of completion order. */
+export class ObservationRun {
+  private readonly active = new Map<ObservationMeasurements, Tally>();
+  private readonly outputs = new Map<string, ActiveObservation[]>();
+  private offered = 0;
+
+  constructor(private readonly measures: ObservationMeasurements[], requestClass: Workload['requestClass'], private readonly horizon: number) {
+    for (const measure of measures) {
+      const { requestClasses, output } = measure.definition;
+      if (requestClasses !== undefined && (requestClass === undefined || !requestClasses.includes(requestClass))) continue;
+      const count = tally();
+      this.active.set(measure, count);
+      const watched = this.outputs.get(output) ?? [];
+      watched.push({ measure, count });
+      this.outputs.set(output, watched);
+    }
+  }
+
+  offer(time: number): void {
+    this.offered += 1;
+    for (const [measure, count] of this.active) {
+      if (atOrBefore(time + measure.deadline, this.horizon)) count.eligible += 1;
+    }
+  }
+
+  observe(output: string, request: RequestEvidence, time: number): TraceEntry['observations'] {
+    const watched = this.outputs.get(output);
+    if (!watched) return undefined;
+    const seen = request.observedMilestones ??= new Set();
+    return watched.map(({ measure, count }) => {
+      const { id } = measure.definition;
+      const duplicate = seen.has(id);
+      if (duplicate) count.duplicates += 1;
+      else {
+        seen.add(id);
+        const deadline = request.arrival + measure.deadline;
+        if (!atOrBefore(deadline, this.horizon)) count.earlyObservations += 1;
+        else if (atOrBefore(time, deadline)) count.onTime += 1;
+        else count.late += 1;
+        measure.latency.add(time - request.arrival);
+      }
+      return { id, duplicate };
+    });
+  }
+
+  finish(): void {
+    for (const measure of this.measures) measure.addRun(this.offered, this.active.get(measure));
+  }
+}

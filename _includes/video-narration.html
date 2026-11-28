@@ -35,7 +35,7 @@
     <div class="vn-video song-player-screen" data-vn-video tabindex="-1">
       <div class="vn-surface">
         {% capture video_settings %}{% if lesson.animation %}<label class="nja-motion"><input type="checkbox" data-setting="motion" checked> Animate visuals</label>{% endif %}
-          {% if include.article %}<a href="{{ lesson.views | append: '/read/' | relative_url }}">Transcript and visual descriptions</a>{% else %}<button type="button" class="np-review-check" data-review-check>Knowledge check</button>{% endif %}{% endcapture %}
+          {% if include.article %}<a href="{{ lesson.views | append: '/read/' | relative_url }}">Transcript and visual descriptions</a>{% elsif lesson.demonstration != true %}<button type="button" class="np-review-check" data-review-check>Knowledge check</button>{% endif %}{% endcapture %}
         {% capture video_view %}{% if explainer.languages %}{% include narration-player-language.html id=topic languages=explainer.languages default=explainer.default_language examples=examples %}{% endif %}{% endcapture %}
       {% unless include.article %}
         {% include narration-player-start.html %}
@@ -44,7 +44,7 @@
         <div class="nja-scene vn-scene" data-scene="{{ scene.id }}"{% unless forloop.first %} hidden{% endunless %}>
           {% include narrated-lesson-navigation.html lesson=lesson story=explainer scene=scene number=forloop.index %}
           <h3>{{ scene.title }}</h3>
-          <p class="nja-purpose"><strong>Our task</strong> {{ scene.purpose | escape }}</p>
+          {% if scene.purpose %}<p class="nja-purpose"><strong>Our task</strong> {{ scene.purpose | escape }}</p>{% endif %}
         </div>
         {% endfor %}
       </div>
@@ -80,7 +80,7 @@
         <div class="nja-narration vn-captions" id="{{ topic }}-video-captions" role="region" aria-label="Narration" {% if include.article %}data-fullscreen-scroll{% else %}tabindex="0"{% endif %}><p>{{ first_cue.text }}</p></div>
       </div>
       {% unless include.article %}<p class="vn-phone-tip">Tip: turn your phone sideways for a bigger picture.</p>{% endunless %}
-      {% include narration-player-controls.html id=player_id duration=timing.duration seek_label="Narration position" scenes=explainer.scenes view=video_view settings=video_settings scene_label=scene_label article=include.article %}
+      {% include narration-player-controls.html id=player_id duration=timing.duration seek_label="Narration position" scenes=explainer.scenes view=video_view settings=video_settings scene_label=scene_label article=include.article demonstration=lesson.demonstration %}
       </div>
     </div>
     {% unless include.article %}

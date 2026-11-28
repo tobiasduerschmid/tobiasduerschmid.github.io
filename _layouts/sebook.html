@@ -6,7 +6,7 @@
 
 {% include head.html %}
 
-<body id="page-top" class="sebook-layout{% if page.url == '/se-gym/' %} se-gym-page{% endif %}" data-spy="scroll" data-target=".navbar-fixed-top" data-offset="100">
+<body id="page-top" class="sebook-layout{% if page.url == '/se-gym/' %} se-gym-page{% endif %}{% if page.architecture_studio %} architecture-studio-page{% endif %}" data-spy="scroll" data-target=".navbar-fixed-top" data-offset="100">
   <a href="#main-content" class="skip-link">Skip to main content</a>
 
   <div class="post-content">
@@ -14,13 +14,13 @@
     <nav class="navbar top-nav-collapse navbar-inverse navbar-fixed-top" id="navnav" aria-label="Main navigation">
       <div class="container-fluid">
         <div class="navbar-header page-scroll">
-          <button type="button" class="navbar-toggle" data-toggle="collapse" data-target=".navbar-ex1-collapse"
+          {% unless page.architecture_studio %}<button type="button" class="navbar-toggle" data-toggle="collapse" data-target=".navbar-ex1-collapse"
             aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="primary-nav-collapse">
             <span class="sr-only">Toggle navigation</span>
             <span class="icon-bar" aria-hidden="true"></span>
             <span class="icon-bar" aria-hidden="true"></span>
             <span class="icon-bar" aria-hidden="true"></span>
-          </button>
+          </button>{% endunless %}
           <a class="navbar-brand page-scroll" href="{{project.url}}">{{project.title}}</a><a
             class="navbar-brand page-scroll" href="/">{{ site.author }}</a>
 
@@ -51,6 +51,7 @@
       {% include {{ page.hero }} %}
       {%- endif %}
 
+      {% unless page.architecture_studio %}
       <!-- Mobile Sidebar Toggle -->
       <button id="sidebar-toggle" type="button"
         aria-label="Menu: show table of contents" aria-expanded="false" aria-controls="sidebar">
@@ -61,10 +62,20 @@
       <aside id="sidebar" aria-label="Table of contents">
         {% include sebook_navbar_sidebar.html %}
       </aside>
+      {% endunless %}
 
       <!-- Main Content -->
       <main id="main-content" tabindex="-1">
-        {% unless page.hero %}{% include header_project.html title=page.title %}{% endunless %}
+        {% if page.architecture_studio %}
+        <header class="studio-page-header">
+          <h1>{{ page.title }}</h1>
+          <details class="studio-book-menu">
+            <summary>Book contents</summary>
+            {% include sebook_navbar_sidebar.html %}
+          </details>
+        {% else %}
+          {% unless page.hero %}{% include header_project.html title=page.title %}{% endunless %}
+        {% endif %}
 
         <!-- Toggles -->
         <div class="highlight-toggle-container is-hidden" id="togglesContainer">
@@ -107,6 +118,10 @@
           {% endif %}
         </div>
 
+        {% if page.architecture_studio %}
+        </header>
+        {{ content }}
+        {% else %}
         <div class="container" role="region" aria-label="{{ page.title | default: 'Chapter' }} introduction">
           <div class="row">
             {% assign section_heading_count = 0 %}
@@ -145,6 +160,7 @@
           </section>
         </div>
         {% endunless %}
+        {% endif %}
         {% endif %}
       </main>
     </div>
@@ -657,7 +673,7 @@
   {% endif %}
 
   <!-- Bundled UML diagram renderer -->
-  {% unless page.url == '/se-gym/' %}
+  {% unless page.url == '/se-gym/' or page.architecture_studio %}
   {% if page.c4 or page.c4_editor %}{% include c4-scripts.html %}{% endif %}
   <script src="{{ '/js/ArchUML/uml-bundle.js' | relative_url }}" defer></script>
   <!-- Verbal aria-label generator (parses the spec for screen-reader text alternatives) -->
@@ -689,7 +705,7 @@
       }
     }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 
-    {% unless page.url == '/se-gym/' %}
+    {% unless page.url == '/se-gym/' or page.architecture_studio %}
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', tryRender);
     } else {

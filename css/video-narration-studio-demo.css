@@ -1,0 +1,17 @@
+/* Actual Studio screenshots fill the frame in their original captured palette. */
+.stage.theme-studio-demo,
+.studio-demo-shot {
+  background: #fff;
+}
+
+.studio-demo-shot {
+  position: absolute;
+  inset: 0;
+}
+
+.studio-demo-shot img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+}

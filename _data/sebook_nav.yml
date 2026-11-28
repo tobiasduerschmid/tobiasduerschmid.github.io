@@ -196,6 +196,8 @@ topics:
     icon: null
     url: /SEBook/tools/index.html
     subtopics:
+      - name: Architecture Studio
+        url: /SEBook/tools/architecture-studio
       - name: Shell Scripting
         url: /SEBook/tools/shell.html
       - name: Shell Scripting Tutorial

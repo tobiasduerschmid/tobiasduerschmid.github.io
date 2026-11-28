@@ -1,0 +1,221 @@
+import type { AnalysisOptions, AnalysisResult, ArchitectureModel, ModelIssue } from './contracts.ts';
+import { AssemblyModelError } from './assembly.ts';
+import type { AssemblyExpansion } from './assembly.ts';
+import { missingHandlerIssue, validateModel } from './model.mjs';
+import { evaluateStyleClaim, TacticApplicationError } from './design-rules.ts';
+import type { TacticRequest } from './design-rules.ts';
+import { elaborateDesign, planAuthoredTactic } from './tactic-applications.ts';
+import { buildDefinitionGraph } from './definitions.ts';
+import { analyzeServiceLaws } from './reliability.ts';
+import { elaborateArchitecture as elaborateRouting, validateRouting } from './router.ts';
+import { analyzeExact, simulate } from './simulator.ts';
+import { runSweep } from './sweep.ts';
+import type { SweepSpecification } from './sweep.ts';
+import { compileNamedConnectors } from './named-connectors.ts';
+import type { ResolvedConnector } from './named-connectors.ts';
+import { networkIssues, PhysicalNetwork } from './network.ts';
+import { networkPathIssues } from './network-bindings.ts';
+import { reviewIssues } from './architecture-review.ts';
+export { assessArchitectureReview } from './architecture-review.ts';
+export type * from './architecture-review.ts';
+
+export type * from './contracts.ts';
+export { capacityBounds } from './capacity.ts';
+export type { CapacityDemand } from './capacity.ts';
+export type { SweepSpecification, SweepRow } from './sweep.ts';
+export { evaluateStyleClaim, styleProfiles, tacticDefinitions, evaluateTacticConsequences, TacticApplicationError } from './design-rules.ts';
+export type { AppliedTactic, ArchitectureTacticPlan, TacticApplication } from './tactic-applications.ts';
+export { createLoadBalancerType, routingLibrary } from './router.ts';
+export { connectorProtocols } from './simulator.ts';
+export { connectorLegs, namedConnectorProtocols } from './named-connectors.ts';
+export type * from './named-connectors.ts';
+export type { NetworkDirectionResult, NetworkLink, SimulatedNetwork } from './network.ts';
+export { AssemblyModelError, elaborateAssemblies } from './assembly.ts';
+export type * from './assembly.ts';
+export { traceDefinitionIds } from './definitions.ts';
+export type { DefinitionNode } from './definitions.ts';
+export type * from './router.ts';
+export type * from './design-rules.ts';
+
+export class ArchitectureModelError extends Error {
+  readonly issues: ModelIssue[];
+
+  constructor(issues: ModelIssue[]) {
+    const first = issues[0];
+    super(`${first.path}: ${first.message}`);
+    this.name = 'ArchitectureModelError';
+    this.issues = issues;
+  }
+}
+
+/** Validate an authored document before making the execution projection. */
+export function validateArchitecture(model: unknown, { forRun = false } = {}): ModelIssue[] {
+  try {
+    requireModel(model, forRun);
+    return [];
+  } catch (error) {
+    if (error instanceof ArchitectureModelError) return error.issues;
+    throw error;
+  }
+}
+
+function requireModel(model: unknown, forRun = false) {
+  if (!model || typeof model !== 'object' || !('version' in model) || model.version !== 1) {
+    throw new ArchitectureModelError(validateModel(model, { forRun }));
+  }
+  const authored = model as ArchitectureModel;
+  let expansion;
+  try {
+    expansion = elaborateDesign(authored);
+  } catch (error) {
+    if (error instanceof AssemblyModelError || error instanceof TacticApplicationError) throw new ArchitectureModelError([...error.issues]);
+    throw error;
+  }
+  const issues = validateModel(expansion.model, { forRun });
+  if (issues.length) throw new ArchitectureModelError(issues.map(issue => authoredModelIssue(issue, expansion)));
+  const rules = [...validateRouting(expansion.model), ...styleClaimIssues(authored), ...networkIssues(expansion.model), ...reviewIssues(authored.review)];
+  const { active: namedConnectors, issues: connectorIssues } = compileNamedConnectors(authored, expansion, forRun);
+  rules.push(...connectorIssues);
+  if (rules.length) throw new ArchitectureModelError(rules);
+  const executable = expansion.model;
+  const network = new PhysicalNetwork(executable.networkLinks, executable.eventSizes);
+  if (forRun) {
+    const paths = networkPathIssues(network, executable, namedConnectors, expansion.sourceMap.connections);
+    if (paths.length) throw new ArchitectureModelError(paths);
+  }
+  return { ...expansion, namedConnectors, network };
+}
+
+/** A flat validation index can refer to a definition, an occurrence, or a tactic-generated record. */
+function authoredModelIssue(issue: ModelIssue, { model, sourceMap }: AssemblyExpansion): ModelIssue {
+  const match = /^(connections|instances)\[(\d+)\](.*)$/.exec(issue.path);
+  let path = issue.path;
+  if (match) {
+    const collection = match[1] as 'connections' | 'instances';
+    const record = model[collection][Number(match[2])];
+    const origin = record && sourceMap[collection][record.id];
+    if (origin) path = origin.generated ? origin.path : origin.path + match[3];
+  }
+  const missing = issue.missingHandler;
+  if (!missing) return { ...issue, path };
+  const origin = sourceMap.instances[missing.endpoint.split('.')[0]];
+  const endpoint = origin ? `${origin.reference}.${missing.portId}` : missing.endpoint;
+  return missingHandlerIssue(path, endpoint, missing.typeId, missing.portId, missing.event);
+}
+
+function styleClaimIssues({ styleClaims }: ArchitectureModel): ModelIssue[] {
+  if (styleClaims === undefined) return [];
+  if (!Array.isArray(styleClaims) || styleClaims.length > 32) {
+    return [{ path: 'styleClaims', message: 'Enter up to 32 style claims.' }];
+  }
+  const used = new Set<string>();
+  const issues: ModelIssue[] = [];
+  for (const [index, claim] of styleClaims.entries()) {
+    const path = `styleClaims[${index}]`;
+    if (!claim || typeof claim.id !== 'string' || !claim.id || used.has(claim.id)) {
+      issues.push({ path: `${path}.id`, message: 'Enter a unique style claim identifier.' });
+      continue;
+    }
+    used.add(claim.id);
+    if (typeof claim.profile !== 'string' || !claim.roles || typeof claim.roles !== 'object' || Array.isArray(claim.roles)
+      || Object.values(claim.roles).some(ids => !Array.isArray(ids) || ids.some(id => typeof id !== 'string'))) {
+      issues.push({ path, message: 'Choose a style profile and list instance identifiers for each role.' });
+    }
+    if (claim.inAssembly !== undefined && (typeof claim.inAssembly !== 'string'
+      || !/^[A-Za-z][A-Za-z0-9_-]{0,39}(\/[A-Za-z][A-Za-z0-9_-]{0,39})*$/.test(claim.inAssembly))) {
+      issues.push({ path: `${path}.inAssembly`, message: 'Use an authored assembly occurrence path such as outer/inner.' });
+    }
+    const scope = claim.scope;
+    if (scope !== undefined && !Array.isArray(scope)) {
+      if (!scope || typeof scope !== 'object' || !('instances' in scope) || !Array.isArray(scope.instances)
+        || (scope.boundary !== undefined && !['open', 'closed'].includes(scope.boundary))) {
+        issues.push({ path: `${path}.scope`, message: 'Enter instance identifiers and an open or closed boundary.' });
+      }
+    }
+  }
+  return issues;
+}
+
+/** Decode the portable version 1 document, retaining its authoring references. */
+export function parseArchitecture(text: string): ArchitectureModel {
+  if (typeof text !== 'string' || text.length > 512 * 1024) throw new Error('Choose a JSON design smaller than 512 KB.');
+  let model: unknown;
+  try {
+    model = JSON.parse(text);
+  } catch {
+    throw new Error('This file is not valid JSON.');
+  }
+  const issues = validateArchitecture(model);
+  if (issues.length) throw new ArchitectureModelError(issues);
+  return model as ArchitectureModel;
+}
+
+/** Resolve the formal program data executed by every routing controller. */
+export function elaborateArchitecture(model: ArchitectureModel) {
+  const { model: executable, occurrences, sourceMap, applications, namedConnectors } = requireModel(model);
+  return { ...elaborateRouting(executable), occurrences, assemblySourceMap: sourceMap, applications, namedConnectors };
+}
+
+export function inspectArchitecture(model: ArchitectureModel) {
+  const elaborated = elaborateArchitecture(model);
+  return { ...elaborated, ...buildDefinitionGraph(elaborated, model) };
+}
+
+/** Preview the actual edits and supply a canonical before/after pair ready for comparison or saving. */
+export function planTactic(model: ArchitectureModel, request: TacticRequest) {
+  try {
+    return planAuthoredTactic(model, requireModel(model), request);
+  } catch (error) {
+    if (error instanceof ArchitectureModelError) throw new TacticApplicationError(error.issues);
+    throw error;
+  }
+}
+
+/** Run a fault, workload, and timing experiment on a version 1 architecture. */
+export function analyzeArchitecture(model: ArchitectureModel, options: AnalysisOptions = {}): AnalysisResult {
+  const experiment = { ...model?.experiment, ...options };
+  const snapshot = { ...model, experiment };
+  const expansion = requireModel(snapshot, true);
+  const result = runExecutable(expansion.model, expansion.namedConnectors, expansion.network);
+  restoreObservationAddresses(result, snapshot);
+  return {
+    ...result,
+    styles: snapshot.styleClaims?.flatMap(claim => evaluateStyleClaim(snapshot, claim, expansion)) ?? [],
+  };
+}
+
+function restoreObservationAddresses(result: AnalysisResult, authored: ArchitectureModel): void {
+  for (const workload of result.simulated.workloads) {
+    if (!workload.observations) continue;
+    const source = authored.workloads.find(item => item.id === workload.id);
+    for (const observation of workload.observations) {
+      const output = source?.observations?.find(item => item.id === observation.id)?.output;
+      if (!output || output === observation.output) continue;
+      observation.resolvedOutput = observation.output;
+      observation.output = output;
+    }
+  }
+}
+
+function runExecutable(executable: ArchitectureModel, namedConnectors: readonly ResolvedConnector[], network: PhysicalNetwork): AnalysisResult {
+  const compiled = elaborateRouting(executable);
+  const result = simulate(executable, compiled, namedConnectors, network);
+  return { ...result, exact: { ...result.exact, services: analyzeServiceLaws(executable, namedConnectors, network) } };
+}
+
+/** Evaluate the declared distributions and host fault laws without generating arrivals. */
+export function analyzeExactArchitecture(model: ArchitectureModel): AnalysisResult['exact'] {
+  const { model: executable, namedConnectors, network } = requireModel(model);
+  return { ...analyzeExact(executable), services: analyzeServiceLaws(executable, namedConnectors, network) };
+}
+
+export function analyzeSweep(model: ArchitectureModel, grid: SweepSpecification) {
+  const { model: executable, namedConnectors, network } = requireModel(model, true);
+  return runSweep(executable, grid, candidate => {
+    const issues = [...validateModel(candidate, { forRun: true }), ...validateRouting(candidate)];
+    if (issues.length) throw new ArchitectureModelError(issues);
+    const paths = networkPathIssues(network, candidate, namedConnectors);
+    if (paths.length) throw new ArchitectureModelError(paths);
+    return runExecutable(candidate, namedConnectors, network);
+  });
+}

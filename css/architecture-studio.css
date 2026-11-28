@@ -1,0 +1,357 @@
+.architecture-studio {
+  --studio-bg: #fff;
+  --studio-surface: #f0f4f8;
+  --studio-text: #162e47;
+  --studio-muted: #455c72;
+  --studio-border: #708398;
+  --studio-divider: #cbd6e1;
+  --studio-accent: #175a92;
+  --studio-accent-text: #fff;
+  --studio-emphasis: #e8f1fb;
+  --studio-emphasis-text: #164e81;
+  --studio-focus: var(--studio-accent);
+  --studio-error: #8b2822;
+  --studio-error-bg: #fff1ee;
+  background: var(--studio-bg);
+  color: var(--studio-text);
+  border: 1px solid var(--studio-divider);
+  border-radius: .7em;
+  margin-block: 1.2em;
+  font-size: 1em;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+html.dark-mode .architecture-studio {
+  --studio-bg: #142130;
+  --studio-surface: #1d2e41;
+  --studio-text: #eef4fc;
+  --studio-muted: #bbccde;
+  --studio-border: #8298ae;
+  --studio-divider: #3d546b;
+  --studio-accent: #a2cefa;
+  --studio-accent-text: #142b43;
+  --studio-emphasis: #25435e;
+  --studio-emphasis-text: #c1e1ff;
+  --studio-error: #ffc0b7;
+  --studio-error-bg: #432e34;
+}
+
+.architecture-studio [hidden] {
+  display: none !important;
+}
+
+.architecture-studio :is(.studio-controls, .studio-panel) {
+  padding: clamp(.65em, 3vw, 1.4em);
+  min-inline-size: 0;
+}
+
+.architecture-studio .studio-controls {
+  background: var(--studio-surface);
+  border-block-end: 1px solid var(--studio-divider);
+  border-start-start-radius: inherit;
+  border-start-end-radius: inherit;
+}
+
+.architecture-studio :is(h2, h3) {
+  color: var(--studio-text);
+  margin: 0 0 .25em;
+  line-height: 1.25;
+}
+
+.architecture-studio h2 { font-size: 1.4em; }
+.architecture-studio h3 { font-size: 1.2em; }
+
+/* Studio headings sit on editor surfaces inside the themed book. */
+html.dark-mode body.sebook-layout #main-content .architecture-studio h2 {
+  color: var(--studio-text) !important;
+}
+
+body.sebook-layout #main-content .architecture-studio .studio-panel > h2::after { display: none; }
+
+.architecture-studio :is(.studio-toolbar, .studio-files, .studio-actions, .studio-view-switch, .studio-name-form) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: .55em;
+  min-inline-size: 0;
+}
+
+.architecture-studio .studio-toolbar {
+  justify-content: space-between;
+  align-items: center;
+  margin-block-end: .85em;
+}
+
+.architecture-studio :is(.studio-notice, [data-studio-counts]) {
+  margin: .25em 0;
+  color: var(--studio-muted);
+}
+
+.architecture-studio .studio-notice:empty { margin: 0; }
+
+.architecture-studio :is(button, input, select) {
+  font: inherit;
+  color: var(--studio-text);
+  background: var(--studio-bg);
+  border: 1px solid var(--studio-border);
+  border-radius: .3em;
+  min-block-size: 2.2em;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  padding: .28em .65em;
+}
+
+.architecture-studio button { cursor: pointer; }
+
+.architecture-studio input[type="file"] { inline-size: 100%; }
+
+.architecture-studio input::file-selector-button {
+  font: inherit;
+  color: var(--studio-text);
+  background: var(--studio-surface);
+  border: 1px solid var(--studio-border);
+  border-radius: .23em;
+  padding: .14em .42em;
+  margin-inline-end: .4em;
+}
+
+.architecture-studio .studio-primary {
+  color: var(--studio-accent-text);
+  background: var(--studio-accent);
+  border-color: var(--studio-accent);
+  font-weight: 700;
+}
+
+.architecture-studio button:is(:disabled, [aria-disabled="true"]) {
+  cursor: default;
+  color: var(--studio-muted);
+  background: var(--studio-surface);
+  border-color: var(--studio-border);
+}
+
+.architecture-studio button:not(:disabled, [aria-disabled="true"]):hover { text-decoration: underline; }
+
+.architecture-studio button:not(.studio-primary, :disabled, [aria-disabled="true"]):hover {
+  background: var(--studio-emphasis);
+  border-color: var(--studio-accent);
+  color: var(--studio-emphasis-text);
+}
+
+.architecture-studio :focus-visible {
+  outline: 2px solid var(--studio-focus);
+  outline-offset: 2px;
+}
+
+.architecture-studio :is(.studio-field-grid, .studio-editor-grid) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14em), 1fr));
+  gap: .65em 1em;
+  min-inline-size: 0;
+}
+
+.architecture-studio .studio-editor-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19em), 1fr));
+  gap: 1em;
+}
+
+.architecture-studio .studio-field {
+  display: grid;
+  gap: .15em;
+  min-inline-size: 0;
+  margin: 0;
+  color: var(--studio-text);
+  font: inherit;
+}
+
+.architecture-studio .studio-field > :is(input, select) { inline-size: 100%; }
+
+.architecture-studio :is(.studio-file-picker, .studio-example-picker) { max-inline-size: 100%; }
+
+.architecture-studio .studio-name-form {
+  margin-block: .8em 1.1em;
+}
+
+.architecture-studio .studio-form > * + * { margin-block-start: .8em; }
+.architecture-studio .studio-name-form > * + * { margin-block-start: 0; }
+
+.architecture-studio .studio-form-card {
+  border: 1px solid var(--studio-border);
+  border-radius: .5em;
+  background: var(--studio-bg);
+  padding: .85em;
+  min-inline-size: 0;
+}
+
+.architecture-studio .studio-form-card > * + * { margin-block-start: .75em; }
+
+.architecture-studio .studio-subgroup {
+  min-inline-size: 0;
+  margin: 0 0 .65em;
+  padding: .55em .75em .8em;
+  border: 1px solid var(--studio-border);
+  border-radius: .36em;
+}
+
+.architecture-studio .studio-subgroup legend { font-weight: 700; }
+.architecture-studio .studio-subgroup .studio-actions { margin-block-start: .5em; }
+
+.architecture-studio .studio-behavior,
+.architecture-studio .studio-trace {
+  margin-block-start: .7em;
+}
+
+.architecture-studio summary {
+  min-block-size: 1.65em;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.architecture-studio .studio-behavior[open] > summary { margin-block-end: .45em; }
+
+.architecture-studio .studio-help {
+  margin: .4em 0;
+  color: var(--studio-muted);
+}
+
+.architecture-studio .studio-emission {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: .45em;
+  margin-block: .45em;
+}
+
+.architecture-studio .studio-diagnostics {
+  margin-block-start: .65em;
+  border-inline-start: .2em solid var(--studio-error);
+  padding: .4em .75em;
+  color: var(--studio-error);
+  background: var(--studio-error-bg);
+}
+
+.architecture-studio .studio-diagnostics:empty { border: 0; margin: 0; padding: 0; }
+.architecture-studio .studio-diagnostics :is(a, a:visited) { color: var(--studio-error); }
+.architecture-studio .studio-diagnostics p { margin-block: .3em; }
+.architecture-studio .studio-diagnostics ul { margin-block: .3em; }
+.architecture-studio .studio-problem-actions { display: flex; flex-wrap: wrap; gap: .4em; }
+.architecture-studio .studio-problem-actions button { color: var(--studio-error); border-color: currentColor; }
+.architecture-studio .studio-diagnostics details { margin-block-start: .4em; }
+.architecture-studio .studio-diagnostics summary { cursor: pointer; }
+.architecture-studio .studio-problem + .studio-problem { margin-block-start: .55em; }
+
+.architecture-studio [data-studio-diagram] { margin-block: .8em; min-inline-size: 0; }
+
+.architecture-studio .studio-table-scroll {
+  overflow-x: auto;
+  margin-block: .6em 1.15em;
+  max-inline-size: 100%;
+}
+
+.architecture-studio .studio-table-scroll table {
+  inline-size: 100%;
+  max-inline-size: none;
+  margin: 0;
+  border-collapse: collapse;
+  font: inherit;
+  color: var(--studio-text);
+  border: 0;
+}
+
+.architecture-studio .studio-table-scroll caption {
+  text-align: start;
+  font-weight: 700;
+  padding-block: .2em .5em;
+}
+
+.architecture-studio .studio-table-scroll :is(th, td) {
+  padding: .47em .65em;
+  text-align: start;
+  vertical-align: top;
+  border: 0;
+  border-block-end: 1px solid var(--studio-divider);
+  background: var(--studio-bg);
+  color: var(--studio-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.architecture-studio .studio-table-scroll thead th {
+  background: var(--studio-surface);
+  border-block-end-color: var(--studio-border);
+}
+
+.architecture-studio .studio-result-overview {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13em), 1fr));
+  gap: 1px;
+  margin: .85em 0 1.4em;
+  border: 1px solid var(--studio-divider);
+  border-radius: .4em;
+  background: var(--studio-divider);
+  overflow: hidden;
+}
+
+.architecture-studio .studio-result-overview > div {
+  padding: .7em .85em;
+  background: var(--studio-surface);
+}
+
+.architecture-studio .studio-result-overview dt { color: var(--studio-muted); }
+.architecture-studio .studio-result-overview dd {
+  margin: .18em 0 0;
+  color: var(--studio-text);
+  font-size: 1.08em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.architecture-studio :is([data-studio-results], [data-studio-sweep-results]) > h3:not(:first-child) {
+  border-block-start: 1px solid var(--studio-divider);
+  margin-block-start: 1.25em;
+  padding-block-start: .85em;
+}
+
+.architecture-studio .studio-print-summary { display: none; }
+
+@media print {
+  .architecture-studio,
+  html.dark-mode .architecture-studio {
+    --studio-bg: #fff;
+    --studio-surface: #f4f6f8;
+    --studio-text: #111;
+    --studio-muted: #333;
+    --studio-border: #626e78;
+    --studio-divider: #bfc7ce;
+    --studio-accent: #175a92;
+    --studio-accent-text: #fff;
+    --studio-emphasis: #edf3f9;
+    --studio-emphasis-text: #164e81;
+    --studio-error: #742522;
+    --studio-error-bg: #fff3ef;
+    border: 0;
+    margin: 0;
+  }
+
+  .architecture-studio :is(.studio-controls, .studio-trace, [data-studio-panel]:not([data-studio-panel="results"])) {
+    display: none !important;
+  }
+
+  .architecture-studio :is(.studio-print-summary, [data-studio-panel="results"]:has([data-studio-result-ready])) {
+    display: block !important;
+    padding: 0;
+  }
+
+  .architecture-studio [data-studio-panel="results"]:not(:has([data-studio-result-ready])) { display: none !important; }
+  .architecture-studio [data-studio-panel="comparison"]:not([hidden]):has([data-studio-comparison-ready]) {
+    display: block !important;
+    padding: 0;
+  }
+  .architecture-studio [data-studio-comparison-form],
+  .architecture-studio:has([data-studio-panel="comparison"]:not([hidden]) [data-studio-comparison-ready]) [data-studio-panel="results"] {
+    display: none !important;
+  }
+  .architecture-studio .studio-table-scroll { overflow: visible; }
+  .architecture-studio .studio-table-scroll :is(th, td) { padding: .2em; }
+  .architecture-studio .studio-table-scroll tr { break-inside: avoid; }
+  .architecture-studio .studio-result-overview > div { break-inside: avoid; }
+}

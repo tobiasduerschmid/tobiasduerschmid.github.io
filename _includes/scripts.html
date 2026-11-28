@@ -52,6 +52,18 @@
     // Tooltips: manual triggers keep the tooltip hoverable and persistent
     // while focus/hover remains, and Esc dismisses without moving focus.
     var tooltipSelector = '[data-toggle="tooltip"], [data-original-title], [data-tooltip], [title]:not([data-no-tooltip]):not(iframe)';
+    var pinnedHelp = null;
+
+    // Dedicated help buttons can be tapped on a screen with no hover.
+    function releasePinnedHelp() {
+      if (!pinnedHelp) return;
+      var $button = $(pinnedHelp);
+      pinnedHelp = null;
+      var tip = $button.data('bs.tooltip');
+      if (!tip) return;
+      if (tip.$tip) tip.$tip.removeClass('fade');
+      $button.tooltip('hide');
+    }
 
     function normalizeTooltipTrigger(trigger) {
       var $trigger = $(trigger);
@@ -108,6 +120,7 @@
 
       function scheduleHide($trigger) {
         clearHideTimer($trigger);
+        if ($trigger[0] === pinnedHelp) return;
         var timer = window.setTimeout(function () {
           $trigger.removeData('a11yTooltipHideTimer');
           var $tip = getTip($trigger);
@@ -121,6 +134,7 @@
       }
 
       function showTooltip(trigger) {
+        if (pinnedHelp && pinnedHelp !== trigger) releasePinnedHelp();
         var $trigger = $(trigger);
         clearHideTimer($trigger);
         clearShowTimer($trigger);
@@ -130,6 +144,7 @@
           tooltip.options.container = fullscreen && fullscreen.contains(trigger) ? fullscreen : document.body;
         }
         $trigger.tooltip('show');
+        if (trigger.hasAttribute('data-tooltip-help')) getTip($trigger).addClass('sebook-disclosure-tooltip');
         window.setTimeout(function () {
           getTip($trigger)
             .off('.a11yTooltipHover')
@@ -179,6 +194,15 @@
           var $trigger = $(this);
           clearShowTimer($trigger);
           clearHideTimer($trigger);
+          if (this.hasAttribute('data-tooltip-help')) {
+            var alreadyPinned = pinnedHelp === this;
+            releasePinnedHelp();
+            if (!alreadyPinned) {
+              pinnedHelp = this;
+              showTooltip(this);
+            }
+            return;
+          }
           // Activation dismisses help before it can cover the next control.
           getTip($trigger).removeClass('fade');
           $trigger.tooltip('hide');
@@ -196,6 +220,7 @@
     }
 
     function hideLiveAccessibleTooltips() {
+      releasePinnedHelp();
       $(tooltipSelector).each(function () {
         var $trigger = $(this);
         clearHideTimer($trigger);
@@ -220,6 +245,13 @@
     $(document)
       .off('keydown.a11yTooltip')
       .on('keydown.a11yTooltip', onAccessibleTooltipKeydown);
+
+    $(document).on('pointerdown.a11yHelp focusin.a11yHelp', function (event) {
+      if (!pinnedHelp || pinnedHelp.contains(event.target)) return;
+      var tip = $(pinnedHelp).data('bs.tooltip');
+      if (tip && tip.$tip && tip.$tip[0].contains(event.target)) return;
+      releasePinnedHelp();
+    });
 
     window.dismissAccessibleTooltips = hideLiveAccessibleTooltips;
     window.initAccessibleTooltips = initAccessibleTooltips;
@@ -270,6 +302,7 @@
     }
 
     function cleanupOrphanedTooltipsFor(node) {
+      if (node === pinnedHelp) releasePinnedHelp();
       var id = node.getAttribute && node.getAttribute('aria-describedby');
       if (!id) return;
       var tip = document.getElementById(id);

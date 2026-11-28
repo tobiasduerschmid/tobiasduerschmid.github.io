@@ -1,0 +1,59 @@
+.architecture-studio .studio-hint-label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .35em;
+}
+
+.architecture-studio [data-studio-hint] {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+
+.architecture-studio .studio-visual-header:has([data-studio-representation="dsl"][aria-selected="true"]) [data-studio-hint="diagram"] {
+  display: none;
+}
+
+.architecture-studio button.studio-hint-button {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: max(28px, 1.65em);
+  min-block-size: max(28px, 1.65em);
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  padding: 0;
+  color: var(--studio-accent);
+  background: var(--studio-bg);
+  font: inherit;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.architecture-studio button.studio-hint-button:is(:hover, :focus-visible) {
+  color: var(--studio-emphasis-text);
+  background: var(--studio-emphasis);
+  text-decoration: none;
+}
+
+/* Site tooltips are appended to the body, outside the Studio root. */
+.tooltip.studio-hint-popup {
+  position: fixed;
+  inset: var(--studio-help-y) auto auto var(--studio-help-x) !important;
+  inline-size: max-content;
+  max-inline-size: min(36ch, var(--studio-help-max-width));
+  margin: 0;
+}
+.tooltip.studio-hint-popup .tooltip-inner {
+  max-inline-size: 100%;
+  max-block-size: var(--studio-help-max-height);
+  overflow-y: auto;
+}
+.tooltip.studio-hint-popup .tooltip-arrow { left: var(--studio-help-arrow-x) !important; }
+
+@media print {
+  .architecture-studio :is([data-studio-hint], .studio-hint-button),
+  .sebook-disclosure-tooltip {
+    display: none !important;
+  }
+}

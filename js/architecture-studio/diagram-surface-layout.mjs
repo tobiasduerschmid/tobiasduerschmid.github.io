@@ -1,0 +1,219 @@
+import { layoutDeploymentContents } from './diagram-surface-containment.mjs';
+
+const diagramMargin = 24;
+const columnGap = 112;
+const rowGap = 30;
+const hostGap = 50;
+
+export function diagramPosition(geometry, point) {
+  const snapped = geometry.snap(point);
+  return { x: Math.max(diagramMargin, snapped.x), y: Math.max(diagramMargin, snapped.y) };
+}
+
+export function diagramBoxes(cards, positions = {}, { gap = columnGap, deviceGap = hostGap, balance = false, topInset = 0 } = {}) {
+  const contents = layoutDeploymentContents(cards, positions);
+  const standalone = cards.filter(item => !item.parent);
+  const columns = new Map();
+  const heights = new Map();
+  const boxes = new Map();
+  const hosts = standalone.filter(item => item.contents);
+  const firstHostColumn = standalone.some(item => !item.contents) ? 1 : 0;
+  const hostColumns = new Map(hosts.map(({ node }, index) => [node.id, firstHostColumn + index]));
+  const columnOf = (node, index) => hostColumns.get(node.id) ?? node.column ?? index % 3;
+  standalone.forEach(({ node, card }, index) => {
+    const column = columnOf(node, index);
+    columns.set(column, Math.max(columns.get(column) ?? 0, card.offsetWidth));
+    heights.set(column, (heights.get(column) ?? 0) + card.offsetHeight + rowGap);
+  });
+  const columnsX = new Map();
+  const columnsY = new Map();
+  const tallest = Math.max(0, ...heights.values());
+  let x = diagramMargin;
+  for (const column of [...columns.keys()].sort((left, right) => left - right)) {
+    columnsX.set(column, x);
+    columnsY.set(column, diagramMargin + topInset + (balance ? Math.min(170, (tallest - heights.get(column)) / 2) : 0));
+    x += columns.get(column) + (hosts.length ? deviceGap : gap);
+  }
+  standalone.forEach(({ node, card }, index) => {
+    const column = columnOf(node, index);
+    const y = columnsY.get(column);
+    const saved = Object.hasOwn(positions, node.id) ? positions[node.id] : null;
+    boxes.set(node.id, { x: columnsX.get(column), y, ...saved, width: card.offsetWidth, height: card.offsetHeight });
+    columnsY.set(column, y + card.offsetHeight + rowGap);
+  });
+  for (const { node, parent } of cards) {
+    if (!parent) continue;
+    const local = contents.get(node.id);
+    const outer = boxes.get(parent.node.id);
+    boxes.set(node.id, {
+      ...local,
+      x: outer.x + parent.card.clientLeft + local.x,
+      y: outer.y + parent.card.clientTop + local.y,
+      local: { x: local.x, y: local.y },
+    });
+  }
+  return boxes;
+}
+
+export function diagramBounds(geometry, boxes) {
+  const list = [...boxes];
+  return list.length ? list.reduce(geometry.unionBox) : { x: 0, y: 0, width: 0, height: 0 };
+}
+
+export function diagramPlacement(geometry, boxes, point, viewport) {
+  if (!boxes.size) return diagramPosition(geometry, point);
+  const occupied = [...boxes.values()];
+  const width = Math.max(...occupied.map(box => box.width));
+  const height = Math.max(...occupied.map(box => box.height));
+  const alternatives = [point, ...occupied.flatMap(box => [
+    { x: box.x + box.width + columnGap, y: box.y },
+    { x: box.x - width - columnGap, y: box.y },
+    { x: box.x, y: box.y + box.height + rowGap },
+    { x: box.x, y: box.y - height - rowGap },
+  ])];
+  const clipping = ({ x, y }) => viewport ?
+    Math.max(viewport.x - x, 0, x + width - viewport.x - viewport.width) +
+    Math.max(viewport.y - y, 0, y + height - viewport.y - viewport.height) : 0;
+  const available = alternatives.map(candidate => diagramPosition(geometry, candidate))
+    .filter(candidate => occupied.every(box => !geometry.overlaps({ ...candidate, width, height }, box)))
+    .sort((left, right) => clipping(left) - clipping(right) ||
+      Math.hypot(left.x - point.x, left.y - point.y) - Math.hypot(right.x - point.x, right.y - point.y));
+  return available[0] ?? geometry.freePlaceRightOf(occupied);
+}
+
+function coordinate(value) { return Math.round(value * 100) / 100; }
+
+function coordinates(point) { return `${coordinate(point.x)} ${coordinate(point.y)}`; }
+
+/** Sketch the element's silhouette before it has an authored position. */
+export function diagramPlacementOutline({ x, y }, { notation, width, height, eventDirection }) {
+  const right = x + width;
+  const bottom = y + height;
+  if (notation === 'device' || notation === 'host-role') {
+    const depth = 10;
+    return `M${x} ${y} l${depth} ${-depth} h${width} V${bottom - depth} l${-depth} ${depth} H${x} Z M${x} ${y} H${right} l${depth} ${-depth} M${right} ${y} V${bottom}`;
+  }
+  if (notation === 'state' || notation === 'action') {
+    const corner = 12;
+    return `M${x + corner} ${y} H${right - corner} Q${right} ${y} ${right} ${y + corner}
+      V${bottom - corner} Q${right} ${bottom} ${right - corner} ${bottom}
+      H${x + corner} Q${x} ${bottom} ${x} ${bottom - corner} V${y + corner} Q${x} ${y} ${x + corner} ${y} Z`;
+  }
+  if (notation === 'event') {
+    const tip = 14;
+    const yMiddle = y + height / 2;
+    return eventDirection === 'receive'
+      ? `M${x} ${y} H${right} V${bottom} H${x} L${x + tip} ${yMiddle} Z`
+      : `M${x} ${y} H${right - tip} L${right} ${yMiddle} L${right - tip} ${bottom} H${x} Z`;
+  }
+  return `M${x} ${y} H${right} V${bottom} H${x} Z`;
+}
+
+function orthogonalRoute(points) {
+  const segments = [];
+  let path = `M${coordinates(points[0])}`;
+  for (let i = 1; i < points.length; i++) {
+    const start = points[i - 1];
+    const end = points[i];
+    if (start.x === end.x && start.y === end.y) continue;
+    const horizontal = start.y === end.y;
+    path += horizontal ? ` H${coordinate(end.x)}` : ` V${coordinate(end.y)}`;
+    segments.push({
+      start, end, horizontal,
+      x: Math.min(start.x, end.x), y: Math.min(start.y, end.y),
+      width: Math.abs(end.x - start.x), height: Math.abs(end.y - start.y),
+    });
+  }
+  return { path, segments };
+}
+
+function segmentCrossesBox(segment, box, clearance = 0) {
+  return segment.x < box.x + box.width + clearance && segment.x + segment.width > box.x - clearance &&
+    segment.y < box.y + box.height + clearance && segment.y + segment.height > box.y - clearance;
+}
+
+function sharesTrack(segment, other) {
+  if (segment.horizontal !== other.horizontal) return false;
+  const [along, across, length] = segment.horizontal ? ['x', 'y', 'width'] : ['y', 'x', 'height'];
+  const overlap = Math.min(segment[along] + segment[length], other[along] + other[length]) - Math.max(segment[along], other[along]);
+  return overlap > 4 && Math.abs(segment[across] - other[across]) < 4;
+}
+
+export function diagramRoute(source, target, sourceBox, targetBox, {
+  offset = 0, laneShift = 0, obstacles = [], avoidTracks = [], firstElbow = .5,
+} = {}) {
+  const span = target.x - source.x;
+  const clear = route => route.segments.every(segment => obstacles.every(box => !segmentCrossesBox(segment, box, 6)));
+  if (span >= 42 && !offset) {
+    if (source.y === target.y) {
+      const route = orthogonalRoute([source, target]);
+      if (clear(route)) return route;
+    }
+    for (const ratio of [firstElbow, .32, .68]) {
+      const x = Math.max(source.x + 16, Math.min(target.x - 16, source.x + span * ratio + laneShift));
+      const route = orthogonalRoute([source, { x, y: source.y }, { x, y: target.y }, target]);
+      if (clear(route)) return route;
+    }
+  }
+
+  const floor = Math.max(source.y, target.y, (sourceBox?.y ?? source.y) + (sourceBox?.height ?? 0),
+    (targetBox?.y ?? target.y) + (targetBox?.height ?? 0));
+  const ceiling = Math.min(source.y, target.y, sourceBox?.y ?? source.y, targetBox?.y ?? target.y);
+  const obstacleFloors = obstacles.map(box => box.y + box.height);
+  const routeAt = (y, extension) => {
+    const startX = source.x + extension;
+    const endX = target.x - extension;
+    return orthogonalRoute([source, { x: startX, y: source.y }, { x: startX, y }, { x: endX, y }, { x: endX, y: target.y }, target]);
+  };
+  let fallback;
+  // Excursions around boxes can cross another connector, but a shared track implies a junction.
+  for (const shift of avoidTracks.length ? [0, 10, 20, 30, 40, 50, 60] : [0]) {
+    const extension = 20 + Math.min(offset, 20) + shift;
+    const clearance = 22 + offset + shift;
+    const shelves = new Set([floor + clearance, ceiling - clearance, ...obstacleFloors.map(y => y + clearance)]);
+    for (const y of shelves) {
+      if (y < 12) continue;
+      const route = routeAt(y, extension);
+      if (!clear(route)) continue;
+      fallback ??= route;
+      if (!route.segments.some(segment => avoidTracks.some(other => sharesTrack(segment, other)))) return route;
+    }
+  }
+  return fallback ?? routeAt(floor + 22 + offset, 20 + Math.min(offset, 20));
+}
+
+export function diagramLabelBox(position, { width, height }) {
+  return { x: position.x - width / 2, y: position.y - height / 2, width, height };
+}
+
+function segmentPoint({ start, end }, ratio) {
+  return { x: start.x + (end.x - start.x) * ratio, y: start.y + (end.y - start.y) * ratio };
+}
+
+/** Place each grip on its end of the route, with space around the port itself. */
+export function diagramGripPosition({ segments }, end) {
+  const from = end === 'from';
+  const segment = from ? segments[0] : segments.at(-1);
+  if (!segment) return null;
+  const distance = Math.min(segments.length === 1 ? 1 / 3 : 1, 26 / (segment.width + segment.height));
+  return segmentPoint(segment, from ? distance : 1 - distance);
+}
+
+export function diagramRouteLabel(geometry, route, occupied, size, otherSegments, branch, nearDestination = false) {
+  let ordered = route.segments;
+  if (nearDestination || branch === 'destination') ordered = [...ordered].reverse();
+  else if (!branch) ordered = [...ordered].sort((a, b) => b.width + b.height - a.width - a.height);
+  const anchors = ordered.flatMap(segment => [.5, .25, .75].map(ratio => ({ ...segmentPoint(segment, ratio), horizontal: segment.horizontal })));
+  const fits = (position, clearLines = true) => {
+    const box = diagramLabelBox(position, size);
+    return box.x >= 3 && box.y >= 3 && occupied.every(other => !geometry.overlaps(box, other)) &&
+      (!clearLines || otherSegments.every(segment => !segmentCrossesBox(segment, box, 2)));
+  };
+  const alongside = (distance, { x, y, horizontal }) => horizontal
+    ? [{ x, y: y - size.height / 2 - distance }, { x, y: y + size.height / 2 + distance }]
+    : [{ x: x - size.width / 2 - distance, y }, { x: x + size.width / 2 + distance, y }];
+  const candidates = [5, 13, 24, 44].flatMap(distance => anchors.flatMap(anchor => alongside(distance, anchor)));
+  return (branch && anchors.find(position => fits(position, false))) ??
+    candidates.find(position => fits(position)) ??
+    candidates.find(position => fits(position, false)) ?? anchors[0] ?? { x: 24, y: 24 };
+}

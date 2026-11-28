@@ -1,0 +1,450 @@
+/* UML marks on the interactive Studio surface. The workspace supplies theme and print tokens. */
+.architecture-studio {
+  --uml-element: #e4edf9;
+  --uml-node-top: #e5edf6;
+  --uml-node-side: #d5e2f0;
+}
+
+html.dark-mode .architecture-studio {
+  --uml-element: #243b54;
+  --uml-node-top: #2b4360;
+  --uml-node-side: #213650;
+}
+
+/* Studio supplies dark colors before the shared stylesheet's SVG filter. */
+html.dark-mode .post-content .architecture-studio svg { filter: none; }
+
+.architecture-studio .studio-diagram-node:where([data-notation="component"]) {
+  inline-size: 13.25em;
+  border: 1.5px solid var(--diagram-wire);
+  border-radius: 0;
+  background: var(--uml-element);
+  box-shadow: none;
+}
+
+.architecture-studio .studio-diagram-node[data-notation="named-connector"] {
+  inline-size: 16em;
+  border: 3px double var(--diagram-wire);
+  border-radius: .25em;
+  background: var(--studio-surface);
+  box-shadow: none;
+}
+
+.architecture-studio .studio-diagram-node[data-notation="named-connector"].is-selected {
+  border-color: var(--studio-accent);
+  box-shadow: 0 0 0 1px var(--studio-accent);
+}
+
+.architecture-studio .studio-uml-connector-kind {
+  display: block;
+  padding-inline: .3em;
+  color: var(--studio-muted);
+  font-size: .9em;
+}
+
+.architecture-studio .studio-diagram-route[data-notation="connector-arm"] {
+  stroke-dasharray: 5 3;
+}
+
+.architecture-studio .studio-connector-attachments {
+  display: grid;
+  gap: .25em;
+  margin: .25em 0;
+  padding-inline-start: 1.25em;
+}
+
+.architecture-studio .studio-connector-attachments button {
+  max-inline-size: 100%;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.architecture-studio .studio-uml-structure-frame {
+  fill: none;
+  stroke: var(--diagram-wire);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.architecture-studio .studio-uml-structure-title {
+  fill: var(--studio-muted);
+  font-weight: 700;
+}
+
+.architecture-studio .studio-diagram-node:where([data-notation="boundary-port"]) {
+  inline-size: 10.8em;
+  border-color: transparent;
+  background: var(--diagram-paper);
+  box-shadow: none;
+}
+
+.architecture-studio [data-notation="boundary-port"] .studio-diagram-ports {
+  position: absolute;
+  inset-block: 0;
+  display: flex;
+  align-items: center;
+  inline-size: 1.65em;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.architecture-studio [data-notation="boundary-port"][data-kind="input"] .studio-diagram-ports { inset-inline-end: .28em; }
+.architecture-studio [data-notation="boundary-port"][data-kind="output"] .studio-diagram-ports { inset-inline-start: .28em; }
+.architecture-studio [data-notation="boundary-port"] .studio-diagram-port-column { inline-size: 100%; }
+.architecture-studio [data-notation="boundary-port"] .studio-diagram-port-column:empty,
+.architecture-studio [data-notation="boundary-port"] :is(.studio-diagram-port-name, .studio-diagram-port-event) { display: none; }
+.architecture-studio [data-notation="boundary-port"][data-kind="input"] { padding-inline-end: 1.85em; }
+.architecture-studio [data-notation="boundary-port"][data-kind="output"] { padding-inline-start: 1.85em; }
+
+.architecture-studio .studio-uml-instance-title {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  padding-inline-start: .26em;
+  line-height: 1.23;
+}
+
+.architecture-studio .studio-uml-instance-title .studio-diagram-node-label {
+  display: inline-block;
+  min-block-size: 1.65em;
+  padding: .2em 0;
+  white-space: normal;
+}
+
+.architecture-studio .studio-uml-instance-title:not(.studio-uml-role-title),
+.architecture-studio .studio-uml-instance-title:not(.studio-uml-role-title) .studio-diagram-node-label {
+  text-decoration: underline;
+  text-underline-offset: .16em;
+}
+
+.architecture-studio .studio-uml-classifier { color: var(--studio-text); }
+
+.architecture-studio .studio-uml-component-glyph {
+  flex: 0 0 auto;
+  inline-size: 1.25em;
+  block-size: 1.15em;
+  margin-block-start: .38em;
+  margin-inline: .12em;
+  fill: var(--uml-element);
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+
+.architecture-studio .studio-diagram-open-definition {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  inline-size: 2em;
+  padding-inline: .13em;
+  background: transparent;
+  text-decoration: none;
+}
+
+.architecture-studio .studio-diagram-open-definition .studio-uml-component-glyph { margin: 0; }
+.architecture-studio .studio-diagram-open-indicator {
+  position: absolute;
+  inset-block-start: .13em;
+  inset-inline-end: .08em;
+  font-size: .9em;
+  line-height: 1;
+}
+
+.architecture-studio .studio-diagram-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: .35em;
+  border-color: var(--studio-border);
+  border-radius: .35em;
+  background: var(--studio-surface);
+  padding-inline: .58em;
+  cursor: grab;
+  touch-action: none;
+}
+
+.architecture-studio .studio-diagram-tool:active { cursor: grabbing; }
+.architecture-studio .studio-diagram-tool .studio-uml-component-glyph { margin: 0; }
+.architecture-studio .studio-diagram-tool :is(.studio-uml-component-glyph, .studio-uml-palette-glyph) {
+  color: var(--studio-emphasis-text);
+}
+.architecture-studio .studio-uml-palette-glyph {
+  flex: 0 0 auto;
+  inline-size: 1.25em;
+  block-size: 1.15em;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  fill: none;
+}
+
+.architecture-studio .studio-uml-extend {
+  position: absolute;
+  inset-block-start: -.38em;
+  display: inline-grid;
+  place-items: center;
+  inline-size: 1.22em;
+  block-size: 1.22em;
+  border: 1px solid var(--studio-accent);
+  border-radius: .2em;
+  background: var(--studio-emphasis);
+  color: var(--studio-emphasis-text);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.architecture-studio .studio-diagram-port[data-direction="input"] .studio-uml-extend { inset-inline-start: -1.2em; }
+.architecture-studio .studio-diagram-port[data-direction="output"] .studio-uml-extend { inset-inline-end: -1.2em; }
+.architecture-studio .studio-diagram-port:focus-visible .studio-uml-extend,
+.architecture-studio .studio-diagram-port:hover .studio-uml-extend {
+  background: var(--studio-accent);
+  color: var(--studio-accent-text);
+}
+
+.architecture-studio .studio-uml-pin {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 50%;
+  box-sizing: border-box;
+  inline-size: .66em;
+  block-size: .66em;
+  transform: translateY(-50%);
+  border: 2px solid var(--diagram-wire);
+  background: var(--studio-bg);
+}
+
+.architecture-studio .studio-diagram-port[data-direction="input"] .studio-uml-pin { inset-inline-start: -.78em; }
+.architecture-studio .studio-diagram-port[data-direction="output"] .studio-uml-pin { inset-inline-end: -.78em; }
+.architecture-studio .studio-diagram-port.is-connection-source .studio-uml-pin { background: var(--studio-accent); }
+.architecture-studio .studio-diagram-port.is-connection-valid .studio-uml-pin { border-color: var(--diagram-compatible); }
+.architecture-studio .studio-diagram-port.is-connection-invalid .studio-uml-pin { border-style: dashed; }
+
+.architecture-studio .studio-diagram-port-state {
+  position: absolute;
+  inset-block-start: .07em;
+  background: var(--studio-bg);
+  color: var(--studio-text);
+}
+.architecture-studio .studio-diagram-port[data-direction="input"] .studio-diagram-port-state { inset-inline-end: .15em; }
+.architecture-studio .studio-diagram-port[data-direction="output"] .studio-diagram-port-state { inset-inline-start: .15em; }
+
+.architecture-studio .studio-diagram-node:is([data-notation="device"], [data-notation="host-role"]) {
+  --uml-depth: .7em;
+  --uml-outline: var(--diagram-wire);
+  inline-size: var(--diagram-host-width, 12.4em);
+  min-block-size: var(--diagram-host-height, auto);
+  border: 1.5px solid var(--uml-outline);
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--studio-surface);
+}
+
+.architecture-studio .studio-diagram-node:is([data-notation="device"], [data-notation="host-role"]).is-selected {
+  --uml-outline: var(--studio-accent);
+  box-shadow: 0 0 0 1px var(--studio-accent);
+}
+
+.architecture-studio :is([data-notation="device"], [data-notation="host-role"])::before,
+.architecture-studio :is([data-notation="device"], [data-notation="host-role"])::after {
+  content: "";
+  position: absolute;
+  box-sizing: border-box;
+  border: 1.5px solid var(--uml-outline);
+  pointer-events: none;
+}
+
+.architecture-studio :is([data-notation="device"], [data-notation="host-role"])::before {
+  inline-size: calc(100% + 2px);
+  block-size: var(--uml-depth);
+  inset: auto auto calc(100% + 1px) -1px;
+  border-block-end: 0;
+  background: var(--uml-node-top);
+  transform: skewX(-45deg);
+  transform-origin: left bottom;
+}
+
+.architecture-studio :is([data-notation="device"], [data-notation="host-role"])::after {
+  inline-size: var(--uml-depth);
+  block-size: calc(100% + 2px);
+  inset: -1px auto auto calc(100% + 1px);
+  border-inline-start: 0;
+  border-block-start-color: transparent;
+  background: var(--uml-node-side);
+  transform: skewY(-45deg);
+  transform-origin: left top;
+}
+
+.architecture-studio [data-notation="device"] .studio-diagram-ports {
+  position: relative;
+  z-index: 1;
+}
+
+.architecture-studio .studio-uml-device-kind {
+  display: block;
+  padding-inline: .35em;
+  text-align: start;
+  color: var(--studio-muted);
+}
+
+.architecture-studio .studio-uml-host-contents {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.architecture-studio .studio-uml-host-contents > .studio-diagram-node { pointer-events: auto; }
+.architecture-studio .studio-diagram-node.is-drop-device {
+  outline: 3px dashed var(--studio-accent);
+  outline-offset: 4px;
+}
+.architecture-studio .studio-uml-compartment:empty { display: none; }
+.architecture-studio .studio-uml-compartment:not(:empty) {
+  display: grid;
+  gap: .25em;
+  margin-block-start: .4em;
+  border-block-start: 1px solid var(--diagram-wire);
+  padding-block-start: .35em;
+}
+
+.architecture-studio :is(.studio-uml-internal, .studio-uml-contained-reference) {
+  position: static;
+  transform: none;
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+.architecture-studio .studio-diagram-node:where([data-notation="state"]) {
+  border: 1.5px solid var(--diagram-wire);
+  border-radius: .85em;
+  background: var(--uml-element);
+}
+
+.architecture-studio .studio-diagram-node[data-notation="action"] {
+  border-radius: .85em;
+  box-shadow: none;
+}
+.architecture-studio .studio-diagram-node[data-notation="initial"] {
+  inline-size: 1.85em;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.architecture-studio .studio-diagram-node[data-notation="initial"] .studio-diagram-node-header {
+  display: grid;
+  justify-items: center;
+}
+.architecture-studio .studio-uml-start-dot {
+  flex: 0 0 auto;
+  inline-size: 1.1em;
+  block-size: 1.1em;
+  border-radius: 50%;
+  background: var(--studio-text);
+}
+
+.architecture-studio .studio-diagram-node[data-notation="event"] {
+  --uml-event-profile: polygon(0 0, 92% 0, 100% 50%, 92% 100%, 0 100%);
+  border: 0;
+  border-radius: 0;
+  padding-inline: .72em .85em;
+  background: transparent;
+  box-shadow: none;
+}
+
+.architecture-studio .studio-diagram-node[data-event-direction="receive"] {
+  --uml-event-profile: polygon(0 0, 100% 0, 100% 100%, 0 100%, 8% 50%);
+  padding-inline-start: 1.05em;
+}
+
+.architecture-studio .studio-diagram-node[data-notation="event"]::before,
+.architecture-studio .studio-diagram-node[data-notation="event"]::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  clip-path: var(--uml-event-profile);
+  background: var(--diagram-wire);
+  pointer-events: none;
+}
+
+.architecture-studio .studio-diagram-node[data-notation="event"]::after { inset: 2px; background: var(--studio-bg); }
+.architecture-studio .studio-diagram-node[data-notation="event"].is-selected::before { background: var(--studio-accent); }
+.architecture-studio .studio-diagram-node[data-notation="event"] { isolation: isolate; }
+
+.architecture-studio .studio-diagram-node[data-notation="note"] { border-radius: .15em 1em .15em .15em; }
+.architecture-studio .studio-diagram-route[data-presentation="observation"] { stroke-dasharray: 4 4; }
+.architecture-studio .studio-diagram-edge[data-notation="transition"] {
+  max-inline-size: 16em;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.architecture-studio .studio-uml-static-label:empty { display: none; }
+.architecture-studio .studio-uml-static-label { cursor: default; }
+
+.studio-attachment-dialog {
+  box-sizing: border-box;
+  inline-size: min(30em, calc(100% - 2rem));
+  max-block-size: calc(100% - 2rem);
+  margin: auto;
+  padding: 1em;
+  border: 2px solid var(--studio-border);
+  border-radius: .5em;
+  overflow: auto;
+  background: var(--studio-bg);
+  color: var(--studio-text);
+}
+
+.studio-attachment-dialog h2 { margin: 0; }
+.studio-attachment-dialog::backdrop { background: rgb(10 24 38 / 55%); }
+.studio-attachment-dialog [role="status"]:empty { display: none; }
+
+@media (max-width: 680px) {
+  .architecture-studio .studio-diagram-tool {
+    touch-action: pan-y;
+  }
+}
+
+@media print {
+  .studio-attachment-dialog { display: none; }
+}
+
+.architecture-studio .studio-diagram-node.has-model-error {
+  border-color: var(--studio-error);
+  box-shadow: 0 0 0 2px var(--studio-error);
+}
+.architecture-studio .studio-diagram-node.has-model-error > .studio-diagram-node-header::before,
+.architecture-studio .studio-diagram-node.has-model-error:is([data-notation="device"], [data-notation="host-role"]) > div > .studio-diagram-node-header::before {
+  content: "!" / "";
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  inline-size: 1.25em;
+  block-size: 1.25em;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  background: var(--studio-error-bg);
+  color: var(--studio-error);
+  font-weight: 700;
+}
+.architecture-studio .studio-diagram-port.has-model-error {
+  color: var(--studio-error);
+  background: var(--studio-error-bg);
+}
+.architecture-studio .studio-diagram-port.has-model-error .studio-uml-pin {
+  border: 2px dashed var(--studio-error);
+  background: var(--studio-error-bg);
+}
+.architecture-studio .studio-diagram-route.has-model-error {
+  stroke: var(--studio-error);
+  stroke-width: 3;
+  stroke-dasharray: 8 4;
+}
+.architecture-studio .studio-diagram-route.has-model-error.is-selected { stroke-width: 5; }
+.architecture-studio .studio-diagram-edge.has-model-error .studio-diagram-edge-caption { color: var(--studio-error); }
+
+@media (forced-colors: active) {
+  .architecture-studio .studio-uml-pin { border-color: CanvasText; }
+  .architecture-studio .studio-uml-start-dot {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+}

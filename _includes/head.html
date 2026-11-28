@@ -244,6 +244,14 @@
   <link rel="stylesheet" href="{{ '/js/ArchUML/css/c4-editor.css' | relative_url }}?v={{ asset_version }}">
   <link rel="stylesheet" href="{{ '/css/c4-editor-theme.css' | relative_url }}?v={{ asset_version }}">
   {% endif %}
+  {% if page.architecture_studio %}
+  <link rel="stylesheet" href="{{ '/css/architecture-studio.css' | relative_url }}?v={{ asset_version }}">
+  <link rel="stylesheet" href="{{ '/css/architecture-studio-tools.css' | relative_url }}?v={{ asset_version }}">
+  <link rel="stylesheet" href="{{ '/css/architecture-studio-diagram.css' | relative_url }}?v={{ asset_version }}">
+  <link rel="stylesheet" href="{{ '/css/architecture-studio-uml.css' | relative_url }}?v={{ asset_version }}">
+  <link rel="stylesheet" href="{{ '/css/architecture-studio-hints.css' | relative_url }}?v={{ asset_version }}">
+  <script src="{{ '/js/ArchUML/diagram-editor/de-geometry.js' | relative_url }}?v={{ asset_version }}" defer></script>
+  {% endif %}
   {% if page.layout == 'sebook' or page.layout == 'sebook-combined' or page.url contains '/SEBook/' %}
   {% comment %}C4 figures on SEBook pages gain an "Open in the C4 editor" link (spec §6.5).{% endcomment %}
   <meta name="archuml-c4-editor" content="{{ '/SEBook/tools/c4-editor' | relative_url }}">

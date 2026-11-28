@@ -483,6 +483,60 @@ info_nav_title: "Keyboard shortcuts"
     </tbody>
   </table>
 
+  <h3 id="architecture-studio-tabs">Architecture Studio</h3>
+  <table class="shortcuts-table">
+    <caption>Navigation, source editing, and diagram shortcuts in Architecture Studio.</caption>
+    <thead>
+      <tr><th scope="col">Keys</th><th scope="col">Action</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="shortcuts-keys-cell"><kbd>←</kbd> or <kbd>→</kbd></td>
+        <td>Switch between the diagram and the domain-specific language while its tab is focused.</td>
+      </tr>
+      <tr>
+        <td class="shortcuts-keys-cell"><kbd>Home</kbd> or <kbd>End</kbd></td>
+        <td>Open the first or last tab while a representation tab is focused.</td>
+      </tr>
+      <tr>
+        <td class="shortcuts-keys-cell"><kbd>Ctrl</kbd><span class="key-sep">+</span><kbd>Space</kbd></td>
+        <td>Show completion suggestions at the source cursor. You can also choose Suggest.</td>
+      </tr>
+      <tr>
+        <td class="shortcuts-keys-cell"><kbd>↑</kbd> or <kbd>↓</kbd><br><kbd>Enter</kbd><br><kbd>Esc</kbd></td>
+        <td>While suggestions are open, select an entry with the arrow keys, insert the selection with Enter, or close the list with Esc. Tab can leave the editor.</td>
+      </tr>
+      <tr>
+        <td class="shortcuts-keys-cell"><kbd>Enter</kbd> or <kbd>Space</kbd><br><kbd>Esc</kbd></td>
+        <td>On a selected wire, activate Move source or Move destination. Activate a compatible port to finish the change, or press Esc to cancel a pending rewire.</td>
+      </tr>
+      <tr>
+        <td class="shortcuts-keys-cell"><kbd>Esc</kbd></td>
+        <td>Cancel a pending palette placement and clear its outline.</td>
+      </tr>
+      <tr>
+        <td class="shortcuts-keys-cell">Two-finger scroll<br>Pinch or <kbd>Ctrl</kbd> / <kbd>Cmd</kbd> + scroll</td>
+        <td>Over a diagram, pan in either axis or zoom around the pointer. Pan buttons and Fit are also available in Diagram tools.</td>
+      </tr>
+      <tr>
+        <td class="shortcuts-keys-cell"><kbd>Shift</kbd><span class="key-sep">+</span><kbd>F10</kbd> or <kbd>Menu</kbd></td>
+        <td>With a component focused, open its action menu. You can also right-click it or choose its Actions button.</td>
+      </tr>
+      <tr>
+        <td class="shortcuts-keys-cell"><kbd>↑</kbd>, <kbd>↓</kbd>, <kbd>Home</kbd>, <kbd>End</kbd>, and <kbd>Esc</kbd></td>
+        <td>In a component action menu, move between actions or close it and return focus.</td>
+      </tr>
+      <tr>
+        <td class="shortcuts-keys-cell"><kbd>Ctrl</kbd><span class="key-sep">+</span><kbd>Z</kbd> or <kbd>Cmd</kbd><span class="key-sep">+</span><kbd>Z</kbd></td>
+        <td>Undo the last applied change to the design or diagram layout while the workspace has focus. Text fields keep their own undo.</td>
+      </tr>
+      <tr>
+        <td class="shortcuts-keys-cell"><kbd>Ctrl</kbd><span class="key-sep">+</span><kbd>Y</kbd> or <kbd>Ctrl</kbd><span class="key-sep">+</span><kbd>Shift</kbd><span class="key-sep">+</span><kbd>Z</kbd><br>macOS <kbd>Cmd</kbd><span class="key-sep">+</span><kbd>Shift</kbd><span class="key-sep">+</span><kbd>Z</kbd></td>
+        <td>Redo the last undone change while the workspace has focus. Text fields keep their own redo.</td>
+      </tr>
+    </tbody>
+  </table>
+
   <h3 id="uml-playground">UML visual editors</h3>
   <p class="shortcuts-note">Shortcuts active inside the visual editor on <a href="{{ '/SEBook/tools/uml-playground' | relative_url }}">/SEBook/tools/uml-playground</a> and <a href="{{ '/SEBook/tools/uml-editor' | relative_url }}">/SEBook/tools/uml-editor</a> when <em>Visual edit</em> is checked.</p>
   <table class="shortcuts-table">
@@ -786,7 +840,7 @@ info_nav_title: "Keyboard shortcuts"
     <tbody>
       <tr>
         <td class="shortcuts-keys-cell"><kbd>Esc</kbd></td>
-        <td>Hide visible tooltips, including section previews on blog read-aloud timelines and diagram fit/restore help.</td>
+        <td>Hide visible tooltips, including the question-mark hints in Architecture Studio, section previews on blog read-aloud timelines, and diagram fit/restore help.</td>
       </tr>
     </tbody>
   </table>

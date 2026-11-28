@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "presentation": {
+    "animation": {
+      "page": "/assets/video-narration/studio_queue.html",
+      "theme": "studio-demo",
+      "styles": ["/css/video-narration-studio-demo.css"],
+      "scripts": ["/js/video-narration/studio-demo.js"]
+    }
+  },
+  "resources": {},
+  "scenes": {
+    "scenario": {
+      "state": { "animation": true, "show": ["animation"] },
+      "cues": {
+        "requirement": { "footage": [{ "image": "workload" }, { "image": "milestones", "word": "eighty" }] },
+        "shared": { "footage": [{ "image": "deployment" }, { "image": "display-behavior", "word": "twenty" },
+          { "image": "archive-behavior", "word": "archive" }, { "image": "deployment", "word": "own" }] }
+      }
+    },
+    "call": {
+      "state": { "animation": true, "show": ["animation"] },
+      "cues": {
+        "design": { "footage": [{ "image": "call-architecture" }, { "image": "call-connector", "word": "confirmation" }] },
+        "trace": { "footage": [{ "image": "call-trace" }] }
+      }
+    },
+    "events": {
+      "state": { "animation": true, "show": ["animation"] },
+      "cues": {
+        "design": { "footage": [{ "image": "event-architecture" }, { "image": "event-connector", "word": "subscribes" }] },
+        "trace": { "footage": [{ "image": "event-trace" }] }
+      }
+    },
+    "comparison": {
+      "state": { "animation": true, "show": ["animation"] },
+      "cues": {
+        "display": { "footage": [{ "image": "compare-display" }, { "image": "compare-operator", "word": "operator" }] },
+        "confirmation": { "footage": [{ "image": "compare-archive" }, { "image": "compare-signals", "word": "synchronous" }] },
+        "choice": { "footage": [{ "image": "compare-summary" }, { "image": "compare-signals", "word": "matched" }] }
+      }
+    }
+  }
+}

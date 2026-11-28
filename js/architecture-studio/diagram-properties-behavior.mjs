@@ -1,0 +1,115 @@
+import { idOptions, node, numberField, selectField, wrapField } from './editor-forms.mjs';
+import {
+  disclosure, editableSequence, fieldValues, identifierField, optionalSelect,
+} from './diagram-properties-controls.mjs';
+import { routingProperties } from './diagram-properties-routing.mjs';
+
+const stateOptions = type => (type.states ?? []).map(value => ({ value }));
+
+export function componentTypeProperties(form, record) {
+  const fields = { id: identifierField('Component type ID', record.id) };
+  if (record.states?.length) {
+    fields.initialState = selectField('Initial state', stateOptions(record), record.initialState);
+  }
+  return fieldValues(form, fields);
+}
+
+function portProperties(form, record) {
+  return fieldValues(form, {
+    id: identifierField('Port ID', record.id), event: identifierField('Event type', record.event),
+  });
+}
+
+function stateProperties(form, record) {
+  const id = identifierField('State ID', record.id);
+  const checked = node('input');
+  checked.type = 'checkbox';
+  checked.checked = record.initial;
+  checked.disabled = record.initial;
+  const initial = wrapField('Initial state', checked, () => checked.checked);
+  return fieldValues(form, { id, initial });
+}
+
+function emissionProperties(form, record, type) {
+  return fieldValues(form, { output: selectField('Output port to emit', idOptions(type.outputs), record.output) });
+}
+
+function timerProperties(form, record, type) {
+  return fieldValues(form, {
+    input: selectField('Timed input port', idOptions(type.inputs), record.input),
+    delayMs: numberField('Timer delay (ms)', record.delayMs),
+  });
+}
+
+function outcomeProperties(form, record, type) {
+  const readOutcome = fieldValues(form, {
+    probability: numberField('Probability', record.probability, { max: 1 }),
+    durationMs: numberField('Service time (ms)', record.durationMs),
+    nextState: optionalSelect('Next state', stateOptions(type), record.nextState, 'Keep current state'),
+  });
+  const emitted = disclosure('Emitted outputs');
+  const results = editableSequence(emitted, {
+    label: 'emission', initial: record.emit,
+    initialValue: () => ({ output: type.outputs[0]?.id }),
+    render: (group, value) => ({ read: emissionProperties(group, typeof value === 'string' ? { output: value } : value, type) }),
+  });
+  results.add.disabled = type.outputs.length === 0;
+  const scheduled = disclosure('Scheduled inputs');
+  const timers = editableSequence(scheduled, {
+    label: 'timer', initial: record.timers ?? [],
+    initialValue: () => ({ input: type.inputs[0]?.id, delayMs: 0 }),
+    render: (group, value) => ({ read: timerProperties(group, value, type) }),
+  });
+  timers.add.disabled = type.inputs.length === 0;
+  form.append(emitted, scheduled);
+  return () => {
+    const pending = timers.read();
+    return { ...readOutcome(), emit: results.read().map(row => row.output), timers: pending.length ? pending : undefined };
+  };
+}
+
+function handlerProperties(form, record, type) {
+  const requestClass = identifierField('Guard request class', record.requestClass, true);
+  const readGuard = fieldValues(form, {
+    input: selectField('Trigger input', idOptions(type.inputs), record.input),
+    state: optionalSelect('Guard state', stateOptions(type), record.state, 'Any state'),
+    requestClass: { ...requestClass, read: () => requestClass.read() || undefined },
+  });
+  const details = disclosure('Edit outcomes together');
+  details.append(node('p', 'Outcome probabilities must add to 1. The simulator chooses one outcome per handler invocation.', 'studio-help'));
+  const outcomes = editableSequence(details, {
+    label: 'outcome', initial: record.outcomes,
+    initialValue: () => ({ probability: 0, durationMs: 0, emit: [] }),
+    render: (group, value) => ({ read: outcomeProperties(group, value, type) }),
+  });
+  form.append(details);
+  return () => ({ ...readGuard(), outcomes: outcomes.read() });
+}
+
+function oneOutcomeProperties(form, record, type) {
+  const read = outcomeProperties(form, record, type);
+  const handler = type.handlers.find(entry => entry.outcomes.includes(record));
+  if (handler.outcomes.length > 1) {
+    form.append(node('p', 'Changing this probability redistributes the remaining probability among the other outcomes. Select the handler to assign all probabilities together.', 'studio-help'));
+  }
+  return read;
+}
+
+const behaviorFields = {
+  type: componentTypeProperties,
+  input: portProperties,
+  output: portProperties,
+  state: stateProperties,
+  handler: handlerProperties,
+  outcome: oneOutcomeProperties,
+  alternative: oneOutcomeProperties,
+  route: routingProperties,
+  emission: emissionProperties,
+  timer: timerProperties,
+  trigger: (form, record, type) => fieldValues(form, { input: selectField('Trigger input', idOptions(type.inputs), record.input) }),
+  'state-change': (form, record, type) => fieldValues(form, { nextState: selectField('Next state', stateOptions(type), record.nextState) }),
+};
+
+export function behaviorProperties(form, item, type, model) {
+  return behaviorFields[item.kind]?.(form, item.record, type, model);
+}

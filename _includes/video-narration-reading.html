@@ -17,7 +17,7 @@
   <section class="nja-transcript-scene" id="{{ include.topic }}-reading-{{ scene.id }}" aria-labelledby="{{ include.topic }}-reading-{{ scene.id }}-title">
     <h3 id="{{ include.topic }}-reading-{{ scene.id }}-title">{{ scene_number }}. {{ scene.label | escape }}</h3>
     {% include narrated-pattern-parts.html scene=scene parts=lesson.parts label=lesson.parts_label %}
-    <p class="nja-purpose"><strong>Our task:</strong> {{ scene.purpose | escape }}</p>
+    {% if scene.purpose %}<p class="nja-purpose"><strong>Our task:</strong> {{ scene.purpose | escape }}</p>{% endif %}
     {% assign vn_previous_diagram = '' %}
     {% for cue in scene.cues %}
     {% assign vn_shown = cue.show | default: scene.show %}
@@ -57,7 +57,7 @@
         {% endcase %}
         {% endfor %}
       </div>
-      <p class="np-reading-note"><strong>Notice:</strong> {{ cue.note | escape }}</p>
+      {% if cue.note %}<p class="np-reading-note"><strong>Notice:</strong> {{ cue.note | escape }}</p>{% endif %}
       {% if cue.closer_look %}{% capture closer_reading_id %}{{ include.topic }}-reading{% endcapture %}{% include narration-closer-look.html topic=include.topic id=closer_reading_id scene=scene cue=cue mode='static' heading='h5' %}{% endif %}
     </section>
     {% endfor %}

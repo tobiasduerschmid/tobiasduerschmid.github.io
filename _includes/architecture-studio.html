@@ -1,0 +1,456 @@
+<section class="architecture-studio" data-architecture-studio aria-label="Architecture Studio workspace">
+  <div class="studio-controls">
+    <div class="studio-toolbar">
+      <h2 data-studio-title>Design workspace</h2>
+      <div class="studio-actions">
+        <button type="button" class="studio-primary studio-run" aria-label="Run simulation" data-studio-run>Run<span class="studio-run-long-label"> simulation</span></button>
+        <span data-studio-hint="run"></span>
+        <button type="button" data-studio-cancel hidden>Cancel simulation</button>
+      </div>
+    </div>
+    <div class="studio-primary-bar">
+      <div class="studio-view-switch" role="group" aria-label="Studio views">
+        <button type="button" data-studio-view="topology" aria-controls="architecture-studio-visual" aria-pressed="true">Architecture</button>
+        <button type="button" data-studio-view="deployment-diagram" aria-controls="architecture-studio-visual" aria-pressed="false">Deployment</button>
+        <button type="button" data-studio-view="workload-diagram" aria-controls="architecture-studio-visual" aria-pressed="false">Workloads</button>
+        <button type="button" data-studio-view="library" aria-controls="architecture-studio-visual" aria-pressed="false">Library</button>
+        <button type="button" data-studio-view="results" aria-controls="architecture-studio-results" aria-pressed="false">Results</button>
+      </div>
+      <div class="studio-history" role="group" aria-label="Edit history">
+        <button type="button" data-studio-undo aria-disabled="true" aria-keyshortcuts="Control+Z Meta+Z">Undo</button>
+        <button type="button" data-studio-redo aria-disabled="true" aria-keyshortcuts="Control+Y Control+Shift+Z Meta+Shift+Z">Redo</button>
+      </div>
+      <div class="studio-actions studio-secondary-bar">
+        <details class="studio-popover" data-studio-project>
+          <summary>Project</summary>
+          <div class="studio-popover-body studio-project-body">
+            <a href="{{ '/SEBook/tools/architecture-studio-lesson' | relative_url }}">Watch the Studio tutorial</a>
+            <p data-studio-counts></p>
+            <form class="studio-form studio-name-form" data-studio-name-form>
+              <div class="studio-field">
+                <label for="architecture-studio-name">Design name</label>
+                <input type="text" id="architecture-studio-name" autocomplete="off" maxlength="120" required>
+              </div>
+              <button type="submit">Save design name</button>
+            </form>
+            <div class="studio-actions studio-example-picker">
+              <div class="studio-field">
+                <label for="architecture-studio-example">Example design</label>
+                <select id="architecture-studio-example" data-studio-example></select>
+              </div>
+              <button type="button" data-studio-load-example>Load example</button>
+            </div>
+            <div class="studio-actions">
+              <button type="button" data-studio-new>New design</button>
+              <button type="button" data-studio-download>Download JSON</button>
+            </div>
+            <div class="studio-field studio-file-picker">
+              <label for="architecture-studio-open">Open JSON design</label>
+              <input type="file" accept=".json,application/json" id="architecture-studio-open" data-studio-open>
+            </div>
+          </div>
+        </details>
+        <details class="studio-popover">
+          <summary>Analysis</summary>
+          <div class="studio-popover-body studio-menu-choices" role="group" aria-label="Analysis views">
+            <button type="button" data-studio-view="definitions" aria-controls="architecture-studio-definitions" aria-pressed="false">Definitions</button>
+            <button type="button" data-studio-view="design" aria-controls="architecture-studio-design" aria-pressed="false">Styles and tactics</button>
+            <button type="button" data-studio-view="comparison" aria-controls="architecture-studio-comparison" aria-pressed="false">Compare designs</button>
+            <button type="button" data-studio-view="scalability" aria-controls="architecture-studio-scalability" aria-pressed="false">Scalability</button>
+            <button type="button" data-studio-view="review" aria-controls="architecture-studio-review" aria-pressed="false">Architecture review</button>
+          </div>
+        </details>
+        <details class="studio-popover">
+          <summary aria-label="Model forms"><span class="studio-desktop-label">Model forms</span><span class="studio-phone-label">Forms</span></summary>
+          <div class="studio-popover-body studio-menu-choices" role="group" aria-label="Form views">
+            <button type="button" data-studio-view="components" aria-controls="architecture-studio-components" aria-pressed="false">Components</button>
+            <button type="button" data-studio-view="connections" aria-controls="architecture-studio-connections" aria-pressed="false">Connections</button>
+            <button type="button" data-studio-view="deployment" aria-controls="architecture-studio-deployment" aria-pressed="false">Deployment forms</button>
+            <button type="button" data-studio-view="workload" aria-controls="architecture-studio-workload" aria-pressed="false">Workload forms</button>
+            <button type="button" data-studio-view="json" aria-controls="architecture-studio-json" aria-pressed="false">Model JSON</button>
+          </div>
+        </details>
+      </div>
+    </div>
+    <p class="studio-notice" data-studio-save-status role="status"></p>
+    <p class="studio-notice" data-studio-run-status role="status"></p>
+    <div class="studio-diagnostics" data-studio-diagnostics role="alert"></div>
+  </div>
+
+  <section class="studio-panel studio-visual-panel" data-studio-panel="diagram" id="architecture-studio-visual" aria-labelledby="architecture-studio-visual-title">
+    <div class="studio-visual-header">
+      <div class="studio-visual-heading">
+        <button type="button" data-studio-diagram-back hidden>Back</button>
+        <h2 id="architecture-studio-visual-title" data-studio-diagram-title tabindex="-1">Architecture</h2>
+      </div>
+      <div class="studio-presentation-tabs" role="tablist" aria-label="Model representation">
+        <button type="button" role="tab" id="architecture-studio-diagram-tab" aria-controls="architecture-studio-diagram-pane" aria-selected="true" data-studio-representation="diagram">Diagram</button>
+        <button type="button" role="tab" id="architecture-studio-dsl-tab" aria-controls="architecture-studio-dsl-pane" aria-selected="false" tabindex="-1" data-studio-representation="dsl">DSL</button>
+      </div>
+      <span data-studio-hint="diagram"></span>
+      <button type="button" data-studio-diagram-alternate hidden></button>
+      <button type="button" class="studio-diagram-settings" data-studio-diagram-settings hidden>Component settings</button>
+      <button type="button" class="studio-component-actions" data-studio-component-actions aria-haspopup="menu" aria-expanded="false" aria-controls="architecture-studio-component-menu" hidden>Actions</button>
+      <details class="studio-diagram-commands" data-studio-diagram-commands open>
+        <summary aria-label="Diagram tools">Tools</summary>
+        <div class="studio-actions studio-diagram-tools" role="group" aria-label="Diagram tools">
+          <div class="studio-zoom" role="group" aria-label="Zoom">
+            <button type="button" data-studio-diagram-zoom-out aria-label="Zoom out">−</button>
+            <output data-studio-diagram-zoom aria-label="Diagram zoom">100%</output>
+            <button type="button" data-studio-diagram-zoom-in aria-label="Zoom in">+</button>
+          </div>
+          <button type="button" data-studio-diagram-fit aria-label="Fit diagram">Fit</button>
+          <button type="button" data-studio-diagram-reset-layout aria-disabled="true">Reset layout</button>
+          <details class="studio-popover">
+            <summary>Pan</summary>
+            <div class="studio-popover-body studio-menu-choices" role="group" aria-label="Pan diagram">
+              <button type="button" data-studio-diagram-pan="left">Pan left</button>
+              <button type="button" data-studio-diagram-pan="right">Pan right</button>
+              <button type="button" data-studio-diagram-pan="up">Pan up</button>
+              <button type="button" data-studio-diagram-pan="down">Pan down</button>
+            </div>
+          </details>
+        </div>
+      </details>
+    </div>
+    <div id="architecture-studio-diagram-pane" role="tabpanel" aria-labelledby="architecture-studio-diagram-tab" data-studio-representation-pane="diagram">
+      <div id="architecture-studio-component-menu" class="studio-component-menu" data-studio-component-menu role="menu" popover="manual" hidden></div>
+      <div class="studio-palette-frame" data-studio-diagram-add>
+        <span id="architecture-studio-palette-label">Add</span>
+        <button type="button" class="studio-palette-toggle" data-studio-palette-toggle aria-label="Add elements" aria-controls="architecture-studio-palette" aria-expanded="false" hidden>Add</button>
+        <div id="architecture-studio-palette" class="studio-palette" data-studio-palette role="group" aria-labelledby="architecture-studio-palette-label"></div>
+      </div>
+      <p class="studio-diagram-description" data-studio-diagram-description></p>
+      <div class="studio-diagram-workspace" data-studio-diagram-workspace>
+        <div class="studio-diagram-board">
+          <div class="studio-gesture-hud">
+            <p class="studio-notice studio-diagram-status" data-studio-diagram-status role="status"></p>
+            <div class="studio-actions studio-gesture-actions">
+              <button type="button" data-studio-diagram-connect-new hidden>Create connected element</button>
+              <button type="button" data-studio-diagram-cancel hidden>Cancel gesture</button>
+            </div>
+          </div>
+          <div class="studio-diagram-viewport" aria-label="Diagram canvas" role="region" data-studio-viewport></div>
+        </div>
+        <section class="studio-diagram-properties" aria-labelledby="architecture-studio-properties-title" data-studio-properties-panel hidden>
+          <h3 id="architecture-studio-properties-title">Properties</h3>
+          <div data-studio-properties></div>
+        </section>
+      </div>
+      <details class="studio-notation-key" data-studio-notation hidden>
+        <summary>Diagram notation</summary>
+        <p data-studio-notation-description></p>
+      </details>
+    </div>
+    <div id="architecture-studio-dsl-pane" class="studio-dsl-pane" role="tabpanel" aria-labelledby="architecture-studio-dsl-tab" data-studio-representation-pane="dsl" hidden>
+      <p class="studio-help" id="architecture-studio-dsl-help">Edit the domain-specific language for this view. Apply changes to update the diagram and the executable model.</p>
+      <form class="studio-form" data-studio-dsl-form>
+        <div class="studio-field studio-dsl-source-frame">
+          <div class="studio-dsl-source-header">
+            <label for="architecture-studio-dsl-source">DSL source</label>
+            <div class="studio-hint-label">
+              <button type="button" data-studio-dsl-suggest aria-controls="architecture-studio-dsl-suggestions" aria-expanded="false" aria-keyshortcuts="Control+Space">Suggest</button>
+              <span data-studio-hint="dsl"></span>
+            </div>
+          </div>
+          <div class="studio-dsl-editor" data-studio-dsl-editor>
+            <div class="studio-dsl-mirror" aria-hidden="true" inert><pre data-studio-dsl-mirror></pre></div>
+            <textarea id="architecture-studio-dsl-source" data-studio-dsl-source rows="16" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-autocomplete="list" aria-controls="architecture-studio-dsl-suggestions" aria-keyshortcuts="Control+Space" aria-describedby="architecture-studio-dsl-help architecture-studio-dsl-assist-help architecture-studio-dsl-error architecture-studio-dsl-status"></textarea>
+            <ul id="architecture-studio-dsl-suggestions" class="studio-dsl-suggestions" data-studio-dsl-suggestions role="listbox" aria-label="Completion suggestions" hidden></ul>
+          </div>
+          <p class="sr-only" id="architecture-studio-dsl-assist-help">Choose Suggest or press Control plus Space for completions. Use the arrow keys to select, Enter to insert, or Escape to close.</p>
+          <span class="sr-only" data-studio-dsl-suggest-status role="status"></span>
+        </div>
+        <div class="studio-actions">
+          <button type="submit" class="studio-primary" data-studio-dsl-apply disabled>Apply text</button>
+          <button type="button" data-studio-dsl-discard disabled>Discard text edits</button>
+        </div>
+        <p class="studio-notice" id="architecture-studio-dsl-error" data-studio-dsl-error role="alert"></p>
+        <p class="studio-notice" id="architecture-studio-dsl-status" data-studio-dsl-status role="status"></p>
+        <details data-studio-dsl-current hidden>
+          <summary>Current design text</summary>
+          <div class="studio-field">
+            <label for="architecture-studio-dsl-reference">Current design source</label>
+            <textarea id="architecture-studio-dsl-reference" data-studio-dsl-reference rows="10" readonly spellcheck="false"></textarea>
+          </div>
+          <button type="button" data-studio-dsl-rebase>Continue editing against current design</button>
+        </details>
+      </form>
+    </div>
+  </section>
+
+  <section class="studio-panel" data-studio-panel="components" id="architecture-studio-components" aria-labelledby="architecture-studio-components-title" hidden>
+    <h2 id="architecture-studio-components-title" tabindex="-1">Components and behavior</h2>
+    <p>Define a component once, then add its running instances under Deployment.</p>
+    <div data-studio-editor="types"></div>
+  </section>
+
+  <section class="studio-panel" data-studio-panel="connections" id="architecture-studio-connections" aria-labelledby="architecture-studio-connections-title" hidden>
+    <h2 id="architecture-studio-connections-title" tabindex="-1">Connections</h2>
+    <p>Connect outputs to inputs that accept the same event type.</p>
+    <div data-studio-editor="connections"></div>
+  </section>
+
+  <section class="studio-panel" data-studio-panel="deployment" id="architecture-studio-deployment" aria-labelledby="architecture-studio-deployment-title" hidden>
+    <h2 id="architecture-studio-deployment-title" tabindex="-1">Deployment</h2>
+    <p>Place component instances on hosts. Instances on a host share its processing lanes and its failures.</p>
+    <div class="studio-editor-grid">
+      <div data-studio-editor="hosts"></div>
+      <div data-studio-editor="instances"></div>
+    </div>
+  </section>
+
+  <section class="studio-panel" data-studio-panel="workload" id="architecture-studio-workload" aria-labelledby="architecture-studio-workload-title" hidden>
+    <h2 id="architecture-studio-workload-title" tabindex="-1">Workload and experiment</h2>
+    <p>Inject requests at an input and choose the output that counts as completion.</p>
+    <div class="studio-editor-grid">
+      <div data-studio-editor="workloads"></div>
+      <div data-studio-editor="experiment"></div>
+    </div>
+  </section>
+
+  <section class="studio-panel" data-studio-panel="review" id="architecture-studio-review" aria-labelledby="architecture-studio-review-title" hidden>
+    <h2 id="architecture-studio-review-title" tabindex="-1">Architecture review</h2>
+    <form class="studio-form" data-studio-review-form>
+      <div class="studio-field-grid">
+        <div class="studio-field"><div class="studio-hint-label"><label for="studio-review-kind">Record kind</label><span data-studio-hint="review"></span></div>
+          <select id="studio-review-kind" data-studio-review-kind>
+            <option value="scenarios">Quality scenario</option><option value="decisions">Design decision</option><option value="modules">Static module</option>
+          </select>
+        </div>
+        <div class="studio-field"><label for="studio-review-saved">Saved record</label><select id="studio-review-saved" data-studio-review-saved></select></div>
+      </div>
+      <div data-studio-review-fields></div>
+      <div class="studio-actions"><button type="submit">Save record</button><button type="button" data-studio-review-remove>Remove record</button></div>
+    </form>
+    <p class="studio-notice" role="status" data-studio-review-status></p>
+    <div data-studio-review-findings></div>
+  </section>
+
+  <section class="studio-panel" data-studio-panel="definitions" id="architecture-studio-definitions" aria-labelledby="architecture-studio-definitions-title" hidden>
+    <h2 id="architecture-studio-definitions-title" tabindex="-1">Definitions</h2>
+    <p>Follow a definition through its bindings, actors, deployment, and execution rules.</p>
+    <div class="studio-field">
+      <label for="architecture-studio-definition-select">Definition to inspect</label>
+      <select id="architecture-studio-definition-select" data-studio-definition-select></select>
+    </div>
+    <div class="studio-definition-card" data-studio-definition-card></div>
+  </section>
+
+  <section class="studio-panel" data-studio-panel="json" id="architecture-studio-json" aria-labelledby="architecture-studio-json-title" hidden>
+    <h2 id="architecture-studio-json-title" tabindex="-1">Model JSON</h2>
+    <p>Edit the complete design, including assembly definitions, routing programs, and measurement assertions. Applying valid JSON updates the same model used by the other views.</p>
+    <form class="studio-form" data-studio-json-form>
+      <div class="studio-field">
+        <label for="architecture-studio-model-source">Model JSON source</label>
+        <textarea id="architecture-studio-model-source" data-studio-json-source rows="16" spellcheck="false" required aria-describedby="architecture-studio-json-status"></textarea>
+      </div>
+      <div class="studio-actions">
+        <button type="submit">Apply JSON model</button>
+        <button type="button" data-studio-json-reload>Reload current model</button>
+      </div>
+      <p class="studio-notice" role="status" id="architecture-studio-json-status" data-studio-json-status></p>
+    </form>
+  </section>
+
+  <section class="studio-panel" data-studio-panel="design" id="architecture-studio-design" aria-labelledby="architecture-studio-design-title" hidden>
+    <h2 id="architecture-studio-design-title" tabindex="-1">Styles and tactics</h2>
+    <div class="studio-editor-grid">
+      <form class="studio-form studio-form-card" data-studio-style-form>
+        <div class="studio-hint-label"><h3>Style claim</h3><span data-studio-hint="style"></span></div>
+        <div class="studio-field">
+          <label for="architecture-studio-style-saved">Saved style claim</label>
+          <select id="architecture-studio-style-saved" data-studio-style-saved></select>
+        </div>
+        <div class="studio-field-grid">
+          <label class="studio-field" for="architecture-studio-style-id">Claim name
+            <input type="text" id="architecture-studio-style-id" data-studio-style-id autocomplete="off" required maxlength="80">
+          </label>
+          <div class="studio-field">
+            <label for="architecture-studio-style-profile">Style profile</label>
+            <select id="architecture-studio-style-profile" aria-describedby="architecture-studio-style-description" data-studio-style-profile></select>
+          </div>
+          <div class="studio-field">
+            <label for="architecture-studio-style-context">Style context</label>
+            <select id="architecture-studio-style-context" data-studio-style-context></select>
+          </div>
+          <div class="studio-field">
+            <label for="architecture-studio-style-membership">Scope membership</label>
+            <select id="architecture-studio-style-membership" data-studio-style-membership>
+              <option value="roles">Follow assigned roles</option>
+              <option value="explicit">Choose explicit members</option>
+            </select>
+          </div>
+        </div>
+        <fieldset class="studio-subgroup" data-studio-style-explicit hidden>
+          <legend>Explicit scope</legend>
+          <p class="studio-help" id="architecture-studio-style-scope-help">Choose members from this context. A closed boundary also checks connections crossing the scope.</p>
+          <div class="studio-field-grid">
+            <div class="studio-field">
+              <label for="architecture-studio-style-scope">Style scope</label>
+              <select id="architecture-studio-style-scope" data-studio-style-scope multiple size="4" aria-describedby="architecture-studio-style-scope-help"></select>
+            </div>
+            <div class="studio-field">
+              <label for="architecture-studio-style-boundary">Scope boundary</label>
+              <select id="architecture-studio-style-boundary" data-studio-style-boundary>
+                <option value="open">Open</option>
+                <option value="closed">Closed</option>
+              </select>
+            </div>
+          </div>
+        </fieldset>
+        <fieldset class="studio-subgroup">
+          <legend>Role bindings</legend>
+          <div class="studio-field-grid" data-studio-style-roles></div>
+        </fieldset>
+        <div class="studio-actions">
+          <button type="submit">Check style</button>
+          <button type="button" data-studio-style-inspect>Inspect style definition</button>
+          <button type="button" data-studio-style-save>Save style claim</button>
+          <button type="button" data-studio-style-remove disabled>Remove selected claim</button>
+        </div>
+        <p class="studio-help" id="architecture-studio-style-description" data-studio-style-description></p>
+        <p class="studio-notice" data-studio-style-status role="status"></p>
+        <div data-studio-style-results></div>
+      </form>
+
+      <form class="studio-form studio-form-card" data-studio-tactic-form>
+        <div class="studio-hint-label"><h3>Tactic experiment</h3><span data-studio-hint="tactic"></span></div>
+        <div class="studio-field">
+          <label for="architecture-studio-tactic-select">Tactic</label>
+          <select id="architecture-studio-tactic-select" data-studio-tactic-select></select>
+        </div>
+        <div data-studio-tactic-fields></div>
+        <div class="studio-actions">
+          <button type="button" data-studio-tactic-new hidden>New tactic</button>
+          <button type="button" data-studio-tactic-example>Use example parameters</button>
+          <button type="button" data-studio-tactic-inspect>Inspect tactic definition</button>
+        </div>
+        <div class="studio-actions">
+          <button type="submit">Preview tactic</button>
+          <button type="button" data-studio-tactic-compare disabled>Compare tactic</button>
+          <button type="button" data-studio-tactic-apply disabled>Apply tactic</button>
+        </div>
+        <p class="studio-notice" role="status" id="architecture-studio-tactic-status" data-studio-tactic-status></p>
+      </form>
+    </div>
+    <div data-studio-tactic-preview hidden></div>
+    <div data-studio-tactic-comparison></div>
+    <div data-studio-applied-tactics hidden></div>
+  </section>
+
+  <section class="studio-panel" data-studio-panel="comparison" id="architecture-studio-comparison" aria-labelledby="architecture-studio-comparison-title" hidden>
+    <div class="studio-hint-label"><h2 id="architecture-studio-comparison-title" tabindex="-1">Compare designs</h2><span data-studio-hint="compare"></span></div>
+    <form class="studio-form studio-form-card" data-studio-comparison-form>
+      <p class="studio-help">Choose example designs directly, or capture the open design as your baseline before making changes. A captured baseline is available while this page stays open.</p>
+      <div class="studio-field-grid">
+        <div class="studio-field">
+          <label for="architecture-studio-comparison-baseline">Baseline design</label>
+          <select id="architecture-studio-comparison-baseline" data-studio-comparison-baseline required></select>
+        </div>
+        <div class="studio-field">
+          <label for="architecture-studio-comparison-candidate">Candidate design</label>
+          <select id="architecture-studio-comparison-candidate" data-studio-comparison-candidate required></select>
+        </div>
+      </div>
+      <div class="studio-actions">
+        <button type="button" data-studio-comparison-capture>Capture open design</button>
+        <button type="submit" class="studio-primary">Simulate both designs</button>
+      </div>
+      <p class="studio-notice" data-studio-comparison-status role="status"></p>
+    </form>
+    <div data-studio-comparison-results></div>
+  </section>
+
+  <section class="studio-panel" data-studio-panel="scalability" id="architecture-studio-scalability" aria-labelledby="architecture-studio-scalability-title" hidden>
+    <h2 id="architecture-studio-scalability-title" tabindex="-1">Scalability</h2>
+    <p>Compare fixed deployments under different offered rates. The sweep uses the same seed and observation window for every cell.</p>
+    <form class="studio-form studio-form-card" data-studio-sweep-form>
+      <fieldset class="studio-subgroup">
+        <legend>Workload and replica configuration</legend>
+        <div class="studio-field-grid">
+          <div class="studio-field">
+            <label for="architecture-studio-sweep-workload">Workload to vary</label>
+            <select id="architecture-studio-sweep-workload" data-studio-sweep-workload required></select>
+          </div>
+          <div class="studio-field">
+            <label for="architecture-studio-sweep-schedule">Arrival schedule</label>
+            <select id="architecture-studio-sweep-schedule" data-studio-sweep-schedule>
+              <option value="poisson">Poisson arrivals</option>
+              <option value="periodic">Periodic arrivals</option>
+            </select>
+          </div>
+          <label class="studio-field" for="architecture-studio-sweep-counts">Replica counts
+            <input type="text" id="architecture-studio-sweep-counts" data-studio-sweep-counts value="1" required aria-describedby="architecture-studio-sweep-lists">
+          </label>
+          <label class="studio-field" for="architecture-studio-sweep-rates">Offered rates (requests/s)
+            <input type="text" id="architecture-studio-sweep-rates" data-studio-sweep-rates value="10" required aria-describedby="architecture-studio-sweep-lists">
+          </label>
+          <div class="studio-field">
+            <label for="architecture-studio-sweep-instance">Replica template</label>
+            <select id="architecture-studio-sweep-instance" data-studio-sweep-instance></select>
+          </div>
+          <div class="studio-field">
+            <label for="architecture-studio-sweep-ingress">Replica ingress connection</label>
+            <select id="architecture-studio-sweep-ingress" data-studio-sweep-ingress></select>
+          </div>
+          <label class="studio-field" for="architecture-studio-sweep-hosts">Additional replica hosts
+            <input type="text" id="architecture-studio-sweep-hosts" data-studio-sweep-hosts aria-describedby="architecture-studio-sweep-lists architecture-studio-sweep-host-options">
+          </label>
+          <div class="studio-field">
+            <label for="architecture-studio-sweep-policies">Routing policies</label>
+            <select id="architecture-studio-sweep-policies" data-studio-sweep-policies multiple size="4" aria-describedby="architecture-studio-sweep-policy-help"></select>
+          </div>
+        </div>
+        <p class="studio-help" id="architecture-studio-sweep-lists">Separate counts, rates, or host identifiers with commas. Start at the current replica count or higher. List one host per added replica in placement order.</p>
+        <p class="studio-help" id="architecture-studio-sweep-host-options" data-studio-sweep-host-options></p>
+        <p class="studio-help" id="architecture-studio-sweep-policy-help">Leave routing policies empty to keep the installed policy.</p>
+      </fieldset>
+
+      <fieldset class="studio-subgroup">
+        <legend>Experiment settings</legend>
+        <div class="studio-field-grid">
+          <label class="studio-field" for="architecture-studio-sweep-horizon">Sweep horizon (ms)
+            <input type="number" id="architecture-studio-sweep-horizon" data-studio-sweep-horizon min="0" step="any" required>
+          </label>
+          <label class="studio-field" for="architecture-studio-sweep-start">Observation start (ms)
+            <input type="number" id="architecture-studio-sweep-start" data-studio-sweep-start min="0" step="any" required>
+          </label>
+          <label class="studio-field" for="architecture-studio-sweep-end">Observation end (ms)
+            <input type="number" id="architecture-studio-sweep-end" data-studio-sweep-end min="0" step="any" required>
+          </label>
+          <label class="studio-field" for="architecture-studio-sweep-replications">Sweep replications
+            <input type="number" id="architecture-studio-sweep-replications" data-studio-sweep-replications min="1" max="200" required>
+          </label>
+          <label class="studio-field" for="architecture-studio-sweep-seed">Sweep seed
+            <input type="number" id="architecture-studio-sweep-seed" data-studio-sweep-seed min="0" max="4294967295" required>
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset class="studio-subgroup">
+        <legend>Success targets (optional)</legend>
+        <div class="studio-field-grid">
+          <label class="studio-field" for="architecture-studio-sweep-on-time">Minimum on-time fraction
+            <input type="number" id="architecture-studio-sweep-on-time" data-studio-sweep-on-time min="0" max="1" step="any">
+          </label>
+          <label class="studio-field" for="architecture-studio-sweep-p95">Maximum 95th percentile (ms)
+            <input type="number" id="architecture-studio-sweep-p95" data-studio-sweep-p95 min="0" step="any">
+          </label>
+          <label class="studio-field" for="architecture-studio-sweep-completion">Minimum completion rate fraction
+            <input type="number" id="architecture-studio-sweep-completion" data-studio-sweep-completion min="0" max="1" step="any">
+          </label>
+        </div>
+      </fieldset>
+      <button type="submit">Run scalability sweep</button>
+      <p class="studio-notice" role="status" data-studio-sweep-status></p>
+    </form>
+    <div data-studio-sweep-results></div>
+  </section>
+
+  <div class="studio-print-summary" data-studio-print-summary></div>
+  <section class="studio-panel" data-studio-panel="results" id="architecture-studio-results" aria-labelledby="architecture-studio-results-title" hidden>
+    <h2 id="architecture-studio-results-title" tabindex="-1">Results</h2>
+    <div data-studio-results></div>
+  </section>
+</section>

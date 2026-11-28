@@ -1,0 +1,17 @@
+A concert stage manager sends cues to the display and records them in a show log. In this burst, three stage cues need to be visible within eighty milliseconds. Three operator notes go only to the archive. The archive must record all six within seven hundred milliseconds of their offers.
+
+In Studio, the workload and deployments stay the same across the comparison. The display takes twenty milliseconds to process a cue. The archive takes one hundred twenty. The desk, display, and archive each run on their own device. The measurements follow outputs for each original cue.
+
+In the call and return design, the desk starts a synchronous display call for a stage cue. The display reply leads to the archive call. For an operator note the desk calls the archive directly. Its confirmation follows the matched archive reply. Studio shows the request and reply roles for both calls.
+
+I run this design. The second stage cue arrives at sixty milliseconds. It appears on screen at two hundred eighty. The archive finishes recording it at six hundred sixty. The desk confirms it at seven hundred eighty. The same original cue travels through the trace. Blocking waits put later work behind earlier calls.
+
+The event-oriented design has one named bus. The desk publishes to it. The display subscribes to stage cues, and the archive subscribes to every cue. The desk's accepted output follows publication. The subscribers complete their work independently.
+
+I follow that same second stage cue in the event design. Publication is accepted at sixty milliseconds. The display output is at eighty, and the archive output is at three hundred sixty. Archive work still queues, while the display can continue independently.
+
+In the comparison, one of three stage cues meets the display deadline with calls. The observed mean is one hundred eighty milliseconds. With the bus, all three meet the deadline and the mean is twenty. Operator notes are outside the display requirement.
+
+Both versions archive all six within seven hundred milliseconds of their offers. The synchronous desk confirms after completed work and matched replies. The event desk confirms publication acceptance. The separate archive result and trace show when recording actually finishes.
+
+For this burst I choose publish and subscribe. It meets the display and archive obligations in the modeled run, while the archive can process at its own pace. When the desk must confirm that the work itself completed, the matched call replies give it that evidence.
