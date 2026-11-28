@@ -4,6 +4,7 @@ import { diagramConnectorRewire } from './diagram-connectors.mjs';
 import { diagramScope } from './diagram-projection.mjs';
 import { connectorSiblings, routeDestinationWeight, routingAttachmentForOutput } from './diagram-references.mjs';
 import { networkIn, networkOut, requireNetworkEndpoint } from './diagram-network.mjs';
+import { portMismatch } from './diagram-port-contract.mjs';
 
 const oppositeEnd = { from: 'to', to: 'from' };
 const portDirections = { from: 'output', to: 'input' };
@@ -41,18 +42,21 @@ export function prepareDiagramReconnection(model, view, graph, id, end) {
   const edge = graph.edges.find(item => item.id === id);
   if (!edge?.rewire?.includes(end)) throw new Error('This connection end is fixed.');
   const fixed = diagramHandle(graph.nodes, edge[oppositeEnd[end]]);
+  const source = diagramHandle(graph.nodes, edge.from).address;
+  const destination = diagramHandle(graph.nodes, edge.to).address;
+  const relation = edge.kind === 'connector-attachment' ? 'attachment' : 'connection';
+  const subject = `The ${end === 'from' ? 'source' : 'destination'} of ${relation} ${source} → ${destination}`;
   return endpoint => {
     const target = diagramHandle(graph.nodes, endpoint);
     const direction = portDirections[end];
     const physical = edge.kind === 'network-link';
     const host = physical ? requireNetworkEndpoint(target, end === 'from' ? networkOut : networkIn) : null;
-    if (!physical && (!members.has(target.item.kind) || target.port.direction !== direction)) {
-      throw new Error(`Choose a component ${direction} port for this connection end.`);
+    if (!physical) {
+      const issue = portMismatch(subject, direction, fixed.port.event, target.address, target.port);
+      if (issue) throw new Error(issue);
+      if (!members.has(target.item.kind)) throw new Error(`${subject} needs a component ${direction} port. ${target.address} belongs to ${target.item.label}.`);
     }
     if (physical && host === fixed.item.record.id) throw new Error('A network link must join two different physical hosts.');
-    if (target.port.event && fixed.port.event && target.port.event !== fixed.port.event) {
-      throw new Error(`Choose an ${direction} port for event type ${fixed.port.event}. This port carries ${target.port.event}.`);
-    }
     const next = structuredClone(model);
     const scope = diagramScope(next, view);
     if (physical) next.networkLinks.find(item => item.id === edge.record.id)[end] = host;

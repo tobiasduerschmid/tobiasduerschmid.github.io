@@ -72,7 +72,10 @@ export function mountLiveDiagramProperties(root, host) {
     } finally {
       applying = false;
     }
-    if (!committed) return;
+    if (!committed) {
+      status.textContent = 'Edit rejected. The field still shows your draft.';
+      return;
+    }
     const fresh = root.querySelector('form');
     if (!fresh) return;
     restoreSections(fresh, opened);

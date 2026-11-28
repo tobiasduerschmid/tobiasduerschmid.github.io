@@ -1640,11 +1640,11 @@ function attachmentPort(members, endpoint) {
   const [member, port, extra] = endpoint.split(".");
   return extra === void 0 ? members.get(member)?.get(port) : void 0;
 }
-function readAttachments(value, type, members, path2, report) {
+function readAttachments(value, type, members, connector, report) {
   const roles = new Map(type.roles.map((role2) => [role2.id, role2]));
   const attachments = [];
   const endpoints = /* @__PURE__ */ new Set();
-  for (const [binding, field2] of records2(value, path2, report, 128)) {
+  for (const [binding, field2] of records2(value, connector.path, report, 128)) {
     const { role: name, endpoint, match } = binding;
     const role2 = typeof name === "string" ? roles.get(name) : void 0;
     if (!role2) {
@@ -1652,8 +1652,14 @@ function readAttachments(value, type, members, path2, report) {
       continue;
     }
     const port = attachmentPort(members, endpoint);
-    if (typeof endpoint !== "string" || !port || port.direction === role2.direction || port.event !== role2.event) {
-      report(`${field2}.endpoint`, `Choose a ${role2.event} ${role2.direction === "input" ? "output" : "input"} port in this scope.`);
+    const required = role2.direction === "input" ? "output" : "input";
+    const roleName = `${connector.name}.${role2.id}`;
+    if (typeof endpoint !== "string" || !port) {
+      report(`${field2}.endpoint`, `Connect ${roleName} to an existing component ${required} that carries ${role2.event}.`);
+      continue;
+    }
+    if (port.direction !== required || port.event !== role2.event) {
+      report(`${field2}.endpoint`, `${roleName} requires a component ${required} carrying ${role2.event}. ${endpoint} is an ${port.direction} carrying ${port.event}. Choose a matching port for this attachment.`);
       continue;
     }
     if (endpoints.has(endpoint)) report(`${field2}.endpoint`, "Attach this member port only once to this connector.");
@@ -1674,8 +1680,8 @@ function readAttachments(value, type, members, path2, report) {
   }
   return attachments;
 }
-function checkedCounts(connector, report, forRun) {
-  const { kind: kind2, attachments, path: path2 } = connector;
+function checkedCounts(connector, roles, report, forRun) {
+  const { id: name, kind: kind2, attachments, path: path2 } = connector;
   const field2 = `${path2}.attachments`;
   if (kind2 !== "call-return") {
     const maximum = namedConnectorProtocols[kind2].maximum;
@@ -1683,7 +1689,17 @@ function checkedCounts(connector, report, forRun) {
       const count = attachments.filter((binding) => binding.direction === direction2).length;
       if (count > maximum[direction2]) report(field2, `This protocol accepts up to ${maximum[direction2]} ${direction2} attachment(s).`);
       const minimum = kind2 === "correlated-join" && direction2 === "input" ? 2 : 1;
-      if (forRun && count < minimum) report(field2, `Attach at least ${minimum === 1 ? "one" : "two distinct"} ${direction2} attachment(s) before running this connector.`);
+      if (forRun && count < minimum) {
+        const role2 = roles.find((item) => item.direction === direction2);
+        const memberDirection = direction2 === "input" ? "output" : "input";
+        const ports = minimum === 1 ? `a component ${memberDirection} port` : `two distinct component ${memberDirection} ports`;
+        const participants = kind2 === "publish-subscribe" ? direction2 === "input" ? " publisher" : " subscriber" : "";
+        report(
+          field2,
+          `Connect ${name}.${role2.id} to ${ports} carrying ${role2.event}.${participants ? ` The bus needs a${participants} before it can run.` : ""}`,
+          { connectorRole: role2.id }
+        );
+      }
     }
     return;
   }
@@ -1698,11 +1714,55 @@ function checkedCounts(connector, report, forRun) {
     if (new Set(memberNames).size < memberNames.length) report(field2, "Use one request and one return port for each calling member.");
   }
   if (!forRun) return;
-  if (!service2.length || !response.length || owner(service2[0].authoredEndpoint) !== owner(response[0].authoredEndpoint)) {
-    report(field2, "Attach the callee request and reply to the same member before running.");
+  checkCallPairing(name, field2, roles, { service: service2[0], response: response[0], senders, receivers }, report);
+}
+function checkCallPairing(name, field2, roles, { service: service2, response, senders, receivers }, report) {
+  const roleFor = (phase2, direction2) => roles.find((arm) => arm.phase === phase2 && arm.direction === direction2);
+  const missing = (role2, guidance) => report(
+    field2,
+    `Connect ${name}.${role2.id} ${guidance}`,
+    { connectorRole: role2.id }
+  );
+  if (!service2) {
+    const role2 = roleFor("request", "output");
+    missing(role2, `to the callee\u2019s input port carrying ${role2.event}.`);
   }
-  if (!senders.length || senders.length !== receivers.length || !senders.every((sender) => receivers.some((receiver2) => owner(receiver2.authoredEndpoint) === owner(sender.authoredEndpoint)))) {
-    report(field2, "Attach a matching request and return port for every calling member before running.");
+  if (!response) {
+    const role2 = roleFor("reply", "input");
+    missing(role2, service2 ? `to a ${role2.event} output on ${owner(service2.authoredEndpoint)}, the member receiving the request.` : `to the callee\u2019s output port carrying ${role2.event}.`);
+  } else if (service2 && owner(response.authoredEndpoint) !== owner(service2.authoredEndpoint)) {
+    report(
+      `${response.path}.endpoint`,
+      `${name}.${response.role} is attached to ${response.authoredEndpoint}, but requests go to ${service2.authoredEndpoint}. Move this attachment to a ${response.event} output on ${owner(service2.authoredEndpoint)} so the callee can reply.`
+    );
+  }
+  const senderMembers = new Set(senders.map((arm) => owner(arm.authoredEndpoint)));
+  const receiverMembers = new Set(receivers.map((arm) => owner(arm.authoredEndpoint)));
+  const missingReturns = senders.filter((arm) => !receiverMembers.has(owner(arm.authoredEndpoint)));
+  const strayReturns = receivers.filter((arm) => !senderMembers.has(owner(arm.authoredEndpoint)));
+  if (missingReturns.length === 1 && strayReturns.length === 1) {
+    const [sender] = missingReturns;
+    const [returning] = strayReturns;
+    report(
+      `${returning.path}.endpoint`,
+      `${name}.${returning.role} returns to ${returning.authoredEndpoint}, but ${sender.authoredEndpoint} makes the unpaired call. Move this attachment to a ${returning.event} input on ${owner(sender.authoredEndpoint)} so the reply reaches its caller.`
+    );
+    return;
+  }
+  for (const arm of strayReturns) {
+    const role2 = roleFor("request", "input");
+    report(
+      `${arm.path}.endpoint`,
+      `${name}.${arm.role} returns to ${arm.authoredEndpoint}, whose member has no request attachment. Move this reply to a member that calls through ${name}.${role2.id}, or attach a request output from ${owner(arm.authoredEndpoint)}.`
+    );
+  }
+  if (!senders.length && !receivers.length) {
+    const role2 = roleFor("request", "input");
+    missing(role2, `to a caller\u2019s output port carrying ${role2.event}.`);
+  }
+  for (const arm of missingReturns) {
+    const role2 = roleFor("reply", "output");
+    missing(role2, `to a ${role2.event} input on ${owner(arm.authoredEndpoint)} so the reply returns to the member calling from ${arm.authoredEndpoint}.`);
   }
 }
 function readScope2(scope, members, types, path2, report) {
@@ -1730,17 +1790,17 @@ function readScope2(scope, members, types, path2, report) {
       kind: type.kind,
       path: item,
       operations: protocol2.operations,
-      attachments: readAttachments(attachments, type, members, `${item}.attachments`, report),
+      attachments: readAttachments(attachments, type, members, { name, path: `${item}.attachments` }, report),
       settings: { ...protocol2.defaults, ...type.settings, ...overrides }
     };
-    checkedCounts(connector, report, false);
+    checkedCounts(connector, type.roles, report, false);
     for (const binding of connector.attachments) if (binding.direction === "input") claimOutput(outputs, binding, report);
     list.push(connector);
   }
   return list;
 }
 function claimOutput(outputs, binding, report) {
-  if (outputs.has(binding.endpoint)) report(`${binding.path}.endpoint`, "Use this output on only one connector.");
+  if (outputs.has(binding.endpoint)) report(`${binding.path}.endpoint`, `${binding.authoredEndpoint} already sends through another connector. Choose a free output or detach its existing connection.`);
   outputs.add(binding.endpoint);
 }
 function expandConnectors(connectors, scope, expansion) {
@@ -1760,7 +1820,7 @@ function expandConnectors(connectors, scope, expansion) {
 }
 function compileNamedConnectors(model, expansion, forRun = false) {
   const issues = [];
-  const report = (path2, message) => issues.push({ path: path2, message });
+  const report = (path2, message, details) => issues.push({ path: path2, message, ...details });
   const active = [];
   const templates = /* @__PURE__ */ new Map();
   if (model.connectorTypes === void 0 && model.connectorInstances === void 0 && !model.assemblyLibrary?.some((item) => item.connectorInstances !== void 0)) {
@@ -1785,7 +1845,7 @@ function compileNamedConnectors(model, expansion, forRun = false) {
   const typesById = new Map(expansion.model.types.map((type) => [type.id, type]));
   const actors = new Map(expansion.model.instances.map((instance) => [instance.id, typesById.get(instance.type)]));
   for (const connector of active) {
-    if (forRun) checkedCounts(connector, report, true);
+    if (forRun) checkedCounts(connector, types.get(connector.type).roles, report, true);
     for (const binding of connector.attachments) {
       const [member, port] = binding.endpoint.split(".");
       const type = actors.get(member);
@@ -2833,7 +2893,7 @@ function networkPathIssues(network, model, named2, origins) {
     issues.push({
       path: path2,
       networkRoute: { fromHost: source.host, toHost: target.host },
-      message: `No physical network path carries ${control ?? source.event} from ${source.host} to ${target.host}. Connect those devices in this direction or change the placement.`
+      message: `No physical network path carries ${control ?? source.event} from ${source.host} to ${target.host}. In Deployment, connect the Network output on ${source.host} to the Network input on ${target.host}, or change the placement.`
     });
   };
   for (const [index, link] of model.connections.entries()) {
@@ -3506,9 +3566,54 @@ var ObservationRun = class {
   }
 };
 
+// js/architecture-studio/execution-sequences.ts
+var maxReplications = 8;
+var maxSamples = 128;
+var maxMessages = 64;
+var ExecutionRecorder = class {
+  sequences;
+  arrivalsPerWorkload;
+  constructor(model, origins) {
+    this.arrivalsPerWorkload = Math.min(8, Math.max(
+      1,
+      Math.floor(maxSamples / (model.workloads.length * Math.min(model.experiment.replications, maxReplications)))
+    ));
+    this.sequences = {
+      samples: [],
+      truncated: false,
+      participants: Object.fromEntries(model.instances.map(({ id: id2, type, host }) => [id2, { type, host, reference: origins?.[id2]?.reference ?? id2 }]))
+    };
+  }
+  start(workloadId, request, replication, ordinal, startedAtMs) {
+    if (replication > maxReplications || ordinal > this.arrivalsPerWorkload || this.sequences.samples.length >= maxSamples) {
+      this.sequences.truncated = true;
+      return;
+    }
+    const sample2 = { workloadId, request, replication, startedAtMs, messages: [], truncated: false };
+    this.sequences.samples.push(sample2);
+    return sample2;
+  }
+  result() {
+    return this.sequences;
+  }
+};
+function appendExecutionMessage(sample2, message) {
+  if (sample2.messages.length < maxMessages) sample2.messages.push(message);
+  else sample2.truncated = true;
+}
+
 // js/architecture-studio/simulator.ts
 var MAX_EVENTS = 5e5;
 var MAX_TRACE_ENTRIES = 300;
+function subscriptionSelection(topic, matches2, receivers) {
+  const label = topic === void 0 ? "Unclassified request" : `Request class ${topic}`;
+  const summary = `${label} matched ${matches2} of ${receivers.length} subscriber attachments.`;
+  if (matches2 === receivers.length) return summary;
+  const skipped = receivers.filter((receiver2) => receiver2.match !== void 0 && receiver2.match !== topic);
+  const sample2 = skipped.slice(0, 3).map((receiver2) => `${receiver2.authoredEndpoint} (matches ${receiver2.match})`);
+  const additional = skipped.length - sample2.length;
+  return `${summary} Filtered ${sample2.join(", ")}${additional ? ` and ${additional} more` : ""}.`;
+}
 function randomOrigin(instance) {
   return instance.streamId ?? instance.id;
 }
@@ -3788,6 +3893,10 @@ var WorkloadMeasurements = class {
     workload.observations?.finish();
     for (const packet of workload.pendingAssertions) {
       const outcomes = this.assertions.map((metric, index) => metric.evaluate(packet, packet.assertionMatches[index], horizon));
+      if (packet.cohort && packet.sequence) {
+        const failures = outcomes.flatMap((outcome, index) => outcome === false ? [{ index, observed: packet.assertionMatches[index] }] : []);
+        if (failures.length) packet.sequence.failedAssertions = failures;
+      }
       if (packet.eligible && outcomes.every((outcome) => outcome !== null)) counts.successfulEligible += 1;
       if (outcomes.every((outcome) => outcome === true)) markSuccessful(packet, window);
     }
@@ -4000,7 +4109,17 @@ var SimulationRun = class {
     return this.options.reachable(target, completion, (host) => this.hosts.get(host).up, requestClass);
   }
   createInvocation(packet, parent, definition) {
-    return { id: `invocation-${++this.invocationSequence}`, parent: parent?.id ?? null, definition, packet, call: parent?.call };
+    return { id: `invocation-${++this.invocationSequence}`, parent: parent?.id ?? null, createdAtMs: this.now, definition, packet, call: parent?.call };
+  }
+  recordMessage(invocation2, message) {
+    const { sequence } = invocation2.packet;
+    if (!sequence) return;
+    appendExecutionMessage(sequence, {
+      ...message,
+      timeMs: this.now,
+      invocation: invocation2.id,
+      parentInvocation: invocation2.parent
+    });
   }
   scheduleHostTransition(host) {
     const delay = host.up ? host.definition.mttfMs : host.definition.mttrMs;
@@ -4095,8 +4214,21 @@ var SimulationRun = class {
       source.counts.eligible += 1;
       if (!packet.assertionMatches) source.counts.successfulEligible += 1;
     }
+    packet.sequence = this.options.executions.start(
+      source.definition.id,
+      packet.request,
+      this.options.replication + 1,
+      source.injections,
+      this.now
+    );
     const invocation2 = this.createInvocation(packet, void 0, source.definition.id);
     this.record("Arrival", source.definition.target, `Workload ${source.definition.id}`, invocation2);
+    if (packet.sequence) this.recordMessage(invocation2, {
+      kind: "arrival",
+      from: null,
+      to: source.definition.target,
+      event: this.options.network.ports.get(source.definition.target).event
+    });
     this.admit(source.definition.target, invocation2);
     this.scheduleArrival(source);
   }
@@ -4207,7 +4339,15 @@ var SimulationRun = class {
         return;
       }
       const links = this.topology.connections.get(address);
-      if (!links) continue;
+      if (!links) {
+        if (invocation2.packet.sequence) this.recordMessage(invocation2, {
+          kind: "output",
+          from: address,
+          to: null,
+          event: this.options.network.ports.get(address).event
+        });
+        continue;
+      }
       this.send(links, invocation2, () => this.emitFrom(job, outcome, position + 1));
       return;
     }
@@ -4247,10 +4387,22 @@ var SimulationRun = class {
     const { settle } = job;
     if (settle) this.schedule(this.now, 2 /* Terminal */, () => settle(status));
   }
-  transfer(source, target, invocation2, delayMs, arrive, { immediate = false, onHandoff } = {}) {
+  transfer(source, target, invocation2, delayMs, arrive, { immediate = false, onHandoff, messageKind = "async", blocking, sentAtMs = invocation2.createdAtMs } = {}) {
     const event = this.options.network.ports.get(source).event;
+    const receive = messageKind && invocation2.packet.sequence ? () => {
+      this.recordMessage(invocation2, {
+        kind: messageKind,
+        from: source,
+        to: target,
+        event,
+        sentAtMs,
+        connection: invocation2.definition,
+        ...blocking !== void 0 && { blocking }
+      });
+      arrive();
+    } : arrive;
     const transmit = () => {
-      this.transmit(source, target, event, arrive, invocation2);
+      this.transmit(source, target, event, receive, invocation2);
       onHandoff?.();
     };
     if (immediate) transmit();
@@ -4317,11 +4469,12 @@ var SimulationRun = class {
     } else {
       for (const sender of senders) this.departures.set(sender.endpoint, (job, resume) => {
         const topic = job.invocation.packet.workload.definition.requestClass;
-        const audience = receivers.filter((receiver2) => !operations.includes("match-subscription") || receiver2.match === void 0 || receiver2.match === topic);
+        const filters = operations.includes("match-subscription");
+        const audience = filters ? receivers.filter((receiver2) => receiver2.match === void 0 || receiver2.match === topic) : receivers;
         this.record(
           "Connector selects",
           connector.reference,
-          audience.length ? `${audience.length} receiving attachment(s)` : "No receiving attachment matches",
+          filters ? subscriptionSelection(topic, audience.length, receivers) : `${audience.length} receiving attachment(s)`,
           this.connectorInvocation(connector, job.invocation)
         );
         for (const receiver2 of audience) {
@@ -4419,7 +4572,7 @@ var SimulationRun = class {
           this.transmit(callee.endpoint, source, null, () => this.failCall(ticket, "Connector call failed", `The callee invocation was ${status}`, request, status), request);
         }
       });
-    });
+    }, { messageKind: "call", blocking: settings.blocking });
     if (!settings.blocking) resume();
   }
   callerAlive(ticket) {
@@ -4449,9 +4602,16 @@ var SimulationRun = class {
     const target = ticket.returning.endpoint;
     const reply = this.connectorInvocation(connector, invocation2);
     reply.call = ticket.caller.invocation.call;
-    this.transfer(source, target, reply, connector.settings.replyDelayMs, () => this.returnCall(ticket, target, reply));
+    this.transfer(
+      source,
+      target,
+      reply,
+      connector.settings.replyDelayMs,
+      () => this.returnCall(ticket, source, target, reply),
+      { messageKind: false }
+    );
   }
-  returnCall(ticket, address, invocation2) {
+  returnCall(ticket, source, address, invocation2) {
     if (ticket.settled) return;
     ticket.settled = true;
     if (!this.callerAlive(ticket)) {
@@ -4459,6 +4619,14 @@ var SimulationRun = class {
       return;
     }
     this.record("Connector return", address, "Reply matched the originating call", invocation2);
+    if (invocation2.packet.sequence) this.recordMessage(invocation2, {
+      kind: "return",
+      from: source,
+      to: address,
+      event: this.options.network.ports.get(source).event,
+      sentAtMs: invocation2.createdAtMs,
+      connection: invocation2.definition
+    });
     if (ticket.caller.phase === "finished") this.admit(address, invocation2);
     else (ticket.caller.returns ??= []).push({ address, invocation: invocation2 });
     ticket.continueCaller();
@@ -4468,8 +4636,9 @@ var SimulationRun = class {
     const protocol2 = connectorProtocols[first.mode];
     if (protocol2.recipients === "policy") {
       const controller = this.controllers.get(first.from);
-      const decisionTime = this.now + (controller.definition.implicit ? first.delayMs : 0);
-      this.schedule(decisionTime, 3 /* Delivery */, () => this.dispatch(controller, parent, resume));
+      const sentAtMs = this.now;
+      const decisionTime = sentAtMs + (controller.definition.implicit ? first.delayMs : 0);
+      this.schedule(decisionTime, 3 /* Delivery */, () => this.dispatch(controller, parent, sentAtMs, resume));
       return;
     }
     const recipients = protocol2.recipients === "one" ? [first] : links;
@@ -4484,10 +4653,21 @@ var SimulationRun = class {
   }
   offer(link, invocation2, protocol2, release2) {
     const blocking = protocol2.release === "terminal";
-    const settle = blocking ? (status) => this.transmit(link.to, link.from, null, () => {
-      if (status !== "completed") this.record("Call failed", link.id, "The caller can continue", invocation2);
-      release2();
-    }, invocation2) : void 0;
+    const settle = blocking ? (status) => {
+      const sentAtMs = this.now;
+      this.transmit(link.to, link.from, null, () => {
+        if (invocation2.packet.sequence) this.recordMessage(invocation2, {
+          kind: "return",
+          from: link.to,
+          to: link.from,
+          event: `Settlement (${status})`,
+          sentAtMs,
+          connection: link.id
+        });
+        if (status !== "completed") this.record("Call failed", link.id, "The caller can continue", invocation2);
+        release2();
+      }, invocation2);
+    } : void 0;
     this.record("Offer", link.to, blocking ? "Blocking call sent" : "Queued handoff sent", invocation2);
     this.transfer(
       link.from,
@@ -4495,10 +4675,10 @@ var SimulationRun = class {
       invocation2,
       link.delayMs,
       () => this.admit(link.to, invocation2, settle),
-      { onHandoff: blocking ? void 0 : release2 }
+      { messageKind: blocking ? "call" : "async", ...blocking && { blocking }, onHandoff: blocking ? void 0 : release2 }
     );
   }
-  dispatch(controller, parent, release2) {
+  dispatch(controller, parent, sentAtMs, release2) {
     const { id: id2, output, implicit, definition } = controller.definition;
     const invocation2 = this.createInvocation(parent.packet, parent, id2);
     const explain = this.options.replication === 0 && this.trace.length < MAX_TRACE_ENTRIES;
@@ -4522,7 +4702,7 @@ var SimulationRun = class {
     this.record("Dispatched", link.to, `Connection ${link.id}`, sent);
     const settle = definition.onSettle?.length ? this.routeSettlement(controller, link.to, invocation2) : void 0;
     const deliver = () => this.admit(link.to, sent, settle);
-    this.transfer(link.from, link.to, sent, implicit ? 0 : link.delayMs, deliver, { immediate: implicit, onHandoff: release2 });
+    this.transfer(link.from, link.to, sent, implicit ? 0 : link.delayMs, deliver, { immediate: implicit, onHandoff: release2, sentAtMs });
   }
   routeSettlement(controller, from, invocation2) {
     const { host } = controller.owner;
@@ -4535,12 +4715,26 @@ var SimulationRun = class {
     }, invocation2));
   }
 };
-function simulate(model, elaborated, namedConnectors, network) {
+function unreachableOutputs(model, summaries, reachable) {
+  const definitions = new Map(model.workloads.map((workload) => [workload.id, workload]));
+  const unreachable = [];
+  for (const summary of summaries) {
+    const { id: workloadId, target, completion, requestClass } = definitions.get(summary.id);
+    const hasPath = (output) => reachable(target, output, () => true, requestClass);
+    if (summary.arrivals && !summary.observed && !hasPath(completion)) unreachable.push({ workloadId });
+    for (const { id: id2, output, applicable, observed } of summary.observations ?? []) {
+      if (applicable && !observed && !hasPath(output)) unreachable.push({ workloadId, milestoneId: id2 });
+    }
+  }
+  return unreachable;
+}
+function simulate(model, elaborated, namedConnectors, network, origins) {
   const { model: executable, controllers } = elaborated;
   const topology = compile(executable);
   const reachable = compileReachability(executable, namedConnectors, network);
   const transport = { specification: network, ports: physicalPorts(executable) };
   const measurements = new Measurements(executable);
+  const executions = new ExecutionRecorder(executable, origins);
   const { experiment } = executable;
   let processedEvents = 0;
   let trace = [];
@@ -4550,6 +4744,7 @@ function simulate(model, elaborated, namedConnectors, network) {
     const run = new SimulationRun(executable, topology, {
       replication,
       measurements,
+      executions,
       reachable,
       controllers,
       namedConnectors,
@@ -4567,7 +4762,17 @@ function simulate(model, elaborated, namedConnectors, network) {
     { start: experiment.observationStartMs ?? 0, end: experiment.observationEndMs ?? experiment.horizonMs },
     networkSamples
   );
-  return { experiment: { ...experiment }, exact: analyzeExact(model), simulated, trace, traceTruncated, processedEvents };
+  const unreachable = unreachableOutputs(executable, simulated.workloads, reachable);
+  return {
+    experiment: { ...experiment },
+    exact: analyzeExact(model),
+    simulated,
+    trace,
+    traceTruncated,
+    processedEvents,
+    executionSequences: executions.result(),
+    ...unreachable.length > 0 && { unreachableOutputs: unreachable }
+  };
 }
 
 // js/architecture-studio/definitions.ts
@@ -5511,7 +5716,7 @@ function analyzeArchitecture(model, options = {}) {
   const experiment = { ...model?.experiment, ...options };
   const snapshot2 = { ...model, experiment };
   const expansion = requireModel(snapshot2, true);
-  const result = runExecutable(expansion.model, expansion.namedConnectors, expansion.network);
+  const result = runExecutable(expansion.model, expansion.namedConnectors, expansion.network, expansion.sourceMap.instances);
   restoreObservationAddresses(result, snapshot2);
   return {
     ...result,
@@ -5530,9 +5735,9 @@ function restoreObservationAddresses(result, authored) {
     }
   }
 }
-function runExecutable(executable, namedConnectors, network) {
+function runExecutable(executable, namedConnectors, network, origins) {
   const compiled = elaborateArchitecture(executable);
-  const result = simulate(executable, compiled, namedConnectors, network);
+  const result = simulate(executable, compiled, namedConnectors, network, origins);
   return { ...result, exact: { ...result.exact, services: analyzeServiceLaws(executable, namedConnectors, network) } };
 }
 function analyzeExactArchitecture(model) {

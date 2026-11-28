@@ -51,7 +51,7 @@ export function networkPathIssues(network: PhysicalNetwork, model: ArchitectureM
     const source = ports.get(from)!;
     const target = ports.get(to)!;
     issues.push({ path, networkRoute: { fromHost: source.host, toHost: target.host },
-      message: `No physical network path carries ${control ?? source.event} from ${source.host} to ${target.host}. Connect those devices in this direction or change the placement.` });
+      message: `No physical network path carries ${control ?? source.event} from ${source.host} to ${target.host}. In Deployment, connect the Network output on ${source.host} to the Network input on ${target.host}, or change the placement.` });
   };
   for (const [index, link] of model.connections.entries()) {
     const path = origins?.[link.id]?.path ?? `connections[${index}]`;

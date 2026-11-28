@@ -130,6 +130,7 @@ export interface ModelIssue {
   message: string;
   /** Authored occurrence path and shared behavior responsible for a receiving port. */
   missingHandler?: { endpoint: string; typeId: string; portId: string; event: string };
+  connectorRole?: string;
   networkRoute?: { fromHost: string; toHost: string };
 }
 
@@ -276,6 +277,40 @@ export interface TraceEntry {
   observations?: { id: string; duplicate: boolean }[];
 }
 
+/** A recorded handoff or terminal emission belonging to one original workload arrival. */
+export interface ExecutionMessage {
+  timeMs: number;
+  /** Originating emission, before any connector or network wait, when there was a transfer. */
+  sentAtMs?: number;
+  kind: 'arrival' | 'async' | 'call' | 'return' | 'output';
+  /** Null denotes the workload source or an emission without an attached receiver. */
+  from: string | null;
+  to: string | null;
+  event: string;
+  connection?: string;
+  blocking?: boolean;
+  invocation: string;
+  parentInvocation: string | null;
+}
+
+export interface ExecutionSample {
+  workloadId: string;
+  request: string;
+  replication: number;
+  startedAtMs: number;
+  messages: ExecutionMessage[];
+  /** This sample has more messages than were retained. */
+  truncated: boolean;
+  failedAssertions?: { index: number; observed: number }[];
+}
+
+export interface ExecutionSequences {
+  samples: ExecutionSample[];
+  /** At least one offered request was outside the sequence sample budget. */
+  truncated: boolean;
+  participants: Record<string, { reference: string; type: string; host: string }>;
+}
+
 export interface AnalysisResult {
   experiment: Experiment;
   exact: { handlers: ExactHandler[]; hosts: ExactHost[]; services?: ExactService[] };
@@ -291,6 +326,10 @@ export interface AnalysisResult {
   };
   trace: TraceEntry[];
   traceTruncated: boolean;
+  /** A bounded set of actual executions with replica and workload attribution. */
+  executionSequences: ExecutionSequences;
   processedEvents: number;
   styles?: StyleDiagnostic[];
+  /** Offered but unobserved outputs with no structural path even with all devices up. */
+  unreachableOutputs?: { workloadId: string; milestoneId?: string }[];
 }

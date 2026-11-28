@@ -3,7 +3,7 @@ import {
 } from './diagram-projection.mjs';
 import { addHost, normalizeOutcomeMass, unusedId } from './diagram-edit-utils.mjs';
 import { addHostRole, connectorSiblings, defaultHost } from './diagram-references.mjs';
-import { addConnectorType, attachConnector, connectorScopeIds, placeConnector } from './diagram-connectors.mjs';
+import { addConnectorType, attachConnector, connectorMemberEndpoints, connectorScopeIds, placeConnector, requireFreeNamedOutput } from './diagram-connectors.mjs';
 import { addNetworkLink, isNetworkPort } from './diagram-network.mjs';
 
 const selectNode = id => ({ select: { kind: 'node', id } });
@@ -92,12 +92,23 @@ function addDeployment(model, view, toolId) {
   throw new Error('Choose a resource from the palette.');
 }
 
+function preferredBoundary(endpoints, occupied, linked) {
+  const members = new Set([...linked].map(address => address.split('.')[0]));
+  const open = endpoints.filter(({ value }) => !occupied.has(value));
+  return (open.find(({ value }) => members.has(value.split('.')[0])) ?? open[0] ?? endpoints[0])?.value;
+}
+
 function addWorkload(model, view, toolId) {
   if (toolId !== 'workload') throw new Error('Choose an arrival stream from the palette.');
   const inputs = diagramEndpoints(model, view, 'input');
   const outputs = diagramEndpoints(model, view, 'output');
-  const target = (inputs.find(item => !model.connections.some(link => link.to === item.value)) ?? inputs[0])?.value;
-  const completion = (outputs.find(item => !model.connections.some(link => link.from === item.value)) ?? outputs[0])?.value;
+  const consumed = new Set(model.connections.map(link => link.to));
+  const sent = new Set(model.connections.map(link => link.from));
+  for (const { arm, side } of connectorMemberEndpoints(model, model)) {
+    (side === 'inputs' ? consumed : sent).add(arm.endpoint);
+  }
+  const target = preferredBoundary(inputs, consumed, sent);
+  const completion = preferredBoundary(outputs, sent, consumed);
   if (!target || !completion) throw new Error('Place a member with input and output ports first.');
   const id = unusedId('workload', model.workloads.map(item => item.id));
   model.workloads.push({ id, target, completion, schedule: 'once', startMs: 0, intervalMs: null, untilMs: null, deadlineMs: 1000 });
@@ -204,8 +215,8 @@ function outputRoute(model, definition, port) {
 
 function topologyWrite(model, view, from, to) {
   const scope = diagramScope(model, view);
-  if (from.item.kind === 'connector-instance' || to.item.kind === 'connector-instance') return attachConnector(model, from, to);
-  if (from.port.event !== to.port.event) throw new Error(`Event types must match. This output carries ${from.port.event}; the input accepts ${to.port.event}.`);
+  if (from.item.kind === 'connector-instance' || to.item.kind === 'connector-instance') return attachConnector(model, scope, from, to);
+  if (from.port.event !== to.port.event) throw new Error(`Event types must match. ${from.address} carries ${from.port.event}. ${to.address} accepts ${to.port.event}. Choose a port with a matching event type.`);
   if (from.item.kind === 'input' && to.item.kind === 'output') {
     throw new Error('Bind each public port to an internal member port.');
   }
@@ -217,6 +228,7 @@ function topologyWrite(model, view, from, to) {
     scope.outputs.find(item => item.id === to.item.record.id).from = from.address;
     return selectEdge(`binding:${to.item.id}`);
   }
+  requireFreeNamedOutput(model, scope, from.address);
   const id = unusedId('connection', connectorScopeIds(scope));
   const routed = outputRoute(model, memberDefinition(model, from.item.record), from.port.id);
   const link = { id, from: from.address, to: to.address, mode: routed ? 'dispatch' : 'queue', delayMs: 0 };

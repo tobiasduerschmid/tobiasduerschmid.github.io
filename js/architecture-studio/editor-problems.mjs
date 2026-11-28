@@ -6,19 +6,26 @@ export function mountStudioProblems(container, navigate) {
   function row(problem) {
     const section = document.createElement('div');
     section.className = 'studio-problem';
-    const paragraph = document.createElement('p');
-    paragraph.id = problem.id;
+    const primary = problem.actions[0];
+    const message = document.createElement(primary ? 'button' : 'p');
+    if (problem.id) message.id = problem.id;
+    if (primary) {
+      message.type = 'button';
+      message.className = 'studio-problem-message';
+      message.addEventListener('click', () => navigate(primary.target));
+    }
     if (problem.title) {
       const name = document.createElement('strong');
       name.textContent = problem.title;
-      paragraph.append(name, ' — ');
+      message.append(name, ' — ');
     }
-    paragraph.append(problem.message);
-    section.append(paragraph);
-    if (problem.actions.length) {
+    message.append(problem.message);
+    section.append(message);
+    const secondary = problem.actions.filter(action => action.label);
+    if (secondary.length) {
       const actions = document.createElement('div');
       actions.className = 'studio-problem-actions';
-      for (const action of problem.actions) {
+      for (const action of secondary) {
         const button = document.createElement('button');
         button.type = 'button';
         button.textContent = action.label;
@@ -31,12 +38,15 @@ export function mountStudioProblems(container, navigate) {
     return section;
   }
 
-  return (problems, notice = '') => {
+  return (problems, notice) => {
     const next = JSON.stringify([problems, notice]);
     if (next === signature) return;
     signature = next;
     const content = [];
-    if (notice) content.push(notice);
+    if (notice) content.push(row({
+      id: 'architecture-studio-edit-notice', message: notice.message,
+      actions: [...(notice.target ? [{ target: notice.target }] : []), ...(notice.actions ?? [])],
+    }));
     if (problems.length) {
       content.push(row(problems[0]));
       if (problems.length > 1) {

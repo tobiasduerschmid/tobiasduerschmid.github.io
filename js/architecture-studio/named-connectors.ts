@@ -112,7 +112,7 @@ export interface ResolvedConnector {
 
 type Scope = Pick<AssemblyDefinition, 'instances' | 'connections' | 'assemblies' | 'connectorInstances'>;
 type Row = Record<string, unknown>;
-type Report = (path: string, message: string) => void;
+type Report = (path: string, message: string, details?: Pick<ModelIssue, 'connectorRole'>) => void;
 type AuthoredConnector = Omit<ResolvedConnector, 'reference' | 'scope'>;
 type PortSignature = { direction: ConnectorDirection; event: string };
 type MemberSignatures = Map<string, Map<string, PortSignature>>;
@@ -230,11 +230,11 @@ function attachmentPort(members: MemberSignatures, endpoint: unknown): PortSigna
   return extra === undefined ? members.get(member)?.get(port) : undefined;
 }
 
-function readAttachments(value: unknown, type: ConnectorType, members: MemberSignatures, path: string, report: Report) {
+function readAttachments(value: unknown, type: ConnectorType, members: MemberSignatures, connector: { name: string; path: string }, report: Report) {
   const roles = new Map(type.roles.map(role => [role.id, role]));
   const attachments: ResolvedConnectorAttachment[] = [];
   const endpoints = new Set<string>();
-  for (const [binding, field] of records(value, path, report, 128)) {
+  for (const [binding, field] of records(value, connector.path, report, 128)) {
     const { role: name, endpoint, match } = binding;
     const role = typeof name === 'string' ? roles.get(name) : undefined;
     if (!role) {
@@ -242,8 +242,14 @@ function readAttachments(value: unknown, type: ConnectorType, members: MemberSig
       continue;
     }
     const port = attachmentPort(members, endpoint);
-    if (typeof endpoint !== 'string' || !port || port.direction === role.direction || port.event !== role.event) {
-      report(`${field}.endpoint`, `Choose a ${role.event} ${role.direction === 'input' ? 'output' : 'input'} port in this scope.`);
+    const required = role.direction === 'input' ? 'output' : 'input';
+    const roleName = `${connector.name}.${role.id}`;
+    if (typeof endpoint !== 'string' || !port) {
+      report(`${field}.endpoint`, `Connect ${roleName} to an existing component ${required} that carries ${role.event}.`);
+      continue;
+    }
+    if (port.direction !== required || port.event !== role.event) {
+      report(`${field}.endpoint`, `${roleName} requires a component ${required} carrying ${role.event}. ${endpoint} is an ${port.direction} carrying ${port.event}. Choose a matching port for this attachment.`);
       continue;
     }
     if (endpoints.has(endpoint)) report(`${field}.endpoint`, 'Attach this member port only once to this connector.');
@@ -257,8 +263,8 @@ function readAttachments(value: unknown, type: ConnectorType, members: MemberSig
   return attachments;
 }
 
-function checkedCounts(connector: AuthoredConnector, report: Report, forRun: boolean) {
-  const { kind, attachments, path } = connector;
+function checkedCounts(connector: AuthoredConnector, roles: readonly ConnectorRole[], report: Report, forRun: boolean) {
+  const { id: name, kind, attachments, path } = connector;
   const field = `${path}.attachments`;
   if (kind !== 'call-return') {
     const maximum = namedConnectorProtocols[kind].maximum;
@@ -266,7 +272,14 @@ function checkedCounts(connector: AuthoredConnector, report: Report, forRun: boo
       const count = attachments.filter(binding => binding.direction === direction).length;
       if (count > maximum[direction]) report(field, `This protocol accepts up to ${maximum[direction]} ${direction} attachment(s).`);
       const minimum = kind === 'correlated-join' && direction === 'input' ? 2 : 1;
-      if (forRun && count < minimum) report(field, `Attach at least ${minimum === 1 ? 'one' : 'two distinct'} ${direction} attachment(s) before running this connector.`);
+      if (forRun && count < minimum) {
+        const role = roles.find(item => item.direction === direction)!;
+        const memberDirection = direction === 'input' ? 'output' : 'input';
+        const ports = minimum === 1 ? `a component ${memberDirection} port` : `two distinct component ${memberDirection} ports`;
+        const participants = kind === 'publish-subscribe' ? direction === 'input' ? ' publisher' : ' subscriber' : '';
+        report(field, `Connect ${name}.${role.id} to ${ports} carrying ${role.event}.${participants ? ` The bus needs a${participants} before it can run.` : ''}`,
+          { connectorRole: role.id });
+      }
     }
     return;
   }
@@ -281,11 +294,54 @@ function checkedCounts(connector: AuthoredConnector, report: Report, forRun: boo
     if (new Set(memberNames).size < memberNames.length) report(field, 'Use one request and one return port for each calling member.');
   }
   if (!forRun) return;
-  if (!service.length || !response.length || owner(service[0].authoredEndpoint) !== owner(response[0].authoredEndpoint)) {
-    report(field, 'Attach the callee request and reply to the same member before running.');
+  checkCallPairing(name, field, roles, { service: service[0], response: response[0], senders, receivers }, report);
+}
+
+function checkCallPairing(name: string, field: string, roles: readonly ConnectorRole[],
+  { service, response, senders, receivers }: {
+    service?: ResolvedConnectorAttachment; response?: ResolvedConnectorAttachment;
+    senders: ResolvedConnectorAttachment[]; receivers: ResolvedConnectorAttachment[];
+  }, report: Report) {
+  const roleFor = (phase: ConnectorPhase, direction: ConnectorDirection) => roles.find(arm => arm.phase === phase && arm.direction === direction)!;
+  const missing = (role: ConnectorRole, guidance: string) => report(field, `Connect ${name}.${role.id} ${guidance}`,
+    { connectorRole: role.id });
+
+  if (!service) {
+    const role = roleFor('request', 'output');
+    missing(role, `to the callee’s input port carrying ${role.event}.`);
   }
-  if (!senders.length || senders.length !== receivers.length || !senders.every(sender => receivers.some(receiver => owner(receiver.authoredEndpoint) === owner(sender.authoredEndpoint)))) {
-    report(field, 'Attach a matching request and return port for every calling member before running.');
+  if (!response) {
+    const role = roleFor('reply', 'input');
+    missing(role, service ? `to a ${role.event} output on ${owner(service.authoredEndpoint)}, the member receiving the request.`
+      : `to the callee’s output port carrying ${role.event}.`);
+  } else if (service && owner(response.authoredEndpoint) !== owner(service.authoredEndpoint)) {
+    report(`${response.path}.endpoint`,
+      `${name}.${response.role} is attached to ${response.authoredEndpoint}, but requests go to ${service.authoredEndpoint}. Move this attachment to a ${response.event} output on ${owner(service.authoredEndpoint)} so the callee can reply.`);
+  }
+
+  const senderMembers = new Set(senders.map(arm => owner(arm.authoredEndpoint)));
+  const receiverMembers = new Set(receivers.map(arm => owner(arm.authoredEndpoint)));
+  const missingReturns = senders.filter(arm => !receiverMembers.has(owner(arm.authoredEndpoint)));
+  const strayReturns = receivers.filter(arm => !senderMembers.has(owner(arm.authoredEndpoint)));
+  if (missingReturns.length === 1 && strayReturns.length === 1) {
+    const [sender] = missingReturns;
+    const [returning] = strayReturns;
+    report(`${returning.path}.endpoint`,
+      `${name}.${returning.role} returns to ${returning.authoredEndpoint}, but ${sender.authoredEndpoint} makes the unpaired call. Move this attachment to a ${returning.event} input on ${owner(sender.authoredEndpoint)} so the reply reaches its caller.`);
+    return;
+  }
+  for (const arm of strayReturns) {
+    const role = roleFor('request', 'input');
+    report(`${arm.path}.endpoint`,
+      `${name}.${arm.role} returns to ${arm.authoredEndpoint}, whose member has no request attachment. Move this reply to a member that calls through ${name}.${role.id}, or attach a request output from ${owner(arm.authoredEndpoint)}.`);
+  }
+  if (!senders.length && !receivers.length) {
+    const role = roleFor('request', 'input');
+    missing(role, `to a caller’s output port carrying ${role.event}.`);
+  }
+  for (const arm of missingReturns) {
+    const role = roleFor('reply', 'output');
+    missing(role, `to a ${role.event} input on ${owner(arm.authoredEndpoint)} so the reply returns to the member calling from ${arm.authoredEndpoint}.`);
   }
 }
 
@@ -309,9 +365,9 @@ function readScope(scope: Scope, members: MemberSignatures, types: Map<string, C
     const protocol = namedConnectorProtocols[type.kind];
     const overrides = settings !== undefined && checkSettings(settings, protocol.defaults, `${item}.settings`, report) ? settings : undefined;
     const connector = { id: name, type: type.id, kind: type.kind, path: item, operations: protocol.operations,
-      attachments: readAttachments(attachments, type, members, `${item}.attachments`, report),
+      attachments: readAttachments(attachments, type, members, { name, path: `${item}.attachments` }, report),
       settings: { ...protocol.defaults, ...type.settings, ...overrides } };
-    checkedCounts(connector, report, false);
+    checkedCounts(connector, type.roles, report, false);
     for (const binding of connector.attachments) if (binding.direction === 'input') claimOutput(outputs, binding, report);
     list.push(connector);
   }
@@ -319,7 +375,7 @@ function readScope(scope: Scope, members: MemberSignatures, types: Map<string, C
 }
 
 function claimOutput(outputs: Set<string>, binding: ResolvedConnectorAttachment, report: Report): void {
-  if (outputs.has(binding.endpoint)) report(`${binding.path}.endpoint`, 'Use this output on only one connector.');
+  if (outputs.has(binding.endpoint)) report(`${binding.path}.endpoint`, `${binding.authoredEndpoint} already sends through another connector. Choose a free output or detach its existing connection.`);
   outputs.add(binding.endpoint);
 }
 
@@ -341,7 +397,7 @@ function expandConnectors(connectors: AuthoredConnector[], scope: readonly strin
 /** Validate authored roles and attachments, then expand each live occurrence without inventing component instances. */
 export function compileNamedConnectors(model: ArchitectureModel, expansion: AssemblyExpansion, forRun = false) {
   const issues: ModelIssue[] = [];
-  const report: Report = (path, message) => issues.push({ path, message });
+  const report: Report = (path, message, details) => issues.push({ path, message, ...details });
   const active: ResolvedConnector[] = [];
   const templates = new Map<string, AuthoredConnector[]>();
   if (model.connectorTypes === undefined && model.connectorInstances === undefined && !model.assemblyLibrary?.some(item => item.connectorInstances !== undefined)) {
@@ -366,7 +422,7 @@ export function compileNamedConnectors(model: ArchitectureModel, expansion: Asse
   const typesById = new Map(expansion.model.types.map(type => [type.id, type]));
   const actors = new Map(expansion.model.instances.map(instance => [instance.id, typesById.get(instance.type)!]));
   for (const connector of active) {
-    if (forRun) checkedCounts(connector, report, true);
+    if (forRun) checkedCounts(connector, types.get(connector.type)!.roles, report, true);
     for (const binding of connector.attachments) {
       const [member, port] = binding.endpoint.split('.');
       const type = actors.get(member);

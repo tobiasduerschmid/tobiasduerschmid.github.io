@@ -68,6 +68,111 @@ async function inspectJson(studio) {
   return JSON.parse(Buffer.concat(chunks).toString());
 }
 
+function typedPipe() {
+  const type = { id: 'Device', inputs: [{ id: 'receive', event: 'Event' }, { id: 'reset', event: 'Reset' }],
+    outputs: [{ id: 'sent', event: 'Event' }],
+    handlers: ['receive', 'reset'].map(input => ({ input, outcomes: [{ probability: 1, durationMs: 1, emit: ['sent'] }] })) };
+  return { version: 1, title: 'Two possible recorders', types: [type],
+    instances: ['source', 'recorder', 'backup'].map(id => ({ id, type: 'Device', host: 'Board', queue: 0 })),
+    hosts: [{ id: 'Board', slots: 1, mttfMs: null, mttrMs: null, idleW: 0, activeW: 0, downW: 0 }],
+    connections: [], connectorTypes: [{ id: 'Stream', kind: 'pipe', roles: [
+      { id: 'writer', direction: 'input', event: 'Event' }, { id: 'reader', direction: 'output', event: 'Event' },
+    ] }],
+    connectorInstances: [{ id: 'rawPipe', type: 'Stream', attachments: [
+      { role: 'writer', endpoint: 'source.sent' }, { role: 'reader', endpoint: 'recorder.receive' },
+    ] }], workloads: [{ id: 'pulse', target: 'source.receive', completion: 'recorder.sent', schedule: 'once',
+      startMs: 0, intervalMs: null, untilMs: null, deadlineMs: 4 }], experiment: { horizonMs: 8, replications: 1, seed: 5 } };
+}
+
+for (const invalid of [{ id: 'sent', direction: 'output', event: 'Event' }, { id: 'reset', direction: 'input', event: 'Reset' }]) {
+  test(`a rejected pipe destination names the role and focuses recorder.${invalid.id}, then accepts a compatible retry`, async ({ page }) => {
+    await page.setViewportSize({ width: 1560, height: 1000 });
+    const model = typedPipe();
+    const { studio, canvas } = await open(page, model);
+    const original = wire(canvas, 'Attachment', 'rawPipe.reader', 'recorder.receive');
+    const mistaken = port(canvas, 'recorder', invalid.id, invalid.direction);
+    await original.press('Enter');
+    if (invalid.id === 'reset') {
+      await button(studio, 'Fit diagram').click();
+      await drag(page, grip(canvas, 'destination'), await center(mistaken));
+    } else {
+      await grip(canvas, 'destination').press('Enter');
+      await mistaken.press('Enter');
+    }
+    const error = studio.getByRole('alert').getByRole('button', { name: /rawPipe\.reader/ });
+    await expect(error).toBeVisible();
+    await expect(error).toContainText('recorder.receive');
+    await expect(error).toContainText(/input.*event type Event/);
+    await expect(error).toContainText(new RegExp(`recorder\\.${invalid.id}.*${invalid.direction}.*${invalid.event}`));
+    await expect(mistaken).toBeFocused();
+    await expect(original).toBeVisible();
+    await expect(button(studio, 'Undo')).toBeDisabled();
+    await error.press('Enter');
+    await expect(mistaken).toBeFocused();
+    await port(canvas, 'backup', 'receive', 'input').press('Enter');
+    await expect(wire(canvas, 'Attachment', 'rawPipe.reader', 'backup.receive')).toBeVisible();
+    await expect(studio.getByRole('alert')).toBeEmpty();
+    const edited = await inspectJson(studio);
+    expect(edited.connectorInstances[0].attachments).toEqual([
+      model.connectorInstances[0].attachments[0], { role: 'reader', endpoint: 'backup.receive' },
+    ]);
+    await button(studio, 'Undo').press('Enter');
+    await expect(original).toBeVisible();
+  });
+}
+
+test('inspecting a rejected new attachment leaves wiring idle until the learner explicitly retries', async ({ page }) => {
+  const model = typedPipe();
+  model.connectorTypes[0].kind = 'broadcast';
+  const { studio, canvas } = await open(page, model);
+  const wrongPort = port(canvas, 'recorder', 'reset', 'input');
+  const origin = port(canvas, 'rawPipe', 'reader', 'output');
+  await origin.press('Enter');
+  await wrongPort.press('Enter');
+  await expect(origin).toHaveAttribute('aria-pressed', 'false');
+  const problems = studio.getByRole('alert');
+  const error = problems.getByRole('button', { name: /requires an input.*recorder\.reset/ });
+  await expect(error).toContainText(/input.*event type Event/);
+  await expect(error).toContainText(/recorder\.reset.*input.*Reset/);
+  await a11yCheckpoint(page, 'Rejected new attachment and explicit retry', {
+    feature: 'architecture-studio', include: `[aria-label="${workspaceName}"]`,
+  });
+  await error.press('Enter');
+  await expect(wrongPort).toBeFocused();
+  await expect(origin).toHaveAttribute('aria-pressed', 'false');
+  await expect(button(studio, 'Undo')).toBeDisabled();
+  await button(problems, 'Retry from rawPipe.reader').press('Enter');
+  await expect(origin).toBeFocused();
+  await expect(origin).toHaveAttribute('aria-pressed', 'true');
+  await port(canvas, 'backup', 'receive', 'input').press('Enter');
+  await expect(wire(canvas, 'Attachment', 'rawPipe.reader', 'backup.receive')).toBeVisible();
+  expect((await inspectJson(studio)).connectorInstances[0].attachments).toEqual([
+    ...model.connectorInstances[0].attachments, { role: 'reader', endpoint: 'backup.receive' },
+  ]);
+});
+
+test('an attachment with no other valid destination still explains an attempted port and can be canceled', async ({ page }) => {
+  const model = typedPipe();
+  model.instances = model.instances.filter(item => item.id !== 'backup');
+  model.types.push({ id: 'Emitter', inputs: [{ id: 'start', event: 'Start' }], outputs: [{ id: 'sent', event: 'Event' }],
+    handlers: [{ input: 'start', outcomes: [{ probability: 1, durationMs: 1, emit: ['sent'] }] }] });
+  model.instances.find(item => item.id === 'source').type = 'Emitter';
+  model.workloads[0].target = 'source.start';
+  const { studio, canvas } = await open(page, model);
+  const original = wire(canvas, 'Attachment', 'rawPipe.reader', 'recorder.receive');
+  await original.press('Enter');
+  const movingEnd = grip(canvas, 'destination');
+  await movingEnd.press('Enter');
+  await port(canvas, 'recorder', 'reset', 'input').press('Enter');
+  await expect(studio.getByRole('alert')).toContainText(/rawPipe\.reader.*recorder\.reset/);
+  await expect(studio.getByRole('alert')).toContainText(/no other compatible input/i);
+  await page.keyboard.press('Escape');
+  await expect(studio.getByRole('alert')).toBeEmpty();
+  await expect(movingEnd).toBeFocused();
+  await expect(original).toHaveAttribute('aria-pressed', 'true');
+  await expect(button(studio, 'Undo')).toBeDisabled();
+});
+
 test('dragging a dispatch destination preserves the selected branch weight, delay and connection order', async ({ page }) => {
   await page.setViewportSize({ width: 1560, height: 1000 });
   const relay = await relayWithSpare();

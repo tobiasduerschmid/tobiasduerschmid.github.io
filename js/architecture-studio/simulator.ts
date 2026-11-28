@@ -1,4 +1,4 @@
-import type { AnalysisResult, ArchitectureModel } from './contracts.ts';
+import type { AnalysisResult, ArchitectureModel, ExecutionMessage, ExecutionSample } from './contracts.ts';
 import { atOrBefore, EventPriority, EventQueue } from './event-queue.ts';
 import { compileReachability } from './reachability.ts';
 import { createRoutingRuntime } from './router.ts';
@@ -13,6 +13,7 @@ import type { NetworkSamples, PhysicalNetwork } from './network.ts';
 import { physicalPorts } from './network-bindings.ts';
 import type { PhysicalPorts } from './network-bindings.ts';
 import { ObservationMeasurements, ObservationRun } from './observation-measurements.ts';
+import { appendExecutionMessage, ExecutionRecorder } from './execution-sequences.ts';
 
 export { analyzeExact } from './statistics.ts';
 
@@ -28,6 +29,16 @@ type TerminalStatus = 'completed' | 'rejected' | 'aborted';
 
 const MAX_EVENTS = 500_000;
 const MAX_TRACE_ENTRIES = 300;
+
+function subscriptionSelection(topic: string | undefined, matches: number, receivers: readonly ResolvedConnectorAttachment[]): string {
+  const label = topic === undefined ? 'Unclassified request' : `Request class ${topic}`;
+  const summary = `${label} matched ${matches} of ${receivers.length} subscriber attachments.`;
+  if (matches === receivers.length) return summary;
+  const skipped = receivers.filter(receiver => receiver.match !== undefined && receiver.match !== topic);
+  const sample = skipped.slice(0, 3).map(receiver => `${receiver.authoredEndpoint} (matches ${receiver.match})`);
+  const additional = skipped.length - sample.length;
+  return `${summary} Filtered ${sample.join(', ')}${additional ? ` and ${additional} more` : ''}.`;
+}
 
 function randomOrigin(instance: Instance): string {
   return instance.streamId ?? instance.id;
@@ -309,9 +320,10 @@ type Packet = {
   matchedAt: number | null;
   assertionMatches?: number[];
   observedMilestones?: Set<string>;
+  sequence?: ExecutionSample;
 };
 
-type Invocation = { id: string; parent: string | null; definition?: string; packet: Packet; call?: PendingCall };
+type Invocation = { id: string; parent: string | null; createdAtMs: number; definition?: string; packet: Packet; call?: PendingCall };
 
 type Continuation = { address: string; invocation: Invocation };
 
@@ -338,7 +350,13 @@ type PendingCall = {
   settled: boolean;
 };
 type ConnectorDeparture = (job: Job, resume: () => void) => void;
-type TransferOptions = { immediate?: boolean; onHandoff?: () => void };
+type TransferOptions = {
+  immediate?: boolean;
+  onHandoff?: () => void;
+  messageKind?: 'call' | 'async' | false;
+  blocking?: boolean;
+  sentAtMs?: number;
+};
 
 type Assertion = NonNullable<Workload['assertions']>[number];
 
@@ -407,6 +425,10 @@ class WorkloadMeasurements {
     workload.observations?.finish();
     for (const packet of workload.pendingAssertions) {
       const outcomes = this.assertions.map((metric, index) => metric.evaluate(packet, packet.assertionMatches![index], horizon));
+      if (packet.cohort && packet.sequence) {
+        const failures = outcomes.flatMap((outcome, index) => outcome === false ? [{ index, observed: packet.assertionMatches![index] }] : []);
+        if (failures.length) packet.sequence.failedAssertions = failures;
+      }
       if (packet.eligible && outcomes.every(outcome => outcome !== null)) counts.successfulEligible += 1;
       if (outcomes.every(outcome => outcome === true)) markSuccessful(packet, window);
     }
@@ -500,6 +522,7 @@ type RunOptions = {
   replication: number;
   eventLimit: number;
   measurements: Measurements;
+  executions: ExecutionRecorder;
   reachable: ReturnType<typeof compileReachability>;
   controllers: RoutingController[];
   namedConnectors: readonly ResolvedConnector[];
@@ -615,7 +638,15 @@ class SimulationRun {
   }
 
   private createInvocation(packet: Packet, parent?: Invocation, definition?: string): Invocation {
-    return { id: `invocation-${++this.invocationSequence}`, parent: parent?.id ?? null, definition, packet, call: parent?.call };
+    return { id: `invocation-${++this.invocationSequence}`, parent: parent?.id ?? null, createdAtMs: this.now, definition, packet, call: parent?.call };
+  }
+
+  private recordMessage(invocation: Invocation, message: Omit<ExecutionMessage, 'timeMs' | 'invocation' | 'parentInvocation'>): void {
+    const { sequence } = invocation.packet;
+    if (!sequence) return;
+    appendExecutionMessage(sequence, {
+      ...message, timeMs: this.now, invocation: invocation.id, parentInvocation: invocation.parent,
+    });
   }
 
   private scheduleHostTransition(host: HostRuntime): void {
@@ -713,8 +744,12 @@ class SimulationRun {
       source.counts.eligible += 1;
       if (!packet.assertionMatches) source.counts.successfulEligible += 1;
     }
+    packet.sequence = this.options.executions.start(source.definition.id, packet.request,
+      this.options.replication + 1, source.injections, this.now);
     const invocation = this.createInvocation(packet, undefined, source.definition.id);
     this.record('Arrival', source.definition.target, `Workload ${source.definition.id}`, invocation);
+    if (packet.sequence) this.recordMessage(invocation, { kind: 'arrival', from: null, to: source.definition.target,
+      event: this.options.network.ports.get(source.definition.target)!.event });
     this.admit(source.definition.target, invocation);
     this.scheduleArrival(source);
   }
@@ -836,7 +871,11 @@ class SimulationRun {
         return;
       }
       const links = this.topology.connections.get(address);
-      if (!links) continue;
+      if (!links) {
+        if (invocation.packet.sequence) this.recordMessage(invocation, { kind: 'output', from: address, to: null,
+          event: this.options.network.ports.get(address)!.event });
+        continue;
+      }
 
       this.send(links, invocation, () => this.emitFrom(job, outcome, position + 1));
       return;
@@ -881,10 +920,15 @@ class SimulationRun {
   }
 
   private transfer(source: string, target: string, invocation: Invocation, delayMs: number, arrive: () => void,
-    { immediate = false, onHandoff }: TransferOptions = {}): void {
+    { immediate = false, onHandoff, messageKind = 'async', blocking, sentAtMs = invocation.createdAtMs }: TransferOptions = {}): void {
     const event = this.options.network.ports.get(source)!.event;
+    const receive = messageKind && invocation.packet.sequence ? () => {
+      this.recordMessage(invocation, { kind: messageKind, from: source, to: target, event, sentAtMs,
+        connection: invocation.definition, ...(blocking !== undefined && { blocking }) });
+      arrive();
+    } : arrive;
     const transmit = () => {
-      this.transmit(source, target, event, arrive, invocation);
+      this.transmit(source, target, event, receive, invocation);
       onHandoff?.();
     };
     if (immediate) transmit();
@@ -945,8 +989,9 @@ class SimulationRun {
     } else {
       for (const sender of senders) this.departures.set(sender.endpoint, (job, resume) => {
         const topic = job.invocation.packet.workload.definition.requestClass;
-        const audience = receivers.filter(receiver => !operations.includes('match-subscription') || receiver.match === undefined || receiver.match === topic);
-        this.record('Connector selects', connector.reference, audience.length ? `${audience.length} receiving attachment(s)` : 'No receiving attachment matches',
+        const filters = operations.includes('match-subscription');
+        const audience = filters ? receivers.filter(receiver => receiver.match === undefined || receiver.match === topic) : receivers;
+        this.record('Connector selects', connector.reference, filters ? subscriptionSelection(topic, audience.length, receivers) : `${audience.length} receiving attachment(s)`,
           this.connectorInvocation(connector, job.invocation));
         for (const receiver of audience) {
           const delivery = this.connectorInvocation(connector, job.invocation);
@@ -1040,7 +1085,7 @@ class SimulationRun {
             this.failCall(ticket, 'Connector call failed', `The callee invocation was ${status}`, request, status), request);
         }
       });
-    });
+    }, { messageKind: 'call', blocking: settings.blocking });
     if (!settings.blocking) resume();
   }
 
@@ -1069,10 +1114,11 @@ class SimulationRun {
     const target = ticket.returning.endpoint;
     const reply = this.connectorInvocation(connector, invocation);
     reply.call = ticket.caller.invocation.call;
-    this.transfer(source, target, reply, connector.settings.replyDelayMs!, () => this.returnCall(ticket, target, reply));
+    this.transfer(source, target, reply, connector.settings.replyDelayMs!, () => this.returnCall(ticket, source, target, reply),
+      { messageKind: false });
   }
 
-  private returnCall(ticket: PendingCall, address: string, invocation: Invocation): void {
+  private returnCall(ticket: PendingCall, source: string, address: string, invocation: Invocation): void {
     if (ticket.settled) return;
     ticket.settled = true;
     if (!this.callerAlive(ticket)) {
@@ -1080,6 +1126,10 @@ class SimulationRun {
       return;
     }
     this.record('Connector return', address, 'Reply matched the originating call', invocation);
+    if (invocation.packet.sequence) this.recordMessage(invocation, {
+      kind: 'return', from: source, to: address, event: this.options.network.ports.get(source)!.event,
+      sentAtMs: invocation.createdAtMs, connection: invocation.definition,
+    });
     if (ticket.caller.phase === 'finished') this.admit(address, invocation);
     else (ticket.caller.returns ??= []).push({ address, invocation });
     ticket.continueCaller();
@@ -1090,8 +1140,9 @@ class SimulationRun {
     const protocol = connectorProtocols[first.mode];
     if (protocol.recipients === 'policy') {
       const controller = this.controllers.get(first.from)!;
-      const decisionTime = this.now + (controller.definition.implicit ? first.delayMs : 0);
-      this.schedule(decisionTime, EventPriority.Delivery, () => this.dispatch(controller, parent, resume));
+      const sentAtMs = this.now;
+      const decisionTime = sentAtMs + (controller.definition.implicit ? first.delayMs : 0);
+      this.schedule(decisionTime, EventPriority.Delivery, () => this.dispatch(controller, parent, sentAtMs, resume));
       return;
     }
 
@@ -1108,16 +1159,22 @@ class SimulationRun {
 
   private offer(link: Connection, invocation: Invocation, protocol: Protocol, release: () => void): void {
     const blocking = protocol.release === 'terminal';
-    const settle = blocking ? (status: TerminalStatus) => this.transmit(link.to, link.from, null, () => {
-      if (status !== 'completed') this.record('Call failed', link.id, 'The caller can continue', invocation);
-      release();
-    }, invocation) : undefined;
+    const settle = blocking ? (status: TerminalStatus) => {
+      const sentAtMs = this.now;
+      this.transmit(link.to, link.from, null, () => {
+        if (invocation.packet.sequence) this.recordMessage(invocation, {
+          kind: 'return', from: link.to, to: link.from, event: `Settlement (${status})`, sentAtMs, connection: link.id,
+        });
+        if (status !== 'completed') this.record('Call failed', link.id, 'The caller can continue', invocation);
+        release();
+      }, invocation);
+    } : undefined;
     this.record('Offer', link.to, blocking ? 'Blocking call sent' : 'Queued handoff sent', invocation);
     this.transfer(link.from, link.to, invocation, link.delayMs, () => this.admit(link.to, invocation, settle),
-      { onHandoff: blocking ? undefined : release });
+      { messageKind: blocking ? 'call' : 'async', ...(blocking && { blocking }), onHandoff: blocking ? undefined : release });
   }
 
-  private dispatch(controller: ControllerRuntime, parent: Invocation, release: () => void): void {
+  private dispatch(controller: ControllerRuntime, parent: Invocation, sentAtMs: number, release: () => void): void {
     const { id, output, implicit, definition } = controller.definition;
     const invocation = this.createInvocation(parent.packet, parent, id);
     const explain = this.options.replication === 0 && this.trace.length < MAX_TRACE_ENTRIES;
@@ -1135,7 +1192,7 @@ class SimulationRun {
     this.record('Dispatched', link.to, `Connection ${link.id}`, sent);
     const settle = definition.onSettle?.length ? this.routeSettlement(controller, link.to, invocation) : undefined;
     const deliver = () => this.admit(link.to, sent, settle);
-    this.transfer(link.from, link.to, sent, implicit ? 0 : link.delayMs, deliver, { immediate: implicit, onHandoff: release });
+    this.transfer(link.from, link.to, sent, implicit ? 0 : link.delayMs, deliver, { immediate: implicit, onHandoff: release, sentAtMs });
   }
 
   private routeSettlement(controller: ControllerRuntime, from: string, invocation: Invocation): (status: TerminalStatus) => void {
@@ -1151,14 +1208,30 @@ class SimulationRun {
   }
 }
 
+function unreachableOutputs(model: ArchitectureModel, summaries: AnalysisResult['simulated']['workloads'],
+  reachable: ReturnType<typeof compileReachability>) {
+  const definitions = new Map(model.workloads.map(workload => [workload.id, workload]));
+  const unreachable: NonNullable<AnalysisResult['unreachableOutputs']> = [];
+  for (const summary of summaries) {
+    const { id: workloadId, target, completion, requestClass } = definitions.get(summary.id)!;
+    const hasPath = (output: string) => reachable(target, output, () => true, requestClass);
+    if (summary.arrivals && !summary.observed && !hasPath(completion)) unreachable.push({ workloadId });
+    for (const { id, output, applicable, observed } of summary.observations ?? []) {
+      if (applicable && !observed && !hasPath(output)) unreachable.push({ workloadId, milestoneId: id });
+    }
+  }
+  return unreachable;
+}
+
 /** Execute a validated snapshot. An exhausted budget throws without returning partial results. */
 export function simulate(model: ArchitectureModel, elaborated: ElaboratedArchitecture,
-  namedConnectors: readonly ResolvedConnector[], network: PhysicalNetwork): AnalysisResult {
+  namedConnectors: readonly ResolvedConnector[], network: PhysicalNetwork, origins?: Readonly<Record<string, { reference: string }>>): AnalysisResult {
   const { model: executable, controllers } = elaborated;
   const topology = compile(executable);
   const reachable = compileReachability(executable, namedConnectors, network);
   const transport = { specification: network, ports: physicalPorts(executable) };
   const measurements = new Measurements(executable);
+  const executions = new ExecutionRecorder(executable, origins);
   const { experiment } = executable;
   let processedEvents = 0;
   let trace: TraceEntry[] = [];
@@ -1167,7 +1240,7 @@ export function simulate(model: ArchitectureModel, elaborated: ElaboratedArchite
 
   for (let replication = 0; replication < experiment.replications; replication += 1) {
     const run = new SimulationRun(executable, topology, {
-      replication, measurements, reachable, controllers, namedConnectors, network: transport, eventLimit: MAX_EVENTS - processedEvents,
+      replication, measurements, executions, reachable, controllers, namedConnectors, network: transport, eventLimit: MAX_EVENTS - processedEvents,
     });
     run.run();
     networkSamples.push(run.networkSamples());
@@ -1178,5 +1251,8 @@ export function simulate(model: ArchitectureModel, elaborated: ElaboratedArchite
   const simulated = measurements.summary();
   if (executable.networkLinks !== undefined) simulated.network = summarizeNetwork(network,
     { start: experiment.observationStartMs ?? 0, end: experiment.observationEndMs ?? experiment.horizonMs }, networkSamples);
-  return { experiment: { ...experiment }, exact: analyzeExact(model), simulated, trace, traceTruncated, processedEvents };
+  const unreachable = unreachableOutputs(executable, simulated.workloads, reachable);
+  return { experiment: { ...experiment }, exact: analyzeExact(model), simulated, trace, traceTruncated, processedEvents,
+    executionSequences: executions.result(),
+    ...(unreachable.length > 0 && { unreachableOutputs: unreachable }) };
 }

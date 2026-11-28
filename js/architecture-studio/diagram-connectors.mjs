@@ -1,5 +1,6 @@
 import { namedConnectorProtocols, validateArchitecture } from './analysis.mjs';
 import { unusedId } from './diagram-edit-utils.mjs';
+import { portMismatch } from './diagram-port-contract.mjs';
 
 export const connectorTypeNode = id => `connector-type:${id}`;
 export const connectorInstanceNode = id => `connector-instance:${id}`;
@@ -29,8 +30,15 @@ export function connectorAttachmentRole(model, connector, attachment) {
 
 export function connectorMemberEndpoints(model, scope) {
   return occurrences(scope).flatMap(connector => connector.attachments.map(arm => ({
-    arm, side: `${memberPortDirection(connectorAttachmentRole(model, connector, arm).direction)}s`,
+    connector, arm, side: `${memberPortDirection(connectorAttachmentRole(model, connector, arm).direction)}s`,
   })));
+}
+
+export function requireFreeNamedOutput(model, scope, endpoint) {
+  const existing = connectorMemberEndpoints(model, scope).find(({ arm, side }) => side === 'outputs' && arm.endpoint === endpoint);
+  if (existing) {
+    throw new Error(`${endpoint} is already attached to ${existing.connector.id}.${existing.arm.role}. Choose another output or remove that attachment.`);
+  }
 }
 
 export function addConnectorType(model) {
@@ -58,20 +66,26 @@ function ensureValid(model) {
   if (issue) throw new Error(issue.message);
 }
 
-function requireConnectorMember(role, member) {
+function requireConnectorMember(connector, role, member) {
   if (!['instance', 'assembly'].includes(member.item.kind)) throw new Error('Attach a connector role to a component or assembly port.');
-  if (role.direction !== memberPortDirection(member.port.direction) || role.event !== member.port.event) {
-    const direction = memberPortDirection(role.direction);
-    throw new Error(`Role ${role.id} needs a member ${direction} port carrying ${role.event}.`);
-  }
+  const issue = portMismatch(`Connector role ${connector.id}.${role.id}`, memberPortDirection(role.direction),
+    role.event, member.address, member.port);
+  if (issue) throw new Error(issue);
 }
 
 /** Mutate a transaction draft by adding an arm to one named connector role. */
-export function attachConnector(model, from, to) {
+export function attachConnector(model, scope, from, to) {
   const [end, member] = from.item.kind === 'connector-instance' ? [from, to] : [to, from];
   const instance = end.item.record;
   const role = connectorRoles(model, instance).find(role => role.id === end.port.id);
-  requireConnectorMember(role, member);
+  requireConnectorMember(instance, role, member);
+  if (role.direction === 'input') {
+    requireFreeNamedOutput(model, scope, member.address);
+    const occupied = scope.connections.find(wire => wire.from === member.address);
+    if (occupied) {
+      throw new Error(`${member.address} is already connected to ${occupied.to}. Choose a free output or remove that connection.`);
+    }
+  }
   const index = instance.attachments.length;
   instance.attachments.push({ role: role.id, endpoint: member.address });
   ensureValid(model);
@@ -84,7 +98,7 @@ export function diagramConnectorRewire(model, view, edge, end, member) {
   const scope = view.assembly ? model.assemblyLibrary.find(item => item.id === view.assembly) : model;
   const instance = occurrences(scope).find(row => row.id === edge.connectorId);
   const attachment = instance.attachments[edge.attachmentIndex];
-  requireConnectorMember(connectorAttachmentRole(model, instance, attachment), member);
+  requireConnectorMember(instance, connectorAttachmentRole(model, instance, attachment), member);
   attachment.endpoint = member.address;
 }
 

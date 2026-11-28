@@ -33,13 +33,16 @@ function milestoneProperties(form, record, outputs) {
   }
   updateClasses();
   scope.control.addEventListener('change', updateClasses);
-  const read = fieldValues(form, {
+  const fields = {
     id: identifierField('Milestone ID', record.id),
     output: selectField('Observed output', outputs, record.output),
     deadlineMs: numberField('Milestone deadline (ms)', record.deadlineMs, { optional: true }),
     scope,
-    classes,
-  });
+    requestClasses: classes,
+  };
+  for (const [key, field] of Object.entries(fields)) field.control.dataset.studioMilestoneField = key;
+  form.dataset.studioMilestone = '';
+  const read = fieldValues(form, fields);
   return () => {
     const { id, output, deadlineMs } = read();
     return { id, output, deadlineMs: deadlineMs ?? undefined,

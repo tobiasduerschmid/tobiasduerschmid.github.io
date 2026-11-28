@@ -21,9 +21,9 @@ function sourceLocation(model, issue) {
   if (!scope) return {};
   const path = nested ? issue.path.slice(nested[0].length) : issue.path;
   const view = nested ? { ...topology, assembly: scope.id } : topology;
-  const match = /^(\w+)(?:\[(\d+)\])?(?:\.(\w+))?(?:\[(\d+)\])?/.exec(path);
+  const match = /^(\w+)(?:\[(\d+)\])?(?:\.(\w+))?(?:\[(\d+)\])?(?:\.(\w+))?/.exec(path);
   if (!match) return {};
-  const [, collection, index, field, child] = match;
+  const [, collection, index, field, child, childField] = match;
   const item = scope[collection]?.[Number(index)];
   const target = (title, location, label, related = []) => ({ title, location, label, related });
   if (collection === 'experiment') return target('Experiment settings', node(workload, 'experiment:settings'), 'Show experiment');
@@ -35,13 +35,26 @@ function sourceLocation(model, issue) {
         field === 'to' || field === 'from' ? [member(scope, view, item[field])] : []);
     case 'connectorInstances': {
       const arm = item.attachments?.[Number(child)];
-      if (!arm) return target(`Connector ${item.id}`, node(view, connectorInstanceNode(item.id)), 'Show connector');
+      if (!arm) return target(`Connector ${item.id}`, node(view, connectorInstanceNode(item.id), issue.connectorRole),
+        issue.connectorRole ? `Show ${issue.connectorRole} role` : 'Show connector');
       return target(`${item.id}.${arm.role} · ${arm.endpoint}`, edge(view, connectorAttachmentEdge(item.id, Number(child))),
         'Show attachment', [node(view, connectorInstanceNode(item.id), arm.role), member(scope, view, arm.endpoint)]);
     }
-    case 'workloads':
+    case 'workloads': {
+      if (field === 'observations' && item.observations?.[Number(child)]) {
+        const { output } = item.observations[Number(child)];
+        return target(`Workload ${item.id} · milestone ${Number(child) + 1}`,
+          { ...node(workload, `workload:${item.id}`), milestone: { index: Number(child), field: childField } },
+          'Show output milestone', [member(model, workload, output)]);
+      }
+      if (field === 'assertions' && item.assertions?.[Number(child)]) {
+        const { output } = item.assertions[Number(child)];
+        return target(`Workload ${item.id} · ${output}`, edge(workload, `workload-assertion:${item.id}:${child}`),
+          'Show output assertion', [member(model, workload, output)]);
+      }
       return target(`Workload ${item.id}`, field === 'target' ? edge(workload, `workload-target:${item.id}`) : node(workload, `workload:${item.id}`),
         'Show workload', field === 'target' ? [member(scope, workload, item.target), member(scope, topology, item.target)] : []);
+    }
     case 'hosts': return target(`Device ${item.id}`, node(deployment, `host:${item.id}`), 'Show device');
     case 'networkLinks': return target(`${item.from} → ${item.to}`, edge(deployment, networkLinkId(item.id)), 'Show device link');
     case 'instances':
@@ -77,7 +90,7 @@ function handlerLocations(model, { endpoint, typeId, portId }) {
 }
 
 /** Every marker and navigation action refers to the same issue text and stable diagram identities. */
-export function diagramProblems(model, issues) {
+export function diagramProblems(model, issues, idPrefix = 'studio-problem') {
   return issues.map((issue, index) => {
     const origin = sourceLocation(model, issue);
     const targets = [origin.location, ...(origin.related ?? [])];
@@ -85,7 +98,7 @@ export function diagramProblems(model, issues) {
     if (issue.missingHandler) {
       const locations = handlerLocations(model, issue.missingHandler);
       targets.push(...locations);
-      actions.push({ label: `Open ${issue.missingHandler.typeId} behavior`, target: locations.at(-1) });
+      actions.unshift({ label: `Open ${issue.missingHandler.typeId} behavior`, target: locations.at(-1) });
     }
     if (issue.networkRoute) {
       const { fromHost, toHost } = issue.networkRoute;
@@ -93,8 +106,96 @@ export function diagramProblems(model, issues) {
       targets.push(from, node(deployment, `host:${toHost}`, networkIn));
       actions.unshift({ label: 'Show in Deployment', target: from });
     }
-    return { id: `studio-problem-${index + 1}`, title: origin.title, message: issue.message,
+    return { id: `${idPrefix}-${index + 1}`, title: origin.title, message: issue.message,
       actions, targets: targets.filter(Boolean) };
+  });
+}
+
+function subscriptionIssues(model, connectors) {
+  const classes = new Set(model.workloads.map(workload => workload.requestClass));
+  const unused = new Map();
+  for (const connector of connectors) {
+    if (connector.kind !== 'publish-subscribe') continue;
+    for (const { path, match } of connector.attachments) {
+      if (match === undefined || classes.has(match) || unused.has(path)) continue;
+      unused.set(path, { path: `${path}.match`,
+        message: `No configured workload uses “${match}”. This subscription will receive no events from these workloads. Check Match request class or add a workload with that class.` });
+    }
+  }
+  return [...unused.values()];
+}
+
+const namedConnectorPrefix = 'connector-instance:';
+
+/** Locate the editable receiver attachment of a recorded handoff in its authored scope. */
+export function recordedConnection(model, inspection, { connection, to, kind }) {
+  if (!connection || !to) return undefined;
+  let path;
+  if (connection.startsWith(namedConnectorPrefix)) {
+    const reference = connection.slice(namedConnectorPrefix.length);
+    const connector = inspection.namedConnectors?.find(item => item.reference === reference);
+    const phase = kind === 'return' ? 'reply' : kind === 'call' ? 'request' : undefined;
+    const bindings = connector?.attachments.filter(arm =>
+      arm.direction === 'output' && arm.endpoint === to && (phase === undefined || arm.phase === phase));
+    if (bindings?.length === 1) path = bindings[0].path;
+  } else {
+    path = inspection.assemblySourceMap.connections[connection]?.path;
+  }
+  if (path) return sourceLocation(model, { path }).location;
+}
+
+function sampledHandoff(model, inspection, { participants }, sample) {
+  for (let index = sample.messages.length - 1; index >= 0; index -= 1) {
+    const message = sample.messages[index];
+    const target = recordedConnection(model, inspection, message);
+    if (!target) continue;
+    const [id, port] = message.to.split('.');
+    const address = `${participants[id]?.reference ?? id}.${port}`;
+    const connector = message.connection.startsWith(namedConnectorPrefix);
+    return {
+      action: { label: connector ? 'Show recorded attachment' : 'Show recorded connection', target },
+      sentence: ` Sample ${sample.request} (replication ${sample.replication}) reached ${address} through this ${connector ? 'attachment' : 'connection'}.`,
+    };
+  }
+}
+
+/** Report modeled reasons for missing output without treating successful experiment execution as an error. */
+export function runAdvisories(model, inspection, { unreachableOutputs = [], executionSequences }) {
+  const issues = subscriptionIssues(model, inspection.namedConnectors ?? []);
+  const observations = [];
+  const handoff = sample => sampledHandoff(model, inspection, executionSequences, sample);
+  const samples = executionSequences?.samples ?? [];
+  for (const { workloadId, milestoneId } of unreachableOutputs) {
+    const index = model.workloads.findIndex(workload => workload.id === workloadId);
+    if (index < 0) continue;
+    const workload = model.workloads[index];
+    const milestones = workload.observations ?? [];
+    const milestoneIndex = milestones.findIndex(milestone => milestone.id === milestoneId);
+    const output = milestones[milestoneIndex]?.output ?? workload.completion;
+    const field = milestoneIndex < 0 ? 'completion' : `observations[${milestoneIndex}].output`;
+    const controls = milestoneIndex < 0 ? 'Inject at input and Observe output' : 'the observed output in this milestone';
+    const arrivals = samples.filter(sample => sample.workloadId === workloadId);
+    const evidence = arrivals.reduce((found, sample) => found ?? handoff(sample), undefined);
+    observations.push({
+      path: `workloads[${index}].${field}`, evidence,
+      message: `No modeled path carries this workload from ${workload.target} to ${output}, even with every device up.${evidence?.sentence ?? ''} Check ${controls}, the intervening connections, and any subscription filters.`,
+    });
+  }
+  for (const [index, workload] of model.workloads.entries()) {
+    for (const [assertionIndex, assertion] of (workload.assertions ?? []).entries()) {
+      const sample = samples.find(item => item.workloadId === workload.id && item.failedAssertions?.some(result => result.index === assertionIndex));
+      if (!sample) continue;
+      const { observed } = sample.failedAssertions.find(result => result.index === assertionIndex);
+      const evidence = handoff(sample);
+      if (evidence) observations.push({
+        path: `workloads[${index}].assertions[${assertionIndex}].output`, evidence,
+        message: `The output assertion for ${assertion.output} expected ${assertion.count} and observed ${observed} in this sample.${evidence.sentence} Check the assertion and follow the recorded path.`,
+      });
+    }
+  }
+  return diagramProblems(model, [...issues, ...observations], 'studio-run-advisory').map((problem, index) => {
+    const evidence = observations[index - issues.length]?.evidence;
+    return evidence ? { ...problem, actions: [evidence.action, ...problem.actions] } : problem;
   });
 }
 

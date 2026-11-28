@@ -4,6 +4,7 @@ import { mountDiagramContextMenu } from './diagram-context-menu.mjs';
 import { duplicateDiagramComponent } from './diagram-component-actions.mjs';
 import { prepareDiagramReconnection } from './diagram-reconnect.mjs';
 import { mountDiagramSurface } from './diagram-surface.mjs';
+import { diagramCoordinateLimit } from './diagram-surface-layout.mjs';
 import { mountStudioDsl } from './editor-dsl.mjs';
 import { marksForView } from './diagram-issues.mjs';
 
@@ -26,7 +27,7 @@ const notationHelp = {
 function positionsFor(model, key) {
   return Object.fromEntries(Object.entries(model.diagramLayout?.[key] ?? {}).filter(([, position]) =>
     position && Number.isFinite(position.x) && Number.isFinite(position.y) &&
-    Math.abs(position.x) <= 100000 && Math.abs(position.y) <= 100000));
+    Math.abs(position.x) <= diagramCoordinateLimit && Math.abs(position.y) <= diagramCoordinateLimit));
 }
 
 function withPosition(model, key, id, position) {
@@ -52,6 +53,7 @@ export function mountDiagramEditor(root, host) {
   const get = name => root.querySelector(`[data-studio-${name}]`);
   const title = get('diagram-title');
   const description = get('diagram-description');
+  const workloadPrerequisite = get('workload-prerequisite');
   const status = get('diagram-status');
   const backButton = get('diagram-back');
   const resetLayoutButton = get('diagram-reset-layout');
@@ -88,6 +90,16 @@ export function mountDiagramEditor(root, host) {
     select,
     open: openScope,
     connect: (from, to) => change(() => diagramConnect(model, view, from, to), 'Connection saved.'),
+    rejectConnection(message, { node, port }, retry) {
+      const target = { kind: 'node', id: node, port };
+      if (retry.start) {
+        report(message, target, [{ label: `Retry from ${retry.name}`, target: {
+          view, kind: 'node', id: retry.start.node, port: retry.start.port, startConnection: true,
+        } }]);
+      } else report(message, { ...target, rewire: retry });
+      announce('Connection rejected. Review the error above the diagram.');
+    },
+    clearConnectionIssue: () => host.report(),
     allocate: (sources, to, position) => change(() => {
       let reallocated = model;
       for (const from of sources) reallocated = diagramConnect(reallocated, view, from, to).model;
@@ -113,7 +125,10 @@ export function mountDiagramEditor(root, host) {
       cancel.hidden = !state;
       createConnected.hidden = state !== 'connecting';
     },
-    onZoom: percent => { zoom.textContent = `${Math.round(percent * 100)}%`; },
+    onZoom: scale => {
+      const percent = scale * 100;
+      zoom.textContent = `${percent < 1 ? percent.toFixed(1) : Math.round(percent)}%`;
+    },
   });
   surface.attachPalette(palette);
   const contextMenu = mountDiagramContextMenu({ menu: get('component-menu'), toggle: get('component-actions'), viewport: get('viewport') }, {
@@ -191,6 +206,7 @@ export function mountDiagramEditor(root, host) {
     if (!selectionExists(graph, selection)) selection = null;
     title.textContent = graph.title;
     description.textContent = graph.description ?? '';
+    workloadPrerequisite.hidden = graph.key !== 'workload' || !graph.description;
     const toolCount = graph.palette?.length ?? 0;
     if (graph.key !== previousKey || toolCount < 2) closePalette();
     paletteToggle.hidden = toolCount < 2;
@@ -273,9 +289,9 @@ export function mountDiagramEditor(root, host) {
     }
   }
 
-  function report(message) {
-    announce(message);
-    host.report(message);
+  function report(message, target = selection, actions) {
+    announce();
+    host.report(message, target && { ...target, view }, actions);
   }
 
   backButton.addEventListener('click', () => {
@@ -312,6 +328,10 @@ export function mountDiagramEditor(root, host) {
   resetLayoutButton.addEventListener('click', resetLayout);
   get('diagram-zoom-in').addEventListener('click', () => surface.zoom(1.2));
   get('diagram-zoom-out').addEventListener('click', () => surface.zoom(1 / 1.2));
+  workloadPrerequisite.addEventListener('click', () => {
+    host.openView('topology');
+    palette.querySelector('[data-diagram-tool="component"]')?.focus();
+  });
   for (const button of root.querySelectorAll('[data-studio-diagram-pan]')) {
     button.addEventListener('click', () => surface.panBy(...panOffset[button.dataset.studioDiagramPan]));
   }
@@ -329,11 +349,27 @@ export function mountDiagramEditor(root, host) {
         openScope(target.view);
       }
       dsl.showDiagram();
+      if (!target.id && target.view.kind === 'workload') {
+        const action = workloadPrerequisite.hidden
+          ? palette.querySelector('[data-diagram-tool="workload"]:not(:disabled)') : workloadPrerequisite;
+        if (action) {
+          action.focus();
+          return;
+        }
+      }
       if (!target.id || !selectionExists(graph, target)) {
         title.focus();
         return;
       }
+      if (target.rewire) {
+        select({ kind: 'edge', id: target.rewire.edge });
+        surface.resumeRewire(target.rewire, target);
+        surface.focusTarget(target);
+        return;
+      }
       select({ kind: target.kind, id: target.id });
+      if (target.startConnection) surface.beginAt({ node: target.id, port: target.port });
+      if (target.milestone && properties.focusMilestone(target.milestone)) return;
       surface.focusTarget(target);
     },
     update(next, { reset = false, layoutOnly = false, problems: updatedProblems = problems } = {}) {

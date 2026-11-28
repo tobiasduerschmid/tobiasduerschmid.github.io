@@ -375,6 +375,7 @@ html.dark-mode .architecture-studio {
 }
 
 .architecture-studio .studio-diagram-description:empty { display: none; }
+.architecture-studio .studio-diagram-prerequisite { margin-block-end: .55em; }
 
 .architecture-studio .studio-diagram-board { position: relative; min-inline-size: 0; }
 
@@ -424,9 +425,8 @@ html.dark-mode .architecture-studio {
 
 .architecture-studio .studio-diagram-stage {
   position: absolute;
-  inset: 0 auto auto 0;
-  inline-size: var(--diagram-width, 100%);
-  block-size: var(--diagram-height, 100%);
+  inset: 0;
+  pointer-events: none;
   transform-origin: top left;
   transform: translate(var(--diagram-pan-x, 0), var(--diagram-pan-y, 0)) scale(var(--diagram-scale, 1));
 }

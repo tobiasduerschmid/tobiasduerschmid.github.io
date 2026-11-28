@@ -129,7 +129,15 @@ function attachmentProperties(form, item, view, model) {
   const role = selectField('Connector role', idOptions(type.roles), record.role);
   const endpoint = selectField('Member port', [], undefined, 'Choose a typed port');
   const match = identifierField('Match request class', record.match, true);
-  const help = node('p', 'Leave blank to deliver every request class.', 'studio-help');
+  const classes = [...new Set(model.workloads.map(workload => workload.requestClass).filter(Boolean))].sort();
+  const classList = node('datalist');
+  classList.id = 'studio-subscription-classes';
+  for (const value of classes) classList.append(node('option', value));
+  if (classes.length) match.control.setAttribute('list', classList.id);
+  const classHelp = classes.length ? ` Workload classes include ${classes.slice(0, 4).join(', ')}${classes.length > 4 ? ', and more' : ''}.` : '';
+  const help = node('p', `Leave blank to deliver every request class.${classHelp}`, 'studio-help');
+  help.id = 'studio-subscription-class-help';
+  match.control.setAttribute('aria-describedby', help.id);
   function refresh(preferred = endpoint.read()) {
     const descriptor = type.roles.find(item => item.id === role.read());
     const direction = descriptor?.direction === 'input' ? 'output' : 'input';
@@ -140,7 +148,7 @@ function attachmentProperties(form, item, view, model) {
   }
   role.control.addEventListener('change', () => refresh());
   refresh(record.endpoint);
-  form.append(fieldGrid({ role, endpoint, match }), help);
+  form.append(fieldGrid({ role, endpoint, match }), classList, help);
   return () => ({ role: role.read(), endpoint: endpoint.read(), match: match.control.disabled ? undefined : match.read() || undefined });
 }
 

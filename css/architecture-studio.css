@@ -234,8 +234,17 @@ body.sebook-layout #main-content .architecture-studio .studio-panel > h2::after 
 .architecture-studio .studio-diagnostics :is(a, a:visited) { color: var(--studio-error); }
 .architecture-studio .studio-diagnostics p { margin-block: .3em; }
 .architecture-studio .studio-diagnostics ul { margin-block: .3em; }
+.architecture-studio .studio-problem-message {
+  inline-size: 100%;
+  margin-block-end: .35em;
+  color: inherit;
+  background: transparent;
+  border-color: currentColor;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
 .architecture-studio .studio-problem-actions { display: flex; flex-wrap: wrap; gap: .4em; }
-.architecture-studio .studio-problem-actions button { color: var(--studio-error); border-color: currentColor; }
+.architecture-studio .studio-diagnostics .studio-problem-actions button { color: var(--studio-error); border-color: currentColor; }
 .architecture-studio .studio-diagnostics details { margin-block-start: .4em; }
 .architecture-studio .studio-diagnostics summary { cursor: pointer; }
 .architecture-studio .studio-problem + .studio-problem { margin-block-start: .55em; }

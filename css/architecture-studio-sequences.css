@@ -1,0 +1,91 @@
+.architecture-studio .studio-sequences {
+  border-block-start: 1px solid var(--studio-divider);
+  margin-block-start: 1.25em;
+  padding-block-start: .85em;
+  min-inline-size: 0;
+}
+
+.architecture-studio .studio-sequences h4 {
+  color: var(--studio-text);
+  font-size: 1.15em;
+  line-height: 1.3;
+}
+
+.architecture-studio .studio-sequence-note {
+  color: var(--studio-muted);
+  line-height: 1.5;
+  text-align: start;
+}
+
+.architecture-studio .studio-sequence-navigation,
+.architecture-studio .studio-sequence-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: .55em;
+}
+
+.architecture-studio .studio-sequence-picker {
+  display: grid;
+  gap: .25em;
+  flex: 1 1 14em;
+  max-inline-size: 30em;
+  min-inline-size: 0;
+}
+
+.architecture-studio .studio-sequence-status {
+  margin-block: .9em .55em;
+  color: var(--studio-text);
+  font-weight: 650;
+}
+
+.architecture-studio .studio-sequence-figure {
+  display: flex;
+  flex-direction: column;
+  inline-size: auto;
+  gap: .7em;
+  margin: 0 0 1.1em;
+}
+
+.architecture-studio .studio-sequence-drawing {
+  max-block-size: min(65vh, 38em);
+  min-inline-size: 0;
+  overflow: auto;
+  margin: 0;
+  padding: .55em;
+  border: 1px solid var(--studio-border);
+  border-radius: .4em;
+  background: var(--studio-bg);
+}
+
+/* Diagram marks use ArchUML's light palette and its standard dark transform. */
+@media screen {
+  html.dark-mode .post-content .architecture-studio .studio-sequence-drawing svg {
+    filter: invert(1) hue-rotate(180deg);
+  }
+}
+
+.architecture-studio .studio-sequence-timeline ol {
+  margin-block: .6em 1.05em;
+  padding-inline-start: 2em;
+}
+
+.architecture-studio .studio-sequence-timeline li + li {
+  margin-block-start: .55em;
+}
+
+.architecture-studio .studio-sequence-timeline li p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.architecture-studio .studio-sequence-timeline button { margin-block-start: .3em; }
+
+@media print {
+  /* The full text timeline fits the page at the reading size, including wide or long recordings. */
+  .architecture-studio .studio-sequence-navigation,
+  .architecture-studio .studio-sequence-figure,
+  .architecture-studio .studio-sequence-timeline button { display: none; }
+
+  .architecture-studio .studio-sequence-timeline li { break-inside: avoid; }
+}

@@ -4,10 +4,12 @@ const diagramMargin = 24;
 const columnGap = 112;
 const rowGap = 30;
 const hostGap = 50;
+export const diagramCoordinateLimit = 100000;
 
 export function diagramPosition(geometry, point) {
-  const snapped = geometry.snap(point);
-  return { x: Math.max(diagramMargin, snapped.x), y: Math.max(diagramMargin, snapped.y) };
+  const { x, y } = geometry.snap(point);
+  const withinDrawingRange = value => Math.max(-diagramCoordinateLimit, Math.min(diagramCoordinateLimit, value));
+  return { x: withinDrawingRange(x), y: withinDrawingRange(y) };
 }
 
 export function diagramBoxes(cards, positions = {}, { gap = columnGap, deviceGap = hostGap, balance = false, topInset = 0 } = {}) {
@@ -78,7 +80,7 @@ export function diagramPlacement(geometry, boxes, point, viewport) {
     .filter(candidate => occupied.every(box => !geometry.overlaps({ ...candidate, width, height }, box)))
     .sort((left, right) => clipping(left) - clipping(right) ||
       Math.hypot(left.x - point.x, left.y - point.y) - Math.hypot(right.x - point.x, right.y - point.y));
-  return available[0] ?? geometry.freePlaceRightOf(occupied);
+  return available[0] ?? diagramPosition(geometry, geometry.freePlaceRightOf(occupied));
 }
 
 function coordinate(value) { return Math.round(value * 100) / 100; }
@@ -172,7 +174,6 @@ export function diagramRoute(source, target, sourceBox, targetBox, {
     const clearance = 22 + offset + shift;
     const shelves = new Set([floor + clearance, ceiling - clearance, ...obstacleFloors.map(y => y + clearance)]);
     for (const y of shelves) {
-      if (y < 12) continue;
       const route = routeAt(y, extension);
       if (!clear(route)) continue;
       fallback ??= route;
@@ -206,7 +207,7 @@ export function diagramRouteLabel(geometry, route, occupied, size, otherSegments
   const anchors = ordered.flatMap(segment => [.5, .25, .75].map(ratio => ({ ...segmentPoint(segment, ratio), horizontal: segment.horizontal })));
   const fits = (position, clearLines = true) => {
     const box = diagramLabelBox(position, size);
-    return box.x >= 3 && box.y >= 3 && occupied.every(other => !geometry.overlaps(box, other)) &&
+    return occupied.every(other => !geometry.overlaps(box, other)) &&
       (!clearLines || otherSegments.every(segment => !segmentCrossesBox(segment, box, 2)));
   };
   const alongside = (distance, { x, y, horizontal }) => horizontal

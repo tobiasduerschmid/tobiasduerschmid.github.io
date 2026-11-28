@@ -1,4 +1,5 @@
 import { createDiagramPointerDriver } from './diagram-surface-gestures.mjs';
+import { portMismatch } from './diagram-port-contract.mjs';
 import { showAttachmentChooser } from './diagram-surface-chooser.mjs';
 import { containDeploymentItems, deploymentDropHost, hostLocalPlacement } from './diagram-surface-containment.mjs';
 import { diagramBounds, diagramBoxes, diagramGripPosition, diagramLabelBox, diagramPlacement, diagramPlacementOutline, diagramPosition, diagramRoute, diagramRouteLabel } from './diagram-surface-layout.mjs';
@@ -16,6 +17,12 @@ const paletteNotations = new Map([
 function setPosition(element, { x, y }) {
   element.style.setProperty('--diagram-x', `${x}px`);
   element.style.setProperty('--diagram-y', `${y}px`);
+}
+
+function zoomToFit(bounds, width, height) {
+  if (!bounds || !width || !height) return 1;
+  const margin = Math.min(viewMargin, width / 4, height / 4);
+  return Math.min(1, (width - 2 * margin) / bounds.width, (height - 2 * margin) / bounds.height);
 }
 
 function projectionSignature({ nodes, edges }) {
@@ -79,7 +86,7 @@ export function mountDiagramSurface(viewport, callbacks) {
   const window = document.defaultView;
   const geometry = window.ArchUMLDiagramEditorParts.geometry;
   const layers = diagramLayers(document);
-  viewport.replaceChildren(layers.stage);
+  viewport.replaceChildren(layers.links, layers.stage, layers.guides);
   if (!viewport.hasAttribute('tabindex')) viewport.tabIndex = -1;
 
   let graph;
@@ -90,6 +97,7 @@ export function mountDiagramSurface(viewport, callbacks) {
   let paletteSignature;
   let activePort;
   let activeRewire;
+  let rejectedPort;
   let movingNode;
   let draggingTool = false;
   let previewPoint;
@@ -109,12 +117,20 @@ export function mountDiagramSurface(viewport, callbacks) {
   resize.observe(viewport);
 
   function drawCamera() {
-    layers.stage.style.setProperty('--diagram-pan-x', `${camera.pan.x}px`);
-    layers.stage.style.setProperty('--diagram-pan-y', `${camera.pan.y}px`);
-    layers.stage.style.setProperty('--diagram-scale', camera.zoom);
-    if (reportedZoom !== camera.zoom) {
-      reportedZoom = camera.zoom;
-      callbacks.onZoom?.(camera.zoom);
+    const { pan, zoom } = camera;
+    const { clientWidth, clientHeight } = viewport;
+    layers.stage.style.setProperty('--diagram-pan-x', `${pan.x}px`);
+    layers.stage.style.setProperty('--diagram-pan-y', `${pan.y}px`);
+    layers.stage.style.setProperty('--diagram-scale', zoom);
+    // HTML and SVG share drawing coordinates. Each SVG covers only the part visible through the camera.
+    const width = Math.max(1, clientWidth) / zoom;
+    const height = Math.max(1, clientHeight) / zoom;
+    const visible = `${-pan.x / zoom} ${-pan.y / zoom} ${width} ${height}`;
+    layers.links.setAttribute('viewBox', visible);
+    layers.guides.setAttribute('viewBox', visible);
+    if (reportedZoom !== zoom) {
+      reportedZoom = zoom;
+      callbacks.onZoom?.(zoom);
     }
   }
 
@@ -124,11 +140,21 @@ export function mountDiagramSurface(viewport, callbacks) {
     drawCamera();
   }
 
+  viewport.addEventListener('scroll', () => {
+    const { scrollLeft, scrollTop } = viewport;
+    if (!scrollLeft && !scrollTop) return;
+    // The browser can scroll a focused control into view. Keep that movement in the camera.
+    viewport.scrollTo(0, 0);
+    panBy(-scrollLeft, -scrollTop);
+  });
+
   // The stage follows the UML editor's top-left transform contract. The pointer's drawing point
   // must stay fixed under the cursor when changing zoom.
   function zoom(factor, clientX, clientY) {
     const { zoom: oldZoom } = camera;
-    const zoom = Math.max(minimumZoom, Math.min(maximumZoom, oldZoom * factor));
+    const fitted = zoomToFit(drawingBounds, viewport.clientWidth, viewport.clientHeight);
+    const floor = Math.min(minimumZoom, fitted, oldZoom);
+    const zoom = Math.max(floor, Math.min(maximumZoom, oldZoom * factor));
     if (zoom === oldZoom) return;
     const frame = viewport.getBoundingClientRect();
     const anchorX = (clientX ?? frame.left + frame.width / 2) - frame.left - viewport.clientLeft;
@@ -161,10 +187,9 @@ export function mountDiagramSurface(viewport, callbacks) {
     const { clientWidth: width, clientHeight: height } = viewport;
     if (!width || !height) return;
     const bounds = drawingBounds ?? diagramBounds(geometry, boxes.values());
-    camera.zoom = boxes.size ? Math.max(minimumZoom, Math.min(1,
-      (width - 2 * viewMargin) / bounds.width, (height - 2 * viewMargin) / bounds.height)) : 1;
-    camera.pan.x = Math.max(viewMargin, (width - bounds.width * camera.zoom) / 2) - bounds.x * camera.zoom;
-    camera.pan.y = Math.max(viewMargin, (height - bounds.height * camera.zoom) / 2) - bounds.y * camera.zoom;
+    camera.zoom = zoomToFit(bounds, width, height);
+    camera.pan.x = (width - bounds.width * camera.zoom) / 2 - bounds.x * camera.zoom;
+    camera.pan.y = (height - bounds.height * camera.zoom) / 2 - bounds.y * camera.zoom;
     drawCamera();
   }
 
@@ -234,7 +259,7 @@ export function mountDiagramSurface(viewport, callbacks) {
       .map(item => anchor({ node: item.node.id, port: item.ports[0].port.id }, item.ports[0].port.direction).x);
     const x = Math.min(interior.x - 18, ...boundaryPorts('input'));
     const right = Math.max(interior.x + interior.width + 18, ...boundaryPorts('output'));
-    const y = Math.max(2, bounds.y - 38);
+    const y = bounds.y - 38;
     const frame = { x, y, width: right - x, height: bounds.y + bounds.height + 18 - y };
     for (const [key, value] of Object.entries(frame)) layers.boundaryFrame.setAttribute(key, value);
     layers.boundaryTitle.setAttribute('x', x + 12);
@@ -247,12 +272,6 @@ export function mountDiagramSurface(viewport, callbacks) {
     const bounds = diagramBounds(geometry, boxes.values());
     const occupied = [...boxes.values()];
     const routes = [];
-    const width = Math.max(viewport.clientWidth, bounds.x + bounds.width + 80, 1);
-    const height = Math.max(viewport.clientHeight, bounds.y + bounds.height + 80, 1);
-    layers.stage.style.setProperty('--diagram-width', `${width}px`);
-    layers.stage.style.setProperty('--diagram-height', `${height}px`);
-    layers.links.setAttribute('viewBox', `0 0 ${width} ${height}`);
-    layers.guides.setAttribute('viewBox', `0 0 ${width} ${height}`);
     const structureFrame = drawStructureFrame(bounds);
     if (structureFrame) {
       const { x, y, width, height } = structureFrame;
@@ -312,9 +331,9 @@ export function mountDiagramSurface(viewport, callbacks) {
       const entry = boxes.values().next().value;
       if (entry && viewport.clientWidth < 460 && !Object.keys(positions).length) {
         camera.pan.y = Math.min(0, viewMargin - entry.y);
-        drawCamera();
       }
     }
+    drawCamera();
     drawPositions();
   }
 
@@ -369,12 +388,17 @@ export function mountDiagramSurface(viewport, callbacks) {
   }
 
   function connectionBetween(first, second) {
-    if (first.port.direction === second.port.direction) return { issue: 'Choose a port in the opposite direction.' };
+    if (activeRewire) return { issue: rewireIssue(second) };
+    const direction = first.port.direction === 'output' ? 'input' : 'output';
+    const anchor = namedEndpoint(first.endpoint, cards);
+    const subject = cards.get(first.endpoint.node).node.kind === 'connector-instance' ? `Connector role ${anchor}` : `A connection at ${anchor}`;
+    const mismatch = portMismatch(subject, direction, first.port.event, namedEndpoint(second.endpoint, cards), second.port);
+    if (first.port.direction === second.port.direction) return { issue: mismatch };
     const [output, input] = first.port.direction === 'output' ? [first, second] : [second, first];
     const { endpoint: from } = output;
     const { endpoint: to } = input;
-    const issue = activeRewire ? rewireIssue(second) : callbacks.connectionIssue?.(from, to);
-    return { from, to, issue };
+    const issue = callbacks.connectionIssue?.(from, to);
+    return { from, to, issue: issue && (mismatch ?? issue) };
   }
 
   function rewireIssue(destination) {
@@ -400,7 +424,7 @@ export function mountDiagramSurface(viewport, callbacks) {
     for (const item of ports.values()) {
       const { control, indicator } = item;
       const fixed = item === activePort;
-      const candidate = activePort && !fixed && activePort.port.direction !== item.port.direction;
+      const candidate = activePort && !fixed && (activePort.port.direction !== item.port.direction || item === rejectedPort);
       const connection = candidate && connectionBetween(activePort, item);
       if (connection) candidateConnections.set(item, connection);
       const issue = connection?.issue;
@@ -423,6 +447,8 @@ export function mountDiagramSurface(viewport, callbacks) {
   }
 
   function startConnection(port) {
+    callbacks.clearConnectionIssue();
+    rejectedPort = null;
     clearPlacement();
     activePort = port;
     previewPoint = null;
@@ -434,9 +460,11 @@ export function mountDiagramSurface(viewport, callbacks) {
     callbacks.announce?.(`Connecting ${namedEndpoint(port.endpoint, cards)}. Choose a compatible ${direction} port${creation}.`);
   }
 
-  function startReconnect(end, trigger, { focusCandidate = false } = {}) {
+  function startReconnect(end, trigger, { focusCandidate = false, keepProblem = false } = {}) {
     const item = selection?.kind === 'edge' && edges.get(selection.id);
     if (!item?.grips.has(end)) return;
+    if (!keepProblem) callbacks.clearConnectionIssue();
+    rejectedPort = null;
     const { edge } = item;
     const fixed = edge[end === 'from' ? 'to' : 'from'];
     clearPlacement();
@@ -453,8 +481,7 @@ export function mountDiagramSurface(viewport, callbacks) {
     const name = end === 'from' ? 'source' : 'destination';
     callbacks.announce?.(candidates.length ? `Moving the ${name}. Choose a compatible port or cancel.` :
       `No other compatible ${name} is available in this diagram.`);
-    if (!candidates.length) endConnection();
-    else if (focusCandidate) {
+    if (focusCandidate && candidates.length) {
       const first = candidates[0][0].control;
       ensureVisible(first);
       if (!viewport.contains(trigger)) viewport.scrollIntoView({ block: 'nearest' });
@@ -465,21 +492,42 @@ export function mountDiagramSurface(viewport, callbacks) {
   function endConnection() {
     activePort = null;
     activeRewire = null;
+    rejectedPort = null;
     previewPoint = null;
     hoverPort = null;
     markPorts();
     drawPreview();
   }
 
+  function rejectPort(destination, issue) {
+    const direction = activePort.port.direction === 'output' ? 'input' : 'output';
+    if (activeRewire) {
+      rejectedPort = destination;
+      markPorts();
+      const hasReplacement = [...candidateConnections.values()].some(candidate => !candidate.issue);
+      const nextStep = hasReplacement ? `Choose a compatible ${direction} to retry, or cancel the gesture.`
+        : `There is no other compatible ${direction} in this diagram. Cancel to keep the existing connection.`;
+      callbacks.rejectConnection(`${issue} ${nextStep}`, destination.endpoint, { edge: activeRewire.id, end: activeRewire.end });
+    } else {
+      const start = activePort.endpoint;
+      const name = namedEndpoint(start, cards);
+      endConnection();
+      callbacks.rejectConnection(`${issue} To draw again, start at ${name} and choose a compatible ${direction}.`,
+        destination.endpoint, { start, name });
+    }
+    destination.control.focus({ preventScroll: true });
+    ensureVisible(destination.control);
+  }
+
   function connectTo(destination) {
-    if (destination === activePort) {
+    if (destination === activePort && !activeRewire) {
       endConnection();
       callbacks.announce?.('Connection canceled.');
       return;
     }
     const { from, to, issue } = connectionTo(destination);
     if (issue) {
-      callbacks.announce?.(issue);
+      rejectPort(destination, issue);
       return;
     }
     const rewire = activeRewire;
@@ -531,11 +579,10 @@ export function mountDiagramSurface(viewport, callbacks) {
     const exact = content?.closest('[data-diagram-port]')?.dataset.diagramPort;
     if (activeRewire) {
       const candidate = exact && ports.get(exact);
-      const issue = candidate ? connectionTo(candidate).issue : 'Drop on a compatible port to move this connection end.';
-      if (!issue) connectTo(candidate);
+      if (candidate) connectTo(candidate);
       else {
         endConnection();
-        callbacks.announce?.(issue);
+        callbacks.announce?.('Drop on a compatible port to move this connection end.');
       }
       return;
     }
@@ -931,7 +978,6 @@ export function mountDiagramSurface(viewport, callbacks) {
     if (movingNode && !cards.has(movingNode)) clearPlacement();
     if (!changed && activePort) markPorts();
     structure = signature;
-    drawCamera();
     markProblems(options.marks);
     reflow();
     markSelection();
@@ -941,6 +987,7 @@ export function mountDiagramSurface(viewport, callbacks) {
 
   function cancel({ focus = false } = {}) {
     const hadConnection = activePort;
+    const hadRejected = rejectedPort;
     const rewire = activeRewire;
     const hadPlacement = movingNode || draggingTool;
     pointer.cancel();
@@ -948,7 +995,8 @@ export function mountDiagramSurface(viewport, callbacks) {
     clearPlacement();
     if (hadConnection) callbacks.announce?.(rewire ? 'Reconnection canceled.' : 'Connection canceled.');
     if (hadPlacement) callbacks.announce?.('Placement canceled.');
-    if (focus && rewire) rewire.trigger?.focus({ preventScroll: true });
+    if (focus && hadRejected) callbacks.clearConnectionIssue();
+    if (focus && hadConnection) (rewire?.trigger ?? hadConnection.control).focus({ preventScroll: true });
   }
 
   viewport.addEventListener('click', event => {
@@ -1022,12 +1070,23 @@ export function mountDiagramSurface(viewport, callbacks) {
     ensureVisible(event.target);
   });
   viewport.addEventListener('keydown', event => {
-    if (event.key !== 'Escape' || !activeRewire || event.defaultPrevented) return;
+    if (event.key !== 'Escape' || !activePort || event.defaultPrevented) return;
     event.preventDefault();
     cancel({ focus: true });
   });
 
   return { update, fit, zoom, panBy, positionOf, place, attachPalette, moveBy, reveal, cancel,
+    beginAt(endpoint) {
+      const origin = ports.get(diagramEndpointKey(endpoint));
+      if (origin) startConnection(origin);
+    },
+    resumeRewire(retry, target) {
+      const destination = ports.get(diagramEndpointKey({ node: target.id, port: target.port }));
+      if (!destination) return;
+      startReconnect(retry.end, edges.get(retry.edge)?.grips.get(retry.end), { keepProblem: true });
+      rejectedPort = destination;
+      markPorts();
+    },
     focusTarget(target) {
       const element = target.kind === 'edge' ? edges.get(target.id)?.control
         : ports.get(diagramEndpointKey({ node: target.id, port: target.port }))?.control ?? cards.get(target.id)?.label;

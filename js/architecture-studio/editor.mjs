@@ -6,7 +6,7 @@ import { studioExamples } from './examples.mjs';
 import { mountStudioHints } from './editor-hints.mjs';
 import { blankModel } from './model.mjs';
 import { diagramViews, mountDiagramEditor } from './diagram-editor.mjs';
-import { diagramProblems } from './diagram-issues.mjs';
+import { diagramProblems, recordedConnection, runAdvisories } from './diagram-issues.mjs';
 import { mountStudioProblems } from './editor-problems.mjs';
 import { mountArchitectureReview } from './editor-review.mjs';
 
@@ -83,20 +83,23 @@ function mountStudio(root) {
   let runProblems = [];
   let showEmptyWorkload = false;
   let waitingForRepair = false;
-  const showProblems = mountStudioProblems(diagnostics, target => {
+  const showProblems = mountStudioProblems(diagnostics, showDiagramLocation);
+
+  function showDiagramLocation(target) {
     const section = { behavior: 'library', workload: 'workload-diagram', deployment: 'deployment-diagram' }[target.view.kind];
     openView(section ?? target.view.kind);
     diagram.revealProblem(target);
-  });
+  }
 
-  function report(message = '') {
-    showProblems(runProblems, message);
+  function report(message = '', target, actions) {
+    showProblems(runProblems, message ? { message, target, actions } : undefined);
     diagram.markProblems(runProblems);
   }
 
   function reportIssues(issues, candidate = model) {
     const problems = diagramProblems(candidate, issues);
-    showProblems(problems);
+    saveStatus.textContent = '';
+    showProblems(problems, { message: 'Edit rejected. Correct the reported issue to save the edit.' });
     diagram.markProblems(problems);
   }
 
@@ -129,7 +132,7 @@ function mountStudio(root) {
     openView, report, runAux: startJob,
   });
 
-  const diagram = mountDiagramEditor(root, { commit, report, confirm, openDefinition: tools.openDefinition });
+  const diagram = mountDiagramEditor(root, { commit, report, openView, confirm, openDefinition: tools.openDefinition });
   const review = mountArchitectureReview(root, { commit });
 
   function saveDraft(notice) {
@@ -402,6 +405,9 @@ function mountStudio(root) {
       renderStudioResults(results, result, {
         definitionIds: entry => traceDefinitionIds(entry, inspection.nodes),
         openDefinition: tools.openDefinition,
+        advisories: runAdvisories(model, inspection, result),
+        messageLocation: message => recordedConnection(model, inspection, message),
+        showDiagramLocation,
       });
     });
     if (started) openView('results');

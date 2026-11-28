@@ -163,6 +163,14 @@ export function mountDiagramProperties(root, host) {
 
   return {
     flush: live.flush,
+    focusMilestone({ index, field }) {
+      const group = root.querySelectorAll('[data-studio-milestone]')[index];
+      if (!group) return false;
+      group.closest('details').open = true;
+      const controls = [...group.querySelectorAll('[data-studio-milestone-field]:not(:disabled)')];
+      (controls.find(control => control.dataset.studioMilestoneField === field) ?? controls[0]).focus();
+      return true;
+    },
     update(graph, selection, view, model) {
       const key = [graph.key, selection?.kind, selection?.id];
       if (rendered?.model === model && key.every((value, index) => rendered.key[index] === value)) return;

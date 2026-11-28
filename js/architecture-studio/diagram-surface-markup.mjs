@@ -25,7 +25,8 @@ function svgElement(document, name, attributes) {
 export function diagramLayers(document) {
   const stage = document.createElement('div');
   stage.className = 'studio-diagram-stage';
-  const links = svgElement(document, 'svg', { class: 'studio-diagram-links', 'aria-hidden': 'true', focusable: 'false' });
+  const svgLayer = { 'aria-hidden': 'true', focusable: 'false', preserveAspectRatio: 'none' };
+  const links = svgElement(document, 'svg', { ...svgLayer, class: 'studio-diagram-links' });
   const markerId = `studio-diagram-arrow-${++nextDiagram}`;
   const definitions = svgElement(document, 'defs', {});
   const marker = svgElement(document, 'marker', {
@@ -41,7 +42,7 @@ export function diagramLayers(document) {
   boundary.append(boundaryFrame, boundaryTitle);
   const routes = svgElement(document, 'g', {});
   const preview = svgElement(document, 'path', { class: 'studio-diagram-preview', 'marker-end': `url(#${markerId})` });
-  const guides = svgElement(document, 'svg', { class: 'studio-diagram-guides', 'aria-hidden': 'true', focusable: 'false' });
+  const guides = svgElement(document, 'svg', { ...svgLayer, class: 'studio-diagram-guides' });
   const placement = svgElement(document, 'path', { class: 'studio-diagram-preview studio-diagram-placement-preview' });
   guides.append(placement);
   links.append(definitions, boundary, routes, preview);
@@ -49,7 +50,7 @@ export function diagramLayers(document) {
   edgeControls.className = 'studio-diagram-edge-controls';
   const nodes = document.createElement('div');
   nodes.className = 'studio-diagram-nodes';
-  stage.append(links, nodes, guides, edgeControls);
+  stage.append(nodes, edgeControls);
   return { stage, links, boundary, boundaryFrame, boundaryTitle, routes, preview, guides, placement, edgeControls, nodes, markerId };
 }
 

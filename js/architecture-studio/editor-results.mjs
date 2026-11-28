@@ -1,5 +1,7 @@
 import { namedConnectorProtocols } from './analysis.mjs';
 import { wrapField } from './editor-forms.mjs';
+import { mountStudioProblems } from './editor-problems.mjs';
+import { renderExecutionSequences } from './editor-sequences.mjs';
 
 const decimal = new Intl.NumberFormat('en', { maximumFractionDigits: 4 });
 const percentage = new Intl.NumberFormat('en', { style: 'percent', maximumFractionDigits: 2 });
@@ -214,15 +216,23 @@ function traceValue(value) {
 
 function definitionButtons(event, context) {
   const ids = context.definitionIds?.(event) ?? [];
-  if (!ids.length || !context.openDefinition) return '—';
   const links = element('div', null, 'studio-actions');
-  for (const id of ids) {
+  const phases = { 'Connector delivery': 'async', 'Connector request': 'call', 'Connector return': 'return', Admitted: 'async' };
+  const kind = phases[event.event];
+  const target = kind && context.messageLocation?.({ connection: event.definition, to: event.subject, kind });
+  if (target) {
+    const button = element('button', `Show ${event.definition.startsWith('connector-instance:') ? 'attachment' : 'connection'} for ${event.subject}`);
+    button.type = 'button';
+    button.addEventListener('click', () => context.showDiagramLocation(target));
+    links.append(button);
+  }
+  if (context.openDefinition) for (const id of ids) {
     const button = element('button', `Open definition ${id}`);
     button.type = 'button';
     button.addEventListener('click', () => context.openDefinition(id));
     links.append(button);
   }
-  return links;
+  return links.childElementCount ? links : '—';
 }
 
 const evidenceLabels = {
@@ -336,7 +346,7 @@ function traceView(result, context) {
       return;
     }
     const columns = ['Time (ms)', 'Event', 'Subject', 'Request'];
-    columns.push(...(milestones.checked ? ['Milestone'] : ['Invocation', 'Parent invocation', 'Status', 'Detail', 'Definition']));
+    columns.push(...(milestones.checked ? ['Milestone'] : ['Invocation', 'Parent invocation', 'Status', 'Detail', 'Inspect']));
     const rows = matches.map(event => {
       const row = [number(event.timeMs), traceValue(event.event), traceValue(event.subject), traceValue(event.request)];
       if (milestones.checked) return [...row, traceOutcomes(event).join(' · ') || '—'];
@@ -366,8 +376,15 @@ export function renderStudioResults(container, result, context = {}) {
   } else {
     styles.push(element('p', 'No style diagnostics were reported.'));
   }
-  container.replaceChildren(overview(result), ...milestoneAnalysis(result.simulated.workloads), ...exactAnalysis(result.exact),
-    ...simulatedAnalysis(result.simulated), ...styles, traceView(result, context));
+  const notes = [];
+  if (context.advisories?.length) {
+    const findings = element('div');
+    mountStudioProblems(findings, context.showDiagramLocation)(context.advisories);
+    notes.push(element('h3', 'Run checks'), findings);
+  }
+  const sequences = result.executionSequences ? [renderExecutionSequences(result.executionSequences, result.experiment.seed, context)] : [];
+  container.replaceChildren(overview(result), ...notes, ...sequences, ...milestoneAnalysis(result.simulated.workloads),
+    ...exactAnalysis(result.exact), ...simulatedAnalysis(result.simulated), ...styles, traceView(result, context));
 }
 
 function connectorSummary({ reference, type, kind, attachments, settings }) {
