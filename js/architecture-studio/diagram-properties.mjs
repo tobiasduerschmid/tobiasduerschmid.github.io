@@ -13,6 +13,10 @@ import { mountLiveDiagramProperties } from './diagram-live-properties.mjs';
 const requiredRelationships = new Set(['allocation', 'binding', 'workload-target', 'workload-completion', 'trigger', 'alternative', 'network-settings']);
 const namedConnectorItems = new Set(['connector-type', 'connector-instance', 'connector-attachment']);
 
+export function canRemoveDiagramItem(item) {
+  return Boolean(item && !item.readOnly && item.kind !== 'experiment' && !requiredRelationships.has(item.kind));
+}
+
 function selectItem(graph, selection, model) {
   if (!selection) return null;
   if (selection.kind === 'edge') return graph.edges.find(edge => edge.id === selection.id);
@@ -143,9 +147,8 @@ export function mountDiagramProperties(root, host) {
       save.dataset.studioDiagramSave = '';
       buttons.push(save);
     }
-    if (item.kind !== 'experiment' && !requiredRelationships.has(item.kind) && host.remove) {
-      const remove = button(removeLabel(item, view, model), () => host.remove(remove));
-      buttons.push(remove);
+    if (canRemoveDiagramItem(item)) {
+      buttons.push(button(removeLabel(item, view, model), host.remove));
     }
     if (buttons.length) form.append(actions(...buttons));
     if (selection.kind === 'node' && !['experiment', 'network-settings'].includes(item.kind)) appendLayout(form, item, host);

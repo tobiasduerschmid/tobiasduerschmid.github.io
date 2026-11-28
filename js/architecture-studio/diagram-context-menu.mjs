@@ -91,6 +91,7 @@ export function mountDiagramContextMenu({ menu, toggle, viewport }, host) {
     open(`Actions for ${item.label}`, [
       { label: 'Duplicate', run: () => host.duplicate(item) },
       { label: 'Change component type', more: true, run: () => chooseType(item) },
+      { label: 'Delete', run: host.remove },
     ]);
   }
 

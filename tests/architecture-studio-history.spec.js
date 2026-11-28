@@ -107,7 +107,7 @@ test('new edits discard a redo branch and opening a new design starts fresh hist
   await expect(button(studio, 'Redo')).toBeDisabled();
 });
 
-test('undo and redo restore a removed component together with its dependent wires', async ({ page }) => {
+test('Delete removes a focused component and its wires in one undoable edit', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   const studio = await openStudio(page);
   const view = canvas(studio);
@@ -116,10 +116,9 @@ test('undo and redo restore a removed component together with its dependent wire
     button(view, 'Dispatch: receiver.dispatch to decoder4.decode'),
     button(view, 'Queued: decoder4.decoded to forwarder.forward'),
   ];
-  await revision[0].click();
-  const properties = studio.getByRole('region', { name: 'Properties', exact: true });
-  await button(properties, 'Remove with 2 connections').click();
+  await revision[0].press('Delete');
   for (const element of revision) await expect(element).toHaveCount(0);
+  await expect(view).toBeFocused();
 
   await button(studio, 'Results').click();
   await button(studio, 'Undo').click();
@@ -127,6 +126,24 @@ test('undo and redo restore a removed component together with its dependent wire
   for (const element of revision) await expect(element).toBeVisible();
   await button(studio, 'Redo').click();
   for (const element of revision) await expect(element).toHaveCount(0);
+});
+
+test('Backspace deletes a focused wire and still edits text in Properties', async ({ page }) => {
+  const studio = await openStudio(page);
+  const view = canvas(studio);
+  const decoder = button(view, 'decoder4');
+  const wire = button(view, 'Dispatch: receiver.dispatch to decoder4.decode');
+  await decoder.click();
+  const id = studio.getByRole('region', { name: 'Properties', exact: true }).getByLabel('Instance ID', { exact: true });
+  await id.press('ControlOrMeta+a');
+  await id.press('Backspace');
+  await expect(id).toHaveValue('');
+  await expect(decoder).toBeVisible();
+  await id.fill('decoder4');
+
+  await wire.press('Backspace');
+  await expect(wire).toHaveCount(0);
+  await expect(decoder).toBeVisible();
 });
 
 test('layout reset and its history preserve the architecture, simulation, and other diagrams', async ({ page }) => {

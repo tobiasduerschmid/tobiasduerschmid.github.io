@@ -50,6 +50,18 @@ test('right-click duplication saves one independent instance on the same host an
   await expect(studio.getByRole('table', { name: 'Observed workload latency', exact: true })).toBeVisible();
 });
 
+test('the component Actions menu deletes its component and Undo brings it back', async ({ page }) => {
+  const studio = await open(page);
+  const diagram = canvas(studio);
+  const decoder = navigation(diagram, 'decoder4');
+  await decoder.click({ button: 'right' });
+  await studio.getByRole('menuitem', { name: 'Delete', exact: true }).click();
+  await expect(decoder).toHaveCount(0);
+  await expect(diagram).toBeFocused();
+  await navigation(studio, 'Undo').click();
+  await expect(decoder).toBeVisible();
+});
+
 test('the keyboard context menu changes only to a compatible component type and keeps existing endpoint bindings', async ({ page }) => {
   const studio = await open(page);
   const { studioExamples } = await import('../js/architecture-studio/examples.mjs');

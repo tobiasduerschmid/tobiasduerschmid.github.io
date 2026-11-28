@@ -1,5 +1,5 @@
 import { diagramAdd, diagramConnect, diagramConnectionIssue, diagramCreateAttached, diagramCreationChoices, diagramRemove, diagramSnapshot, diagramUpdate } from './diagram-model.mjs';
-import { mountDiagramProperties } from './diagram-properties.mjs';
+import { canRemoveDiagramItem, mountDiagramProperties } from './diagram-properties.mjs';
 import { mountDiagramContextMenu } from './diagram-context-menu.mjs';
 import { duplicateDiagramComponent } from './diagram-component-actions.mjs';
 import { prepareDiagramReconnection } from './diagram-reconnect.mjs';
@@ -44,8 +44,8 @@ function removePositions(model, key, ids) {
   return { ...model, diagramLayout: { ...model.diagramLayout, [key]: retained } };
 }
 
-function selectionExists(graph, selection) {
-  return selection && graph[selection.kind === 'node' ? 'nodes' : 'edges'].some(record => record.id === selection.id);
+function selectedItem(graph, selection) {
+  return selection && graph[selection.kind === 'node' ? 'nodes' : 'edges'].find(record => record.id === selection.id);
 }
 
 /** Compose the accessible diagram surface and properties pane over one authored document. */
@@ -88,6 +88,7 @@ export function mountDiagramEditor(root, host) {
   const dsl = mountStudioDsl(root, next => host.commit(next, { notice: 'Text applied.' }), () => properties.flush());
   const surface = mountDiagramSurface(get('viewport'), {
     select,
+    remove,
     open: openScope,
     connect: (from, to) => change(() => diagramConnect(model, view, from, to), 'Connection saved.'),
     rejectConnection(message, { node, port }, retry) {
@@ -133,6 +134,7 @@ export function mountDiagramEditor(root, host) {
   surface.attachPalette(palette);
   const contextMenu = mountDiagramContextMenu({ menu: get('component-menu'), toggle: get('component-actions'), viewport: get('viewport') }, {
     select, cancel: surface.cancel, placementAt: surface.placementAt, add: surface.addAt,
+    remove: () => remove(),
     duplicate(item) {
       const result = change(() => duplicateDiagramComponent(model, view, item.record), 'Component duplicated.', surface.placementNear(item.id));
       if (result) surface.focusItem(result.select.id);
@@ -146,7 +148,7 @@ export function mountDiagramEditor(root, host) {
     update: (patch, options) => change(() => diagramUpdate(model, view, selection, patch), 'Properties saved.', undefined, options),
     select,
     startReconnect: surface.startReconnect,
-    remove: () => change(() => diagramRemove(model, view, selection), 'Element removed.'),
+    remove: () => remove(),
     open: openScope,
     positionOf: surface.positionOf,
     place: surface.place,
@@ -203,7 +205,7 @@ export function mountDiagramEditor(root, host) {
       view = diagramViews.get('topology');
       graph = graphFor(view);
     }
-    if (!selectionExists(graph, selection)) selection = null;
+    if (!selectedItem(graph, selection)) selection = null;
     title.textContent = graph.title;
     description.textContent = graph.description ?? '';
     workloadPrerequisite.hidden = graph.key !== 'workload' || !graph.description;
@@ -231,6 +233,15 @@ export function mountDiagramEditor(root, host) {
     properties.flush();
     selection = next;
     renderSelection();
+  }
+
+  function remove(target = selection) {
+    if (!canRemoveDiagramItem(selectedItem(graph, target))) return;
+    select(target);
+    if (change(() => diagramRemove(model, view, selection), 'Element removed.')) {
+      surface.cancel();
+      get('viewport').focus({ preventScroll: true });
+    }
   }
 
   function openScope(next) {

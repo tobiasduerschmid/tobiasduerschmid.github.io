@@ -1070,9 +1070,20 @@ export function mountDiagramSurface(viewport, callbacks) {
     ensureVisible(event.target);
   });
   viewport.addEventListener('keydown', event => {
-    if (event.key !== 'Escape' || !activePort || event.defaultPrevented) return;
+    if (event.defaultPrevented) return;
+    if (event.key === 'Escape' && activePort) {
+      event.preventDefault();
+      cancel({ focus: true });
+      return;
+    }
+    if ((event.key !== 'Delete' && event.key !== 'Backspace') || event.ctrlKey || event.metaKey ||
+        event.altKey || event.shiftKey || event.repeat || activePort || movingNode || draggingTool || pointer.isDragging()) return;
+    const { diagramSelectNode: node, diagramEdge: edge } = event.target.dataset;
+    const target = node ? { kind: 'node', id: node } : edge ? { kind: 'edge', id: edge }
+      : event.target === viewport ? selection : null;
+    if (!target) return;
     event.preventDefault();
-    cancel({ focus: true });
+    callbacks.remove(target);
   });
 
   return { update, fit, zoom, panBy, positionOf, place, attachPalette, moveBy, reveal, cancel,
