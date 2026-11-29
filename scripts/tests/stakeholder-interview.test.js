@@ -298,3 +298,44 @@ test('an optional actor direction is checked for introductions and individual re
     assert.throws(() => new Interview(scenario), /unknown emotion/);
   }
 });
+const debriefed = () => ({...clinic(), debrief: [
+  {id: 'checked', question: 'Whose account did you check?'},
+  {id: 'next', question: 'What would you ask next?', probe: 'Why that?'}]});
+test('debrief answers travel with the notebook, and answers to retired questions are dropped', async () => {
+  const {Interview} = await model;
+  const session = new Interview(debriefed());
+  session.answerDebrief('checked', 'The porter’s.');
+  session.answerDebrief('next', '   ');
+  assert.deepEqual(session.snapshot().debrief, {checked: 'The porter’s.'});
+  assert.throws(() => session.answerDebrief('retired', 'Old.'));
+  const restored = new Interview(debriefed(), {...session.snapshot(), debrief: {checked: 'The porter’s.', retired: 'Old.', next: 7}});
+  assert.deepEqual(restored.debriefAnswers, {checked: 'The porter’s.'});
+  assert.ok(restored.notebookText().includes('Debrief\n\nWhose account did you check?\nThe porter’s.\n\nWhat would you ask next?'));
+  restored.answerDebrief('checked', '');
+  assert.equal('debrief' in restored.snapshot(), false);
+  assert.equal(new Interview(clinic()).notebookText().includes('Debrief'), false);
+});
+test('the debrief waits until every stakeholder has answered a question, and a reset keeps what was written', async () => {
+  const {Interview} = await model;
+  const session = new Interview(debriefed());
+  const waiting = () => session.uninterviewed().map(person => person.name);
+  session.meet('porter');
+  assert.deepEqual(waiting(), ['Lea', 'Ali']);
+  session.ask('nurse', 'incident');
+  assert.deepEqual(waiting(), ['Ali']);
+  session.ask('porter', 'rounds');
+  assert.deepEqual(waiting(), []);
+  session.answerDebrief('checked', 'Both.');
+  session.reset();
+  assert.deepEqual(waiting(), ['Lea', 'Ali']);
+  assert.deepEqual(session.debriefAnswers, {checked: 'Both.'});
+});
+test('a debrief question needs a unique id and its wording', async () => {
+  const {Interview} = await model;
+  const broken = [
+    [{id: 'checked', question: 'One?'}, {id: 'checked', question: 'Two?'}],
+    [{id: 'checked'}],
+    [{id: 'checked', question: 'One?', probe: ' '}],
+    {id: 'checked', question: 'One?'}];
+  for (const debrief of broken) assert.throws(() => new Interview({...clinic(), debrief}), /[Dd]ebrief/);
+});

@@ -34,6 +34,7 @@ export class Interview {
     this.previousFlowTurns = 0;
     this.speaker = scenario.stakeholders[0].id;
     this.notes = '';
+    this.debriefAnswers = {};
     if (saved?.version !== 1) return;
     const people = new Set(scenario.stakeholders.map(person => person.id));
     // Older drafts saved the selected person and their questions. A draft made
@@ -62,6 +63,9 @@ export class Interview {
     for (const id of Array.isArray(saved.pins) ? saved.pins : []) if (this.heard.has(id)) this.pins.add(id);
     if (people.has(saved.speaker)) this.speaker = saved.speaker;
     if (typeof saved.notes === 'string') this.notes = saved.notes;
+    for (const {id} of scenario.debrief ?? []) {
+      if (typeof saved.debrief?.[id] === 'string') this.answerDebrief(id, saved.debrief[id]);
+    }
   }
   reset() {
     this.history.length = 0;
@@ -126,6 +130,16 @@ export class Interview {
   covered(goal) {
     return evidenceAvailable(goal.requires, this.pins);
   }
+  // The debrief looks back on the whole case, so it waits for an answer from each person.
+  uninterviewed() {
+    const answered = new Set(this.history.map(id => this.entries.get(id).person.id));
+    return this.scenario.stakeholders.filter(person => !answered.has(person.id));
+  }
+  answerDebrief(id, text) {
+    if (!this.scenario.debrief?.some(item => item.id === id)) throw new Error('Unknown debrief question: ' + id);
+    if (text.trim()) this.debriefAnswers[id] = text;
+    else delete this.debriefAnswers[id];
+  }
   leads() {
     return [...this.entries.values()].filter(({person, turn}) =>
       !this.heard.has(turn.id) && this.unlocked(turn) &&
@@ -134,6 +148,7 @@ export class Interview {
   snapshot() {
     const snapshot = {version:1, speaker:this.speaker, met:[...this.met], history:[...this.history], pins:[...this.pins], notes:this.notes};
     if (this.scenario.previousRequirements) snapshot.previousFlowTurns = this.previousFlowTurns;
+    if (Object.keys(this.debriefAnswers).length) snapshot.debrief = {...this.debriefAnswers};
     return snapshot;
   }
   notebookText() {
@@ -141,6 +156,8 @@ export class Interview {
       const {person, turn} = this.entries.get(id);
       return person.name + ' (' + person.role + ')\n' + turn.label + '\n“' + (turn.evidence || turn.reply) + '”';
     });
-    return [this.scenario.title, 'Interview notebook', ...quotes, 'My requirements and open questions', this.notes].join('\n\n');
+    const debrief = (this.scenario.debrief ?? []).map(item => item.question + '\n' + (this.debriefAnswers[item.id] ?? ''));
+    return [this.scenario.title, 'Interview notebook', ...quotes, 'My requirements and open questions', this.notes,
+      ...(debrief.length ? ['Debrief', ...debrief] : [])].join('\n\n');
   }
 }

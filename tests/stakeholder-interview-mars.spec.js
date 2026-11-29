@@ -24,7 +24,7 @@ test('two accounts of “tomorrow” unlock a follow-up and accompany the learne
   await lead.getByRole('button', { name: 'Follow lead with Ari' }).click();
   await expect(invitation).toBeFocused();
   await invitation.click();
-  await expect(transcript).toContainText('Two breakfasts, one date');
+  await expect(transcript).toContainText("the invitation should've said both");
 
   const draft = 'Ari wants to agree which two breakfasts they mean before either friend sends an ending.';
   await page.getByLabel('Quick notes').fill(draft);
@@ -36,7 +36,7 @@ test('two accounts of “tomorrow” unlock a follow-up and accompany the learne
   await notes.getByRole('link', { name: 'Design the next breakfast' }).click();
   await expect(page.getByRole('heading', { name: 'Give two designs the same bad morning' })).toBeVisible();
   await page.getByRole('link', { name: 'Reopen the interviews and notebook' }).click();
-  await expect(transcript).toContainText('Two breakfasts, one date');
+  await expect(transcript).toContainText("the invitation should've said both");
   await notebook.click();
   await expect(page.getByLabel('My requirements and open questions')).toHaveValue(draft);
   await expect(notes.getByRole('button', { name: /^Unpin/ })).toHaveCount(2);

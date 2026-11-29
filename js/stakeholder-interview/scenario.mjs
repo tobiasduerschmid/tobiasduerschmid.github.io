@@ -1,11 +1,11 @@
 // Facial controls shared by the drawn Opera Cast and the wearable Gym heads.
 export const interviewEmotions = Object.freeze({
-  neutral: { smile: .24, brow: .06, browBias: 0, frown: 0, wide: 0, happy: .08, misery: 0, round: 0 },
-  warm: { smile: .99, happy: .82, brow: .13, browBias: .10 },
-  concerned: { smile: -.18, misery: .53, wide: .14, brow: .19 },
-  thoughtful: { smile: .06, frown: .19, brow: .14, browBias: .32, round: .06 },
-  skeptical: { smile: -.13, frown: .34, brow: .12, browBias: .64 },
-  surprised: { smile: .02, brow: .68, wide: .65, round: .40 },
+  neutral: { smile: .32, brow: .09, browBias: 0, frown: 0, wide: 0, happy: .15, misery: 0, round: 0 },
+  warm: { smile: .94, happy: .78, brow: .16, browBias: .10 },
+  concerned: { smile: -.15, misery: .46, wide: .09, brow: .20 },
+  thoughtful: { smile: .10, frown: .15, brow: .16, browBias: .27, round: .06 },
+  skeptical: { smile: -.09, frown: .27, brow: .14, browBias: .52 },
+  surprised: { smile: .04, brow: .58, wide: .56, round: .38 },
 });
 
 function validateEmotion(value, owner) {
@@ -140,6 +140,13 @@ export function indexScenario(scenario) {
     if (!Array.isArray(goal.requires) || !goal.requires.length) throw new Error(goal.id + ' needs evidence sources');
     checkReferences(goal.requires, turns, goal.id);
     if (!canReach(goal.requires, turns)) throw new Error('Unreachable evidence for goal: ' + goal.id);
+  }
+  const debrief = scenario.debrief ?? [];
+  if (!Array.isArray(debrief)) throw new Error('debrief must be a list of questions');
+  const questions = new Set();
+  for (const item of debrief) {
+    uniqueId(item, questions, 'Debrief question');
+    requireText(item, 'probe' in item ? ['question', 'probe'] : ['question'], 'Debrief question ' + item.id);
   }
   return turns;
 }

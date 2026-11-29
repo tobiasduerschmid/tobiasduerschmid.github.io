@@ -106,3 +106,15 @@ for (const [friend, clue] of [['Ari', ['ari-breakfast', 'ari-checked']], ['Noor'
     assert.ok(leads().includes('val-two'));
   });
 }
+
+test('the debrief asks about every lesson without naming a person or handing over an answer', () => {
+  const people = [...scenario.stakeholders.map(person => person.name), 'Tess', 'Elon'];
+  const giveaways = /read receipt|seen|resen[dt]|sent twice|time zone|sol\b|lookup|log\b|lock screen|tablet/i;
+  assert.ok(scenario.debrief.length);
+  for (const item of scenario.debrief) {
+    const words = item.question + ' ' + item.probe;
+    for (const name of people) assert.equal(words.includes(name), false, item.id + ' names ' + name);
+    assert.doesNotMatch(words, giveaways, item.id);
+    assert.match(item.question, /\?$/, item.id);
+  }
+});

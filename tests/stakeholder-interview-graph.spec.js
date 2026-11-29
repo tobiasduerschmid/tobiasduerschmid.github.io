@@ -58,6 +58,38 @@ test('a tentative readback opens after its incident and closes when the archivis
   await expect(await find('desk-signal')).toBeVisible();
 });
 
+test('a stakeholder tile stays highlighted until all their open leads are answered', async ({page}) => {
+  const {ask, visit} = await openConcert(page);
+  const roster = page.getByRole('group', {name: 'Choose a stakeholder'});
+  const mira = roster.getByRole('button', {name: /^Mira\b/});
+  const ren = roster.getByRole('button', {name: /^Ren\b/});
+  const openLead = 'Open lead available.';
+  const defaultShadow = await ren.evaluate(button => getComputedStyle(button, '::before').boxShadow);
+  await expect(ren).not.toHaveAccessibleDescription(openLead);
+  await ask('desk-artifact');
+  await ask('desk-burst');
+  await expect(ren).toHaveAccessibleDescription(openLead);
+  expect(await ren.evaluate(button => getComputedStyle(button, '::before').boxShadow)).not.toBe(defaultShadow);
+  await expect(mira).not.toHaveAccessibleDescription(openLead);
+
+  await ask('desk-incident');
+  await ask('desk-signal');
+  await expect(mira).toHaveAccessibleDescription(openLead);
+  await visit('stage-manager');
+  await ask('stage-cross-check');
+  await expect(mira).not.toHaveAccessibleDescription(openLead);
+
+  await page.reload();
+  await page.getByLabel('Read dialogue aloud').uncheck();
+  await expect(ren).toHaveAccessibleDescription(openLead);
+  await visit('archivist');
+  await ask('archive-sample');
+  await expect(ren).toHaveAccessibleDescription(openLead);
+  await ask('archive-timeline');
+  await expect(ren).not.toHaveAccessibleDescription(openLead);
+  expect(await ren.evaluate(button => getComputedStyle(button, '::before').boxShadow)).toBe(defaultShadow);
+});
+
 test('search puts an unasked matching prompt ahead of a stronger already-asked match', async ({ page }) => {
   const {ask, search, choices, byId, find} = await openConcert(page);
   await ask('desk-incident');

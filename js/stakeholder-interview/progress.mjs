@@ -40,10 +40,14 @@ export function interviewProgress(scenarioId) {
     },
     reset(snapshot) {
       if (enabled()) return this.write(snapshot);
-      // With autosave off, clear saved progress but only retain previously saved notes.
+      // With autosave off, clear saved progress but only retain previously saved writing.
       try {
         const saved = this.read();
-        if (saved) localStorage.setItem(key, JSON.stringify({...snapshot, notes: saved.notes ?? ''}));
+        if (saved) {
+          const {debrief, ...cleared} = snapshot;
+          if (saved.debrief) cleared.debrief = saved.debrief;
+          localStorage.setItem(key, JSON.stringify({...cleared, notes: saved.notes ?? ''}));
+        }
         return this.status();
       } catch { return unavailable; }
     },

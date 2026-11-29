@@ -71,10 +71,17 @@
   border-top: 1px solid var(--sebook-border); padding-top: .4em;
 }
 /* Each command has a permanent cell. Pausing and pinning change only its caption/state. */
-.interview-stage__controls { display: grid; grid-template-columns: 5.6em 4.9em 6em; grid-auto-rows: 2.6em; gap: .35em; }
+.interview-stage__controls { display: grid; grid-template-columns: 5.6em 4.9em 7.4em; grid-auto-rows: 2.6em; gap: .35em; }
 .interview-speech-options, .interview-speech-options label { display: flex; align-items: center; flex-wrap: wrap; gap: .35em .55em; }
 .interview .interview-stage__actions :is(button,select) { min-height: 2.4em; font-size: 1em; padding: .3em .45em; }
 .interview-stage__controls button { white-space: nowrap; }
+.interview-pin-icon { display: inline-block; margin-inline-end: .35em; rotate: -18deg; }
+.interview .interview-stage__controls [data-pin-current][aria-disabled=false]:enabled {
+  background: var(--sebook-gold); color: var(--sebook-on-gold); border-color: var(--sebook-gold-dark);
+}
+.interview .interview-stage__controls [data-pin-current][aria-disabled=false]:enabled:hover {
+  background: color-mix(in srgb, var(--sebook-gold) 90%, var(--sebook-on-gold));
+}
 .interview-stage__controls [data-pin-current][aria-disabled=true]:enabled .interview-pin-detail { display: none; }
 .interview-speech-options { color: var(--color-text-muted); }
 .interview-audio-menu summary { cursor: pointer; color: var(--sebook-blue-dark); font-weight: 700; }
@@ -96,14 +103,11 @@
   .interview-stage { grid-template-rows: auto clamp(12.5em, 26svh, 15.5em); }
   .interview-stage__speech { padding: .55em .85em; }
   .interview-stage__actions { position: relative; gap: .2em .35em; }
-  .interview-stage__controls { flex: 1 0 auto; grid-template-columns: repeat(3,minmax(max-content,auto)); gap: .25em; }
+  .interview-stage__controls { flex: 1 0 auto; grid-template-columns: repeat(2,minmax(max-content,1fr)) minmax(5.3em,1.25fr); gap: .25em; }
   .interview .interview-stage__controls button { padding-inline: .22em; }
   .interview-pin-detail { display: none; }
-  /* Reserve the longest label even while the transport is stopped or the quote is unpinned. */
-  .interview-stage__controls [data-stage-play]::before,
-  .interview-stage__controls [data-pin-current]::before { display: block; height: 0; visibility: hidden; }
-  .interview-stage__controls [data-stage-play]::before { content: "Resume"; }
-  .interview-stage__controls [data-pin-current]::before { content: "Pinned"; }
+  /* Reserve the longest transport label so the controls stay in place. */
+  .interview-stage__controls [data-stage-play]::before { content: "Resume"; display: block; height: 0; visibility: hidden; }
   .interview .interview-audio-menu { margin-inline-start: auto; }
   .interview-stage__scene { height: clamp(11em, 28svh, 17em); }
   /* The face stays clear of even a multi-line setting label. */

@@ -8,6 +8,7 @@ import {bindStudentVoice} from './student-voice.mjs';
 
 import {element, button} from './controls.mjs';
 import {bindNotebook} from './notebook.mjs';
+import {bindDebrief} from './debrief.mjs';
 
 export function mountInterview(root, {scenario, clips = {}}) {
   const part = key => root.querySelector('[data-' + key + ']');
@@ -26,6 +27,7 @@ export function mountInterview(root, {scenario, clips = {}}) {
   let current = null;
   const choiceList = part('choices');
   const renderNotebook = bindNotebook(part, session, {save, updatePin: paintPin});
+  bindDebrief(part, session, {save});
 
   const autosave = part('interview-autosave');
   let pendingSave = false;
@@ -37,6 +39,8 @@ export function mountInterview(root, {scenario, clips = {}}) {
       dockStatus.textContent = warning;
     }
     part('notebook-status').textContent = [announcement, warning].filter(Boolean).join(' ');
+    const debriefStatus = part('debrief-status');
+    if (debriefStatus) debriefStatus.textContent = warning;
   }
   function save(announcement = '') {
     const warning = storage.write({...session.snapshot(), enteredInterview: entered});
@@ -113,6 +117,11 @@ export function mountInterview(root, {scenario, clips = {}}) {
   }
   function renderLeads() {
     const leads = session.leads();
+    const peopleWithLeads = new Set(leads.map(({person}) => person.id));
+    for (const tile of part('people').children) {
+      if (peopleWithLeads.has(tile.dataset.person)) tile.setAttribute('aria-describedby', 'interview-open-lead');
+      else tile.removeAttribute('aria-describedby');
+    }
     part('lead-panel').hidden = !leads.length;
     part('leads').replaceChildren(...leads.map(entry => {
       const {person, turn} = entry;

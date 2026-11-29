@@ -1,8 +1,8 @@
 import {element, button} from './controls.mjs';
 
 // A popover in the browser's top layer can clip the first pages of a long
-// notebook. The print stylesheet already lays out the closed notebook in full.
-function bindNotebookPrinting(panel) {
+// notebook. The print stylesheet already lays out the closed panels in full.
+export function printOutsideTopLayer(panel) {
   let resume;
   window.addEventListener('beforeprint', () => {
     if (!panel.matches(':popover-open')) return;
@@ -59,9 +59,18 @@ function bindVisualKeyboard(field, dock) {
   });
 }
 
+export function downloadNotebook(session) {
+  const link = document.createElement('a');
+  const url = URL.createObjectURL(new Blob([session.notebookText()], {type:'text/plain;charset=utf-8'}));
+  link.href = url;
+  link.download = session.scenario.id + '-notebook.txt';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export function bindNotebook(part, session, {save, updatePin}) {
   const notes = part('notes');
-  bindNotebookPrinting(notes.closest('[popover]'));
+  printOutsideTopLayer(notes.closest('[popover]'));
 
   function renderGoals() {
     if (part('review-panel').hidden) return;
@@ -97,15 +106,6 @@ export function bindNotebook(part, session, {save, updatePin}) {
     updatePin();
     renderGoals();
   }
-  function download() {
-    const link = document.createElement('a');
-    const url = URL.createObjectURL(new Blob([session.notebookText()], {type:'text/plain;charset=utf-8'}));
-    link.href = url;
-    link.download = session.scenario.id + '-notebook.txt';
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
-
 
   part('review').hidden = !session.scenario.goals?.length;
   part('review').addEventListener('click', () => {
@@ -132,6 +132,6 @@ export function bindNotebook(part, session, {save, updatePin}) {
       save();
     });
   }
-  part('download').addEventListener('click', download);
+  part('download').addEventListener('click', () => downloadNotebook(session));
   return renderNotebook;
 }

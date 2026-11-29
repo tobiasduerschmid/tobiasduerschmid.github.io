@@ -36,6 +36,7 @@
         <aside class="interview-console" aria-label="Conversation controls" tabindex="0">
           <div class="interview-roster">
             <div data-people class="interview-people" role="group" aria-label="Choose a stakeholder"></div>
+            <span id="interview-open-lead" hidden>Open lead available.</span>
           </div>
           <section class="interview-prompts" aria-labelledby="interview-ask">
             <h2 id="interview-ask" tabindex="-1">Your next turn</h2>
@@ -100,7 +101,8 @@
         <div class="interview-notebook-actions">
           <button type="button" data-review aria-expanded="false" aria-controls="interview-review">Review my evidence</button>
           <button type="button" data-download>Download notebook</button>
-          {% if interview.handoff %}<a href="{{ interview.handoff.url | relative_url | escape }}">{{ interview.handoff.label | escape }}</a>{% endif %}
+          {% if interview.debrief %}<button type="button" data-open-debrief>Finish and debrief</button>
+          {% elsif interview.handoff %}<a href="{{ interview.handoff.url | relative_url | escape }}">{{ interview.handoff.label | escape }}</a>{% endif %}
         </div>
         <section id="interview-review" data-review-panel hidden aria-labelledby="interview-review-title">
           <h3 id="interview-review-title">Evidence review</h3>
@@ -112,6 +114,44 @@
           <ol data-history></ol>
         </details>
       </section>
+      {% if interview.debrief %}
+      <section class="interview-overlay interview-debrief" id="interview-debrief" data-debrief aria-labelledby="interview-debrief-title" popover>
+        <div class="interview-overlay-title">
+          <h2 id="interview-debrief-title" tabindex="-1">Debrief</h2>
+          <button type="button" popovertarget="interview-debrief" popovertargetaction="hide" aria-label="Close debrief">Close</button>
+        </div>
+        <p class="interview-debrief-intro">Before you design anything, look back at how you learned what you know. Answer from your pinned quotes and your notes. A sentence or two each is enough. Your answers are saved with your notebook.</p>
+        <p data-debrief-status role="status"></p>
+        <div class="interview-debrief-columns">
+          <section class="interview-debrief-evidence" aria-label="Your evidence" tabindex="0">
+            <h3>Your pinned quotes</h3>
+            <p data-debrief-no-pins>You have not pinned any replies.</p>
+            <ul data-debrief-pins class="interview-source-list"></ul>
+            <h3>Your notes</h3>
+            <p data-debrief-no-notes>You have not written any notes.</p>
+            <p data-debrief-notes class="interview-debrief-notes"></p>
+          </section>
+          <section aria-labelledby="interview-debrief-questions-title">
+            <h3 id="interview-debrief-questions-title">Questions</h3>
+            <p data-debrief-gate></p>
+            <ol data-debrief-questions class="interview-debrief-questions">
+              {% for item in interview.debrief %}
+              <li>
+                <label for="interview-debrief-{{ item.id }}">{{ item.question | escape }}</label>
+                {% if item.probe %}<p class="interview-hint" id="interview-debrief-{{ item.id }}-probe">{{ item.probe | escape }}</p>{% endif %}
+                <textarea id="interview-debrief-{{ item.id }}" data-debrief-answer="{{ item.id }}"{% if item.probe %} aria-describedby="interview-debrief-{{ item.id }}-probe"{% endif %} rows="3"></textarea>
+                <p class="interview-print-notes" data-debrief-print="{{ item.id }}"></p>
+              </li>
+              {% endfor %}
+            </ol>
+          </section>
+        </div>
+        <div class="interview-notebook-actions">
+          <button type="button" data-debrief-download>Download notebook</button>
+          {% if interview.handoff %}<a href="{{ interview.handoff.url | relative_url | escape }}">{{ interview.handoff.label | escape }}</a>{% endif %}
+        </div>
+      </section>
+      {% endif %}
       <dialog class="interview-overlay interview-reset" data-reset-dialog aria-labelledby="reset-title" aria-describedby="reset-description">
         <h2 id="reset-title">Reset this interview?</h2>
         <p id="reset-description">This clears asked questions, leads, and pinned quotes. Your written notes are kept.</p>
