@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from narration_speech.sentences import match_sentences, sentences
 from render_stakeholder_interview import publish, validate_publication
 
 
@@ -22,6 +23,20 @@ def encode(voice, words, key):
 
 
 VOICES = {"cast-a": "reference A", "cast-b": "reference B"}
+
+
+def test_sentence_boundaries_follow_the_recording_and_keep_the_written_punctuation():
+    pytest.importorskip("num2words")
+    text = 'Wait 15 seconds. “Did you hear that?” Then try again.'
+    transcript = ["Wait", "fifteen", "seconds", "Did", "you", "hear", "that", "Then", "try", "again"]
+    times = [.1, .2, .55, 2.4, 2.55, 2.7, 2.9, 4.3, 4.5, 4.8]
+    heard = [{"word": word, "start": time} for word, time in zip(transcript, times)]
+    assert match_sentences(list(sentences(text)), heard) == [
+        [len("Wait 15 seconds."), .1],
+        [len('Wait 15 seconds. “Did you hear that?”'), 2.4],
+        [len(text), 4.3],
+    ]
+    assert match_sentences(list(sentences(text)), heard[:3]) == []
 
 
 def test_same_spoken_line_shares_one_clip_but_keeps_each_choice_and_voice(tmp_path):

@@ -23,12 +23,14 @@
     </div>
     <div class="interview-stage__actions">
       <div class="interview-stage__controls">
-        <button type="button" data-stage-play aria-label="Play reply" disabled>Play</button>
-        <button type="button" data-stage-replay aria-label="Replay reply" disabled>Replay</button>
-        <button type="button" data-pin-current aria-label="Pin quote to notebook" disabled><i class="fa-solid fa-thumbtack interview-pin-icon" aria-hidden="true"></i><span data-pin-label>Pin</span><span class="interview-pin-detail"> quote</span></button>
+        <button type="button" data-seek-back aria-label="Back 15 seconds" aria-disabled="true"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i><span>15</span></button>
+        <button type="button" data-seek-forward aria-label="Forward 15 seconds" aria-disabled="true"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i><span>15</span></button>
+        <button type="button" data-stage-play aria-label="Play reply" disabled><i class="fa-solid fa-play interview-stage__control-icon" data-stage-play-icon aria-hidden="true"></i><span class="interview-stage__control-label" data-stage-play-label>Play</span></button>
+        <button type="button" data-stage-replay aria-label="Replay reply" disabled><i class="fa-solid fa-rotate-left interview-stage__control-icon" aria-hidden="true"></i><span class="interview-stage__control-label">Replay</span></button>
+        <button type="button" data-pin-current aria-label="Pin quote to notebook" disabled><i class="fa-solid fa-thumbtack interview-pin-icon" aria-hidden="true"></i><i class="fa-solid fa-check interview-stage__pinned-icon" aria-hidden="true"></i><span class="interview-stage__control-label"><span data-pin-label>Pin</span><span class="interview-pin-detail"> quote</span></span></button>
       </div>
       <details class="interview-audio-menu" data-compact-panel open>
-        <summary aria-label="Sound and voice">Sound<span class="interview-audio-menu__detail"> and voice</span></summary>
+        <summary aria-label="Sound and voice"><i class="fa-solid fa-volume-high interview-audio-menu__icon" aria-hidden="true"></i><span class="interview-audio-menu__label">Sound<span class="interview-audio-menu__detail"> and voice</span></span></summary>
         <div class="interview-speech-options">
         <label class="interview-sound"><input type="checkbox" data-sound checked> Read dialogue aloud</label>
         <label class="interview-voice">Your voice

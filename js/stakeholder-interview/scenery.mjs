@@ -1,3 +1,5 @@
+import {loadSceneImage} from './scene-image.mjs';
+
 /** Mount only the current place's moving details. The base illustration is always present. */
 export function bindScenery(button, setAmbientMotion) {
   if (!button) return () => {};
@@ -7,9 +9,37 @@ export function bindScenery(button, setAmbientMotion) {
   let region;
   let current;
   let layer;
+  let loading;
+  let failed;
   let art;
   let paused = false;
   let portrait = false;
+
+  function useMotionFrame(artwork, moving) {
+    if (!artwork) return;
+    // Only hide the authored still details once their moving counterparts can be painted.
+    const source = artwork.getAttribute('src').split('#')[0] + (moving ? '#in-motion' : '');
+    if (artwork.getAttribute('src') !== source) artwork.setAttribute('src', source);
+  }
+
+  function mountMotion(template) {
+    const image = document.createElement('img');
+    image.className = 'interview-scene-motion';
+    image.alt = '';
+    image.decoding = 'async';
+    loading = image;
+    void loadSceneImage(image, template.dataset.sceneryLayer).then(loaded => {
+      if (loading !== image) return;
+      loading = null;
+      if (!loaded) {
+        failed = template;
+        return;
+      }
+      layer = image;
+      template.after(layer);
+      useMotionFrame(art, true);
+    });
+  }
 
   function update() {
     const reduced = document.documentElement.classList.contains('prm-reduce')
@@ -19,31 +49,22 @@ export function bindScenery(button, setAmbientMotion) {
     const playing = available && !stopped && !document.hidden;
     region?.classList.toggle('is-moving', playing);
     setAmbientMotion(portrait && playing);
-    if (art) {
-      // Target the authored moving groups in the same SVG drawing. The plain URL is its still frame.
-      const source = art.getAttribute('src').split('#')[0] + (playing ? '#in-motion' : '');
-      if (art.getAttribute('src') !== source) art.setAttribute('src', source);
-    }
+    useMotionFrame(art, playing && Boolean(layer));
     button.hidden = !available;
     button.disabled = reduced;
     label.textContent = reduced ? 'Scenery paused' : paused ? 'Play scenery' : 'Pause scenery';
     if (reduced) button.setAttribute('aria-description', 'Scenery is paused by the reduced motion preference.');
     else button.removeAttribute('aria-description');
-    icon.classList.toggle('fa-play', stopped);
-    icon.classList.toggle('fa-pause', !stopped);
+    icon.classList.toggle('fa-play', playing);
+    icon.classList.toggle('fa-pause', !playing);
 
     if (current && playing) {
-      if (!layer) {
-        layer = document.createElement('img');
-        layer.className = 'interview-scene-motion';
-        layer.alt = '';
-        layer.decoding = 'async';
-        layer.src = current.dataset.sceneryLayer;
-        current.after(layer);
-      }
+      if (!layer && !loading && failed !== current) mountMotion(current);
     } else {
       layer?.remove();
       layer = null;
+      loading = null;
+      failed = null;
     }
   }
 
@@ -55,11 +76,15 @@ export function bindScenery(button, setAmbientMotion) {
   return next => {
     region = next;
     portrait = region.hasAttribute('data-interview-stage');
-    art = region.querySelector('[data-scenery-art]');
+    const artwork = region.querySelector('[data-scenery-art]');
+    if (art !== artwork) useMotionFrame(art, false);
+    art = artwork;
     const template = region.querySelector('template[data-scenery-layer]');
     if (template !== current) {
       layer?.remove();
       layer = null;
+      loading = null;
+      failed = null;
       current = template;
     }
     update();

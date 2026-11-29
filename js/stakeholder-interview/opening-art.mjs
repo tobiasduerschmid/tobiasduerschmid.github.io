@@ -1,29 +1,15 @@
+import {loadSceneImage} from './scene-image.mjs';
+
 function reducedMotion() {
   return document.documentElement.classList.contains('prm-reduce') || matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-async function loadStill(image, source) {
-  // Finish this request before assigning the fallback. Firefox can reject decode()
-  // while the failed request still has a pending error event.
-  const loaded = await new Promise(resolve => {
-    image.onload = () => resolve(true);
-    image.onerror = () => resolve(false);
-    image.src = source;
-  });
-  image.onload = image.onerror = null;
-  if (loaded) {
-    // A successfully loaded SVG can still be displayed if the browser cannot predecode it.
-    await image.decode().catch(() => {});
-  }
-  return loaded;
-}
-
 async function preparePainting(camera, image) {
-  if (await loadStill(image, image.dataset.openingSrc ?? image.src)) return;
+  if (await loadSceneImage(image, image.dataset.openingSrc ?? image.src)) return;
   // The motion is traced on the painting. The separately drawn fallback has its own composition.
   camera.querySelector('template[data-scenery-layer]')?.remove();
   const fallback = image.dataset.openingFallback;
-  if (!fallback || !await loadStill(image, fallback)) image.remove();
+  if (!fallback || !await loadSceneImage(image, fallback)) image.remove();
 }
 
 /** Keep one complete shot on screen while the next painting decodes. */

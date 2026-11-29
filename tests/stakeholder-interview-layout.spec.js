@@ -109,6 +109,53 @@ for (const [device, viewport] of [
   });
 }
 
+for (const viewport of [{width:390, height:844}, {width:320, height:640}]) {
+  test(`on a ${viewport.width}px phone the first two questions fit above Quick notes`, async ({page}) => {
+    await page.setViewportSize(viewport);
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await page.addInitScript(() => Object.defineProperty(document, 'fullscreenEnabled', {value:false}));
+    await enterInterview(page, '/SEBook/interviews/mars-friends/');
+    const cast = page.getByRole('group', {name:'Choose a stakeholder'});
+    const stage = page.getByRole('region', {name:'Stakeholder reply'});
+    const choices = page.getByRole('group', {name:'Your next turn'});
+    const notes = page.getByRole('region', {name:'Interview notes'});
+
+    // Keep the heading available to assistive technology without a row of title text.
+    const heading = await page.getByRole('heading', {level:1}).boundingBox();
+    expect(heading.height).toBeLessThanOrEqual(1);
+    const transport = [
+      stage.getByRole('button', {name:'Back 15 seconds'}),
+      stage.getByRole('button', {name:'Forward 15 seconds'}),
+      stage.getByRole('button', {name:/^(Play|Pause|Resume) dialogue$/}),
+      stage.getByRole('button', {name:'Replay dialogue'}),
+      stage.getByRole('button', {name:/Pin quote/}),
+      stage.getByLabel('Sound and voice'),
+    ];
+    const transportBoxes = await Promise.all(transport.map(control => control.boundingBox()));
+    for (const [index, box] of transportBoxes.entries()) {
+      expect(box.width).toBeGreaterThanOrEqual(24);
+      expect(Math.abs(box.y + box.height / 2 - (transportBoxes[0].y + transportBoxes[0].height / 2))).toBeLessThan(4);
+      if (index > 0) expect(box.x).toBeGreaterThan(transportBoxes[index - 1].x);
+    }
+    for (const [name, role] of [['Ari','Friend on Earth'], ['Val','Orbital relay steward']]) {
+      const stakeholder = cast.getByRole('button', {name:name + ' ' + role, exact:true});
+      await stakeholder.click();
+      const subtitle = await stakeholder.getByText(role, {exact:true}).boundingBox();
+      expect(subtitle.height).toBeLessThanOrEqual(1);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await expect(stage.getByText(role, {exact:true})).toBeInViewport();
+
+      const firstTwo = choices.getByRole('button');
+      const dock = await notes.boundingBox();
+      for (const index of [0, 1]) {
+        await expect(firstTwo.nth(index)).toBeInViewport({ratio:1});
+        const choice = await firstTwo.nth(index).boundingBox();
+        expect(choice.y + choice.height).toBeLessThanOrEqual(dock.y);
+      }
+    }
+  });
+}
+
 test('selecting an already-visible question preserves the reader’s position on a scrolled phone', async ({page}) => {
   await page.setViewportSize({width:375, height:812});
   await enterInterview(page, interview);

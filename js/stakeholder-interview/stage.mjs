@@ -1,6 +1,8 @@
 import { createPortrait } from './portrait.mjs';
-import { bindSpeechSpeed, recordingUrl } from './speech-media.mjs';
+import { bindSpeechSpeed, exchangeRecordings, speechCue } from './speech-media.mjs';
 import { createSpeechPlayback } from './speech-playback.mjs';
+import { createSentenceHighlight } from './sentence-highlight.mjs';
+import { createStageSettings } from './stage-settings.mjs';
 
 const action = { idle: 'Play', loading: 'Pause', playing: 'Pause', paused: 'Resume', ended: 'Play', failed: 'Play' };
 
@@ -14,17 +16,20 @@ function audioNotice({ available, dialogue, missing, failed }) {
 }
 
 /** Present a stakeholder intro or a complete, individually voiced exchange. */
-export function createInterviewStage(root, media) {
+export function createInterviewStage(root, media, ended, sceneChanged) {
   const part = name => root.querySelector(`[data-stage-${name}]`);
   const audio = part('audio');
   const play = part('play');
+  const playLabel = part('play-label');
+  const playIcon = part('play-icon');
   const replay = part('replay');
   const notice = part('status');
   const questionLine = part('student-line');
+  const question = part('question');
   const responseLine = part('reply-line');
+  const transcript = part('transcript');
   const byline = part('byline');
-  const settings = new Map(Array.from(root.querySelectorAll('template[data-setting-for]'), template => [template.dataset.settingFor, template]));
-  let currentSetting;
+  const settings = createStageSettings(part('setting'), root.querySelectorAll('template[data-setting-for]'));
   function updateBylineFocus() {
     if (byline.scrollHeight > byline.clientHeight || byline.scrollWidth > byline.clientWidth) byline.tabIndex = 0;
     else byline.removeAttribute('tabindex');
@@ -32,15 +37,36 @@ export function createInterviewStage(root, media) {
   const bylineSize = new ResizeObserver(updateBylineFocus);
   bylineSize.observe(byline);
   const portrait = createPortrait(part('portrait'), audio);
+  let pendingScene;
+  let visibleScene;
+  let playbackState;
   const listeners = new AbortController();
   const options = { signal: listeners.signal };
+  const captions = createSentenceHighlight(audio, listeners.signal, transcript);
   bindSpeechSpeed(root, audio, listeners.signal);
-  let replySource;
+  let stakeholderId;
+  let replyId;
   let questionId;
+  let playbackNotice = '';
+  let seekNotice = '';
+
+  function renderNotice() {
+    const loading = pendingScene ? 'Loading the scene for ' + pendingScene.person.name + '…' : '';
+    const message = [loading, seekNotice, playbackNotice].filter(Boolean).join(' ');
+    if (notice.textContent !== message) notice.textContent = message;
+  }
+
+  function setSeekNotice(message) {
+    seekNotice = message;
+    renderNotice();
+  }
 
   function reflectPlayback(state) {
+    captions.reflect(state);
     const noun = state.dialogue ? 'dialogue' : 'reply';
-    play.textContent = action[state.phase];
+    playLabel.textContent = action[state.phase];
+    playIcon.classList.toggle('fa-play', action[state.phase] !== 'Pause');
+    playIcon.classList.toggle('fa-pause', action[state.phase] === 'Pause');
     play.setAttribute('aria-label', action[state.phase] + ' ' + noun);
     replay.setAttribute('aria-label', 'Replay ' + noun);
     play.disabled = !state.available;
@@ -52,59 +78,93 @@ export function createInterviewStage(root, media) {
       if (speaker === speaking) line.setAttribute('aria-current', 'true');
       else line.removeAttribute('aria-current');
     }
-    portrait.express(state.speaker === 'stakeholder' || ['idle','failed'].includes(state.phase) || (state.phase === 'ended' && state.missing.includes('stakeholder')));
-    if (speaking === 'stakeholder') portrait.start();
-    else if (state.speaker === 'stakeholder' && ['paused', 'loading'].includes(state.phase)) portrait.pause();
-    else portrait.rest();
-    const message = audioNotice(state);
-    if (notice.textContent !== message) notice.textContent = message;
+    playbackState = state;
+    if (!pendingScene) updatePortrait(state);
+    playbackNotice = audioNotice(state);
+    renderNotice();
+    if (state.phase === 'ended') ended();
   }
   const playback = createSpeechPlayback(audio, reflectPlayback);
 
-  function selectDialogue(student, id, autoplay) {
+  function updatePortrait(state) {
+    portrait.express(state.speaker === 'stakeholder' || ['idle','failed'].includes(state.phase) || (state.phase === 'ended' && state.missing.includes('stakeholder')));
+    if (state.speaker !== 'stakeholder') portrait.rest();
+    else if (state.phase === 'playing') portrait.start();
+    else if (['paused', 'loading'].includes(state.phase)) portrait.pause();
+    else portrait.rest();
+  }
+
+  function selectDialogue(student, id, text) {
     questionId = id;
-    part('question').textContent = student?.label ?? '';
     questionLine.hidden = !student;
-    part('transcript').scrollTop = 0;
-    const cues = [];
-    if (student) cues.push({ speaker: 'student', src: recordingUrl(media, `student/${student.voice}/${id}`) });
-    cues.push({ speaker: 'stakeholder', src: replySource });
+    const cues = exchangeRecordings(media, stakeholderId, replyId, student ? {...student, id} : null);
+    captions.setText('student', question, student?.label ?? '', student ? cues[0].timings : undefined);
+    captions.setText('stakeholder', part('caption'), text, cues.at(-1).timings);
+    transcript.scrollTop = 0;
     playback.select(cues);
-    if (autoplay && cues.some(cue => cue.src)) playback.replay();
   }
 
-  function show(stakeholder, turnId, text, { play: autoplay = false, student, gesture, emotion } = {}) {
-    const setting = settings.get(stakeholder.id) ?? settings.get('');
-    if (setting !== currentSetting) {
-      part('setting').replaceChildren(setting.content.cloneNode(true));
-      currentSetting = setting;
+  function prepare(person, priority) {
+    return Promise.all([settings.prepare(person, priority), portrait.prepare(person.face)]);
+  }
+
+  function preload(people, first) {
+    for (const person of people) void prepare(person, person.id === first ? 'auto' : 'low');
+  }
+
+  function show(person, turnId, text, { play: autoplay = false, student, gesture, emotion } = {}) {
+    const ready = visibleScene?.person === person
+      ? visibleScene
+      : {person, nodes:settings.ready(person), look:portrait.ready(person.face)};
+    const request = {person, autoplay};
+    pendingScene = ready.nodes && ready.look ? undefined : request;
+    if (pendingScene) portrait.rest();
+    stakeholderId = person.id;
+    replyId = turnId;
+    selectDialogue(student, student?.id ?? turnId, text);
+
+    function present(nodes, look) {
+      pendingScene = undefined;
+      visibleScene = {person, nodes, look};
+      const changed = settings.show(nodes);
+      portrait.show(person, text, gesture, emotion, look);
+      part('name').textContent = person.name;
+      part('role').textContent = person.role;
+      updateBylineFocus();
+      if (changed) sceneChanged();
+      updatePortrait(playbackState);
+      renderNotice();
+      if (request.autoplay && playbackState.phase === 'idle' && playbackState.available) playback.replay();
     }
-    replySource = recordingUrl(media, `${stakeholder.id}/${turnId}`);
-    part('name').textContent = stakeholder.name;
-    part('role').textContent = stakeholder.role;
-    updateBylineFocus();
-    part('caption').textContent = text;
-    portrait.show(stakeholder, text, gesture, emotion);
-    selectDialogue(student, turnId, autoplay);
-  }
-
-  function repeatReply(voice, label, autoplay = false) {
-    if (replySource !== undefined) selectDialogue({ voice, label }, 'repeat', autoplay);
+    if (!pendingScene) present(ready.nodes, ready.look);
+    else void prepare(person, 'auto').then(([nodes, look]) => {
+      if (pendingScene === request) present(nodes, look);
+    });
   }
 
   function setStudentVoice(voice) {
-    playback.changeStudentSource(recordingUrl(media, `student/${voice}/${questionId}`));
+    if (!questionId) return;
+    const cue = speechCue(media, `student/${voice}/${questionId}`, 'student');
+    captions.setText(cue.speaker, question, question.textContent, cue.timings);
+    playback.changeStudentSource(cue.src);
   }
 
   play.addEventListener('click', playback.toggle, options);
   replay.addEventListener('click', playback.replay, options);
-  window.addEventListener('pagehide', playback.stop, options);
+  window.addEventListener('pagehide', stop, options);
+
+  function stop() {
+    if (pendingScene) pendingScene.autoplay = false;
+    playback.stop();
+  }
 
   function destroy() {
+    pendingScene = undefined;
     listeners.abort();
     bylineSize.disconnect();
     playback.destroy();
     portrait.destroy();
   }
-  return { show, repeatReply, setStudentVoice, setAmbientMotion: portrait.setAmbientMotion, stop: playback.stop, destroy };
+  return { show, preload, setStudentVoice, setAmbientMotion: portrait.setAmbientMotion, stop,
+    position:playback.position, seek:playback.seek, setSeekNotice, destroy };
 }

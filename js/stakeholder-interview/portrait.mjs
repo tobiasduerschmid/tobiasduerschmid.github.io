@@ -97,6 +97,7 @@ export function createPortrait(host, audio) {
   let nods = [];
   let costume;
   let face;
+  let appearance;
   let gesture;
   let text = '';
   let duration;
@@ -268,14 +269,15 @@ export function createPortrait(host, audio) {
     lastSpeechFrame = -Infinity;
   }
 
-  function show(stakeholder, reply, move = 'chest', mood = 'neutral') {
-    const recast = !actor || costume !== stakeholder.cast || face !== stakeholder.face;
+  function show(stakeholder, reply, move = 'chest', mood = 'neutral', look) {
+    const recast = !actor || costume !== stakeholder.cast || face !== stakeholder.face || appearance !== look;
     if (recast) {
       pause();
       idleTime = 0;
       phase = Array.from(stakeholder.id).reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) % 997, 0) / 997 * 5;
       costume = stakeholder.cast;
       face = stakeholder.face;
+      appearance = look;
       host.replaceChildren();
       const role = Object.hasOwn(cast.COSTUMES, costume) ? costume : 'tenor';
       const svg = window.SongKit.svg('svg', {
@@ -286,6 +288,7 @@ export function createPortrait(host, audio) {
       bodyTransform = '';
       nods = nodSchedule(phase);
       actor = cast.buildFigure(svg, body, role, typeof face === 'string' ? face : undefined);
+      faces.dress(actor, appearance);
       resting = false;
     }
     emotion = mood;
@@ -300,14 +303,6 @@ export function createPortrait(host, audio) {
     duration = undefined;
     words = [];
     rest();
-    if (recast) {
-      faces.dress(actor, face, () => {
-        // A face can arrive while a recording or a listening pose is already active.
-        resting = false;
-        still();
-        updateMotion();
-      });
-    }
   }
 
   function updateMotion() {
@@ -347,5 +342,5 @@ export function createPortrait(host, audio) {
     document.removeEventListener('visibilitychange', updateMotion);
     host.replaceChildren();
   }
-  return { show, express, start, rest, pause, setAmbientMotion, destroy };
+  return { show, prepare:faces.prepare, ready:faces.ready, express, start, rest, pause, setAmbientMotion, destroy };
 }

@@ -1,6 +1,7 @@
 import { createOpeningArt } from './opening-art.mjs';
-import { bindSpeechSpeed, recordingUrl } from './speech-media.mjs';
+import { bindSpeechSpeed, speechCue } from './speech-media.mjs';
 import { createSpeechPlayback } from './speech-playback.mjs';
+import { createSentenceHighlight } from './sentence-highlight.mjs';
 
 const finalSceneHoldMs = 2000;
 
@@ -13,6 +14,7 @@ export function createOpening(root, beats, media, enterInterviews, showScenery) 
   const unavailable = part('unavailable').dataset.openingMeasure;
   const listeners = new AbortController();
   const options = { signal: listeners.signal };
+  const captions = createSentenceHighlight(audio, listeners.signal);
   bindSpeechSpeed(root, audio, listeners.signal);
   let index = 0;
   let phase = 'idle';
@@ -42,6 +44,7 @@ export function createOpening(root, beats, media, enterInterviews, showScenery) 
   }
 
   function reflect(state) {
+    captions.reflect(state);
     if (!active) return;
     cancelHandoff();
     phase = state.phase;
@@ -64,18 +67,18 @@ export function createOpening(root, beats, media, enterInterviews, showScenery) 
   function showBeat(position, narrate) {
     index = position;
     const beat = beats[index];
-    const src = recordingUrl(media, 'opening/' + beat.id);
+    const cue = speechCue(media, 'opening/' + beat.id, 'narrator');
     // Spoken captions are available to screen readers on demand. Announce a
     // manually advanced caption when the learner is reading without sound.
-    part('script').setAttribute('aria-live', narrate && src ? 'off' : 'polite');
+    part('script').setAttribute('aria-live', narrate && cue.src ? 'off' : 'polite');
     root.dataset.view = beat.artwork ? 'illustration' : (beat.view ?? 'wide');
     art.show(beat);
     part('count').textContent = `Scene ${index + 1} of ${beats.length}`;
     part('title').textContent = beat.title;
-    part('caption').textContent = beat.text;
+    captions.setText('narrator', part('caption'), beat.text, cue.timings);
     part('next-label').textContent = index < beats.length - 1 ? 'Next scene' : 'Enter interviews';
-    playback.select([{ speaker: 'narrator', src }]);
-    if (narrate && src) playback.replay();
+    playback.select([cue]);
+    if (narrate && cue.src) playback.replay();
   }
 
   function open(narrate = false) {

@@ -37,7 +37,6 @@
   object-position: center 40%;
 }
 .interview-stage__picture .oc-figure { display: block; position: relative; width: 100%; height: 100%; overflow: visible; }
-.interview-stage__picture[data-face-state="loading"] .oc-figure { visibility: hidden; }
 .interview-stage__speech {
   position: relative; min-height: 0; display: grid; grid-template-rows: minmax(0,1fr) auto; gap: .35em;
   padding: .65em clamp(1em, 2.2vw, 2.2em) .42em;
@@ -71,10 +70,13 @@
   border-top: 1px solid var(--sebook-border); padding-top: .25em;
 }
 /* Each command has a permanent cell. Pausing and pinning change only its caption/state. */
-.interview-stage__controls { display: grid; grid-template-columns: 5.6em 4.9em 7.4em; grid-auto-rows: minmax(2.1em, auto); gap: .35em; }
+.interview-stage__controls { display: grid; grid-template-columns: repeat(2, 3.25em) 5.6em 4.9em 7.4em; grid-auto-rows: minmax(2.1em, auto); gap: .35em; }
+.interview-stage__controls :is([data-seek-back], [data-seek-forward]) { display: flex; align-items: center; justify-content: center; gap: .22em; }
+.interview-stage__controls :is([data-seek-back], [data-seek-forward]) span { white-space: nowrap; }
 .interview-speech-options, .interview-speech-options label { display: flex; align-items: center; flex-wrap: wrap; gap: .35em .55em; }
 .interview .interview-stage__actions :is(button,select) { min-height: 2em; font-size: 1em; padding: .16em .45em; }
 .interview-stage__controls button { white-space: nowrap; }
+.interview-stage__controls :is(.interview-stage__control-icon,.interview-stage__pinned-icon) { display: none; }
 .interview-pin-icon { display: inline-block; margin-inline-end: .35em; rotate: -18deg; }
 .interview .interview-stage__controls [data-pin-current][aria-disabled=false]:enabled {
   background: var(--sebook-gold); color: var(--sebook-on-gold); border-color: var(--sebook-gold-dark);
@@ -85,6 +87,7 @@
 .interview-stage__controls [data-pin-current][aria-disabled=true]:enabled .interview-pin-detail { display: none; }
 .interview-speech-options { color: var(--color-text-muted); }
 .interview-audio-menu summary { cursor: pointer; color: var(--sebook-blue-dark); font-weight: 700; }
+.interview-audio-menu .interview-audio-menu__icon { display: none; }
 @media (min-width: 41.01em) { .interview-audio-menu[open] > summary { display: none; } }
 
 .interview-stage__actions .interview-speech-options label { margin: 0; font-weight: 500; cursor: pointer; }
@@ -104,29 +107,32 @@
   .interview-stage__picture { left: 49%; }
 }
 @media (max-width: 41em) {
-  .interview-stage { grid-template-rows: auto clamp(11.9em, 24svh, 14em); }
-  .interview-stage__speech { padding: .55em .85em .42em; }
-  .interview-stage__actions { position: relative; gap: .2em .35em; }
-  .interview-stage__controls { flex: 1 0 auto; grid-template-columns: repeat(2,minmax(max-content,1fr)) minmax(5.3em,1.25fr); gap: .25em; }
-  .interview .interview-stage__controls button { padding-inline: .22em; }
-  .interview-pin-detail { display: none; }
-  /* Reserve the longest transport label so the controls stay in place. */
-  .interview-stage__controls [data-stage-play]::before { content: "Resume"; display: block; height: 0; visibility: hidden; }
-  .interview .interview-audio-menu { margin-inline-start: auto; }
-  .interview-stage__scene { height: clamp(14em, 39svh, 22.5em); }
+  .interview-stage { grid-template-rows: auto clamp(7.3em, 18svh, 10.25em); }
+  .interview-stage__speech { padding: .32em .6em; gap: .26em; }
+  .interview-stage__transcript, .interview-stage .interview-stage__caption { line-height: 1.4; }
+  .interview-stage__question { margin-block-end: .23em; padding-block: .1em; }
+  .interview-stage__question, .interview-stage__reply { padding-inline-start: .5em; }
+  .interview-stage__question strong { padding-inline-end: .26em; }
+  .interview-stage__actions { position: relative; display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .22em; }
+  .interview-stage__controls { min-width: 0; grid-template-columns: repeat(2,minmax(2.7em,1.16fr)) repeat(3,minmax(2.1em,1fr)); gap: .23em; }
+  .interview .interview-stage__controls button { display: flex; align-items: center; justify-content: center; padding-inline: .12em; }
+  .interview-stage__controls .interview-stage__control-icon { display: inline-block; }
+  .interview-stage__controls .interview-stage__control-label { display: none; }
+  .interview-stage__controls .interview-pin-icon { margin: 0; }
+  .interview-stage__controls [data-pin-current][aria-disabled=true]:enabled .interview-pin-icon { display: none; }
+  .interview-stage__controls [data-pin-current][aria-disabled=true]:enabled .interview-stage__pinned-icon { display: inline-block; }
+  .interview-stage__scene { height: clamp(7.4em, 19svh, 13em); }
   /* The face stays clear of even a multi-line setting label. */
-  .interview-stage__picture { inset-block-start: 0; left: 75%; height: 100%; max-width: 50%; }
+  .interview-stage__picture { inset-block-start: 0; left: 75%; height: 145%; max-width: 52%; }
   .interview-stage__setting { inset: .55em .7em; max-width: none; display: flex; align-items: start; flex-direction: column; justify-content: space-between; pointer-events: none; }
   .interview-stage__location { max-width: 58%; padding: .22em .45em; line-height: 1.17; overflow-wrap: anywhere; }
   .interview-stage .interview-stage__byline {
     inset-inline-start: .7em; inset-block-end: .55em; max-inline-size: calc(100% - 1.4em);
     padding: .25em .45em; line-height: 1.25;
   }
-  .interview-audio-menu summary { padding: .22em .15em; }
-  .interview-audio-menu__detail {
-    position: absolute; width: 1px; height: 1px; padding: 0; border: 0;
-    overflow: hidden; clip-path: inset(50%); white-space: nowrap;
-  }
+  .interview-audio-menu summary { min-height: 24px; padding: .22em .13em; }
+  .interview-audio-menu .interview-audio-menu__icon { display: inline-block; }
+  .interview-audio-menu__label { display: none; }
   .interview-audio-menu[open] .interview-speech-options {
     position: absolute; right: 0; bottom: calc(100% + .3em); z-index: 2;
     width: min(19em, 100%); max-height: 50svh; overflow: auto; display: grid; gap: .5em;
@@ -135,34 +141,15 @@
   }
 }
 @media (max-width: 24em) {
-  .interview-stage__speech { padding-inline: .5em; }
-  .interview .interview-stage__controls button { padding-inline: .14em; }
-}
-@media (max-width: 41em) and (max-height: 42em) {
-  .interview-stage { grid-template-rows: auto clamp(10.75em,26svh,14em); }
-  .interview-stage__scene { height: clamp(11.5em,34svh,15em); }
+  .interview-stage__speech { padding-inline: .36em; }
 }
 /* Frame the optical bench beside Val at phone sizes. */
 @media (max-width: 41em) {
-  .interview-stage__scene:has(.interview-stage__set[src$="/mars-orbital-station.svg"]) {
-    --orbital-window-height: clamp(12em, 32svh, 16em);
-    display: grid; grid-template-rows: var(--orbital-window-height) auto; height: auto;
-
-    & > [data-stage-setting] { display: contents; }
+  .interview-stage__scene:has(.interview-stage__set[data-stage-src$="/mars-orbital-station.svg"]) {
     & :is(.interview-stage__set, .interview-scene-motion) {
-      inset: 0 auto auto -4%; width: 165%; max-width: none; height: var(--orbital-window-height);
-      object-position: center 72%;
+      inset-inline-start: -4%; width: 141%; max-width: none; object-position: center 74%;
     }
-    & .interview-stage__picture { left: 80%; height: var(--orbital-window-height); }
-    & .interview-stage__setting {
-      position: static; grid-row: 2; gap: .12em; padding: .3em .7em;
-      background: var(--sebook-surface); color: var(--sebook-content-text);
-    }
-    & .interview-stage__location { max-width: none; padding: 0; border: 0; }
-    & .interview-stage__byline {
-      inset-block: calc(var(--orbital-window-height) - .2em) auto;
-      transform: translateY(-100%);
-    }
+    & .interview-stage__picture { left: 79%; }
   }
 }
 @media print { .interview-stage { display: none; } }

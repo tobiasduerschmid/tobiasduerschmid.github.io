@@ -1,6 +1,25 @@
 const {test, expect} = require('@playwright/test');
 const {enterInterview} = require('./helpers/stakeholder-interview');
 
+test('the interview toolbar switches themes and restores the selected theme after reload', async ({page}) => {
+  await page.goto('/SEBook/interviews/mars-friends/');
+  const tools = page.getByRole('navigation', {name:'Interview tools'});
+  const darkMode = tools.getByRole('button', {name:'Dark mode', exact:true});
+  const lightMode = tools.getByRole('button', {name:'Light mode', exact:true});
+  const document = page.locator('html');
+  await expect(darkMode.locator('.fa-sun')).toBeVisible();
+  await expect(darkMode.locator('.fa-moon')).toBeHidden();
+  await darkMode.press('Enter');
+  await expect(document).toHaveClass(/\bdark-mode\b/);
+  await expect(lightMode.locator('.fa-moon')).toBeVisible();
+  await expect(lightMode.locator('.fa-sun')).toBeHidden();
+  await page.reload();
+  await expect(lightMode.locator('.fa-moon')).toBeVisible();
+  await lightMode.click();
+  await expect(document).not.toHaveClass(/\bdark-mode\b/);
+  await expect(darkMode.locator('.fa-sun')).toBeVisible();
+});
+
 test('Mars interviews move between Earth, the surface and the orbital station and resume in the right place', async ({page}) => {
   await enterInterview(page, '/SEBook/interviews/mars-friends/');
   const stage = page.getByRole('region', {name:'Stakeholder reply'});

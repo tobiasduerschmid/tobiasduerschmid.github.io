@@ -4,6 +4,82 @@ const mars = '/SEBook/interviews/mars-friends/';
 const concert = '/SEBook/interviews/concert-cues/';
 const animation = /\/scenes\/(?:motion\/[^/]+|opening\/[^/]+\/motion)\.svg$/;
 
+test('the briefing preloads interview scenes and a slow backdrop never replaces a complete frame', async ({page}) => {
+  await page.emulateMedia({reducedMotion:'reduce'});
+  const {scenario} = await (await page.request.get(mars + 'scenario.json')).json();
+  const [ari, noor, val] = scenario.stakeholders;
+  let releaseAri, releaseNoor;
+  const waitingAri = new Promise(resolve => { releaseAri = resolve; });
+  const waitingNoor = new Promise(resolve => { releaseNoor = resolve; });
+  await page.route('**' + ari.scene.backdrop, async route => { await waitingAri; await route.continue(); });
+  await page.route('**' + noor.scene.backdrop, async route => { await waitingNoor; await route.continue(); });
+  const requested = [ari, noor].map(person => page.waitForRequest('**' + person.scene.backdrop));
+  try {
+    await page.goto(mars, {waitUntil:'domcontentloaded'});
+    await page.getByRole('region', {name:'Opening briefing'}).waitFor();
+    await Promise.all(requested);
+    await page.getByRole('button', {name:'Skip to interviews'}).click();
+    const stage = page.getByRole('region', {name:'Stakeholder reply'});
+    const scene = stage.locator('.interview-stage__scene');
+    const head = stage.getByTestId('song-hero-head');
+    const image = scene.locator('img.interview-stage__set');
+
+    await expect(stage.getByText('Loading the scene for Ari…')).toBeVisible();
+    await expect(head).toHaveCount(0);
+    await expect(image).toHaveCount(0);
+    releaseAri();
+
+    async function expectCompleteScene(person) {
+      await expect(scene.getByText(person.name, {exact:true})).toBeVisible();
+      await expect(head).toBeVisible();
+      await expect(image).toHaveAttribute('src', person.scene.backdrop);
+      await expect.poll(() => image.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+    }
+    await expectCompleteScene(ari);
+
+    const choose = person => page.getByRole('button', {name:person.name + ' ' + person.role, exact:true}).click();
+    await choose(noor);
+    await expectCompleteScene(ari);
+    await choose(val);
+    await expectCompleteScene(val);
+    const finishing = page.waitForResponse('**' + noor.scene.backdrop);
+    releaseNoor();
+    await finishing;
+    await expectCompleteScene(val);
+    await choose(noor);
+    await expectCompleteScene(noor);
+  } finally {
+    releaseAri();
+    releaseNoor();
+  }
+});
+
+test('a slow moving layer keeps the full static station visible until it can take over', async ({page}) => {
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  const backdrop = '/assets/stakeholder-interviews/scenes/mars-orbital-station.svg';
+  const motion = backdrop.replace('/scenes/', '/scenes/motion/');
+  let release;
+  const waiting = new Promise(resolve => { release = resolve; });
+  await page.route('**' + motion, async route => { await waiting; await route.continue(); });
+  try {
+    await page.goto(mars);
+    await page.getByRole('button', {name:'Skip to interviews'}).click();
+    const moving = page.waitForRequest('**' + motion);
+    await page.getByRole('button', {name:/Val Orbital/}).click();
+    await moving;
+    const stage = page.getByRole('region', {name:'Stakeholder reply'});
+    const image = stage.locator('img.interview-stage__set');
+    const layer = stage.locator('img.interview-scene-motion');
+    await expect(image).toHaveAttribute('src', backdrop);
+    await expect(layer).toHaveCount(0);
+    release();
+    await expect(layer).toHaveAttribute('src', motion);
+    await expect(image).toHaveAttribute('src', backdrop + '#in-motion');
+  } finally {
+    release();
+  }
+});
+
 test('scenery can be stopped across a change of speaker and resumed without playing dialogue', async ({page}) => {
   await page.emulateMedia({reducedMotion:'no-preference'});
   const active = [];
@@ -13,17 +89,20 @@ test('scenery can be stopped across a change of speaker and resumed without play
   const pause = page.getByRole('button', {name:'Pause scenery', exact:true});
   const play = page.getByRole('button', {name:'Play scenery', exact:true});
   await expect(pause).toBeVisible();
+  await expect(pause.locator('.fa-play')).toBeVisible();
   await expect.poll(() => active).toContain(scenario.opening.beats[0].artwork + '/motion.svg');
   await page.getByRole('button', {name:'Next scene'}).click();
   await expect.poll(() => active).toContain(scenario.opening.beats[1].artwork + '/motion.svg');
   await pause.click();
   await page.getByRole('button', {name:'Skip to interviews'}).click();
   await expect(play).toBeVisible();
+  await expect(play.locator('.fa-pause')).toBeVisible();
   await page.getByRole('button', {name:/Val Orbital/}).click();
   await expect(page.getByText('Space station in Mars orbit', {exact:true})).toBeVisible();
   const station = '/assets/stakeholder-interviews/scenes/motion/mars-orbital-station.svg';
   expect(active).not.toContain(station);
   await play.click();
+  await expect(pause.locator('.fa-play')).toBeVisible();
   await expect.poll(() => active).toContain(station);
   await page.getByRole('button', {name:/Ari Friend/}).click();
   await expect.poll(() => active).toContain('/assets/stakeholder-interviews/scenes/motion/earth-kitchen.svg');

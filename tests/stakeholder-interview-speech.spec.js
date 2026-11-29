@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const {enterInterview} = require('./helpers/stakeholder-interview');
+const {enterInterview, muteTestSpeakers} = require('./helpers/stakeholder-interview');
 
 const interview = '/SEBook/interviews/concert-cues/';
 const clipUrl = '**/assets/stakeholder-interviews/speech/*.mp3';
@@ -81,7 +81,7 @@ test('playback speed applies immediately to both voices, replays, and the next v
   const { stage, audio, clips } = await openConcert(page);
   const speed = stage.getByLabel('Playback speed');
   async function openSoundOptions() {
-    if (!await speed.isVisible()) await stage.getByText('Sound and voice', { exact: true }).click();
+    if (!await speed.isVisible()) await stage.getByLabel('Sound and voice', {exact:true}).click();
   }
   await openSoundOptions();
   await speed.selectOption('1.5');
@@ -103,6 +103,103 @@ test('playback speed applies immediately to both voices, replays, and the next v
   await stage.getByRole('button', { name: 'Play dialogue', exact: true }).click();
   await expectRecording(audio, clips['student/' + voice + '/desk-incident']);
   await expect(audio).toHaveJSProperty('playbackRate', .75);
+});
+
+test('15-second jumps cross exchanges at twice the playback speed without changing the live speaker', async ({page}) => {
+  const url = '/SEBook/interviews/mars-friends/';
+  const {scenario, clips} = await (await page.request.get(url + 'scenario.json')).json();
+  const [ari, noor] = scenario.stakeholders;
+  const first = ari.turns.find(turn => turn.id === 'ari-ritual');
+  const second = noor.turns.find(turn => turn.id === 'noor-story');
+  await enterInterview(page, url);
+  const stage = page.getByRole('region', {name:'Stakeholder reply'});
+  const audio = stage.locator('audio');
+  await page.getByLabel('Read dialogue aloud').uncheck();
+  await stage.getByLabel('Playback speed').selectOption('2');
+  const play = stage.getByRole('button', {name:'Play dialogue', exact:true});
+  const pause = stage.getByRole('button', {name:'Pause dialogue', exact:true});
+  const back = stage.getByRole('button', {name:'Back 15 seconds'});
+  const forward = stage.getByRole('button', {name:'Forward 15 seconds'});
+  const transcript = stage.getByLabel('Reply transcript');
+  await page.getByRole('button', {name:first.label, exact:true}).click();
+  await expect(back).toBeDisabled();
+  await expect(forward).toBeEnabled();
+  await play.click();
+  await expect(stage).toHaveAttribute('data-speaking', 'student');
+  await finishRecording(audio);
+  await expectRecording(audio, clips['ari/ari-ritual']);
+  const firstReplyLength = await audio.evaluate(clip => clip.duration);
+  expect(firstReplyLength).toBeGreaterThan(15);
+
+  const nextSpeaker = page.getByRole('button', {name:`${noor.name} ${noor.role}`, exact:true});
+  await nextSpeaker.click();
+  await page.getByRole('button', {name:second.label, exact:true}).click();
+  await play.click();
+  await expect(stage).toHaveAttribute('data-speaking', 'student');
+  await pause.click();
+  await audio.evaluate(clip => { clip.currentTime = .5; });
+  await back.click();
+  await expect(transcript).toContainText(first.label);
+  await expect.poll(() => audio.evaluate(clip => clip.currentTime)).toBeCloseTo(firstReplyLength - 14.5, 1);
+  const previousSentence = transcript.getByText(/Anyway, we made up this whole story/);
+  await expect(previousSentence).toHaveCSS('text-decoration-line', 'underline');
+  await expect(previousSentence).toBeInViewport();
+  await expect(audio).toHaveJSProperty('paused', true);
+  await expect(nextSpeaker).toHaveAttribute('aria-pressed', 'true');
+
+  await forward.click();
+  await expect(transcript).toContainText(second.label);
+  await expect.poll(() => audio.evaluate(clip => clip.currentTime)).toBeCloseTo(.5, 1);
+  await expect(transcript.getByText(second.label, {exact:true})).toHaveCSS('text-decoration-line', 'underline');
+  await expect(audio).toHaveJSProperty('playbackRate', 2);
+  await back.click();
+  await expect(transcript).toContainText(first.label);
+  await back.click({clickCount:4});
+  await expect.poll(() => audio.evaluate(clip => clip.currentTime)).toBe(0);
+  await expect(back).toBeDisabled();
+  await stage.getByRole('button', {name:'Resume dialogue'}).click();
+  await expect(stage).toHaveAttribute('data-speaking', 'student');
+  await finishRecording(audio);
+  await expect(stage).toHaveAttribute('data-speaking', 'stakeholder');
+  await finishRecording(audio);
+  await expect(transcript).toContainText(second.label);
+  await expect(stage).toHaveAttribute('data-speaking', 'student');
+  await finishRecording(audio);
+  await expect(stage).toHaveAttribute('data-speaking', 'stakeholder');
+  await finishRecording(audio);
+  await expect(forward).toBeDisabled();
+});
+
+test('the narrated briefing highlights the current sentence and follows playback', async ({page}) => {
+  await muteTestSpeakers(page);
+  await page.addInitScript(() => Object.defineProperty(document, 'fullscreenEnabled', {value:false}));
+  await page.goto('/SEBook/interviews/mars-friends/');
+  const briefing = page.getByRole('region', {name:'Opening briefing'});
+  const audio = briefing.locator('audio');
+  const first = briefing.getByText('Welcome to the future!', {exact:true});
+  const secondText = 'Several hundred people live in a settlement on Mars, and nearly all of them have someone on Earth they miss';
+  const second = briefing.getByText(secondText, {exact:true});
+  const withPeriod = briefing.getByText(secondText + '.', {exact:true});
+  const start = briefing.getByRole('button', {name:'Start briefing', exact:true});
+  const pause = briefing.getByRole('button', {name:'Pause briefing', exact:true});
+  await expect(first).toHaveCSS('text-decoration-line', 'none');
+  await start.click();
+  await expect(first).toHaveCSS('text-decoration-line', 'underline');
+  await pause.click();
+  await audio.evaluate(clip => { clip.currentTime = 4; });
+  await expect(second).toHaveCSS('text-decoration-line', 'underline');
+  await expect(withPeriod).toHaveCSS('text-decoration-line', 'none');
+  await expect(first).toHaveCSS('text-decoration-line', 'none');
+
+  await page.evaluate(() => document.documentElement.classList.remove('dark-mode'));
+  await expect(second).toHaveCSS('color', 'rgb(0, 85, 135)');
+  await page.evaluate(() => document.documentElement.classList.add('dark-mode'));
+  await expect(second).toHaveCSS('color', 'rgb(255, 209, 0)');
+  await briefing.getByRole('button', {name:'Replay briefing', exact:true}).click();
+  await expect(first).toHaveCSS('text-decoration-line', 'underline');
+  await expect(second).toHaveCSS('text-decoration-line', 'none');
+  await briefing.getByRole('button', {name:'Skip to interviews', exact:true}).click();
+  await expect(briefing).toBeHidden();
 });
 
 test('asking for a repeat voices the request and repeats the exact reply, including an introduction', async ({ page }) => {

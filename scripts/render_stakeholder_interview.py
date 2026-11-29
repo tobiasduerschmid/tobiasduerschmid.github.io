@@ -6,6 +6,7 @@
 
     uv run scripts/render_stakeholder_interview.py concert-cues
     uv run scripts/render_stakeholder_interview.py concert-cues --check
+    uv run scripts/render_stakeholder_interview.py concert-cues --align-sentences
     uv run scripts/render_stakeholder_interview.py concert-cues --retake operator/intro
     uv run scripts/render_stakeholder_interview.py concert-cues --retake student/drama3-female6/desk-job
 
@@ -169,7 +170,28 @@ def publish(lines, voices, directory, manifest, encode, retakes=()):
             rendered[source] = name
         clips[key] = rendered[source]
     index = {"version": 1, "clips": clips, "sources": sources, "voices": voices}
+    if "sentences" in previous:
+        index["sentences"] = {name: previous["sentences"][name] for name in set(clips.values()) & previous["sentences"].keys()}
     if index != previous:
+        replace_bytes(manifest, (json.dumps(index, indent=2, sort_keys=True) + "\n").encode())
+
+
+def align_published_sentences(lines, directory, manifest, pronunciations):
+    from narration_speech.sentences import align_file, sentences
+
+    index = read_index(manifest)
+    timings = index.setdefault("sentences", {})
+    original_count = len(timings)
+    for key, _, text in lines:
+        name = index["clips"][key]
+        if name in timings:
+            continue
+        parts = [(spoken_form(line, pronunciations), end) for line, end in sentences(text)]
+        if len(parts) < 2:
+            continue
+        timings[name] = align_file(directory / name, parts)
+        print(f"{key}: {len(timings[name])}/{len(parts)} sentences aligned", flush=True)
+    if len(timings) != original_count:
         replace_bytes(manifest, (json.dumps(index, indent=2, sort_keys=True) + "\n").encode())
 
 
@@ -183,7 +205,9 @@ def main():
     parser.add_argument("--server", default="http://127.0.0.1:8000")
     parser.add_argument("--takes", type=int, default=3)
     parser.add_argument("--retake", action="append", default=[], metavar="CLIP_KEY")
-    parser.add_argument("--check", action="store_true", help="Verify published files without starting a synthesis")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true", help="Verify published files without starting a synthesis")
+    mode.add_argument("--align-sentences", action="store_true", help="Time existing recordings without starting a synthesis")
     parser.add_argument("--work-dir", type=Path, default=Path.home() / ".cache/sebook-narration/interviews")
     args = parser.parse_args()
     lines = load_lines(args.scenario)
@@ -199,7 +223,7 @@ def main():
                   + (f"@gain{gain_db:g}" if gain_db else "") for voice, actor in speakers.items()}
     media = ROOT / "assets/stakeholder-interviews/speech"
     manifest = ROOT / "_data/stakeholder_interview_audio" / f"{args.scenario}.json"
-    if not args.check:
+    if not (args.check or args.align_sentences):
         args.work_dir.mkdir(parents=True, exist_ok=True)
         retake_lines = {(voice, text) for key, voice, text in lines if key in args.retake}
 
@@ -220,6 +244,8 @@ def main():
 
         publish(lines, identities, media, manifest, encode, args.retake)
     validate_publication(lines, identities, media, manifest)
+    if not args.check:
+        align_published_sentences(lines, media, manifest, pronunciations)
     print(f"{args.scenario}: verified {len(lines)} spoken entries")
 
 

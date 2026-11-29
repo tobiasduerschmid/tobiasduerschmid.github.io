@@ -30,21 +30,22 @@ async function titleLines(title) {
   });
 }
 
-test('a complete scenario title uses a single line when it fits and wraps into readable lines when space runs out', async ({page}) => {
+test('the desktop toolbar drops its button labels to keep the scenario title on one line', async ({page}) => {
   await page.setViewportSize({width:1728,height:972});
-  await enterInterview(page, interview);
-  await page.getByRole('button', {name:'Exit full screen',exact:true}).click();
-  await expect(page.getByRole('button', {name:'Full screen',exact:true})).toBeVisible();
+  await page.addInitScript(() => Object.defineProperty(document, 'fullscreenEnabled', {value:false}));
+  await enterInterview(page, '/SEBook/interviews/mars-friends/');
   const title = page.getByRole('heading', {level:1});
   await page.evaluate(() => document.fonts.ready);
+  await expect(title).toHaveText('Friendly Messages between Planets');
   expect(await titleLines(title), 'the published title fits on a wide screen').toEqual({count:1, fits:true});
-  // Exercise an author-provided title longer than the two current scenario titles.
-  await title.evaluate(el => { el.textContent = 'Breakfast on two planets and the trouble with tomorrow morning'; });
-  expect(await titleLines(title)).toEqual({count:1, fits:true});
-  await page.setViewportSize({width:320,height:740});
-  const narrow = await titleLines(title);
-  expect(narrow.count).toBeGreaterThan(1);
-  expect(narrow.fits, 'all letters and each wrapped line remain visible').toBe(true);
+  const briefing = page.getByRole('button', {name:'Briefing', exact:true});
+  const label = briefing.getByText('Briefing', {exact:true});
+  expect((await label.boundingBox()).height).toBeGreaterThan(1);
+  for (const width of [1024,780]) {
+    await page.setViewportSize({width,height:740});
+    expect((await label.boundingBox()).height).toBeLessThanOrEqual(1);
+    expect(await titleLines(title)).toEqual({count:1, fits:true});
+  }
   const box = await title.boundingBox();
   const tools = await page.getByRole('navigation', {name:'Interview tools'}).boundingBox();
   expect(box.x + box.width).toBeLessThanOrEqual(tools.x + 1);

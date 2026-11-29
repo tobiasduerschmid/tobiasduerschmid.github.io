@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="740" viewBox="0 0 1200 740" preserveAspectRatio="xMidYMid slice" id="in-motion">
 <style>/* While scenery plays, the motion layer draws the moving orrery. */ @media screen and (prefers-reduced-motion: no-preference) { svg:target .orrery-still { display: none; } }</style>
 <title>Val’s personal mail station in orbit above Mars</title>
-<desc>A projector on the left console casts a large glowing hologram of how a message travels. Labels name Earth, the relay, where the message waits for a pass, the habitat mailbox and Noor’s tablet. Solid arrows carry the message along that route, and a dashed line labelled delivery receipt returns from the mailbox through the relay to Earth. Above the right console a second hologram shows the Sun with the orbits of Earth and Mars drawn to scale: Mars’ orbit is half again as wide and slightly off-centre, and a line joins the two planets as they move. Its legend says the light time between them is 3 to 22 minutes, and a warning appears when the Sun sits between them. The right console screen shows a message being delivered. Beyond the observation window the sunlit face of Mars curves away under a thin blue haze, with a polar cap, craters and a long canyon, and darkens toward the night side. Relay satellites and the small moon Phobos hang against the stars.</desc>
+<desc>A projector on the left console casts a large glowing hologram of how a message travels. Labels name Earth, the relay, where the message waits for a pass, the habitat mailbox and Noor’s tablet. Solid arrows carry the message along that route, and a dashed line labelled delivery receipt returns from the mailbox through the relay to Earth. Above the right console a second hologram shows the Sun with the orbits of Earth and Mars drawn to scale: Mars’ orbit is half again as wide and slightly off-centre, and a line joins the two planets as they move. Its legend gives a transmission time of 3 to 22 minutes. When the Sun sits between the planets, a warning shows that contact is lost for about two weeks. The right console screen shows a message being delivered. Beyond the observation window the sunlit face of Mars curves away under a thin blue haze, with a polar cap, craters and a long canyon, and darkens toward the night side. Relay satellites and the small moon Phobos hang against the stars.</desc>
 <defs>
 <linearGradient id="cabin" x1="0" y1="0" x2=".25" y2="1"><stop offset="0" stop-color="#24384a"/><stop offset="0.45" stop-color="#1b2d3d"/><stop offset="1" stop-color="#0d1824"/></linearGradient>
 <linearGradient id="collar-metal" x1="0" y1="0" x2=".2" y2="1"><stop offset="0" stop-color="#4d6577"/><stop offset="0.35" stop-color="#34495a"/><stop offset="0.7" stop-color="#25384a"/><stop offset="1" stop-color="#1a2a39"/></linearGradient>
@@ -1259,7 +1259,11 @@
 
 </g>
 
-<g class="orrery-legend"><rect x="886" y="252.4" width="240.23" height="30.8" rx="6" fill="#020d1c" fill-opacity=".8" stroke="#5fdcff" stroke-opacity=".75"/><path d="M892 267.2h18" stroke="#ffe7a0" stroke-width="2.6" stroke-linecap="round"/><text x="1019.12" y="273.8" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="20" font-weight="650" fill="#eafcff"><tspan x="1019.12" dy="0">Light time 3–22 min</tspan></text></g>
+<g class="orrery-legend">
+  <rect x="818" y="252.4" width="308.23" height="30.8" rx="6" fill="#020d1c" fill-opacity=".8" stroke="#5fdcff" stroke-opacity=".75"/>
+  <line x1="828" y1="267.2" x2="846" y2="267.2" stroke="#ffe7a0" stroke-width="2.6" stroke-linecap="round"/>
+  <text x="986" y="273.8" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="20" font-weight="650" fill="#eafcff">Transmission time 3–22 min</text>
+</g>
 
 </g>
 <rect width="1200" height="740" fill="url(#grain)" opacity=".5"/>

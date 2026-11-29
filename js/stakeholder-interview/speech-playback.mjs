@@ -6,6 +6,7 @@ export function createSpeechPlayback(audio, changed) {
   let index = 0;
   let request = 0;
   let phase = 'idle';
+  let currentSrc;
   const failed = new Set();
 
   function publish(next) {
@@ -21,6 +22,7 @@ export function createSpeechPlayback(audio, changed) {
   function stop() {
     request++;
     index = 0;
+    currentSrc = undefined;
     failed.clear();
     audio.pause();
     if (audio.hasAttribute('src')) {
@@ -40,20 +42,26 @@ export function createSpeechPlayback(audio, changed) {
     playFrom(index + 1);
   }
 
-  async function playFrom(start, resume = false) {
+  async function playFrom(start, {resume = false, time = 0, paused = false, source} = {}) {
     const attempt = ++request;
     index = cues.findIndex((cue, i) => i >= start && cue.src);
     if (index < 0) {
       publish(cues.every(cue => !cue.src || failed.has(cue)) ? 'failed' : 'ended');
       return;
     }
-    const { src } = cues[index];
+    const src = source ?? cues[index].src;
+    currentSrc = src;
     publish('loading');
     if (audio.getAttribute('src') !== src) audio.src = src;
     else if (audio.error) audio.load();
     // Some browsers reset the active rate when moving to another recording.
     audio.playbackRate = audio.defaultPlaybackRate;
-    if (!resume) audio.currentTime = 0;
+    if (!resume) audio.currentTime = time;
+    if (paused) {
+      audio.pause();
+      publish('paused');
+      return;
+    }
     try {
       await audio.play();
     } catch {
@@ -64,7 +72,7 @@ export function createSpeechPlayback(audio, changed) {
   }
 
   function currentMedia() {
-    return cues[index]?.src && audio.currentSrc === cues[index].src;
+    return cues[index]?.src && audio.currentSrc === currentSrc;
   }
 
   function replay() {
@@ -77,7 +85,7 @@ export function createSpeechPlayback(audio, changed) {
       request++;
       audio.pause();
       publish('paused');
-    } else if (phase === 'paused') playFrom(index, true);
+    } else if (phase === 'paused') playFrom(index, {resume:true, source:currentSrc});
     else replay();
   }
 
@@ -110,5 +118,10 @@ export function createSpeechPlayback(audio, changed) {
     listeners.abort();
     select([]);
   }
-  return { select, toggle, replay, stop, changeStudentSource, destroy };
+  function position() {
+    const cue = phase === 'ended' ? cues.findLastIndex(item => item.src) : index;
+    return {cue, time:phase === 'idle' ? 0 : audio.currentTime, duration:audio.duration, phase};
+  }
+
+  return { select, toggle, replay, stop, changeStudentSource, position, seek:playFrom, destroy };
 }

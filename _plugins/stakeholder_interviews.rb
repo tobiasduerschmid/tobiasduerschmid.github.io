@@ -118,7 +118,11 @@ module StakeholderInterviews
       payload = Jekyll::PageWithoutAFile.new(site, site.source, directory, 'scenario.json')
       payload.data.merge!('layout' => nil, 'render_with_liquid' => false, 'sitemap' => false, 'regenerate' => true)
       manifest = site.data.dig('stakeholder_interview_audio', id)
-      payload.content = JSON.generate('scenario' => scenario, 'clips' => current_clips(site, scenario, manifest))
+      clips = current_clips(site, scenario, manifest)
+      interview_data = { 'scenario' => scenario, 'clips' => clips }
+      timings = manifest['sentences'] if manifest.is_a?(Hash)
+      interview_data['sentences'] = timings.slice(*clips.values) if timings.is_a?(Hash)
+      payload.content = JSON.generate(interview_data)
       site.pages.push(interview, payload)
     end
 

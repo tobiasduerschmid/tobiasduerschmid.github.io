@@ -12,45 +12,39 @@ function avatarState(gym, descriptor) {
 export function createFaceWardrobe(host) {
   const heads = new WeakMap();
   const lifetime = new AbortController();
-  let selection = 0;
+  const drawn = {state:'drawn'};
+  const fallback = {state:'fallback'};
+
+  function ready(face) {
+    return !face || typeof face !== 'object' ? drawn : heads.get(face)?.result;
+  }
 
   function prepare(face) {
+    const result = ready(face);
+    if (result) return Promise.resolve(result);
     if (!heads.has(face)) {
-      const look = import('../song-video/student-avatar.js')
+      const entry = {};
+      heads.set(face, entry);
+      entry.pending = import('../song-video/student-avatar.js')
         .then(() => window.SongStudentAvatar.createCastHead(host.dataset, gym => avatarState(gym, face), lifetime.signal))
         .then(head => {
           if (!head) throw new Error('The Gym face template could not be rendered.');
-          return head;
-        }).catch(error => {
+          return (entry.result = {state:'ready', head});
+        }).catch(() => {
           heads.delete(face); // A later visit can retry a network or template failure.
-          throw error;
+          return fallback;
         });
-      heads.set(face, look);
     }
-    return heads.get(face);
+    return heads.get(face).pending;
   }
 
-  async function dress(actor, face, repaint) {
-    const ticket = ++selection;
-    if (!face || typeof face !== 'object') {
-      host.dataset.faceState = 'drawn';
-      return;
-    }
-    host.dataset.faceState = 'loading';
-    try {
-      const head = await prepare(face);
-      if (ticket !== selection) return;
-      actor.wear(head);
-      repaint();
-      host.dataset.faceState = 'ready';
-    } catch {
-      if (ticket === selection) host.dataset.faceState = 'fallback';
-    }
+  function dress(actor, {head, state}) {
+    if (head) actor.wear(head);
+    host.dataset.faceState = state;
   }
 
   function destroy() {
-    selection++;
     lifetime.abort();
   }
-  return { dress, destroy };
+  return { prepare, ready, dress, destroy };
 }

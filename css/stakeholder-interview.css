@@ -1,5 +1,6 @@
 /* The interview uses the book's theme. Scene illustrations keep their authored palettes. */
 body.interview-page {
+  container: interview-viewport / inline-size;
   margin: 0;
   background: var(--sebook-surface);
 }
@@ -16,6 +17,15 @@ body.interview-page {
   isolation: isolate;
 }
 html.dark-mode .interview { --interview-lead-gold: var(--sebook-gold); }
+@media screen {
+  .interview .is-spoken-sentence { color: #005587; }
+  .interview .is-spoken-sentence > span {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: .15em;
+  }
+  html.dark-mode .interview .is-spoken-sentence { color: var(--sebook-gold); }
+}
 .interview *, .interview ::before, .interview ::after { box-sizing: border-box; }
 .interview [hidden] { display: none !important; }
 .interview :is(h1,h2,h3,p,ul,ol,section,aside) { margin: 0; }
@@ -24,7 +34,8 @@ html.dark-mode .interview { --interview-lead-gold: var(--sebook-gold); }
 .interview h1, .interview h2, .interview h3 { font-family: var(--sebook-font-heading); font-weight: 800; line-height: 1.1; color: var(--sebook-heading); }
 .interview .interview-header h1 {
   flex: 1; min-width: 0; max-width: none;
-  color: white; font-size: clamp(1.1em, 1.55vw, 1.45em); overflow-wrap: anywhere;
+  color: white; font-size: clamp(1.1em, 1.55vw, 1.45em); line-height: 1.25;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 html.dark-mode:not(.print-light-mode) body.interview-page .interview .interview-header h1 { color: white !important; }
 .interview h2 { font-size: 1.65em; }
@@ -70,13 +81,28 @@ html body.interview-page a.interview-skip:focus { outline: var(--focus-width) so
   height: 1.6em; border: 1px solid currentColor; border-radius: var(--radius-circle);
   font-size: 1em; line-height: 1; text-decoration: none;
 }
-.interview-autosave { display: inline-flex; align-items: center; gap: .25em; min-height: 24px; cursor: pointer; }
-.interview-autosave input { flex: none; inline-size: 24px; block-size: 24px; margin: 0; }
+.interview-autosave {
+  position: relative; display: inline-flex; align-items: center; column-gap: .23em; cursor: pointer;
+}
+.interview-autosave input {
+  appearance: none; position: absolute; inset: 0; inline-size: 100%; block-size: 100%;
+  margin: 0; padding: 0; border: 0; border-radius: inherit; background: transparent; cursor: pointer;
+}
+.interview .interview-autosave input:focus-visible { outline-color: var(--sebook-gold); }
+.interview-autosave i { position: relative; pointer-events: none; }
+.interview-autosave input:not(:checked) + i::after {
+  position: absolute; content: ""; top: 43%; left: -12%; width: 124%;
+  border-top: 2px solid currentColor; box-shadow: 0 -1px var(--sebook-nav-bg); transform: rotate(-45deg);
+}
 .interview-tools { flex: none; justify-content: end; gap: .2em; }
-.interview .interview-tools button { min-height: 1.75em; padding: .12em .48em; color: white; background: transparent; border-color: transparent; border-radius: var(--radius-pill); }
+.interview .interview-tools :is(button,.interview-autosave) {
+  min-height: max(24px,1.75em); padding: .12em .48em; color: white; background: transparent;
+  border: 2px solid transparent; border-radius: var(--radius-pill); font-weight: 700; line-height: 1.3;
+}
 .interview-tools i { margin-inline-end: .2em; }
+html.dark-mode .interview-theme__light, html:not(.dark-mode) .interview-theme__dark { display: none; }
 html body.interview-page .interview a.interview-exit:any-link { color: white !important; }
-.interview .interview-tools button:enabled:hover,
+.interview .interview-tools :is(button:enabled,.interview-autosave):hover,
 html body.interview-page .interview a.interview-exit:is(:hover,:focus-visible) {
   color: var(--sebook-on-gold) !important; background: var(--sebook-gold); border-color: var(--sebook-gold);
 }
@@ -151,7 +177,7 @@ html body.interview-page .interview a.interview-exit:is(:hover,:focus-visible) {
   width: .45em; height: .45em; transform: rotate(45deg); border: 1.6px solid var(--sebook-blue-dark);
 }
 .interview-choices button[aria-describedby~="interview-open-lead"]::before {
-  border-color: var(--interview-lead-gold); background-color: var(--interview-lead-gold);
+  border-color: var(--sebook-on-gold); background-color: var(--sebook-gold);
 }
 @media (forced-colors: active) {
   .interview-choices button[aria-describedby~="interview-open-lead"]::before {
@@ -284,26 +310,37 @@ html:has(body.interview-page) { scroll-padding-bottom: calc(8 * var(--font-size-
   .interview-console { overflow: visible; border-inline-start: none; padding: .65em max(.65em, 3vw) 1.2em; }
   .interview-stage { flex: 0 0 auto; }
 }
-@media (max-width: 41em) {
-  .interview-people button:has(.interview-person__portrait) {
-    grid-template-columns: 1.7em minmax(0,1fr); grid-template-areas: "portrait name" "role role"; column-gap: .26em;
-  }
-  .interview-header { gap: .22em; min-height: 36px; padding-inline: .35em; }
-  .interview .interview-header h1 { font-size: var(--font-size-readable-min); }
-  .interview-ident { gap: .36em; }
+@container interview-viewport (max-width: 1300px) {
   .interview-tools { gap: .12em; }
-  .interview .interview-tools button { display: grid; place-items: center; width: 1.8em; min-height: 1.8em; padding: 0; }
+  .interview .interview-tools :is(button,.interview-autosave) {
+    display: grid; place-items: center; width: 1.8em; min-height: 1.8em; padding: 0;
+  }
   .interview-tools i { margin: 0; }
   .interview-tool-label {
     position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
     overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
   }
-  .interview-console { gap: .65em; }
+}
+@media screen and (max-width: 41em) {
+  .interview-header h1, .interview-people button > span {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+  }
+}
+@media (max-width: 41em) {
+  .interview-people button:has(.interview-person__portrait) {
+    grid-template-columns: 1.7em minmax(0,1fr); grid-template-areas: "portrait name"; column-gap: .32em;
+  }
+  .interview-header { gap: .22em; min-height: 36px; padding-inline: .35em; }
+  .interview-ident { gap: .36em; }
+  .interview-console { gap: .4em; padding-block-start: .42em; }
   .interview-notes-dock { --draft-lines: 3; gap: .12em .5em; padding-block-start: .24em; padding-block-end: max(.24em, env(safe-area-inset-bottom)); }
   .interview-notes-dock button i { display: none; }
   .interview-quick-label { line-height: 1.15; }
   .interview .interview-notes-dock button { padding-inline: .35em; }
   .interview .interview-roster { padding-bottom: .4em; }
+  .interview-prompts h2::after { margin-top: .1em; }
+  .interview-choices { margin-top: .15em; }
   .interview-notebook-columns, .interview-debrief-columns { grid-template-columns: 1fr; }
   /* On a phone the evidence stays as a short pane above the questions. */
   .interview-debrief { scroll-padding-block-start: calc(38svh + 1em); }
@@ -323,7 +360,7 @@ html:has(body.interview-page) { scroll-padding-bottom: calc(8 * var(--font-size-
   .interview-ident { gap: .2em; }
   .interview .interview-exit { flex-basis: 1.43em; height: 1.43em; }
   .interview-tools { gap: .1em; }
-  .interview .interview-tools button { width: 1.43em; }
+  .interview .interview-tools :is(button,.interview-autosave) { width: max(24px,1.43em); }
   .interview-prompts { grid-template-columns: minmax(0,1fr) auto; }
   .interview-prompts h2 { font-size: 1.45em; }
 }

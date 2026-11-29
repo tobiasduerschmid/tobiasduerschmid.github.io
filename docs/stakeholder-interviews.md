@@ -73,6 +73,8 @@ For stakeholders in different places, put a `scene` on each stakeholder with the
 
 To animate a place, keep its backdrop a complete still illustration. Put a transparent SVG of the moving details in a sibling `motion/` directory with the same filename, viewBox and framing. For example, `scenes/earth-kitchen.svg` pairs with `scenes/motion/earth-kitchen.svg`. A beat filmed in that setting uses the same pair of assets. Only the currently visible setting mounts its animated layer. **Pause scenery** keeps the illustration still across speaker changes, independently of speech playback. Reduced motion selects the still illustration automatically and shows **Scenery paused** in the toolbar.
 
+The briefing gives the player time to load each interview backdrop and prepare the cast portraits. When a setting is still loading, the last complete frame stays visible. The new backdrop, portrait and location appear together. The still illustration also stays complete while its optional motion layer loads.
+
 When tightening an existing turn’s prerequisites, the scenario can record its original `requires` list under `previousRequirements`, keyed by turn ID. Loading an older notebook can then reconstruct turns that used to be available. New questions follow the current prerequisites. Downloaded notebooks retain their exported wording.
 
 Add an optional `opening` alongside `scene`. Each beat gives the learner a new piece of information. For the concert, the first shows the missed cue, the second describes the system the crew uses, and the third asks students to gather evidence for a user story and a quality attribute scenario. The stakeholders disclose their individual accounts during the interview.
@@ -147,6 +149,8 @@ bundle exec jekyll build --incremental
 ```
 
 For an individual retake, append `--retake operator/desk-signal` for a stakeholder or `--retake student/drama3-male-a/desk-signal` for the male reading of the student’s line. Publish the scenario, its generated manifest in `_data/stakeholder_interview_audio/`, and its MP3 assets in `assets/stakeholder-interviews/speech/`. The renderer checks the registered voice and exact spoken line before reusing an existing recording. Identical words in the same voice can serve several branches. A run publishes the new manifest after the recordings are ready. The site omits missing or text-mismatched clips and keeps the authored reply readable.
+
+The renderer aligns published recordings to their written sentences using the local Whisper model. Each timing map belongs to a specific MP3, so retakes and different interviewer voices use their own timings. Run with `--align-sentences` to add timings to existing recordings without regenerating the speech. The briefing and dialogue highlight the current sentence using the audio position in seconds. When a recording has no reliable alignment, the browser estimates sentence positions from the recording duration when available.
 
 ## What the browser renders
 

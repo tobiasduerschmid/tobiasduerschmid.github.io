@@ -85,11 +85,15 @@ test('a stakeholder tile stays highlighted until all their open leads are answer
   await page.getByLabel('Read dialogue aloud').uncheck();
   await expect(ren).toHaveAccessibleDescription(openLead);
   await visit('archivist');
-  await expect(await find('archive-sample')).toHaveAccessibleDescription(openLead);
+  const nextLead = await find('archive-sample');
+  await expect(nextLead).toHaveAccessibleDescription(openLead);
+  const diamond = button => button.evaluate(node => getComputedStyle(node, '::before').backgroundColor);
+  expect(await diamond(nextLead)).toBe('rgb(255, 209, 0)');
   await ask('archive-sample');
   const answered = choices.getByRole('button', {name:byId.get('archive-sample').label + ' Asked', exact:true});
   await expect(answered).toBeVisible();
   await expect(answered).not.toHaveAccessibleDescription(openLead);
+  expect(await diamond(answered)).toBe('rgba(0, 0, 0, 0)');
   await expect(ren).toHaveAccessibleDescription(openLead);
   await ask('archive-timeline');
   await expect(ren).not.toHaveAccessibleDescription(openLead);
