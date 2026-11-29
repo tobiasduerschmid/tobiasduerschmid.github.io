@@ -194,6 +194,7 @@ export function mountInterview(root, {scenario, clips = {}}) {
   function enter(fromOpening) {
     opening?.close();
     workspace.hidden = false;
+    part('reset-interview').hidden = false;
     if (skip) {
       skip.href = '#interview-ask';
       skip.textContent = 'Skip to conversation choices';
@@ -214,6 +215,7 @@ export function mountInterview(root, {scenario, clips = {}}) {
   function showOpening(narrate) {
     stage.stop();
     workspace.hidden = true;
+    part('reset-interview').hidden = true;
     if (watch) watch.hidden = true;
     if (skip) {
       skip.href = '#interview-opening-title';
@@ -221,6 +223,18 @@ export function mountInterview(root, {scenario, clips = {}}) {
     }
     opening.open(narrate);
   }
+  part('reset-interview').addEventListener('click', () => {
+    if (!window.confirm('Reset this interview? This clears asked questions, leads, and pinned quotes. Your written notes are kept.')) return;
+    session.reset();
+    changePerson(people.get(session.speaker));
+    part('lead-notice').textContent = '';
+    renderLeads();
+    renderHistory();
+    renderNotebook();
+    const warning = storage.reset({...session.snapshot(), enteredInterview: true});
+    pendingSave = Boolean(warning);
+    showStorageStatus(warning, 'Interview reset.');
+  });
   watch?.addEventListener('click', () => {
     watch.closest('[popover]').hidePopover();
     showOpening(true);

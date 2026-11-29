@@ -38,6 +38,15 @@ export function interviewProgress(scenarioId) {
         return '';
       } catch { return unavailable; }
     },
+    reset(snapshot) {
+      if (enabled()) return this.write(snapshot);
+      // With autosave off, clear saved progress but only retain previously saved notes.
+      try {
+        const saved = this.read();
+        if (saved) localStorage.setItem(key, JSON.stringify({...snapshot, notes: saved.notes ?? ''}));
+        return this.status();
+      } catch { return unavailable; }
+    },
     observe(listener) {
       window.addEventListener('storage', event => {
         if (event.key === preference || event.key === null) listener();

@@ -63,6 +63,14 @@ export class Interview {
     if (people.has(saved.speaker)) this.speaker = saved.speaker;
     if (typeof saved.notes === 'string') this.notes = saved.notes;
   }
+  reset() {
+    this.history.length = 0;
+    this.heard.clear();
+    this.met.clear();
+    this.pins.clear();
+    this.previousFlowTurns = 0;
+    this.speaker = this.scenario.stakeholders[0].id;
+  }
   unlocked(turn) {
     // A clarification is a question about the answer just given. Any other exchange ends that moment.
     return evidenceAvailable(turn.requires ?? [], this.heard) && !turn.unless?.some(id => this.heard.has(id)) &&

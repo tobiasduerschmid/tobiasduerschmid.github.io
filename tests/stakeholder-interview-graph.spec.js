@@ -109,3 +109,19 @@ test('repeat works on first meeting, after returning, and with empty search resu
   await expect(entries.nth(0)).toContainText(byId.get('desk-incident').label);
   await expect(entries.nth(1)).toContainText(byId.get('archive-job').label);
 });
+
+test('reset clears asked questions and dependent leads across reloads while keeping written notes', async ({page}) => {
+  const {ask, find} = await openConcert(page);
+  await ask('desk-job');
+  await expect(await find('desk-entry')).toBeVisible();
+  const notes = page.getByLabel('Quick notes', {exact:true});
+  await notes.fill('Ask about rehearsals.');
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByRole('button', {name:'Reset Interview'}).click();
+  for (const reload of [false, true]) {
+    if (reload) await page.reload();
+    await expect(await find('desk-entry')).toHaveCount(0);
+    await expect(await find('desk-job')).toBeVisible();
+    await expect(notes).toHaveValue('Ask about rehearsals.');
+  }
+});
