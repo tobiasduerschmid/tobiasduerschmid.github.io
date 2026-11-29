@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 740" preserveAspectRatio="xMidYMid slice">
+  <title>Rain falling over Seattle, water sliding down the kitchen window, and steam from Ari’s coffee</title>
+  <style>
+    @media (prefers-reduced-motion: reduce), print { .weather { display: none; } }
+  </style>
+  <defs>
+    <!-- Match the four panes of the still, leaving the timber sash dry. -->
+    <clipPath id="glass">
+      <path d="M306 93 642 76v195l-336 21z M657 74l374-19v191l-374 24z M306 306l336-21v119l-336 27z M657 283l374-24v118l-374 28z"/>
+    </clipPath>
+    <!-- Streaks run vertically in these tiles. Each field is sheared toward the wind and
+         scrolls by one whole tile height, so the last frame joins the first without a jump. -->
+    <pattern id="distant-rain" width="147" height="109" patternUnits="userSpaceOnUse">
+      <g fill="none" stroke="#e5ebe4" stroke-linecap="round">
+        <path d="M9 16v8m48 45v12m72-42v11" stroke-width=".87" opacity=".47"/>
+        <path d="M34 39v6m46-27v10m23 60v7" stroke-width=".71" opacity=".39"/>
+      </g>
+    </pattern>
+    <pattern id="middle-rain" width="229" height="153" patternUnits="userSpaceOnUse">
+      <g fill="none" stroke="#e8ede4" stroke-linecap="round">
+        <path d="M16 38v16m68 43v22m81-89v12" stroke-width="1.07" opacity=".52"/>
+        <path d="M46 13v11m90 54v15m66 30v17" stroke-width=".94" opacity=".42"/>
+      </g>
+    </pattern>
+    <linearGradient id="falling-drop" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#ebefe5" stop-opacity="0"/><stop offset=".42" stop-color="#e5f0e9" stop-opacity=".32"/>
+      <stop offset=".91" stop-color="#f0f3e7" stop-opacity=".86"/><stop offset="1" stop-color="#dbe8dd" stop-opacity=".6"/>
+    </linearGradient>
+    <path id="near-drop" d="M0 0C.37 3.7.76 11 .76 16.5q0 2.4-.76 2.4t-.76-2.4C-.76 11-.4 3.7 0 0Z" fill="url(#falling-drop)"/>
+    <pattern id="near-rain" width="323" height="182" patternUnits="userSpaceOnUse">
+      <use href="#near-drop" transform="translate(21 102) scale(.91 1.08)"/>
+      <use href="#near-drop" transform="translate(118 18) scale(.83 .74)" opacity=".77"/>
+      <use href="#near-drop" transform="translate(182 128) scale(1.06 1.15)"/>
+      <use href="#near-drop" transform="translate(277 57) scale(.88 .91)" opacity=".81"/>
+    </pattern>
+    <g id="bead">
+      <path d="M.8-14Q.7-7-1 0" fill="none" stroke="#e2ede5" stroke-width="1.05" stroke-linecap="round" opacity=".56"/>
+      <path d="M-.2-5q-2 2.5-2.1 5.3-.2 3.5 2.2 3.2 2.4-.3 1.9-3-.2-2-2-5.5z" fill="#c9dbd3" fill-opacity=".33" stroke="#9bb0ad" stroke-width=".55"/>
+      <ellipse cx="-.65" cy="-.1" rx=".56" ry=".9" fill="#f6f5e3"/>
+    </g>
+    <linearGradient id="vapour" x1="0" x2="0" y1="0" y2="-44" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#f1ece0" stop-opacity=".16"/><stop offset=".35" stop-color="#f7f1df" stop-opacity=".85"/><stop offset=".77" stop-color="#f5e9d2" stop-opacity=".72"/><stop offset="1" stop-color="#f3ebd8" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <g class="weather">
+    <g clip-path="url(#glass)">
+      <!-- Moving sheets differ in spacing, wind angle, speed, and phase. The rectangle
+           boundaries always remain outside all four panes; the wooden sash stays dry. -->
+      <g transform="skewX(-12)">
+        <rect x="280" y="-138" width="950" height="620" fill="url(#distant-rain)">
+          <animateTransform attributeName="transform" type="translate" from="0 0" to="0 109" dur="1.42s" begin="-.83s" repeatCount="indefinite"/>
+        </rect>
+      </g>
+      <g transform="skewX(-17)">
+        <rect x="280" y="-170" width="980" height="660" fill="url(#middle-rain)">
+          <animateTransform attributeName="transform" type="translate" from="0 0" to="0 153" dur="1.13s" begin="-.24s" repeatCount="indefinite"/>
+        </rect>
+      </g>
+      <g transform="skewX(-15)">
+        <rect x="280" y="-202" width="980" height="690" fill="url(#near-rain)">
+          <animateTransform attributeName="transform" type="translate" from="0 0" to="0 182" dur=".94s" begin="-.59s" repeatCount="indefinite"/>
+        </rect>
+      </g>
+      <!-- Water on the near side of the view gathers and crawls down the glass much
+           more slowly than the wind-driven rain behind it. -->
+      <g transform="translate(362 139)"><use href="#bead">
+        <animateTransform attributeName="transform" type="translate" values="0 0;-1 3;-5 31;-7 58" keyTimes="0;.25;.72;1" dur="6.1s" begin="-1.3s" repeatCount="indefinite"/>
+        <animate attributeName="opacity" values="0;.86;.86;0" keyTimes="0;.17;.78;1" dur="6.1s" begin="-1.3s" repeatCount="indefinite"/>
+      </use></g>
+      <g transform="translate(472 204)"><use href="#bead">
+        <animateTransform attributeName="transform" type="translate" values="0 0;-1 6;-4 28;-6 57" keyTimes="0;.28;.7;1" dur="5.5s" begin="-4.4s" repeatCount="indefinite"/>
+        <animate attributeName="opacity" values="0;.88;.88;0" keyTimes="0;.14;.73;1" dur="5.5s" begin="-4.4s" repeatCount="indefinite"/>
+      </use></g>
+      <g transform="translate(565 114) scale(.82)"><use href="#bead">
+        <animateTransform attributeName="transform" type="translate" values="0 0;0 4;-3 32;-5 67" keyTimes="0;.26;.7;1" dur="7.3s" begin="-3.6s" repeatCount="indefinite"/>
+        <animate attributeName="opacity" values="0;.79;.79;0" keyTimes="0;.16;.74;1" dur="7.3s" begin="-3.6s" repeatCount="indefinite"/>
+      </use></g>
+      <g transform="translate(409 321) scale(.9)"><use href="#bead">
+        <animateTransform attributeName="transform" type="translate" values="0 0;-1 6;-4 30;-6 54" keyTimes="0;.28;.71;1" dur="6.8s" begin="-5.5s" repeatCount="indefinite"/>
+        <animate attributeName="opacity" values="0;.88;.88;0" keyTimes="0;.18;.75;1" dur="6.8s" begin="-5.5s" repeatCount="indefinite"/>
+      </use></g>
+      <g transform="translate(736 117)"><use href="#bead">
+        <animateTransform attributeName="transform" type="translate" values="0 0;-1 3;-4 41;-7 66" keyTimes="0;.20;.76;1" dur="5.9s" begin="-3.5s" repeatCount="indefinite"/>
+        <animate attributeName="opacity" values="0;.85;.85;0" keyTimes="0;.16;.77;1" dur="5.9s" begin="-3.5s" repeatCount="indefinite"/>
+      </use></g>
+      <g transform="translate(910 175) scale(.91)"><use href="#bead">
+        <animateTransform attributeName="transform" type="translate" values="0 0;-1 5;-3 24;-5 49" keyTimes="0;.29;.71;1" dur="6.3s" begin="-.6s" repeatCount="indefinite"/>
+        <animate attributeName="opacity" values="0;.77;.77;0" keyTimes="0;.17;.77;1" dur="6.3s" begin="-.6s" repeatCount="indefinite"/>
+      </use></g>
+      <g transform="translate(988 284)"><use href="#bead">
+        <animateTransform attributeName="transform" type="translate" values="0 0;-1 7;-5 35;-7 61" keyTimes="0;.29;.72;1" dur="7.5s" begin="-4.2s" repeatCount="indefinite"/>
+        <animate attributeName="opacity" values="0;.84;.84;0" keyTimes="0;.18;.75;1" dur="7.5s" begin="-4.2s" repeatCount="indefinite"/>
+      </use></g>
+      <g transform="translate(781 305) scale(.84)"><use href="#bead">
+        <animateTransform attributeName="transform" type="translate" values="0 0;-.9 4;-3 24;-4 49" keyTimes="0;.23;.68;1" dur="5.3s" begin="-2.7s" repeatCount="indefinite"/>
+        <animate attributeName="opacity" values="0;.87;.87;0" keyTimes="0;.14;.76;1" dur="5.3s" begin="-2.7s" repeatCount="indefinite"/>
+      </use></g>
+    </g>
+    <!-- Steam rises from the filled foreground mug; the distant blue mug is empty. -->
+    <g transform="translate(1069 455)" fill="url(#vapour)">
+      <path d="M1 0C-5-7 8-12 5-19 3-25-8-25-6-34c1-5 5-8 7-11-2 6-6 10-5 14 2 5 12 7 13 14C10-10-2-6 1 0Z">
+        <animateTransform attributeName="transform" type="translate" values="0 1;-1 -4;2 -14;6 -25" keyTimes="0;.31;.66;1" dur="6.4s" begin="-2.1s" repeatCount="indefinite"/>
+        <animate attributeName="opacity" values="0;.76;.54;0" keyTimes="0;.28;.7;1" dur="6.4s" begin="-2.1s" repeatCount="indefinite"/>
+      </path>
+    </g>
+    <g transform="translate(1080 455)" fill="url(#vapour)">
+      <path d="M0 1C1-5-7-10-4-17c3-6 9-8 7-14-2-4-8-7-7-13-1 8 10 10 10 17 0 6-9 10-9 15S2-4 0 1Z">
+        <animateTransform attributeName="transform" type="translate" values="0 1;1 -5;-1 -15;-5 -26" keyTimes="0;.3;.69;1" dur="7.6s" begin="-5.7s" repeatCount="indefinite"/>
+        <animate attributeName="opacity" values="0;.6;.47;0" keyTimes="0;.29;.7;1" dur="7.6s" begin="-5.7s" repeatCount="indefinite"/>
+      </path>
+    </g>
+  </g>
+</svg>

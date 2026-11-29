@@ -1,0 +1,153 @@
+# Authoring a stakeholder interview
+
+An interview is a setting, a cast, and a graph of authored exchanges. A student can start with any person. Asking a question reveals that person's reply and makes its evidence available throughout the interview. A reply can open a lead with another person. Following that lead brings the question into focus and lets the student decide whether to ask it.
+
+## Add a setting
+
+Copy [the concert scenario](../_data/stakeholder_interviews/concert-cues.yml) into `_data/stakeholder_interviews/<id>.yml`. Use the same lowercase, hyphenated ID in the filename and the document. Jekyll publishes the interview at `/SEBook/interviews/<id>/` and lists it in the [interview catalog](../SEBook/interviews/index.html). All of the dialogue, lead wording, prerequisites, notebook criteria and handoff destination live in that file.
+
+The [Earth–Mars scenario](../_data/stakeholder_interviews/mars-friends.yml) shows how to ground user stories and measurable quality attribute scenarios in three partial accounts of one incident. Each person has needs of their own, including the steward of the relay, whose mail the learner never reads. Its notebook leads into a [design challenge](../SEBook/interviews/mars-friends/design.md). A stakeholder can have an optional `portrait` such as `/assets/stakeholder-interviews/cast/jules.webp`. The cast shows this local image beside the selectable name and role after the opening.
+
+In that exercise one opening question asks a friend what the service should do, and the reply is a feature. The follow-ups bring out the need behind it. A leading question elicits a credible refusal. The student can repair it by asking the astronaut what she would choose to send herself. The debrief then asks the learner to write an original question whose answer would change a design decision. Bano and colleagues observed that novice interviewers struggled with question formulation, omissions and order across repeated interviews. Those findings motivated the repair and reflection opportunities. Gathering every clue measures exploration. Assess the interview skill from the learner’s own question, their use of testimony, and how they revise their decision. [Requirements elicitation interview study](https://par.nsf.gov/servlets/purl/10105611)
+
+For an outcome-driven interview, use an incident to identify the job, the difficulty and what the person would want to reduce or increase. In the Mars case, counting duplicate sends prompted by uncertainty is a possible measure of the sender’s difficulty. A local display deadline is a separate engineering requirement that can subsequently be negotiated with the recipient. The relay steward explains what distance and time allow, in answer to questions, so that learners can turn each fact into a condition of an acceptance criterion. [Strategyn’s outcome statement method](https://strategyn.com/wp-content/uploads/2019/10/Outcome-Driven-Innovation-Strategyn.pdf)
+
+This complete small example opens a lead in another department.
+
+```yaml
+id: sample-handoff
+title: The missing sample
+brief: A clinic cannot locate a specimen before the morning pickup. Find out where its trail ends.
+stakeholders:
+  - id: nurse
+    name: Lea
+    role: Ward nurse
+    cast: pm
+    voice: drama3-mira
+    intro: I had already marked it as sent when the phone rang.
+    turns:
+      - id: ward-scan
+        kind: Open
+        label: Walk me through the last pickup.
+        keywords: [pickup, last shift, what happened]
+        reply: I scanned the label at the ward desk. The porter signs a separate sheet at reception.
+        evidence: The porter signs a separate sheet at reception.
+  - id: porter
+    name: Ali
+    role: Specimen porter
+    cast: build
+    voice: drama3-jules
+    intro: I made two rounds that morning.
+    turns:
+      - id: route
+        kind: Open
+        label: Where does your round start?
+        reply: At reception. The wards bring sealed boxes there.
+      - id: receipt
+        kind: Probe
+        requires: [ward-scan]
+        lead: Lea mentioned a signed sheet. Find out what Ali can establish from it.
+        label: Lea scanned the label upstairs. When do you sign for it?
+        reply: When the sealed box is in my hands. I write down the number and time.
+        evidence: When the sealed box is in my hands.
+goals:
+  - id: custody
+    label: What evidence would establish the transfer?
+    requires: [ward-scan, receipt]
+    feedback: Distinguish the ward scan from the moment someone accepted custody.
+```
+
+The interview opens as a full-window game scene. To place the cast in a setting, add an optional scene to the scenario. Without a backdrop, the stage provides a neutral background. The objective stays in view, and the full incident description opens in Briefing.
+
+```yaml
+scene:
+  location: Stage left
+  objective: Trace the chorus cue from the desk to the stage.
+  backdrop: /assets/stakeholder-interviews/scenes/concert-hall.svg
+```
+
+### Introduce the assignment before showing the cast
+
+For stakeholders in different places, put a `scene` on each stakeholder with the same `location`, `backdrop` and optional `objective` fields. Omitted fields inherit the scenario setting. The opening uses the scenario backdrop. Choosing a stakeholder, following a lead or returning to a saved session displays that person’s location and loads its illustration. The Mars interview uses a Seattle kitchen, a surface habitat and an orbital relay station.
+
+To animate a place, keep its backdrop a complete still illustration. Put a transparent SVG of the moving details in a sibling `motion/` directory with the same filename, viewBox and framing. For example, `scenes/earth-kitchen.svg` pairs with `scenes/motion/earth-kitchen.svg`. A beat filmed in that setting uses the same pair of assets. Only the currently visible setting mounts its animated layer. **Pause scenery** keeps the illustration still across speaker changes, independently of speech playback. Reduced-motion preferences select the still illustration automatically.
+
+When tightening an existing turn’s prerequisites, the scenario can record its original `requires` list under `previousRequirements`, keyed by turn ID. Loading an older notebook can then reconstruct turns that used to be available. New questions follow the current prerequisites. Downloaded notebooks retain their exported wording.
+
+Add an optional `opening` alongside `scene`. Each beat gives the learner a new piece of information. For the concert, the first shows the missed cue, the second describes the system the crew uses, and the third asks students to gather evidence for a user story and a quality attribute scenario. The stakeholders disclose their individual accounts during the interview.
+
+```yaml
+opening:
+  voice: drama3-female6
+  beats:
+    - id: rehearsal
+      view: wide
+      title: The missed chorus cue
+      text: You're in the control room at dress rehearsal. The cue desk flashes green for the chorus, but a performer is still reading the previous cue.
+    - id: assignment
+      view: stage
+      title: Your interview assignment
+      text: Interview the crew before the next sound check. Find out who needs the cue and how they would tell it arrived on time.
+```
+
+The renderer uses the registered narrator `voice` for every beat. Each beat needs a stable `id`, a short `title`, and the exact words to speak in `text`. The caption displays those same words. A beat uses the scenario backdrop by default. Set `setting` to a stakeholder ID to film that location with its matching scenery. Optional `view` selects the framing. Use `wide` for an establishing shot, `desk` for a detail on the left, `stage` for a tighter central shot, or `tabletop` for a detail on the lower right. The published audio key is `opening/<beat-id>`. Natural recording boundaries advance the picture and caption together at the learner's playback speed. Re-render after changing the words or voice.
+
+For a separately composed opening shot, set the beat’s `artwork` to a directory such as `/assets/stakeholder-interviews/scenes/opening/seattle-breakfast`. Place the widescreen painting in `3840.webp` (3840 × 2160). The player requests it when that shot opens. A scene with only `vector.svg` displays that drawing. If both are present, the drawing also serves as a fallback when the painting fails to load. A transparent `motion.svg` shares the still’s framing. Trace effects against the finished painting and clip them at objects in front. Each painting keeps its own effects through a dissolve. If its separately drawn fallback loads, the player omits those effects. Use `focus: [56, 74]` to position the shot as percentages on different screens. Optional `lighting: sunrise` or `lighting: orbit` sets the color treatment. The camera, weather and foreground figures respect **Pause scenery** and reduced motion. For moving objects partially hidden by architecture or foliage, keep them in the backdrop SVG at their actual depth and activate their motion with the `#in-motion` fragment.
+
+On a first visit, **Start briefing** begins narration. **Next scene** lets a learner read at their own pace, including when a recording is unavailable. The artwork and captions fill the briefing. **Skip to interviews** leads straight to the crew and opens the Quick notes area. Returning learners with saved progress resume with their last stakeholder. They can replay the opening from **Briefing → Watch opening again** and return to the same notebook draft. Scenarios without an opening begin with the crew.
+
+Choose an existing song character with `cast` and a registered Drama 3 reference with `voice`. Give each stakeholder a recognizable speaking style. In the concert, Jules, Mira and Ren each have their own original voice reference. A turn can set `gesture` to `chest`, `shrug`, `reassure`, `finger` or `temple`. A neutral opening, an uncertain shrug and a firm correction can have different performances even in the same setting. [Song cast](../js/song-video/opera-cast.js) · [Voice registry](../scripts/narration_speech/voices/)
+
+Give a stakeholder a consistent SE Gym Hero face with the optional `face` property. For example, this excerpt gives Ren silver hair, smile lines and glasses. Use the same appearance and accessory names as the Gym customizer. The interview fits the head onto its song costume, matches the skin on the hands, and keeps its expressions and mouth animated. A student's saved Gym avatar is independent of these authored characters. [Hero appearance options](../js/se-gym-hero-avatar.js) · [Wearable heads](../js/song-video/student-avatar.js)
+
+```yaml
+face:
+  appearance:
+    skin: '#ad7953'
+    hairColor: '#b7bdc8'
+    hairStyle: side-parted-short
+    faceFeature: smile-lines
+  accessories: [thin-rectangular-glasses]
+```
+
+The student’s voice comes from the separate [student voice list](../_data/interview_student_voices.yml). Its first entry is the default. Choosing a voice under **Your voice** changes how the student's questions and reactions sound across interviews. My Settings exposes the same preference. A question can be rewritten without rerecording the stakeholder's unchanged answer.
+
+- Give each turn a stable ID unique across the entire scenario. The player reserves `intro` and `repeat`. Choose `Open`, `Probe`, `React`, or `Confirm` to control where a prompt appears in the move filter.
+- Turn `requires` lists earlier exchanges. Each slot needs one heard source. A nested list names alternative ways to learn the same fact. For example, Ren can respond to a discrepancy that Mira described spontaneously or corroborated after talking to Jules. A prerequisite from another stakeholder creates a lead automatically. Write a short `lead` explaining why the student might follow up, with the answer left open.
+- Turn `follows` lists answers from the same person that the question asks about, such as “What do you mean by a pass?”. The question is offered only while one of those answers is the most recent exchange in the whole interview, and it is listed first. Asking anything else, with anyone, ends that moment. Use it for clarifications so they never linger in a later list.
+- Turn `unless` lists exchanges that retire the question. Hearing **any** one closes it in browsing, search and open leads. For example, Jules's mistaken readback uses `requires: [desk-incident]` and `unless: [desk-signal, archive-proof]`. It makes sense after hearing about the green light. Once either Jules explains acceptance or Ren explains what proves archival, the readback drops out. A question can list its own ID under `unless` to make it usable once. Evidence already pinned and the conversation history survive these changes. The scenario validator checks whether each turn and each goal has a possible sequence of exchanges, including the order in which questions can close.
+- `keywords` hold short, distinctive paraphrases. A typed question ranks **eligible** prompts by word overlap. The student chooses which one to ask. They can always browse. The player uses authored replies, with no model download or transmission of the typed question.
+- `evidence` is an optional verbatim passage from the reply. Students may pin any exchange. The notebook download keeps the question, speaker and quotation together.
+- A goal lists the sources that support a draft. Within a goal, a nested list offers alternative sources. For example, `requires: [[ward-log, ward-scan], receipt]` accepts either ward observation plus the receipt. Review checks the sources a student pinned. Students compare their own prose with the feedback.
+- Optionally set `handoff: {label: Open the model, url: /SEBook/tools/architecture-studio}` to link the notebook to the next activity. Tutorial autosave preserves the interview across navigation. Downloading the notebook also preserves a portable copy.
+
+## Write an interview with something to discover
+
+Give each person a job, a concrete incident, a limited vantage point, and a reason to care. Start with what that person remembers. Let probes bring out the task, obstacle, desired improvement and measure. Give a numeric threshold to the person authorized to set it. Some leads can end in a genuine open question. A student who asks about a proposed implementation should hear a plausible response grounded in how the stakeholder works.
+
+In the concert example, Jules saw a green desk light. A follow-up establishes what that light meant. That opens a question for Mira, who could see the stage. Her answer gives the student a reason to compare observations with Ren. The resulting cue number leads back to a specific desk offer and into a replayable architecture experiment. Two other leads can be pursued independently. Students can also discover who owns each deadline, respond with empathy, challenge a premature solution, or repair a mistaken readback.
+
+The exercise adapts the interview portion of Outcome-Driven Innovation. It separates what people are trying to accomplish from the measurable outcomes they value. The thresholds, people and incident are fictional. Quantitative market opportunity scoring would require a separate study. [Strategyn on uncovering customer needs](https://strategyn.com/outcome-driven-innovation/understanding-customer-needs/)
+
+## Render and verify
+
+Use the existing [Drama 3 server and local SSH forwarding procedure](narration-format.md#fish-audio-drama-3). The authoring machine runs the renderer. Students use the published audio files.
+
+```sh
+node --test scripts/tests/stakeholder-interview.test.js scripts/tests/stakeholder-interview-publication.test.js
+uv run scripts/render_stakeholder_interview.py concert-cues
+uv run scripts/render_stakeholder_interview.py concert-cues --check
+bundle exec jekyll build --incremental
+```
+
+For an individual retake, append `--retake operator/desk-signal` for a stakeholder or `--retake student/drama3-male-a/desk-signal` for the male reading of the student’s line. Publish the scenario, its generated manifest in `_data/stakeholder_interview_audio/`, and its MP3 assets in `assets/stakeholder-interviews/speech/`. The renderer checks the registered voice and exact spoken line before reusing an existing recording. Identical words in the same voice can serve several branches. A run publishes the new manifest after the recordings are ready. The site omits missing or text-mismatched clips and keeps the authored reply readable.
+
+## What the browser renders
+
+A scenario page loads its own dialogue graph and setting. The [conversation model](../js/stakeholder-interview/conversation.mjs) owns disclosure, search and evidence. The cast is always expanded. The [player](../js/stakeholder-interview/player.mjs) shows every applicable choice in one scrollable list, with unasked lines first. A student can scroll or tab through the list, search for a phrase, or filter by conversation move. Following a lead focuses its exact question in the list. Returning to a person recalls their latest exchange. **Could you say that again?** stays below the list, including at the introduction and with an empty search result. It repeats the displayed stakeholder line and leaves the history, notebook and open leads intact.
+
+The bottom bar keeps **Quick notes** available during the conversation. That field and the full notebook edit the same draft. **Notebook** opens the larger writing space, pinned evidence, conversation history, review and download. The printed notebook includes the draft once.
+
+The [stage](../js/stakeholder-interview/stage.mjs) shows one large song character. With **Read dialogue aloud** enabled, meeting someone for the first time plays “Hi” in the selected student voice, followed by the stakeholder’s authored introduction. Students can browse the questions during the greeting or select one to start that exchange immediately. Returning to a stakeholder or recalling a previous answer opens the transcript silently. The shared greeting adds no interview evidence.
+
+The speaker’s name stays above a scrollable transcript. Students can read both parts with sound off, play a single exchange on demand, or request a repeat. **Playback speed** uses the saved narration setting for the briefing and both interview speakers. One audio element fetches each dialogue clip as needed. The portrait follows the stakeholder’s audio clock and blinks while listening when scenery motion is enabled. To change the greeting or repeat prompt, edit the shared lines and render the scenarios that use them. Each line uses one recording per student voice across the cast. [Shared student lines](../_data/interview_prompts.yml)

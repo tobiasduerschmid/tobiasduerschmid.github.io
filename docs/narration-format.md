@@ -232,6 +232,12 @@ Editing either file changes the speaker identity and renders every cue anew.
 The players credit "Built with Fish Audio", as the Fish Audio license requires
 (`_includes/narration-player-credit.html`).
 
+`voices/drama3-male-a/` is the runner-up, a male voice built the same way: Drama 3
+invented it during auditions (take 10 of 12 for a clear, bright male voice), and
+its clip was time-compressed to about 178 words per minute. It reads the same
+reference line with the same delivery tag, so `speech.speed` must also be `1`. It
+has not been used for a full lesson yet; listen to a render before adopting it.
+
 Drama 3 runs on an NVIDIA GPU. The lessons were rendered on a DGX Spark (GB10);
 the server takes about 56% of its memory. To set up a host:
 

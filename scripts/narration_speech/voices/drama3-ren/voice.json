@@ -1,0 +1,9 @@
+{
+  "engine": "drama3",
+  "name": "Fish Audio Drama 3, original Ren voice",
+  "reference_audio": "reference.flac",
+  "reference_text": "Give me a moment with the record. I usually put the two sheets side by side. Once I can see both numbers, I can tell you which entry we are looking at.",
+  "direction": "[measured, thoughtful, conversational]",
+  "origin": "Original synthetic Drama 3 cast audition",
+  "casting_direction": "[mature woman, warm low alto voice, gentle measured cadence, thoughtful American English]"
+}

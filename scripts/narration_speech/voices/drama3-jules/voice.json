@@ -1,0 +1,9 @@
+{
+  "engine": "drama3",
+  "name": "Fish Audio Drama 3, original Jules voice",
+  "reference_audio": "reference.flac",
+  "reference_text": "Hang on, let me think. I was at the desk, watching the green light. I remember that much. Can we go back to the start of the recording together?",
+  "direction": "[conversational, relaxed, matter-of-fact]",
+  "origin": "Original synthetic Drama 3 cast audition",
+  "casting_direction": "[male voice, low and slightly gravelly, relaxed American English, casual and conversational]"
+}

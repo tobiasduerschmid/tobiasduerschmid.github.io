@@ -11,15 +11,23 @@
   let rendererPromise;
 
   function loadRenderer(scriptUrl, templateUrl) {
-    if (root.HeroAvatar) return Promise.resolve(root.HeroAvatar);
+    if (root.HeroAvatar) {
+      if (!root.SEGymHeroTemplateUrl) root.SEGymHeroTemplateUrl = templateUrl;
+      return Promise.resolve(root.HeroAvatar);
+    }
     if (!rendererPromise) {
       rendererPromise = new Promise((resolve, reject) => {
         root.SEGymHeroTemplateUrl = templateUrl;
         const script = document.createElement('script');
         script.src = scriptUrl;
         script.async = true;
-        script.onload = () => resolve(root.HeroAvatar);
-        script.onerror = () => reject(new Error('The optional student avatar could not load.'));
+        function failed() {
+          rendererPromise = null;
+          script.remove();
+          reject(new Error('The optional student avatar could not load.'));
+        }
+        script.onload = () => root.HeroAvatar ? resolve(root.HeroAvatar) : failed();
+        script.onerror = failed;
         document.head.appendChild(script);
       });
     }
@@ -756,6 +764,52 @@
     };
   }
 
+  /** Mount where the renderer can measure its SVG. Dispose immediately on scene changes. */
+  async function renderOffScreen(mount, dress, signal) {
+    if (signal?.aborted) return null;
+    const host = document.createElement('div');
+    host.className = 'song-student-source';
+    host.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(host);
+    const remove = () => host.remove();
+    signal?.addEventListener('abort', remove, { once: true });
+    try {
+      const svg = await mount(host);
+      return svg && !signal?.aborted ? dress(svg) : null;
+    } finally {
+      signal?.removeEventListener('abort', remove);
+      remove();
+    }
+  }
+
+  /** Mounts a fresh copy of the renderer's artwork in host, dressed as state. */
+  async function mountHero(avatar, host, variant, state) {
+    const svg = await avatar.createSvg(variant);
+    if (!svg) return null;
+    host.appendChild(svg);
+    avatar.applyToSvg(svg, state);
+    return svg;
+  }
+
+  /** Renders a hero, dressed as state, pruned to a head a character can wear; or null. */
+  function renderHead(avatar, state, signal) {
+    return renderOffScreen((host) => mountHero(avatar, host, 'song-head', state), (master) => {
+      stopOwnMotion(master);
+      if (!pruneToHead(master, avatar.ACCESSORY_COMPATIBILITY.bodyBoundAccessories)) return null;
+      // Scope-wide renderer updates must never re-dress the pruned head.
+      master.removeAttribute('data-gym-hero-svg');
+      master.classList.add('song-hero-head');
+      return wearableHead(avatar, master);
+    }, signal);
+  }
+
+  /** Prepare one authored Gym head for OperaCast, without mounting a laptop or using a saved avatar. */
+  async function createCastHead({ avatarScript, avatarTemplate }, style, signal) {
+    const avatar = await loadRenderer(avatarScript, avatarTemplate);
+    if (signal?.aborted) return null;
+    return renderHead(avatar, style(avatar), signal);
+  }
+
   /**
    * The student at a laptop for every scheduled cameo: one portrait of the
    * saved hero (or the default Bruin), or with randomAvatar a new random
@@ -775,7 +829,7 @@
     const cameos = [];
     let disposed = false;
     let lastTime = 0;
-    const sources = new Set();
+    const artwork = new AbortController();
     let dressPortrait;
     let posePortrait;
     const reducedMotion = root.matchMedia('(prefers-reduced-motion: reduce)');
@@ -844,42 +898,12 @@
       };
     });
 
-    /**
-     * Renders off screen, where the renderer can measure: mount(host)
-     * resolves to the mounted SVG or null, and dress(svg) prepares it.
-     * Resolves to dress's result, or null.
-     */
-    async function renderOffScreen(mount, dress) {
-      if (disposed) return null;
-      const host = document.createElement('div');
-      host.className = 'song-student-source';
-      host.setAttribute('aria-hidden', 'true');
-      document.body.appendChild(host);
-      sources.add(host);
-      try {
-        const svg = await mount(host);
-        return svg && !disposed ? dress(svg) : null;
-      } finally {
-        sources.delete(host);
-        host.remove();
-      }
-    }
-
-    /** Mounts a fresh copy of the renderer's artwork in host, dressed as state. */
-    async function mountHero(avatar, host, variant, state) {
-      const svg = await avatar.createSvg(variant);
-      if (!svg) return null;
-      host.appendChild(svg);
-      avatar.applyToSvg(svg, state);
-      return svg;
-    }
-
     function renderPortrait(avatar) {
       return renderOffScreen(async (host) => {
         if (randomAvatar) return mountHero(avatar, host, 'song-student', avatar.randomAvatar());
         const mounted = await avatar.mountSavedAvatar(host, { variant: 'song-student', fallbackKind: 'bruin' });
         return mounted ? host.querySelector('svg') : null;
-      }, (svg) => ({ svg, pose: preparePortrait(svg) }));
+      }, (svg) => ({ svg, pose: preparePortrait(svg) }), artwork.signal);
     }
 
     function wearPortrait({ svg, pose }) {
@@ -906,18 +930,6 @@
       }
     }
 
-    /** Renders a hero, dressed as state, pruned to a head a character can wear; or null. */
-    function renderHead(avatar, state) {
-      return renderOffScreen((host) => mountHero(avatar, host, 'song-head', state), (master) => {
-        stopOwnMotion(master);
-        if (!pruneToHead(master, avatar.ACCESSORY_COMPATIBILITY.bodyBoundAccessories)) return null;
-        // Scope-wide renderer updates must never re-dress the pruned head.
-        master.removeAttribute('data-gym-hero-svg');
-        master.classList.add('song-hero-head');
-        return wearableHead(avatar, master);
-      });
-    }
-
     // The heads song characters wear, rendered from the first request: the
     // saved human or Prof hero's, else (no saved hero, or the Bruin) the SE
     // Gym's default human hero's, which is never saved; with randomAvatar, a
@@ -934,7 +946,7 @@
             if (randomAvatar) return avatar.randomAvatar();
             return saved && ['human', 'tobias'].includes(saved.kind) ? saved : JSON.parse(JSON.stringify(avatar.DEFAULTS));
           };
-          const render = () => renderHead(avatar, state());
+          const render = () => renderHead(avatar, state(), artwork.signal);
           const first = await render();
           return first && wardrobe(first, randomAvatar ? render : null);
         }).catch(() => null);
@@ -952,7 +964,7 @@
     function castHead(style) {
       return savedAvatar.then(async (result) => {
         if (disposed || !result) return null;
-        const first = await renderHead(result.avatar, style(result.avatar));
+        const first = await renderHead(result.avatar, style(result.avatar), artwork.signal);
         return first && wardrobe(first, null);
       }).catch(() => null);
     }
@@ -960,7 +972,7 @@
     root.Timeline.onFrame(draw);
     root.Timeline.onDispose(() => {
       disposed = true;
-      for (const host of sources) host.remove();
+      artwork.abort();
       node.remove();
     });
     // Promise work is deliberately detached from SongScene.build/playback.
@@ -969,5 +981,5 @@
   }
 
   if (typeof module !== 'undefined' && module.exports) module.exports = { wardrobe };
-  else root.SongStudentAvatar = { create };
+  else root.SongStudentAvatar = { create, createCastHead };
 })(typeof window === 'undefined' ? globalThis : window);

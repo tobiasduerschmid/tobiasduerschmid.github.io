@@ -1,0 +1,112 @@
+---
+---
+{% assign interview = site.data.stakeholder_interviews[page.interview_id] %}
+<!doctype html>
+<html lang="en">
+  {% include head.html %}
+  <body class="interview-page">
+    <a class="interview-skip" href="#interview-ask">Skip to conversation choices</a>
+    <main class="interview" data-interview data-source="{{ page.url | append: 'scenario.json' | relative_url }}" data-site-root="{{ '/' | relative_url }}" data-speech-base="{{ '/assets/stakeholder-interviews/speech/' | relative_url }}" data-greeting="{{ site.data.interview_prompts.intro | escape }}">
+      <header class="interview-header">
+        <div class="interview-ident">
+          <a class="interview-exit" href="{{ '/SEBook/interviews/' | relative_url }}" aria-label="Back to stakeholder interviews"><span aria-hidden="true">←</span></a>
+          <h1>{{ interview.title | escape }}</h1>
+        </div>
+        <nav class="interview-tools" aria-label="Interview tools">
+          <button type="button" data-scenery-toggle hidden><i class="fa-solid fa-pause" aria-hidden="true"></i> <span class="interview-tool-label">Pause scenery</span></button>
+          <button type="button" popovertarget="interview-briefing"><i class="fa-solid fa-file-lines" aria-hidden="true"></i> <span class="interview-tool-label">Briefing</span></button>
+          <button type="button" data-browser-fullscreen aria-pressed="false" aria-describedby="browser-fullscreen-status"><i class="fa fa-expand" aria-hidden="true"></i> <span class="interview-tool-label" data-fullscreen-label>Full screen</span></button>
+        </nav>
+      </header>
+      <p id="browser-fullscreen-status" class="interview-message" role="status"></p>
+      <p data-load-status class="interview-message" role="status">Opening the interview…</p>
+      <noscript><p class="interview-message">Enable JavaScript to interview the crew and keep a notebook.</p></noscript>
+
+      {% if interview.opening %}{% include stakeholder-interview-opening.html %}{% endif %}
+      <div class="interview-workspace" data-interview-workspace hidden>
+        {% include stakeholder-interview-stage.html %}
+
+        <aside class="interview-console" aria-label="Conversation controls" tabindex="0">
+          <div class="interview-roster">
+            <div data-people class="interview-people" role="group" aria-label="Choose a stakeholder"></div>
+          </div>
+          <section class="interview-prompts" aria-labelledby="interview-ask">
+            <h2 id="interview-ask" tabindex="-1">Your next turn</h2>
+            <p data-choice-count role="status" class="interview-count"></p>
+            <div data-choices class="interview-choices" role="group" aria-labelledby="interview-ask" tabindex="0"></div>
+            <button type="button" class="interview-repeat" data-repeat><i class="fa-solid fa-comment-dots" aria-hidden="true"></i> {{ site.data.interview_prompts.repeat | escape }}</button>
+            <div class="interview-filter">
+              <label for="interview-phrase">Find a question</label>
+              <input type="search" id="interview-phrase" data-phrase autocomplete="off">
+              <label for="interview-kind">Conversation move</label>
+              <select id="interview-kind" data-kind>
+                <option value="">All moves</option><option value="Open">Open a topic</option>
+                <option value="Probe">Probe for detail</option><option value="React">React to the account</option>
+                <option value="Confirm">Check your understanding</option>
+              </select>
+            </div>
+          </section>
+          <section class="interview-leads" data-lead-panel aria-labelledby="interview-leads-title" hidden>
+            <h2 id="interview-leads-title" tabindex="-1">Open leads</h2>
+            <ul data-leads></ul>
+          </section>
+        </aside>
+
+        <section class="interview-notes-dock" data-notes-dock aria-label="Interview notes">
+          <label for="interview-quick-notes">Quick notes</label>
+          <textarea id="interview-quick-notes" data-quick-notes rows="4"></textarea>
+          <button type="button" popovertarget="interview-notebook"><i class="fa-solid fa-book-open" aria-hidden="true"></i> Notebook</button>
+          <p class="interview-notes-warning" data-notes-warning role="status" hidden></p>
+        </section>
+      </div>
+
+      <section class="interview-overlay interview-briefing" id="interview-briefing" aria-labelledby="interview-briefing-title" popover>
+        <div class="interview-overlay-title">
+          <h2 id="interview-briefing-title">{{ interview.title | escape }}</h2>
+          <button type="button" popovertarget="interview-briefing" popovertargetaction="hide" aria-label="Close briefing">Close</button>
+        </div>
+        <p>{{ interview.brief | escape }}</p>
+        {% if interview.opening %}<button type="button" data-watch-opening>Watch opening again</button>{% endif %}
+        <p class="interview-credit">Synthetic voices by Fish Audio Drama 3. Built with Fish Audio.</p>
+      </section>
+
+      <section class="interview-overlay interview-notebook" id="interview-notebook" aria-labelledby="interview-notebook-title" popover>
+        <div class="interview-overlay-title">
+          <h2 id="interview-notebook-title">Interview notebook</h2>
+          <button type="button" popovertarget="interview-notebook" popovertargetaction="hide" aria-label="Close notebook">Close</button>
+        </div>
+        <p data-case-progress class="interview-progress"></p>
+        <p data-notebook-status role="status"></p>
+        <div class="interview-notebook-columns">
+          <div>
+            <h3>Pinned evidence</h3>
+            <p data-empty-pins>During the interviews, pin a reply to keep the speaker’s words beside your draft.</p>
+            <ul data-pins class="interview-source-list"></ul>
+          </div>
+          <div>
+            <label for="interview-draft">My requirements and open questions</label>
+            <p class="interview-hint" id="interview-draft-hint">Start with a question you want to ask. As you listen, add what each person wants to do and how they would measure success.</p>
+            <textarea data-notes id="interview-draft" aria-describedby="interview-draft-hint" rows="6"></textarea>
+          </div>
+        </div>
+        <p data-print-notes class="interview-print-notes"></p>
+        <div class="interview-notebook-actions">
+          <button type="button" data-review aria-expanded="false" aria-controls="interview-review">Review my evidence</button>
+          <button type="button" data-download>Download notebook</button>
+          {% if interview.handoff %}<a href="{{ interview.handoff.url | relative_url | escape }}">{{ interview.handoff.label | escape }}</a>{% endif %}
+        </div>
+        <section id="interview-review" data-review-panel hidden aria-labelledby="interview-review-title">
+          <h3 id="interview-review-title">Evidence review</h3>
+          <p>Compare these sources with your draft. You decide whether the wording captures the agreement.</p>
+          <ul data-goals></ul>
+        </section>
+        <details data-transcript>
+          <summary>Conversation history</summary>
+          <ol data-history></ol>
+        </details>
+      </section>
+    </main>
+    <script src="{{ '/js/browser-fullscreen.js' | relative_url }}" defer></script>
+    <script type="module" src="{{ '/js/stakeholder-interview/player.mjs' | relative_url }}"></script>
+  </body>
+</html>

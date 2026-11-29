@@ -1,0 +1,40 @@
+<section class="interview-opening" data-interview-opening aria-label="Opening briefing" hidden>
+  <div class="interview-opening__scene" data-opening-scene aria-hidden="true"></div>
+  {% for beat in interview.opening.beats %}
+    {% assign art = page.opening_artwork[beat.id] %}
+    {% assign backdrop = interview.scene.backdrop %}
+    {% if art %}
+      {% assign backdrop = art.directory %}
+    {% elsif beat.setting %}
+      {% assign setting = interview.stakeholders | where: "id", beat.setting | first %}
+      {% assign backdrop = setting.scene.backdrop %}
+    {% endif %}
+    <template data-opening-shot="{{ beat.id | escape }}">
+      {% if art %}
+        <div class="interview-opening__camera">
+          <img class="interview-opening__set" data-opening-src="{{ art.still | relative_url | escape }}" {% if art.fallback %}data-opening-fallback="{{ art.fallback | relative_url | escape }}"{% endif %} {% if beat.lighting %}data-lighting="{{ beat.lighting | escape }}"{% endif %} alt="" decoding="async">
+          {% include stakeholder-interview-motion.html backdrop=backdrop %}
+        </div>
+      {% else %}
+        {% if backdrop %}<img class="interview-opening__set" data-opening-src="{{ backdrop | relative_url | escape }}" alt="" decoding="async">{% endif %}
+        {% include stakeholder-interview-motion.html backdrop=backdrop %}
+      {% endif %}
+    </template>
+  {% endfor %}
+  <div class="interview-opening__body">
+    <div data-opening-script aria-live="polite" aria-atomic="true">
+      <p class="interview-opening__count" data-opening-count></p>
+      <h2 id="interview-opening-title" data-opening-title tabindex="-1"></h2>
+      <p class="interview-opening__caption" data-opening-caption></p>
+    </div>
+    <div class="interview-opening__controls">
+      <button type="button" data-opening-play>Start briefing</button>
+      <button type="button" data-opening-replay>Replay briefing</button>
+      <button type="button" data-opening-next>Next scene</button>
+      <button type="button" data-opening-skip>Skip to interviews</button>
+      {% include narration-player-speed.html label="Playback speed" %}
+    </div>
+    <p data-opening-status role="status"></p>
+  </div>
+  <audio preload="none" data-opening-audio></audio>
+</section>

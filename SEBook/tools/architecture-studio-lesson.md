@@ -10,3 +10,5 @@ A concert cue desk delivers stage cues in time for the screen and records every 
 Both designs are available under **Project → Example design** in [Architecture Studio]({{ '/SEBook/tools/architecture-studio' | relative_url }}).
 
 {% include narration.html topic="studio_queue" %}
+
+To find out how the crew arrived at these requirements, [interview the concert crew]({{ '/SEBook/interviews/concert-cues/' | relative_url }}).

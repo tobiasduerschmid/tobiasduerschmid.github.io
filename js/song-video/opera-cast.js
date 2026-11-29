@@ -814,7 +814,7 @@
         svg('path', { class: 'oc-rib', d: Array.from({ length: 21 }, (_, i) => `M${59.6 + i * 2.05} 152.4 V157.6`).join(' ') }, layer);
         inked(layer, 'M64 128.4 C72 127.4 88 127.4 96 128.4 C97.4 134 99 140 100.6 146.6 C88 148.4 72 148.4 59.4 146.6 C61 140 62.6 134 64 128.4 Z', 'oc-pocket-patch', 'oc-ink oc-ink--cool');
         svg('path', { class: 'oc-fold', d: 'M64.4 130 C63 135.4 61.6 140.6 60.4 145.4 M95.6 130 C97 135.4 98.4 140.6 99.6 145.4' }, layer);
-        if (!paint.roleSticker) print(layer);
+        if (!paint.roleSticker) print?.(layer);
       },
       collar(layer) {
         // The hood's front edges framing the neck, and its drawstrings.
@@ -827,6 +827,26 @@
   }
 
   const COSTUMES = {
+    'casual-hoodie': { ...hoodie(), palette: 'engineer' },
+    'flight-crew': {
+      sleeve: 'long', head: TEAMMATE_HEAD, cargo: true, shoes: 'boot', palette: 'security',
+      top(layer, paint) {
+        garment(layer, ZIP_JACKET, 'oc-top', paint, paint.top);
+        drawParts(layer, [
+          ['oc-zip oc-zip--dark', 'M80 82 V163'],
+          ['oc-flight-piping', 'M57 89 Q65 93 77 94 M83 94 Q95 93 103 89'],
+          ['oc-welt', 'M62 106 L74 104 M62 108 L74 106 M61 137 L70 133 M91 133 L100 137'],
+          ['oc-fold', 'M60 121 Q68 126 74 125 M98 126 Q92 130 86 130 M60 153 Q67 156 72 155'],
+        ]);
+        const patch = svg('g', { transform: 'translate(91 103)' }, layer);
+        svg('circle', { class: 'oc-flight-patch', r: 4.8 }, patch);
+        svg('path', { class: 'oc-flight-orbit', d: 'M-3.8 1.6 Q0 2.4 3.8 -2 M-2.2 .5 A2.2 2.2 0 1 1 2.1 -.6' }, patch);
+      },
+      collar(layer) {
+        inked(layer, STAND_COLLAR, 'oc-collar', 'oc-ink oc-ink--cool');
+        svg('path', { class: 'oc-zip oc-zip--dark', d: 'M80 73 V83' }, layer);
+      },
+    },
     // The Teammate: a teal quarter-zip pullover, its collar unzipped over a
     // white tee, a rocket on its chest; studio headphones round the neck.
     tenor: {
@@ -1300,6 +1320,7 @@
    */
   function buildFigure(fig, sway, costumeName, gender, identity) {
     const costume = COSTUMES[costumeName];
+    if (costume.palette) fig.classList.add(`oc-figure--${costume.palette}`, `oc-figure--${costumeName}`);
     const defs = svg('defs', {}, fig);
     const id = (name) => `oc-${name}-${++uid}`;
     const gradient = (kind, name, attrs, stops) => {

@@ -1,0 +1,111 @@
+const { test, expect } = require('@playwright/test');
+const {enterInterview} = require('./helpers/stakeholder-interview');
+
+const interview = '/SEBook/interviews/concert-cues/';
+const repeatLine = 'Could you say that again?';
+
+async function openConcert(page) {
+  const response = await page.request.get(interview + 'scenario.json');
+  const { scenario, clips } = await response.json();
+  const byId = new Map(scenario.stakeholders.flatMap(person => person.turns.map(turn => [turn.id, turn])));
+  await enterInterview(page, interview);
+  await page.getByLabel('Read dialogue aloud').uncheck();
+  const search = page.getByRole('searchbox');
+  const choices = page.getByRole('group', {name: 'Your next turn'});
+  const transcript = page.getByLabel('Reply transcript');
+  const repeat = page.getByRole('button', {name: repeatLine, exact: true});
+  async function find(id) {
+    const turn = byId.get(id);
+    await search.fill(turn.label);
+    return choices.getByRole('button', {name: turn.label, exact: true});
+  }
+  async function ask(id) {
+    await (await find(id)).click();
+    await expect(transcript).toContainText(byId.get(id).reply);
+  }
+  async function visit(id) {
+    const person = scenario.stakeholders.find(member => member.id === id);
+    await page.getByRole('button', {name: person.name + ' ' + person.role}).click();
+  }
+  return {scenario, clips, byId, search, choices, transcript, repeat, find, ask, visit};
+}
+
+test('students hear what the desk sends before asking about its two kinds of entries or sampling the three public cues', async ({page}) => {
+  const {ask, find, visit} = await openConcert(page);
+  await expect(await find('desk-entry')).toHaveCount(0);
+  await ask('desk-job');
+  await expect(await find('desk-entry')).toBeVisible();
+
+  await ask('desk-artifact');
+  await visit('archivist');
+  await expect(await find('archive-sample')).toHaveCount(0);
+  await visit('operator');
+  await ask('desk-burst');
+  await visit('archivist');
+  await expect(await find('archive-sample')).toBeVisible();
+});
+
+test('a tentative readback opens after its incident and closes when the archivist supplies contrary evidence', async ({ page }) => {
+  const {ask, find, visit} = await openConcert(page);
+  await expect(await find('desk-wrong-readback')).toHaveCount(0);
+  await ask('desk-incident');
+  await expect(await find('desk-wrong-readback')).toBeVisible();
+  await visit('archivist');
+  await ask('archive-job');
+  await ask('archive-proof');
+  await visit('operator');
+  await expect(await find('desk-wrong-readback')).toHaveCount(0);
+  await expect(await find('desk-signal')).toBeVisible();
+});
+
+test('search puts an unasked matching prompt ahead of a stronger already-asked match', async ({ page }) => {
+  const {ask, search, choices, byId, find} = await openConcert(page);
+  await ask('desk-incident');
+  await search.fill('green light');
+  const ranked = choices.getByRole('button');
+  await expect(ranked.filter({hasText:byId.get('desk-incident').label})).toBeVisible();
+  const labels = await ranked.allTextContents();
+  const asked = labels.findIndex(label => label.includes(byId.get('desk-incident').label));
+  const clarification = labels.findIndex(label => label.includes(byId.get('desk-signal').label));
+  expect(clarification).toBeGreaterThanOrEqual(0);
+  expect(clarification).toBeLessThan(asked);
+  await ask('desk-signal');
+  await expect(await find('desk-wrong-readback')).toHaveCount(0);
+});
+
+test('repeat works on first meeting, after returning, and with empty search results without recording another exchange', async ({ page }) => {
+  const {scenario, clips, byId, ask, visit, search, transcript, repeat} = await openConcert(page);
+  const jules = scenario.stakeholders.find(person => person.id === 'operator');
+  await expect(repeat).toBeVisible();
+  await repeat.click();
+  await expect(transcript).toContainText(jules.intro);
+  await ask('desk-incident');
+  await page.getByRole('button', {name:'Pin quote to notebook'}).click();
+  await visit('archivist');
+  await ask('archive-job');
+  await visit('operator');
+  await expect(transcript).toContainText(byId.get('desk-incident').reply);
+  await search.fill('watermelons');
+  await expect(page.getByText('No matching lines.', {exact:false})).toBeVisible();
+  await repeat.click();
+  await expect(transcript).toContainText(byId.get('desk-incident').reply);
+  await page.getByLabel('Read dialogue aloud').check();
+  await page.getByLabel('Your voice').selectOption('drama3-male-a');
+  await repeat.click();
+  const audio = page.getByRole('region', {name:'Stakeholder reply'}).locator('audio');
+  const repeatClip = clips['student/drama3-male-a/repeat'];
+  expect(repeatClip).toBeTruthy();
+  await expect.poll(() => audio.evaluate(el => !el.paused && el.currentTime > 0 && el.currentSrc.split('/').pop())).toBe(repeatClip);
+  await audio.evaluate(el => { el.currentTime = el.duration - .12; });
+  await expect.poll(() => audio.evaluate(el => !el.paused && el.currentTime > 0 && el.currentSrc.split('/').pop())).toBe(clips['operator/desk-incident']);
+  await page.getByRole('button', {name:'Notebook',exact:true}).click();
+  await page.getByText('Conversation history',{exact:true}).click();
+  const notebook = page.getByRole('region', {name:'Interview notebook'});
+  const pinned = notebook.getByRole('listitem').filter({has: page.getByRole('button', {name: /^Unpin /})});
+  await expect(pinned).toHaveCount(1);
+  await expect(pinned).toContainText(byId.get('desk-incident').evidence);
+  const entries = notebook.locator('details').filter({has: page.getByText('Conversation history', {exact:true})}).getByRole('listitem');
+  await expect(entries).toHaveCount(2);
+  await expect(entries.nth(0)).toContainText(byId.get('desk-incident').label);
+  await expect(entries.nth(1)).toContainText(byId.get('archive-job').label);
+});

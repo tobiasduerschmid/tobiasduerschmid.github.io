@@ -1,0 +1,175 @@
+const {readFile} = require('node:fs/promises');
+const {enterInterview} = require('./helpers/stakeholder-interview');
+const {test, expect} = require('@playwright/test');
+
+const interview = '/SEBook/interviews/concert-cues/';
+const incident = 'Take me back to the last time that happened.';
+
+async function titleLines(title) {
+  return title.evaluate(heading => {
+    const range = document.createRange();
+    range.selectNodeContents(heading);
+    const bounds = heading.getBoundingClientRect();
+    // With tight leading, font metrics can extend past the line box and still
+    // paint inside the header. Check the actual clipping boundary.
+    const vertical = ['hidden','clip'].includes(getComputedStyle(heading).overflowY)
+      ? bounds : heading.closest('header').getBoundingClientRect();
+    const lines = Array.from(range.getClientRects()).filter(rect => rect.width && rect.height);
+    const style = getComputedStyle(heading);
+    const context = document.createElement('canvas').getContext('2d');
+    context.font = style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily;
+    const font = context.measureText(heading.textContent);
+    const aboveInk = Math.max(0, font.fontBoundingBoxAscent - font.actualBoundingBoxAscent);
+    const belowInk = Math.max(0, font.fontBoundingBoxDescent - font.actualBoundingBoxDescent);
+    return {
+      count: new Set(lines.map(rect => Math.round(rect.top))).size,
+      fits: lines.every(rect => rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1
+        && rect.top + aboveInk >= vertical.top - 1 && rect.bottom - belowInk <= vertical.bottom + 1),
+    };
+  });
+}
+
+test('a complete scenario title uses a single line when it fits and wraps into readable lines when space runs out', async ({page}) => {
+  await page.setViewportSize({width:1728,height:972});
+  await enterInterview(page, interview);
+  const title = page.getByRole('heading', {level:1});
+  await page.evaluate(() => document.fonts.ready);
+  expect(await titleLines(title), 'the published title fits on a wide screen').toEqual({count:1, fits:true});
+  // Exercise an author-provided title longer than the two current scenario titles.
+  await title.evaluate(el => { el.textContent = 'Breakfast on two planets and the trouble with tomorrow morning'; });
+  expect(await titleLines(title)).toEqual({count:1, fits:true});
+  await page.setViewportSize({width:320,height:740});
+  const narrow = await titleLines(title);
+  expect(narrow.count).toBeGreaterThan(1);
+  expect(narrow.fits, 'all letters and each wrapped line remain visible').toBe(true);
+  const box = await title.boundingBox();
+  const tools = await page.getByRole('navigation', {name:'Interview tools'}).boundingBox();
+  expect(box.x + box.width).toBeLessThanOrEqual(tools.x + 1);
+});
+
+for (const [width, height, visibleLines] of [[1440,900,3],[375,812,2]]) {
+  test(`at ${width}px quick notes show multiple typed lines and a usable writing width`, async ({page}) => {
+    await page.setViewportSize({width,height});
+    await enterInterview(page, interview);
+    const quick = page.getByRole('textbox', {name:'Quick notes',exact:true});
+    await quick.fill(['What happened?', 'Who saw it?', 'How long?'].slice(0,visibleLines).join('\n'));
+    await expectBottomField(page,quick);
+    const geometry = await quick.evaluate(field => {
+      const style = getComputedStyle(field);
+      const font = document.createElement('canvas').getContext('2d');
+      font.font = style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily;
+      const textWidth = field.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      const textHeight = field.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+      return { columns:textWidth / font.measureText('0').width, rows:textHeight / parseFloat(style.lineHeight),
+        overflows:field.scrollHeight > field.clientHeight + 1 };
+    });
+    expect(geometry.rows).toBeGreaterThanOrEqual(visibleLines - .1);
+    expect(geometry.overflows, 'the complete short draft can be read at once').toBe(false);
+    expect(geometry.columns).toBeGreaterThan(18);
+    if (width > 1000) {
+      expect(geometry.columns, 'a readable desktop writing measure').toBeLessThanOrEqual(90);
+      const rail = await page.getByRole('complementary', {name:'Conversation controls'}).boundingBox();
+      const dock = await page.getByRole('region', {name:'Interview notes'}).boundingBox();
+      expect(rail.y + rail.height, 'the question rail reaches the bottom alongside the notes').toBeGreaterThanOrEqual(height - 2);
+      expect(dock.x + dock.width, 'the dock uses the space beneath the scene').toBeLessThanOrEqual(rail.x + 1);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    await expect(page.getByRole('button',{name:'Notebook',exact:true})).toBeInViewport({ratio:1});
+  });
+}
+
+async function expectBottomField(page, field) {
+  await expect(field).toBeInViewport({ratio:1});
+  await expect(field).toBeEditable();
+  const box = await field.boundingBox();
+  expect(box.y).toBeGreaterThan(page.viewportSize().height / 2);
+  const size = await field.evaluate(element => parseFloat(getComputedStyle(element).fontSize));
+  expect(size, 'notes should be readable while listening').toBeGreaterThanOrEqual(16);
+}
+
+test('notes typed while Jules is speaking stay in the full notebook, on reload, and in the download', async ({page}) => {
+  await page.setViewportSize({width:1440, height:900});
+  await enterInterview(page, interview);
+  const quick = page.getByRole('textbox', {name:'Quick notes',exact:true});
+  await expectBottomField(page, quick);
+  await page.getByRole('button', {name:incident,exact:true}).click();
+  const stage = page.getByRole('region', {name:'Stakeholder reply'});
+  const audio = stage.locator('audio');
+  const currentLine = stage.getByLabel('Reply transcript').locator('[aria-current=true]');
+  await expect(currentLine).toContainText(incident);
+  await audio.evaluate(clip => { clip.currentTime = clip.duration - .12; });
+  await expect(currentLine).toContainText('desk went green');
+  const firstDraft = 'Jules saw desk acceptance.\nWho saw what happened on stage?';
+  await quick.fill(firstDraft);
+  await expect(currentLine).toContainText('desk went green');
+  await expect(audio).toHaveJSProperty('paused', false);
+
+  const open = page.getByRole('button', {name:'Notebook',exact:true});
+  const draft = page.getByRole('textbox', {name:'My requirements and open questions',exact:true});
+  await open.click();
+  await expect(draft).toHaveValue(firstDraft);
+  const revised = firstDraft + '\nCheck the cue number with Mira.';
+  await draft.fill(revised);
+  await page.getByRole('button', {name:'Close notebook'}).click();
+  await expect(quick).toHaveValue(revised);
+  await page.reload();
+  await expect(quick).toHaveValue(revised);
+  await open.click();
+  await expect(draft).toHaveValue(revised);
+  const downloaded = page.waitForEvent('download');
+  await page.getByRole('button', {name:'Download notebook'}).click();
+  const file = await downloaded;
+  expect(await readFile(await file.path(), 'utf8')).toContain(revised);
+});
+
+for (const viewport of [{width:1440,height:900}, {width:375,height:812}]) {
+  test(`at ${viewport.width}px the header leaves room for the interview and keeps its tools reachable`, async ({page}) => {
+    await page.setViewportSize(viewport);
+    await enterInterview(page, interview);
+    const title = page.getByRole('heading', {level:1, name:'Concert cues under pressure'});
+    const header = page.locator('header').filter({has:title});
+    await expect(title).toBeVisible();
+    await expect(page.locator('summary').filter({hasText:/^Change speaker$/})).toHaveCount(0);
+    const roster = [['Mira','Stage manager'], ['Ren','Show archivist'], ['Jules','Cue operator']];
+    const reply = page.getByLabel('Reply transcript');
+    for (const [speaker, role] of roster) {
+      const person = page.getByRole('button', {name:speaker + ' ' + role,exact:true});
+      await expect(person).toBeVisible();
+      await person.click();
+      await expect(person).toHaveAttribute('aria-pressed', 'true');
+      await expect(reply).toContainText(speaker);
+    }
+    await page.evaluate(() => window.scrollTo({top:0, behavior:'instant'}));
+    expect((await header.boundingBox()).height, 'single compact header at normal text size').toBeLessThanOrEqual(45);
+    expect(await title.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16);
+    const tools = [
+      page.getByRole('link', {name:'Back to stakeholder interviews'}),
+      page.getByRole('button', {name:'Briefing',exact:true}),
+      page.getByRole('button', {name:'Full screen',exact:true}),
+      page.getByRole('button', {name:'Notebook',exact:true}),
+    ];
+    for (const tool of tools) {
+      await expect(tool).toBeInViewport({ratio:1});
+      const {width,height} = await tool.boundingBox();
+      expect(Math.min(width, height), 'an accessible control remains easy to target').toBeGreaterThanOrEqual(24);
+    }
+  });
+}
+
+test('a phone reader can write from the dock at the bottom of the question list', async ({page}) => {
+  await page.setViewportSize({width:375, height:812});
+  await enterInterview(page, interview);
+  const quick = page.getByRole('textbox', {name:'Quick notes',exact:true});
+  await expectBottomField(page, quick);
+  const lastFilter = page.getByRole('combobox', {name:'Conversation move'});
+  await page.evaluate(() => window.scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'}));
+  const scrolled = await page.evaluate(() => window.scrollY);
+  expect(scrolled, 'the mobile question list has been scrolled').toBeGreaterThan(0);
+  await expect(lastFilter).toBeInViewport({ratio:1});
+  await lastFilter.selectOption('Probe');
+  await expectBottomField(page, quick);
+  await quick.click();
+  await quick.fill('Ask about the time between cues.');
+  await expect(quick).toBeFocused();
+  await expect(quick).toHaveValue('Ask about the time between cues.');
+});

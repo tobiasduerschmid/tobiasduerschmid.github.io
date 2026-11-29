@@ -83,7 +83,7 @@ info_nav_title: "Browser storage"
       </tr>
       <tr data-storage="cookie" data-key="sebook-narration-preferences">
         <td class="storage-key">sebook-narration-preferences</td>
-        <td>Every narration's shared playback and display preferences: captions and caption size, speed, volume and mute, landscape layout, prediction pauses, animation, and whether to pause only for the final knowledge check. Defaults: captions on at 100%, 1x speed, full volume, unmuted, landscape and predictions on, system motion preference, and all knowledge checks. Saved for one year when changed in a player or <a href="{{ '/settings/' | relative_url }}">My Settings</a>; scoped to every path on this site, with SameSite=Lax and Secure on HTTPS. Scene navigation stays specific to each lesson.</td>
+        <td>Stores narration preferences for captions and their size, speed, volume and mute, landscape layout, prediction pauses, animation, and whether to pause only for the final knowledge check. Stakeholder interviews use the same playback speed for both voices. Defaults are captions on at 100%, 1× speed, full volume, unmuted, landscape and predictions on, system motion preference, and all knowledge checks. Changes in a player or My Settings are saved for one year across this site, with SameSite=Lax and Secure on HTTPS. Scene navigation stays specific to each lesson. <a href="{{ '/settings/' | relative_url }}">My Settings</a></td>
         <td class="status-cell"></td>
         <td class="action-cell"></td>
       </tr>
@@ -276,6 +276,11 @@ info_nav_title: "Browser storage"
         <td class="status-cell"></td>
         <td class="action-cell"></td>
       </tr>
+      <tr data-storage="localStorage" data-key="sebook-interview-student-voice">
+        <td class="storage-key">sebook-interview-student-voice</td>
+        <td>The voice to use for your own lines in stakeholder interviews. Saved when you choose a voice in an interview or in My Settings.</td>
+        <td class="status-cell"></td><td class="action-cell"></td>
+      </tr>
       <tr data-storage="localStorage" data-key="tts-voice-name">
         <td class="storage-key">tts-voice-name</td>
         <td>Selected text-to-speech voice for the read-aloud feature.</td>
@@ -408,7 +413,7 @@ info_nav_title: "Browser storage"
   </table>
   <p class="cookies-prefix-note">
     <em>Prefixes:</em>
-    <code>tutorial-progress-&lt;id&gt;</code> &mdash; saved code (including separate lesson drafts for files that reuse a name and per-step shell pipeline commands), current step, completion records, and lesson identities used to match progress after tutorial updates. Diagram challenge steps add your answers there: what you chose from the code and with the diagram, your sentences and pinned file lines, your confidence, and how long each part took while the step was shown. Design review steps add your review comment, the local model's ratings of each check, and your self-check after comparing with the expert review. Smalltalk includes accepted code and unaccepted drafts; live objects and terminal variables are not saved &middot;
+    <code>tutorial-progress-&lt;id&gt;</code> &mdash; saved code (including separate lesson drafts for files that reuse a name and per-step shell pipeline commands), current step, completion records, and lesson identities used to match progress after tutorial updates. Diagram challenge steps add your answers there: what you chose from the code and with the diagram, your sentences and pinned file lines, your confidence, and how long each part took while the step was shown. Design review steps add your review comment, the local model's ratings of each check, and your self-check after comparing with the expert review. Stakeholder interview entries (<code>tutorial-progress-interview-&lt;scenario&gt;</code>) contain the selected speaker, the people you’ve met, conversation history, pinned evidence, and your notebook draft. Smalltalk includes accepted code and unaccepted drafts; live objects and terminal variables are not saved &middot;
     <code>tutorial-editor-split-&lt;id&gt;</code> &mdash; split-pane editor on/off &middot;
     <code>tutorial-cooldown-&lt;id&gt;</code> &mdash; per-step "Test My Work" cooldown end times &middot;
     <code>tutorial-time-practice-&lt;id&gt;</code> &mdash; timed-practice deadlines and lockout windows &middot;
@@ -971,6 +976,7 @@ info_nav_title: "Browser storage"
 
   // -------- Render dynamic per-tutorial keys --------
   var DYNAMIC_PREFIXES = [
+    { prefix: 'tutorial-progress-interview-', label: 'Stakeholder interview history, pinned sources, and notebook draft' },
     { prefix: 'tutorial-progress-',                       label: 'Saved tutorial work (code, command drafts, diagram challenge answers and times, design review comments, current lesson, completion records &amp; lesson identities)' },
     { prefix: 'tutorial-editor-split-',                   label: 'Tutorial split-pane editor preference' },
     { prefix: 'tutorial-cooldown-',                       label: '"Test My Work" cooldown end times (per step)' },

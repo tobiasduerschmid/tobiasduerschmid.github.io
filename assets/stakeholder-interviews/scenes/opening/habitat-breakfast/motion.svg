@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160" viewBox="0 0 820 461.25">
+  <title>Crosswinds lift fine dust along the dry canyon below Noor’s window</title>
+  <defs>
+    <!-- The dust lies behind the outpost, bridge, rail and breakfast table. -->
+    <clipPath id="exposed-valley">
+      <path d="M298 117c53 1 92 12 138 10 39 0 99-5 159 0l-5 20-21 8-20 10-50 15-36 11-46 3-29-8-38-6-34-19z"/>
+    </clipPath>
+    <radialGradient id="suspended-dust">
+      <stop stop-color="#f7d2ae" stop-opacity=".8"/>
+      <stop offset=".38" stop-color="#ecbea6" stop-opacity=".54"/>
+      <stop offset=".72" stop-color="#deb4a9" stop-opacity=".22"/>
+      <stop offset="1" stop-color="#dbaaa0" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <style>
+    .wind { display: none; }
+    @media screen and (prefers-reduced-motion: no-preference) {
+      .wind { display: inline; }
+      .lee { animation: dust 19s cubic-bezier(.32,.08,.68,.93) -8s infinite; }
+      .floor { animation: dust 14s cubic-bezier(.3,.09,.62,.93) -3s infinite; }
+    }
+    @keyframes dust {
+      0% { opacity: 0; transform: translate(-12px, 1px); }
+      32% { opacity: .53; }
+      68% { opacity: .42; }
+      100% { opacity: 0; transform: translate(22px, -2px); }
+    }
+  </style>
+  <g class="wind" clip-path="url(#exposed-valley)" fill="url(#suspended-dust)">
+    <g class="lee">
+      <ellipse cx="362" cy="139" rx="43" ry="2.6" transform="rotate(5 362 139)"/>
+      <ellipse cx="386" cy="141" rx="16" ry="1.9"/>
+    </g>
+    <g class="floor">
+      <ellipse cx="477" cy="172" rx="37" ry="2.8" transform="rotate(-9 477 172)"/>
+      <ellipse cx="492" cy="167" rx="16" ry="2.1" transform="rotate(-7 492 167)"/>
+    </g>
+  </g>
+</svg>

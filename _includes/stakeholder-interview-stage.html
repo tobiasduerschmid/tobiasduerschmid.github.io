@@ -1,0 +1,43 @@
+<section class="interview-stage" data-interview-stage aria-label="Stakeholder reply">
+  <div class="interview-stage__scene">
+    <div data-stage-setting></div>
+    <template data-setting-for="">{% include stakeholder-interview-setting.html scene=interview.scene %}</template>
+    {% for person in interview.stakeholders %}{% if person.scene %}
+      <template data-setting-for="{{ person.id | escape }}">{% include stakeholder-interview-setting.html scene=person.scene %}</template>
+    {% endif %}{% endfor %}
+    <div class="interview-stage__picture" data-stage-portrait data-avatar-script="{{ '/js/se-gym-hero-avatar.js' | relative_url }}" data-avatar-template="{{ '/assets/se-gym-hero-template.svg' | relative_url }}" aria-hidden="true"></div>
+  </div>
+  <div class="interview-stage__speech">
+    <div class="interview-stage__dialogue" role="group" aria-label="Reply transcript">
+      <p class="interview-stage__byline" data-stage-byline><strong data-stage-name></strong> <span data-stage-role></span></p>
+      <div class="interview-stage__transcript" role="region" aria-label="Conversation text" tabindex="0" data-stage-transcript>
+        <div aria-live="polite">
+          <div class="interview-stage__question" data-stage-student-line hidden><strong>You</strong> <span data-stage-question></span></div>
+          <div class="interview-stage__reply" data-stage-reply-line>
+            <p class="interview-stage__caption" data-stage-caption></p>
+          </div>
+        </div>
+        <p class="interview-discovery" data-discovery hidden><span data-lead-notice role="status"></span> <a href="#interview-leads-title">See open leads</a></p>
+        <p class="interview-stage__notice" data-stage-status role="status"></p>
+      </div>
+    </div>
+    <div class="interview-stage__actions">
+      <div class="interview-stage__controls">
+        <button type="button" data-stage-play aria-label="Play reply" disabled>Play</button>
+        <button type="button" data-stage-replay aria-label="Replay reply" disabled>Replay</button>
+        <button type="button" data-pin-current aria-label="Pin quote to notebook" disabled><span data-pin-label>Pin</span><span class="interview-pin-detail"> quote</span></button>
+      </div>
+      <details class="interview-audio-menu" data-compact-panel open>
+        <summary aria-label="Sound and voice">Sound<span class="interview-audio-menu__detail"> and voice</span></summary>
+        <div class="interview-speech-options">
+        <label class="interview-sound"><input type="checkbox" data-sound checked> Read dialogue aloud</label>
+        <label class="interview-voice">Your voice
+          <select data-student-voice>{% for voice in site.data.interview_student_voices %}<option value="{{ voice.id | escape }}">{{ voice.label | escape }}</option>{% endfor %}</select>
+        </label>
+        {% include narration-player-speed.html label="Playback speed" %}
+        </div>
+      </details>
+    </div>
+    <audio preload="none" data-stage-audio></audio>
+  </div>
+</section>

@@ -730,3 +730,16 @@
 .oc-compass-face { fill: #1d2c55; }
 .oc-compass-north { fill: #e8553f; }
 .oc-compass-south { fill: #f3f5f8; }
+
+/* The station and habitat share a crew uniform with an embroidered orbital patch. */
+.oc-figure--flight-crew {
+  --oc-cloth: #305764;
+  --oc-cloth-shade: #172e3c;
+  --oc-cloth-light: #668891;
+}
+.oc-figure--flight-crew .oc-top-stop-0 { stop-color: #517a82; }
+.oc-figure--flight-crew .oc-top-stop-1 { stop-color: #345b68; }
+.oc-figure--flight-crew .oc-top-stop-2 { stop-color: #27464f; }
+.oc-figure--flight-crew .oc-flight-piping { fill: none; stroke: #91aca9; stroke-width: .65; }
+.oc-figure--flight-crew .oc-flight-patch { fill: #223c52; stroke: #dfb472; stroke-width: .65; }
+.oc-figure--flight-crew .oc-flight-orbit { fill: none; stroke: #f3d6a6; stroke-width: .65; stroke-linecap: round; }

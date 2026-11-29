@@ -1,0 +1,63 @@
+/** Mount only the current place's moving details. The base illustration is always present. */
+export function bindScenery(button, setAmbientMotion) {
+  if (!button) return () => {};
+  const preference = matchMedia('(prefers-reduced-motion: reduce)');
+  const label = button.querySelector('span');
+  const icon = button.querySelector('i');
+  let region;
+  let current;
+  let layer;
+  let art;
+  let paused = false;
+  let portrait = false;
+
+  function update() {
+    const reduced = preference.matches || document.documentElement.classList.contains('prm-reduce');
+    const available = Boolean(current || portrait) && !reduced;
+    const playing = available && !paused && !document.hidden;
+    region?.classList.toggle('is-moving', playing);
+    setAmbientMotion(portrait && playing);
+    if (art) {
+      // Target the authored moving groups in the same SVG drawing. The plain URL is its still frame.
+      const source = art.getAttribute('src').split('#')[0] + (playing ? '#in-motion' : '');
+      if (art.getAttribute('src') !== source) art.setAttribute('src', source);
+    }
+    button.hidden = !available;
+    label.textContent = paused ? 'Play scenery' : 'Pause scenery';
+    button.title = label.textContent;
+    icon.classList.toggle('fa-play', paused);
+    icon.classList.toggle('fa-pause', !paused);
+
+    if (current && playing) {
+      if (!layer) {
+        layer = document.createElement('img');
+        layer.className = 'interview-scene-motion';
+        layer.alt = '';
+        layer.decoding = 'async';
+        layer.src = current.dataset.sceneryLayer;
+        current.after(layer);
+      }
+    } else {
+      layer?.remove();
+      layer = null;
+    }
+  }
+
+  button.addEventListener('click', () => { paused = !paused; update(); });
+  preference.addEventListener('change', update);
+  document.addEventListener('visibilitychange', update);
+  new MutationObserver(update).observe(document.documentElement, {attributes:true, attributeFilter:['class']});
+
+  return next => {
+    region = next;
+    portrait = region.hasAttribute('data-interview-stage');
+    art = region.querySelector('[data-scenery-art]');
+    const template = region.querySelector('template[data-scenery-layer]');
+    if (template !== current) {
+      layer?.remove();
+      layer = null;
+      current = template;
+    }
+    update();
+  };
+}

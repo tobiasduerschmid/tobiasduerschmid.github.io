@@ -1,0 +1,265 @@
+const { test, expect } = require('@playwright/test');
+const {enterInterview} = require('./helpers/stakeholder-interview');
+
+const interview = '/SEBook/interviews/concert-cues/';
+const clipUrl = '**/assets/stakeholder-interviews/speech/*.mp3';
+const incident = 'Take me back to the last time that happened.';
+
+async function openConcert(page) {
+  await enterInterview(page, interview);
+  const payload = await (await page.request.get(interview + 'scenario.json')).json();
+  const stage = page.getByRole('region', { name: 'Stakeholder reply' });
+  return { stage, audio: stage.locator('audio'), clips: payload.clips };
+}
+
+async function expectRecording(audio, name) {
+  expect(name, 'A published recording must exist for the selected voice and line').toBeTruthy();
+  await expect.poll(() => audio.evaluate(clip => clip.currentTime > 0 && !clip.paused ? clip.currentSrc.split('/').pop() : '')).toBe(name);
+}
+
+async function finishRecording(audio) {
+  await audio.evaluate(clip => { clip.currentTime = Math.max(0, clip.duration - .12); });
+}
+
+async function expectStillPortrait(stage, clock) {
+  // Compare painted pixels during actual playback without depending on SVG internals.
+  const portrait = stage.locator('[data-stage-portrait]');
+  await expect(portrait).toHaveAttribute('data-face-state', /^(ready|drawn|fallback)$/);
+  const still = await portrait.screenshot();
+  const measuredAt = await clock.evaluate(clip => clip.currentTime);
+  await expect.poll(() => clock.evaluate(clip => clip.currentTime)).toBeGreaterThan(measuredAt + .3);
+  expect((await portrait.screenshot()).equals(still), 'the reduced-motion portrait stays still during playback').toBe(true);
+}
+
+test('first meetings voice Hi and the introduction while the next questions are available', async ({page}) => {
+  await page.addInitScript(() => {
+    window.interviewRecordings = [];
+    document.addEventListener('playing', event => {
+      if (event.target.matches('audio[data-stage-audio]')) {
+        window.interviewRecordings.push(event.target.currentSrc.split('/').pop());
+      }
+    }, true);
+  });
+  const {stage, audio, clips} = await openConcert(page);
+  const transcript = stage.getByLabel('Reply transcript');
+  const voice = await page.getByLabel('Your voice').inputValue();
+  const choices = page.getByRole('group', {name:'Your next turn'});
+  await expect(transcript.getByText('Hi', {exact:true})).toBeVisible();
+  await expectRecording(audio, clips['operator/intro']);
+  expect(await page.evaluate(() => window.interviewRecordings)).toEqual([clips['student/' + voice + '/intro'], clips['operator/intro']]);
+  await expect(choices.getByRole('button', {name:incident})).toBeEnabled();
+  await page.getByLabel('Your voice').selectOption('drama3-male-a');
+  await page.getByRole('button', {name:'Mira Stage manager'}).click();
+  await expectRecording(audio, clips['stage-manager/intro']);
+  expect(await page.evaluate(() => window.interviewRecordings.slice(-2))).toEqual([clips['student/drama3-male-a/intro'], clips['stage-manager/intro']]);
+  await choices.getByRole('button', {name:/where you were standing/}).click();
+  await expectRecording(audio, clips['student/drama3-male-a/stage-moment']);
+
+  await page.getByRole('button', {name:'Jules Cue operator'}).click();
+  await expect(transcript.getByText('Hi', {exact:true})).toBeVisible();
+  await expect(stage.getByRole('button', {name:'Play dialogue', exact:true})).toBeEnabled();
+  await expect(audio).toHaveJSProperty('paused', true);
+  await page.reload();
+  await expect(transcript.getByText('Hi', {exact:true})).toBeVisible();
+  expect(await page.evaluate(() => window.interviewRecordings)).toEqual([]);
+});
+
+test('playback speed applies immediately to both voices, replays, and the next visit on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { stage, audio, clips } = await openConcert(page);
+  const speed = stage.getByLabel('Playback speed');
+  async function openSoundOptions() {
+    if (!await speed.isVisible()) await stage.getByText('Sound and voice', { exact: true }).click();
+  }
+  await openSoundOptions();
+  await speed.selectOption('1.5');
+  await page.getByRole('button', { name: incident, exact: true }).click();
+  const voice = await page.getByLabel('Your voice').inputValue();
+  await expectRecording(audio, clips['student/' + voice + '/desk-incident']);
+  await expect(audio).toHaveJSProperty('playbackRate', 1.5);
+  await speed.selectOption('0.75');
+  await expect(audio).toHaveJSProperty('playbackRate', .75);
+  await finishRecording(audio);
+  await expectRecording(audio, clips['operator/desk-incident']);
+  await expect(audio).toHaveJSProperty('playbackRate', .75);
+  await stage.getByRole('button', { name: 'Replay dialogue' }).click();
+  await expectRecording(audio, clips['student/' + voice + '/desk-incident']);
+  await expect(audio).toHaveJSProperty('playbackRate', .75);
+  await page.reload();
+  await openSoundOptions();
+  await expect(speed).toHaveValue('0.75');
+  await stage.getByRole('button', { name: 'Play dialogue', exact: true }).click();
+  await expectRecording(audio, clips['student/' + voice + '/desk-incident']);
+  await expect(audio).toHaveJSProperty('playbackRate', .75);
+});
+
+test('asking for a repeat voices the request and repeats the exact reply, including an introduction', async ({ page }) => {
+  const { stage, audio, clips } = await openConcert(page);
+  const repeat = page.getByRole('button', { name: 'Could you say that again?', exact: true });
+  const sound = page.getByLabel('Read dialogue aloud');
+  const intro = await stage.locator('[data-stage-caption]').textContent();
+  const voice = page.getByLabel('Your voice');
+  await voice.selectOption('drama3-female6');
+  await repeat.click();
+  await expectRecording(audio, clips['student/drama3-female6/repeat']);
+  await expect(stage.getByLabel('Reply transcript')).toContainText('Could you say that again?');
+  await finishRecording(audio);
+  await expectRecording(audio, clips['operator/intro']);
+  await expect(stage.getByLabel('Reply transcript')).toContainText(intro);
+  await sound.uncheck();
+  await page.getByRole('button', { name: incident, exact: true }).click();
+  const answer = await stage.locator('[data-stage-caption]').textContent();
+  expect(answer).not.toBe(intro);
+  await repeat.click();
+  await expect(audio).toHaveJSProperty('paused', true);
+  await expect(stage.getByLabel('Reply transcript')).toContainText('Could you say that again?');
+  await expect(stage.getByLabel('Reply transcript')).toContainText(answer);
+  await voice.selectOption('drama3-male-a');
+  await stage.getByRole('button', { name: 'Play dialogue', exact: true }).click();
+  await expectRecording(audio, clips['student/drama3-male-a/repeat']);
+  await finishRecording(audio);
+  await expectRecording(audio, clips['operator/desk-incident']);
+});
+
+test('a selected student voice asks first, the stakeholder answers second, and replay starts with the question', async ({ page }) => {
+  const { stage, audio, clips } = await openConcert(page);
+  const voice = 'drama3-male-a';
+  await page.getByLabel('Your voice').selectOption(voice);
+  await page.getByRole('button', { name: incident, exact: true }).click();
+  const student = clips['student/' + voice + '/desk-incident'];
+  await expectRecording(audio, student);
+  await expect(stage.getByLabel('Reply transcript')).toContainText(incident);
+  await expect(stage.locator('[aria-current=true]')).toContainText(incident);
+  const face = stage.getByTestId('song-hero-head');
+  await expect(face).toBeVisible();
+  await expect(face.locator('.song-hero-singing-mouth')).toBeHidden();
+  await stage.getByRole('button', { name: 'Pause dialogue' }).click();
+  await expect.poll(() => audio.evaluate(clip => clip.paused)).toBe(true);
+  await stage.getByRole('button', { name: 'Resume dialogue' }).click();
+  await expectRecording(audio, student);
+  await finishRecording(audio);
+  await expectRecording(audio, clips['operator/desk-incident']);
+  await expect(stage.locator('[aria-current=true]')).toContainText('desk went green');
+  await stage.getByRole('button', { name: 'Replay dialogue' }).click();
+  await expectRecording(audio, student);
+});
+
+test('an unavailable student recording still plays the answer and preserves both printed lines', async ({ page }) => {
+  const { stage, audio, clips } = await openConcert(page);
+  await page.getByLabel('Your voice').selectOption('drama3-female6');
+  await page.route('**/' + clips['student/drama3-female6/desk-incident'], route => route.abort('failed'));
+  await page.getByRole('button', { name: incident, exact: true }).click();
+  await expectRecording(audio, clips['operator/desk-incident']);
+  await expect(stage.getByRole('status')).toContainText('your question');
+  const transcript = stage.getByLabel('Reply transcript');
+  await expect(transcript).toContainText(incident);
+  await expect(transcript).toContainText('desk went green');
+});
+
+test('changing voices interrupts a student mid-question, leaves an answer playing, and affects the next replay', async ({ page }) => {
+  const { stage, audio, clips } = await openConcert(page);
+  const choices = page.getByLabel('Your voice');
+  const female = clips['student/drama3-female6/desk-incident'];
+  const male = clips['student/drama3-male-a/desk-incident'];
+  await choices.selectOption('drama3-female6');
+  await page.getByRole('button', { name: incident, exact: true }).click();
+  await expectRecording(audio, female);
+  await choices.selectOption('drama3-male-a');
+  await expect.poll(() => audio.evaluate(clip => clip.paused)).toBe(true);
+  await stage.getByRole('button', { name: 'Play dialogue', exact: true }).click();
+  await expectRecording(audio, male);
+  await finishRecording(audio);
+  await expectRecording(audio, clips['operator/desk-incident']);
+  await choices.selectOption('drama3-female6');
+  await expectRecording(audio, clips['operator/desk-incident']);
+  await stage.getByRole('button', { name: 'Replay dialogue' }).click();
+  await expectRecording(audio, female);
+});
+
+test('switching stakeholders while a question buffers cancels the pending answer', async ({ page }) => {
+  const { stage, audio, clips } = await openConcert(page);
+  const delayed = clips['student/drama3-female6/desk-incident'];
+  const observed = new Set();
+  page.on('request', request => observed.add(new URL(request.url()).pathname.split('/').pop()));
+  let release;
+  const hold = new Promise(resolve => { release = resolve; });
+  await page.route('**/' + delayed, async route => {
+    await hold;
+    // The old URL may have already been cancelled by the browser.
+    await route.abort('failed').catch(() => {});
+  });
+  await page.getByLabel('Your voice').selectOption('drama3-female6');
+  const buffering = page.waitForRequest(request => request.url().endsWith('/' + delayed));
+  await page.getByRole('button', { name: incident, exact: true }).click();
+  await buffering;
+  try {
+    await page.getByRole('button', { name: /Mira.*Stage manager/i }).click();
+  } finally {
+    release();
+  }
+  await expectRecording(audio, clips['stage-manager/intro']);
+  await expect(stage.getByLabel('Reply transcript')).not.toContainText(incident);
+  await page.getByRole('button', {name:/where you were standing/}).click();
+  await expectRecording(audio, clips['student/drama3-female6/stage-moment']);
+  expect(observed.has(clips['operator/desk-incident'])).toBe(false);
+});
+
+test('a stakeholder listens still through the student line and honors a saved reduced-motion preference on their answer', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto(interview + '?reduce-motion=1');
+  const { stage, audio, clips } = await openConcert(page);
+  await page.getByLabel('Your voice').selectOption('drama3-male-a');
+  await page.getByRole('button', { name: incident, exact: true }).click();
+  await expectRecording(audio, clips['student/drama3-male-a/desk-incident']);
+  await expectStillPortrait(stage, audio);
+  await finishRecording(audio);
+  await expectRecording(audio, clips['operator/desk-incident']);
+  await expectStillPortrait(stage, audio);
+});
+
+test('with sound off a new meeting can be read, played on demand, paused and replayed', async ({ page }) => {
+  const {stage:speaker, audio:recordedReply, clips} = await openConcert(page);
+  await page.getByLabel('Read dialogue aloud').uncheck();
+  await page.getByRole('button', {name:'Mira Stage manager'}).click();
+  const play = speaker.getByRole('button', { name: 'Play dialogue', exact: true });
+  const voice = await speaker.getByLabel('Your voice').inputValue();
+  await expect(play).toBeEnabled();
+  await expect(speaker.getByLabel('Reply transcript').getByText('Hi', {exact:true})).toBeVisible();
+  await expect(recordedReply).toHaveJSProperty('paused', true);
+  await play.click();
+  await expectRecording(recordedReply, clips['stage-manager/intro']);
+  await speaker.getByRole('button', { name: 'Pause dialogue' }).click();
+  await expect(recordedReply).toHaveJSProperty('paused', true);
+  await speaker.getByRole('button', { name: 'Replay dialogue' }).click();
+  await expectRecording(recordedReply, clips['student/' + voice + '/intro']);
+  await expectRecording(recordedReply, clips['stage-manager/intro']);
+});
+
+test('a missing recording preserves the visible reply and permits retry', async ({ page }) => {
+  await page.route(clipUrl, route => route.abort('failed'));
+  await enterInterview(page, interview);
+  const speaker = page.getByRole('region', { name: 'Stakeholder reply' });
+  const { scenario, clips } = await (await page.request.get(interview + 'scenario.json')).json();
+  const spokenLine = speaker.getByText(scenario.stakeholders[0].intro, {exact:true});
+  await expect(spokenLine).toBeVisible();
+  await expect(speaker.getByRole('status')).toContainText('Audio could not play');
+  await expect(spokenLine).toBeVisible();
+  await page.unroute(clipUrl);
+  await speaker.getByRole('button', { name: 'Play dialogue', exact: true }).click();
+  await expectRecording(speaker.locator('audio'), clips['operator/intro']);
+});
+
+test('a speaker change interrupts the old recording; reduced motion keeps the next speaker still', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const {stage:speaker, audio:clock, clips} = await openConcert(page);
+  await page.getByRole('checkbox', { name: 'Read dialogue aloud' }).uncheck();
+  const play = speaker.getByRole('button', { name: 'Play dialogue', exact: true });
+  await play.click();
+  await expectRecording(clock, clips['operator/intro']);
+  await page.getByRole('button', { name: /Mira.*Stage manager/i }).click();
+  await expect(speaker.getByLabel('Reply transcript')).toContainText('Mira');
+  await expect.poll(() => clock.evaluate(clip => clip.paused)).toBe(true);
+  await play.click();
+  await expectRecording(clock, clips['stage-manager/intro']);
+  await expectStillPortrait(speaker, clock);
+});

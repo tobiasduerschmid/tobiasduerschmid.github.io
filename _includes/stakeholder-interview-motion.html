@@ -1,0 +1,2 @@
+{% assign motion_layer = page.scenery_layers[include.backdrop] %}
+{% if motion_layer %}<template data-scenery-layer="{{ motion_layer | relative_url | escape }}"></template>{% endif %}

@@ -1,0 +1,735 @@
+id: mars-friends
+title: Two mugs, two planets
+brief: >-
+  A residents’ cooperative on Mars has hired your software company to build a personal correspondence service for friends on two planets. Today personal messages ride on the settlement’s operations relay. A radio signal needs minutes to cross, so every answer is a second journey. Ari in Seattle and Noor at a surface habitat have just started sharing breakfast by message. Midweek it worked, last Saturday it did not, and Val’s relay station carried both. Interview all three through recorded exchanges. Ask what each was trying to do, what they actually did, what made it harder, and how they would know it had gone well. Then draft user stories and measurable quality attribute scenarios, and note one open question that could change the design.
+scene:
+  location: Earth–Mars correspondence desk
+  objective: Find out what each person needs from messages between two planets.
+  backdrop: /assets/stakeholder-interviews/scenes/mars-friends.svg
+handoff:
+  label: Design the next breakfast
+  url: /SEBook/interviews/mars-friends/design/
+goals:
+  - id: shared-ritual
+    label: What makes this breakfast worth keeping for each friend?
+    requires: [ari-ritual, noor-story]
+    feedback: Draft a user story in one friend’s voice and take its benefit from their own words. Then check it against the other friend’s account. Did either of them ask for speed?
+  - id: whose-clock
+    label: How could each friend recognize the breakfast being proposed?
+    requires: [[ari-clock, ari-invite, ari-moved], [noor-meant, noor-two-breakfasts, noor-change]]
+    feedback: Write a user story for the invitation. Say what each friend must see before agreeing, and add an acceptance example in which the two breakfasts happen hours apart, and one in which a shift moves a breakfast after both friends agreed.
+  - id: receipt
+    label: What can the service truthfully tell a sender who is waiting?
+    requires: [[ari-reassurance, ari-status], [val-unknown, val-two]]
+    feedback: Separate the feature Ari asked for from what Ari needed in order to decide. Attribute each fact to whatever could observe it, and say how old that news is by the time it reaches Earth.
+  - id: permission
+    label: Who decides what a sender learns about a message being opened?
+    requires: [[noor-signal, noor-repair], val-privacy]
+    feedback: Name the fact the service may report without Noor, the fact that stays her choice, and what Ari sees when she chooses to say nothing.
+  - id: quality-scenario
+    label: How would the cooperative test a quiet morning?
+    requires: [noor-tolerance, val-boundary, val-count]
+    feedback: Write the source, stimulus, environment, artifact, response and response measure. Name the clock that starts the measurement, its unit, and which mornings count. These numbers came from Noor and Val. Label any other number as your own proposal.
+  - id: late-or-ordinary
+    label: What should stay sealed, and who may open it?
+    requires: [[ari-late, ari-tin], [noor-late, noor-both-mugs]]
+    feedback: Compare sealing each ending until its reader’s breakfast with holding both until both are written. Say which part of the friendship each design protects, and what happens in a week when only one ending exists.
+  - id: steward
+    label: What does the person who runs the relay need from the service?
+    requires: [[val-needs, val-volume, val-limits]]
+    feedback: Write a user story for the person who runs the relay. Check that it needs nobody to read, carry or look up a message by hand, and pick something the cooperative could count.
+  - id: physics
+    label: Which facts about distance and time must every promise respect?
+    requires: [[val-light, val-clock, val-how-long], [val-sol, val-conjunction, val-boundary]]
+    feedback: For each fact, write the condition it adds to an acceptance criterion. How old may a status be? Which stretch can a timing promise cover? Whose minute is it?
+  - id: open-question
+    label: What is still undecided that could change the design?
+    requires: [[val-disconnect, val-needs, noor-close, noor-both-mugs]]
+    feedback: Write the question, name the person who could answer it, and say which decision their answer would change.
+opening:
+  voice: drama3-female6
+  beats:
+    - id: commission
+      artwork: /assets/stakeholder-interviews/scenes/opening/residents-cooperative
+      lighting: sunrise
+      focus: [51, 36]
+      view: wide
+      title: Messages between planets
+      text: It is a few decades from now. Several hundred people live in a settlement on Mars, and nearly all of them have someone on Earth they miss. The residents run the settlement as a cooperative, and that cooperative has just hired your software company.
+    - id: service
+      artwork: /assets/stakeholder-interviews/scenes/opening/habitat-breakfast
+      lighting: sunrise
+      focus: [47, 28]
+      view: desk
+      title: What the cooperative wants built
+      text: They want a personal correspondence service, a place for messages, photos and small rituals between friends on two planets. Today personal messages ride on the settlement's operations relay, which forwards them automatically. That relay was built for work orders and supply lists. Nobody has yet asked what friends need from it.
+    - id: distance
+      artwork: /assets/stakeholder-interviews/scenes/opening/orbital-relay
+      lighting: orbit
+      focus: [54, 14]
+      view: wide
+      title: Not ordinary messaging
+      text: This is not ordinary messaging. A radio signal needs minutes to cross between the planets, so nothing is live, and every answer is a second journey. Val, who looks after the relay station in Mars orbit, can explain what else makes it hard.
+    - id: people
+      artwork: /assets/stakeholder-interviews/scenes/opening/seattle-breakfast
+      focus: [56, 74]
+      view: stage
+      title: Three people, one breakfast
+      text: The cooperative suggests you start with one Saturday breakfast. Ari, in Seattle, and Noor, at a surface habitat on Mars, used to share an apartment. They have just started sharing breakfast by message. Midweek it worked. Last Saturday it did not, and Val's relay carried both. Each of the three knows a different part of what happened.
+    - id: assignment
+      artwork: /assets/stakeholder-interviews/scenes/opening/interview-desk
+      focus: [49, 64]
+      view: desk
+      title: Your interview assignment
+      text: You will interview them by recorded message, one question and one answer at a time. Ask what each person was trying to do, what they actually did, what made it harder, and how they would know it had gone well. Bring back user stories and quality attribute scenarios the cooperative could test, and one question that is still open.
+stakeholders:
+  - id: ari
+    name: Ari
+    scene:
+      location: Kitchen in Seattle, Earth
+      backdrop: /assets/stakeholder-interviews/scenes/earth-kitchen.svg
+    role: Friend on Earth
+    cast: casual-hoodie
+    portrait: /assets/stakeholder-interviews/cast/ari.webp
+    face:
+      appearance:
+        skin: '#d4a183'
+        hairColor: '#52372f'
+        eyeColor: '#566445'
+        headStyle: soft-square
+        hairStyle: clean-taper
+        eyebrowStyle: full-straight
+        eyeShape: relaxed-almond
+        noseShape: prominent-straight
+        mouthStyle: closed-smile
+        facialHair: trimmed-beard
+    voice: drama3-jules
+    intro: Hey, I'm Ari. You've caught me in my kitchen in Seattle. I've got coffee, and I've burnt the toast again, so, normal morning. Noor says you're the people building the new messaging thing? Ask me whatever. Just so you know, last Saturday is still kind of a sore spot.
+    turns:
+      # Three ways to begin. The wishlist answers with a feature. The need behind it comes out in the follow-ups.
+      - id: ari-ritual
+        kind: Open
+        label: What are these breakfasts with Noor, and what do you get out of them?
+        keywords: [ritual, story, purpose, why, friendship, how it started]
+        reply: Oh, okay. So we were roommates for five years, before she left. One Saturday the last two slices of toast just vanished. It was probably me, honestly. Anyway, we made up this whole story about the woman upstairs stealing them, and we each wrote an ending and hid it under our mug. We've swapped endings at breakfast ever since. And look, I can wait a whole day to hear what Noor thought of mine. I just want it to be over breakfast. Hers and mine.
+        evidence: I can wait a whole day to hear what Noor thought of mine. I just want it to be over breakfast.
+      - id: ari-means-breakfast
+        kind: Probe
+        follows: [ari-ritual]
+        label: What do you mean by “hers and mine”?
+        keywords: [hers and mine, what do you mean, clarify, same time, together]
+        reply: I mean she reads mine at her breakfast, and I read hers at mine. It doesn't have to be the same hour. It used to be one table, and now it's two, a long way apart. As long as each of us is sitting down with a mug when we open it, that's breakfast together to me. If she reads it standing in a corridor, that's just a message.
+        evidence: As long as each of us is sitting down with a mug when we open it, that's breakfast together to me.
+      - id: ari-breakfast
+        kind: Open
+        label: Walk me through last Saturday morning, step by step.
+        keywords: [incident, last time, what happened, saturday, walk me through]
+        reply: Ugh. Okay. So Wednesday we finally did one by message, and it worked. I sent mine at eight, hers came back before my coffee was gone. So Friday I texted her, “Breakfast tomorrow? I've got an ending.” And she wrote back, “Tomorrow. Yes.” Saturday at eight I put out both mugs, took a picture of her blue one, and sent it off with my ending. And then, nothing. Nine, nothing. Ten, nothing. By lunch I'd written her this whole apology. Never sent it.
+        evidence: So Friday I texted her, “Breakfast tomorrow? I've got an ending.” And she wrote back, “Tomorrow. Yes.”
+      - id: ari-wishlist
+        kind: Open
+        unless: [ari-silence, ari-reassurance, ari-read-receipt, ari-respect, ari-status]
+        label: What would you like the new service to do?
+        keywords: [features, wishlist, want, solution, new service, should do]
+        reply: Oh, that's easy. Tell me the moment Noor has read my message. That's it, that's the whole wishlist. Just one little word on my phone that says “Seen”. If I'd had that last Saturday, I would've saved myself a very long morning and a very dumb apology. Build that, and I'll be your happiest customer on this planet.
+        evidence: Tell me the moment Noor has read my message.
+      # The Saturday incident from Ari's side
+      - id: ari-clock
+        kind: Probe
+        requires: [ari-breakfast]
+        unless: [ari-invite]
+        label: When you wrote “tomorrow”, which morning were you picturing?
+        keywords: [tomorrow, which morning, time, date, seattle, picture]
+        reply: Same as Wednesday. Eight o'clock, right here, radio on. It had just worked, so it didn't even occur to me to say it. I'm looking at the message now and it's just the one word. Nothing about Seattle. Nothing about eight. I guess I figured Wednesday was the plan, and the plan doesn't change.
+        evidence: Nothing about Seattle. Nothing about eight.
+      - id: ari-silence
+        kind: React
+        gesture: chest
+        requires: [ari-breakfast]
+        label: That sounds like a lonely breakfast. What did you think had happened?
+        keywords: [worry, feeling, afraid, silence, apology, lonely]
+        reply: Honestly? That she'd read my ending and hated it. Or, I don't know, that breakfast was just my thing now. She's out there growing lettuce on another planet and I'm sending her toast jokes. So I wrote this long apology for bugging her. All I wanted was some sign she'd read it. A thumbs up. Anything.
+        evidence: That she'd read my ending and hated it.
+      - id: ari-checked
+        kind: Probe
+        requires: [[ari-breakfast, ari-wishlist]]
+        label: Can you show me what your phone said after you sent it last Saturday?
+        keywords: [phone, status, sent, check, resend, duplicate, twice]
+        reply: One word. “Sent.” It said “Sent” at eight, and it still said “Sent” at nine thirty. Which could mean lost, or late, or sitting right in front of her, right? Same word. So I sent the whole thing again, photo and everything, in case the first one was too big. And then I had two messages that said “Sent” and I still had no clue.
+        evidence: So I sent the whole thing again
+      # The feature Ari asked for and the need behind it
+      - id: ari-reassurance
+        kind: Probe
+        requires: [[ari-silence, ari-checked, ari-wishlist]]
+        label: All that morning, what were you trying to figure out?
+        keywords: [need, know, decide, resend, reassurance, outcome, replay]
+        reply: Whether I needed to do anything. That's really it. If the message is still on its way, just say so. If nobody knows where it is yet, say that. I can wait, I'm actually good at waiting. I waited four months for a couch once. Terrible couch, by the way. What I can't do is guess. Guessing is how I ended up sending it twice.
+        evidence: If the message is still on its way, just say so. If nobody knows where it is yet, say that.
+      - id: ari-means-anything
+        kind: Probe
+        follows: [ari-reassurance]
+        label: What do you mean by “do anything”?
+        keywords: [do anything, what do you mean, clarify, options, decide]
+        reply: Send it again, basically. Or wait. Or write to the relay people. Those were my three options, and I had no way to pick. Sending again felt free, so that's what I did. Turns out it isn't free, it takes up room somebody else could've used, but nobody told me that either. So yeah. Do anything means, which of those three, and I was choosing blind.
+        evidence: Those were my three options, and I had no way to pick.
+      - id: ari-read-receipt
+        kind: Confirm
+        gesture: temple
+        requires: [[ari-wishlist, ari-silence]]
+        unless: [ari-reassurance, ari-status, ari-respect, noor-watch, noor-signal, noor-repair, val-privacy]
+        label: "So I'll write down: tell Ari the moment Noor reads a message. Agreed?"
+        keywords: [read receipt, seen, notify, write down, requirement, agreed]
+        reply: Yes. Top of the list. Although, hmm, hang on. If it had said “Seen” at nine and she still hadn't answered by lunch, I think I would've felt worse. And it's Noor's inbox, not mine. I'm not sure she'd love me watching it. Maybe ask her before you write that one in ink.
+        evidence: it's Noor's inbox, not mine
+      - id: ari-status
+        kind: Confirm
+        requires: [[ari-checked, ari-reassurance], val-two]
+        lead: Val’s log has news about that second message. Take it back to Ari.
+        label: Val says your first message was already at the habitat when you sent the second. What would knowing that have let you do?
+        keywords: [status, arrived, habitat, last confirmed, enough, val, second message]
+        reply: Wait, seriously? It was already there? Then there would've been one message and no apology. See, that's all I want. Not “Sent”. Just tell me how far it's gotten, and how old that news is. Like, “At the habitat as of nine.” I would've put the phone down and eaten my eggs while they were still hot.
+        evidence: Just tell me how far it's gotten, and how old that news is.
+      - id: ari-means-old
+        kind: Probe
+        follows: [ari-status]
+        label: What do you mean by “how old that news is”?
+        keywords: [how old, what do you mean, clarify, timestamp, when]
+        reply: Like, when was that true? If it says “at the station”, was that a minute ago or three hours ago? Because those are two very different mornings. One means relax and eat. The other means something's wrong. A place without a time is just a guess with better manners.
+        evidence: If it says “at the station”, was that a minute ago or three hours ago?
+      - id: ari-respect
+        kind: Confirm
+        requires: [[ari-silence, ari-reassurance, ari-wishlist], [noor-signal, noor-repair]]
+        lead: Noor described what she would be willing to send back. Ask Ari whether that would be enough.
+        label: Noor would sometimes send back a little blue mug, and sometimes nothing. Could you live with that?
+        keywords: [blue mug, acknowledgment, consent, silence, choice, nothing]
+        reply: The little blue mug? From the margins? She remembers that? Okay, yeah. Yes. I could totally live with that. If I know the message got there, the rest is up to her. Some weeks she sends the mug and I grin all day. Some weeks she doesn't, and that's fine. She doesn't owe me a mug. She definitely doesn't owe me an explanation.
+        evidence: If I know the message got there, the rest is up to her.
+      # Two breakfasts, one date
+      - id: ari-invite
+        kind: Confirm
+        gesture: chest
+        requires: [ari-breakfast, [noor-meant, noor-two-breakfasts]]
+        lead: Noor had her own idea of “tomorrow”. Find out what it changes for Ari.
+        label: Noor says her shift changed on Friday, and she meant her first breakfast after she'd slept. What does that change for you?
+        keywords: [noor, invitation, two breakfasts, agreement, after sleep, both]
+        reply: Wait. Her shift changed? So she didn't blow it off. Okay, give me a second. So Wednesday only worked because she happened to be on days. On Saturday I showed up for my morning and she showed up for hers, hours later, and nothing told either of us. Then the invitation should've said both. Saturday at eight for me, her first breakfast after her sleep for her. Two breakfasts, one date. And if hers moves, somebody has to tell me.
+        evidence: Saturday at eight for me, her first breakfast after her sleep for her.
+      # What keeps, what goes stale, and when a swap counts
+      - id: ari-late
+        kind: Probe
+        requires: [ari-ritual]
+        label: At the apartment, what happened when one of you was late to breakfast?
+        keywords: [late, exception, overslept, wait, keeps, toast]
+        reply: Oh, the ending waited. The toast didn't. If Noor overslept I'd just eat, and my scrap of paper stayed under my mug until she showed up. She's not a morning person, so this happened a lot. But an ending keeps for days, as long as nobody sees it. A joke about how badly I burnt the toast is only funny that same morning.
+        evidence: an ending keeps for days, as long as nobody sees it.
+      - id: ari-tin
+        kind: Probe
+        lead: Noor described the sugar tin. See whether Ari remembers the rule the same way.
+        requires: [ari-ritual, noor-sugar-tin]
+        label: Noor says when one ending wasn't finished, the other went into the sugar tin and nobody peeked. Is that how you remember it?
+        keywords: [sugar tin, unfinished, rule, swap, both, peek]
+        reply: Mostly, yeah. I peeked once. It was right there! But the rule was the rule. You put yours down before you lift mine. If only one of us has an ending on the table, it isn't a swap yet. It's just me handing in homework. So if the service showed Noor mine before hers was written, I'd feel like I showed up to a costume party and nobody else dressed up.
+        evidence: If only one of us has an ending on the table, it isn't a swap yet.
+      - id: ari-moved
+        kind: Probe
+        requires: [ari-invite]
+        label: If Noor's breakfast moves after you've both agreed, what do you need to know?
+        keywords: [moved, changed, shift, reschedule, need to know, later]
+        reply: Just that it moved, and roughly to when. Not why. I don't need her roster, that's her business. Something like, Noor's breakfast is later today, and I'd have had my eggs, kept my ending in my pocket, and sent it for when she's up. I can handle a breakfast that moves. What I can't handle is finding out by silence.
+        evidence: Just that it moved, and roughly to when. Not why.
+      # What Ari is really after, and how Ari would know it worked
+      - id: ari-moment
+        kind: Probe
+        requires: [ari-ritual]
+        label: Think of a breakfast that went really well. What made it good?
+        keywords: [miss most, matters, value, important, favorite part, why]
+        reply: Huh. Not the toast, obviously. It's the swap. Knowing mine is out there and hers is on its way, and neither of us can take it back. I don't even need her to be awake for it. I just need to know we both put something on the table that week. Everything else, the photos, the jokes, that's garnish.
+        evidence: I just need to know we both put something on the table that week.
+      - id: ari-success
+        kind: Probe
+        requires: [[ari-reassurance, ari-status, ari-invite]]
+        label: Picture next Saturday going well. How would you be able to tell?
+        keywords: [success, going well, how would you know, better, next saturday, measure]
+        reply: Okay. I send it once. One time. I look at my phone maybe twice all morning instead of, I don't know, forty times. I eat while the eggs are hot. And at some point that day or the next, her ending shows up and I open it with my coffee. If all that happens, I honestly wouldn't care if the thing took six hours.
+        evidence: I send it once. One time. I look at my phone maybe twice all morning instead of, I don't know, forty times.
+      # Closing
+      - id: ari-close
+        kind: Open
+        gesture: reassure
+        requires: [[ari-clock, ari-invite], [ari-status, ari-respect, ari-tin]]
+        label: Before I go, is there a need here that I've missed?
+        keywords: [anything else, missed, closing, last question, wrap up]
+        reply: Hmm. Maybe one thing. Everybody assumes I want it faster, and I really don't. I'm the one who rushed. I sent a message twice because I was guessing. I'd take slow and sure over quick and guessing any day. I just want it to feel like she's across the table, even if she's a day behind. Oh, and tell her the blue mug's still out.
+        evidence: I'd take slow and sure over quick and guessing any day.
+  - id: noor
+    name: Noor
+    scene:
+      location: Surface habitat on Mars
+      lighting: sunrise
+      backdrop: /assets/stakeholder-interviews/scenes/mars-friends.svg
+    role: Astronaut on Mars
+    cast: flight-crew
+    portrait: /assets/stakeholder-interviews/cast/noor.webp
+    face:
+      appearance:
+        blushStyle: subtle
+        skin: '#87573f'
+        hairColor: '#342829'
+        eyeColor: '#493328'
+        headStyle: high-cheek-oval
+        hairStyle: curly-bob
+        eyebrowStyle: soft-arched
+        eyeShape: soft-almond
+        eyelashStyle: short-soft
+        noseShape: medium-broad-soft-tip
+        mouthStyle: warm-smile
+        faceFeature: soft-dimples
+    voice: drama3-mira
+    intro: Hello from the habitat. Noor here. Your questions came down with this morning's batch, so I'll take them one at a time. I've got tea and my boots are off, so I'm in no hurry. Ask about the breakfasts if you like. I expect Ari's told you I owe him one.
+    turns:
+      # Two ways to begin
+      - id: noor-breakfast
+        kind: Open
+        label: Walk me through the last time you two tried breakfast.
+        keywords: [incident, last time, what happened, morning, breakfast, tried]
+        reply: Well, Wednesday it worked. I was on day rounds, Ari's breakfast landed right on mine, and we swapped inside the hour. Then Friday the roster changed. Someone went off sick and I got moved to night rounds. So I came off rounds and went straight to bed. When I got up, there was Ari's message, a picture of my blue mug, sent hours earlier. I'd said tomorrow, and there was Ari's breakfast, been and gone without me. I ate my porridge alone, feeling like a rubbish friend.
+        evidence: I'd said tomorrow, and there was Ari's breakfast, been and gone without me.
+      - id: noor-story
+        kind: Open
+        label: What do these breakfasts with Ari give you out there?
+        keywords: [story, ritual, tradition, mugs, endings, why]
+        reply: Oh, it's silly, really. Every Saturday we add to this story about the woman upstairs who steals our toast. Six years she's been at it. We each write an ending and hide it under our mug, and the rule is you put yours down before you lift mine. Ari's are dreadful. I laugh till my tea goes cold. But out here, it's the one hour of my week that still feels like home.
+        evidence: out here, it's the one hour of my week that still feels like home.
+      # The incident from Noor's side
+      - id: noor-meant
+        kind: Probe
+        requires: [noor-breakfast]
+        unless: [noor-two-breakfasts]
+        label: When you said tomorrow, what did you have in mind?
+        keywords: [tomorrow, meant, which morning, after sleep, in mind]
+        reply: My first breakfast after I'd slept. That's the whole problem, really. On Wednesday my breakfast and Ari's happened at the same time, so tomorrow meant one thing. Then the roster moved me to nights, and my tomorrow slid about ten hours later. Ari's didn't. Same word, two breakfasts, and neither of us knew the other's had moved. I kept my promise and still felt like I'd broken it.
+        evidence: My first breakfast after I'd slept.
+      - id: noor-felt
+        kind: React
+        gesture: chest
+        requires: [noor-breakfast]
+        unless: [noor-two-breakfasts, noor-signal, noor-watch, noor-quiet, noor-glance]
+        label: That picture of your mug sounds like it landed hard.
+        keywords: [feeling, empathy, mug, guilt, hard, picture]
+        reply: It did, yeah. You have to understand about the mug. Back at the apartment, whoever was up first put both mugs out, and a mug on the table meant, I'm coming. So Ari had set a place for me on a planet I'm not even on. And as far as Ari could tell, I just never came. Nobody was there to say, she's asleep, she's fine, she hasn't forgotten you.
+        evidence: as far as Ari could tell, I just never came
+      - id: noor-sol
+        kind: Probe
+        requires: [[noor-meant, noor-two-breakfasts]]
+        label: How do you work out when your next morning is?
+        keywords: [sol, clock, day, morning, schedule, roster, when]
+        reply: Two things move it. We count sols here, and a sol runs a bit longer than one of Ari's days, so my mornings drift around Seattle's clock. Val can give you the proper numbers. But that's slow, you can see it coming. The roster isn't. On Friday it moved my breakfast by half a day with four hours' notice. So my morning is whenever I get up. That's the only honest definition.
+        evidence: So my morning is whenever I get up.
+      - id: noor-night
+        kind: Probe
+        requires: [noor-breakfast]
+        label: The message came while you were asleep. Did you notice anything in the night?
+        keywords: [night, asleep, buzz, alert, woke, tablet, twice]
+        reply: Oh yes. The tablet buzzed on the shelf and lit up the whole curtain. Twice, a good while apart, and it looked like the same message both times. Tess sleeps on the other side of that curtain. She's on day rounds, so she needs her night, and she let me know about it. The second time I just grabbed it in the dark to shut it up.
+        evidence: The tablet buzzed on the shelf and lit up the whole curtain.
+      - id: noor-glance
+        kind: Probe
+        requires: [noor-night]
+        label: When you grabbed the tablet, what was on the screen?
+        keywords: [screen, preview, lock screen, first line, spoiler, saw]
+        reply: The first line of Ari's ending. Right there on the lock screen, bright as a torch. I looked away by about the fourth word, but you can't unsee four words, can you? And I hadn't written mine yet. Under the mug, nobody sees anything until we're both sitting down. The tablet just blurted it out to a woman who was half asleep.
+        evidence: The first line of Ari's ending. Right there on the lock screen
+      # Quiet until her own morning
+      - id: noor-quiet
+        kind: Probe
+        requires: [noor-night]
+        label: What do you need from your messages while you're asleep?
+        keywords: [quiet, sleep, silent, alert, notification, do not disturb]
+        reply: Nothing. Nothing at all. No buzz, no light, not even a glow under the cover. Just let it pile up quietly. A message from Ari isn't an emergency, it's a treat, and a treat can wait till I'm up. Honestly, I'd rather find three messages at breakfast than have one of them wake Tess. She already puts up with my snoring.
+        evidence: No buzz, no light, not even a glow under the cover.
+      - id: noor-means-glow
+        kind: Probe
+        follows: [noor-quiet]
+        label: What do you mean by “a glow”?
+        keywords: [glow, what do you mean, clarify, screen, vibration, silent]
+        reply: The screen. Even with the sound off it lights up when something lands, and in a dark bunk room that's a lighthouse. And the shelf is metal, so a vibration rattles the whole wall. So silent isn't enough. I mean nothing the person sleeping next to me could see, hear or feel. If Tess can't tell a message arrived, that's quiet.
+        evidence: I mean nothing the person sleeping next to me could see, hear or feel.
+      - id: noor-window
+        kind: Probe
+        requires: [noor-quiet]
+        label: Who decides when messages have to stay quiet, and until when?
+        keywords: [who decides, quiet hours, window, wake time, roster, set]
+        reply: I do. It has to be me, really, because it moves. Until Friday I was on days. Now I sleep through Seattle's morning. And there's no single bedtime here, there are four of us on four rosters. So before I lie down, I set the time I mean to get up. Messages should go by that, not by some rule somebody wrote down once.
+        evidence: before I lie down, I set the time I mean to get up
+      - id: noor-trial
+        kind: Probe
+        requires: [noor-quiet, [val-clock, val-how-long]]
+        lead: Val says one stretch of the trip can be timed. Ask Noor what a good morning on that stretch looks like.
+        label: Say a message is already at the habitat when you wake. What would a good morning look like?
+        keywords: [good morning, outcome, wake time, sealed, look like, already there]
+        reply: Well, I sleep right through to the time I set, and nothing buzzes or glows. Then I sit down with my porridge, pick up the tablet, and there's a sealed message from Ari waiting. No first line, no picture, just that it's there. I don't need it the second I open my eyes. I just need it there by the time I've poured my tea.
+        evidence: I sleep right through to the time I set, and nothing buzzes or glows. Then I sit down with my porridge, pick up the tablet, and there's a sealed message from Ari waiting.
+      - id: noor-means-sealed
+        kind: Probe
+        follows: [noor-trial]
+        label: What do you mean by “sealed”?
+        keywords: [sealed, what do you mean, clarify, preview, locked]
+        reply: I mean I can see that it exists and that it's from Ari, and nothing else. No first line, no thumbnail, not even how long it is, because a long ending tells me there's a twist. And it stays like that until I open it myself. Not when the tablet decides, not when Ari decides. Sealed means I'm the one who breaks it.
+        evidence: I can see that it exists and that it's from Ari, and nothing else.
+      - id: noor-tolerance
+        kind: Probe
+        requires: [noor-trial]
+        label: Which would bother you more, a message turning up a little late or the tablet waking Tess?
+        keywords: [late, tolerance, bother, wake tess, how often, threshold, minute]
+        reply: Oh, waking Tess. No contest. If the message shows up a minute after my wake time, I've barely sat up. Say it runs later than that, one morning in twenty. I'd shrug. But a buzz or a glow before my wake time, I wouldn't forgive even once in twenty. One of those is a slow morning. The other is Tess standing over my bunk.
+        evidence: If the message shows up a minute after my wake time, I've barely sat up. Say it runs later than that, one morning in twenty. I'd shrug. But a buzz or a glow before my wake time, I wouldn't forgive even once in twenty.
+      # What Ari may learn. Asking her and telling her are different routes to the same choice.
+      - id: noor-signal
+        kind: Probe
+        unless: [noor-watch, noor-repair]
+        lead: Ari had a long morning with no word back. Ask Noor what she would want Ari to know.
+        requires: [[noor-glance, noor-quiet, noor-felt], [ari-breakfast, ari-wishlist, val-two]]
+        label: Ari had a long Saturday morning with no word back. What would you want Ari to know, if anything?
+        keywords: [not knowing, acknowledgment, what to share, consent, signal, reassure]
+        reply: All morning? Oh, Ari. Well then, tell him it got here. That's the inbox's news, and it can say so while I'm asleep. But whether I've read it is mine to tell. Some mornings I'd send back the little blue mug we used to doodle in the margins. Other mornings I would just read. I'd want to choose that, one message at a time.
+        evidence: whether I've read it is mine to tell.
+      - id: noor-watch
+        kind: React
+        gesture: finger
+        unless: [noor-signal, noor-repair]
+        lead: Ari asked for a notice the moment Noor reads a message. You could put that plan to her.
+        requires: [[noor-glance, noor-quiet, noor-felt], [ari-wishlist, ari-silence, ari-read-receipt]]
+        label: I'm planning to have your tablet tell Ari the moment you open a message. Sound good?
+        keywords: [read receipt, automatic, seen, opened, tell ari, planning]
+        reply: Hold on. No. Last week I opened that tablet in the dark just to stop it buzzing. Is that reading? Ari would've seen “Seen” and sat there waiting for an answer from a woman who'd gone back to sleep. And when I do read an ending, I might want a day with it. I don't want a clock starting on my reply.
+        evidence: I don't want a clock starting on my reply.
+      - id: noor-repair
+        kind: Probe
+        gesture: reassure
+        requires: [noor-watch]
+        label: I got ahead of you there. What would you be glad for Ari to know?
+        keywords: [repair, consent, choice, what to share, acknowledgment, glad]
+        reply: Thanks for asking instead of telling. Look, Ari should know it got here. That's the inbox's news, and it can say so without waking me. But whether I've read it is mine to tell. Some mornings I'd send back the little blue mug we used to doodle in the margins. Some mornings I would just read. Let that be my choice, message by message.
+        evidence: whether I've read it is mine to tell.
+      # Two breakfasts, one date
+      - id: noor-two-breakfasts
+        kind: Confirm
+        requires: [noor-breakfast, [ari-clock, ari-invite]]
+        lead: Ari pictured a particular morning. Tell Noor which one, and ask what she would have needed to see.
+        label: Ari was at the table at eight on Saturday with both mugs out. What would you have needed to see before you said yes?
+        keywords: [invitation, both, two breakfasts, saturday, needed to see, said yes]
+        reply: Both mugs. Oh. So we both showed up, just not to the same breakfast. Right. Well, next time I want to read Ari's morning in Ari's words, Saturday at eight in Seattle, before I say yes. Then I answer with mine, my first breakfast after I wake. And when the roster moves mine, I want to say so once and have Ari told before he puts the mugs out.
+        evidence: next time I want to read Ari's morning in Ari's words, Saturday at eight in Seattle, before I say yes. Then I answer with mine, my first breakfast after I wake.
+      - id: noor-convert
+        kind: Confirm
+        gesture: shrug
+        requires: [noor-meant]
+        unless: [noor-two-breakfasts, ari-invite, noor-sol]
+        label: So the service should put everything on Seattle time. One clock, no confusion.
+        keywords: [seattle time, convert, one clock, time zone, translate]
+        reply: Whose confusion, though? On Wednesday we were near enough on the same clock, and it worked. Then my shift changed, and no clock on Earth knew that. I don't live on Seattle time. I've already got a sol clock and a roster to keep straight. Tell me Ari's morning in Ari's words, and let me answer in mine. Don't make me do sums to have breakfast with my friend.
+        evidence: Tell me Ari's morning in Ari's words, and let me answer in mine.
+      # What stays sealed, and when a swap counts
+      - id: noor-sugar-tin
+        kind: Probe
+        requires: [noor-story]
+        label: What happened when one of you hadn't finished an ending?
+        keywords: [unfinished, not ready, exception, sugar tin, wait]
+        reply: Oh, then the finished one went into the sugar tin, folded up, and we did the crossword instead. Nobody peeked. Well, I didn't. We called it a tin week, and a tin week never broke anything. I'd want that out here, because some weeks the greenhouse eats my whole day and I've got nothing. I don't want a missed story to count as a missed breakfast.
+        evidence: I don't want a missed story to count as a missed breakfast.
+      - id: noor-means-tin
+        kind: Probe
+        follows: [noor-sugar-tin]
+        label: What do you mean when you call it a tin week?
+        keywords: [tin week, what do you mean, clarify, skip, no ending]
+        reply: A week where one of us has no ending. The other one's goes in the tin and waits, no hard feelings, and we still have breakfast. We just do the crossword instead. The point is it's a normal thing with a name. Not a failure, not something you apologise for. You say tin week, and we both know what happens next.
+        evidence: it's a normal thing with a name. Not a failure, not something you apologise for.
+      - id: noor-late
+        kind: Confirm
+        requires: [[noor-story, noor-glance], ari-late]
+        lead: Ari drew a line between an ending and a joke about toast. Try it on Noor’s morning.
+        label: Ari says an ending keeps but a toast joke doesn't. If both arrive after you've eaten, what would you need to see, and when?
+        keywords: [late, sealed, ordinary, toast, ending, after breakfast]
+        reply: The toast joke I can open straight away, as soon as I'm up. That's just Ari saying good morning, and it goes stale. The ending's different. It stays shut until my next breakfast, and I'm the one who opens it. And never a word of it on the lock screen. If Ari could mark which is which when he sends it, I'd know what I was holding.
+        evidence: It stays shut until my next breakfast, and I'm the one who opens it.
+      - id: noor-both-mugs
+        kind: Probe
+        gesture: temple
+        requires: [noor-sugar-tin, ari-tin]
+        lead: Ari has a firm view on when a swap counts. Put it to Noor.
+        label: Ari says it isn't a swap until both endings are down. Should the service hold Ari's until yours is in?
+        keywords: [both, swap, hold, lock, release, tin week, one ending]
+        reply: I had to do a lap of the greenhouse before answering that one. At the table, yes. But at the table I could look at Ari and say, I've got nothing this week, and we'd laugh. A lock can't see my face. If the service holds Ari's ending until I pay up, breakfast turns into a debt. So keep the rule, but let either of us call a tin week.
+        evidence: keep the rule, but let either of us call a tin week.
+      - id: noor-change
+        kind: Probe
+        requires: [noor-meant]
+        label: When the roster changed on Friday, what did you do about breakfast?
+        keywords: [roster, shift changed, friday, what did you do, tell ari, reschedule]
+        reply: Nothing. That's the honest answer. I had four hours to hand over my day rounds, and telling Ari meant writing a whole message about rosters. And it didn't feel like news. My tomorrow was still my tomorrow. But I did move my wake time, because I always do. If moving that had moved the breakfast too, and told Ari, it would've cost me nothing.
+        evidence: If moving that had moved the breakfast too, and told Ari, it would've cost me nothing.
+      # How much room this has in Noor's week, and how she would know it worked
+      - id: noor-effort
+        kind: Probe
+        requires: [noor-story]
+        label: Walk me through when and where you actually write your ending.
+        keywords: [time, effort, how much, realistically, when do you write, constraints]
+        reply: Ten minutes, with breakfast. That's it. I write my ending in my head on rounds, because there's no tablet in the greenhouse, and then I type it out with my porridge. So if I have to set anything up each week, I'll skip it. I want to type the ending, say this is the ending, and be done before the tea's cold.
+        evidence: if I have to set anything up each week, I'll skip it
+      - id: noor-success
+        kind: Probe
+        requires: [[noor-two-breakfasts, noor-tolerance, noor-late]]
+        label: Say the next breakfast goes right. What does that look like from your side?
+        keywords: [success, goes right, how would you know, better, next breakfast, look like]
+        reply: I get up when I meant to, and nobody's been woken. Mine goes in first. Then I open Ari's, and it's still a surprise, and I laugh into my tea. And Ari knows I turned up because my ending arrives, not because I filed a report. If I get that three weeks out of four, I'd call it working. The fourth is a tin week.
+        evidence: Ari knows I turned up because my ending arrives, not because I filed a report
+      - id: noor-workaround
+        kind: Probe
+        requires: [noor-quiet]
+        label: What do you do today to keep messages from waking Tess?
+        keywords: [workaround, today, get around, what do you do, cope, silence]
+        reply: Oh, I've tried things. I put the tablet under my pillow, face down, wrapped in a jumper. That works until I roll over. And twice I just switched it off. Then I slept through a work order and got an earful from the shift lead. So the fix for my friend's messages breaks my actual job. I shouldn't have to choose between Ari and the greenhouse.
+        evidence: twice I just switched it off. Then I slept through a work order
+      # Closing
+      - id: noor-close
+        kind: Open
+        requires: [noor-night, [noor-tolerance, noor-late, noor-both-mugs]]
+        label: Before I go, is there a need here that I've missed?
+        keywords: [anything else, missed, closing, who else, last question]
+        reply: Tess. You've heard what the buzzing did to me, and those messages were for me. Tess has never sent one through this thing, and she had to get up for day rounds on half a night's sleep. Nobody's asked her anything. You should hear her side. Oh, and tell Ari I've still got his old yellow mug. It came all the way to Mars in a sock.
+        evidence: Tess has never sent one through this thing, and she had to get up for day rounds on half a night's sleep.
+  - id: val
+    name: Val
+    scene:
+      location: Space station in Mars orbit
+      lighting: orbit
+      objective: Messages wait in orbit for a pass. The dashed path returns a delivery receipt to Earth.
+      backdrop: /assets/stakeholder-interviews/scenes/mars-orbital-station.svg
+    role: Orbital relay steward
+    cast: flight-crew
+    portrait: /assets/stakeholder-interviews/cast/val.webp
+    face:
+      appearance:
+        eyelashStyle: short-soft
+        skin: '#b78965'
+        hairColor: '#897e79'
+        eyeColor: '#524030'
+        headStyle: high-cheek-oval
+        hairStyle: loose-waves
+        eyebrowStyle: soft-arched
+        eyeShape: soft-single-eyelid
+        noseShape: soft-low-bridge
+        mouthStyle: warm-smile
+        faceFeature: smile-lines
+      accessories: [wireframe-glasses]
+    voice: drama3-ren
+    intro: Hi, Val here, on the relay station. I look after the relay that carries people's messages. I should say up front, it carries them by itself. Nobody up here reads messages or passes them along. If I go quiet for a second, I'm checking the log, not dodging the question.
+    turns:
+      # Two ways to begin
+      - id: val-shift
+        kind: Open
+        label: What do people need when they come to you?
+        keywords: [role, job, questions, where is my message, usual, work]
+        reply: Pretty much one question. Where's my message? The relay runs itself, so I only hear about personal messages when somebody on Earth gets worried. Then they send me a message ID and I look up its trip by hand. I only ever see the header, who it's from, who it's for, how big it is. But even so, each lookup shows me who writes to whom, and I'd rather not know.
+        evidence: each lookup shows me who writes to whom, and I'd rather not know
+      - id: val-travel
+        kind: Probe
+        requires: [[val-shift, val-trace]]
+        unless: [val-how-long]
+        label: Walk me through a message's trip from Seattle to the habitat.
+        keywords: [trip, journey, route, how it works, process, path, relay]
+        reply: Sure. It's three stretches, and nobody touches it on any of them. First it crosses from Earth to the station by radio. That takes minutes, because radio only goes at the speed of light and Mars is a long way off. Then it waits here until the habitat comes around underneath us. We call that a pass, and on it the message lands in the habitat's inbox, which marks it delivered. The last hop is from that inbox to Noor's tablet.
+        evidence: Then it waits here until the habitat comes around underneath us.
+      - id: val-means-pass
+        kind: Probe
+        follows: [val-travel]
+        label: What do you mean by “a pass”?
+        keywords: [pass, what do you mean, clarify, orbit, window]
+        reply: The station goes around Mars. The habitat is only in view for a few minutes each time we come over, and that's the only time we can talk to it. That's a pass. We get a handful every sol, every Mars day. Miss one and you wait for the next. And each one only carries so much, so on a busy pass a message can get bumped to the one after.
+        evidence: The habitat is only in view for a few minutes each time we come over, and that's the only time we can talk to it.
+      - id: val-trace
+        kind: Open
+        label: What did you see of last Saturday's breakfast?
+        keywords: [saturday, incident, saw, trace, log, message id]
+        reply: At the time? Nothing. I don't watch the traffic go by. I only know because Ari wrote to me afterward asking where a message had gone, and gave me the message ID. The log shows it reached the station, waited for a pass, and got marked delivered at the habitat. Then the delivery receipt sat here, waiting its turn on the link back to Earth, behind the operations traffic.
+        evidence: Then the delivery receipt sat here, waiting its turn on the link back to Earth, behind the operations traffic.
+      # What distance and time allow. These facts set the conditions in an acceptance criterion.
+      - id: val-how-long
+        kind: Probe
+        gesture: shrug
+        requires: [[val-shift, val-trace]]
+        unless: [val-travel, val-light, val-clock]
+        label: How long does a message take?
+        keywords: [how long, time, duration, delay, speed, take]
+        reply: Okay, which stretch do you mean, though? The radio crossing, the wait up here for a pass, or the last hop from the habitat's inbox to Noor's tablet? Because those are three different answers. The crossing I can look up. The wait I can't promise. The last hop never leaves the habitat, so that one you could time with a stopwatch.
+        evidence: The last hop never leaves the habitat, so that one you could time with a stopwatch.
+      - id: val-light
+        kind: Probe
+        requires: [[val-travel, val-how-long]]
+        label: How many minutes does that radio crossing take?
+        keywords: [light, speed, distance, delay, minutes, science, crossing, radio]
+        reply: Depends where the planets are. When Earth and Mars are on the same side of the Sun, about four minutes. On opposite sides, about twenty-four. Last week it was ten. And news of an arrival has to cross back again, so the soonest Ari could have heard anything was twenty minutes after sending. Whatever Earth knows about Mars is already old. There's no right now between planets.
+        evidence: news of an arrival has to cross back again, so the soonest Ari could have heard anything was twenty minutes after sending
+      - id: val-clock
+        kind: React
+        gesture: finger
+        requires: [[val-travel, val-how-long]]
+        label: Could we promise delivery within the hour, from send to tablet?
+        keywords: [promise, guarantee, within the hour, deadline, whole trip]
+        reply: Yeah, I couldn't sign off on that. Some months the crossing alone is twenty-four minutes each way, and then there's the wait for a pass, which nobody can promise. No software moves a planet. There's only one stretch anybody actually runs. Once a message is in the habitat's inbox, the last hop is ours to get right. Noor's the one who lives with that one.
+        evidence: Once a message is in the habitat's inbox, the last hop is ours to get right.
+      - id: val-unknown
+        kind: Probe
+        lead: Ari wanted to know whether to send again. Find out what the relay could honestly say.
+        requires: [[val-shift, val-travel, val-trace], [val-light, val-clock, ari-reassurance]]
+        label: Say a message is held up and nobody knows when it will move. What can you honestly tell the sender?
+        keywords: [unknown, stuck, held up, honest, status, estimate, lost]
+        reply: Where it was last confirmed, and when. So, “Reached the station at ten past eight. Nothing newer.” That's true, and it stays true. What I won't give is an arrival time I can't know. And I'd never call a message lost just because the next report hasn't crossed back yet. Funny thing is, that one line is all I ever send back, and it's been sitting in the log the whole time.
+        evidence: Where it was last confirmed, and when.
+      - id: val-means-confirmed
+        kind: Probe
+        follows: [val-unknown]
+        label: What do you mean by “confirmed”?
+        keywords: [confirmed, what do you mean, clarify, last stop, log]
+        reply: Something on the path said, I have it. The dish on Earth, this station, the habitat's inbox. Each one logs the time a message reaches it, and that's a confirmation. In between, nobody knows anything. The message is just radio. So last confirmed means the last place that said so. It doesn't mean where the message is now.
+        evidence: So last confirmed means the last place that said so. It doesn't mean where the message is now.
+      - id: val-conjunction
+        kind: Probe
+        requires: [val-unknown]
+        label: What's the longest a message could be held up?
+        keywords: [longest, worst case, blackout, sun, conjunction, outage]
+        reply: I can't give you a longest, only the worst stretch we plan for. Every couple of years the Sun gets between us and Earth, and for about two weeks nothing reliable crosses. We know the dates years ahead, and people are still surprised every time. If a message is still waiting on Earth, we can say so. If it had already left, all I have is its last confirmed stop and when we heard. I've seen delivery promises that forgot those two weeks. They didn't age well.
+        evidence: If a message is still waiting on Earth, we can say so. If it had already left, all I have is its last confirmed stop and when we heard.
+      - id: val-sol
+        kind: Probe
+        gesture: temple
+        requires: [[val-shift, val-travel, val-trace], noor-sol]
+        lead: Noor says Val has the numbers for her wandering mornings. Ask how the two calendars line up.
+        label: Noor says her mornings wander around Seattle's clock. How do the two calendars line up?
+        keywords: [sol, day length, calendar, drift, clock, forty minutes, time zone]
+        reply: They don't, and that's the problem. A day on Mars, a sol, is twenty-four hours and about forty minutes. So each morning here arrives forty minutes later by Seattle's clock, and in about five weeks it's slid all the way around the dial. A time zone is a fixed gap, you can memorize it. This gap moves every day. Even our wall clocks stretch their minutes to fit the sol.
+        evidence: So each morning here arrives forty minutes later by Seattle's clock
+      # What the relay saw, and what it cannot see
+      - id: val-two
+        kind: Probe
+        lead: The same message seems to have gone out twice. See what Val’s log shows for both.
+        requires: [[val-shift, val-trace], [ari-checked, noor-night]]
+        label: It seems the same message went out twice. What does your log show?
+        keywords: [twice, two messages, duplicate, second, log, same message]
+        reply: Yeah, I found two messages from Ari, same size, about an hour and a half apart. And here's the part I'd want you to take away. The first was already marked delivered at the habitat before Ari sent the second. The receipt just hadn't made it back to Seattle yet. On Ari's phone, a message that has arrived and a message that's still crossing looked exactly the same.
+        evidence: The first was already marked delivered at the habitat before Ari sent the second.
+      - id: val-privacy
+        kind: Confirm
+        lead: Someone wants to know when a message has been read. Check what the habitat’s delivery receipt actually establishes.
+        requires: [[val-trace, val-two], [noor-watch, noor-signal, noor-repair, ari-read-receipt, ari-wishlist, ari-silence]]
+        label: Does the habitat's delivery receipt tell Ari that Noor has read the message?
+        keywords: [delivery receipt, delivered, read, opened, privacy, tell]
+        reply: No, and I'd keep it that way. The receipt says the habitat's inbox has the message. Nothing more. Whether Noor opens it happens on her own tablet, and the relay can't see her tablet. I don't think it should. If she wants Ari to know she's read it, she sends something back herself, and that travels as its own message, with its own crossing.
+        evidence: The receipt says the habitat's inbox has the message. Nothing more.
+      # What the steward needs, and how anyone would count an improvement
+      - id: val-needs
+        kind: React
+        gesture: chest
+        requires: [val-shift]
+        label: Looking up strangers' messages doesn't sound like a job you asked for. What would you need from the new service yourself?
+        keywords: [your needs, steward, operator, yourself, automation, operations]
+        reply: Honestly? A quiet month would do. Last month thirty people asked me where a message was, and every answer was already sitting in the log, where they can't see it. Meanwhile personal traffic steps aside for work orders all by itself, and nobody has ever had to ask me about that. The only notes worth my time were two messages that really were stuck. Nobody's ever said how long stuck is. My day job is antennas. One of them has a bearing that squeaks, which is its own saga.
+        evidence: every answer was already sitting in the log, where they can't see it
+      - id: val-means-stuck
+        kind: Probe
+        follows: [val-needs]
+        label: What do you mean by “stuck”?
+        keywords: [stuck, what do you mean, clarify, how long, threshold]
+        reply: Good question, and there's no clean answer. Waiting for a pass isn't stuck. That's a normal Tuesday. One of those two had sat in the queue for four passes because work orders kept bumping it. The other had a broken header and was never going anywhere. Both of those felt stuck to me. But where waiting ends and stuck begins, nobody has drawn that line.
+        evidence: where waiting ends and stuck begins, nobody has drawn that line
+      - id: val-measure
+        kind: Probe
+        requires: [val-needs]
+        label: How would you tell that the new service was doing better than today's setup?
+        keywords: [measure, better, improvement, count, duplicates, success]
+        reply: I'd count twins. About one personal message in ten comes through here twice, because somebody on Earth got nervous and hit send again. Every twin takes up room on a pass that another message could have used. If people could see where their message was, I'd expect fewer twins and fewer notes to me. What number counts as good enough, I couldn't tell you. That's for the cooperative.
+        evidence: About one personal message in ten comes through here twice
+      - id: val-volume
+        kind: Probe
+        requires: [val-needs]
+        label: How often do those lookups come in, and what does one cost you?
+        keywords: [how often, lookups, cost, time, notes, workload, baseline]
+        reply: About thirty a month. Each one's maybe ten minutes, find the message, read the log, write back. And my answer rides the same link as everything else, so it's a day before they hear from me. By then the message has usually arrived anyway. So that's five hours a month of me telling people things that are already out of date.
+        evidence: About thirty a month. Each one's maybe ten minutes
+      - id: val-limits
+        kind: Probe
+        requires: [[val-travel, val-light]]
+        label: Is there anything a personal message must never do to the relay?
+        keywords: [limits, constraints, never, size, photos, capacity, operations]
+        reply: Get in the way of operations traffic. That's the one rule. A pass only carries so much, and work orders go first. One photo of a mug is fine. Somebody's forty holiday photos will sit here for days, and they'll think it's lost. Nobody told them it was big before they hit send. The first they hear about passes is from me, three days later, which is nobody's idea of good news.
+        evidence: Nobody told them it was big before they hit send.
+      # The morning test and what it leaves out
+      - id: val-boundary
+        kind: Confirm
+        requires: [noor-tolerance]
+        lead: Noor said how late is too late. Agree with Val what the test would time.
+        label: Noor wants the sealed message on her tablet within a minute of her wake time. Where would you start and stop the clock?
+        keywords: [clock, start, stop, measure, test, minute, seconds]
+        reply: Start at the wake time she set. Not when the message left Seattle, and not when it reached the habitat. Stop when her tablet shows the sealed message. And write sixty Earth seconds, please, because a minute on our wall clocks runs a little long. The tablet's own log records both moments, so nobody has to sit there and watch her sleep.
+        evidence: Start at the wake time she set. Not when the message left Seattle, and not when it reached the habitat. Stop when her tablet shows the sealed message. And write sixty Earth seconds, please, because a minute on our wall clocks runs a little long.
+      - id: val-count
+        kind: Probe
+        requires: [val-boundary, noor-tolerance]
+        lead: Noor said what she would forgive. Ask Val how the cooperative would count it.
+        label: Noor would shrug at one late morning in twenty, but never at a buzz or glow before her wake time. How would the cooperative count that?
+        keywords: [count, successful mornings, tally, twenty, which mornings, denominator]
+        reply: Only count mornings when a message was already in the habitat's inbox and her tablet was online. Collect twenty of those. A morning is good if the tablet stayed dark and silent until her wake time and showed the sealed message within the minute. Noor forgave one late morning in twenty and no buzz or glow at all, so that's the tally I'd hold the service to. And the logs can add it up without anyone reading a message.
+        evidence: Only count mornings when a message was already in the habitat's inbox and her tablet was online. Collect twenty of those. A morning is good if the tablet stayed dark and silent until her wake time and showed the sealed message within the minute. Noor forgave one late morning in twenty and no buzz or glow at all, so that's the tally I'd hold the service to.
+      - id: val-disconnect
+        kind: Probe
+        requires: [val-count]
+        label: And if her tablet is offline when she wakes?
+        keywords: [offline, exception, disconnected, not counted, catch up]
+        reply: Then that morning isn't one of the twenty. Log it as offline and keep it in its own column, so nobody can hide a bad morning in there. Same goes for a message that's still waiting up here for a pass. There's nothing in the inbox to show her yet. What the tablet owes her once it's back online, nobody's agreed. That's a question for Noor, not me.
+        evidence: What the tablet owes her once it's back online, nobody's agreed.
+      - id: val-handoff
+        kind: Confirm
+        gesture: finger
+        requires: [[ari-invite, noor-two-breakfasts], [noor-signal, noor-repair], val-count]
+        lead: You have the friends’ agreement and a morning test. Ask Val what the cooperative’s pilot would need.
+        label: Before I take this to the cooperative, what would you need to see?
+        keywords: [handoff, cooperative, pilot, review, proposal, final]
+        reply: One Saturday. Not a document. Say it's the first Saturday of the pilot, and Ari writes to me again asking where a message is. What will I be able to tell him? What will Ari's phone already have said? And what was Noor's tablet doing while she slept? Answer those for one real morning and the cooperative will listen. With luck, nobody needs to write to me at all. I'd miss them a little.
+        evidence: Say it's the first Saturday of the pilot, and Ari writes to me again asking where a message is. What will I be able to tell him?
+
+# Stakeholders speak this much faster than their voice references. The pitch stays the same.
+pace: 1.1
+
+# Spoken respellings for the recordings. Captions keep the written words.
+pronunciations:
+  has read: has red
+  she'd read: she'd red
+  I've read: I've red
+  she's read: she's red
+  when she read: when she red
+  been read: been red
+  just read: just reed
+  do read: do reed
+  to read: to reed
+
+# Earlier editions allowed these turns after different clues. Used only to restore older notebooks.
+previousRequirements:
+  ari-clock: []
+  ari-silence: [["ari-breakfast", "noor-breakfast", "val-trace"]]
+  ari-read-receipt: []
+  ari-invite: ["noor-breakfast", "ari-clock"]
+  ari-reassurance: [["ari-breakfast", "ari-silence", "val-unknown"]]
+  ari-late: [["ari-ritual", "noor-story", "val-unknown"]]
+  ari-respect: [["noor-signal", "noor-repair"]]
+  noor-sol: []
+  noor-quiet: []
+  noor-watch: []
+  noor-signal: [["ari-breakfast", "ari-ritual", "ari-reassurance"]]
+  noor-repair: ["noor-watch", ["ari-breakfast", "ari-silence", "ari-reassurance"]]
+  noor-late: ["ari-late"]
+  noor-trial: ["noor-quiet", ["val-trace", "val-unknown"]]
+  val-travel: []
+  val-unknown: [["val-trace", "ari-reassurance", "noor-breakfast"]]
+  val-privacy: [["noor-watch", "noor-signal", "noor-repair", "ari-read-receipt"]]
+  val-clock: []
+  val-boundary: ["noor-trial"]

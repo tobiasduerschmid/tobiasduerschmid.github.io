@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 740" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <defs>
+    <linearGradient id="dust" x1="0" y1="0" x2=".98" y2=".1">
+      <stop stop-color="#f3dbbc" stop-opacity="0"/><stop offset=".24" stop-color="#edd0ae" stop-opacity=".4"/>
+      <stop offset=".56" stop-color="#f6d6b7" stop-opacity=".82"/><stop offset=".81" stop-color="#f3d0ae" stop-opacity=".43"/>
+      <stop offset="1" stop-color="#e4be9f" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="steam" x1="0" y1="1" x2=".1" y2="0">
+      <stop stop-color="#fff1da" stop-opacity=".2"/><stop offset=".41" stop-color="#fdf4e2" stop-opacity=".82"/>
+      <stop offset=".79" stop-color="#f0e7db" stop-opacity=".57"/><stop offset="1" stop-color="#e8e5da" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="glass"><path d="M379 99 1078 51q42-3 58 28l28 54q7 14 3 41l-24 153q-3 20-24 22l-734 70q-24 2-35-19l-24-46q-9-18-5-37l29-179q5-32 29-39z"/></clipPath>
+    <clipPath id="display"><rect x="15" y="14" width="89" height="23" rx="2"/></clipPath>
+    <linearGradient id="reader"><stop stop-color="#c7e7d3" stop-opacity="0"/><stop offset=".83" stop-color="#b6d6c3" stop-opacity=".23"/><stop offset="1" stop-color="#d5e9cd" stop-opacity=".76"/></linearGradient>
+  </defs>
+  <style>
+    .ambient { display: none; }
+    @media screen and (prefers-reduced-motion: no-preference) {
+      .ambient { display: inline; }
+      .near-dust { animation: wind 19s linear -4s infinite; }
+      .far-dust { animation: wind 27s linear -15s infinite; }
+      .curl { animation: rise 6.8s ease-in-out -1.7s infinite; }
+      .wisp { animation: rise 8.3s ease-in-out -5.5s infinite; }
+      .cursor { animation: scan 11s linear -3s infinite; }
+    }
+    @keyframes wind {
+      0% { opacity: 0; transform: translate(-33px, 2px); }
+      23% { opacity: .71; }
+      70% { opacity: .62; }
+      100% { opacity: 0; transform: translate(44px, -2px); }
+    }
+    @keyframes rise {
+      0% { opacity: 0; transform: translate(-2px, 7px); }
+      28% { opacity: .81; }
+      60% { opacity: .6; }
+      100% { opacity: 0; transform: translate(5px, -11px); }
+    }
+    @keyframes scan {
+      0%, 11% { opacity: 0; transform: translateX(0); }
+      19%, 74% { opacity: .8; }
+      84%, 100% { opacity: 0; transform: translateX(89px); }
+    }
+  </style>
+  <g class="ambient">
+    <!-- A pressurized survey rover returns to the valley outpost. -->
+    <g clip-path="url(#glass)">
+      <g>
+        <animateTransform attributeName="transform" type="translate" values="792 321;911 308;1040 287" keyTimes="0;.48;1" dur="43s" begin="-24s" repeatCount="indefinite"/>
+        <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.06;.94;1" dur="43s" begin="-24s" repeatCount="indefinite"/>
+        <ellipse cx="-1" cy="2.6" rx="18" ry="2" fill="#804b46" opacity=".6"/>
+        <path d="m-16-5 6-1 3-7 14-1 7 5 2 7-29 3z" fill="#f1c68e" stroke="#754f49" stroke-width="1.3"/>
+        <path d="m-5-11 11-.8 5 4-17 1.5z" fill="#365767"/>
+        <path d="m-14-3 24-2m-17-8 .3-5" fill="none" stroke="#88574b" stroke-width="1.4"/>
+        <g fill="#453f46" stroke="#ac836c" stroke-width="1.4"><circle cx="-10" cy="1" r="3"/><circle cx="0" cy=".5" r="3"/><circle cx="11" cy="-.5" r="3"/></g>
+      </g>
+    </g>
+    <!-- Fine airborne grains shear along two different ridges outside the pressure glass. -->
+    <g clip-path="url(#glass)" fill="url(#dust)">
+      <g class="near-dust">
+        <path d="M854 264c22-2 36-6 48-11 17-8 29-6 44-3 12 2 24 0 42-4 29-7 49-11 69-10-28 4-37 9-62 15-20 5-35 7-53 3-15-4-24-3-40 3-13 5-31 8-48 7Z"/>
+        <path d="M927 261c14-1 25-1 39-3 18-2 29-7 45-7-17 4-25 7-44 10-14 2-25 2-40 0Z"/>
+      </g>
+      <path class="far-dust" d="M371 266c18-4 26-10 40-13 14-4 28-5 46-4 22 1 44 0 67-8-21 10-48 13-72 11-24-1-42 3-53 8-10 4-18 6-28 6Z"/>
+    </g>
+    <!-- Warm vapor drifts upward from the near rim, with a quiet gap between curls. -->
+    <g fill="url(#steam)">
+      <path class="curl" d="M168 450c-2-8 6-14 6-20 0-7-9-11-11-20-3-11 5-19 10-27-1 10-7 18-5 25 2 8 12 14 11 22-1 10-11 15-11 20Z"/>
+      <path class="wisp" d="M181 448c1-8 8-14 5-23-2-7-10-11-8-20 1-5 5-10 9-16-1 7-6 12-5 18 1 6 9 12 9 19 1 9-8 16-10 22Z"/>
+    </g>
+    <!-- The recorder's stationary waveform stays on the still; only its playback cursor travels. -->
+    <g transform="translate(33 352) rotate(-6)" clip-path="url(#display)">
+      <rect class="cursor" x="10" y="15" width="9" height="21" fill="url(#reader)"/>
+    </g>
+  </g>
+</svg>

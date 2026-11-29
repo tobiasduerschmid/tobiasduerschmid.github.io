@@ -9,6 +9,10 @@
 :root {
   --sebook-navy: #17324d;
   --sebook-navy-dark: #061d31;
+  --sebook-nav-bg: var(--sebook-navy);
+  --sebook-heading: var(--sebook-navy);
+  --sebook-content-text: var(--color-text, #24292f);
+  --sebook-font-heading: "Open Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
   --sebook-on-gold: #061d31;
   --sebook-blue: #2774AE;
   --sebook-blue-dark: #1e5c8a;
@@ -32,6 +36,9 @@
 html.dark-mode {
   --sebook-navy: #B9D9EB;
   --sebook-navy-dark: #e6f4ff;
+  --sebook-nav-bg: #0b1f33;
+  --sebook-heading: var(--sebook-gold);
+  --sebook-content-text: #e5e7eb;
   --sebook-on-gold: #061d31;
   --sebook-blue: #8BB8E8;
   --sebook-blue-dark: #B9D9EB;
@@ -78,7 +85,7 @@ html.dark-mode body.tutorial-layout {
 
 /* Shared navbar */
 #navnav.navbar {
-  background: #17324d !important;
+  background: var(--sebook-nav-bg) !important;
   border: 0 !important;
   border-bottom: 5px solid var(--sebook-gold) !important;
   box-shadow: 0 10px 26px rgba(0, 59, 92, 0.18);
@@ -177,7 +184,7 @@ html.dark-mode body.tutorial-layout {
 }
 
 html.dark-mode #navnav.navbar {
-  background: #0b1f33 !important;
+  background: var(--sebook-nav-bg) !important;
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
 }
 
@@ -261,7 +268,7 @@ body.blog-layout #main-content {
   padding: 20px;
   min-width: 0;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(251, 253, 255, 0.98));
-  color: var(--color-text, #24292f);
+  color: var(--sebook-content-text);
 }
 
 body.blog-layout #main-content {
@@ -305,7 +312,7 @@ body.framework-layout #main-content h1,
 body.framework-layout #main-content h2,
 body.sebook-combined-layout #main-content h1,
 body.sebook-combined-layout #main-content h2 {
-  color: #17324d;
+  color: var(--sebook-heading);
   font-weight: 800;
   letter-spacing: 0;
   text-shadow: none;
@@ -324,7 +331,7 @@ html.dark-mode #blog-content-wrapper {
 html.dark-mode body.sebook-layout #main-content,
 html.dark-mode body.blog-layout #main-content {
   background: linear-gradient(180deg, rgba(17, 24, 39, 0.97), rgba(15, 23, 34, 0.98));
-  color: #e5e7eb;
+  color: var(--sebook-content-text);
 }
 
 html.dark-mode .intro-header h1,
@@ -339,7 +346,7 @@ html.dark-mode body.framework-layout #main-content h1,
 html.dark-mode body.framework-layout #main-content h2,
 html.dark-mode body.sebook-combined-layout #main-content h1,
 html.dark-mode body.sebook-combined-layout #main-content h2 {
-  color: var(--sebook-gold) !important;
+  color: var(--sebook-heading) !important;
 }
 
 html.dark-mode .intro-header hr.small,
@@ -420,7 +427,7 @@ body.sebook-layout #sidebar {
   color: #17324d;
   padding: 0;
   margin: 0;
-  font-family: "Open Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font-family: var(--sebook-font-heading);
 }
 
 .sebook-nav-list,

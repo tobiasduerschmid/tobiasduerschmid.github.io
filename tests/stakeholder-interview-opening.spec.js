@@ -1,0 +1,227 @@
+const { test, expect } = require('@playwright/test');
+const {muteTestSpeakers} = require('./helpers/stakeholder-interview');
+
+const interview = '/SEBook/interviews/concert-cues/';
+
+for (const viewport of [{width:3840, height:2160}, {width:390, height:844}]) {
+  test(`the Mars briefing loads one 4K painting at a time and fills the stage at ${viewport.width}px`, async ({page}) => {
+    const url = '/SEBook/interviews/mars-friends/';
+    const requested = [];
+    page.on('request', request => {
+      const path = new URL(request.url()).pathname;
+      if (path.includes('/scenes/opening/')) requested.push(path);
+    });
+    await page.setViewportSize(viewport);
+    await page.goto(url);
+    const opening = page.getByRole('region', {name:'Opening briefing'});
+    const scene = opening.locator('[data-opening-scene]');
+    const frame = scene.locator('img.interview-opening__set');
+    const {scenario} = await (await page.request.get(url + 'scenario.json')).json();
+    const visited = new Set();
+    for (const [index, beat] of scenario.opening.beats.entries()) {
+      await expect(opening.getByRole('heading', {name:beat.title})).toBeVisible();
+      await expect.poll(() => frame.evaluate(img => img.complete && img.naturalWidth > 0 &&
+        new URL(img.currentSrc).pathname)).toBe(beat.artwork + '/3840.webp');
+      visited.add(beat.artwork + '/3840.webp');
+      expect(new Set(requested.filter(path => path.endsWith('/3840.webp')))).toEqual(visited);
+      await expect(frame).toHaveCSS('object-fit', 'cover');
+      const area = await scene.boundingBox();
+      expect(area.width).toBeGreaterThanOrEqual(viewport.width - 4);
+      expect(await frame.evaluate(img => [img.naturalWidth, img.naturalHeight])).toEqual([3840, 2160]);
+      if (index < scenario.opening.beats.length - 1) await opening.getByRole('button', {name:'Next scene'}).click();
+    }
+    expect(requested.filter(url => url.endsWith('/vector.svg'))).toEqual([]);
+  });
+}
+
+async function firstVisit(page) {
+  await muteTestSpeakers(page);
+  const requests = [];
+  page.on('request', request => {
+    if (request.url().includes('/stakeholder-interviews/speech/')) requests.push(request.url().split('/').pop());
+  });
+  const { scenario, clips } = await (await page.request.get(interview + 'scenario.json')).json();
+  await page.goto(interview);
+  const opening = page.getByRole('region', { name: 'Opening briefing' });
+  await expect(opening).toBeVisible();
+  // The media element must also be inspectable after the briefing is dismissed.
+  return { opening, audio: page.locator('audio[data-opening-audio]'), beats: scenario.opening.beats, clips, requests };
+}
+
+async function playing(audio, filename) {
+  expect(filename, 'the authored beat has a published recording').toBeTruthy();
+  await expect.poll(() => audio.evaluate(el => !el.paused && el.currentTime > 0 && el.currentSrc.split('/').pop())).toBe(filename);
+}
+
+const cast = page => page.getByRole('group', { name: 'Choose a stakeholder' });
+
+test('the opening uses the notes area for the painting and restores the interview draft after a replay', async ({ page }) => {
+  await page.setViewportSize({width:1728, height:943});
+  await muteTestSpeakers(page);
+  await page.goto('/SEBook/interviews/mars-friends/', {waitUntil:'domcontentloaded'});
+  const opening = page.getByRole('region', {name:'Opening briefing'});
+  const quick = page.getByLabel('Quick notes');
+  const notebook = page.getByRole('button', { name:'Notebook', exact:true });
+  await expect(opening).toBeVisible();
+  await expect(quick).toBeHidden();
+  await expect(notebook).toBeHidden();
+  await opening.getByRole('button', {name:'Next scene'}).click();
+  const frame = await opening.boundingBox();
+  const game = await page.getByRole('main').boundingBox();
+  expect(Math.abs(game.y + game.height - frame.y - frame.height), 'the briefing fills the space below the header').toBeLessThan(2);
+  await opening.getByRole('button', {name:'Skip to interviews'}).click();
+  const draft = 'Ask what an arrival stamp means to Noor.';
+  await quick.fill(draft);
+  await notebook.click();
+  await expect(page.getByLabel('My requirements and open questions')).toHaveValue(draft);
+  await page.getByRole('button', {name:'Close notebook'}).click();
+  await page.getByRole('button', {name:'Briefing', exact:true}).click();
+  await page.getByRole('button', {name:'Watch opening again'}).click();
+  await expect(opening).toBeVisible();
+  await expect(quick).toBeHidden();
+  await expect(notebook).toBeHidden();
+  await opening.getByRole('button', {name:'Skip to interviews'}).click();
+  await expect(quick).toHaveValue(draft);
+  await page.reload({waitUntil:'domcontentloaded'});
+  await expect(opening).toBeHidden();
+  await expect(quick).toHaveValue(draft);
+});
+
+test('an existing interview draft saved before the opening was introduced resumes at the cast', async ({ page }) => {
+  await page.goto(interview);
+  await page.evaluate(() => localStorage.setItem('tutorial-progress-interview-concert-cues',
+    JSON.stringify({ version:1, speaker:'stage-manager', notes:'Find out what Mira saw.', history:[], pins:[] })));
+  await page.reload();
+  await expect(cast(page).getByRole('button', {name:'Mira Stage manager'})).toHaveAttribute('aria-pressed','true');
+  await expect(page.getByLabel('Quick notes')).toHaveValue('Find out what Mira saw.');
+  await expect(page.getByRole('region', {name:'Opening briefing'})).toBeHidden();
+});
+
+test('the opening is user-started, captioned against each recording, and hands off to the first greeting', async ({ page }) => {
+  const { opening, audio, beats, clips, requests } = await firstVisit(page);
+  await expect(cast(page)).toBeHidden();
+  await expect(opening.getByRole('heading', { name: beats[0].title })).toBeVisible();
+  await expect(opening).toContainText(beats[0].text);
+  expect(requests).toEqual([]);
+  await opening.getByLabel('Playback speed').selectOption('1.5');
+  await opening.getByRole('button', { name: 'Start briefing' }).click();
+  for (const [index, beat] of beats.entries()) {
+    await playing(audio, clips['opening/' + beat.id]);
+    await expect(audio).toHaveJSProperty('playbackRate', 1.5);
+    await expect(opening).toContainText(beat.text);
+    await expect(opening).toHaveAttribute('data-view', beat.view);
+    if (index === 0) {
+      await opening.getByRole('button', { name: 'Pause briefing' }).click();
+      await expect(audio).toHaveJSProperty('paused', true);
+      await opening.getByRole('button', { name: 'Resume briefing' }).click();
+      await playing(audio, clips['opening/' + beat.id]);
+    }
+    await audio.evaluate(el => { el.currentTime = el.duration - .12; });
+  }
+  await expect(cast(page)).toBeVisible();
+  await expect(opening).toBeHidden();
+  const voice = await page.getByLabel('Your voice').inputValue();
+  await playing(page.locator('audio[data-stage-audio]'), clips['operator/intro']);
+  expect([...new Set(requests)]).toEqual([
+    ...beats.map(beat => clips['opening/' + beat.id]), clips['student/' + voice + '/intro'], clips['operator/intro'],
+  ]);
+});
+
+test('silent reading and skipping restore directly to the interview, with the opening available to replay', async ({ page }) => {
+  const { opening, audio, beats, clips, requests } = await firstVisit(page);
+  await opening.getByRole('button', { name: 'Next scene' }).click();
+  await expect(opening).toContainText(beats[1].text);
+  expect(requests).toEqual([]);
+  await opening.getByRole('button', { name: 'Skip to interviews' }).click();
+  await expect(cast(page)).toBeVisible();
+  await playing(page.locator('audio[data-stage-audio]'), clips['operator/intro']);
+  requests.length = 0;
+  await page.reload();
+  await expect(cast(page)).toBeVisible();
+  expect(requests).toEqual([]);
+  await page.getByRole('button', { name: 'Briefing', exact: true }).click();
+  await page.getByRole('button', { name: 'Watch opening again' }).click();
+  await playing(audio, clips['opening/' + beats[0].id]);
+  await opening.getByRole('button', { name: 'Next scene' }).click();
+  await playing(audio, clips['opening/' + beats[1].id]);
+  await opening.getByRole('button', { name: 'Replay briefing' }).click();
+  await playing(audio, clips['opening/' + beats[0].id]);
+  await opening.getByRole('button', { name: 'Skip to interviews' }).click();
+  await expect(audio).toHaveJSProperty('paused', true);
+  await expect(cast(page)).toBeVisible();
+});
+
+test('a denied audio start leaves each caption readable and every subsequent scene reachable', async ({ page }) => {
+  await page.addInitScript(() => {
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      if (this.hasAttribute('data-opening-audio')) return Promise.reject(new DOMException('Playback is blocked', 'NotAllowedError'));
+      return play.call(this);
+    };
+  });
+  const { opening, beats } = await firstVisit(page);
+  await opening.getByRole('button', { name: 'Start briefing' }).click();
+  await expect(opening.getByRole('status')).toContainText('Audio is unavailable');
+  for (const [index, beat] of beats.entries()) {
+    await expect(opening).toContainText(beat.text);
+    await opening.getByRole('button', { name: index < beats.length - 1 ? 'Next scene' : 'Enter interviews' }).click();
+  }
+  await expect(cast(page)).toBeVisible();
+});
+
+test('skipping a buffered opening releases the audio before the first interview question', async ({page}) => {
+  const { opening, audio, beats, clips, requests } = await firstVisit(page);
+  const first = clips['opening/' + beats[0].id];
+  let release;
+  const delayed = new Promise(resolve => { release = resolve; });
+  await page.route('**/' + first, async route => {
+    await delayed;
+    await route.abort('failed').catch(() => {});
+  });
+  const requested = page.waitForRequest(request => request.url().endsWith('/' + first));
+  await opening.getByRole('button', {name:'Start briefing'}).click();
+  await requested;
+  try {
+    await opening.getByRole('button', {name:'Skip to interviews'}).click();
+    await page.getByRole('button', {name:'Take me back to the last time that happened.'}).click();
+  } finally {
+    release();
+  }
+  const stage = page.getByRole('region', {name:'Stakeholder reply'});
+  const voice = await stage.getByLabel('Your voice').inputValue();
+  await playing(stage.locator('audio'), clips['student/' + voice + '/desk-incident']);
+  await expect(audio).toHaveJSProperty('paused', true);
+  await expect(opening).toBeHidden();
+  expect(requests).not.toContain(clips['opening/' + beats[1].id]);
+});
+
+test('a slow shot keeps its predecessor and its motion together, and a fallback shows the plain illustration', async ({page}) => {
+  const url = '/SEBook/interviews/mars-friends/';
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  const {scenario} = await (await page.request.get(url + 'scenario.json')).json();
+  const [first, second, third] = scenario.opening.beats;
+  let release;
+  const waiting = new Promise(resolve => { release = resolve; });
+  await page.route('**' + second.artwork + '/3840.webp', async route => { await waiting; await route.abort(); });
+  await page.goto(url);
+  const briefing = page.getByRole('region', {name:'Opening briefing'});
+  const frame = briefing.locator('img.interview-opening__set');
+  const motion = briefing.locator('img.interview-scene-motion');
+  await expect.poll(() => frame.evaluate(img => img.naturalWidth)).toBe(3840);
+  await expect(motion).toHaveAttribute('src', first.artwork + '/motion.svg');
+  try {
+    const loading = page.waitForRequest(request => new URL(request.url()).pathname === second.artwork + '/3840.webp');
+    await briefing.getByRole('button', {name:'Next scene'}).click();
+    await loading;
+    await expect(briefing.locator(`img[src="${first.artwork}/3840.webp"]`)).toBeVisible();
+    await expect(motion).toHaveAttribute('src', first.artwork + '/motion.svg');
+    await expect(briefing.getByRole('heading', {name:second.title})).toBeVisible();
+  } finally { release(); }
+  await expect.poll(() => frame.evaluate(img => img.complete && img.naturalWidth && new URL(img.currentSrc).pathname))
+    .toBe(second.artwork + '/vector.svg');
+  await expect(motion).toHaveCount(0);
+  await briefing.getByRole('button', {name:'Next scene'}).click();
+  await expect.poll(() => frame.evaluate(img => img.complete && img.naturalWidth && new URL(img.currentSrc).pathname))
+    .toBe(third.artwork + '/3840.webp');
+  await expect(motion).toHaveAttribute('src', third.artwork + '/motion.svg');
+});

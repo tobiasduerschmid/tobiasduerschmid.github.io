@@ -1,5 +1,6 @@
 ---
 permalink: /settings/
+regenerate: true
 title: "My Settings"
 layout: framework
 info_nav: true
@@ -208,6 +209,18 @@ info_nav_title: "My Settings"
 
         <div class="setting-row">
           <div>
+            <label class="setting-name" for="interview-voice-default">Your interview voice</label>
+            <p class="setting-description">Choose the voice that reads your lines in stakeholder interviews. Changing it in an interview also updates this default. Stored in <code>sebook-interview-student-voice</code>.</p>
+          </div>
+          <div class="setting-control">
+            <select id="interview-voice-default" data-default-interview-voice>
+              {% for voice in site.data.interview_student_voices %}<option value="{{ voice.id | escape }}">{{ voice.label | escape }}</option>{% endfor %}
+            </select>
+          </div>
+        </div>
+        <script type="module" src="{{ '/js/stakeholder-interview/student-voice.mjs' | relative_url }}"></script>
+        <div class="setting-row">
+          <div>
             <p class="setting-name">Audio clip volume</p>
             <p class="setting-description">
               Default volume for the inline audio clips that play short
@@ -287,9 +300,9 @@ info_nav_title: "My Settings"
           <div>
             <label class="setting-name" for="setting-narration-speed">Narration playback speed</label>
             <p class="setting-description" id="setting-narration-speed-help">
-              Shared by every narration player, including its audio and timed
-              visuals. Defaults to 1x. Change this here or in any player's
-              settings. Stored in <code>sebook-narration-preferences</code>.
+              Sets the speed of narrated lessons and both voices in stakeholder interviews.
+              Timed visuals follow the audio. The default is 1×. Choose a speed here
+              or in the player. Stored in <code>sebook-narration-preferences</code>.
             </p>
           </div>
           <div class="setting-control">
@@ -396,7 +409,7 @@ info_nav_title: "My Settings"
               step you're on — is saved automatically so you can close the
               tab and resume your work. Smalltalk saves accepted code and
               unaccepted drafts; live objects and terminal variables restart
-              when you reopen the tutorial. Turn it off if
+              when you reopen the tutorial. Stakeholder interviews use this setting for your conversation history, pinned quotes, and notebook draft. Turn it off if
               you're using a shared computer and don't want your work to
               persist after you close the browser.
             </p>

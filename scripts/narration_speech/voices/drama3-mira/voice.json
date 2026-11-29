@@ -1,0 +1,9 @@
+{
+  "engine": "drama3",
+  "name": "Fish Audio Drama 3, original Mira voice",
+  "reference_audio": "reference.flac",
+  "reference_text": "Come over here for a moment. Stand where I stood at the edge of the stage. That screen is what the performers see when they look up between changes.",
+  "direction": "[clear, brisk, conversational]",
+  "origin": "Original synthetic Drama 3 cast audition",
+  "casting_direction": "[female voice, bright and clear, British English, brisk and decisive, conversational]"
+}

@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160" viewBox="0 0 820 461.25">
+  <title>A grazing reflection travels across the four glass solar panels</title>
+  <defs>
+    <!-- Each quadrilateral is inset from the metal rim in the painted shot. -->
+    <clipPath id="cells">
+      <path d="m56 88 104 23 23 76-102-15z M172 114l83 18 22 69-82-13z M565 178l63 13 21 61-63-10z M639 192l58 11 23 60-59-10z"/>
+    </clipPath>
+    <linearGradient id="glancing-light">
+      <stop stop-color="#ffd4aa" stop-opacity="0"/>
+      <stop offset=".36" stop-color="#e9c5a6" stop-opacity=".17"/>
+      <stop offset=".55" stop-color="#ffe5bf" stop-opacity=".69"/>
+      <stop offset=".76" stop-color="#bfccd6" stop-opacity=".17"/>
+      <stop offset="1" stop-color="#e1d4c8" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <style>
+    .reflection { display: none; }
+    @media screen and (prefers-reduced-motion: no-preference) {
+      .reflection { display: inline; }
+      .port { animation: port-light 16s ease-in-out -5s infinite; }
+      .starboard { animation: starboard-light 16s ease-in-out -5s infinite; }
+    }
+    @keyframes port-light {
+      0%, 8% { opacity: 0; transform: translateX(-46px); }
+      26% { opacity: .43; }
+      54%, 100% { opacity: 0; transform: translateX(82px); }
+    }
+    @keyframes starboard-light {
+      0%, 42% { opacity: 0; transform: translateX(-22px); }
+      67% { opacity: .36; }
+      92%, 100% { opacity: 0; transform: translateX(56px); }
+    }
+  </style>
+  <g class="reflection" clip-path="url(#cells)" fill="url(#glancing-light)">
+    <path class="port" d="m87 78 58 8 52 129-53-11z"/>
+    <path class="starboard" d="m594 164 44 8 47 115-45-9z"/>
+  </g>
+</svg>

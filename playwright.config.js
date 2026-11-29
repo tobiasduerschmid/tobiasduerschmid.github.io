@@ -65,6 +65,13 @@ module.exports = defineConfig({
       use: { ...devices['Desktop Firefox'], launchOptions: {} },
     },
     {
+      name: 'interview-opening-firefox',
+      testMatch: /stakeholder-interview-opening\.spec\.js/,
+      // Firefox can start image requests while the HTML parser is still inside a template.
+      grep: /loads one 4K painting at a time|a slow shot keeps its predecessor/,
+      use: { ...devices['Desktop Firefox'], launchOptions: {} },
+    },
+    {
       name: 'avatar-firefox',
       testMatch: /se-gym-hero-(artifacts|representation)\.spec\.js/,
       grep: /Selecting a beard paints|Beards remain attached|Full beard shapes stay below|Detached and hidden avatar templates/,

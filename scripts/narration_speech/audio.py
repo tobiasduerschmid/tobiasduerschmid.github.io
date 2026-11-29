@@ -59,6 +59,29 @@ def level(samples):
     return out.astype("float32")
 
 
+def quicken(samples, pace):
+    """Speak the same words `pace` times as fast at the same pitch (waveform-similarity overlap-add)."""
+    if pace == 1:
+        return samples
+    frame, hop = 1024, 512
+    step, reach = round(hop * pace), 256
+    window = np.hanning(frame + 1)[:frame].astype("float32")
+    padded = np.concatenate([samples.astype("float32"), np.zeros(frame + step + reach, dtype="float32")])
+    count = max(1, (len(samples) - frame) // step + 1)
+    out = np.zeros(count * hop + frame, dtype="float32")
+    position = 0
+    for index in range(count):
+        if index:
+            # Choose the nearby frame that best continues the audio already written.
+            wanted = padded[position + hop:position + hop + frame]
+            centre = index * step
+            low = max(0, centre - reach)
+            candidates = np.lib.stride_tricks.sliding_window_view(padded[low:centre + reach + frame], frame)
+            position = low + int(np.argmax(candidates @ wanted))
+        out[index * hop:index * hop + frame] += padded[position:position + frame] * window
+    return out[:round(len(samples) / pace)]
+
+
 def write_mp3(path, samples):
     """Write the site's narration format: 48 kbps constant-bitrate MP3 at RATE."""
     import soundfile as sf

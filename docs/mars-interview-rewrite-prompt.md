@@ -1,0 +1,36 @@
+# Rewrite the Earth–Mars stakeholder interviews
+
+You are writing playable dialogue for an SEBook requirements-elicitation exercise. **Rewrite the entire Mars conversation in the scenario configuration and play it through.** This includes the opening narration, greetings, selectable student questions and reactions, stakeholder replies, cross-person leads and closing exchanges. You have editorial freedom over the words and incidents. Preserve the learning task and the existing player.
+
+## The commission
+
+Imagine a future in which people on Earth have close friends on Mars. A cooperative of Mars residents hires **the student’s software company** to build a personal correspondence service. The student is the company’s interviewer. They need to learn what a product must help people do before the company designs it. By the end they should be able to write one evidence-backed **user story** and one **measurable quality attribute scenario**, and name an open question that could change the design.
+
+Use three people who each know a different part of what happened. Ari is a friend at home in Seattle. Noor is an astronaut in a surface habitat on Mars. Val works aboard a relay station in Mars orbit. Each has a distinct voice, background and perspective. Use the existing SE Songs character animations and SE Gym Hero faces. The interview is a playable sequence of recorded exchanges. The fiction respects the time a message and its reply take to travel between planets.
+
+## How it should feel to play
+
+- Start with a short narrated sequence explaining the setting, the system the customer wants built and the student’s assignment. Leave the discoveries for the interviews. Then reveal the cast. Selecting someone is silent until the student chooses what to say.
+- **First meeting → openers → incident → follow-ups → confirmation.** Give each person a small choice of genuine ways to begin. “What happened the last time you tried this?” works if they have first mentioned trying it. A question about an unsent apology belongs *after* someone reveals they wrote one. Read every question aloud immediately after the answer that unlocks it.
+- Make the speakers recognizable with their names hidden. Give them memories, habits, partial knowledge and occasional uncertainty. A friend may want time to think or disagree with the student. Let them tell an anecdote, correct an assumption or ask what the interviewer means. Save technical precision for the moment someone asks for it.
+- Provide a broad range of moves **over the whole interview**. Include open questions, requests for examples, empathetic reactions, paraphrases, exceptions, neutral follow-ups and checks of understanding. A leading suggestion should get a believable response and leave room for the learner to recover. Give students several ways to uncover an important fact.
+- Make the investigation feel like a scavenger hunt. Something Noor mentions can give the student a reason to return to Ari. Something Ari actually observed can earn a specific question for Val. Every unlock should answer “How would the student know to ask that now?” Allow any starting stakeholder. Show only applicable options, place unasked ones first, and always offer a repeat. A repeat, a speaker switch or following a lead must leave the student in control of what they ask.
+- Apply user-centered design and Outcome-Driven Innovation. Elicit what somebody was trying to do, what they actually did the last time, what made it harder, and how they would recognize improvement. Have the learner distinguish a stakeholder’s proposed feature from their desired outcome, and an agreed target from their own hypothesis. Stakeholders can express these things in ordinary language.
+
+## Story ideas you can change
+
+The current seed is a breakfast ritual. The friends used to write different endings to the same story and hide them beneath their mugs. Across planets they both kept their promise to meet “tomorrow” and both ate alone. The interesting question is **what does it mean to show up for a friend when sharing a moment can happen hours apart?**
+
+For example, Ari might volunteer, “By lunch I'd written her an apology. I never sent it.” One student could ask, “What did you think you were apologizing for?” Another could ask, “What did you check before you wrote it?” The first might uncover fear about the friendship. The second might uncover a duplicate send and a lead for the station steward. Both should sound worth asking. Invent your own exchanges throughout.
+
+Explore two or three tensions in depth. Whose breakfast does “tomorrow” refer to after a night shift? What can Ari learn about an envelope without learning Noor’s private reading habits? Should a late story ending stay sealed while a photo of burned toast can arrive any time? What happens if one friend contributes their ending and the other cannot? Give the student a decision where two plausible designs protect different parts of the friendship.
+
+A useful quality scenario might concern quiet hours and a letter already at Noor’s habitat. Ask who sets the window, when the measurement starts, what the tablet must do, and how the cooperative would count successful mornings. An offline tablet or an envelope still waiting for a relay makes a good counterexample. The characters and acceptance thresholds are fictional.
+
+## Implementation and review
+
+Edit `_data/stakeholder_interviews/mars-friends.yml`. Use `docs/stakeholder-interviews.md` for the schema and `SEBook/interviews/mars-friends/design.md` for the existing design challenge. Keep dialogue, evidence and gates configurable. Preserve stable turn IDs where their meaning survives, quoted evidence verbatim, the three locations and voices, playback speed, the male/female student recording choices, the always-available notebook and the visual player. Keep the design challenge consistent with the rewritten accounts. Freeze the spoken text before rerendering changed Drama 3 lines through the project’s SSH workflow.
+
+Play from all three starting points. Try an empathetic route and one where the student gets something wrong. Check that each displayed question makes sense with the evidence available on that path, that returning to a person produces a meaningful next move, and that no one supplies the whole specification in their greeting. Verify the recordings match the captions. Return the playable link and one short transcript showing a clue, its callback with another person, and the requirement the student could infer.
+
+**Research starting points.** Cox describes an Earth-based rover team working in Mars time. The settlement and its residents are our speculative extension. The *FamilyStories* field study and the read-receipt study can help you invent believable disagreements. [Nagin Cox at 5:46](https://www.youtube.com/watch?v=9qd36_QPxSY&t=346s) · [NASA on Earth–Mars latency](https://www.nasa.gov/missions/tech-demonstration/space-communications-7-things-you-need-to-know/) · [FamilyStories](https://doi.org/10.1145/3313831.3376486) · [Designing for Earth-to-Mars Family Communication](https://clab.iat.sfu.ca/pubs/Shakeri-EarthMars-SpaceWorkshopCHI2021.pdf) · [Read receipts and non-response](https://doi.org/10.1145/3491102.3517496) · [Teaching requirements elicitation interviews](https://par.nsf.gov/servlets/purl/10105611)

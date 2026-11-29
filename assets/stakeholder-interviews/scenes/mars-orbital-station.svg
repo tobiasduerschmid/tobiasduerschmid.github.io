@@ -1,0 +1,520 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="740" viewBox="0 0 1200 740" preserveAspectRatio="xMidYMid slice">
+  <title>Val’s personal mail station in orbit above Mars</title>
+  <desc>A projector on the left console casts a blue three-dimensional model of Earth, the orbital relay, and the Mars habitat. The message waits at the relay for a pass before reaching the mailbox and tablet. A dashed return path carries a mailbox receipt. Mars is visible beyond the window.</desc>
+  <defs>
+    <linearGradient id="habitat-shell" x2=".3" y2="1">
+      <stop stop-color="#b7ffff" />
+      <stop offset=".48" stop-color="#3ec5ff" />
+      <stop offset="1" stop-color="#0a5b9f" />
+    </linearGradient>
+    <radialGradient id="projected-light">
+      <stop stop-color="#023f91" stop-opacity=".85" />
+      <stop offset=".53" stop-color="#094e99" stop-opacity=".74" />
+      <stop offset=".80" stop-color="#1a7ccc" stop-opacity=".42" />
+      <stop offset="1" stop-color="#32aeff" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="lens-light">
+      <stop stop-color="#eeffff" />
+      <stop offset=".26" stop-color="#b2feff" />
+      <stop offset=".58" stop-color="#32ddff" />
+      <stop offset="1" stop-color="#185dd4" />
+    </radialGradient>
+    <linearGradient id="projection-cone" x2="0" y2="1">
+      <stop stop-color="#20c2ff" stop-opacity=".05" />
+      <stop offset=".52" stop-color="#20a0ff" stop-opacity=".20" />
+      <stop offset="1" stop-color="#7af9ff" stop-opacity=".78" />
+    </linearGradient>
+    <pattern id="raster" width="1" height="5" patternUnits="userSpaceOnUse">
+      <path d="M0 1h1" stroke="#92eeff" opacity=".30" />
+    </pattern>
+    <filter id="phosphor" x="-.2" y="-.2" width="1.4" height="1.4" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="3" result="blur" />
+      <feFlood flood-color="#20c2ff" flood-opacity=".9" />
+      <feComposite in2="blur" operator="in" />
+      <feMerge>
+        <feMergeNode />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+    <linearGradient id="alloy" x2=".36" y2="1">
+      <stop stop-color="#9daba9" />
+      <stop offset=".43" stop-color="#617c86" />
+      <stop offset="1" stop-color="#233951" />
+    </linearGradient>
+    <linearGradient id="edge" x2=".1" y2="1">
+      <stop stop-color="#bac6bb" />
+      <stop offset=".26" stop-color="#819ba3" />
+      <stop offset=".65" stop-color="#4e6a73" />
+      <stop offset="1" stop-color="#314853" />
+    </linearGradient>
+    <linearGradient id="void" x2=".55" y2="1">
+      <stop stop-color="#0a112d" />
+      <stop offset=".6" stop-color="#192642" />
+      <stop offset="1" stop-color="#3c3755" />
+    </linearGradient>
+    <radialGradient id="planet" gradientUnits="userSpaceOnUse" cx="230" cy="151" r="942" gradientTransform="translate(230 151) scale(1 .76) translate(-230 -151)">
+      <stop stop-color="#ffd995" />
+      <stop offset=".30" stop-color="#f7a15c" />
+      <stop offset=".58" stop-color="#dc6e45" />
+      <stop offset=".78" stop-color="#a54b52" />
+      <stop offset="1" stop-color="#513054" />
+    </radialGradient>
+    <linearGradient id="atmosphere" x2=".9" y2=".4">
+      <stop stop-color="#ffe0a3" />
+      <stop offset=".58" stop-color="#ffd09a" />
+      <stop offset="1" stop-color="#e58269" />
+    </linearGradient>
+    <linearGradient id="console" x2=".2" y2="1">
+      <stop stop-color="#8c9ea1" />
+      <stop offset=".4" stop-color="#657b84" />
+      <stop offset="1" stop-color="#3a5365" />
+    </linearGradient>
+    <linearGradient id="display" x2="1" y2="1">
+      <stop stop-color="#11394e" />
+      <stop offset=".54" stop-color="#196478" />
+      <stop offset="1" stop-color="#0e3749" />
+    </linearGradient>
+    <radialGradient id="terminator" gradientUnits="userSpaceOnUse" cx="165" cy="146" r="967" gradientTransform="translate(165 146) rotate(15) scale(1 .71) translate(-165 -146)">
+      <stop offset=".37" stop-color="#913e47" stop-opacity="0" />
+      <stop offset=".57" stop-color="#9a424e" stop-opacity=".09" />
+      <stop offset=".73" stop-color="#65334f" stop-opacity=".33" />
+      <stop offset=".84" stop-color="#422b4c" stop-opacity=".71" />
+      <stop offset=".94" stop-color="#211e39" stop-opacity=".91" />
+      <stop offset="1" stop-color="#14182f" stop-opacity=".96" />
+    </radialGradient>
+    <linearGradient id="rift-wall" x1=".2" y1="0" x2=".52" y2="1">
+      <stop stop-color="#ae6249"/><stop offset=".47" stop-color="#8a4440"/><stop offset=".76" stop-color="#733b45"/><stop offset="1" stop-color="#a05242"/>
+    </linearGradient>
+    <linearGradient id="rift-light" gradientUnits="userSpaceOnUse" x1="130" y1="316" x2="686" y2="180">
+      <stop stop-color="#dc9666" stop-opacity=".28"/><stop offset=".29" stop-color="#ffe0a1"/>
+      <stop offset=".76" stop-color="#fdab77" stop-opacity=".92"/><stop offset="1" stop-color="#d87b65" stop-opacity=".24"/>
+    </linearGradient>
+    <filter id="limb-scatter" filterUnits="userSpaceOnUse" x="45" y="54" width="1110" height="430">
+      <feGaussianBlur stdDeviation="4.5"/>
+    </filter>
+    <linearGradient id="limb" gradientUnits="userSpaceOnUse" x1="180" y1="205" x2="1030" y2="334">
+      <stop stop-color="#ffefc3" stop-opacity=".98" />
+      <stop offset=".39" stop-color="#ffd892" stop-opacity=".95" />
+      <stop offset=".71" stop-color="#f79a7e" stop-opacity=".81" />
+      <stop offset="1" stop-color="#988bb8" stop-opacity=".55" />
+    </linearGradient>
+    <linearGradient id="solar-cells" x1="0" y1="0" x2=".7" y2="1">
+      <stop stop-color="#466484" />
+      <stop offset=".45" stop-color="#2d425e" />
+      <stop offset="1" stop-color="#1c2b44" />
+    </linearGradient>
+    <linearGradient id="dish-face" x2=".2" y2="1">
+      <stop stop-color="#f5ddbc" />
+      <stop offset=".5" stop-color="#babdb2" />
+      <stop offset="1" stop-color="#6f8292" />
+    </linearGradient>
+    <linearGradient id="pressure-shadow" x1="0" y1="0" x2="1" y2=".6">
+      <stop stop-color="#e1c7a8" stop-opacity=".36" />
+      <stop offset=".22" stop-color="#a7b9c4" stop-opacity="0" />
+      <stop offset=".82" stop-color="#0c1e32" stop-opacity=".02" />
+      <stop offset="1" stop-color="#13283f" stop-opacity=".45" />
+    </linearGradient>
+    <linearGradient id="rail" x2=".75" y2="1">
+      <stop stop-color="#d8c6a7" />
+      <stop offset=".28" stop-color="#9caba8" />
+      <stop offset=".7" stop-color="#647c83" />
+      <stop offset="1" stop-color="#34515f" />
+    </linearGradient>
+    <path id="port" d="M102 100 974 49q17-1 33 12l86 73q14 12 19 34l26 145q4 19-13 30l-72 48q-15 10-30 11l-839 75q-19 2-32-13l-73-96q-9-12-9-30l7-183q1-38 25-55z" />
+    <clipPath id="observation">
+      <use href="#port" />
+    </clipPath>
+    <path id="world" d="M-131 321C66 159 264 92 472 101c307 12 589 178 803 446v165H-131z" />
+    <clipPath id="on-mars">
+      <use href="#world" />
+    </clipPath>
+    <g id="star">
+      <circle r="2.2" fill="#e9eadb" />
+      <path d="M0-6v12M-5 0H5" stroke="#b8ceda" stroke-width="1.1" />
+    </g>
+    <g id="bolt">
+      <circle r="5.5" fill="#3e5262" />
+      <circle cy="-.5" r="3.6" fill="#96a9aa" />
+      <path d="m-1.8 1 3.2-2.5" stroke="#3c505d" stroke-width="1.3" />
+    </g>
+    <g id="packet" stroke="#c1e9d8" stroke-width="2.7" fill="none" stroke-linejoin="round">
+      <rect x="0" y="0" width="34" height="23" rx="3" />
+      <path d="m1.8 2.5 15 11 15-11" />
+    </g>
+    <g id="wing">
+      <rect width="72" height="37" rx="1" fill="url(#solar-cells)" stroke="#948c78" stroke-width="2.2" />
+      <path d="M3 12h66M3 24h66M12 2v33m12-33v33m12-33v33m12-33v33m12-33v33" fill="none" stroke="#8c9da6" stroke-opacity=".6" stroke-width=".9" />
+      <path d="M36 1v35M1 1h69" fill="none" stroke="#d5be96" stroke-width="1.2" />
+    </g>
+    <g id="impact">
+      <ellipse rx="17" ry="7" fill="#b2755b" />
+      <ellipse rx="12.8" ry="4.6" cx=".7" cy="-.35" fill="#996651" />
+      <path d="M-15 1.2c4.7 5.2 17.8 6.4 25 2.4" fill="none" stroke="#ecb588" stroke-width="1.9" stroke-linecap="round" />
+    </g>
+    <pattern id="vents" patternUnits="userSpaceOnUse" width="12" height="9">
+      <rect width="12" height="9" fill="#6e868b" />
+      <path d="M2 3h7" stroke="#304956" stroke-width="2.8" stroke-linecap="round" />
+    </pattern>
+    <radialGradient id="sky-reflex" cx="0.5" cy="0.5" r="0.5" fx="0.5" fy="0.5">
+      <stop offset="0" stop-color="#a7cbce" stop-opacity="0.42" />
+      <stop offset="0.42" stop-color="#a7cbce" stop-opacity="0.244" />
+      <stop offset="0.76" stop-color="#a7cbce" stop-opacity="0.067" />
+      <stop offset="1" stop-color="#a7cbce" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="room-turn" x1="0.02" y1="0.21" x2="0.97" y2="0.66">
+      <stop offset="0" stop-color="#122733" stop-opacity="0.62" />
+      <stop offset="0.23" stop-color="#1b343d" stop-opacity="0.17" />
+      <stop offset="0.62" stop-color="#2b434e" stop-opacity="0" />
+      <stop offset="1" stop-color="#1d2e39" stop-opacity="0.3" />
+    </linearGradient>
+    <linearGradient id="edge-shadow" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#312631" stop-opacity="0.52" />
+      <stop offset="0.42" stop-color="#51373e" stop-opacity="0.18" />
+      <stop offset="1" stop-color="#6a4e51" stop-opacity="0" />
+    </linearGradient>
+    <radialGradient id="image-corners" cx="0.53" cy="0.43" r="0.79" fx="0.49" fy="0.44">
+      <stop offset="0" stop-color="#1e2c37" stop-opacity="0" />
+      <stop offset="0.5" stop-color="#1b2936" stop-opacity="0" />
+      <stop offset="0.72" stop-color="#1a2935" stop-opacity="0.05" />
+      <stop offset="0.88" stop-color="#122532" stop-opacity="0.2" />
+      <stop offset="1" stop-color="#122031" stop-opacity="0.43" />
+    </radialGradient>
+    <radialGradient id="cyan-spill" cx="0.5" cy="0.5" r="0.5" fx="0.5" fy="0.5">
+      <stop offset="0" stop-color="#45ddff" stop-opacity="0.43" />
+      <stop offset="0.42" stop-color="#45ddff" stop-opacity="0.249" />
+      <stop offset="0.76" stop-color="#45ddff" stop-opacity="0.069" />
+      <stop offset="1" stop-color="#45ddff" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="740" fill="url(#alloy)" />
+  <path d="M0 0h1200v40l-155 5-60-25-890 54L0 166z" fill="#3b5260" />
+  <path d="M0 31 192 0h107l-33 30-131 6-53 38-31 107L0 227z" fill="#84999b" stroke="#4d6973" stroke-width="4" />
+  <path d="m13 64 76-32 58-9m98-17-21 15-64 4m-105 91-24 81" fill="none" stroke="#b5bcae" stroke-width="3" />
+  <path d="M1073 0h127v270l-31-42-14-136-68-60z" fill="#47626e" stroke="#869a9a" stroke-width="4" />
+  <path d="m1100 14 62 35 27 143m-38-165 32 14" fill="none" stroke="#b5b9a7" stroke-width="4" />
+  <rect x="0" y="0" width="1200" height="740" rx="0" fill="url(#room-turn)" />
+  <!-- A broad laminated observation port with a stepped pressure seal. -->
+  <path d="M86 73 976 22q31-2 55 19l91 78q18 17 24 46l28 145q7 34-25 55l-74 48q-19 14-44 16l-852 77q-32 3-54-24l-76-99q-17-20-17-47l8-189q1-49 46-74z" fill="#2e4452" stroke="#2a4050" stroke-width="7" />
+  <path d="m88 81 890-51q26-2 45 16l90 77q18 17 23 42l26 148q5 30-19 43l-74 49q-17 13-41 15l-850 76q-27 2-46-23l-75-98q-14-17-14-40l8-187q1-44 37-67z" fill="url(#edge)" stroke="#a7b5ae" stroke-width="3" />
+  <path d="M89 81 974 30q28-2 50 17l46 40" fill="none" stroke="#edb076" stroke-width="2.8" stroke-opacity="0.79" stroke-linejoin="round" stroke-linecap="round" />
+  <use href="#port" fill="#112a37" stroke="#223843" stroke-linejoin="round" stroke-width="14" />
+  <g clip-path="url(#observation)">
+    <rect x="60" y="45" width="1090" height="444" fill="url(#void)" />
+    <g fill="#c9d8de">
+      <circle cx="128" cy="133" r="1.6" />
+      <circle cx="166" cy="110" r="1" />
+      <circle cx="298" cy="103" r="1.3" />
+      <circle cx="345" cy="91" r="2" />
+      <circle cx="699" cy="93" r="1" />
+      <circle cx="753" cy="112" r="1.4" />
+      <circle cx="776" cy="161" r="1.6" />
+      <circle cx="847" cy="95" r="1.1" />
+      <circle cx="916" cy="147" r="2" />
+      <circle cx="991" cy="119" r="1.8" />
+      <circle cx="1029" cy="189" r="1.4" />
+      <circle cx="934" cy="211" r="1.4" />
+      <circle cx="1103" cy="262" r="1" />
+      <circle cx="1064" cy="296" r="1.7" />
+      <circle cx="969" cy="255" r=".9" />
+      <circle cx="874" cy="177" r=".9" />
+      <circle cx="678" cy="128" r="1.2" />
+      <circle cx="185" cy="149" r="1.2" />
+    </g>
+    <use href="#star" transform="translate(804 121) scale(.67)" />
+    <use href="#star" transform="translate(1071 207) scale(.85)" />
+    <use href="#star" transform="translate(942 90) scale(.57)" />
+    <use href="#star" transform="translate(231 111) scale(.66)" />
+    <path d="M-131 321C66 159 264 92 472 101c307 12 589 178 803 446" fill="none" stroke="url(#limb)" stroke-width="12" opacity=".60" filter="url(#limb-scatter)"/>
+    <use href="#world" fill="url(#planet)" />
+    <g clip-path="url(#on-mars)">
+      <!-- Dark volcanic plains and a rift crossing the illuminated hemisphere. -->
+      <path d="M18 224q83-59 175-61 49-1 96-15 92-26 145-16-40 8-73 23-64 25-115 23-66-3-108 15-67 28-120 31z" fill="#edbb88" opacity=".92" />
+      <path d="M391 118q60-11 123-2 58 8 107 29-38-8-74-5-35 3-65-4-31-8-91-18z" fill="#d08c6a" />
+      <path d="M65 271q40-15 60-32 35-23 91-25 45-2 80-17 42-19 96-13 37 3 64-5 59-16 133 1-66 2-99 18-31 16-76 14-55-1-91 15-40 18-106 25-72 8-94 29-29 20-65 19z" fill="#bf815d" />
+      <path d="m109 326 57-17 36-21 58-10 50-24 39-5 22-14 31 4 37-24 62-4 51-16 58 5 45-8 34 6-65 11-55-1-54 15-61 7-36 29-31-7-28 18-49 6-42 21-54 11-48 24z" fill="url(#rift-wall)" />
+      <g fill="none" stroke-linejoin="round" stroke-linecap="round">
+        <path d="m121 325 47-15 37-20 55-10 50-24 39-4 23-15 31 4 36-24 62-5 51-15 57 5 47-8" stroke="url(#rift-light)" stroke-width="2.4"/>
+        <path d="m177 314 32-18 51-9 49-23 27-3 17-5 17-11 31 5 39-26 20-3m15-2 27-3 21-6m14-4 17-4 39 2" stroke="#653b42" stroke-width="2.1" opacity=".79"/>
+        <path d="m217 284-12-5-22 3-15-4-18 2m154-28-14-5-28 3-20-3m149-13-12-4-11 1-10-5m115-16-11-4-19 1-9-3m123-8 15-5 19 1 13-5" stroke="#ac674e" stroke-width="1.45" opacity=".84"/>
+        <path d="m223 281-16-5-22 3m87-30 17-2 14 4m70-21 11 1 9 2m150-25 18-5 19 1" stroke="#ffd294" stroke-width="1.1" opacity=".91"/>
+      </g>
+      <path d="m171 310 39-15 60-9 42-25 45-8 16-11 29 5m46-25 45-5 30-10m22 8 29-8 48-2" fill="none" stroke="#e9aa7c" stroke-width="3.4" stroke-linecap="round" />
+      <path d="m299 275 19 8 21-12 21 1 19-13 11 1m47-31 24 9 15-8" fill="none" stroke="#92584b" stroke-width="2.6" stroke-linecap="round" />
+      <path d="M554 284q65-10 121-7 41 2 65-13 23-15 73-9-32 12-45 32-11 17-52 25-63 15-92 41-18 15-86 12-19-1-56 9 28-25 63-38t47-30z" fill="#a86854" opacity=".8" />
+      <g fill="none" stroke-linecap="round">
+        <path d="M5 389q104-30 174-70m-91 46q55-6 94-39m48 41q57-13 94-42 22-17 54-19m243-78q69-12 103-3 39 11 69 1" stroke="#e9a77b" stroke-width="5" opacity=".78" />
+        <path d="M497 168q45-10 88-2m177 54q51 0 76 12 35 14 60 15" stroke="#f1bd92" stroke-width="3.4" opacity=".8" />
+      </g>
+      <g transform="rotate(-16 215 292)" fill="none">
+        <ellipse cx="194" cy="294" rx="16" ry="6" stroke="#c38865" stroke-width="4" />
+        <path d="M178 295q8 7 26 1" stroke="#f3c49b" stroke-width="2.5" />
+      </g>
+      <g transform="rotate(12 819 327)" fill="none">
+        <ellipse cx="819" cy="327" rx="31" ry="12" stroke="#a66955" stroke-width="5" />
+        <path d="M791 329q10 12 40 7" stroke="#f6b282" stroke-width="3" />
+      </g>
+      <g opacity=".78">
+        <use href="#impact" transform="translate(285 190) rotate(-13) scale(.66 .43)" />
+        <use href="#impact" transform="translate(350 173) rotate(-7) scale(.31 .26)" />
+        <use href="#impact" transform="translate(237 368) rotate(-12) scale(1.25)" />
+        <use href="#impact" transform="translate(263 351) rotate(-12) scale(.39)" />
+        <use href="#impact" transform="translate(961 368) rotate(23) scale(.71)" />
+      </g>
+      <path d="M80 422q65-21 117-60 53-40 102-46-39 10-72 31-27 24-55 36-44 24-92 39zm590-244q44-1 75 15t62 25q-33-2-64-18-29-17-73-22z" fill="#f1c49c" opacity=".48" />
+      <g id="crater-field">
+        <use href="#impact" transform="translate(48.763 175.283) rotate(-13.64) scale(0.217 0.094)" opacity=".64" />
+        <use href="#impact" transform="translate(787.987 346.951) rotate(10.016) scale(0.12 0.093)" opacity=".64" />
+        <use href="#impact" transform="translate(1121.819 126.269) rotate(20.698) scale(0.244 0.081)" opacity=".64" />
+        <use href="#impact" transform="translate(909.721 384.62) rotate(13.911) scale(0.314 0.267)" opacity=".64" />
+        <use href="#impact" transform="translate(655.406 315.677) rotate(5.773) scale(0.318 0.226)" opacity=".64" />
+        <use href="#impact" transform="translate(446.226 440.942) rotate(-0.921) scale(0.233 0.224)" opacity=".64" />
+        <use href="#impact" transform="translate(197.442 144.641) rotate(-8.882) scale(0.055 0.02)" opacity=".64" />
+        <use href="#impact" transform="translate(282.324 150.159) rotate(-6.166) scale(0.107 0.041)" opacity=".64" />
+        <use href="#impact" transform="translate(699.887 325.764) rotate(7.196) scale(0.244 0.179)" opacity=".64" />
+        <use href="#impact" transform="translate(187.553 445.202) rotate(-9.198) scale(0.151 0.146)" opacity=".64" />
+        <use href="#impact" transform="translate(571.11 218.181) rotate(3.076) scale(0.313 0.162)" opacity=".64" />
+        <use href="#impact" transform="translate(468.619 436.686) rotate(-0.204) scale(0.041 0.039)" opacity=".64" />
+        <use href="#impact" transform="translate(480.239 166.746) rotate(0.168) scale(0.329 0.136)" opacity=".64" />
+        <use href="#impact" transform="translate(138.04 431.289) rotate(-10.783) scale(0.162 0.153)" opacity=".64" />
+        <use href="#impact" transform="translate(376.23 465.475) rotate(-3.161) scale(0.22 0.223)" opacity=".64" />
+        <use href="#impact" transform="translate(971.987 327.978) rotate(15.904) scale(0.237 0.174)" opacity=".64" />
+        <use href="#impact" transform="translate(797.185 156.812) rotate(10.31) scale(0.222 0.087)" opacity=".64" />
+        <use href="#impact" transform="translate(631.938 288.838) rotate(5.022) scale(0.165 0.108)" opacity=".64" />
+        <use href="#impact" transform="translate(830.31 305.92) rotate(11.37) scale(0.298 0.206)" opacity=".64" />
+        <use href="#impact" transform="translate(1061.363 323.3) rotate(18.764) scale(0.285 0.207)" opacity=".64" />
+        <use href="#impact" transform="translate(435.056 244.231) rotate(-1.278) scale(0.184 0.105)" opacity=".64" />
+        <use href="#impact" transform="translate(654.869 255.711) rotate(5.756) scale(0.131 0.078)" opacity=".64" />
+        <use href="#impact" transform="translate(73.164 268.212) rotate(-12.859) scale(0.294 0.181)" opacity=".64" />
+        <use href="#impact" transform="translate(1113.232 373.888) rotate(20.423) scale(0.144 0.12)" opacity=".64" />
+        <use href="#impact" transform="translate(938.912 490.028) rotate(14.845) scale(0.313 0.332)" opacity=".64" />
+        <use href="#impact" transform="translate(750.872 293.773) rotate(8.828) scale(0.073 0.049)" opacity=".64" />
+        <use href="#impact" transform="translate(338.557 138.967) rotate(-4.366) scale(0.258 0.092)" opacity=".64" />
+        <use href="#impact" transform="translate(178.002 169.723) rotate(-9.504) scale(0.224 0.094)" opacity=".64" />
+        <use href="#impact" transform="translate(735.375 439.93) rotate(8.332) scale(0.147 0.142)" opacity=".64" />
+        <use href="#impact" transform="translate(822.942 358.304) rotate(11.134) scale(0.167 0.133)" opacity=".64" />
+        <use href="#impact" transform="translate(573.91 210.23) rotate(3.165) scale(0.054 0.027)" opacity=".64" />
+        <use href="#impact" transform="translate(1151.843 367.581) rotate(21.659) scale(0.075 0.061)" opacity=".64" />
+        <use href="#impact" transform="translate(660.918 442.081) rotate(5.949) scale(0.239 0.23)" opacity=".64" />
+        <use href="#impact" transform="translate(939.289 455.4) rotate(14.857) scale(0.223 0.221)" opacity=".64" />
+        <use href="#impact" transform="translate(633.121 177.534) rotate(5.06) scale(0.042 0.018)" opacity=".64" />
+        <use href="#impact" transform="translate(236.287 191.058) rotate(-7.639) scale(0.237 0.109)" opacity=".64" />
+        <use href="#impact" transform="translate(410.829 132.954) rotate(-2.053) scale(0.211 0.073)" opacity=".64" />
+        <use href="#impact" transform="translate(755.566 290.234) rotate(8.978) scale(0.296 0.195)" opacity=".64" />
+        <use href="#impact" transform="translate(865.335 291.94) rotate(12.491) scale(0.251 0.167)" opacity=".64" />
+        <use href="#impact" transform="translate(329.072 127.709) rotate(-4.67) scale(0.327 0.11)" opacity=".64" />
+        <use href="#impact" transform="translate(251.747 166.302) rotate(-7.144) scale(0.31 0.128)" opacity=".64" />
+        <use href="#impact" transform="translate(63.297 448.56) rotate(-13.174) scale(0.183 0.179)" opacity=".64" />
+        <use href="#impact" transform="translate(437.597 212.294) rotate(-1.197) scale(0.107 0.054)" opacity=".64" />
+        <use href="#impact" transform="translate(1072.127 484.203) rotate(19.108) scale(0.175 0.184)" opacity=".64" />
+        <use href="#impact" transform="translate(486.355 223.829) rotate(0.363) scale(0.32 0.169)" opacity=".64" />
+        <use href="#impact" transform="translate(667.434 432.742) rotate(6.158) scale(0.303 0.287)" opacity=".64" />
+        <use href="#impact" transform="translate(630.222 382.586) rotate(4.967) scale(0.244 0.206)" opacity=".64" />
+        <use href="#impact" transform="translate(826.416 490.208) rotate(11.245) scale(0.096 0.102)" opacity=".64" />
+        <use href="#impact" transform="translate(133.956 159.78) rotate(-10.913) scale(0.047 0.019)" opacity=".64" />
+        <use href="#impact" transform="translate(739.83 334.099) rotate(8.475) scale(0.314 0.235)" opacity=".64" />
+        <use href="#impact" transform="translate(1054.003 210.133) rotate(18.528) scale(0.255 0.128)" opacity=".64" />
+        <use href="#impact" transform="translate(35.304 155.891) rotate(-14.07) scale(0.279 0.109)" opacity=".64" />
+        <use href="#impact" transform="translate(939.797 446.016) rotate(14.873) scale(0.042 0.041)" opacity=".64" />
+        <use href="#impact" transform="translate(87.234 329.45) rotate(-12.409) scale(0.328 0.243)" opacity=".64" />
+        <use href="#impact" transform="translate(40.806 137.522) rotate(-13.894) scale(0.134 0.048)" opacity=".64" />
+        <use href="#impact" transform="translate(154.074 201.347) rotate(-10.27) scale(0.28 0.135)" opacity=".64" />
+        <use href="#impact" transform="translate(580.532 338.965) rotate(3.377) scale(0.06 0.045)" opacity=".64" />
+        <use href="#impact" transform="translate(384.247 293.39) rotate(-2.904) scale(0.093 0.062)" opacity=".64" />
+        <use href="#impact" transform="translate(683.687 363.132) rotate(6.678) scale(0.303 0.244)" opacity=".64" />
+        <use href="#impact" transform="translate(772.621 402.837) rotate(9.524) scale(0.232 0.206)" opacity=".64" />
+        <use href="#impact" transform="translate(813.209 138.891) rotate(10.823) scale(0.25 0.09)" opacity=".64" />
+        <use href="#impact" transform="translate(638.58 360.376) rotate(5.235) scale(0.139 0.111)" opacity=".64" />
+        <use href="#impact" transform="translate(1097.311 155.774) rotate(19.914) scale(0.042 0.016)" opacity=".64" />
+        <use href="#impact" transform="translate(1074.843 337.661) rotate(19.195) scale(0.114 0.086)" opacity=".64" />
+        <use href="#impact" transform="translate(522.31 349.256) rotate(1.514) scale(0.189 0.147)" opacity=".64" />
+        <use href="#impact" transform="translate(870.486 342.919) rotate(12.656) scale(0.092 0.071)" opacity=".64" />
+        <use href="#impact" transform="translate(455.472 179.301) rotate(-0.625) scale(0.115 0.05)" opacity=".64" />
+        <use href="#impact" transform="translate(57.055 419.345) rotate(-13.374) scale(0.209 0.192)" opacity=".64" />
+        <use href="#impact" transform="translate(362.657 417.641) rotate(-3.595) scale(0.048 0.044)" opacity=".64" />
+        <use href="#impact" transform="translate(337.352 256.729) rotate(-4.405) scale(0.204 0.121)" opacity=".64" />
+        <use href="#impact" transform="translate(691.587 471.022) rotate(6.931) scale(0.133 0.136)" opacity=".64" />
+        <use href="#impact" transform="translate(448.935 205.021) rotate(-0.834) scale(0.12 0.059)" opacity=".64" />
+        <use href="#impact" transform="translate(462.241 172.704) rotate(-0.408) scale(0.315 0.134)" opacity=".64" />
+        <use href="#impact" transform="translate(429.908 231.456) rotate(-1.443) scale(0.177 0.096)" opacity=".64" />
+        <use href="#impact" transform="translate(352.123 492.281) rotate(-3.932) scale(0.182 0.194)" opacity=".64" />
+      </g>
+      <use href="#world" fill="url(#terminator)" />
+      <path d="M-132 320C66 159 264 92 472 101c307 12 589 178 803 446" fill="none" stroke="url(#atmosphere)" stroke-width="6" />
+    </g>
+    <path d="M-131 321C66 159 264 92 472 101c307 12 589 178 803 446" fill="none" stroke="url(#limb)" stroke-width="2.2" />
+    <!-- Two distant star clusters sit above the planetary limb. -->
+    <g fill="#cce2f6">
+      <circle cx="765" cy="93" r="1.5" />
+      <circle cx="773" cy="91" r=".8" />
+      <circle cx="777" cy="99" r="1.1" />
+      <circle cx="835" cy="116" r="1.3" />
+      <circle cx="845" cy="111" r=".8" />
+      <circle cx="851" cy="115" r="1.7" fill="#ffeac0" />
+    </g>
+    <!-- Exterior boom and solar wings sit beyond the glazing, above the planet's limb. -->
+    <g stroke-linejoin="round" stroke-linecap="round">
+      <path d="m944 158 205 91-1 15-205-97z" fill="#203143" stroke="#76828b" stroke-width="1.7" />
+      <path d="m949 163 20 15-2-10 24 19-1-11 25 20-1-11 25 20-1-10 25 20-1-10 25 20-1-10 25 20-1-10 25 20" fill="none" stroke="#b6ac9d" stroke-width="1.5" />
+      <g transform="matrix(.93 -.31 .48 .64 871 149)">
+        <path d="M-7 18h180" stroke="#213544" stroke-width="7" />
+        <path d="M-7 17h180" stroke="#c8ae89" stroke-width="2" />
+        <use href="#wing" />
+        <use href="#wing" x="92" />
+        <rect x="76" y="12" width="12" height="14" rx="2" fill="#b2a183" stroke="#233547" stroke-width="1.5" />
+      </g>
+      <path d="m936 159 6-14 6 1 2 16z" fill="#9fa096" stroke="#415460" stroke-width="1.6" />
+      <path d="M929 123q1 20 15 26 13-2 18-18-16-10-33-8z" fill="url(#dish-face)" stroke="#324956" stroke-width="1.6" />
+      <path d="M929 123q14-3 33 8-18 3-33-8z" fill="#6c818c" stroke="#ccc8b3" stroke-width="1.1" />
+      <path d="m931 123 9-10 19 17m-19-17 4 13" fill="none" stroke="#ced4c6" stroke-width="1.3" />
+    </g>
+    <use href="#port" fill="url(#pressure-shadow)" />
+    <path d="m125 111 15-4-22 194-9 3zm831-45 21-1 121 277-11 8z" fill="#c1cfcf" opacity=".07" />
+  </g>
+  <g>
+    <use href="#bolt" x="124" y="87" />
+    <use href="#bolt" x="356" y="71" />
+    <use href="#bolt" x="714" y="50" />
+    <use href="#bolt" x="985" y="51" />
+    <use href="#bolt" x="1136" y="328" />
+    <use href="#bolt" x="783" y="437" />
+    <use href="#bolt" x="339" y="479" />
+    <use href="#bolt" x="114" y="427" />
+    <use href="#bolt" x="59" y="266" />
+  </g>
+  <path d="M61 382c16 25 48 75 72 101 11 12 25 19 52 16l845-74c29-2 52-19 78-35l26-18-20 22-47 32q-14 11-37 13l-844 76q-34 3-56-23L55 396z" fill="url(#edge-shadow)" />
+  <path d="M148 482q15 14 38 11l333-29m361-35 145-13q26-3 51-19" fill="none" stroke="#e0a474" stroke-width="2.3" stroke-opacity="0.75" stroke-linejoin="round" stroke-linecap="round" />
+  <!-- Utility rack, coiled patch lead, and a gasketed service hatch. -->
+  <path d="m0 411 35-12 110 106 150-12 40 35-6 114L0 685z" fill="#465f69" stroke="#324b58" stroke-width="5" />
+  <path d="m0 453 73 4 62 59 130-10 18 21-3 73-280 35z" fill="url(#console)" stroke="#709298" stroke-width="4" />
+  <path d="m28 535 82-6 22 12-2 25-101 8z" fill="url(#vents)" stroke="#354d58" stroke-width="4" />
+  <g fill="none" stroke-linecap="round">
+    <path d="M25 589c-9 44 12 59 34 52 31-10 21-60 51-66 9-2 18 3 19 10" stroke="#2e4556" stroke-width="9" />
+    <path d="M25 589c-6 41 12 52 30 47 26-7 23-58 54-64" stroke="#738e8e" stroke-width="3" />
+  </g>
+  <path d="m163 534 67-7 17 10-1 28-87 9z" fill="#344c58" stroke="#5e7a82" stroke-width="3" />
+  <g fill="#cbb68c">
+    <circle cx="171" cy="549" r="3.5" />
+    <circle cx="185" cy="547" r="3.5" />
+    <circle cx="199" cy="545" r="3.5" />
+  </g>
+  <path d="m-10 677 1210-122v185H0z" fill="#2f4550" />
+  <path d="m0 695 1200-118m-1043 163 1010-110" stroke="#62797d" stroke-width="3" />
+  <!-- Low maintenance handhold on the near bulkhead. -->
+  <path d="m32 669 32-22 186-20 18 13-7 13-179 22-32 14z" fill="#203848" opacity=".7" />
+  <path d="m44 650 17-7 7 13-4 13-16 4zm197-21 16-6 8 10-2 13-16 3z" fill="#2e4756" stroke="#748b8e" stroke-width="2.5" />
+  <path d="m55 657 13-17q3-4 11-5l147-17q8-1 13 2l13 15" fill="none" stroke="#2b424f" stroke-width="12" stroke-linecap="round" />
+  <path d="m55 655 14-17q3-3 10-4l147-17q8-1 13 3l12 13" fill="none" stroke="url(#rail)" stroke-width="7" stroke-linecap="round" />
+  <path d="m93 633 66-8" fill="none" stroke="#dcceb0" stroke-width="1.3" stroke-linecap="round" />
+  <!-- Operator's tilted glass console; the envelope drawings remain distinct at phone size. -->
+  <path d="m700 457 351-48 103 33 46 102v60L752 686l-98-65 12-110z" fill="#385160" stroke="#253f4d" stroke-width="7" />
+  <path d="m717 458 327-43 92 30 42 94-425 81-80-37 15-83z" fill="url(#console)" stroke="#91a2a4" stroke-width="5" />
+  <path d="m749 463 286-38 67 22 20 56-340 55-61-21 14-62z" fill="#203746" stroke="#445c67" stroke-width="5" />
+  <path d="m755 472 281-36 53 17 15 43-321 51-49-16 9-45z" fill="url(#display)" stroke="#618e99" stroke-width="2.7" />
+  <g transform="matrix(1.06 -.14 .29 .83 773 480)" stroke-linecap="round" stroke-linejoin="round">
+    <use href="#packet" x="0" y="3" />
+    <path d="M43 15h40m-8-5 8 5-8 5" fill="none" stroke="#94ccbe" stroke-width="2.4" />
+    <use href="#packet" x="93" y="3" />
+    <circle cx="122" cy="25" r="7" fill="#a5cba8" />
+    <path d="m118 25 3 3 5-7" fill="none" stroke="#2a5451" stroke-width="2" />
+    <path d="M145 6h98m-98 8h83m-83 8h62" stroke="#85b6bb" stroke-width="2.5" />
+  </g>
+  <g fill="#294354" stroke="#a7b4ac" stroke-width="1.8">
+    <path d="m782 573 39-6 8 7-40 7z" />
+    <path d="m832 565 39-6 8 7-40 7z" />
+    <path d="m882 557 39-6 8 7-40 7z" />
+  </g>
+  <path d="m973 548 78-12m-66 18 103-18" stroke="#9baeaa" fill="none" stroke-width="3" stroke-linecap="round" />
+  <path d="m754 621 423-80 13 11-432 84z" fill="#4e6970" />
+  <path d="m773 650 320-55" fill="none" stroke="#779092" stroke-width="2" />
+  <path d="m761 621 410-78" fill="none" stroke="#b5c1af" stroke-width="1.4" />
+  <path d="m867 603 23-4 5 5-25 5zm31-6 22-4 5 5-24 5z" fill="#2e4a56" />
+  <ellipse cx="254" cy="475" rx="227" ry="111" fill="url(#sky-reflex)" />
+  <ellipse cx="250" cy="516" rx="173" ry="58" fill="url(#cyan-spill)" opacity=".59" />
+  <!-- The optical bench and its blue spill are inside the cabin, in front of the glass. -->
+  <ellipse cx="246" cy="554" rx="125" ry="24" fill="url(#projected-light)" />
+  <path d="m144 541 35-17 125-8 44 17-11 22-147 13-45-13z" fill="url(#rail)" stroke="#2f4555" stroke-width="3" />
+  <path d="m150 541 32-13 121-9 37 14-33 13-121 11z" fill="#1e354c" stroke="#7594a4" stroke-width="2" />
+  <ellipse cx="247" cy="536" rx="54" ry="11" transform="rotate(-4 247 536)" fill="#0e2950" stroke="#3d9ddc" stroke-width="3" />
+  <ellipse cx="247" cy="534" rx="39" ry="6.5" transform="rotate(-4 247 534)" fill="url(#lens-light)" />
+  <path d="m173 548 16 6 110-9" fill="none" stroke="#5de3ff" stroke-width="2.4" stroke-linecap="round" />
+  <!-- The widening cone, suspended grid and lit underside distinguish the display from Mars outside. -->
+  <path d="M215 535 66 410q176 52 409-30L279 533q-32 7-64 2z" fill="url(#projection-cone)" />
+  <g fill="none" stroke="#77e3ff" stroke-linecap="round">
+    <path d="M226 534 116 428m133 105 27-84m-15 84 161-128" opacity=".44" stroke-width="1.5" />
+    <ellipse cx="247" cy="520" rx="43" ry="6" opacity=".7" />
+  </g>
+  <ellipse cx="265" cy="383" rx="246" ry="114" fill="url(#projected-light)" />
+  <g transform="translate(-780 126) scale(1.17 1.02)" stroke-linejoin="round" stroke-linecap="round">
+    <path d="m752 319 96-58 169-15 58 46-77 56-173 20z" fill="#0b60aa" fill-opacity=".58" stroke="#77ddff" stroke-width="1.8" />
+    <path d="m752 319 73 49 173-20 77-56v6l-77 55-173 20-73-49z" fill="#208de1" opacity=".62" />
+    <g fill="none" stroke="#7fdeff" stroke-width="1" opacity=".46">
+      <path d="m777 305 72 47 173-19m-149-60 77 47 80-57m-224 26 73 47 172-18m-266 15 173-19 78-56m-217 94 174-19 79-56" />
+      <path d="m800 335 95-62m-61 85 99-78m-53 79 100-81m-50 76 105-81" />
+    </g>
+    <g filter="url(#phosphor)">
+      <!-- The terminal at the dish connects to the habitat through a pressure tunnel. -->
+      <path d="m833 317 35-6 30 7 37-9 25 8 26-4 42 7-40 11-82-2-41 4z" fill="#0e3887" opacity=".75" />
+      <path d="m877 310 48-5 47 9 23-3v8l-25 5-46-10-47 5z" fill="#1f78b6" stroke="#4dccff" stroke-width="1.8" />
+      <path d="m881 311 44-5 45 9 22-3" fill="none" stroke="#cdfdff" stroke-width="3" />
+      <path d="m947 309-1 8m7-6-1 7m7-5-1 6" fill="none" stroke="#4799dd" stroke-width="1.4" />
+      <path d="m840 300 22-9 27 5 1 19-23 7-26-7z" fill="#207dba" stroke="#64dfff" stroke-width="2" />
+      <path d="m840 300 24-8 24 5-24 8z" fill="#92efff" />
+      <path d="m864 305 25-7v17l-24 7z" fill="#2788c2" />
+      <path d="m844 304 15 4v6l-15-4z" fill="#023d6d" />
+      <path d="m846 305 3 1v3l-3-.8z" fill="#b4ffff" />
+      <path d="m852 297 5-14 4 1 2 13z" fill="#2788c2" stroke="#38c0ff" stroke-width="1.5" />
+      <path d="M842 275q8 17 18 15 10-2 13-15-14 3-31 0z" fill="#74ddff" stroke="#95f2ff" stroke-width="2" />
+      <path d="M842 275q14-5 31 0-13 5-31 0z" fill="#2788c2" />
+      <path d="m844 275 12-12 13 12m-13-12 3 13" fill="none" stroke="#c1ffff" stroke-width="1.6" />
+      <!-- An inhabited dome, an airlock and the greenhouse share the same apron. -->
+      <path d="M900 304q1-21 21-25 22-3 31 16l1 12q-24 10-52 3z" fill="url(#habitat-shell)" stroke="#9febff" stroke-width="2" />
+      <path d="M905 299q24-8 44-5l1 5q-23-2-46 6z" fill="#2788c2" />
+      <path d="M913 284q-4 7-4 13m14-16q-2 6-1 13m7-14q8 4 12 13" fill="none" stroke="#81e0ff" stroke-width="1.5" />
+      <path d="m914 298 1 3m12-7 1 4m11-5 1 4" stroke="#b8fcff" stroke-width="1.8" />
+      <path d="m928 305 8-2 7 3v7l-8 3-7-3z" fill="#2788c2" stroke="#42befc" stroke-width="1.4" />
+      <path d="M965 313q0-17 13-21l18-3q13 0 19 16l-1 7-34 8-15-3z" fill="#197cc1" stroke="#76ddff" stroke-width="2" />
+      <path d="M968 310q48-9 47-6m-36-11q10 4 12 23m-3-25q10 2 14 23m-3-25q9 5 12 22" fill="none" stroke="#b1f6ff" stroke-width="1.65" />
+      <path d="m815 322 24-5 12 3-25 6zm13 6 24-6 12 3-24 7z" fill="#0d4998" stroke="#76daff" stroke-width="1.2" />
+    </g>
+    <!-- The window projection uses an Earth locator, a relay buffer, and a local tablet.
+         Solid arrows carry the message. The dashed path carries the mailbox receipt back. -->
+    <g stroke-linecap="round" stroke-linejoin="round">
+      <path d="M777 208Q829 175 926 179L856 263M860 283l41 27 113 12" fill="none" stroke="#153041" stroke-width="6.4" />
+      <path d="M777 208Q829 175 926 179L856 263M860 283l41 27 113 12" fill="none" stroke="#7eeaff" stroke-width="2.5" />
+      <path d="m824 184 8 1-5 6m63 30-1 8-7-1m68 84 6 4-7 3" fill="none" stroke="#153041" stroke-width="4.8" />
+      <path d="m824 184 8 1-5 6m63 30-1 8-7-1m68 84 6 4-7 3" fill="none" stroke="#ebffff" stroke-width="2" />
+      <path d="M902 309Q975 256 943 188Q851 170 776 216" fill="none" stroke="#20397c" stroke-width="4.8" />
+      <path d="M902 309Q975 256 943 188Q851 170 776 216" fill="none" stroke="#beadff" stroke-width="2" stroke-dasharray="5 5" />
+      <g transform="translate(762 215)">
+        <circle r="20" fill="#08478c" stroke="#7ee2ff" stroke-width="2" />
+        <g fill="none" stroke="#74d4ff" opacity=".7">
+          <ellipse rx="9" ry="19" />
+          <ellipse rx="19" ry="6" transform="rotate(-12)" />
+        </g>
+        <circle r="16" fill="none" />
+        <path d="m-11-5 5-5 4-1 4 3-2 3-3 .5-1 4-5-1zm12 6 7-4 4 3-5 6-2 4-3-2z" fill="#a5f3ff" transform="scale(1.32)" />
+      </g>
+      <g transform="translate(937 155) rotate(-14)" stroke="#a1f0ff" stroke-linejoin="round">
+        <path d="M-19 0h38" stroke-width="2.5" />
+        <path d="M-34-6h23V6h-23zm46 0h23V6H12z" fill="#1166b4" stroke-width="1.5" />
+        <path d="M-27-5V5m8-10V5m38-10V5m8-10V5M-33 0h21m25 0h21" fill="none" stroke-width=".8" />
+        <path d="m-7-5 8-3 6 4v10l-8 2-6-4z" fill="#73d1ff" />
+      </g>
+      <rect x="920" y="165" width="34" height="29" rx="5" fill="#0d4581" stroke="#c9eadf" stroke-width="2" />
+      <path d="M926 173h21m-21 6h21m-21 6h13" stroke="#9befff" stroke-width="2.5" />
+      <g transform="translate(903 310)">
+        <rect x="-12" y="-10" width="25" height="20" rx="3" fill="#034782" stroke="#ddf9e7" stroke-width="1.8" />
+        <path d="m-9-6 9 6 9-6" fill="none" stroke="#d9eee2" stroke-width="1.7" />
+        <circle cx="11" cy="7" r="6" fill="#c7c0ff" stroke="#454246" stroke-width="1.2" />
+        <path d="m8 7 2 2 4-5" stroke="#263c4d" stroke-width="1.5" fill="none" />
+      </g>
+      <g transform="translate(1018 321) rotate(6)">
+        <rect x="-10" y="-14" width="20" height="28" rx="3" fill="#1a3847" stroke="#dce7d7" stroke-width="1.8" />
+        <path d="M-6-9H6V7H-6z" fill="#309fe0" />
+        <path d="M-2 10h4" stroke="#d1e4ce" stroke-width="1.4" />
+      </g>
+    </g>
+    <path d="m752 319 73 49 173-20 77-56-58-46-169 15z" fill="url(#raster)" opacity=".5" />
+  </g>
+  <rect x="0" y="0" width="1200" height="740" rx="0" fill="url(#image-corners)" opacity="0.68" pointer-events="none" />
+</svg>

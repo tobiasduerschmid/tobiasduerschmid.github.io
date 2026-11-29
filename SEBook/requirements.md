@@ -105,4 +105,8 @@ Quality attribute requirements (such as performance, security, and availability)
 
 # Requirements Elicitation
 
+Two old roommates tried to share their Saturday breakfast by message, one in Seattle and one on Mars. A Mars residents’ cooperative has hired your company to build their correspondence software. Interview the two friends and the steward of the relay that carried their messages, then write requirements you could test. [Interview the Earth and Mars stakeholders]({{ '/SEBook/interviews/mars-friends/' | relative_url }}).
+
+A concert cue desk turned green while a performer was still waiting. Interview the crew, compare their accounts, and write a requirement you could test. [Interview the concert crew]({{ '/SEBook/interviews/concert-cues/' | relative_url }}).
+
 {% include quiz.html id="requirements" %}
