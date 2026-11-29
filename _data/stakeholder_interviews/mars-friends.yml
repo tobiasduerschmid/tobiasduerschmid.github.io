@@ -804,6 +804,8 @@ stakeholders:
 
 # Stakeholders speak this much faster than their voice references. The pitch stays the same.
 pace: 1.1
+# Seconds of silence after every recording. Speakers and headphones often clip a clip's last instant.
+rest: 0.25
 
 # Spoken respellings for the recordings. Captions keep the written words.
 pronunciations:

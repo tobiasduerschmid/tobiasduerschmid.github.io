@@ -166,3 +166,16 @@ def test_a_faster_pace_shortens_the_recording_and_keeps_its_pitch():
     spectrum = np.abs(np.fft.rfft(middle))
     assert abs(np.argmax(spectrum) * RATE / len(middle) - 220) < 3
     assert np.array_equal(quicken(tone, 1), tone)
+
+
+def test_a_rest_lets_the_last_word_die_away_into_silence():
+    import numpy as np
+    from narration_speech.audio import RATE, rest
+
+    tone = np.sin(2 * np.pi * 220 * np.arange(RATE) / RATE).astype("float32")
+    rested = rest(tone, 0.25)
+    assert len(rested) == len(tone) + RATE // 4
+    assert np.array_equal(rested[:len(tone) - RATE // 20], tone[:len(tone) - RATE // 20]), "the words are untouched"
+    assert abs(rested[len(tone) - 2]) < 0.01, "a take that stops mid-sound fades instead of clicking"
+    assert not rested[len(tone):].any()
+    assert np.array_equal(rest(tone, 0), tone)

@@ -59,6 +59,17 @@ def level(samples):
     return out.astype("float32")
 
 
+def rest(samples, seconds):
+    """End a take with `seconds` of silence, so a player or audio device closing never clips the last word."""
+    if not seconds:
+        return samples
+    fade = min(len(samples), int(0.03 * RATE))
+    out = np.concatenate([samples.astype("float32"), np.zeros(round(seconds * RATE), dtype="float32")])
+    # Trimming stops a take while its last sound is still dying away. Finish that decay.
+    out[len(samples) - fade:len(samples)] *= np.cos(np.linspace(0, np.pi / 2, fade, dtype="float32")) ** 2
+    return out
+
+
 def quicken(samples, pace):
     """Speak the same words `pace` times as fast at the same pitch (waveform-similarity overlap-add)."""
     if pace == 1:
