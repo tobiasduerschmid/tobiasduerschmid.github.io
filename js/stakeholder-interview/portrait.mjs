@@ -7,7 +7,7 @@ import { interviewGestures, interviewEmotions } from './scenario.mjs';
 import { createFaceWardrobe } from './faces.mjs';
 
 const cast = window.OperaCast;
-const listeningFace = { smile: .83, happy: .32, brow: .24 };
+const listeningFace = { smile: .94, happy: .55, brow: .13, browBias: .09 };
 const gestures = new Map(interviewGestures.map(name => {
   const keys = cast.MOVES[name]({ pats: 0, taps: 1 });
   // Song gestures anticipate a lyric. An interview starts from rest at the first word.

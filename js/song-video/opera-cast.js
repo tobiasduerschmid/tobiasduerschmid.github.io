@@ -686,7 +686,7 @@
 
     let drawn = '';
     return (p, blink, open) => {
-      const state = [p.look, p.down, p.brow, p.frown, p.smile, p.wide, p.happy, p.sweat, p.blush, p.flush || 0, blink, open, p.round || 0, p.turn || 0, p.misery || 0].map((v) => v.toFixed(3)).join('|');
+      const state = [p.look, p.down, p.brow, p.browBias || 0, p.frown, p.smile, p.wide, p.happy, p.sweat, p.blush, p.flush || 0, blink, open, p.round || 0, p.turn || 0, p.misery || 0].map((v) => v.toFixed(3)).join('|');
       if (state === drawn) return;
       drawn = state;
       const happy = clamp(p.happy, 0, 1);
@@ -737,7 +737,7 @@
       // Brows: raised, or knitted (in and down at their inner ends).
       brows.forEach((brow, i) => {
         const side = i === 0 ? -1 : 1;
-        const lift = -6 * p.brow + 2.8 * p.frown - 1.8 * misery;
+        const lift = -6 * (p.brow - side * (p.browBias || 0)) + 2.8 * p.frown - 1.8 * misery;
         const turn = side * (-12 * p.frown + 4 * p.brow + 12 * misery);
         const farWidth = 1 - 0.075 * Math.max(0, side * depth);
         brow.setAttribute('transform', `translate(0 ${lift.toFixed(2)}) rotate(${turn.toFixed(2)} ${side * 22} -86) translate(${side * 22} -86) scale(${farWidth.toFixed(3)} 1) translate(${-side * 22} 86)`);
@@ -1632,7 +1632,7 @@
       const tilt = `translate(0 ${(1.8 * p.nod).toFixed(2)}) rotate(${p.tilt.toFixed(2)} ${HEAD.x} ${HEAD.chin})`;
       headGroup.setAttribute('transform', tilt);
       wornUnder.setAttribute('transform', tilt);
-      if (worn) worn(time, { turn: p.turn, look: p.look, down: p.down, brow: p.brow, frown: p.frown,
+      if (worn) worn(time, { turn: p.turn, look: p.look, down: p.down, brow: p.brow, browBias: p.browBias, frown: p.frown,
         smile: p.smile, misery: p.misery, wide: p.wide, happy: p.happy, round: p.round, sing: open }, reducedMotion.matches);
       else setFace(p, blink, open);
       age(p.age || 0);

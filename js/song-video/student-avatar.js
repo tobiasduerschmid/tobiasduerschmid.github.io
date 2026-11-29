@@ -508,7 +508,7 @@
   }
 
   /** Closed-mouth reactions, fitted to the hero's own mouth when on screen. */
-  function expressionMouth(svg) {
+  function expressionMouth(svg, conversational) {
     const mouth = faceFeature(svg, 'mouth-style', 'mouth');
     if (!mouth) return null;
     const singingLayer = svg.querySelector('.song-hero-singing-mouth');
@@ -530,6 +530,19 @@
       reaction.appendChild(path);
       return [part, path];
     }));
+    // Speech opens the same pair of lips from their seam. Keep the corners
+    // attached as the lower lip follows the jaw, including between syllables.
+    const cavity = conversational ? document.createElementNS(SVG_NS, 'g') : null;
+    let inside, teeth;
+    if (cavity) {
+      cavity.setAttribute('class', 'song-hero-singing-mouth');
+      inside = document.createElementNS(SVG_NS, 'path');
+      teeth = document.createElementNS(SVG_NS, 'path');
+      inside.setAttribute('fill', '#48262a');
+      teeth.setAttribute('fill', '#e4cfc3');
+      cavity.append(inside, teeth);
+      reaction.insertBefore(cavity, paths.lower);
+    }
     // Reuse the selected hero mouth's own shaded materials and private
     // gradient IDs. Fixed portraits without those paints use skin-relative
     // lip colours instead.
@@ -544,7 +557,7 @@
       const end = shapes[expression] ? expression : 'neutral';
       const start = shapes[from] ? from : 'neutral';
       const weight = emotion ? 1 : Number(start !== 'neutral') * (1 - blend) + Number(end !== 'neutral') * blend;
-      reaction.setAttribute('display', weight && !singing ? 'inline' : 'none');
+      reaction.setAttribute('display', weight && (conversational || !singing) ? 'inline' : 'none');
       // Mood must not mute a sung word. The singing mouth receives the
       // same emotion; the closed reaction is only used between syllables.
       singingLayer?.setAttribute('opacity', '1');
@@ -567,14 +580,29 @@
       reaction.setAttribute('opacity', String(weight));
       let landmarks = shapes[start].map((value, i) => value + (shapes[end][i] - value) * blend);
       if (emotion) {
-        const { smile, frown, misery } = emotion;
+        const { smile, frown, misery, happy } = emotion;
         const joy = Math.max(0, smile), sad = Math.max(0, -smile);
-        const corner = 0.18 * sad + 0.07 * frown + 0.12 * misery - 0.07 * joy;
+        const corner = 0.18 * sad + 0.07 * frown + 0.12 * misery - (0.07 + 0.14 * happy) * joy;
         landmarks = [0.96 + 0.14 * joy - 0.08 * misery, corner,
-          0.13 * joy - 0.07 * sad - 0.06 * misery, corner,
+          0.13 * joy - 0.07 * sad - 0.06 * misery, corner - 0.035 * happy * joy,
           0.11 - 0.045 * frown, 0.17 - 0.06 * frown];
       }
-      for (const [part, d] of Object.entries(closedLipPaths(landmarks))) paths[part].setAttribute('d', d);
+      const geometry = closedLipPaths(landmarks);
+      if (cavity) {
+        const [width, left, centre, right, upper, lower] = landmarks;
+        const jaw = singing * .48;
+        const lowered = closedLipPaths([width, left, centre + jaw, right, upper, lower]);
+        for (const part of ['lower', 'reflection', 'edge', 'shadow']) geometry[part] = lowered[part];
+        cavity.setAttribute('display', jaw > .005 ? 'inline' : 'none');
+        const upperCurve = `M ${-width} ${left} C ${-.65 * width} ${left} ${-.35 * width} ${centre} 0 ${centre} S ${.65 * width} ${right} ${width} ${right}`;
+        function gap(depth) {
+          const bottom = centre + depth;
+          return `${upperCurve} C ${.65 * width} ${right} ${.35 * width} ${bottom} 0 ${bottom} S ${-.65 * width} ${left} ${-width} ${left} Z`;
+        }
+        inside.setAttribute('d', gap(jaw));
+        teeth.setAttribute('d', gap(Math.max(0, jaw - .15) * .32));
+      }
+      for (const [part, d] of Object.entries(geometry)) paths[part].setAttribute('d', d);
     };
   }
 
@@ -631,7 +659,7 @@
       open.setAttribute('transform', mouth.getAttribute('transform') || '');
       const smile = emotion?.smile || 0;
       const round = emotion?.round || 0;
-      const corner = w * (-0.12 * smile + 0.08 * (emotion?.misery || 0));
+      const corner = w * (-(0.12 + 0.06 * (emotion?.happy || 0)) * smile + 0.08 * (emotion?.misery || 0));
       const hw = w * (0.82 + 0.06 * Math.max(0, smile)) * (1 - 0.3 * round);
       const depth = w * 0.95 * amount;
       const f = (n) => n.toFixed(2);
@@ -658,14 +686,14 @@
    * misery lifts the inner brows and droops the lids, wide/happy shape the
    * eyes, and round narrows a sung vowel. Omit smile to keep named reactions.
    */
-  function wornMotion(svg) {
+  function wornMotion(svg, conversational = false) {
     root.HeroAvatar.setHeadTurn(svg, 0);
     const eyes = eyeParts(svg);
     const shut = eyelids(svg, eyes);
     const brows = browSides(svg);
     const pucker = mouthPucker(svg);
-    const singing = singingMouth(svg);
-    const expression = expressionMouth(svg);
+    const singing = conversational ? null : singingMouth(svg);
+    const expression = expressionMouth(svg, conversational);
     // Each selected brow is fitted differently. Measure its own centre,
     // preserving the hero renderer's outer fit transform.
     const browPivots = [];
@@ -676,16 +704,16 @@
       return { wrapper, pivot: null };
     });
     let drawn = '';
-    return (time, { turn = 0, look = 0, down = 0, wink = 0, brow = 0, frown = 0, hush = 0, sing = 0, smile = null, misery = 0, wide = 0, happy = 0, round = 0, expression: mood = 'neutral', expressionFrom = mood, expressionMix = 1 } = {}, reduced = false) => {
+    return (time, { turn = 0, look = 0, down = 0, wink = 0, brow = 0, browBias = 0, frown = 0, hush = 0, sing = 0, smile = null, misery = 0, wide = 0, happy = 0, round = 0, expression: mood = 'neutral', expressionFrom = mood, expressionMix = 1 } = {}, reduced = false) => {
       root.HeroAvatar.setHeadTurn(svg, reduced ? 0 : turn + look * 0.45);
       const blink = reduced ? 0 : blinkAt(time);
       const blend = reduced ? 1 : Math.max(0, Math.min(1, expressionMix));
-      const state = `${look}|${down}|${blink}|${wink}|${brow}|${frown}|${hush}|${sing}|${mood}|${expressionFrom}|${blend}|${smile}|${misery}|${wide}|${happy}|${round}`;
+      const state = `${look}|${down}|${blink}|${wink}|${brow}|${browBias}|${frown}|${hush}|${sing}|${mood}|${expressionFrom}|${blend}|${smile}|${misery}|${wide}|${happy}|${round}`;
       if (state === drawn) return;
       drawn = state;
       glance(eyes.gaze, look * 2.8, down * 2.4);
       shut(blink, Math.max(blink, wink));
-      const emotion = smile === null ? null : { smile, misery, frown, round };
+      const emotion = smile === null ? null : { smile, misery, frown, happy: conversational ? happy : 0, round };
       brows?.forEach((node, i) => {
         if (!browPivots[i]) {
           const box = node.getBBox();
@@ -696,7 +724,7 @@
         // Anger lowers the inner ends; misery raises them. SVG's positive
         // rotation is clockwise, so the picture's left brow turns positive.
         const angle = (i ? -1 : 1) * ((emotion ? 20 : 13) * frown - 15 * misery);
-        const raised = emotion || i === 0 ? brow : 0;
+        const raised = emotion ? brow + (i ? -browBias : browBias) : (i === 0 ? brow : 0);
         const lift = -6 * raised + (emotion ? 4 : 2.4) * frown - 2 * misery + (i ? 2 * wink : 0);
         const inward = emotion ? (i ? -1 : 1) * 1.2 * frown : 0;
         node.setAttribute('transform', `translate(${inward.toFixed(2)} ${lift.toFixed(2)}) rotate(${angle.toFixed(2)} ${x} ${y})`);
@@ -713,7 +741,7 @@
       }
       pucker?.(hush);
       singing?.(sing, emotion);
-      expression?.(mood, expressionFrom, blend, sing > 0.08, emotion);
+      expression?.(mood, expressionFrom, blend, conversational ? sing : sing > 0.08, emotion);
     };
   }
 
@@ -756,7 +784,7 @@
           return copy;
         };
         const face = placed(master);
-        const motion = wornMotion(face);
+        const motion = wornMotion(face, Boolean(overCollar.closest('[data-stage-portrait]')));
         if (neck) underCollar.appendChild(placed(neck));
         (ownNeck ? underCollar : overCollar).appendChild(face);
         return motion;

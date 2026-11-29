@@ -1,11 +1,11 @@
 // Facial controls shared by the drawn Opera Cast and the wearable Gym heads.
 export const interviewEmotions = Object.freeze({
-  neutral: { smile: .12, brow: 0, frown: 0, wide: 0, happy: 0, misery: 0, round: 0 },
-  warm: { smile: .9, happy: .64, brow: .16 },
-  concerned: { smile: -.48, misery: .82, wide: .24, brow: .12 },
-  thoughtful: { smile: -.08, frown: .36, brow: .22, round: .12 },
-  skeptical: { smile: -.38, frown: .84, wide: .16 },
-  surprised: { smile: -.12, brow: .86, wide: .92, round: .76 },
+  neutral: { smile: .24, brow: .06, browBias: 0, frown: 0, wide: 0, happy: .08, misery: 0, round: 0 },
+  warm: { smile: .99, happy: .82, brow: .13, browBias: .10 },
+  concerned: { smile: -.18, misery: .53, wide: .14, brow: .19 },
+  thoughtful: { smile: .06, frown: .19, brow: .14, browBias: .32, round: .06 },
+  skeptical: { smile: -.13, frown: .34, brow: .12, browBias: .64 },
+  surprised: { smile: .02, brow: .68, wide: .65, round: .40 },
 });
 
 function validateEmotion(value, owner) {
