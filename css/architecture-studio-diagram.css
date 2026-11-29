@@ -85,6 +85,7 @@ html.dark-mode .architecture-studio {
 
 .architecture-studio .studio-toolbar { margin-block-end: .32em; }
 .architecture-studio .studio-toolbar h2 { margin: 0; min-inline-size: 0; }
+.architecture-studio .studio-toolbar > .studio-actions { align-items: center; }
 .architecture-studio .studio-toolbar h2::after,
 .architecture-studio .studio-visual-panel h2::after,
 .architecture-studio .studio-visual-panel h3::after { display: none; }
@@ -130,6 +131,7 @@ html.dark-mode .architecture-studio {
 
 .architecture-studio .studio-secondary-bar,
 .architecture-studio .studio-diagram-tools { align-items: center; gap: .4em; }
+.architecture-studio .studio-canvas-controls { align-items: center; gap: .25em; }
 
 .architecture-studio .studio-secondary-bar { padding-block-end: .25em; }
 
@@ -203,6 +205,10 @@ html.dark-mode .architecture-studio {
 .architecture-studio .studio-project-body > * + * { margin-block-start: .6em; }
 .architecture-studio .studio-project-body .studio-name-form { margin-block: 0; }
 .architecture-studio .studio-phone-label { display: none; }
+.architecture-studio .studio-run-readiness :is(ul, p) { margin: 0; }
+.architecture-studio .studio-run-readiness ul { padding-inline-start: 1.3em; }
+.architecture-studio .studio-run-readiness li + li { margin-block-start: .35em; }
+.architecture-studio .studio-run-readiness li button { text-align: start; overflow-wrap: anywhere; }
 
 .architecture-studio .studio-visual-panel { padding: .65em .85em .85em; margin-block-start: 0; }
 .architecture-studio .studio-visual-header {
@@ -238,8 +244,10 @@ html.dark-mode .architecture-studio {
 
 .architecture-studio .studio-diagram-commands { margin: 0; }
 .architecture-studio .studio-diagram-commands > summary { display: none; }
+.architecture-studio:has([data-studio-representation="dsl"][aria-selected="true"]) [data-studio-diagram-fit],
 .architecture-studio .studio-visual-header:has([data-studio-representation="dsl"][aria-selected="true"])
-  :is(.studio-diagram-commands, [data-studio-diagram-alternate], .studio-diagram-settings, .studio-component-actions) { display: none; }
+  :is(.studio-diagram-commands, [data-studio-properties-toggle], [data-studio-diagram-alternate], .studio-diagram-settings, .studio-component-actions) { display: none; }
+.architecture-studio :is([data-studio-properties-toggle], [data-studio-properties-close]) { display: none; }
 
 .architecture-studio .studio-component-menu:not([hidden]) {
   position: fixed;
@@ -691,11 +699,17 @@ html.dark-mode .architecture-studio {
   color: var(--studio-text);
 }
 
-.architecture-studio .studio-diagram-properties > h3 {
+.architecture-studio .studio-properties-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .4em;
   border-block-end: 1px solid var(--studio-border);
   margin-block-end: .62em;
   padding-block-end: .42em;
 }
+.architecture-studio .studio-properties-heading h3 { margin: 0; }
 .architecture-studio .studio-diagram-selection-title { color: var(--studio-text); overflow-wrap: anywhere; }
 .architecture-studio .studio-diagram-properties .studio-field-grid { grid-template-columns: minmax(0, 1fr); }
 .architecture-studio .studio-diagram-properties .studio-form-card { border-color: var(--studio-divider); }
@@ -706,6 +720,20 @@ html.dark-mode .architecture-studio {
 @media (min-width: 1180px) {
   .architecture-studio .studio-diagram-workspace:has(.studio-diagram-properties:not([hidden])) {
     grid-template-columns: minmax(0, 1fr) minmax(15.5em, 24%);
+  }
+}
+
+@media screen {
+  body.architecture-studio-page:has(.studio-canvas-mode) #navnav { visibility: hidden; }
+  body.architecture-studio-page:has(.studio-canvas-mode) :is(.studio-book-menu, #togglesContainer) { display: none; }
+  body.architecture-studio-page:has(.studio-canvas-mode) #sebook-content-wrapper { margin-top: 0 !important; }
+  body.architecture-studio-page:has(.studio-canvas-mode) .studio-page-header {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }
 
@@ -727,18 +755,20 @@ html.dark-mode .architecture-studio {
   .architecture-studio-page .studio-book-menu .sebook-sidebar-nav { inset-inline: 0 auto; }
   .architecture-studio { --diagram-height: clamp(21em, 52vh, 29em); }
   .architecture-studio .studio-controls { padding: .45em .6em .2em; }
-  .architecture-studio .studio-toolbar { align-items: center; flex-wrap: nowrap; }
-  .architecture-studio .studio-toolbar .studio-actions { flex: none; }
+  .architecture-studio .studio-toolbar { position: relative; margin-block-end: .2em; }
+  .architecture-studio .studio-toolbar h2 { flex: 1 1 12em; overflow-wrap: anywhere; }
+  .architecture-studio .studio-run-readiness { position: static; }
+  .architecture-studio .studio-run-readiness .studio-popover-body { inset-inline: 0; inline-size: auto; }
   .architecture-studio .studio-run-long-label { display: none; }
   .architecture-studio .studio-desktop-label { display: none; }
   .architecture-studio .studio-phone-label { display: inline; }
-  .architecture-studio .studio-visual-panel { padding: .5em; }
-  .architecture-studio .studio-visual-header { column-gap: .22em; }
+  .architecture-studio .studio-visual-panel { padding: .4em .5em .5em; }
+  .architecture-studio .studio-visual-header { column-gap: .22em; margin-block-end: .4em; }
   .architecture-studio .studio-primary-bar { gap: .15em; }
   .architecture-studio .studio-view-switch { flex-basis: 100%; }
   .architecture-studio .studio-view-switch button { min-block-size: 2.05em; padding: .2em .47em; }
   .architecture-studio .studio-history { margin-inline-start: 0; }
-  .architecture-studio .studio-palette-frame { inline-size: 100%; }
+  .architecture-studio .studio-palette-frame { inline-size: 100%; margin-block-end: .36em; }
   .architecture-studio .studio-palette-frame:has(.studio-palette-toggle:not([hidden])) {
     border: 0;
     padding-inline-start: 0;
@@ -807,6 +837,18 @@ html.dark-mode .architecture-studio {
   .architecture-studio .studio-diagram-properties { max-block-size: none; overflow: visible; }
 }
 
+@media screen and (max-width: 680px) {
+  .architecture-studio.studio-canvas-mode { --diagram-height: clamp(20em, calc(100dvh - 15em), 38em); }
+  .architecture-studio.studio-canvas-mode.studio-properties-open { --diagram-height: clamp(13em, 39dvh, 22em); }
+  .architecture-studio.studio-canvas-mode :is([data-studio-properties-toggle], [data-studio-properties-close]) { display: inline-block; }
+  .architecture-studio.studio-canvas-mode:not(.studio-properties-open) .studio-diagram-properties { display: none; }
+  .architecture-studio.studio-canvas-mode.studio-properties-open .studio-diagram-properties {
+    max-block-size: min(60dvh, 26em);
+    overflow: auto;
+  }
+}
+
 @media print {
-  .architecture-studio-page .studio-book-menu { display: none; }
+  .architecture-studio-page .studio-book-menu,
+  .architecture-studio .studio-run-readiness { display: none; }
 }

@@ -135,7 +135,7 @@ export function mountDiagramProperties(root, host) {
     appendOwnership(form, item, view);
     const reconnect = reconnectActions(item, host);
     if (reconnect.length) form.append(actions(...reconnect));
-    const openers = openActions(item, host);
+    const openers = [...openActions(item, host), ...host.revealActions(item).map(({ label, run }) => button(label, run))];
     if (openers.length) form.append(actions(...openers));
     const read = editSelected(form, item, view, model, next => {
       host.select(next);

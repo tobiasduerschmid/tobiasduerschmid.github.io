@@ -17,6 +17,28 @@ test('the trace can isolate one original request without changing result measure
   expect(await results.innerText()).toBe(before);
 });
 
+test('a recorded execution opens and focuses its exact editable wire', async ({ page }) => {
+  await page.goto('/SEBook/tools/architecture-studio');
+  const studio = page.getByRole('region', { name: 'Architecture Studio workspace', exact: true });
+  await studio.getByRole('button', { name: 'Run simulation', exact: true }).click();
+  const sequences = studio.getByRole('region', { name: 'Execution sequences', exact: true });
+  await sequences.getByRole('button', { name: 'Next execution', exact: true }).click();
+  const source = sequences.getByRole('button', { name: 'Show on diagram for receiver.dispatch to decoder2.decode', exact: true });
+  await source.click();
+
+  const canvas = studio.getByRole('region', { name: 'Diagram canvas', exact: true });
+  const wire = canvas.getByRole('button', { name: 'Dispatch: receiver.dispatch to decoder2.decode', exact: true });
+  await expect(wire).toBeFocused();
+  await expect(wire).toHaveAttribute('aria-pressed', 'true');
+  await expect(wire).toBeInViewport();
+  await expect(studio.getByRole('region', { name: 'Properties', exact: true })
+    .getByRole('button', { name: 'Move destination', exact: true })).toBeVisible();
+  await studio.getByRole('button', { name: 'Back to request', exact: true }).click();
+  await expect(source).toBeFocused();
+  await expect(source).toBeInViewport();
+  await expect(sequences.getByRole('status')).toContainText('Request contact:2');
+});
+
 test('a concert trace shows one cue and its matched milestones in chronological order', async ({ page }) => {
   await page.goto('/SEBook/tools/architecture-studio');
   const studio = page.getByRole('region', { name: 'Architecture Studio workspace', exact: true });

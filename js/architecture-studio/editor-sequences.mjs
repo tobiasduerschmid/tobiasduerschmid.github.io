@@ -138,7 +138,13 @@ function sampleNavigator(samples, id, show) {
   form.append(field, actions);
   select.addEventListener('change', update);
   update();
-  return form;
+  return {
+    form,
+    select(index) {
+      select.selectedIndex = index;
+      update();
+    },
+  };
 }
 
 function messageTimeline(projected, messages, id, { messageLocation, showDiagramLocation }) {
@@ -172,7 +178,7 @@ function messageTimeline(projected, messages, id, { messageLocation, showDiagram
       const action = create('button', 'Show on diagram');
       action.type = 'button';
       action.setAttribute('aria-label', `Show on diagram for ${from ?? 'External workload'} to ${to}`);
-      action.addEventListener('click', () => showDiagramLocation(location));
+      action.addEventListener('click', () => showDiagramLocation(location, { returnTo: action }));
       item.append(action);
     }
     list.append(item);
@@ -213,7 +219,7 @@ export function renderExecutionSequences(evidence, seed, context = {}) {
   section.append(heading);
   if (!samples.length) {
     section.append(create('p', 'No execution samples were retained for this run.'));
-    return section;
+    return { section, workloadExecutions: new Map() };
   }
 
   section.append(create('p', `Inspect one recorded execution at a time. Seed ${seed}.`, 'studio-sequence-note'));
@@ -235,8 +241,23 @@ export function renderExecutionSequences(evidence, seed, context = {}) {
     result.replaceChildren(...items);
   }
 
-  if (samples.length > 1) section.append(sampleNavigator(samples, id, show));
+  const navigator = samples.length > 1 ? sampleNavigator(samples, id, show) : null;
+  if (navigator) section.append(navigator.form);
   else show(0);
   section.append(status, result);
-  return section;
+
+  const preferred = new Map();
+  for (const [index, sample] of samples.entries()) {
+    const current = preferred.get(sample.workloadId);
+    if (current === undefined || (sample.failedAssertions?.length && !samples[current].failedAssertions?.length)) {
+      preferred.set(sample.workloadId, index);
+    }
+  }
+  heading.tabIndex = -1;
+  const workloadExecutions = new Map([...preferred].map(([workload, index]) => [workload, () => {
+    navigator?.select(index);
+    heading.focus({ preventScroll: true });
+    heading.scrollIntoView({ block: 'center' });
+  }]));
+  return { section, workloadExecutions };
 }

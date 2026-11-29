@@ -5,6 +5,7 @@ import { duplicateDiagramComponent } from './diagram-component-actions.mjs';
 import { prepareDiagramReconnection } from './diagram-reconnect.mjs';
 import { mountDiagramSurface } from './diagram-surface.mjs';
 import { diagramCoordinateLimit } from './diagram-surface-layout.mjs';
+import { mountStudioCanvasMode } from './editor-canvas-mode.mjs';
 import { mountStudioDsl } from './editor-dsl.mjs';
 import { marksForView } from './diagram-issues.mjs';
 
@@ -77,6 +78,7 @@ export function mountDiagramEditor(root, host) {
   const notationDescription = get('notation-description');
   const heading = title.parentElement;
   const propertiesPanel = get('properties-panel');
+  const canvasMode = mountStudioCanvasMode(root);
   let view = diagramViews.get('topology');
   let model;
   let graph;
@@ -156,12 +158,29 @@ export function mountDiagramEditor(root, host) {
     report: announce,
     confirm: host.confirm,
     openDefinition: host.openDefinition,
+    revealActions(item) {
+      return [
+        ['Reveal in Architecture', 'topology'], ['Reveal in Deployment', 'deployment-diagram'],
+      ].flatMap(([label, destination]) => {
+        const target = counterpart(destination, item);
+        return target ? [{ label, run: () => host.showDiagramLocation(target) }] : [];
+      });
+    },
   });
 
   function graphFor(current, architecture = model) {
     if ((current.assembly && !architecture.assemblyLibrary?.some(item => item.id === current.assembly)) ||
       (current.kind === 'behavior' && !architecture.types.some(type => type.id === current.typeId))) return null;
     return diagramSnapshot(architecture, current);
+  }
+
+  function counterpart(key, item = selectedItem(graph, selection)) {
+    const base = diagramViews.get(key);
+    const sharedViews = ['topology', 'deployment', 'workload'];
+    if (!base || view.kind === base.kind || !sharedViews.includes(view.kind) || !sharedViews.includes(base.kind) ||
+        !['instance', 'assembly'].includes(item?.kind) || (view.assembly && base.kind === 'workload')) return null;
+    const destination = view.assembly ? { ...base, assembly: view.assembly } : base;
+    return { view: destination, kind: 'node', id: item.id };
   }
 
   function renderSurface() {
@@ -175,6 +194,7 @@ export function mountDiagramEditor(root, host) {
     settings.setAttribute('aria-pressed', String(Boolean(graph.settings && selection?.id === graph.settings)));
     renderSurface();
     properties.update(graph, selection, view, model);
+    canvasMode.update(Boolean(selection));
     contextMenu.update(graph, selection, view, model);
   }
 
@@ -205,6 +225,7 @@ export function mountDiagramEditor(root, host) {
       view = diagramViews.get('topology');
       graph = graphFor(view);
     }
+    if (graph.key !== previousKey || resetText) canvasMode.closeProperties();
     if (!selectedItem(graph, selection)) selection = null;
     title.textContent = graph.title;
     description.textContent = graph.description ?? '';
@@ -339,14 +360,24 @@ export function mountDiagramEditor(root, host) {
   resetLayoutButton.addEventListener('click', resetLayout);
   get('diagram-zoom-in').addEventListener('click', () => surface.zoom(1.2));
   get('diagram-zoom-out').addEventListener('click', () => surface.zoom(1 / 1.2));
+  function focusPaletteTool(tool) {
+    const button = palette.querySelector(`[data-diagram-tool="${CSS.escape(tool)}"]:not(:disabled)`);
+    if (!button) return false;
+    if (compact.matches && button !== palette.firstElementChild && !paletteToggle.hidden) paletteToggle.setAttribute('aria-expanded', 'true');
+    button.focus();
+    return true;
+  }
+
   workloadPrerequisite.addEventListener('click', () => {
     host.openView('topology');
-    palette.querySelector('[data-diagram-tool="component"]')?.focus();
+    focusPaletteTool('component');
   });
   for (const button of root.querySelectorAll('[data-studio-diagram-pan]')) {
     button.addEventListener('click', () => surface.panBy(...panOffset[button.dataset.studioDiagramPan]));
   }
   return {
+    counterpart,
+    exitCanvasMode: canvasMode.exit,
     hasUnappliedText: dsl.hasDraft,
     flushProperties: properties.flush,
     cancelGesture: surface.cancel,
@@ -360,15 +391,15 @@ export function mountDiagramEditor(root, host) {
         openScope(target.view);
       }
       dsl.showDiagram();
+      if (target.tool && focusPaletteTool(target.tool)) return;
       if (!target.id && target.view.kind === 'workload') {
-        const action = workloadPrerequisite.hidden
-          ? palette.querySelector('[data-diagram-tool="workload"]:not(:disabled)') : workloadPrerequisite;
-        if (action) {
-          action.focus();
+        if (!workloadPrerequisite.hidden) {
+          workloadPrerequisite.focus();
           return;
         }
+        if (focusPaletteTool('workload')) return;
       }
-      if (!target.id || !selectionExists(graph, target)) {
+      if (!target.id || !selectedItem(graph, target)) {
         title.focus();
         return;
       }

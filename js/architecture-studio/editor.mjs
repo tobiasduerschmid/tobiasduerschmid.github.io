@@ -7,8 +7,9 @@ import { mountStudioHints } from './editor-hints.mjs';
 import { blankModel } from './model.mjs';
 import { diagramViews, mountDiagramEditor } from './diagram-editor.mjs';
 import { diagramProblems, recordedConnection, runAdvisories } from './diagram-issues.mjs';
-import { mountStudioProblems } from './editor-problems.mjs';
+import { mountStudioProblems, mountStudioReadiness } from './editor-problems.mjs';
 import { mountArchitectureReview } from './editor-review.mjs';
+import { mountStudioFind } from './editor-find.mjs';
 
 const storageKey = 'architecture-studio-draft';
 const maximumFileBytes = 512 * 1024;
@@ -65,6 +66,8 @@ function mountStudio(root) {
   const nameInput = find('name-form').querySelector('input');
   const example = find('example');
   const results = find('results');
+  const returnButton = find('return-to-request');
+  const canvasControls = find('canvas-controls');
   const views = [...root.querySelectorAll('[data-studio-view]')];
   const panels = [...root.querySelectorAll('[data-studio-panel]')];
   const draft = readDraft();
@@ -83,12 +86,33 @@ function mountStudio(root) {
   let runProblems = [];
   let showEmptyWorkload = false;
   let waitingForRepair = false;
+  let requestLink;
   const showProblems = mountStudioProblems(diagnostics, showDiagramLocation);
+  const showReadiness = mountStudioReadiness(root, showDiagramLocation);
 
-  function showDiagramLocation(target) {
+  function showDiagramLocation(target, { returnTo } = {}) {
     const section = { behavior: 'library', workload: 'workload-diagram', deployment: 'deployment-diagram' }[target.view.kind];
     openView(section ?? target.view.kind);
+    if (returnTo && results.contains(returnTo)) {
+      requestLink = returnTo;
+      returnButton.hidden = false;
+    }
     diagram.revealProblem(target);
+  }
+
+  function clearRequestLink() {
+    requestLink = undefined;
+    returnButton.hidden = true;
+  }
+
+  function returnToRequest() {
+    if (!requestLink || !results.contains(requestLink)) return false;
+    const link = requestLink;
+    clearRequestLink();
+    openView('results');
+    link.focus({ preventScroll: true });
+    link.scrollIntoView({ block: 'center' });
+    return true;
   }
 
   function report(message = '', target, actions) {
@@ -110,6 +134,7 @@ function mountStudio(root) {
   function openView(view, { focus = false } = {}) {
     diagram.flushProperties();
     const visual = diagramViews.has(view);
+    canvasControls.hidden = !visual;
     let active;
     for (const panel of panels) {
       panel.hidden = panel.dataset.studioPanel !== (visual ? 'diagram' : view);
@@ -119,7 +144,8 @@ function mountStudio(root) {
       button.setAttribute('aria-pressed', String(button.dataset.studioView === view));
     }
     if (visual) diagram.show(view);
-    for (const menu of root.querySelectorAll('.studio-primary-bar details[open]')) menu.open = false;
+    else diagram.exitCanvasMode();
+    for (const menu of root.querySelectorAll('.studio-primary-bar details[open], [data-studio-readiness][open]')) menu.open = false;
     if (focus && !visual) active?.querySelector('h2')?.focus();
   }
 
@@ -132,8 +158,16 @@ function mountStudio(root) {
     openView, report, runAux: startJob,
   });
 
-  const diagram = mountDiagramEditor(root, { commit, report, openView, confirm, openDefinition: tools.openDefinition });
+  const diagram = mountDiagramEditor(root, { commit, report, openView, showDiagramLocation, confirm, openDefinition: tools.openDefinition });
   const review = mountArchitectureReview(root, { commit });
+  mountStudioFind(root, {
+    readModel: () => model,
+    reveal: showDiagramLocation,
+    beforeOpen() {
+      diagram.flushProperties();
+      diagram.cancelGesture();
+    },
+  });
 
   function saveDraft(notice) {
     try {
@@ -162,9 +196,11 @@ function mountStudio(root) {
     tools.refresh();
     review.update(model, resetProject);
     if (resetProject) showEmptyWorkload = false;
-    const issues = validateArchitecture(model, { forRun: true })
-      .filter(issue => showEmptyWorkload || issue.path !== 'workloads' || model.workloads.length);
-    runProblems = diagramProblems(model, issues);
+    const issues = validateArchitecture(model, { forRun: true });
+    const allProblems = diagramProblems(model, issues);
+    const shouldShowWorkload = showEmptyWorkload || model.workloads.length;
+    runProblems = allProblems.filter((_, index) => shouldShowWorkload || issues[index].path !== 'workloads');
+    showReadiness(allProblems, instances.length === 0);
     if (waitingForRepair && !runProblems.length) {
       waitingForRepair = false;
       runStatus.textContent = '';
@@ -179,6 +215,7 @@ function mountStudio(root) {
   }
 
   function clearResults(stale = false) {
+    clearRequestLink();
     hasResults = false;
     review.evidence(undefined);
     const message = document.createElement('p');
@@ -343,6 +380,7 @@ function mountStudio(root) {
 
   undoButton.addEventListener('click', () => restoreHistory('undo'));
   redoButton.addEventListener('click', () => restoreHistory('redo'));
+  returnButton.addEventListener('click', returnToRequest);
   root.addEventListener('keydown', event => {
     const direction = historyShortcut(event);
     if (direction && restoreHistory(direction)) event.preventDefault();
@@ -350,8 +388,15 @@ function mountStudio(root) {
 
   for (const button of views) {
     button.addEventListener('click', () => {
+      const destination = button.dataset.studioView;
+      if (destination === 'results' && returnToRequest()) return;
+      const counterpart = diagram.counterpart(destination);
+      if (counterpart) {
+        showDiagramLocation(counterpart);
+        return;
+      }
       const wasInMenu = Boolean(button.closest('details'));
-      openView(button.dataset.studioView, { focus: wasInMenu });
+      openView(destination, { focus: wasInMenu });
     });
   }
   find('name-form').addEventListener('submit', event => {
@@ -399,10 +444,12 @@ function mountStudio(root) {
   runButton.addEventListener('click', () => {
     if (worker) return;
     const started = startJob('simulate', null, result => {
+      clearRequestLink();
       hasResults = true;
       review.evidence(result.simulated.workloads);
       results.setAttribute('data-studio-result-ready', '');
       renderStudioResults(results, result, {
+        workloadDefinitions: model.workloads,
         definitionIds: entry => traceDefinitionIds(entry, inspection.nodes),
         openDefinition: tools.openDefinition,
         advisories: runAdvisories(model, inspection, result),
@@ -410,7 +457,10 @@ function mountStudio(root) {
         showDiagramLocation,
       });
     });
-    if (started) openView('results');
+    if (started) {
+      clearRequestLink();
+      openView('results');
+    }
   });
   cancelButton.addEventListener('click', () => {
     stopJob();

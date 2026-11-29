@@ -145,6 +145,67 @@ function overview(result) {
   return list;
 }
 
+function workloadOutcomes(workloads, workloadExecutions, workloadDefinitions = []) {
+  const section = element('section', null, 'studio-workload-outcomes');
+  const heading = element('h3', 'Workload outcomes');
+  heading.id = 'architecture-studio-workload-outcomes';
+  section.setAttribute('aria-labelledby', heading.id);
+  const cards = element('div', null, 'studio-outcome-cards');
+  const definitions = new Map(workloadDefinitions.map(workload => [workload.id, workload]));
+  section.append(heading, cards);
+
+  for (const [index, workload] of workloads.entries()) {
+    const card = element('article', null, 'studio-outcome-card');
+    const label = element('h4', workload.id);
+    label.id = `architecture-studio-outcome-${index}`;
+    card.setAttribute('aria-labelledby', label.id);
+    const observed = element('p', `${number(workload.observed)} of ${number(workload.arrivals)} observed`, 'studio-outcome-count');
+    const definition = definitions.get(workload.id);
+    if (definition) observed.append(` at ${definition.completion}`);
+    const stats = element('dl', null, 'studio-outcome-metrics');
+    const failed = (workload.assertions ?? []).reduce((count, check) => count + check.failed, 0);
+    const deadline = definition ? ` · ${number(definition.deadlineMs)} ms deadline` : '';
+    const metrics = [
+      ['On time', workload.eligible ? `${number(workload.onTime)} of ${number(workload.eligible)} eligible${deadline}` : 'No eligible arrivals'],
+      ['95th-percentile observed latency', Number.isFinite(workload.latency.p95Ms) ? `${number(workload.latency.p95Ms)} ms` : 'Unavailable'],
+      ['Failed output checks', workload.assertions?.length ? number(failed) : 'None configured'],
+    ];
+    if (workload.unobserved) metrics.push(['Unobserved at run end', number(workload.unobserved)]);
+    if (workload.rightCensored) metrics.push(['Arrivals without their full deadline window', number(workload.rightCensored)]);
+    for (const [name, value] of metrics) {
+      const metric = element('div');
+      metric.append(element('dt', name), element('dd', value));
+      stats.append(metric);
+    }
+    card.append(label, observed, stats);
+    if (workload.observations?.length) {
+      const milestones = element('ul', null, 'studio-outcome-milestones');
+      milestones.setAttribute('aria-label', 'Output milestones');
+      for (const observation of workload.observations) {
+        const outcome = !observation.applicable ? 'Not applicable' : observation.eligible
+          ? `${number(observation.onTime)} of ${number(observation.eligible)} on time (${number(observation.deadlineMs)} ms deadline)`
+          : 'No eligible arrivals';
+        const item = element('li');
+        item.append(element('strong', observation.id), ` · ${outcome}`);
+        milestones.append(item);
+      }
+      card.append(milestones);
+    }
+    const open = workloadExecutions?.get(workload.id);
+    if (open) {
+      const action = element('button', 'View execution', 'studio-view-execution');
+      action.type = 'button';
+      action.setAttribute('aria-label', `View execution for ${workload.id}`);
+      action.addEventListener('click', open);
+      card.append(action);
+    } else if (workload.arrivals) {
+      card.append(element('p', 'No retained executions for this workload.', 'studio-help'));
+    }
+    cards.append(card);
+  }
+  return section;
+}
+
 function exactAnalysis(exact) {
   const contents = [element('h3', 'Exact model calculations')];
   if (exact.handlers.length) {
@@ -223,7 +284,7 @@ function definitionButtons(event, context) {
   if (target) {
     const button = element('button', `Show ${event.definition.startsWith('connector-instance:') ? 'attachment' : 'connection'} for ${event.subject}`);
     button.type = 'button';
-    button.addEventListener('click', () => context.showDiagramLocation(target));
+    button.addEventListener('click', () => context.showDiagramLocation(target, { returnTo: button }));
     links.append(button);
   }
   if (context.openDefinition) for (const id of ids) {
@@ -382,8 +443,10 @@ export function renderStudioResults(container, result, context = {}) {
     mountStudioProblems(findings, context.showDiagramLocation)(context.advisories);
     notes.push(element('h3', 'Run checks'), findings);
   }
-  const sequences = result.executionSequences ? [renderExecutionSequences(result.executionSequences, result.experiment.seed, context)] : [];
-  container.replaceChildren(overview(result), ...notes, ...sequences, ...milestoneAnalysis(result.simulated.workloads),
+  const sequences = result.executionSequences && renderExecutionSequences(result.executionSequences, result.experiment.seed, context);
+  const outcomes = workloadOutcomes(result.simulated.workloads, sequences?.workloadExecutions, context.workloadDefinitions);
+  container.replaceChildren(outcomes, ...notes, overview(result),
+    ...(sequences ? [sequences.section] : []), ...milestoneAnalysis(result.simulated.workloads),
     ...exactAnalysis(result.exact), ...simulatedAnalysis(result.simulated), ...styles, traceView(result, context));
 }
 

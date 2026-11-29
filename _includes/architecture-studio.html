@@ -3,9 +3,14 @@
     <div class="studio-toolbar">
       <h2 data-studio-title>Design workspace</h2>
       <div class="studio-actions">
+        <button type="button" data-studio-find aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K">Find</button>
         <button type="button" class="studio-primary studio-run" aria-label="Run simulation" data-studio-run>Run<span class="studio-run-long-label"> simulation</span></button>
         <span data-studio-hint="run"></span>
         <button type="button" data-studio-cancel hidden>Cancel simulation</button>
+        <details class="studio-popover studio-run-readiness" data-studio-readiness role="group" aria-label="Run readiness">
+          <summary><span class="studio-desktop-label" data-studio-readiness-label>Run readiness</span><span class="studio-phone-label" data-studio-readiness-compact>Check run</span></summary>
+          <div class="studio-popover-body" data-studio-readiness-body></div>
+        </details>
       </div>
     </div>
     <div class="studio-primary-bar">
@@ -19,6 +24,10 @@
       <div class="studio-history" role="group" aria-label="Edit history">
         <button type="button" data-studio-undo aria-disabled="true" aria-keyshortcuts="Control+Z Meta+Z">Undo</button>
         <button type="button" data-studio-redo aria-disabled="true" aria-keyshortcuts="Control+Y Control+Shift+Z Meta+Shift+Z">Redo</button>
+      </div>
+      <div class="studio-actions studio-canvas-controls" data-studio-canvas-controls>
+        <button type="button" data-studio-diagram-fit aria-label="Fit diagram">Fit</button>
+        <button type="button" data-studio-canvas-mode aria-label="Canvas mode">Canvas</button>
       </div>
       <div class="studio-actions studio-secondary-bar">
         <details class="studio-popover" data-studio-project>
@@ -77,12 +86,27 @@
     <div class="studio-diagnostics" data-studio-diagnostics role="alert"></div>
   </div>
 
+  <dialog class="studio-find-dialog" data-studio-find-dialog aria-labelledby="architecture-studio-find-title">
+    <div class="studio-find-header">
+      <h2 id="architecture-studio-find-title">Find in design</h2>
+      <button type="button" data-studio-find-close>Close</button>
+    </div>
+    <form class="studio-form" role="search" aria-label="Architecture Studio">
+      <label class="studio-field">Search design
+        <input type="search" placeholder="Component, port, connection, or device" autocomplete="off" spellcheck="false">
+      </label>
+      <p class="studio-notice" role="status"></p>
+      <ul class="studio-find-results" aria-label="Search results"></ul>
+    </form>
+  </dialog>
+
   <section class="studio-panel studio-visual-panel" data-studio-panel="diagram" id="architecture-studio-visual" aria-labelledby="architecture-studio-visual-title">
     <div class="studio-visual-header">
       <div class="studio-visual-heading">
         <button type="button" data-studio-diagram-back hidden>Back</button>
         <h2 id="architecture-studio-visual-title" data-studio-diagram-title tabindex="-1">Architecture</h2>
       </div>
+      <button type="button" data-studio-return-to-request hidden>Back to request</button>
       <div class="studio-presentation-tabs" role="tablist" aria-label="Model representation">
         <button type="button" role="tab" id="architecture-studio-diagram-tab" aria-controls="architecture-studio-diagram-pane" aria-selected="true" data-studio-representation="diagram">Diagram</button>
         <button type="button" role="tab" id="architecture-studio-dsl-tab" aria-controls="architecture-studio-dsl-pane" aria-selected="false" tabindex="-1" data-studio-representation="dsl">DSL</button>
@@ -91,6 +115,7 @@
       <button type="button" data-studio-diagram-alternate hidden></button>
       <button type="button" class="studio-diagram-settings" data-studio-diagram-settings hidden>Component settings</button>
       <button type="button" class="studio-component-actions" data-studio-component-actions aria-haspopup="menu" aria-expanded="false" aria-controls="architecture-studio-component-menu" hidden>Actions</button>
+      <button type="button" data-studio-properties-toggle aria-controls="architecture-studio-properties" aria-expanded="false" hidden>Properties</button>
       <details class="studio-diagram-commands" data-studio-diagram-commands open>
         <summary aria-label="Diagram tools">Tools</summary>
         <div class="studio-actions studio-diagram-tools" role="group" aria-label="Diagram tools">
@@ -99,7 +124,6 @@
             <output data-studio-diagram-zoom aria-label="Diagram zoom">100%</output>
             <button type="button" data-studio-diagram-zoom-in aria-label="Zoom in">+</button>
           </div>
-          <button type="button" data-studio-diagram-fit aria-label="Fit diagram">Fit</button>
           <button type="button" data-studio-diagram-reset-layout aria-disabled="true">Reset layout</button>
           <details class="studio-popover">
             <summary>Pan</summary>
@@ -133,8 +157,11 @@
           </div>
           <div class="studio-diagram-viewport" aria-label="Diagram canvas" role="region" data-studio-viewport></div>
         </div>
-        <section class="studio-diagram-properties" aria-labelledby="architecture-studio-properties-title" data-studio-properties-panel hidden>
-          <h3 id="architecture-studio-properties-title">Properties</h3>
+        <section class="studio-diagram-properties" id="architecture-studio-properties" aria-labelledby="architecture-studio-properties-title" data-studio-properties-panel hidden>
+          <div class="studio-properties-heading">
+            <h3 id="architecture-studio-properties-title" tabindex="-1">Properties</h3>
+            <button type="button" data-studio-properties-close>Close properties</button>
+          </div>
           <div data-studio-properties></div>
         </section>
       </div>
