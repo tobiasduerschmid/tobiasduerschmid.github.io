@@ -3,7 +3,7 @@ export const interviewEmotions = Object.freeze({
   neutral: { smile: .32, brow: .09, browBias: 0, frown: 0, wide: 0, happy: .15, misery: 0, round: 0 },
   warm: { smile: .94, happy: .78, brow: .16, browBias: .10 },
   concerned: { smile: -.15, misery: .46, wide: .09, brow: .20 },
-  thoughtful: { smile: .10, frown: .15, brow: .16, browBias: .27, round: .06 },
+  thoughtful: { smile: .10, frown: .15, brow: .16, browBias: .08, round: .06 },
   skeptical: { smile: -.09, frown: .27, brow: .14, browBias: .52 },
   surprised: { smile: .04, brow: .58, wide: .56, round: .38 },
 });

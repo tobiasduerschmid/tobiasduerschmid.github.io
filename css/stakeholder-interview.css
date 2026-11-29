@@ -4,6 +4,7 @@ body.interview-page {
   background: var(--sebook-surface);
 }
 .interview {
+  --interview-lead-gold: color-mix(in srgb, var(--sebook-gold-dark) 90%, var(--sebook-on-gold));
   color: var(--sebook-content-text);
   font: 500 var(--font-size-body)/var(--line-height-body) var(--font-body);
   width: 100%;
@@ -14,6 +15,7 @@ body.interview-page {
   background: var(--sebook-surface);
   isolation: isolate;
 }
+html.dark-mode .interview { --interview-lead-gold: var(--sebook-gold); }
 .interview *, .interview ::before, .interview ::after { box-sizing: border-box; }
 .interview [hidden] { display: none !important; }
 .interview :is(h1,h2,h3,p,ul,ol,section,aside) { margin: 0; }
@@ -110,11 +112,7 @@ html body.interview-page .interview a.interview-exit:is(:hover,:focus-visible) {
   background: var(--sebook-gold); color: var(--sebook-on-gold); border-color: var(--sebook-gold-dark); box-shadow: inset 0 -2px var(--sebook-on-gold);
 }
 .interview-people [aria-pressed=true] span { color: var(--sebook-on-gold); }
-.interview-people button[aria-describedby~="interview-open-lead"] {
-  --interview-lead-gold: var(--sebook-gold-dark);
-  position: relative;
-}
-html.dark-mode .interview-people button[aria-describedby~="interview-open-lead"] { --interview-lead-gold: var(--sebook-gold); }
+.interview-people button[aria-describedby~="interview-open-lead"] { position: relative; }
 .interview-people button[aria-describedby~="interview-open-lead"]::before,
 .interview-people button[aria-describedby~="interview-open-lead"]::after {
   content: ""; position: absolute; pointer-events: none;
@@ -152,7 +150,14 @@ html.dark-mode .interview-people button[aria-describedby~="interview-open-lead"]
   position: absolute; inset-inline-start: .79em; top: .98em; content: "";
   width: .45em; height: .45em; transform: rotate(45deg); border: 1.6px solid var(--sebook-blue-dark);
 }
-.interview-choices button:is(:hover,:focus-visible)::before { background-color: var(--sebook-blue-dark); }
+.interview-choices button[aria-describedby~="interview-open-lead"]::before {
+  border-color: var(--interview-lead-gold); background-color: var(--interview-lead-gold);
+}
+@media (forced-colors: active) {
+  .interview-choices button[aria-describedby~="interview-open-lead"]::before {
+    forced-color-adjust: none; border-color: ButtonText; background-color: ButtonText;
+  }
+}
 .interview-choices small { display: inline-block; margin-inline-start: .45em; color: var(--color-text-muted); font-size: .92em; }
 .interview .interview-repeat {
   grid-column: 1 / -1; justify-self: start; margin-top: .55em;

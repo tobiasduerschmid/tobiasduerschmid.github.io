@@ -10,6 +10,7 @@ test('two accounts of “tomorrow” unlock a follow-up and accompany the learne
   const invitation = choices.getByRole('button', { name: /What does that change for you/ });
   await expect(choices.getByRole('button')).toHaveCount(3);
   await choices.getByRole('button', { name: 'Walk me through last Saturday morning, step by step.' }).click();
+  await expect(choices.getByRole('button').first()).toHaveAccessibleName('That sounds like a lonely breakfast. What did you think had happened?');
   await choices.getByRole('button', { name: 'When you wrote “tomorrow”, which morning were you picturing?' }).click();
   await expect(transcript).toContainText('Nothing about Seattle. Nothing about eight.');
   await pin.click();

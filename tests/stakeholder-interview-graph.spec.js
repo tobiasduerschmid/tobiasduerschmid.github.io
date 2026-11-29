@@ -34,7 +34,9 @@ test('students hear what the desk sends before asking about its two kinds of ent
   const {ask, find, visit} = await openConcert(page);
   await expect(await find('desk-entry')).toHaveCount(0);
   await ask('desk-job');
-  await expect(await find('desk-entry')).toBeVisible();
+  const localFollowUp = await find('desk-entry');
+  await expect(localFollowUp).toBeVisible();
+  await expect(localFollowUp).not.toHaveAccessibleDescription('Open lead available.');
 
   await ask('desk-artifact');
   await visit('archivist');
@@ -59,7 +61,7 @@ test('a tentative readback opens after its incident and closes when the archivis
 });
 
 test('a stakeholder tile stays highlighted until all their open leads are answered', async ({page}) => {
-  const {ask, visit} = await openConcert(page);
+  const {ask, byId, choices, find, visit} = await openConcert(page);
   const roster = page.getByRole('group', {name: 'Choose a stakeholder'});
   const mira = roster.getByRole('button', {name: /^Mira\b/});
   const ren = roster.getByRole('button', {name: /^Ren\b/});
@@ -83,7 +85,11 @@ test('a stakeholder tile stays highlighted until all their open leads are answer
   await page.getByLabel('Read dialogue aloud').uncheck();
   await expect(ren).toHaveAccessibleDescription(openLead);
   await visit('archivist');
+  await expect(await find('archive-sample')).toHaveAccessibleDescription(openLead);
   await ask('archive-sample');
+  const answered = choices.getByRole('button', {name:byId.get('archive-sample').label + ' Asked', exact:true});
+  await expect(answered).toBeVisible();
+  await expect(answered).not.toHaveAccessibleDescription(openLead);
   await expect(ren).toHaveAccessibleDescription(openLead);
   await ask('archive-timeline');
   await expect(ren).not.toHaveAccessibleDescription(openLead);

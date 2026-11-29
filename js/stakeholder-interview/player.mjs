@@ -96,11 +96,13 @@ export function mountInterview(root, {scenario, clips = {}}) {
     const phrase = part('phrase').value.trim();
     const kind = part('kind').value;
     const choices = session.choices(session.speaker, {phrase, kind});
+    const openLeadIds = new Set(session.leads().map(({turn}) => turn.id));
     const previousScroll = choiceList.scrollTop;
     choiceList.replaceChildren(...choices.map((turn, index) => {
       const choice = button(turn.label, () => ask(turn, index));
       choice.dataset.turn = turn.id;
       if (session.heard.has(turn.id)) choice.append(element('small', 'Asked'));
+      else if (openLeadIds.has(turn.id)) choice.setAttribute('aria-describedby', 'interview-open-lead');
       return choice;
     }));
     choiceList.scrollTop = previousScroll;
