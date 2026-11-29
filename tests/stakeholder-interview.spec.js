@@ -179,7 +179,7 @@ test('starting the briefing enters full screen and manual exit preserves the cur
 
 for (const [title, slug, keyboard] of [
   ['Concert cues under pressure', 'concert-cues', false],
-  ['Two mugs, two planets', 'mars-friends', true],
+  ['Friendly Messages between Planets', 'mars-friends', true],
 ]) {
   test(`${title} opens fullscreen from the scenario list and returns to the selected link`, async ({page}) => {
     await muteTestSpeakers(page);
@@ -189,6 +189,7 @@ for (const [title, slug, keyboard] of [
     else await launch.click();
     await expect(page).toHaveURL(new RegExp(`/SEBook/interviews/${slug}/$`));
     const interview = page.frameLocator(`iframe[title="${title}"]`);
+    await expect(interview.getByRole('heading', {level:1, name:title,exact:true})).toBeVisible();
     const start = interview.getByRole('button', {name:'Start briefing',exact:true});
     const exit = interview.getByRole('button', {name:'Exit full screen',exact:true});
     await expect(exit).toBeInViewport();

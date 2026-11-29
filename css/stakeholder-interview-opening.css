@@ -77,14 +77,16 @@ html.prm-reduce .interview-opening__outgoing { display: none; }
   border-top: 1px solid var(--sebook-border); background: var(--sebook-surface);
   padding: .3em var(--briefing-inset) max(.3em, env(safe-area-inset-bottom));
 }
-.interview .interview-opening__controls :is(button, select) { min-height: 2.15em; padding-block: .2em; }
+.interview .interview-opening__controls :is(button, select) {
+  min-height: 2.15em; padding-block: .2em; font-size: 1em; line-height: 1.3;
+}
+.interview-opening__controls button { display: grid; place-items: center; text-align: center; }
 .interview-opening__controls [data-opening-play] {
   background: var(--sebook-button-primary-bg); color: var(--sebook-button-primary-text);
 }
 .interview-opening__controls [data-opening-play]:enabled:hover {
   background: var(--sebook-on-gold); color: white;
 }
-.interview-opening__controls :is([data-opening-play],[data-opening-next]) { display: grid; }
 .interview-opening__controls :is([data-opening-play],[data-opening-next]) > span { grid-area: 1 / 1; }
 .interview-opening__controls [data-opening-skip] {
   border-color: transparent; color: var(--sebook-blue-dark); background: transparent; text-decoration: underline;
@@ -100,8 +102,8 @@ html.prm-reduce .interview-opening__outgoing { display: none; }
   .interview-opening { --briefing-inset: max(.8em, 4vw); grid-template-rows: minmax(clamp(12em, 36svh, 24em), 1fr) auto auto; }
   .interview-opening [data-opening-script] { grid-template-columns: minmax(0,1fr); grid-template-rows: auto auto auto; }
   .interview-opening .interview-opening__caption { grid-area: 3 / 1; margin-top: .6em; }
-  .interview-opening__controls { align-items: baseline; gap: .3em; }
-  .interview-opening__controls button { padding-inline: .5em; }
-  .interview-opening__controls label { margin-inline-start: 0; }
+  .interview-opening__controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: .3em; }
+  .interview-opening__controls button { padding-inline: .4em; overflow-wrap: anywhere; }
+  .interview-opening__controls label { grid-column: 1 / -1; justify-self: end; }
 }
 @media print { .interview .interview-opening { display: none !important; } }

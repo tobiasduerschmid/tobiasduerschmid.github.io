@@ -1,5 +1,5 @@
 id: mars-friends
-title: Two mugs, two planets
+title: Friendly Messages between Planets
 brief: >-
   A residents’ cooperative on Mars has hired your software company to build a personal correspondence service for friends on two planets. Today personal messages ride on the settlement’s operations relay. A radio signal needs minutes to cross, so even an immediate answer takes minutes more to get back. Ari in Seattle and Noor at a surface habitat started sharing breakfast by message three Saturdays ago. The first one worked, last Saturday’s did not, and all their messages went through Val’s relay station. Interview all three through recorded exchanges. Ask what each was trying to do, what they actually did, what made it harder, and how they would know it had gone well. Then draft user stories and measurable quality attribute scenarios, and note one open question that could change the design.
 speech_gain_db: 4
