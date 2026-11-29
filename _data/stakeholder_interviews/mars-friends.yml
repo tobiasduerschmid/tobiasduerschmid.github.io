@@ -131,14 +131,14 @@ stakeholders:
         label: What do you mean by “hers and mine”?
         keywords: [hers and mine, what do you mean, clarify, same time, together]
         emotion: warm
-        reply: I mean she reads mine at her breakfast, and I read hers at mine. It doesn't have to be the same hour. It used to be one table, and now it's two, a long way apart. As long as each of us is sitting down with a mug when we open it, that's breakfast together to me. If she reads it standing in a corridor, that's just a message.
+        reply: I mean she reads mine at her breakfast, and I read hers at mine. It doesn't have to be the same hour. It used to be one table, and now it's two, a long way apart. As long as each of us is sitting down with a mug when we open it, that's breakfast together to me. If she reads it standing in a corridor, that's just a normal message, not breakfast with me.
         evidence: As long as each of us is sitting down with a mug when we open it, that's breakfast together to me.
       - id: ari-breakfast
         kind: Open
         label: Walk me through last Saturday morning, step by step.
         keywords: [incident, last time, what happened, saturday, walk me through]
         emotion: concerned
-        reply: Ugh. Okay. So this was our third Saturday doing it by message. The first one was perfect. I sent mine at eight, and hers came back before my coffee was gone. The second one, hers showed up around lunch, and I figured she'd slept in. So Friday I texted her, “Breakfast tomorrow? I've got an ending.” And she wrote back, “Tomorrow. Yes.” Saturday at eight I put out both mugs, took a picture of her blue one, and sent it. And then, nothing. By lunch I'd written her this whole apology. Never sent it.
+        reply: Ugh. Okay. So this was our third Saturday having breakfast by message. The first one was perfect. I sent mine at eight, and hers came back before my coffee was gone. The second one, hers showed up around lunch, and I figured she'd slept in. So Friday I texted her, “Breakfast tomorrow? I've got an ending.” And she wrote back, “Tomorrow. Yes.” Saturday at eight I put out both mugs, took a picture of her blue one, and sent it. And then, nothing. By lunch I'd written her this whole apology for bothering her. Never sent it.
         evidence: So Friday I texted her, “Breakfast tomorrow? I've got an ending.” And she wrote back, “Tomorrow. Yes.”
       - id: ari-wishlist
         kind: Open
@@ -149,15 +149,6 @@ stakeholders:
         reply: Oh, that's easy. Tell me the moment Noor has read my message. The sending part works fine, it gets there in a couple of minutes like anything else. I just can't see her end. One little word on my phone that says “Seen”. If I'd had that last Saturday, I would've saved myself a very long morning and a very dumb apology. Build that, and I'll be your happiest customer on this planet.
         evidence: Tell me the moment Noor has read my message.
       # The Saturday incident from Ari's side
-      - id: ari-clock
-        kind: Probe
-        requires: [ari-breakfast]
-        unless: [ari-invite]
-        label: When you wrote “tomorrow”, which morning were you picturing?
-        keywords: [tomorrow, which morning, time, date, seattle, picture]
-        emotion: thoughtful
-        reply: Same as every Saturday. Eight o'clock, right here, radio on. And I'd worked it out, you know? The first week her morning matched mine, so I figured Mars is basically on Seattle time. Same zone, give or take. I'm looking at the message now and it's just the one word. Nothing about Seattle. Nothing about eight. I figured morning is morning.
-        evidence: Nothing about Seattle. Nothing about eight.
       - id: ari-silence
         kind: React
         gesture: chest
@@ -167,13 +158,22 @@ stakeholders:
         emotion: concerned
         reply: Honestly? That she'd read my ending and hated it. I mean, as far as I knew, it had been sitting on her tablet since eight. Or, I don't know, that breakfast was just my thing now. She's out there growing lettuce on another planet and I'm sending her toast jokes. So I wrote this long apology for bugging her. All I wanted was some sign she'd read it. A thumbs up. Anything.
         evidence: That she'd read my ending and hated it.
+      - id: ari-clock
+        kind: Probe
+        requires: [ari-breakfast]
+        unless: [ari-invite]
+        label: When you wrote “tomorrow”, which morning were you picturing?
+        keywords: [tomorrow, which morning, time, date, seattle, picture]
+        emotion: thoughtful
+        reply: Same as every Saturday. Eight o'clock, right here, radio on. And I'd worked it out, you know? The first week her morning matched mine, so I figured Mars is basically on Seattle time. Same zone, give or take. I'm looking at the message now and it's just the one word. Nothing about Seattle. Nothing about eight. I figured morning is morning.
+        evidence: Nothing about Seattle. Nothing about eight.
       - id: ari-checked
         kind: Probe
         requires: [[ari-breakfast, ari-wishlist]]
         label: Can you show me what your phone said after you sent it last Saturday?
         keywords: [phone, status, sent, check, resend, duplicate, twice]
         emotion: surprised
-        reply: One word. “Sent.” And it's the internet, right? Sent means it's there, a couple of minutes, tops. So by five past eight I figured it was on her tablet. By nine thirty I'd changed my mind and decided the photo was too big and it had gotten stuck. So I sent the whole thing again to push it through, like you do on a bad connection. Then I had two messages that said “Sent” and still nothing back.
+        reply: It just said “Sent.” And it's the internet, right? Sent means it's there, a couple of minutes, tops. So by five past eight I figured it was on her tablet. By nine thirty I'd changed my mind and decided the photo was too big and it had gotten stuck. So I sent the whole thing again to push it through, like you do on a bad connection. Then I had two messages that said “Sent” and still nothing back.
         evidence: So I sent the whole thing again
       # The feature Ari asked for and the need behind it
       - id: ari-reassurance
@@ -182,7 +182,7 @@ stakeholders:
         label: All that morning, what were you trying to figure out?
         keywords: [need, know, decide, resend, reassurance, outcome, replay]
         emotion: thoughtful
-        reply: Whether I needed to do anything. That's really it. If the message is still on its way, just say so. If nobody knows where it is yet, say that. I can wait, I'm actually good at waiting. I waited four months for a couch once. Terrible couch, by the way. What I can't do is guess. Guessing is how I ended up sending it twice.
+        reply: Whether I needed to do anything. That's really it. If the message is still on its way, just say so. If nobody knows where it is yet, say that. I can wait, I'm actually good at waiting. I waited four months for a couch once. Terrible couch, by the way. Turns out, this wasn't worth the wait, but I still waited. What I can't do is guess. Guessing is how I ended up sending it twice.
         evidence: If the message is still on its way, just say so. If nobody knows where it is yet, say that.
       - id: ari-means-anything
         kind: Probe
