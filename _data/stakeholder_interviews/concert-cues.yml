@@ -2,7 +2,6 @@ id: concert-cues
 title: Concert cues under pressure
 scene:
   location: Stage left
-  objective: Trace the chorus cue from the desk to the stage.
   backdrop: /assets/stakeholder-interviews/scenes/concert-hall.svg
 opening:
   voice: drama3-female6

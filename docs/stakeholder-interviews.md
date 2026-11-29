@@ -57,12 +57,11 @@ goals:
     feedback: Distinguish the ward scan from the moment someone accepted custody.
 ```
 
-The interview opens as a full-window game scene. To place the cast in a setting, add an optional scene to the scenario. Without a backdrop, the stage provides a neutral background. The objective stays in view, and the full incident description opens in Briefing.
+The interview opens as a full-window game scene. To place the cast in a setting, add an optional scene to the scenario. Without a backdrop, the stage provides a neutral background. The stage labels the location, and the full incident description opens in Briefing.
 
 ```yaml
 scene:
   location: Stage left
-  objective: Trace the chorus cue from the desk to the stage.
   backdrop: /assets/stakeholder-interviews/scenes/concert-hall.svg
 ```
 
@@ -70,7 +69,7 @@ scene:
 
 Optional `music` maps `opening` and stakeholder IDs to local MP3 files mixed for background playback. Music is on by default and starts with the first click or keyboard activation inside the interview. Students can turn it off in the toolbar. It loops at its original speed independently of speech and pauses in a hidden tab. The player turns the tracks down a further 5 dB (`musicVolume` in `music.mjs`) so voices stay clear; iPhone and iPad browsers ignore page volume, so the mix in the files must also be quiet.
 
-For stakeholders in different places, put a `scene` on each stakeholder with the same `location`, `backdrop` and optional `objective` fields. Omitted fields inherit the scenario setting. The opening uses the scenario backdrop. Choosing a stakeholder, following a lead or returning to a saved session displays that person’s location and loads its illustration. The Mars interview uses a Seattle kitchen, a surface habitat and an orbital relay station.
+For stakeholders in different places, put a `scene` on each stakeholder with the same `location` and `backdrop` fields. Omitted fields inherit the scenario setting. The opening uses the scenario backdrop. Choosing a stakeholder, following a lead or returning to a saved session displays that person’s location and loads its illustration. The Mars interview uses a Seattle kitchen, a surface habitat and an orbital relay station.
 
 To animate a place, keep its backdrop a complete still illustration. Put a transparent SVG of the moving details in a sibling `motion/` directory with the same filename, viewBox and framing. For example, `scenes/earth-kitchen.svg` pairs with `scenes/motion/earth-kitchen.svg`. A beat filmed in that setting uses the same pair of assets. Only the currently visible setting mounts its animated layer. **Pause scenery** keeps the illustration still across speaker changes, independently of speech playback. Reduced-motion preferences select the still illustration automatically.
 
