@@ -33,7 +33,8 @@ test('two accounts of “tomorrow” unlock a follow-up and accompany the learne
   const notes = page.getByRole('region', { name: 'Interview notebook' });
   await expect(notes.getByRole('listitem').filter({ hasText: 'Nothing about Seattle' })).toContainText('Ari');
   await expect(notes.getByRole('listitem').filter({ hasText: 'My first breakfast after I\'d slept' })).toContainText('Noor');
-  await notes.getByRole('link', { name: 'Design the next breakfast' }).click();
+  await notes.getByRole('button', { name: 'Finish and debrief' }).click();
+  await page.getByRole('region', { name: 'Debrief' }).getByRole('link', { name: 'Design the next breakfast' }).click();
   await expect(page.getByRole('heading', { name: 'Give two designs the same bad morning' })).toBeVisible();
   await page.getByRole('link', { name: 'Reopen the interviews and notebook' }).click();
   await expect(transcript).toContainText("the invitation should've said both");

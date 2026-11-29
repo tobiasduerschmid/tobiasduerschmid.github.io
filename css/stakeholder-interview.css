@@ -202,7 +202,7 @@ html.dark-mode .interview-people button[aria-describedby~="interview-open-lead"]
 .interview-notebook summary { cursor: pointer; font-weight: 600; }
 .interview-progress:not(:empty) { border-bottom: 1px solid var(--sebook-border); padding-bottom: .6em; margin-bottom: .8em; }
 /* The debrief keeps the student's own evidence in view beside the closing questions. */
-.interview-debrief { max-width: min(72em, calc(100% - 2em)); }
+.interview-debrief { --debrief-inset: clamp(1em, 3vw, 2.2em); max-width: min(72em, calc(100% - 2em)); padding: var(--debrief-inset); }
 .interview-debrief [role=status]:empty { display: none; }
 .interview-debrief-columns { display: grid; align-items: start; gap: 1.6em; grid-template-columns: minmax(0,5fr) minmax(0,7fr); margin-block: 1em; }
 .interview-debrief-evidence {
@@ -287,9 +287,11 @@ html:has(body.interview-page) { scroll-padding-bottom: calc(8 * var(--font-size-
   .interview-notebook-columns, .interview-debrief-columns { grid-template-columns: 1fr; }
   /* On a phone the evidence stays as a short pane above the questions. */
   .interview-debrief { scroll-padding-block-start: calc(38svh + 1em); }
-  .interview-debrief-evidence {
-    z-index: 1; max-height: 38svh; padding: 0 0 .6em; background: var(--sebook-surface);
-    border-inline-end: 0; border-block-end: 2px solid var(--sebook-button-border);
+  /* The pane reaches the panel's edges, so no question shows around it while it sticks. */
+  .interview .interview-debrief-evidence {
+    z-index: 1; inset-block-start: calc(-1 * var(--debrief-inset)); max-height: 38svh;
+    margin-inline: calc(-1 * var(--debrief-inset)); padding: .6em var(--debrief-inset);
+    background: var(--sebook-surface); border-inline-end: 0; border-block-end: 2px solid var(--sebook-button-border);
   }
   .interview-overlay { max-width: calc(100% - 1em); max-height: calc(100svh - 1em); }
 }

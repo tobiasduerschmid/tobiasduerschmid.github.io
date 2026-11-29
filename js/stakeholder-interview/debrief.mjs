@@ -51,7 +51,8 @@ export function bindDebrief(part, session, {save}) {
   });
   // Its opener closed with the notebook. Return to the control that leads back to both.
   panel.addEventListener('toggle', event => {
-    if (event.newState === 'closed' && document.activeElement === document.body) part('notes-dock').querySelector('button').focus();
+    const stranded = panel.contains(document.activeElement) || document.activeElement === document.body;
+    if (event.newState === 'closed' && stranded) part('notes-dock').querySelector('button').focus();
   });
   window.addEventListener('beforeprint', render);
   part('debrief-download').addEventListener('click', () => downloadNotebook(session));

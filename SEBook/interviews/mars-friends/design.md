@@ -9,7 +9,7 @@ permalink: /SEBook/interviews/mars-friends/design/
 
 Ari and Noor each kept the breakfast they had promised. Each of them ate alone. The Mars residents’ cooperative has one question for your software company: **How can two friends keep a promise about a shared moment when they live by different days, a message needs minutes to cross, and their two mornings slide further apart every week?**
 
-Bring your notebook from the [stakeholder interviews]({{ '/SEBook/interviews/mars-friends/' | relative_url }}). Pick one answer that changed how you understood that Saturday. What did you believe before you heard it? The first Saturday’s breakfast worked and the third did not. What changed in between, and who could have seen it coming?
+Bring your notebook and your debrief answers from the [stakeholder interviews]({{ '/SEBook/interviews/mars-friends/' | relative_url }}). Pick one answer that changed how you understood that Saturday. What did you believe before you heard it? The first Saturday’s breakfast worked and the third did not. What changed in between, and who could have seen it coming?
 
 ## What counts as keeping the promise?
 

@@ -2,6 +2,7 @@ const { execFileSync } = require('node:child_process');
 const { readFileSync } = require('node:fs');
 const { test, expect } = require('@playwright/test');
 const { enterInterview } = require('./helpers/stakeholder-interview');
+const { contrastOnPaper } = require('./print-helpers');
 
 const interview = '/SEBook/interviews/mars-friends/';
 const firstQuestion = /^One of the three explained how messages reach Mars/;
@@ -95,19 +96,15 @@ test('a printed notebook carries every debrief answer in full, under a saved dar
   await expect(answer, 'the open debrief returns after printing').toBeVisible();
 
   await page.emulateMedia({ media: 'print' });
-  const paper = await page.evaluate(() => {
-    const panel = document.querySelector('#interview-debrief');
-    return { dark: document.documentElement.classList.contains('dark-mode'), background: getComputedStyle(panel).backgroundColor,
-      text: getComputedStyle(panel.querySelector('label')).color };
-  });
-  expect(paper).toEqual({ dark: false, background: 'rgb(255, 255, 255)', text: expect.stringMatching(/^rgb\((\d+), \1, \1\)$|^rgb\(0, 0, 0\)$/) });
+  await expect(page.locator('html')).not.toHaveClass(/\bdark-mode\b/);
+  const question = page.locator('#interview-debrief label').first();
+  await expect.poll(() => contrastOnPaper(question), { message: 'question contrast on paper' }).toBeGreaterThanOrEqual(4.5);
 });
 
 for (const [name, width, height] of [['phone', 320, 640], ['laptop', 1280, 800]]) {
   test(`on a ${name} the debrief keeps pins and questions readable without sideways scrolling`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await enterInterview(page, interview);
-    await page.getByLabel('Read dialogue aloud').uncheck();
     for (const person of [undefined, 'Noor', 'Val']) {
       await askFirstQuestion(page, person);
       await page.getByRole('button', { name: 'Pin quote to notebook' }).click();
