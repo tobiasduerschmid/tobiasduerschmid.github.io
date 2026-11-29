@@ -311,7 +311,7 @@ stakeholders:
         faceFeature: soft-dimples
     voice: drama3-mira
     introEmotion: warm
-    intro: Hello from the habitat. Noor here. Your questions came down with this morning's batch, so I'll take them one at a time. I've got tea and my boots are off, so I'm in no hurry. Ask about the breakfasts if you like. I expect Ari's told you I owe him one.
+    intro: Hello from the habitat. Noor here. Your questions came down with this morning's batch, so I'll take them one at a time. I've got some good, warm tea, so I'm in no hurry. Ask about the breakfasts if you like. I expect Ari's told you I owe him one.
     turns:
       # Two ways to begin
       - id: noor-breakfast
@@ -326,7 +326,7 @@ stakeholders:
         label: What do these breakfasts with Ari give you out there?
         keywords: [story, ritual, tradition, mugs, endings, why]
         emotion: concerned
-        reply: Oh, it's silly, really. Every Saturday we add to this story about the woman upstairs who steals our toast. Six years she's been at it. We each write an ending and hide it under our mug, and the rule is you put yours down before you lift mine. Ari's are dreadful. I laugh till my tea goes cold. But out here, it's the one hour of my week that still feels like home.
+        reply: Oh, it's silly, really. Every Saturday we add to this story about the woman upstairs who steals our toast. She's been at it for years. We each write an ending and hide it under our mug, and the rule is you put yours down before you lift mine. Ari's are dreadful. I laugh till my tea goes cold. But out here, it's the one hour of my week that still feels like home.
         evidence: out here, it's the one hour of my week that still feels like home.
       # The incident from Noor's side
       - id: noor-meant
@@ -346,8 +346,8 @@ stakeholders:
         label: That picture of your mug sounds like it landed hard.
         keywords: [feeling, empathy, mug, guilt, hard, picture]
         emotion: warm
-        reply: It did, yeah. You have to understand about the mug. Back at the apartment, whoever was up first put both mugs out, and a mug on the table meant, I'm coming. So Ari had set a place for me on a planet I'm not even on. And as far as Ari could tell, I just never came. Nobody was there to say, she's asleep, she's fine, she hasn't forgotten you.
-        evidence: as far as Ari could tell, I just never came
+        reply: It did, yeah. You have to understand about the mug. Back at the apartment, whoever was up first put both mugs out, and a mug on the table meant, I'll be there. So Ari had set a place for me on a planet I'm not even on. And as far as Ari could tell, I just never showed up. Nobody was there to say, she's asleep, she's fine, she hasn't forgotten you.
+        evidence: as far as Ari could tell, I just never showed up
       - id: noor-sol
         kind: Probe
         requires: [[noor-meant, noor-two-breakfasts]]
@@ -431,8 +431,8 @@ stakeholders:
         label: Ari had a long Saturday morning with no word back. What would you want Ari to know, if anything?
         keywords: [not knowing, acknowledgment, what to share, consent, signal, reassure]
         emotion: surprised
-        reply: All morning? Oh, Ari. Well then, tell him it got here. That's the inbox's news, and it can say so while I'm asleep. But that's where it stops. When I open it, whether I've finished it, all of that stays on my side of the curtain. Whether I've read it is mine to tell. Some mornings I'd send back the little blue mug we used to doodle in the margins. Other mornings I would just read. I'd want to choose that, one message at a time.
-        evidence: When I open it, whether I've finished it, all of that stays on my side of the curtain. Whether I've read it is mine to tell.
+        reply: All morning? Oh, Ari. Well then, tell him it got here. That's the inbox's news, and it can say so while I'm asleep. But that's where it stops. The system never tells Ari I've opened it. Not when, not whether. Because once he can see that, every hour I don't answer looks like I didn't like it. I need room to read it and say nothing for a while. When I'm ready, he hears it from me. Some mornings that's just the little blue mug we used to doodle in the margins.
+        evidence: once he can see that, every hour I don't answer looks like I didn't like it. I need room to read it and say nothing for a while.
       - id: noor-watch
         kind: React
         gesture: finger
@@ -442,8 +442,8 @@ stakeholders:
         label: I'm planning to have your tablet tell Ari the moment you open a message. Sound good?
         keywords: [read receipt, automatic, seen, opened, tell ari, planning]
         emotion: skeptical
-        reply: Hold on. No. Last week I opened that tablet in the dark just to stop it buzzing. Is that reading? Ari would've seen “Seen” and sat there waiting for an answer from a woman who'd gone back to sleep. And when I do read an ending, I might want a day with it. The moment I open something is nobody's business but mine. I don't want a clock starting on my reply.
-        evidence: I don't want a clock starting on my reply.
+        reply: Hold on. No. Nothing on my tablet should ever tell Ari that I've opened something. Here's why. Last week I opened it in the dark just to stop it buzzing. That wasn't reading. I went straight back to sleep, and Ari would've been left waiting for an answer that wasn't on its way. And when I do read an ending, I want a day with it before I answer. The second he can see I've opened it, my quiet read turns into a reply I owe him. I need to read in my own time.
+        evidence: The second he can see I've opened it, my quiet read turns into a reply I owe him. I need to read in my own time.
       - id: noor-repair
         kind: Probe
         gesture: reassure
@@ -451,8 +451,8 @@ stakeholders:
         label: I got ahead of you there. What would you be glad for Ari to know?
         keywords: [repair, consent, choice, what to share, acknowledgment, glad]
         emotion: warm
-        reply: Thanks for asking instead of telling. Look, Ari should know it got here. That's the inbox's news, and it can say so without waking me. But that's where it stops. When I open it, whether I've finished it, all of that stays on my side of the curtain. Whether I've read it is mine to tell. Some mornings I'd send back the little blue mug we used to doodle in the margins. Some mornings I would just read. Let that be my choice, message by message.
-        evidence: When I open it, whether I've finished it, all of that stays on my side of the curtain. Whether I've read it is mine to tell.
+        reply: Thanks for asking instead of telling. Look, Ari should know it got here. That's the inbox's news, and it can say so without waking me. But the system never tells him I've opened it. Not when, not whether. If he can see that, he starts counting the hours until I answer, and I start reading with one eye on the clock. I need to read it in my own time. When I've got something to say, he hears it from me. Some mornings that's just the little blue mug we used to doodle in the margins.
+        evidence: If he can see that, he starts counting the hours until I answer, and I start reading with one eye on the clock. I need to read it in my own time.
       # Two breakfasts, one date
       - id: noor-two-breakfasts
         kind: Confirm
