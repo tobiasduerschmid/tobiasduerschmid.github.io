@@ -158,7 +158,7 @@
         </div>
         <div class="interview-notebook-actions">
           <button type="button" data-debrief-download>Download notebook</button>
-          {% if interview.handoff %}<a href="{{ interview.handoff.url | relative_url | escape }}">{{ interview.handoff.label | escape }}</a>{% endif %}
+          {% if interview.handoff %}<a href="{{ interview.handoff.url | relative_url | escape }}" target="_top">{{ interview.handoff.label | escape }}</a>{% endif %}
         </div>
       </section>
       {% endif %}

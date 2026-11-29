@@ -1,6 +1,7 @@
 /* An illustrated establishing shot above the SEBook caption and its transport. */
 .interview-opening {
-  flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(13em,1fr) auto;
+  --briefing-inset: max(1em, calc((100% - 63em) / 2));
+  flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(13em,1fr) auto auto;
   overflow: auto; background: var(--sebook-surface);
 }
 .interview-opening__scene {
@@ -48,7 +49,7 @@ html.prm-reduce .interview-opening__outgoing { display: none; }
   }
 }
 .interview-opening__body {
-  padding: clamp(.75em, 1.7vh, 1.35em) max(1em,calc((100% - 63em)/2));
+  padding: clamp(.55em, 1.2svh, 1em) var(--briefing-inset);
   color: var(--sebook-content-text); background: var(--sebook-surface);
 }
 .interview-opening [data-opening-script] {
@@ -73,42 +74,34 @@ html.prm-reduce .interview-opening__outgoing { display: none; }
 }
 .interview-opening__controls {
   display: flex; align-items: center; flex-wrap: wrap; gap: .45em .6em;
-  border-top: 1px solid var(--sebook-border); padding-top: .7em; margin-top: .85em;
+  border-top: 1px solid var(--sebook-border); background: var(--sebook-surface);
+  padding: .3em var(--briefing-inset) max(.3em, env(safe-area-inset-bottom));
 }
+.interview .interview-opening__controls :is(button, select) { min-height: 2.15em; padding-block: .2em; }
 .interview-opening__controls [data-opening-play] {
   background: var(--sebook-button-primary-bg); color: var(--sebook-button-primary-text);
 }
 .interview-opening__controls [data-opening-play]:enabled:hover {
   background: var(--sebook-on-gold); color: white;
 }
-.interview-opening__controls :is([data-opening-play],[data-opening-next]),
-.interview-opening__status { display: grid; }
-.interview-opening__controls :is([data-opening-play],[data-opening-next]) > span,
-.interview-opening__status > * { grid-area: 1 / 1; }
+.interview-opening__controls :is([data-opening-play],[data-opening-next]) { display: grid; }
+.interview-opening__controls :is([data-opening-play],[data-opening-next]) > span { grid-area: 1 / 1; }
 .interview-opening__controls [data-opening-skip] {
   border-color: transparent; color: var(--sebook-blue-dark); background: transparent; text-decoration: underline;
   text-underline-offset: .15em;
 }
 .interview-opening__controls label { display: flex; align-items: center; gap: .45em; margin: 0 0 0 auto; }
-.interview-opening__status { color: var(--color-text-muted); }
+.interview .interview-opening__status:not(:empty) { margin-top: .35em; color: var(--color-text-muted); }
 @media (max-width: 60.99em), (max-height: 32.99em) {
-  .interview-opening { grid-template-rows: clamp(11em,41svh,27em) auto; align-content: start; overflow: visible; }
+  .interview-opening { grid-template-rows: minmax(clamp(11em, 41svh, 27em), 1fr) auto auto; overflow: visible; }
+  .interview-opening__controls { position: sticky; inset-block-end: 0; z-index: 1; }
 }
 @media (max-width: 41em) {
-  .interview-opening { grid-template-rows: clamp(9em,32svh,18em) auto; }
-  .interview-opening__body { padding: .75em max(.8em,4vw) 1em; }
+  .interview-opening { --briefing-inset: max(.8em, 4vw); grid-template-rows: minmax(clamp(12em, 36svh, 24em), 1fr) auto auto; }
   .interview-opening [data-opening-script] { grid-template-columns: minmax(0,1fr); grid-template-rows: auto auto auto; }
   .interview-opening .interview-opening__caption { grid-area: 3 / 1; margin-top: .6em; }
-  .interview-opening__controls { align-items: baseline; gap: .35em; }
+  .interview-opening__controls { align-items: baseline; gap: .3em; }
   .interview-opening__controls button { padding-inline: .5em; }
   .interview-opening__controls label { margin-inline-start: 0; }
-
-}
-@media (max-width: 60.99em), (max-height: 32.99em) {
-  /* Fill any leftover vertical space. Long captions and enlarged type can scroll normally. */
-  .interview-opening[data-view="illustration"] {
-    align-content: stretch;
-    grid-template-rows: minmax(clamp(12em, 36svh, 24em), 1fr) auto;
-  }
 }
 @media print { .interview .interview-opening { display: none !important; } }

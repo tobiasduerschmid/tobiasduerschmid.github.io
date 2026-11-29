@@ -3,6 +3,12 @@ const {muteTestSpeakers} = require('./helpers/stakeholder-interview');
 
 const interview = '/SEBook/interviews/concert-cues/';
 
+// The browser may resize its viewport when entering native fullscreen. These
+// layout checks keep the supplied widths fixed; fullscreen is tested separately.
+test.beforeEach(async ({page}) => {
+  await page.addInitScript(() => Object.defineProperty(document, 'fullscreenEnabled', {value:false}));
+});
+
 for (const viewport of [{width:3840, height:2160}, {width:390, height:844}]) {
   test(`the Mars briefing loads one 4K painting at a time and fills the stage at ${viewport.width}px`, async ({page}) => {
     const url = '/SEBook/interviews/mars-friends/';
@@ -60,8 +66,12 @@ for (const viewport of [{width:1440, height:900}, {width:390, height:844}]) {
     await page.setViewportSize(viewport);
     const {opening, beats} = await firstVisit(page, '/SEBook/interviews/mars-friends/');
     await page.evaluate(() => document.fonts.ready);
+    const controls = opening.locator('.interview-opening__controls');
+    const footer = await controls.boundingBox();
+    expect(Math.abs(footer.y + footer.height - viewport.height), 'briefing controls meet the bottom of the viewport').toBeLessThanOrEqual(2);
     const anchors = [
       opening.locator('[data-opening-scene]'),
+      controls,
       opening.getByRole('button', {name:/^(Pause|Resume|Start) briefing$/}),
       opening.getByRole('button', {name:/^(Next scene|Enter interviews)$/}),
       opening.getByRole('button', {name:'Skip to interviews'}),
@@ -71,7 +81,11 @@ for (const viewport of [{width:1440, height:900}, {width:390, height:844}]) {
       const frame = await opening.boundingBox();
       const boxes = await Promise.all(anchors.map(anchor => anchor.boundingBox()));
       return {
-        anchors: boxes.map(({x, y, width, height}) => [x - frame.x, y - frame.y, width, height].map(Math.round)),
+        anchors: boxes.map(({x, y, width, height}, index) => {
+          // A phone can scroll the caption under the docked controls.
+          const top = index > 0 && viewport.width === 390 ? y : y - frame.y;
+          return [x - frame.x, top, width, height].map(Math.round);
+        }),
         title: Math.round((await opening.getByRole('heading', {level:2}).boundingBox()).y - frame.y),
         caption: Math.round((await opening.locator('[data-opening-caption]').boundingBox()).y - frame.y),
       };
@@ -182,10 +196,28 @@ test('the opening is user-started, captioned against each recording, and hands o
       await opening.getByRole('button', { name: 'Resume briefing' }).click();
       await playing(audio, clips['opening/' + beat.id]);
     }
-    await audio.evaluate(el => { el.currentTime = el.duration - .12; });
+    await audio.evaluate((el, finalScene) => {
+      if (finalScene) {
+        el.addEventListener('ended', () => {
+          const endedAt = performance.now();
+          const scene = el.closest('[data-interview-opening]');
+          const checkHandoff = new MutationObserver(() => {
+            if (!scene.hidden) return;
+            checkHandoff.disconnect();
+            window.finalBriefingHold = performance.now() - endedAt;
+          });
+          checkHandoff.observe(scene, {attributes:true, attributeFilter:['hidden']});
+        }, {once:true});
+      }
+      el.currentTime = el.duration - .12;
+    }, index === beats.length - 1);
   }
+  await expect(audio).toHaveJSProperty('ended', true);
+  await expect(opening.getByRole('heading', {name:beats.at(-1).title})).toBeVisible();
+  await expect(cast(page)).toBeHidden();
   await expect(cast(page)).toBeVisible();
   await expect(opening).toBeHidden();
+  expect(await page.evaluate(() => window.finalBriefingHold)).toBeGreaterThanOrEqual(1950);
   const voice = await page.getByLabel('Your voice').inputValue();
   await playing(page.locator('audio[data-stage-audio]'), clips['operator/intro']);
   expect([...new Set(requests)]).toEqual([

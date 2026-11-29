@@ -1,0 +1,26 @@
+.interview-launch {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: var(--sebook-surface);
+}
+.interview-launch iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.interview-launch-print { display: none; }
+@media print {
+  body:has(> .interview-launch-print) > :not(.interview-launch-print) { display: none !important; }
+  .interview-launch-print { display: block; }
+  .interview-launch::backdrop { display: none; }
+}

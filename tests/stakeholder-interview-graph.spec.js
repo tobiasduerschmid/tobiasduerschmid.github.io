@@ -154,7 +154,6 @@ test('reset clears asked questions and dependent leads across reloads while keep
   await expect(await find('desk-entry')).toBeVisible();
   const notes = page.getByLabel('Quick notes', {exact:true});
   await notes.fill('Ask about rehearsals.');
-  await page.getByRole('button', {name:'Full screen', exact:true}).click();
   const fullscreen = page.getByRole('button', {name:'Exit full screen'});
   await expect(fullscreen).toHaveAttribute('aria-pressed','true');
   const reset = page.getByRole('button', {name:'Reset Interview', exact:true});

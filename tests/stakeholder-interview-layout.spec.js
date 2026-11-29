@@ -18,7 +18,7 @@ async function rectangle(locator) {
 async function stagePositions(page) {
   const portrait = page.locator('[data-stage-portrait]');
   const transcriptGroup = page.getByLabel('Reply transcript');
-  const speaker = transcriptGroup.getByText('Jules', {exact:true});
+  const speaker = page.getByRole('region', {name:'Stakeholder reply'}).getByText('Jules', {exact:true});
   const play = page.locator('[data-stage-play]');
   const consoleTitle = page.getByRole('heading', {name:'Your next turn'});
   const [picture, transcript, byline, playback, choices] = await Promise.all([

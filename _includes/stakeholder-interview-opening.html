@@ -31,17 +31,15 @@
         <span class="interview-opening__caption interview-opening__sizing" data-opening-measure="{{ beat.text | escape }}" aria-hidden="true"></span>
       {% endfor %}
     </div>
-    <div class="interview-opening__controls">
-      <button type="button" data-opening-play><span data-opening-play-label>Start briefing</span><span class="interview-opening__sizing" data-opening-measure="Resume briefing" aria-hidden="true"></span></button>
-      <button type="button" data-opening-replay>Replay briefing</button>
-      <button type="button" data-opening-next><span data-opening-next-label>Next scene</span><span class="interview-opening__sizing" data-opening-measure="Enter interviews" aria-hidden="true"></span></button>
-      <button type="button" data-opening-skip>Skip to interviews</button>
-      {% include narration-player-speed.html label="Playback speed" %}
-    </div>
-    <div class="interview-opening__status">
-      <p data-opening-status role="status"></p>
-      <span class="interview-opening__sizing" data-opening-unavailable data-opening-measure="Audio is unavailable for this scene. Read its caption and continue when you’re ready." aria-hidden="true"></span>
-    </div>
+    <p class="interview-opening__status" data-opening-status role="status"></p>
+    <span data-opening-unavailable data-opening-measure="Audio is unavailable for this scene. Read its caption and continue when you’re ready." hidden></span>
+  </div>
+  <div class="interview-opening__controls">
+    <button type="button" data-opening-play><span data-opening-play-label>Start briefing</span><span class="interview-opening__sizing" data-opening-measure="Resume briefing" aria-hidden="true"></span></button>
+    <button type="button" data-opening-replay>Replay briefing</button>
+    <button type="button" data-opening-next><span data-opening-next-label>Next scene</span><span class="interview-opening__sizing" data-opening-measure="Enter interviews" aria-hidden="true"></span></button>
+    <button type="button" data-opening-skip>Skip to interviews</button>
+    {% include narration-player-speed.html label="Playback speed" %}
   </div>
   <audio preload="none" data-opening-audio></audio>
 </section>

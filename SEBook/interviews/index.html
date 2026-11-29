@@ -3,12 +3,15 @@ layout: sebook
 title: Stakeholder interviews
 description: Practice eliciting requirements by interviewing people who use and operate a system.
 permalink: /SEBook/interviews/
+stakeholder_interview_index: true
 regenerate: true
 ---
 <p>Choose a scenario to interview its stakeholders. Keep their words in your notebook as you work out which requirements you can test and which questions are still open.</p>
 <ul>
   {% assign interviews = site.pages | where: 'stakeholder_interview', true | sort: 'title' %}
   {% for interview in interviews %}
-    <li><a href="{{ interview.url | relative_url }}">{{ interview.title | escape }}</a><p>{{ interview.description | escape }}</p></li>
+    <li><a href="{{ interview.url | relative_url }}" data-launch-interview>{{ interview.title | escape }}</a><p>{{ interview.description | escape }}</p></li>
   {% endfor %}
 </ul>
+<dialog class="interview-launch" aria-label="Stakeholder interview" data-interview-launch></dialog>
+<script type="module" src="{{ '/js/stakeholder-interview/launch.mjs' | relative_url }}?v={{ site.asset_version }}"></script>

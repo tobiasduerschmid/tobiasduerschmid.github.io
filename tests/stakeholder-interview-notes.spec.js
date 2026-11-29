@@ -33,6 +33,8 @@ async function titleLines(title) {
 test('a complete scenario title uses a single line when it fits and wraps into readable lines when space runs out', async ({page}) => {
   await page.setViewportSize({width:1728,height:972});
   await enterInterview(page, interview);
+  await page.getByRole('button', {name:'Exit full screen',exact:true}).click();
+  await expect(page.getByRole('button', {name:'Full screen',exact:true})).toBeVisible();
   const title = page.getByRole('heading', {level:1});
   await page.evaluate(() => document.fonts.ready);
   expect(await titleLines(title), 'the published title fits on a wide screen').toEqual({count:1, fits:true});
@@ -235,7 +237,7 @@ for (const viewport of [{width:1440,height:900}, {width:375,height:812}]) {
     const tools = [
       page.getByRole('link', {name:'Back to stakeholder interviews'}),
       page.getByRole('button', {name:'Briefing',exact:true}),
-      page.getByRole('button', {name:'Full screen',exact:true}),
+      page.getByRole('button', {name:'Exit full screen',exact:true}),
       page.getByRole('button', {name:'Notebook',exact:true}),
     ];
     for (const tool of tools) {

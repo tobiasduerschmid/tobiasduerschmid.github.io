@@ -251,6 +251,10 @@
   <link rel="stylesheet" href="{{ '/css/stakeholder-interview-stage.css' | relative_url }}?v={{ asset_version }}">
   <link rel="stylesheet" href="{{ '/css/stakeholder-interview-opening.css' | relative_url }}?v={{ asset_version }}">
   {% endif %}
+  {% if page.stakeholder_interview_index %}
+  <link rel="stylesheet" href="{{ '/css/stakeholder-interview.css' | relative_url }}?v={{ asset_version }}" media="print">
+  <link rel="stylesheet" href="{{ '/css/stakeholder-interview-launch.css' | relative_url }}?v={{ asset_version }}">
+  {% endif %}
   {% if page.architecture_studio %}
   <link rel="stylesheet" href="{{ '/css/architecture-studio.css' | relative_url }}?v={{ asset_version }}">
   <link rel="stylesheet" href="{{ '/css/architecture-studio-tools.css' | relative_url }}?v={{ asset_version }}">

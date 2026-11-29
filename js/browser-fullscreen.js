@@ -1,7 +1,9 @@
 /* Whole-page browser fullscreen preserves the page's panes, overlays and controls. */
 (function () {
   'use strict';
-  const root = document.documentElement;
+  const host = window.frameElement;
+  const root = host?.matches('[data-interview-launch-frame]') ? host : document.documentElement;
+  const fullscreenDocument = root.ownerDocument;
   const buttons = document.querySelectorAll('[data-browser-fullscreen]');
   if (!buttons.length) return;
   const status = document.getElementById('browser-fullscreen-status');
@@ -9,7 +11,7 @@
   let exitRequested = false;
 
   function synchronize() {
-    const active = document.fullscreenElement === root;
+    const active = fullscreenDocument.fullscreenElement === root;
     buttons.forEach(button => {
       button.setAttribute('aria-pressed', String(active));
       button.querySelector('[data-fullscreen-label]').textContent = active ? 'Exit full screen' : 'Full screen';
@@ -23,8 +25,8 @@
       if (!active) exitRequested = true;
       return false;
     }
-    if (active && document.fullscreenElement === root) return true;
-    if (!active && document.fullscreenElement !== root) return false;
+    if (active && fullscreenDocument.fullscreenElement === root) return true;
+    if (!active && fullscreenDocument.fullscreenElement !== root) return false;
     pending = true;
     status.textContent = '';
     try {
@@ -32,7 +34,7 @@
         if (!root.requestFullscreen) throw new Error('Fullscreen unavailable');
         await root.requestFullscreen();
       } else {
-        await document.exitFullscreen();
+        await fullscreenDocument.exitFullscreen();
       }
       return true;
     } catch (error) {
@@ -51,7 +53,10 @@
   }
 
   window.BrowserFullscreen = { enter: () => change(true), exit: () => change(false) };
-  buttons.forEach(button => button.addEventListener('click', () => change(document.fullscreenElement !== root)));
-  document.addEventListener('fullscreenchange', synchronize);
+  buttons.forEach(button => button.addEventListener('click', () => change(fullscreenDocument.fullscreenElement !== root)));
+  fullscreenDocument.addEventListener('fullscreenchange', synchronize);
+  if (fullscreenDocument !== document) {
+    window.addEventListener('pagehide', () => fullscreenDocument.removeEventListener('fullscreenchange', synchronize), {once:true});
+  }
   synchronize();
 })();

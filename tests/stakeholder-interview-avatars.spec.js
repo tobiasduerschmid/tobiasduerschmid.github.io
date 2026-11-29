@@ -261,6 +261,8 @@ for (const [scenarioId, first, second] of [
 test('magnifying the interview and panning to its questions keeps the active actor moving', async ({page}) => {
   await page.emulateMedia({reducedMotion:'no-preference'});
   await enterInterview(page, '/SEBook/interviews/mars-friends/');
+  await page.getByRole('button', {name:'Exit full screen',exact:true}).click();
+  await expect(page.getByRole('button', {name:'Full screen',exact:true})).toBeVisible();
   await page.getByLabel('Read dialogue aloud').uncheck();
   const head = page.getByTestId('song-hero-head');
   await expect(head).toBeVisible();

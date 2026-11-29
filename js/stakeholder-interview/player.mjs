@@ -5,6 +5,7 @@ import {createOpening} from './opening.mjs';
 import {bindScenery} from './scenery.mjs';
 import {interviewProgress} from './progress.mjs';
 import {bindStudentVoice} from './student-voice.mjs';
+import {bindInterviewFullscreen} from './fullscreen.mjs';
 
 import {element, button} from './controls.mjs';
 import {bindNotebook} from './notebook.mjs';
@@ -12,6 +13,7 @@ import {bindDebrief} from './debrief.mjs';
 
 export function mountInterview(root, {scenario, clips = {}}) {
   const part = key => root.querySelector('[data-' + key + ']');
+  bindInterviewFullscreen(root);
   if (matchMedia('(max-width: 41em)').matches) {
     for (const panel of root.querySelectorAll('[data-compact-panel]')) panel.open = false;
   }
@@ -207,7 +209,15 @@ export function mountInterview(root, {scenario, clips = {}}) {
   const skip = root.ownerDocument.querySelector('.interview-skip');
   const watch = part('watch-opening');
   const opening = scenario.opening?.beats?.length
-    ? createOpening(part('interview-opening'), scenario.opening.beats, media, () => enter(true), showScenery) : null;
+    ? createOpening(part('interview-opening'), scenario.opening.beats, media, finishOpening, showScenery) : null;
+  function finishOpening(fadeIn) {
+    enter(true);
+    if (fadeIn) {
+      for (const panel of workspace.children) {
+        panel.animate([{opacity:.4}, {opacity:1}], {duration:220, easing:'ease-out'});
+      }
+    }
+  }
   function enter(fromOpening) {
     opening?.close();
     workspace.hidden = false;

@@ -1,5 +1,5 @@
 const {test, expect} = require('@playwright/test');
-const {enterInterview} = require('./helpers/stakeholder-interview');
+const {enterInterview, muteTestSpeakers} = require('./helpers/stakeholder-interview');
 const AxeBuilder = require('@axe-core/playwright').default;
 
 const path = '/SEBook/interviews/concert-cues/';
@@ -159,17 +159,47 @@ test('the interview uses the student voice selected in My Settings and remembers
   await expect(page.getByLabel('Your interview voice', {exact:true})).toHaveValue('drama3-female6');
 });
 
-test('the stage opens at viewport size and browser full screen preserves the current interview', async ({page}) => {
+test('starting the briefing enters full screen and manual exit preserves the current interview', async ({page}) => {
   await page.setViewportSize({width:1440,height:900});
-  await enterInterview(page, path);
+  await muteTestSpeakers(page);
+  await page.goto(path);
   const fullscreen = page.getByRole('button', {name:'Full screen',exact:true});
+  const exit = page.getByRole('button', {name:'Exit full screen',exact:true});
   await expect(fullscreen).toBeInViewport();
+  await page.getByRole('button', {name:'Start briefing',exact:true}).click();
+  await expect(exit).toBeVisible();
+  await page.getByRole('button', {name:'Skip to interviews',exact:true}).click();
   await expect(page.getByRole('button', {name:'Take me back to the last time that happened.'})).toBeInViewport();
   await page.getByLabel('Read dialogue aloud').uncheck();
+  await exit.click();
   await page.getByRole('button', {name:'Take me back to the last time that happened.'}).click();
-  await fullscreen.click();
-  await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
-  await page.getByRole('button',{name:'Exit full screen',exact:true}).click();
-  await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(false);
+  await expect(fullscreen).toBeVisible();
   await expect(page.getByRole('group',{name:'Reply transcript'})).toContainText('desk went green');
 });
+
+for (const [title, slug, keyboard] of [
+  ['Concert cues under pressure', 'concert-cues', false],
+  ['Two mugs, two planets', 'mars-friends', true],
+]) {
+  test(`${title} opens fullscreen from the scenario list and returns to the selected link`, async ({page}) => {
+    await muteTestSpeakers(page);
+    await page.goto('/SEBook/interviews/');
+    const launch = page.getByRole('link', {name:title,exact:true});
+    if (keyboard) await launch.press('Enter');
+    else await launch.click();
+    await expect(page).toHaveURL(new RegExp(`/SEBook/interviews/${slug}/$`));
+    const interview = page.frameLocator(`iframe[title="${title}"]`);
+    const start = interview.getByRole('button', {name:'Start briefing',exact:true});
+    const exit = interview.getByRole('button', {name:'Exit full screen',exact:true});
+    await expect(exit).toBeInViewport();
+    await start.click();
+    await expect(interview.getByRole('button', {name:'Pause briefing',exact:true})).toBeVisible();
+    await expect(exit).toBeVisible();
+    await exit.click();
+    await expect(interview.getByRole('button', {name:'Full screen',exact:true})).toBeVisible();
+    if (keyboard) await interview.getByRole('button', {name:'Full screen',exact:true}).press('Escape');
+    else await interview.getByRole('link', {name:'Back to stakeholder interviews'}).click();
+    await expect(page).toHaveURL(/\/SEBook\/interviews\/$/);
+    await expect(launch).toBeFocused();
+  });
+}
