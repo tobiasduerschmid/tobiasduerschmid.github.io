@@ -1543,11 +1543,19 @@
     const turn = (angle, [cx, cy]) => `rotate(${angle.toFixed(2)} ${cx} ${cy})`;
     const axis = UPPER_REST - 90;
     const shorten = (f) => `translate(${SHOULDER[0]} ${SHOULDER[1]}) rotate(${axis.toFixed(2)}) scale(1 ${f.toFixed(4)}) rotate(${(-axis).toFixed(2)}) translate(${-SHOULDER[0]} ${-SHOULDER[1]})`;
+    const armPoses = new WeakMap();
     function poseArm(a, [up, fo], lift, hand, shape) {
+      const wrist = clamp(hand, ...WRIST_RANGE);
+      const previous = armPoses.get(a);
+      if (previous && previous.up === up && previous.fo === fo && previous.lift === lift && previous.wrist === wrist) {
+        a.shape(shape);
+        return;
+      }
+      armPoses.set(a, {up, fo, lift, wrist});
       const f = 1 - LIFT * lift;
       const upperTransform = `${turn(-up, SHOULDER)} ${shorten(f)}`;
       a.folds.setAttribute('transform', upperTransform);
-      const frame = armFrame(up, fo, f, clamp(hand, ...WRIST_RANGE));
+      const frame = armFrame(up, fo, f, wrist);
       const fadeStart = addPoint(frame.wrist, scalePoint(frame.hand, -12));
       for (const [key, value] of Object.entries({ x1: fadeStart[0], y1: fadeStart[1], x2: frame.wrist[0], y2: frame.wrist[1] })) a.wristFade.setAttribute(key, value);
       const surface = limbSurface(frame, costume.sleeve);
@@ -1583,7 +1591,7 @@
       const [dx, dy] = [(f - 1) * (ELBOW[0] - SHOULDER[0]), (f - 1) * (ELBOW[1] - SHOULDER[1])];
       a.fore.setAttribute('transform', `translate(${dx.toFixed(2)} ${dy.toFixed(2)}) ${turn(up - fo, ELBOW)}`);
       a.foreDetails.setAttribute('transform', `${turn(-up, SHOULDER)} ${a.fore.getAttribute('transform')}`);
-      a.wrist.setAttribute('transform', turn(clamp(hand, ...WRIST_RANGE), WRIST));
+      a.wrist.setAttribute('transform', turn(wrist, WRIST));
       a.shape(shape);
     }
 
@@ -1599,10 +1607,13 @@
       const squash = 1 - drop / (HEMS - WAIST);
       legs.setAttribute('transform', `translate(0 ${HEMS}) scale(1 ${squash.toFixed(4)}) translate(0 ${-HEMS})`);
       trunk.setAttribute('transform', `translate(0 ${drop.toFixed(2)})`);
-      // Both matrices must include the same SVG viewport scale, including
-      // in Firefox, before solving a planted cane in figure coordinates.
-      const base = fig.getScreenCTM(), matrix = trunk.getScreenCTM();
-      const relative = base && matrix ? base.inverse().multiply(matrix) : null;
+      let relative = null;
+      // A geometry read can force layout. Only upright props need it, and
+      // both matrices must include the same viewport scale for the cane.
+      if (HOLDING[right.held.name]?.upright || HOLDING[left.held.name]?.upright) {
+        const base = fig.getScreenCTM(), matrix = trunk.getScreenCTM();
+        if (base && matrix) relative = base.inverse().multiply(matrix);
+      }
       const bodyTurn = relative ? degrees(Math.atan2(relative.b, relative.a)) : 0;
       for (const [side, arm] of [['right', right], ['left', left]]) {
         const grip = HOLDING[arm.held.name];

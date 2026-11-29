@@ -12,9 +12,11 @@ export function bindScenery(button, setAmbientMotion) {
   let portrait = false;
 
   function update() {
-    const reduced = preference.matches || document.documentElement.classList.contains('prm-reduce');
-    const available = Boolean(current || portrait) && !reduced;
-    const playing = available && !paused && !document.hidden;
+    const reduced = document.documentElement.classList.contains('prm-reduce')
+      || (window.__prefersReducedMotion?.() ?? preference.matches);
+    const available = Boolean(current || portrait || art);
+    const stopped = paused || reduced;
+    const playing = available && !stopped && !document.hidden;
     region?.classList.toggle('is-moving', playing);
     setAmbientMotion(portrait && playing);
     if (art) {
@@ -23,10 +25,12 @@ export function bindScenery(button, setAmbientMotion) {
       if (art.getAttribute('src') !== source) art.setAttribute('src', source);
     }
     button.hidden = !available;
-    label.textContent = paused ? 'Play scenery' : 'Pause scenery';
-    button.title = label.textContent;
-    icon.classList.toggle('fa-play', paused);
-    icon.classList.toggle('fa-pause', !paused);
+    button.disabled = reduced;
+    label.textContent = reduced ? 'Scenery paused' : paused ? 'Play scenery' : 'Pause scenery';
+    if (reduced) button.setAttribute('aria-description', 'Scenery is paused by the reduced motion preference.');
+    else button.removeAttribute('aria-description');
+    icon.classList.toggle('fa-play', stopped);
+    icon.classList.toggle('fa-pause', !stopped);
 
     if (current && playing) {
       if (!layer) {

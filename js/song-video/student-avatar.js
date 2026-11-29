@@ -553,7 +553,10 @@
     const fitBeard = beardMouthOpening(svg, mouth);
     let fit;
     let active = false;
+    let painted;
     return (expression, from, blend, singing, emotion) => {
+      const state = [expression, from, blend, singing, emotion?.smile, emotion?.frown, emotion?.misery, emotion?.happy].join('|');
+      if (state === painted) return;
       const end = shapes[expression] ? expression : 'neutral';
       const start = shapes[from] ? from : 'neutral';
       const weight = emotion ? 1 : Number(start !== 'neutral') * (1 - blend) + Number(end !== 'neutral') * blend;
@@ -576,6 +579,7 @@
         reaction.setAttribute('transform', `${mouth.getAttribute('transform') || ''} translate(${fit.x} ${fit.y}) scale(${fit.scale})`.trim());
       }
       fitBeard?.(fit);
+      painted = state;
       if (!weight) {
         if (active && !singing) mouth.setAttribute('opacity', '1');
         active = false;

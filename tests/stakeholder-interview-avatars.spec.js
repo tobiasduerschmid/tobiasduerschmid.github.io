@@ -278,6 +278,50 @@ test('magnifying the interview and panning to its questions keeps the active act
   await expect(head).toBeInViewport();
 });
 
+test('speech moves the lips at 200% zoom even before the recording duration is known', async ({page}) => {
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.addInitScript(() => {
+    const duration = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'duration');
+    Object.defineProperty(HTMLMediaElement.prototype, 'duration', {
+      ...duration,
+      get() {
+        return this.matches('[data-stage-audio]') && this.closest('[data-speaking="stakeholder"]')
+          ? Infinity : duration.get.call(this);
+      },
+    });
+  });
+  await expectSpeakingLipsAtZoom(page);
+});
+
+test('speech moves the lips at 200% zoom with reduced motion', async ({page}) => {
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await expectSpeakingLipsAtZoom(page, {stillHead:true});
+});
+
+async function expectSpeakingLipsAtZoom(page, {stillHead = false} = {}) {
+  await enterInterview(page, '/SEBook/interviews/mars-friends/');
+  await page.getByLabel('Read dialogue aloud').uncheck();
+  await page.locator('html').evaluate(root => { root.style.zoom = '200%'; });
+  const stage = page.getByRole('region', {name:'Stakeholder reply'});
+  const head = stage.getByTestId('song-hero-head');
+  const lips = head.locator('.song-hero-singing-mouth');
+  const pose = () => head.evaluate(svg => svg.getScreenCTM().toString());
+  await stage.getByRole('button', {name:'Play dialogue', exact:true}).click();
+  await expect(stage).toHaveAttribute('data-speaking', 'student');
+  await expect(lips).toBeHidden();
+  await expect(stage).toHaveAttribute('data-speaking', 'stakeholder');
+  await stage.locator('.interview-stage__scene').scrollIntoViewIfNeeded();
+  const restingHead = await pose();
+  const openings = new Set();
+  await expect.poll(async () => {
+    const aperture = await lips.evaluate(group => getComputedStyle(group).display === 'none'
+      ? null : group.querySelector('path').getAttribute('d'));
+    if (aperture) openings.add(aperture);
+    return openings.size;
+  }).toBeGreaterThan(1);
+  if (stillHead) expect(await pose()).toBe(restingHead);
+}
+
 for (const scenarioId of ['mars-friends','concert-cues']) {
   test(scenarioId + ' stakeholders settle into a relaxed smile after their reply', async ({page}) => {
     await page.emulateMedia({reducedMotion:'reduce'});

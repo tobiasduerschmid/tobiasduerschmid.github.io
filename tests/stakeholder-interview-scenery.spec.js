@@ -30,20 +30,30 @@ test('scenery can be stopped across a change of speaker and resumed without play
   await expect(page.locator('[data-stage-audio]')).toHaveJSProperty('paused', true);
 });
 
-test('a reduced-motion visit loads the complete still scene without fetching its animated layer', async ({page}) => {
+test('reduced motion shows scenery as paused and loads only the still scenes', async ({page}) => {
   await page.emulateMedia({reducedMotion:'reduce'});
   const requests = [];
   page.on('request', request => { if (animation.test(request.url())) requests.push(request.url()); });
   await page.goto(mars);
+  const paused = page.getByRole('button', {name:'Scenery paused', exact:true});
+  await expect(paused).toBeVisible();
+  await expect(paused).toBeDisabled();
   await page.getByRole('button', {name:'Skip to interviews'}).click();
   await page.getByRole('button', {name:/Val Orbital/}).click();
   const background = page.locator('img.interview-stage__set');
   await expect.poll(() => background.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
-  await expect(page.getByRole('button', {name:/scenery/i})).toHaveCount(0);
+  await expect(paused).toBeVisible();
+  await expect(paused).toBeDisabled();
   expect(requests).toEqual([]);
   await page.emulateMedia({reducedMotion:'no-preference'});
-  await expect(page.getByRole('button', {name:'Pause scenery'})).toBeVisible();
+  const pause = page.getByRole('button', {name:'Pause scenery', exact:true});
+  await expect(pause).toBeEnabled();
   await expect.poll(() => requests.length).toBeGreaterThan(0);
+  await pause.click();
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await expect(paused).toBeDisabled();
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await expect(page.getByRole('button', {name:'Play scenery', exact:true})).toBeEnabled();
   await page.goto(concert);
   await expect(page.getByRole('button', {name:'Start briefing'})).toBeVisible();
   await expect(page.getByRole('button', {name:/scenery/i})).toHaveCount(0);

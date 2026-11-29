@@ -31,6 +31,18 @@ async function expectStillPortrait(stage, clock) {
   expect((await portrait.screenshot()).equals(still), 'the reduced-motion portrait stays still during playback').toBe(true);
 }
 
+async function expectSpeechWithoutHeadMotion(stage) {
+  const head = stage.getByTestId('song-hero-head');
+  const mouth = head.locator('.song-hero-singing-mouth');
+  await expect(mouth).toBeVisible();
+  const transform = () => head.evaluate(svg => svg.getScreenCTM().toString());
+  const initialPose = await transform();
+  const aperture = mouth.locator('path').first();
+  const initialShape = await aperture.getAttribute('d');
+  await expect(aperture).not.toHaveAttribute('d', initialShape);
+  expect(await transform()).toBe(initialPose);
+}
+
 test('first meetings voice Hi and the introduction while the next questions are available', async ({page}) => {
   await page.addInitScript(() => {
     window.interviewRecordings = [];
@@ -204,7 +216,7 @@ test('switching stakeholders while a question buffers cancels the pending answer
   expect(observed.has(clips['operator/desk-incident'])).toBe(false);
 });
 
-test('a stakeholder listens still through the student line and honors a saved reduced-motion preference on their answer', async ({ page }) => {
+test('a saved reduced-motion preference keeps the portrait still except for the speaking lips', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto(interview + '?reduce-motion=1');
   const { stage, audio, clips } = await openConcert(page);
@@ -214,7 +226,7 @@ test('a stakeholder listens still through the student line and honors a saved re
   await expectStillPortrait(stage, audio);
   await finishRecording(audio);
   await expectRecording(audio, clips['operator/desk-incident']);
-  await expectStillPortrait(stage, audio);
+  await expectSpeechWithoutHeadMotion(stage);
 });
 
 test('with sound off a new meeting can be read, played on demand, paused and replayed', async ({ page }) => {
@@ -249,7 +261,7 @@ test('a missing recording preserves the visible reply and permits retry', async 
   await expectRecording(speaker.locator('audio'), clips['operator/intro']);
 });
 
-test('a speaker change interrupts the old recording; reduced motion keeps the next speaker still', async ({ page }) => {
+test('a speaker change interrupts the old recording and preserves reduced motion for the next speaker', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const {stage:speaker, audio:clock, clips} = await openConcert(page);
   await page.getByRole('checkbox', { name: 'Read dialogue aloud' }).uncheck();
@@ -261,7 +273,7 @@ test('a speaker change interrupts the old recording; reduced motion keeps the ne
   await expect.poll(() => clock.evaluate(clip => clip.paused)).toBe(true);
   await play.click();
   await expectRecording(clock, clips['stage-manager/intro']);
-  await expectStillPortrait(speaker, clock);
+  await expectSpeechWithoutHeadMotion(speaker);
 });
 
 test('voice migrates to a cookie and both voice and speed follow the student to another interview', async ({page, context}) => {

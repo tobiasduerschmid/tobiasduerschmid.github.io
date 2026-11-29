@@ -7,6 +7,8 @@ import { interviewGestures, interviewEmotions } from './scenario.mjs';
 import { createFaceWardrobe } from './faces.mjs';
 
 const cast = window.OperaCast;
+const poseInterval = 1000 / 30;
+const streamingMouthBeats = [[0, .19], [.22, .42], [.42, .67], [.71, .96]];
 const listeningFace = { smile: .84, happy: .57, brow: .17, browBias: .08 };
 const gestures = new Map(interviewGestures.map(name => {
   const keys = cast.MOVES[name]({ pats: 0, taps: 1 });
@@ -29,6 +31,7 @@ export function createPortrait(host, audio) {
   let words = [];
   let frame = 0;
   let lastPaint = -1;
+  let lastSpeechFrame = -Infinity;
   let resting = true;
   let mode = 'listening';
   let ambient = false;
@@ -86,6 +89,7 @@ export function createPortrait(host, audio) {
     cancelAnimationFrame(frame);
     frame = 0;
     lastPaint = -1;
+    lastSpeechFrame = -Infinity;
     idlePaint = null;
     if (actor && !resting) pose(cast.REST, 0, 0, 0);
     resting = true;
@@ -93,7 +97,7 @@ export function createPortrait(host, audio) {
 
   function listen(now) {
     frame = 0;
-    if (idlePaint === null || now - idlePaint >= 1000 / 30 - 1) {
+    if (idlePaint === null || now - idlePaint >= poseInterval - 1) {
       // Accumulate visible time only. A hidden tab or a pause cannot skip a blink.
       if (idlePaint !== null) idleTime += Math.min(now - idlePaint, 100) / 1000;
       idlePaint = now;
@@ -114,23 +118,34 @@ export function createPortrait(host, audio) {
     frame = requestAnimationFrame(listen);
   }
 
-  function speak() {
+  function speak(now) {
     frame = 0;
     if (audio.paused || audio.ended) return;
     const time = audio.currentTime;
-    if (time !== lastPaint) {
+    if (time !== lastPaint && now - lastSpeechFrame >= poseInterval - 1) {
       // Use the narration player's estimated word marks once the browser knows
       // the recorded length. The transcript is always the full authored reply.
-      if (duration !== audio.duration && Number.isFinite(audio.duration)) {
-        duration = audio.duration;
+      const length = audio.duration;
+      if (duration !== length && Number.isFinite(length) && length > 0) {
+        duration = length;
         const starts = Object.values(window.VideoNarrationMarks.wordMarks(text, 0, duration)).sort((a, b) => a - b);
         words = starts.map((start, i) => [start, starts[i + 1] ?? duration]);
       }
-      // Give even a short answer time to lower the hands before the recording ends.
-      const bodyTime = duration > 0 ? time * Math.max(1, gesture.length / duration) : time;
-      pose(cast.poseAt(gesture.track, bodyTime, false), time, cast.mouthAt(words, time, false), cast.blinkAt(time, 3));
+      // A streamed clip can play before it has a finite duration. Follow its
+      // clock with gentle syllable motion until word timings can be estimated.
+      const opening = words.length ? cast.mouthAt(words, time, reduced)
+        : .8 * cast.mouthAt(streamingMouthBeats, time % 1, reduced);
+      if (reduced) {
+        // Keep speech readable on the face with the head, eyes and body still.
+        pose(cast.REST, 0, opening * .72, 0);
+      } else {
+        // Give even a short answer time to lower the hands before the recording ends.
+        const bodyTime = duration > 0 ? time * Math.max(1, gesture.length / duration) : time;
+        pose(cast.poseAt(gesture.track, bodyTime, false), time, opening, cast.blinkAt(time, 3));
+      }
       resting = false;
       lastPaint = time;
+      lastSpeechFrame = now;
     }
     frame = requestAnimationFrame(speak);
   }
@@ -153,6 +168,7 @@ export function createPortrait(host, audio) {
     frame = 0;
     idlePaint = null;
     lastPaint = -1;
+    lastSpeechFrame = -Infinity;
   }
 
   function show(stakeholder, reply, move = 'chest', mood = 'neutral') {
@@ -197,17 +213,21 @@ export function createPortrait(host, audio) {
   function updateMotion() {
     if (!actor) return;
     if (moodFrame && (reduced || document.hidden)) blendMood(targetMood, true);
-    if (reduced || document.hidden || (mode === 'listening' && !ambient)) still();
+    if (document.hidden || (mode === 'listening' && (reduced || !ambient))) still();
     else if (!frame && mode === 'listening') listen(performance.now());
-    else if (!frame && mode === 'speaking') speak();
+    else if (!frame && mode === 'speaking') speak(performance.now());
   }
   function setAmbientMotion(enabled) {
     ambient = enabled;
     updateMotion();
   }
   function updatePreference() {
-    reduced = document.documentElement.classList.contains('prm-reduce')
+    const preference = document.documentElement.classList.contains('prm-reduce')
       || (window.__prefersReducedMotion?.() ?? motion.matches);
+    if (preference !== reduced) {
+      reduced = preference;
+      if (mode === 'speaking' || (reduced && mode === 'paused')) still();
+    }
     updateMotion();
   }
   // The shared head applies the saved My Settings preference to the root.
