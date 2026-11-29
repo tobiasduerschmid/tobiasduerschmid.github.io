@@ -212,7 +212,28 @@ for (const [scenarioId, first, second] of [
     const seam = portrait.locator('.song-hero-expression-seam');
     async function ask(id) {
       const turn = person.turns.find(t => t.id === id);
-      await page.getByRole('button',{name:turn.label,exact:false}).click();
+      // Observe the actual lip curve from the click through the settled expression.
+      const choice = page.getByRole('button',{name:turn.label,exact:false});
+      await choice.evaluate(button => button.addEventListener('click', () => {
+        const lip = document.querySelector('.song-hero-expression-seam');
+        window.interviewLipFrames = new Promise(resolve => {
+          const shapes = new Set([lip.getAttribute('d')]);
+          let lastChange = performance.now();
+          function sample(now) {
+            const shape = lip.getAttribute('d');
+            if (!shapes.has(shape)) {
+              shapes.add(shape);
+              lastChange = now;
+            }
+            if (now - lastChange >= 120) resolve([...shapes]);
+            else requestAnimationFrame(sample);
+          }
+          requestAnimationFrame(sample);
+        });
+      }, {once:true,capture:true}));
+      await choice.click();
+      const shapes = await page.evaluate(() => window.interviewLipFrames);
+      if (id === second && !reduced) expect(shapes.length).toBeGreaterThan(2);
       await expect(page.locator('[data-stage-caption]')).toHaveText(turn.reply);
       await expect(seam).toHaveAttribute('d', /./);
       await portrait.screenshot({path:testInfo.outputPath(id+'.png')});

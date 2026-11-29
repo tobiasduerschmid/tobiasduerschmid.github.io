@@ -38,18 +38,48 @@ export function createPortrait(host, audio) {
   let reduced = false;
 
   let emotion = 'neutral';
-  let expressive = false;
+
+  let targetMood = listeningFace;
+  let visibleMood = { ...interviewEmotions.neutral, ...listeningFace };
+  let moodFrame = 0;
+  let lastPose = [cast.REST, 0, 0, 0];
+
+  function paint() {
+    const [body, time, open, blink] = lastPose;
+    actor.pose({ ...body, ...visibleMood }, time, open, blink);
+  }
 
   function pose(body, time, open, blink) {
-    const mood = expressive ? interviewEmotions[emotion] : listeningFace;
-    actor.pose({ ...body, ...interviewEmotions.neutral, ...mood }, time, open, blink);
+    lastPose = [body, time, open, blink];
+    paint();
+  }
+
+  function blendMood(target, immediate = false) {
+    if (!actor || (target === targetMood && !immediate)) return;
+    cancelAnimationFrame(moodFrame);
+    moodFrame = 0;
+    targetMood = target;
+    const end = { ...interviewEmotions.neutral, ...target };
+    if (immediate || reduced || document.hidden) {
+      visibleMood = end;
+      paint();
+      return;
+    }
+    // Retarget from the expression actually on screen, even mid-transition.
+    const start = { ...visibleMood };
+    const began = performance.now();
+    function blend(now) {
+      const t = Math.max(0, Math.min(1, (now - began) / 320));
+      const eased = t * t * (3 - 2 * t);
+      for (const key of Object.keys(end)) visibleMood[key] = start[key] + (end[key] - start[key]) * eased;
+      paint();
+      moodFrame = t < 1 ? requestAnimationFrame(blend) : 0;
+    }
+    moodFrame = requestAnimationFrame(blend);
   }
 
   function express(enabled) {
-    if (expressive === enabled) return;
-    expressive = enabled;
-    if (actor) pose(cast.REST, 0, 0, 0);
-    lastPaint = -1;
+    blendMood(enabled ? interviewEmotions[emotion] : listeningFace);
   }
 
   function still() {
@@ -143,7 +173,11 @@ export function createPortrait(host, audio) {
       resting = false;
     }
     emotion = mood;
-    expressive = true;
+    if (recast) {
+      lastPose = [cast.REST, 0, 0, 0];
+      blendMood(listeningFace, true);
+    }
+    express(true);
     pose(cast.REST, 0, 0, 0);
     text = reply;
     gesture = gestures.get(move);
@@ -162,6 +196,7 @@ export function createPortrait(host, audio) {
 
   function updateMotion() {
     if (!actor) return;
+    if (moodFrame && (reduced || document.hidden)) blendMood(targetMood, true);
     if (reduced || document.hidden || (mode === 'listening' && !ambient)) still();
     else if (!frame && mode === 'listening') listen(performance.now());
     else if (!frame && mode === 'speaking') speak();
@@ -185,6 +220,7 @@ export function createPortrait(host, audio) {
 
   function destroy() {
     pause();
+    cancelAnimationFrame(moodFrame);
     faces.destroy();
     preference.disconnect();
     motion.removeEventListener('change', updatePreference);

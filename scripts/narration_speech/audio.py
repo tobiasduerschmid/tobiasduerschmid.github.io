@@ -66,8 +66,10 @@ def quicken(samples, pace):
     frame, hop = 1024, 512
     step, reach = round(hop * pace), 256
     window = np.hanning(frame + 1)[:frame].astype("float32")
-    padded = np.concatenate([samples.astype("float32"), np.zeros(frame + step + reach, dtype="float32")])
-    count = max(1, (len(samples) - frame) // step + 1)
+    # The last frame fades out. A short silent tail keeps that fade off the final syllable.
+    samples = np.concatenate([samples.astype("float32"), np.zeros(int(0.15 * RATE), dtype="float32")])
+    padded = np.concatenate([samples, np.zeros(2 * frame + step + reach, dtype="float32")])
+    count = -(-len(samples) // step) + 1
     out = np.zeros(count * hop + frame, dtype="float32")
     position = 0
     for index in range(count):

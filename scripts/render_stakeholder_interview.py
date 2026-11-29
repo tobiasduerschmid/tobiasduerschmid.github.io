@@ -187,7 +187,7 @@ def main():
             parser.error(f"Unknown registered Drama 3 voice {voice!r}")
         speakers[voice] = open_speaker(voice, 1, server=args.server, takes=args.takes)
     # A changed pace is a different recording of the same take.
-    identities = {voice: actor.identity + (f"@pace{paces[voice]:g}" if paces.get(voice, 1) != 1 else "")
+    identities = {voice: actor.identity + (f"@pace{paces[voice]:g}/2" if paces.get(voice, 1) != 1 else "")
                   for voice, actor in speakers.items()}
     media = ROOT / "assets/stakeholder-interviews/speech"
     manifest = ROOT / "_data/stakeholder_interview_audio" / f"{args.scenario}.json"

@@ -311,7 +311,7 @@ stakeholders:
         faceFeature: soft-dimples
     voice: drama3-mira
     introEmotion: warm
-    intro: Hello from the habitat. Noor here. Your questions came down with this morning's batch, so I'll take them one at a time. I've got some good, warm tea, so I'm in no hurry. Ask about the breakfasts if you like. I expect Ari's told you I owe him one.
+    intro: Hello from Mars. Noor here. I'm ready for your questions. I've got some good, warm tea, so I'm in no hurry. Ask about the breakfasts if you like. I expect Ari's told you I owe him one.
     turns:
       # Two ways to begin
       - id: noor-breakfast

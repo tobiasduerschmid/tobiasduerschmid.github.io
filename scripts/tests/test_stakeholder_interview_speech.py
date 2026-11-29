@@ -157,7 +157,11 @@ def test_a_faster_pace_shortens_the_recording_and_keeps_its_pitch():
 
     tone = np.sin(2 * np.pi * 220 * np.arange(RATE * 2) / RATE).astype("float32")
     faster = quicken(tone, 1.25)
-    assert len(faster) == round(len(tone) / 1.25)
+    spoken = round(len(tone) / 1.25)
+    assert spoken < len(faster) <= spoken + RATE // 5
+    ending = faster[spoken - RATE // 25:spoken - RATE // 100]
+    assert np.sqrt(np.mean(ending ** 2)) > 0.6, "the final syllable keeps its full level"
+    assert np.abs(faster[spoken + RATE // 20:]).max() < 0.01, "then silence"
     middle = faster[RATE // 4:RATE]
     spectrum = np.abs(np.fft.rfft(middle))
     assert abs(np.argmax(spectrum) * RATE / len(middle) - 220) < 3
