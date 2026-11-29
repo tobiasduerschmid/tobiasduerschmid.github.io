@@ -52,7 +52,7 @@ export function createInterviewStage(root, media) {
       if (speaker === speaking) line.setAttribute('aria-current', 'true');
       else line.removeAttribute('aria-current');
     }
-    portrait.express(state.speaker === 'stakeholder' || ['idle','ended','failed'].includes(state.phase));
+    portrait.express(state.speaker === 'stakeholder' || ['idle','failed'].includes(state.phase) || (state.phase === 'ended' && state.missing.includes('stakeholder')));
     if (speaking === 'stakeholder') portrait.start();
     else if (state.speaker === 'stakeholder' && ['paused', 'loading'].includes(state.phase)) portrait.pause();
     else portrait.rest();

@@ -7,6 +7,7 @@ import { interviewGestures, interviewEmotions } from './scenario.mjs';
 import { createFaceWardrobe } from './faces.mjs';
 
 const cast = window.OperaCast;
+const listeningFace = { smile: .83, happy: .32, brow: .24 };
 const gestures = new Map(interviewGestures.map(name => {
   const keys = cast.MOVES[name]({ pats: 0, taps: 1 });
   // Song gestures anticipate a lyric. An interview starts from rest at the first word.
@@ -29,7 +30,6 @@ export function createPortrait(host, audio) {
   let frame = 0;
   let lastPaint = -1;
   let resting = true;
-  let visible = true;
   let mode = 'listening';
   let ambient = false;
   let idleTime = 0;
@@ -41,7 +41,7 @@ export function createPortrait(host, audio) {
   let expressive = false;
 
   function pose(body, time, open, blink) {
-    const mood = expressive ? interviewEmotions[emotion] : interviewEmotions.neutral;
+    const mood = expressive ? interviewEmotions[emotion] : listeningFace;
     actor.pose({ ...body, ...interviewEmotions.neutral, ...mood }, time, open, blink);
   }
 
@@ -162,7 +162,7 @@ export function createPortrait(host, audio) {
 
   function updateMotion() {
     if (!actor) return;
-    if (!visible || reduced || document.hidden || (mode === 'listening' && !ambient)) still();
+    if (reduced || document.hidden || (mode === 'listening' && !ambient)) still();
     else if (!frame && mode === 'listening') listen(performance.now());
     else if (!frame && mode === 'speaking') speak();
   }
@@ -180,11 +180,6 @@ export function createPortrait(host, audio) {
   updatePreference();
   const preference = new MutationObserver(updatePreference);
   preference.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
-  const visibility = new IntersectionObserver(([entry]) => {
-    visible = entry.isIntersecting;
-    updateMotion();
-  });
-  visibility.observe(host);
   motion.addEventListener('change', updatePreference);
   document.addEventListener('visibilitychange', updateMotion);
 
@@ -192,7 +187,6 @@ export function createPortrait(host, audio) {
     pause();
     faces.destroy();
     preference.disconnect();
-    visibility.disconnect();
     motion.removeEventListener('change', updatePreference);
     document.removeEventListener('visibilitychange', updateMotion);
     host.replaceChildren();

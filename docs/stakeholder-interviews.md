@@ -154,4 +154,4 @@ The speaker’s name stays above a scrollable transcript. Students can read both
 
 ### Directing a stakeholder’s expression
 
-Set `introEmotion` beside the stakeholder’s `intro` and `emotion` beside a turn’s `reply`. Choose `neutral`, `warm`, `concerned`, `thoughtful`, `skeptical`, or `surprised`. Omitted cues default to neutral. Choose one intention for the spoken line. A facial cue affects the portrait while reading or hearing the reply. The stakeholder listens with a neutral face during the student’s recording. Reduced motion keeps the authored expression still.
+Set `introEmotion` beside the stakeholder’s `intro` and `emotion` beside a turn’s `reply`. Choose `neutral`, `warm`, `concerned`, `thoughtful`, `skeptical`, or `surprised`. Omitted cues default to neutral. Choose one intention for the spoken line. A facial cue affects the portrait while reading or hearing the reply. The stakeholder listens with a relaxed smile during the student’s recording and returns to it after delivering the reply. Reduced motion keeps the authored expression still.

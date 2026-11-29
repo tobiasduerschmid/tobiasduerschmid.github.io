@@ -236,3 +236,50 @@ for (const [scenarioId, first, second] of [
     await expect(seam).not.toHaveAttribute('d',reply);
   });
 }
+
+test('magnifying the interview and panning to its questions keeps the active actor moving', async ({page}) => {
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await enterInterview(page, '/SEBook/interviews/mars-friends/');
+  await page.getByLabel('Read dialogue aloud').uncheck();
+  const head = page.getByTestId('song-hero-head');
+  await expect(head).toBeVisible();
+  await page.setViewportSize({width:360,height:225});
+  await page.locator('html').evaluate(root => { root.style.zoom = '200%'; });
+  await page.getByRole('group',{name:'Your next turn'}).scrollIntoViewIfNeeded();
+  await expect(head).not.toBeInViewport();
+  const eyelid = head.locator('mask[id$="-eyes-shut"] rect').first();
+  await expect.poll(() => eyelid.evaluate(rect => new Promise(resolve => {
+    const observer = new MutationObserver(() => {observer.disconnect(); resolve(true);});
+    observer.observe(rect,{attributes:true,attributeFilter:['fill-opacity']});
+    setTimeout(() => {observer.disconnect(); resolve(false);},350);
+  }))).toBe(true);
+  await head.scrollIntoViewIfNeeded();
+  await expect(head).toBeInViewport();
+});
+
+for (const scenarioId of ['mars-friends','concert-cues']) {
+  test(scenarioId + ' stakeholders settle into a relaxed smile after their reply', async ({page}) => {
+    await page.emulateMedia({reducedMotion:'reduce'});
+    const url = '/SEBook/interviews/' + scenarioId + '/';
+    const {scenario} = await (await page.request.get(url+'scenario.json')).json();
+    await enterInterview(page,url);
+    await page.getByLabel('Read dialogue aloud').uncheck();
+    const stage = page.getByRole('region',{name:'Stakeholder reply'});
+    const seam = stage.locator('[data-face-state="ready"] .song-hero-expression-seam');
+    const audio = stage.locator('audio');
+    for (const person of scenario.stakeholders) {
+      await page.getByRole('button',{name:person.name+' '+person.role,exact:true}).click();
+      await stage.getByRole('button',{name:'Play dialogue',exact:true}).click();
+      await expect(stage).toHaveAttribute('data-speaking','student');
+      const listening = await seam.getAttribute('d');
+      // The closed lip starts at the left corner; its first cubic ends at the centre.
+      const points = listening.match(/-?\d+(?:\.\d+)?/g).map(Number);
+      expect(points[7] - points[1],person.name+' has raised mouth corners').toBeGreaterThan(.1);
+      await audio.evaluate(a=>{a.currentTime=a.duration-.08;});
+      await expect(stage).toHaveAttribute('data-speaking','stakeholder');
+      await audio.evaluate(a=>{a.currentTime=a.duration-.08;});
+      await expect(stage.getByRole('button',{name:'Play dialogue',exact:true})).toBeVisible();
+      await expect(seam).toHaveAttribute('d',listening);
+    }
+  });
+}
