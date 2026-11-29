@@ -9,26 +9,26 @@
     <main class="interview" data-interview data-source="{{ page.url | append: 'scenario.json' | relative_url }}" data-site-root="{{ '/' | relative_url }}" data-speech-base="{{ '/assets/stakeholder-interviews/speech/' | relative_url }}" data-greeting="{{ site.data.interview_prompts.intro | escape }}">
       <header class="interview-header">
         <div class="interview-ident">
-          <a class="interview-exit" href="{{ '/SEBook/interviews/' | relative_url }}" aria-label="Back to stakeholder interviews"><span aria-hidden="true">←</span></a>
+          <a data-interview-help="Return to the list of interview scenarios." class="interview-exit" href="{{ '/SEBook/interviews/' | relative_url }}" aria-label="Back to stakeholder interviews"><span aria-hidden="true">←</span></a>
           <h1>{{ interview.title | escape }}</h1>
         </div>
         <nav class="interview-tools" aria-label="Interview tools">
-          <button type="button" data-reset-interview hidden><i class="fa-solid fa-rotate-left" aria-hidden="true"></i> <span class="interview-tool-label">Reset Interview</span></button>
+          <button type="button" data-interview-help="Start the conversation over. Your written notes stay." data-reset-interview hidden><i class="fa-solid fa-rotate-left" aria-hidden="true"></i> <span class="interview-tool-label">Reset Interview</span></button>
           <label class="interview-autosave">
-            <input type="checkbox" role="switch" data-interview-autosave>
+            <input type="checkbox" role="switch" data-interview-help="Save your notebook and interview progress in this browser." data-interview-autosave>
             <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> <span class="interview-tool-label">Autosave</span>
           </label>
           {% if interview.music %}
-          <button type="button" data-interview-music aria-pressed="true" aria-describedby="interview-music-status" hidden><i class="fa-solid fa-music" aria-hidden="true"></i> <span class="interview-tool-label">Music</span></button>
+          <button type="button" data-interview-help="Turn the background music on or off." data-interview-music aria-pressed="true" aria-describedby="interview-music-status" hidden><i class="fa-solid fa-music" aria-hidden="true"></i> <span class="interview-tool-label">Music</span></button>
           <audio data-music-audio preload="none" loop></audio>
           {% endif %}
-          <button type="button" data-scenery-toggle hidden><i class="fa-solid fa-play" aria-hidden="true"></i> <span class="interview-tool-label">Pause scenery</span></button>
-          <button type="button" data-interview-theme>
+          <button type="button" data-interview-help="Pause or resume background and idle character motion." data-scenery-toggle hidden><i class="fa-solid fa-play" aria-hidden="true"></i> <span class="interview-tool-label">Pause scenery</span></button>
+          <button type="button" data-interview-help="Switch between the light and dark color themes." data-interview-theme>
             <i class="fa-solid fa-sun interview-theme__light" aria-hidden="true"></i><i class="fa-solid fa-moon interview-theme__dark" aria-hidden="true"></i>
             <span class="interview-tool-label interview-theme__light">Dark mode</span><span class="interview-tool-label interview-theme__dark">Light mode</span>
           </button>
-          <button type="button" popovertarget="interview-briefing"><i class="fa-solid fa-file-lines" aria-hidden="true"></i> <span class="interview-tool-label">Briefing</span></button>
-          <button type="button" data-browser-fullscreen aria-pressed="false" aria-describedby="browser-fullscreen-status"><i class="fa fa-expand" aria-hidden="true"></i> <span class="interview-tool-label" data-fullscreen-label>Full screen</span></button>
+          <button type="button" data-interview-help="Read the scenario brief or watch the opening again." popovertarget="interview-briefing"><i class="fa-solid fa-file-lines" aria-hidden="true"></i> <span class="interview-tool-label">Briefing</span></button>
+          <button type="button" data-interview-help="Switch between full screen and the browser window." data-browser-fullscreen aria-pressed="false" aria-describedby="browser-fullscreen-status"><i class="fa fa-expand" aria-hidden="true"></i> <span class="interview-tool-label" data-fullscreen-label>Full screen</span></button>
         </nav>
       </header>
       {% if interview.music %}<p id="interview-music-status" class="interview-message" role="status"></p>{% endif %}
@@ -49,7 +49,7 @@
             <h2 id="interview-ask" tabindex="-1">Your next turn</h2>
             <p data-choice-count role="status" class="interview-count"></p>
             <div data-choices class="interview-choices" role="group" aria-labelledby="interview-ask" tabindex="0"></div>
-            <button type="button" class="interview-repeat" data-repeat><i class="fa-solid fa-comment-dots" aria-hidden="true"></i> {{ site.data.interview_prompts.repeat | escape }}</button>
+            <button type="button" class="interview-repeat" data-interview-help="Ask the current speaker to repeat their last reply." data-repeat><i class="fa-solid fa-comment-dots" aria-hidden="true"></i> {{ site.data.interview_prompts.repeat | escape }}</button>
             <div class="interview-filter">
               <label for="interview-phrase">Find a question</label>
               <input type="search" id="interview-phrase" data-phrase autocomplete="off">
@@ -70,7 +70,7 @@
         <section class="interview-notes-dock" data-notes-dock aria-label="Interview notes">
           <span class="interview-quick-label" id="interview-quick-notes-label">Quick notes</span>
           <div id="interview-quick-notes" class="interview-draft" data-quick-notes role="textbox" aria-multiline="true" aria-labelledby="interview-quick-notes-label" tabindex="0"></div>
-          <button type="button" popovertarget="interview-notebook"><i class="fa-solid fa-book-open" aria-hidden="true"></i> Notebook</button>
+          <button type="button" data-interview-help="Open your draft, pinned quotes, and conversation history." popovertarget="interview-notebook"><i class="fa-solid fa-book-open" aria-hidden="true"></i> Notebook</button>
           <p class="interview-notes-warning" data-notes-warning role="status" hidden></p>
         </section>
       </div>
@@ -78,17 +78,17 @@
       <section class="interview-overlay interview-briefing" id="interview-briefing" aria-labelledby="interview-briefing-title" popover>
         <div class="interview-overlay-title">
           <h2 id="interview-briefing-title">{{ interview.title | escape }}</h2>
-          <button type="button" popovertarget="interview-briefing" popovertargetaction="hide" aria-label="Close briefing">Close</button>
+          <button type="button" popovertarget="interview-briefing" popovertargetaction="hide" data-interview-help="Return to where you left off." aria-label="Close briefing">Close</button>
         </div>
         <p>{{ interview.brief | escape }}</p>
-        {% if interview.opening %}<button type="button" data-watch-opening>Watch opening again</button>{% endif %}
+        {% if interview.opening %}<button type="button" data-interview-help="Return to the first scene of the narrated briefing." data-watch-opening>Watch opening again</button>{% endif %}
         <p class="interview-credit">Synthetic voices by Fish Audio Drama 3. Built with Fish Audio.</p>
       </section>
 
       <section class="interview-overlay interview-notebook" id="interview-notebook" aria-labelledby="interview-notebook-title" popover>
         <div class="interview-overlay-title">
           <h2 id="interview-notebook-title">Interview notebook</h2>
-          <button type="button" popovertarget="interview-notebook" popovertargetaction="hide" aria-label="Close notebook">Close</button>
+          <button type="button" popovertarget="interview-notebook" popovertargetaction="hide" data-interview-help="Return to the interview." aria-label="Close notebook">Close</button>
         </div>
         <p data-case-progress class="interview-progress"></p>
         <p data-notebook-status role="status"></p>
@@ -102,12 +102,12 @@
             <h3 id="interview-draft-label">My requirements and open questions</h3>
             <p class="interview-hint" id="interview-draft-hint">Start with a question you want to ask. As you listen, add what each person wants to do and how they would measure success.</p>
             <div class="interview-format" data-format role="group" aria-label="Format draft">
-              <button type="button" data-command="bold" aria-pressed="false"><strong>Bold</strong></button>
-              <button type="button" data-command="italic" aria-pressed="false"><em>Italic</em></button>
-              <button type="button" data-command="underline" aria-pressed="false"><u>Underline</u></button>
-              <button type="button" data-command="insertUnorderedList" aria-pressed="false">Bulleted list</button>
-              <button type="button" data-command="insertOrderedList" aria-pressed="false">Numbered list</button>
-              <button type="button" data-copy-draft>Copy formatted text</button>
+              <button type="button" data-interview-help="Make selected text bold or toggle bold for new text." data-command="bold" aria-pressed="false"><strong>Bold</strong></button>
+              <button type="button" data-interview-help="Italicize selected text or toggle italics for new text." data-command="italic" aria-pressed="false"><em>Italic</em></button>
+              <button type="button" data-interview-help="Underline selected text or toggle underlining for new text." data-command="underline" aria-pressed="false"><u>Underline</u></button>
+              <button type="button" data-interview-help="Turn the current paragraph or selection into a bulleted list." data-command="insertUnorderedList" aria-pressed="false">Bulleted list</button>
+              <button type="button" data-interview-help="Turn the current paragraph or selection into a numbered list." data-command="insertOrderedList" aria-pressed="false">Numbered list</button>
+              <button type="button" data-interview-help="Copy your draft with its formatting to the clipboard." data-copy-draft>Copy formatted text</button>
             </div>
             <div class="interview-draft" data-notes id="interview-draft" role="textbox" aria-multiline="true" aria-labelledby="interview-draft-label" aria-describedby="interview-draft-hint" tabindex="0"></div>
             <p data-copy-status role="status"></p>
@@ -115,11 +115,11 @@
         </div>
         <div data-print-notes class="interview-print-notes"></div>
         <div class="interview-notebook-actions">
-          <button type="button" data-review aria-expanded="false" aria-controls="interview-review">Review my evidence</button>
-          <button type="button" data-download>Download notebook</button>
-          <button type="button" data-download-rtf>Download rich text (.rtf)</button>
-          {% if interview.debrief %}<button type="button" data-open-debrief>Finish and debrief</button>
-          {% elsif interview.handoff %}<a href="{{ interview.handoff.url | relative_url | escape }}">{{ interview.handoff.label | escape }}</a>{% endif %}
+          <button type="button" data-interview-help="Check which findings have supporting evidence." data-review aria-expanded="false" aria-controls="interview-review">Review my evidence</button>
+          <button type="button" data-interview-help="Download a plain-text copy of your notes and evidence." data-download>Download notebook</button>
+          <button type="button" data-interview-help="Download your notebook with its rich-text formatting." data-download-rtf>Download rich text (.rtf)</button>
+          {% if interview.debrief %}<button type="button" data-interview-help="Use your notes and pinned quotes to reflect on the interview." data-open-debrief>Finish and debrief</button>
+          {% elsif interview.handoff %}<a href="{{ interview.handoff.url | relative_url | escape }}" data-interview-help="Continue to the next activity.">{{ interview.handoff.label | escape }}</a>{% endif %}
         </div>
         <section id="interview-review" data-review-panel hidden aria-labelledby="interview-review-title">
           <h3 id="interview-review-title">Evidence review</h3>
@@ -127,7 +127,7 @@
           <ul data-goals></ul>
         </section>
         <details data-transcript>
-          <summary>Conversation history</summary>
+          <summary data-interview-help="Show the questions you asked and revisit earlier replies.">Conversation history</summary>
           <ol data-history></ol>
         </details>
       </section>
@@ -135,7 +135,7 @@
       <section class="interview-overlay interview-debrief" id="interview-debrief" data-debrief aria-labelledby="interview-debrief-title" popover>
         <div class="interview-overlay-title">
           <h2 id="interview-debrief-title" tabindex="-1">Debrief</h2>
-          <button type="button" popovertarget="interview-debrief" popovertargetaction="hide" aria-label="Close debrief">Close</button>
+          <button type="button" popovertarget="interview-debrief" popovertargetaction="hide" data-interview-help="Return to the interview." aria-label="Close debrief">Close</button>
         </div>
         <p class="interview-debrief-intro">Before you design anything, look back at how you learned what you know. Answer from your pinned quotes and your notes. A sentence or two each is enough. Your answers are saved with your notebook.</p>
         <p data-debrief-status role="status"></p>
@@ -164,8 +164,8 @@
           </section>
         </div>
         <div class="interview-notebook-actions">
-          <button type="button" data-debrief-download>Download notebook</button>
-          {% if interview.handoff %}<a href="{{ interview.handoff.url | relative_url | escape }}" target="_top">{{ interview.handoff.label | escape }}</a>{% endif %}
+          <button type="button" data-interview-help="Download your notebook with your debrief answers." data-debrief-download>Download notebook</button>
+          {% if interview.handoff %}<a href="{{ interview.handoff.url | relative_url | escape }}" data-interview-help="Continue to the next activity." target="_top">{{ interview.handoff.label | escape }}</a>{% endif %}
         </div>
       </section>
       {% endif %}
@@ -173,8 +173,8 @@
         <h2 id="reset-title">Reset this interview?</h2>
         <p id="reset-description">This clears asked questions, leads, and pinned quotes. Your written notes are kept.</p>
         <div class="interview-reset-actions">
-          <button type="button" data-cancel-reset autofocus>Cancel</button>
-          <button type="button" data-confirm-reset>Reset Interview</button>
+          <button type="button" data-interview-help="Keep your interview progress and close this confirmation." data-cancel-reset autofocus>Cancel</button>
+          <button type="button" data-interview-help="Clear asked questions, open leads, and pinned quotes. Your written notes stay." data-confirm-reset>Reset Interview</button>
         </div>
       </dialog>
       <p class="interview-format-status" data-format-status role="status"></p>

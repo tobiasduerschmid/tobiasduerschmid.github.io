@@ -26,6 +26,27 @@ html.dark-mode .interview { --interview-lead-gold: var(--sebook-gold); }
 }
 .interview *, .interview ::before, .interview ::after { box-sizing: border-box; }
 .interview [hidden] { display: none !important; }
+.interview-control-help {
+  position: fixed;
+  inset: var(--interview-help-y, 0px) auto auto var(--interview-help-x, 0px);
+  margin: 0;
+  max-inline-size: min(23em, calc(100% - 16px));
+  padding: .45em .7em;
+  border: 1px solid var(--sebook-button-border);
+  border-radius: var(--radius-md);
+  background: var(--sebook-surface);
+  color: var(--sebook-content-text);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 24%);
+  font: 600 var(--font-size-body)/1.35 var(--font-body);
+  overflow-wrap: anywhere;
+}
+.interview-control-help::after {
+  content: "";
+  position: absolute;
+  inset: 100% 0 auto;
+  block-size: 10px;
+}
+.interview-control-help[data-below]::after { inset: auto 0 100%; }
 .interview :is(h1,h2,h3,p,ul,ol,section,aside) { margin: 0; }
 .interview :is(h1,h2,h3) { letter-spacing: 0; text-transform: none; text-align: start; }
 .interview p, .interview label, .interview button, .interview input, .interview select, .interview textarea, .interview summary { font: inherit; }
@@ -224,6 +245,7 @@ html body.interview-page .interview a.interview-exit:is(:hover,:focus-visible) {
 .interview-notebook h3 { margin: 0 0 .35em; }
 .interview-notebook :is(ul,ol) { padding-inline-start: 1.4em; }
 .interview-notebook li { margin-bottom: .7em; overflow-wrap: anywhere; }
+.interview-evidence-actions { display: flex; flex-wrap: wrap; gap: .4em; margin-block-start: .35em; }
 .interview-format { display: flex; flex-wrap: wrap; gap: .4em; margin-block: .65em .45em; }
 .interview .interview-format button[aria-pressed="true"] {
   border-color: var(--sebook-blue-dark); background: var(--sebook-button-bg-hover);
@@ -367,7 +389,7 @@ html:has(body.interview-page) { scroll-padding-bottom: calc(8 * var(--font-size-
   .interview .interview-notes-dock, .interview .interview-workspace, .interview-tools, .interview-exit, .interview-skip, .interview-message,
   .interview .interview-reset, .interview .interview-briefing, .interview .interview-notebook-actions, .interview-page button, .interview-page textarea,
   .interview-page details, .interview-page [data-notebook-status], .interview .interview-draft, .interview-format,
-  .interview-format-status, .interview-page [data-copy-status] { display: none !important; }
+  .interview-format-status, .interview-page [data-copy-status], .interview-control-help { display: none !important; }
   .interview .interview-notebook, .interview .interview-debrief { display: block !important; position: static; max-width: none; max-height: none; width: auto; overflow: visible; padding: .8em 0; border: 0; box-shadow: none; background: white; }
   /* The notebook above already prints the pins and notes. Unopened questions stay off the page. */
   .interview .interview-debrief[data-locked], .interview .interview-debrief-evidence, .interview .interview-debrief-intro { display: none !important; }

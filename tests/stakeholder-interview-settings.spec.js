@@ -1,6 +1,36 @@
 const {test, expect} = require('@playwright/test');
 const {enterInterview} = require('./helpers/stakeholder-interview');
 
+test('interview control help works on hover and keyboard focus without covering question choices', async ({page}) => {
+  await enterInterview(page, '/SEBook/interviews/mars-friends/');
+  const pinQuote = page.getByRole('button', {name:'Pin quote to notebook'});
+  const visibleHelp = text => page.getByText(text, {exact:true}).filter({visible:true});
+  const pinHelp = visibleHelp('Add this reply to your notebook or remove it if it is already pinned.');
+  await pinQuote.hover();
+  await expect(pinHelp).toBeVisible();
+  await pinHelp.hover();
+  await expect(pinHelp).toBeVisible();
+
+  const choice = page.getByRole('group', {name:'Your next turn'}).getByRole('button').first();
+  await choice.hover();
+  await expect(pinHelp).toBeHidden();
+  await expect(choice).toHaveAccessibleDescription('');
+
+  await page.getByRole('button', {name:'Notebook', exact:true}).click();
+  const close = page.getByRole('button', {name:'Close notebook'});
+  const bold = page.getByRole('button', {name:'Bold', exact:true});
+  const boldDescription = 'Make selected text bold or toggle bold for new text.';
+  await close.press('Tab');
+  await expect(bold).toBeFocused();
+  await expect(bold).toHaveAccessibleDescription(boldDescription);
+  const boldHelp = visibleHelp(boldDescription);
+  await expect(boldHelp).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(boldHelp).toBeHidden();
+  await expect(bold).toBeFocused();
+  await expect(page.getByRole('heading', {name:'Interview notebook'})).toBeVisible();
+});
+
 test('the interview toolbar switches themes and restores the selected theme after reload', async ({page}) => {
   await page.goto('/SEBook/interviews/mars-friends/');
   const tools = page.getByRole('navigation', {name:'Interview tools'});

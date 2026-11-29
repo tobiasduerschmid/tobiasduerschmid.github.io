@@ -1,4 +1,5 @@
 import {element, button} from './controls.mjs';
+import {describeControl} from './control-help.mjs';
 import {notebookRtf} from './notebook-rtf.mjs';
 import {formatUserStories} from './user-story-format.mjs';
 
@@ -202,7 +203,7 @@ function bindDraft(part, session, save) {
   return flushDraft;
 }
 
-export function bindNotebook(part, session, {save, updatePin}) {
+export function bindNotebook(part, session, {save, updatePin, playExchange, removePin}) {
   const notes = part('notes');
   const flushDraft = bindDraft(part, session, save);
   printOutsideTopLayer(notes.closest('[popover]'));
@@ -217,16 +218,27 @@ export function bindNotebook(part, session, {save, updatePin}) {
   }
   function renderNotebook() {
     const quotes = [...session.pins].map(id => {
-      const {turn, person} = session.entries.get(id);
-      const row = element('li','');
+      const entry = session.entries.get(id);
+      const {turn, person} = entry;
+      const row = element('li', '');
+      const play = button('Play', () => playExchange(entry));
+      play.setAttribute('aria-label', 'Play exchange with ' + person.name + ' for “' + turn.label + '”');
+      const icon = element('i', '');
+      icon.className = 'fa-solid fa-play';
+      icon.setAttribute('aria-hidden', 'true');
+      play.prepend(icon, ' ');
       const remove = button('Unpin', () => {
-        session.unpin(id);
-        renderNotebook();
-        save('Quote removed.');
-        (part('pins').querySelector('button') ?? notes).focus();
+        removePin(id);
+        (part('pins').querySelector('[data-unpin-quote]') ?? notes).focus();
       });
+      remove.dataset.unpinQuote = '';
       remove.setAttribute('aria-label', 'Unpin “' + (turn.evidence ?? turn.reply) + '”');
-      row.append(element('strong', person.name + ' · ' + person.role), element('p', turn.label), element('p', '“' + (turn.evidence ?? turn.reply) + '”'), remove);
+      const actions = element('div', '');
+      actions.className = 'interview-evidence-actions';
+      actions.append(describeControl(play, 'Play your original question and the stakeholder’s full reply.'),
+        describeControl(remove, 'Remove this quote from your notebook.'));
+      row.append(element('strong', person.name + ' · ' + person.role), element('p', turn.label),
+        element('p', '“' + (turn.evidence ?? turn.reply) + '”'), actions);
       return row;
     });
     part('pins').replaceChildren(...quotes);

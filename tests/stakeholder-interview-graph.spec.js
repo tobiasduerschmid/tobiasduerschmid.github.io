@@ -65,7 +65,7 @@ test('a stakeholder tile stays highlighted until all their open leads are answer
   const roster = page.getByRole('group', {name: 'Choose a stakeholder'});
   const mira = roster.getByRole('button', {name: /^Mira\b/});
   const ren = roster.getByRole('button', {name: /^Ren\b/});
-  const openLead = 'Open lead available.';
+  const openLead = /Open lead available\./;
   const defaultShadow = await ren.evaluate(button => getComputedStyle(button, '::before').boxShadow);
   await expect(ren).not.toHaveAccessibleDescription(openLead);
   await ask('desk-artifact');

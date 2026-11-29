@@ -76,6 +76,43 @@ test('first meetings voice Hi and the introduction while the next questions are 
   expect(await page.evaluate(() => window.interviewRecordings)).toEqual([]);
 });
 
+test('pinned evidence replays the original question and reply and can be unpinned on stage', async ({page}) => {
+  const {stage, audio, clips} = await openConcert(page);
+  const voice = await stage.getByLabel('Your voice').inputValue();
+  const choices = page.getByRole('group', {name:'Your next turn'});
+  const pin = stage.getByRole('button', {name:'Pin quote to notebook', exact:true});
+  await stage.getByLabel('Read dialogue aloud').uncheck();
+  await choices.getByRole('button', {name:incident, exact:true}).click();
+  await pin.click();
+  await page.getByRole('button', {name:/^Ren\b/}).click();
+  await choices.getByRole('button', {name:'Walk me through your work after a rehearsal.', exact:true}).click();
+  await pin.click();
+
+  const notebookButton = page.getByRole('button', {name:'Notebook', exact:true});
+  const notebook = page.getByRole('region', {name:'Interview notebook'});
+  const exchange = notebook.getByRole('button', {name:'Play exchange with Jules for “' + incident + '”', exact:true});
+  await notebookButton.click();
+  await expect(notebook.getByRole('button', {name:/^Play exchange with/})).toHaveCount(2);
+  await exchange.press('Enter');
+  await expect(notebook).toBeHidden();
+  const transcript = stage.getByRole('region', {name:'Conversation text'});
+  await expect(transcript).toBeFocused();
+  await expect(transcript).toContainText(incident);
+  await expectRecording(audio, clips['student/' + voice + '/desk-incident']);
+  await finishRecording(audio);
+  await expectRecording(audio, clips['operator/desk-incident']);
+  await finishRecording(audio);
+  await expect(audio).toHaveJSProperty('ended', true);
+
+  await stage.getByRole('button', {name:'Unpin quote from notebook', exact:true}).click();
+  await expect(pin).toBeEnabled();
+  await notebookButton.click();
+  await expect(exchange).toHaveCount(0);
+  await expect(notebook.getByRole('button', {name:/^Play exchange with Ren/})).toBeVisible();
+  await notebook.getByText('Conversation history', {exact:true}).click();
+  await expect(notebook.getByRole('button', {name:'Revisit reply'})).toHaveCount(2);
+});
+
 test('playback speed applies immediately to both voices, replays, and the next visit on a phone', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const { stage, audio, clips } = await openConcert(page);

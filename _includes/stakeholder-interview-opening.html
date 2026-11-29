@@ -35,10 +35,10 @@
     <span data-opening-unavailable data-opening-measure="Audio is unavailable for this scene. Read its caption and continue when you’re ready." hidden></span>
   </div>
   <div class="interview-opening__controls">
-    <button type="button" data-opening-play><span data-opening-play-label>Start briefing</span><span class="interview-opening__sizing" data-opening-measure="Resume briefing" aria-hidden="true"></span></button>
-    <button type="button" data-opening-replay>Replay briefing</button>
-    <button type="button" data-opening-next><span data-opening-next-label>Next scene</span><span class="interview-opening__sizing" data-opening-measure="Enter interviews" aria-hidden="true"></span></button>
-    <button type="button" data-opening-skip>Skip to interviews</button>
+    <button type="button" data-interview-help="Start, pause, or resume the narrated briefing." data-opening-play><span data-opening-play-label>Start briefing</span><span class="interview-opening__sizing" data-opening-measure="Resume briefing" aria-hidden="true"></span></button>
+    <button type="button" data-interview-help="Restart the briefing from its first scene." data-opening-replay>Replay briefing</button>
+    <button type="button" data-interview-help="Move to the next scene, or enter the interviews after the last one." data-opening-next><span data-opening-next-label>Next scene</span><span class="interview-opening__sizing" data-opening-measure="Enter interviews" aria-hidden="true"></span></button>
+    <button type="button" data-interview-help="Go straight to the stakeholder conversations." data-opening-skip>Skip to interviews</button>
     {% include narration-player-speed.html label="Playback speed" %}
   </div>
   <audio preload="none" data-opening-audio></audio>

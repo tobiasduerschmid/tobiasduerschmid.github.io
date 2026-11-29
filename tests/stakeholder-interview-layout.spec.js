@@ -137,13 +137,18 @@ for (const viewport of [{width:390, height:844}, {width:320, height:640}]) {
       expect(Math.abs(box.y + box.height / 2 - (transportBoxes[0].y + transportBoxes[0].height / 2))).toBeLessThan(4);
       if (index > 0) expect(box.x).toBeGreaterThan(transportBoxes[index - 1].x);
     }
-    for (const [name, role] of [['Ari','Friend on Earth'], ['Val','Orbital relay steward']]) {
+    for (const [name, role, location] of [
+      ['Ari', 'Friend on Earth', 'Kitchen in Seattle, Earth'],
+      ['Val', 'Orbital relay steward', 'Space station in Mars orbit'],
+    ]) {
       const stakeholder = cast.getByRole('button', {name:name + ' ' + role, exact:true});
       await stakeholder.click();
       const subtitle = await stakeholder.getByText(role, {exact:true}).boundingBox();
       expect(subtitle.height).toBeLessThanOrEqual(1);
       await page.evaluate(() => window.scrollTo(0, 0));
       await expect(stage.getByText(role, {exact:true})).toBeInViewport();
+      const marker = await stage.locator('.interview-stage__location').filter({hasText:location}).boundingBox();
+      expect(marker.height).toBeLessThanOrEqual(1);
 
       const firstTwo = choices.getByRole('button');
       const dock = await notes.boundingBox();

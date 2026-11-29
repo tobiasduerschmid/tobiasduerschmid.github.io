@@ -9,6 +9,7 @@ import {bindInterviewFullscreen} from './fullscreen.mjs';
 import {exchangeRecordings} from './speech-media.mjs';
 import {createSeekAudio} from './seek-audio.mjs';
 import {bindInterviewTheme} from './theme.mjs';
+import {bindControlHelp, describeControl, toggleControlDescription} from './control-help.mjs';
 
 import {element, button} from './controls.mjs';
 import {bindNotebook} from './notebook.mjs';
@@ -16,6 +17,7 @@ import {bindDebrief} from './debrief.mjs';
 
 export function mountInterview(root, {scenario, clips = {}, sentences = {}}) {
   const part = key => root.querySelector('[data-' + key + ']');
+  bindControlHelp(root);
   bindInterviewFullscreen(root);
   bindInterviewTheme(part('interview-theme'));
   if (matchMedia('(max-width: 41em)').matches) {
@@ -41,7 +43,12 @@ export function mountInterview(root, {scenario, clips = {}, sentences = {}}) {
   const back = part('seek-back');
   const forward = part('seek-forward');
   const choiceList = part('choices');
-  const renderNotebook = bindNotebook(part, session, {save, updatePin: paintPin});
+  const renderNotebook = bindNotebook(part, session, {
+    save,
+    updatePin: paintPin,
+    playExchange: entry => revisitExchange(entry, {play:true}),
+    removePin,
+  });
   bindDebrief(part, session, {save});
 
   const autosave = part('interview-autosave');
@@ -78,9 +85,14 @@ export function mountInterview(root, {scenario, clips = {}, sentences = {}}) {
     const pin = part('pin-current');
     const pinned = session.pins.has(current?.id);
     pin.disabled = !current;
-    pin.setAttribute('aria-disabled', String(!current || pinned));
-    part('pin-label').textContent = pinned ? 'Pinned' : 'Pin';
-    pin.setAttribute('aria-label', pinned ? 'Pinned quote in notebook' : 'Pin quote to notebook');
+    pin.toggleAttribute('data-pinned', pinned);
+    part('pin-label').textContent = pinned ? 'Unpin' : 'Pin';
+    pin.setAttribute('aria-label', pinned ? 'Unpin quote from notebook' : 'Pin quote to notebook');
+  }
+  function removePin(id) {
+    session.unpin(id);
+    renderNotebook();
+    save('Quote removed.');
   }
   function studentPrompt(exchange) {
     return {id:exchange.prompt?.id ?? exchange.turn?.id ?? 'intro',
@@ -226,8 +238,7 @@ export function mountInterview(root, {scenario, clips = {}, sentences = {}}) {
     const leads = session.leads();
     const peopleWithLeads = new Set(leads.map(({person}) => person.id));
     for (const tile of part('people').children) {
-      if (peopleWithLeads.has(tile.dataset.person)) tile.setAttribute('aria-describedby', 'interview-open-lead');
-      else tile.removeAttribute('aria-describedby');
+      toggleControlDescription(tile, 'interview-open-lead', peopleWithLeads.has(tile.dataset.person));
     }
     part('lead-panel').hidden = !leads.length;
     part('leads').replaceChildren(...leads.map(entry => {
@@ -235,7 +246,8 @@ export function mountInterview(root, {scenario, clips = {}, sentences = {}}) {
       const sourceNames = new Set(turn.requires.flat().filter(id => session.heard.has(id)).map(id => session.entries.get(id).person.name));
       const clue = turn.lead || ('Follow up on what you heard from ' + [...sourceNames].join(' and ') + '.');
       const item = element('li','');
-      item.append(element('span', clue), button('Follow lead with ' + person.name, () => followLead(entry)));
+      const follow = button('Follow lead with ' + person.name, () => followLead(entry));
+      item.append(element('span', clue), describeControl(follow, 'Show the newly available question for ' + person.name + '.'));
       return item;
     }));
   }
@@ -258,18 +270,21 @@ export function mountInterview(root, {scenario, clips = {}, sentences = {}}) {
     greetPerson(person);
     save();
   }
+  function revisitExchange({person, turn}, {play = false} = {}) {
+    part('notes').closest('[popover]').hidePopover();
+    changePerson(person, turn, play);
+    save();
+    part('stage-transcript').focus();
+  }
   function renderHistory() {
     if (!part('transcript').open) return;
     const items = session.history.map(id => {
-      const {person, turn} = session.entries.get(id);
+      const entry = session.entries.get(id);
+      const {person, turn} = entry;
       const item = element('li','');
-      const recall = button('Revisit reply', () => {
-        part('transcript').closest('[popover]')?.hidePopover();
-        changePerson(person, turn);
-        save();
-        part('stage-transcript').focus();
-      });
-      item.append(element('strong', turn.label), element('p', person.name + ' · ' + turn.reply), recall);
+      const recall = button('Revisit reply', () => revisitExchange(entry));
+      item.append(element('strong', turn.label), element('p', person.name + ' · ' + turn.reply),
+        describeControl(recall, 'Return to this exchange in the interview.'));
       return item;
     });
     part('history').replaceChildren(...(items.length ? items : [element('li','Your first exchange will appear here.')]));
@@ -290,7 +305,7 @@ export function mountInterview(root, {scenario, clips = {}, sentences = {}}) {
       }
       item.append(element('strong', person.name), element('span', person.role));
       item.dataset.person = person.id;
-      part('people').append(item);
+      part('people').append(describeControl(item, 'Show ' + person.name + '’s interview and available questions.'));
     }
   }
   part('phrase').addEventListener('input', resetChoices);
@@ -328,7 +343,11 @@ export function mountInterview(root, {scenario, clips = {}, sentences = {}}) {
   }
   window.addEventListener('pagehide', () => { pendingSeek = undefined; }, {capture:true});
   part('pin-current').addEventListener('click', () => {
-    if (!current || session.pins.has(current.id)) return;
+    if (!current) return;
+    if (session.pins.has(current.id)) {
+      removePin(current.id);
+      return;
+    }
     session.pin(current.id);
     renderNotebook();
     save('Quote pinned from ' + displayed.person.name + '.');
@@ -367,7 +386,7 @@ export function mountInterview(root, {scenario, clips = {}, sentences = {}}) {
       selectMusic(session.speaker);
       showScenery(part('interview-stage'));
     }
-    if (fromOpening && !root.querySelector('[popover]:popover-open')) {
+    if (fromOpening && !root.querySelector('.interview-overlay:popover-open')) {
       part('people').querySelector('[aria-pressed="true"]').focus();
     }
   }
