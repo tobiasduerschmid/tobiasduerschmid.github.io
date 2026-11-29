@@ -257,7 +257,7 @@ test('a speaker change interrupts the old recording; reduced motion keeps the ne
   await play.click();
   await expectRecording(clock, clips['operator/intro']);
   await page.getByRole('button', { name: /Mira.*Stage manager/i }).click();
-  await expect(speaker.getByLabel('Reply transcript')).toContainText('Mira');
+  await expect(speaker.getByLabel('Reply transcript')).toHaveAccessibleDescription('Mira Stage manager');
   await expect.poll(() => clock.evaluate(clip => clip.paused)).toBe(true);
   await play.click();
   await expectRecording(clock, clips['stage-manager/intro']);

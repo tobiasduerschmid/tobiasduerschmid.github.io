@@ -241,9 +241,9 @@ html body.interview-page .interview a.interview-exit:is(:hover,:focus-visible) {
 .interview-debrief-questions textarea { display: block; width: 100%; resize: vertical; margin-top: .45em; }
 /* Keep the working draft within reach, with a paper-sized measure on wide screens. */
 .interview-notes-dock {
-  --draft-lines: 4;
+  --draft-lines: 5;
   flex: none; position: sticky; inset-block-end: var(--interview-keyboard-inset,0px); z-index: 3;
-  display: grid; grid-template-columns: auto minmax(0,74ch); justify-content: center;
+  display: grid; grid-template-columns: auto minmax(0,80ch); justify-content: center;
   grid-template-areas: "label draft" "notebook draft"; align-items: center; gap: .2em .9em;
   padding: .45em clamp(.55em,1.5vw,1.5em);
   padding-bottom: max(.45em, env(safe-area-inset-bottom));
@@ -261,11 +261,11 @@ html body.interview-page .interview a.interview-exit:is(:hover,:focus-visible) {
   grid-area: notebook; justify-self: start; align-self: start; min-height: 2.2em; padding-block: .2em;
 }
 html:has(body.interview-page) { scroll-padding-bottom: calc(8 * var(--font-size-body) + env(safe-area-inset-bottom)); }
-@media (max-height: 50em) { .interview-notes-dock { --draft-lines: 3; } }
+@media (max-height: 50em) { .interview-notes-dock { --draft-lines: 4; } }
 @media screen and (min-width: 61em) and (min-height: 33em) {
   .interview { height: 100vh; height: 100svh; }
   .interview:has(.interview-workspace:not([hidden])) {
-    display: grid; grid-template-columns: minmax(0,1.64fr) minmax(22.5em,.9fr);
+    display: grid; grid-template-columns: minmax(0,1.84fr) minmax(22.5em,.9fr);
     grid-template-rows: auto auto auto minmax(0,1fr) auto;
     grid-template-areas: "header header" "fullscreen fullscreen" "status status" "stage conversation" "draft conversation";
   }
@@ -299,7 +299,7 @@ html:has(body.interview-page) { scroll-padding-bottom: calc(8 * var(--font-size-
     overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
   }
   .interview-console { gap: .65em; }
-  .interview-notes-dock { --draft-lines: 2; gap: .12em .5em; padding-block-start: .24em; padding-block-end: max(.24em, env(safe-area-inset-bottom)); }
+  .interview-notes-dock { --draft-lines: 3; gap: .12em .5em; padding-block-start: .24em; padding-block-end: max(.24em, env(safe-area-inset-bottom)); }
   .interview-notes-dock button i { display: none; }
   .interview-quick-label { line-height: 1.15; }
   .interview .interview-notes-dock button { padding-inline: .35em; }

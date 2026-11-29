@@ -48,12 +48,12 @@ test('a complete scenario title uses a single line when it fits and wraps into r
   expect(box.x + box.width).toBeLessThanOrEqual(tools.x + 1);
 });
 
-for (const [width, height, visibleLines] of [[1440,900,3],[375,812,2]]) {
+for (const [width, height, visibleLines] of [[1440,900,5],[375,812,3]]) {
   test(`at ${width}px quick notes show multiple typed lines and a usable writing width`, async ({page}) => {
     await page.setViewportSize({width,height});
     await enterInterview(page, interview);
     const quick = page.getByRole('textbox', {name:'Quick notes',exact:true});
-    await quick.fill(['What happened?', 'Who saw it?', 'How long?'].slice(0,visibleLines).join('\n'));
+    await quick.fill(['What happened?', 'Who saw it?', 'How long?', 'Who decides?', 'Who checks?'].slice(0,visibleLines).join('\n'));
     await expectBottomField(page,quick);
     const geometry = await quick.evaluate(field => {
       const style = getComputedStyle(field);
@@ -213,13 +213,21 @@ for (const viewport of [{width:1440,height:900}, {width:375,height:812}]) {
     await expect(title).toBeVisible();
     await expect(page.locator('summary').filter({hasText:/^Change speaker$/})).toHaveCount(0);
     const roster = [['Mira','Stage manager'], ['Ren','Show archivist'], ['Jules','Cue operator']];
-    const reply = page.getByLabel('Reply transcript');
+    const stage = page.getByRole('region', {name:'Stakeholder reply'});
+    const scene = stage.locator('.interview-stage__scene');
+    const reply = stage.getByLabel('Reply transcript');
     for (const [speaker, role] of roster) {
       const person = page.getByRole('button', {name:speaker + ' ' + role,exact:true});
       await expect(person).toBeVisible();
       await person.click();
       await expect(person).toHaveAttribute('aria-pressed', 'true');
-      await expect(reply).toContainText(speaker);
+      await expect(reply).toHaveAccessibleDescription(speaker + ' ' + role);
+      const art = await scene.boundingBox();
+      const label = scene.getByText(role, {exact:true});
+      await expect(label).toBeVisible();
+      const box = await label.boundingBox();
+      expect(box.y, 'the speaker label sits on the live scene').toBeGreaterThanOrEqual(art.y);
+      expect(box.y + box.height).toBeLessThanOrEqual(art.y + art.height);
     }
     await page.evaluate(() => window.scrollTo({top:0, behavior:'instant'}));
     expect((await header.boundingBox()).height, 'single compact header at normal text size').toBeLessThanOrEqual(45);

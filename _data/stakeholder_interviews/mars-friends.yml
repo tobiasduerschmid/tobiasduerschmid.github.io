@@ -149,15 +149,6 @@ stakeholders:
         reply: Oh, that's easy. Tell me the moment Noor has read my message. The sending part works fine, it gets there in a couple of minutes like anything else. I just can't see her end. One little word on my phone that says “Seen”. If I'd had that last Saturday, I would've saved myself a very long morning and a very dumb apology. Build that, and I'll be your happiest customer on this planet.
         evidence: Tell me the moment Noor has read my message.
       # The Saturday incident from Ari's side
-      - id: ari-silence
-        kind: React
-        gesture: chest
-        requires: [ari-breakfast]
-        label: That sounds like a lonely breakfast. What did you think had happened?
-        keywords: [worry, feeling, afraid, silence, apology, lonely]
-        emotion: concerned
-        reply: Honestly? That she'd read my ending and hated it. I mean, as far as I knew, it had been sitting on her tablet since eight. Or, I don't know, that breakfast was just my thing now. She's out there growing lettuce on another planet and I'm sending her toast jokes. So I wrote this long apology for bugging her. All I wanted was some sign she'd read it. A thumbs up. Anything.
-        evidence: That she'd read my ending and hated it.
       - id: ari-clock
         kind: Probe
         requires: [ari-breakfast]
@@ -167,6 +158,15 @@ stakeholders:
         emotion: thoughtful
         reply: Same as every Saturday. Eight o'clock, right here, radio on. And I'd worked it out, you know? The first week her morning matched mine, so I figured Mars is basically on Seattle time. Same zone, give or take. I'm looking at the message now and it's just the one word. Nothing about Seattle. Nothing about eight. I figured morning is morning.
         evidence: Nothing about Seattle. Nothing about eight.
+      - id: ari-silence
+        kind: React
+        gesture: chest
+        requires: [ari-breakfast]
+        label: That sounds like a lonely breakfast. What did you think had happened?
+        keywords: [worry, feeling, afraid, silence, apology, lonely]
+        emotion: concerned
+        reply: Honestly? That she'd read my ending and hated it. I mean, as far as I knew, it had been sitting on her tablet since eight. Or, I don't know, that breakfast was just my thing now. She's out there growing lettuce on another planet and I'm sending her toast jokes. So I wrote this long apology for bugging her. All I wanted was some sign she'd read it. A thumbs up. Anything.
+        evidence: That she'd read my ending and hated it.
       - id: ari-checked
         kind: Probe
         requires: [[ari-breakfast, ari-wishlist]]
