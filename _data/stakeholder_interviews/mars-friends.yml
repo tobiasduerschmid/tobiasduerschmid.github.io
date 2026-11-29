@@ -181,7 +181,7 @@ stakeholders:
         label: All that morning, what were you trying to figure out?
         keywords: [need, know, decide, resend, reassurance, outcome, replay]
         emotion: thoughtful
-        reply: Whether I needed to do anything. That's really it. If the message is still on its way, just say so. If nobody knows where it is yet, say that. I can wait, I'm actually good at waiting. I waited four months for a couch once. Terrible couch, by the way. Turns out, this wasn't worth the wait, but I still waited. What I can't do is guess. Guessing is how I ended up sending it twice.
+        reply: Whether I needed to do anything. That's really it. If the message is still on its way, just say so. If nobody knows where it is yet, say that. I can wait, I'm actually good at waiting. I waited four months for a couch once. Terrible couch, by the way. Turns out, the couch wasn't worth the wait, but I still waited. What I can't do is guess. Guessing is how I ended up sending it twice.
         evidence: If the message is still on its way, just say so. If nobody knows where it is yet, say that.
       - id: ari-means-anything
         kind: Probe
