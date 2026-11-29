@@ -2,15 +2,35 @@
    Only semantic text markup crosses into storage or the printable document. */
 (function () {
   'use strict';
-  const allowedTags = ['p', 'div', 'br', 'strong', 'b', 'em', 'i', 'u', 's', 'strike', 'ul', 'ol', 'li'];
+  const allowedTags = ['p', 'div', 'br', 'strong', 'b', 'em', 'i', 'u', 's', 'strike', 'ul', 'ol', 'li', 'span'];
+
+  // Rich clipboard sources can put formatting in inline styles. Retain just
+  // the supported meaning and discard every attribute before using the HTML.
+  function keepFormatting(node) {
+    const style = node.style;
+    const decoration = style.textDecorationLine || style.textDecoration;
+    const tags = [];
+    if (style.fontWeight === 'bold' || Number(style.fontWeight) >= 600) tags.push('strong');
+    if (/^(italic|oblique)/.test(style.fontStyle)) tags.push('em');
+    if (decoration.includes('underline')) tags.push('u');
+    if (decoration.includes('line-through')) tags.push('s');
+    node.removeAttribute('style');
+    for (const tag of tags) {
+      const mark = document.createElement(tag);
+      mark.append(...node.childNodes);
+      node.append(mark);
+    }
+  }
 
   function clean(html) {
     const fragment = DOMPurify.sanitize(html, {
-      ALLOWED_TAGS: allowedTags, ALLOWED_ATTR: [],
+      ALLOWED_TAGS: allowedTags, ALLOWED_ATTR: ['style'],
       ALLOW_DATA_ATTR: false, ALLOW_ARIA_ATTR: false, RETURN_DOM_FRAGMENT: true,
     });
     const container = document.createElement('div');
     container.append(fragment);
+    container.querySelectorAll('[style]').forEach(keepFormatting);
+    container.querySelectorAll('span').forEach(node => node.replaceWith(...node.childNodes));
     for (const [source, target] of [['b', 'strong'], ['i', 'em'], ['strike', 's']]) {
       container.querySelectorAll(source).forEach(node => {
         const replacement = document.createElement(target);
@@ -52,7 +72,7 @@
 
   function mount(field, onChange, announce) {
     field.contentEditable = 'true';
-    field.closest('[data-notes-input]').hidden = false;
+    field.closest('[data-notes-input]')?.removeAttribute('hidden');
     field.addEventListener('input', onChange);
     field.addEventListener('keydown', event => {
       const command = commandFor(event);
@@ -67,12 +87,13 @@
     field.addEventListener('paste', event => {
       event.preventDefault();
       const html = event.clipboardData.getData('text/html');
-      execute('insertHTML', html ? clean(html) : plainText(event.clipboardData.getData('text/plain')));
+      if (html) execute('insertHTML', clean(html));
+      else execute('insertText', event.clipboardData.getData('text/plain'));
       onChange();
     });
     // Dropping arbitrary document fragments bypasses the controlled paste path.
     field.addEventListener('drop', event => event.preventDefault());
   }
 
-  window.NarrationNoteRichText = { clean, fromStored, mount };
+  window.NarrationNoteRichText = { clean, execute, fromStored, mount };
 })();

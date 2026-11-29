@@ -12,7 +12,15 @@ test('printing an open interview notebook preserves every page and returns to th
   const editor = page.getByLabel('My requirements and open questions');
   const findings = Array.from({ length: 140 }, (_, index) => `Finding ${index + 1}. Confirm with the stage manager.`);
   await editor.fill(findings.join('\n'));
-  await editor.evaluate(field => field.setSelectionRange(5, 12));
+  await editor.evaluate(field => {
+    const range = document.createRange();
+    range.setStart(field.firstChild, 5);
+    range.setEnd(field.firstChild, 12);
+    window.getSelection().removeAllRanges();
+    window.getSelection().addRange(range);
+  });
+  const selected = await page.evaluate(() => window.getSelection().toString());
+  expect(selected).toBe('ng 1. C');
   const pdf = await page.pdf({ format: 'A4', printBackground: true });
   const printed = execFileSync('pdftotext', ['-layout', '-', '-'], { input: pdf, encoding: 'utf8' });
   expect(printed).toContain('Concert cues under pressure');
@@ -21,7 +29,7 @@ test('printing an open interview notebook preserves every page and returns to th
   expect(printed.match(/Finding \d+\. Confirm with the stage manager\./g)).toEqual(findings);
   await expect(editor).toBeVisible();
   await expect(editor).toBeFocused();
-  expect(await editor.evaluate(field => [field.selectionStart, field.selectionEnd])).toEqual([5, 12]);
+  expect(await page.evaluate(() => window.getSelection().toString())).toBe(selected);
   await page.keyboard.press('Escape');
   await expect(open).toBeFocused();
 });

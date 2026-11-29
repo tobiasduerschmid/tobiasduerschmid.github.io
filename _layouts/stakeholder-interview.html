@@ -61,8 +61,8 @@
         </aside>
 
         <section class="interview-notes-dock" data-notes-dock aria-label="Interview notes">
-          <label for="interview-quick-notes">Quick notes</label>
-          <textarea id="interview-quick-notes" data-quick-notes rows="4"></textarea>
+          <span class="interview-quick-label" id="interview-quick-notes-label">Quick notes</span>
+          <div id="interview-quick-notes" class="interview-draft" data-quick-notes role="textbox" aria-multiline="true" aria-labelledby="interview-quick-notes-label" tabindex="0"></div>
           <button type="button" popovertarget="interview-notebook"><i class="fa-solid fa-book-open" aria-hidden="true"></i> Notebook</button>
           <p class="interview-notes-warning" data-notes-warning role="status" hidden></p>
         </section>
@@ -92,15 +92,25 @@
             <ul data-pins class="interview-source-list"></ul>
           </div>
           <div>
-            <label for="interview-draft">My requirements and open questions</label>
+            <h3 id="interview-draft-label">My requirements and open questions</h3>
             <p class="interview-hint" id="interview-draft-hint">Start with a question you want to ask. As you listen, add what each person wants to do and how they would measure success.</p>
-            <textarea data-notes id="interview-draft" aria-describedby="interview-draft-hint" rows="6"></textarea>
+            <div class="interview-format" data-format role="group" aria-label="Format draft">
+              <button type="button" data-command="bold" aria-pressed="false"><strong>Bold</strong></button>
+              <button type="button" data-command="italic" aria-pressed="false"><em>Italic</em></button>
+              <button type="button" data-command="underline" aria-pressed="false"><u>Underline</u></button>
+              <button type="button" data-command="insertUnorderedList" aria-pressed="false">Bulleted list</button>
+              <button type="button" data-command="insertOrderedList" aria-pressed="false">Numbered list</button>
+              <button type="button" data-copy-draft>Copy formatted text</button>
+            </div>
+            <div class="interview-draft" data-notes id="interview-draft" role="textbox" aria-multiline="true" aria-labelledby="interview-draft-label" aria-describedby="interview-draft-hint" tabindex="0"></div>
+            <p data-copy-status role="status"></p>
           </div>
         </div>
-        <p data-print-notes class="interview-print-notes"></p>
+        <div data-print-notes class="interview-print-notes"></div>
         <div class="interview-notebook-actions">
           <button type="button" data-review aria-expanded="false" aria-controls="interview-review">Review my evidence</button>
           <button type="button" data-download>Download notebook</button>
+          <button type="button" data-download-rtf>Download rich text (.rtf)</button>
           {% if interview.debrief %}<button type="button" data-open-debrief>Finish and debrief</button>
           {% elsif interview.handoff %}<a href="{{ interview.handoff.url | relative_url | escape }}">{{ interview.handoff.label | escape }}</a>{% endif %}
         </div>
@@ -160,8 +170,11 @@
           <button type="button" data-confirm-reset>Reset Interview</button>
         </div>
       </dialog>
+      <p class="interview-format-status" data-format-status role="status"></p>
     </main>
     <script src="{{ '/js/browser-fullscreen.js' | relative_url }}" defer></script>
+    <script src="{{ '/js/vendor/dompurify/3.4.17/purify.min.js' | relative_url }}" defer></script>
+    <script src="{{ '/js/narration-note-rich-text.js' | relative_url }}?v={{ site.asset_version }}" defer></script>
     <script type="module" src="{{ '/js/stakeholder-interview/player.mjs' | relative_url }}?v={{ site.asset_version }}"></script>
   </body>
 </html>

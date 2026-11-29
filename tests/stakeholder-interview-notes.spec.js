@@ -1,5 +1,6 @@
 const {readFile} = require('node:fs/promises');
 const {enterInterview} = require('./helpers/stakeholder-interview');
+const {a11yCheckpoint} = require('./a11y-helpers');
 const {test, expect} = require('@playwright/test');
 
 const interview = '/SEBook/interviews/concert-cues/';
@@ -107,19 +108,100 @@ test('notes typed while Jules is speaking stay in the full notebook, on reload, 
   const open = page.getByRole('button', {name:'Notebook',exact:true});
   const draft = page.getByRole('textbox', {name:'My requirements and open questions',exact:true});
   await open.click();
-  await expect(draft).toHaveValue(firstDraft);
+  await expect(draft).toHaveJSProperty('innerText', firstDraft);
   const revised = firstDraft + '\nCheck the cue number with Mira.';
   await draft.fill(revised);
   await page.getByRole('button', {name:'Close notebook'}).click();
-  await expect(quick).toHaveValue(revised);
+  await expect(quick).toHaveJSProperty('innerText', revised);
   await page.reload();
-  await expect(quick).toHaveValue(revised);
+  await expect(quick).toHaveJSProperty('innerText', revised);
   await open.click();
-  await expect(draft).toHaveValue(revised);
+  await expect(draft).toHaveJSProperty('innerText', revised);
   const downloaded = page.waitForEvent('download');
   await page.getByRole('button', {name:'Download notebook'}).click();
   const file = await downloaded;
   expect(await readFile(await file.path(), 'utf8')).toContain(revised);
+});
+
+test('Quick notes and the notebook preserve formatted edits, clipboard content, and autosave in both directions', async ({page, context}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await enterInterview(page, interview);
+  const quick = page.getByRole('textbox', {name:'Quick notes'});
+  const draft = page.getByRole('textbox', {name:'My requirements and open questions'});
+  const open = page.getByRole('button', {name:'Notebook', exact:true});
+  const close = page.getByRole('button', {name:'Close notebook'});
+
+  await quick.fill('Urgent');
+  await quick.press('ControlOrMeta+A');
+  await quick.press('ControlOrMeta+b');
+  await open.click();
+  await expect(draft.locator('strong')).toHaveText('Urgent');
+
+  await draft.press('ControlOrMeta+A');
+  await page.getByRole('button', {name:'Italic', exact:true}).click();
+  await expect(page.getByRole('button', {name:'Italic', exact:true})).toHaveAttribute('aria-pressed', 'true');
+  await a11yCheckpoint(page, 'interview notebook with formatted draft', {feature:'interview-notebook'});
+  await page.getByRole('button', {name:'Copy formatted text'}).click();
+  await expect(page.getByText('Draft copied.')).toBeVisible();
+  await close.click();
+  await expect(quick.locator('strong')).toHaveText('Urgent');
+  await expect(quick.locator('em')).toHaveText('Urgent');
+
+  await quick.fill('');
+  await quick.press('ControlOrMeta+v');
+  await expect(quick).toHaveText('Urgent');
+  await quick.press('ControlOrMeta+A');
+  await quick.press('ControlOrMeta+u');
+  await page.reload();
+  await expect(quick.locator('strong')).toHaveText('Urgent');
+  await expect(quick.locator('em')).toHaveText('Urgent');
+  await expect(quick.locator('u')).toHaveText('Urgent');
+});
+
+test('bold works before typing using both Quick notes shortcuts and notebook buttons', async ({page}) => {
+  await enterInterview(page, interview);
+  const quick = page.getByRole('textbox', {name:'Quick notes'});
+  const draft = page.getByRole('textbox', {name:'My requirements and open questions'});
+  const bold = page.getByRole('button', {name:'Bold', exact:true});
+  const textIsBold = field => field.evaluate(element => {
+    const text = document.createTreeWalker(element, NodeFilter.SHOW_TEXT).nextNode();
+    return Boolean(text && Number(getComputedStyle(text.parentElement).fontWeight) >= 600);
+  });
+  await quick.press('ControlOrMeta+b');
+  await quick.pressSequentially('Priority');
+  await expect.poll(() => textIsBold(quick)).toBe(true);
+
+  await page.getByRole('button', {name:'Notebook',exact:true}).click();
+  await expect(draft.locator('strong')).toHaveText('Priority');
+  await draft.fill('');
+  await bold.click();
+  await expect(bold).toHaveAttribute('aria-pressed', 'true');
+  await draft.pressSequentially('Delivery');
+  await expect.poll(() => textIsBold(draft)).toBe(true);
+  await page.reload({waitUntil:'domcontentloaded'});
+  await expect(quick.locator('strong')).toHaveText('Delivery');
+});
+
+test('user story cues lay out on separate lines and retain emphasis in a rich-text download', async ({page}) => {
+  await enterInterview(page, '/SEBook/interviews/mars-friends/');
+  const quick = page.getByRole('textbox', {name:'Quick notes'});
+  const story = 'aS aN astronaut I WANT TO read Noor’s notes {even offline} so THAT I stay in touch.';
+  const lines = ['aS aN astronaut', 'I WANT TO read Noor’s notes {even offline}', 'so THAT I stay in touch.'];
+  await quick.fill(story);
+  await expect(quick).toHaveJSProperty('innerText', lines.join('\n'));
+  await page.getByRole('button', {name:'Notebook', exact:true}).click();
+  const draft = page.getByRole('textbox', {name:'My requirements and open questions'});
+  await expect(draft.locator('strong')).toHaveText(['aS aN', 'I WANT TO', 'so THAT']);
+
+  const downloaded = page.waitForEvent('download');
+  await page.getByRole('button', {name:'Download rich text (.rtf)'}).click();
+  const file = await downloaded;
+  expect(file.suggestedFilename()).toBe('mars-friends-notebook.rtf');
+  const rtf = await readFile(await file.path(), 'utf8');
+  expect(rtf).toMatch(/^\{\\rtf1\\ansi/);
+  expect(rtf).toContain(String.raw`{\b aS aN} astronaut\par`);
+  expect(rtf).toContain(String.raw`{\b I WANT TO} read Noor\u8217?s notes \{even offline\}\par`);
+  expect(rtf).toContain(String.raw`{\b so THAT} I stay in touch.`);
 });
 
 for (const viewport of [{width:1440,height:900}, {width:375,height:812}]) {
@@ -171,7 +253,7 @@ test('a phone reader can write from the dock at the bottom of the question list'
   await quick.click();
   await quick.fill('Ask about the time between cues.');
   await expect(quick).toBeFocused();
-  await expect(quick).toHaveValue('Ask about the time between cues.');
+  await expect(quick).toHaveText('Ask about the time between cues.');
 });
 
 test('the toolbar saves the current draft when enabled and preserves the last saved draft when disabled', async ({page}) => {
@@ -185,12 +267,12 @@ test('the toolbar saves the current draft when enabled and preserves the last sa
   await toggle.check();
   await expect(page.locator('[data-notes-warning]')).toBeHidden();
   await page.reload();
-  await expect(draft).toHaveValue('Keep the rehearsal evidence');
+  await expect(draft).toHaveText('Keep the rehearsal evidence');
   await toggle.uncheck();
   await draft.fill('Private addition');
   await page.reload();
   await expect(toggle).not.toBeChecked();
-  await expect(draft).toHaveValue('Keep the rehearsal evidence');
+  await expect(draft).toHaveText('Keep the rehearsal evidence');
   await page.goto('/settings/');
   await expect(page.getByLabel('Autosave tutorial work')).not.toBeChecked();
 });
@@ -203,5 +285,5 @@ test('blocked storage leaves a usable notebook and reports that autosave is unav
   await toggle.click();
   await expect(toggle).not.toBeChecked();
   await expect(page.locator('[data-notes-warning]')).toContainText('storage is unavailable');
-  await expect(page.getByLabel('Quick notes')).toHaveValue('Still editable');
+  await expect(page.getByLabel('Quick notes')).toHaveText('Still editable');
 });

@@ -8,6 +8,7 @@ export function createOpening(root, beats, media, enterInterviews, showScenery) 
   const scene = part('scene');
   const shots = new Map(Array.from(root.querySelectorAll('template[data-opening-shot]'), shot => [shot.dataset.openingShot, shot]));
   const audio = part('audio');
+  const unavailable = part('unavailable').dataset.openingMeasure;
   const listeners = new AbortController();
   const options = { signal: listeners.signal };
   bindSpeechSpeed(root, audio, listeners.signal);
@@ -30,10 +31,9 @@ export function createOpening(root, beats, media, enterInterviews, showScenery) 
     }
     const running = phase === 'loading' || phase === 'playing';
     part('play').disabled = !state.available;
-    part('play').textContent = running ? 'Pause briefing' : phase === 'paused' ? 'Resume briefing' : 'Start briefing';
+    part('play-label').textContent = running ? 'Pause briefing' : phase === 'paused' ? 'Resume briefing' : 'Start briefing';
     part('replay').disabled = index === 0 && phase === 'idle';
-    part('status').textContent = state.failed || !state.available
-      ? 'Audio is unavailable for this scene. Read its caption and continue when you’re ready.' : '';
+    part('status').textContent = state.failed || !state.available ? unavailable : '';
   }
   const playback = createSpeechPlayback(audio, reflect);
 
@@ -49,7 +49,7 @@ export function createOpening(root, beats, media, enterInterviews, showScenery) 
     part('count').textContent = `Scene ${index + 1} of ${beats.length}`;
     part('title').textContent = beat.title;
     part('caption').textContent = beat.text;
-    part('next').textContent = index < beats.length - 1 ? 'Next scene' : 'Enter interviews';
+    part('next-label').textContent = index < beats.length - 1 ? 'Next scene' : 'Enter interviews';
     playback.select([{ speaker: 'narrator', src }]);
     if (narrate && src) playback.replay();
   }

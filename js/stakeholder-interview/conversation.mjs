@@ -34,6 +34,7 @@ export class Interview {
     this.previousFlowTurns = 0;
     this.speaker = scenario.stakeholders[0].id;
     this.notes = '';
+    this.notesHtml = '';
     this.debriefAnswers = {};
     if (saved?.version !== 1) return;
     const people = new Set(scenario.stakeholders.map(person => person.id));
@@ -63,6 +64,7 @@ export class Interview {
     for (const id of Array.isArray(saved.pins) ? saved.pins : []) if (this.heard.has(id)) this.pins.add(id);
     if (people.has(saved.speaker)) this.speaker = saved.speaker;
     if (typeof saved.notes === 'string') this.notes = saved.notes;
+    if (typeof saved.notesHtml === 'string') this.notesHtml = saved.notesHtml;
     for (const {id} of scenario.debrief ?? []) {
       if (typeof saved.debrief?.[id] === 'string') this.answerDebrief(id, saved.debrief[id]);
     }
@@ -147,17 +149,24 @@ export class Interview {
   }
   snapshot() {
     const snapshot = {version:1, speaker:this.speaker, met:[...this.met], history:[...this.history], pins:[...this.pins], notes:this.notes};
+    if (this.notesHtml) snapshot.notesHtml = this.notesHtml;
     if (this.scenario.previousRequirements) snapshot.previousFlowTurns = this.previousFlowTurns;
     if (Object.keys(this.debriefAnswers).length) snapshot.debrief = {...this.debriefAnswers};
     return snapshot;
   }
-  notebookText() {
+  notebookSections() {
     const quotes = [...this.pins].map(id => {
       const {person, turn} = this.entries.get(id);
       return person.name + ' (' + person.role + ')\n' + turn.label + '\n“' + (turn.evidence || turn.reply) + '”';
     });
     const debrief = (this.scenario.debrief ?? []).map(item => item.question + '\n' + (this.debriefAnswers[item.id] ?? ''));
-    return [this.scenario.title, 'Interview notebook', ...quotes, 'My requirements and open questions', this.notes,
-      ...(debrief.length ? ['Debrief', ...debrief] : [])].join('\n\n');
+    return {
+      before: [this.scenario.title, 'Interview notebook', ...quotes, 'My requirements and open questions'],
+      after: debrief.length ? ['Debrief', ...debrief] : [],
+    };
+  }
+  notebookText() {
+    const {before, after} = this.notebookSections();
+    return [...before, this.notes, ...after].join('\n\n');
   }
 }

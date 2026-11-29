@@ -14,7 +14,7 @@
 /* The still and its motion plate use the same lens and focal point. */
 .interview-opening[data-view="illustration"] .interview-opening__scene {
   background: #10191e;
-  border-bottom: 1px solid var(--sebook-border);
+  border-color: var(--sebook-border);
 }
 .interview-opening[data-view="illustration"] .interview-opening__scene img {
   object-position: var(--opening-focus, center);
@@ -48,26 +48,27 @@ html.prm-reduce .interview-opening__outgoing { display: none; }
   }
 }
 .interview-opening__body {
-  padding: 1.1em max(1em,calc((100% - 63em)/2));
+  padding: clamp(.75em, 1.7vh, 1.35em) max(1em,calc((100% - 63em)/2));
   color: var(--sebook-content-text); background: var(--sebook-surface);
-}
-.interview-opening[data-view="illustration"] .interview-opening__body {
-  padding-block: clamp(.75em, 1.7vh, 1.35em);
-}
-.interview-opening[data-view="illustration"] h2 {
-  text-wrap: balance;
-  line-height: 1.12;
-  letter-spacing: -.02em;
 }
 .interview-opening [data-opening-script] {
   display: grid; align-items: start; align-content: start;
   grid-template-columns: minmax(12em,1fr) minmax(0,2.25fr);
+  grid-template-rows: auto 1fr;
   column-gap: clamp(1em,4vw,4em); row-gap: .15em;
 }
-.interview-opening .interview-opening__count { grid-column: 1; color: var(--sebook-blue-dark); font-weight: 700; }
-.interview-opening h2 { grid-column: 1; font-size: clamp(1.5em,2.2vw,2.05em); overflow-wrap: anywhere; }
+/* Overlapping measurements reserve the space each authored scene can need
+   at the current viewport and text size. Only the active copy is announced. */
+.interview-opening__sizing { visibility: hidden; }
+.interview-opening__sizing::before { content: attr(data-opening-measure); }
+.interview-opening .interview-opening__count { grid-area: 1 / 1; color: var(--sebook-blue-dark); font-weight: 700; }
+.interview .interview-opening__title {
+  grid-area: 2 / 1;
+  font: 800 clamp(1.5em,2.2vw,2.05em)/1.12 var(--sebook-font-heading);
+  letter-spacing: -.02em; text-wrap: balance; overflow-wrap: anywhere;
+}
 .interview-opening .interview-opening__caption {
-  grid-column: 2; grid-row: 1 / span 2; align-self: center;
+  grid-column: 2; grid-row: 1 / span 2;
   max-width: 68ch; font: 500 var(--font-size-body)/var(--line-height-body) var(--font-body); overflow-wrap: anywhere;
 }
 .interview-opening__controls {
@@ -80,21 +81,24 @@ html.prm-reduce .interview-opening__outgoing { display: none; }
 .interview-opening__controls [data-opening-play]:enabled:hover {
   background: var(--sebook-on-gold); color: white;
 }
+.interview-opening__controls :is([data-opening-play],[data-opening-next]),
+.interview-opening__status { display: grid; }
+.interview-opening__controls :is([data-opening-play],[data-opening-next]) > span,
+.interview-opening__status > * { grid-area: 1 / 1; }
 .interview-opening__controls [data-opening-skip] {
   border-color: transparent; color: var(--sebook-blue-dark); background: transparent; text-decoration: underline;
   text-underline-offset: .15em;
 }
 .interview-opening__controls label { display: flex; align-items: center; gap: .45em; margin: 0 0 0 auto; }
-.interview-opening [data-opening-status] { color: var(--color-text-muted); }
-.interview-opening [data-opening-status]:empty { display: none; }
+.interview-opening__status { color: var(--color-text-muted); }
 @media (max-width: 60.99em), (max-height: 32.99em) {
   .interview-opening { grid-template-rows: clamp(11em,41svh,27em) auto; align-content: start; overflow: visible; }
 }
 @media (max-width: 41em) {
   .interview-opening { grid-template-rows: clamp(9em,32svh,18em) auto; }
   .interview-opening__body { padding: .75em max(.8em,4vw) 1em; }
-  .interview-opening [data-opening-script] { display: block; }
-  .interview-opening .interview-opening__caption { margin-top: .6em; }
+  .interview-opening [data-opening-script] { grid-template-columns: minmax(0,1fr); grid-template-rows: auto auto auto; }
+  .interview-opening .interview-opening__caption { grid-area: 3 / 1; margin-top: .6em; }
   .interview-opening__controls { align-items: baseline; gap: .35em; }
   .interview-opening__controls button { padding-inline: .5em; }
   .interview-opening__controls label { margin-inline-start: 0; }

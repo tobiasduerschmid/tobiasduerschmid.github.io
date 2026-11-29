@@ -70,7 +70,7 @@ test('a student follows evidence across three interviews and brings the resultin
   await interview.getByRole('button',{name:'Review my evidence'}).click();
   const review = interview.getByRole('region',{name:'Evidence review'});
   await expect(review.getByRole('listitem').filter({hasText:'Which cue could you trace'})).toContainText('Supporting sources pinned.');
-  await expect(interview.getByLabel('My requirements and open questions')).toHaveValue(/outage/);
+  await expect(interview.getByLabel('My requirements and open questions')).toHaveText(/outage/);
   const saved = page.waitForEvent('download');
   await interview.getByRole('button',{name:'Download notebook'}).click();
   const notebook = await saved;

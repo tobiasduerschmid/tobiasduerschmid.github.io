@@ -143,9 +143,12 @@ export function mountInterview(root, {scenario, clips = {}}) {
     showScenery(part('interview-stage'));
     resetChoices();
   }
-  function meetPerson(person) {
+  function greetPerson(person) {
     const firstMeeting = session.meet(person.id);
     changePerson(person, session.lastReply(person.id), firstMeeting && part('sound').checked);
+  }
+  function meetPerson(person) {
+    greetPerson(person);
     save();
   }
   function renderHistory() {
@@ -245,7 +248,7 @@ export function mountInterview(root, {scenario, clips = {}}) {
   part('confirm-reset').addEventListener('click', () => {
     resetDialog.close();
     session.reset();
-    changePerson(people.get(session.speaker));
+    greetPerson(people.get(session.speaker));
     part('lead-notice').textContent = '';
     renderLeads();
     renderHistory();
@@ -263,7 +266,7 @@ export function mountInterview(root, {scenario, clips = {}}) {
   renderNotebook();
   // Older v1 snapshots could only be created inside the interview itself.
   const returning = saved?.version === 1 && saved.enteredInterview !== false;
-  if (opening && !returning) showOpening(false);
+  if (opening && (!returning || !session.met.size)) showOpening(false);
   else enter(false);
 }
 

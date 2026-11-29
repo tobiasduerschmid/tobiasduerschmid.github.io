@@ -485,16 +485,11 @@
     wrapper.append(...Array.from(beard.children).filter((part) => part !== mustache));
     beard.prepend(wrapper);
     let fitted = false;
-    return () => {
+    return ({x, y, scale}) => {
       if (fitted) return;
-      const box = mouth.getBBox();
-      if (!box.width) return;
       const mouthMatrix = mouth.getCTM();
       const beardMatrix = wrapper.getCTM();
       if (!mouthMatrix || !beardMatrix) return;
-      const x = box.x + box.width / 2;
-      const y = box.y + box.height * .4;
-      const scale = box.width * .36;
       const p = (dx, dy) => `${(x + dx * scale).toFixed(3)} ${(y + dy * scale).toFixed(3)}`;
       // This rounded opening accommodates the original smile and the
       // closed-mouth reactions. Fit it once, before any expression is
@@ -533,13 +528,19 @@
     // Speech opens the same pair of lips from their seam. Keep the corners
     // attached as the lower lip follows the jaw, including between syllables.
     const cavity = conversational ? document.createElementNS(SVG_NS, 'g') : null;
-    let inside, teeth;
+    let inside, teeth, aperture;
     if (cavity) {
       cavity.setAttribute('class', 'song-hero-singing-mouth');
       inside = document.createElementNS(SVG_NS, 'path');
       teeth = document.createElementNS(SVG_NS, 'path');
-      inside.setAttribute('fill', '#48262a');
-      teeth.setAttribute('fill', '#e4cfc3');
+      inside.setAttribute('fill', 'var(--hero-mouth-fill, #48262a)');
+      teeth.setAttribute('fill', '#d9c7bd');
+      const clip = document.createElementNS(SVG_NS, 'clipPath');
+      clip.id = `${svg.getAttribute('data-hero-style-scope')}-speech-aperture`;
+      aperture = document.createElementNS(SVG_NS, 'path');
+      clip.appendChild(aperture);
+      svg.querySelector('defs').appendChild(clip);
+      teeth.setAttribute('clip-path', `url(#${clip.id})`);
       cavity.append(inside, teeth);
       reaction.insertBefore(cavity, paths.lower);
     }
@@ -550,10 +551,9 @@
     paths.lower.setAttribute('fill', mouth.querySelector('path[fill*="lip-volume"]')?.getAttribute('fill') || 'var(--hero-lip-fill, #b44a4a)');
     mouth.after(reaction);
     const fitBeard = beardMouthOpening(svg, mouth);
-    let fitted = false;
+    let fit;
     let active = false;
     return (expression, from, blend, singing, emotion) => {
-      fitBeard?.();
       const end = shapes[expression] ? expression : 'neutral';
       const start = shapes[from] ? from : 'neutral';
       const weight = emotion ? 1 : Number(start !== 'neutral') * (1 - blend) + Number(end !== 'neutral') * blend;
@@ -561,19 +561,25 @@
       // Mood must not mute a sung word. The singing mouth receives the
       // same emotion; the closed reaction is only used between syllables.
       singingLayer?.setAttribute('opacity', '1');
+      if (!fit && (weight || fitBeard)) {
+        // Shadows and cheek tucks extend beyond the conversational lip seam.
+        const seam = conversational && mouth.querySelector(':scope > [data-hero-mouth-seam]')?.getBBox();
+        const box = seam?.width ? seam : mouth.getBBox();
+        if (!box.width) return;
+        fit = {
+          x: box.x + box.width / 2,
+          y: box.y + box.height * (seam?.width ? .18 : .4),
+          scale: box.width * (seam?.width ? .40 : .36),
+        };
+        // Mouth fitting can lift or scale the selected style to clear a
+        // beard or the chin. Its replacement must inherit that fit too.
+        reaction.setAttribute('transform', `${mouth.getAttribute('transform') || ''} translate(${fit.x} ${fit.y}) scale(${fit.scale})`.trim());
+      }
+      fitBeard?.(fit);
       if (!weight) {
         if (active && !singing) mouth.setAttribute('opacity', '1');
         active = false;
         return;
-      }
-      if (!fitted) {
-        const box = mouth.getBBox();
-        if (!box.width) return;
-        const scale = box.width * 0.36;
-        // Mouth fitting can lift or scale the selected style to clear a
-        // beard or the chin. Its replacement must inherit that fit too.
-        reaction.setAttribute('transform', `${mouth.getAttribute('transform') || ''} translate(${box.x + box.width / 2} ${box.y + box.height * 0.4}) scale(${scale})`.trim());
-        fitted = true;
       }
       active = true;
       mouth.setAttribute('opacity', singing ? '0' : String(1 - weight));
@@ -582,25 +588,28 @@
       if (emotion) {
         const { smile, frown, misery, happy } = emotion;
         const joy = Math.max(0, smile), sad = Math.max(0, -smile);
-        const corner = 0.18 * sad + 0.07 * frown + 0.12 * misery - (0.07 + 0.14 * happy) * joy;
+        const lift = conversational ? .06 + .13 * happy : .07;
+        const corner = 0.18 * sad + 0.07 * frown + 0.12 * misery - lift * joy;
         landmarks = [0.96 + 0.14 * joy - 0.08 * misery, corner,
-          0.13 * joy - 0.07 * sad - 0.06 * misery, corner - 0.035 * happy * joy,
+          (conversational ? .10 : .13) * joy - 0.07 * sad - 0.06 * misery, corner - 0.035 * happy * joy,
           0.11 - 0.045 * frown, 0.17 - 0.06 * frown];
       }
       const geometry = closedLipPaths(landmarks);
       if (cavity) {
         const [width, left, centre, right, upper, lower] = landmarks;
-        const jaw = singing * .48;
+        const jaw = singing * .43;
         const lowered = closedLipPaths([width, left, centre + jaw, right, upper, lower]);
         for (const part of ['lower', 'reflection', 'edge', 'shadow']) geometry[part] = lowered[part];
         cavity.setAttribute('display', jaw > .005 ? 'inline' : 'none');
         const upperCurve = `M ${-width} ${left} C ${-.65 * width} ${left} ${-.35 * width} ${centre} 0 ${centre} S ${.65 * width} ${right} ${width} ${right}`;
-        function gap(depth) {
-          const bottom = centre + depth;
-          return `${upperCurve} C ${.65 * width} ${right} ${.35 * width} ${bottom} 0 ${bottom} S ${-.65 * width} ${left} ${-width} ${left} Z`;
-        }
-        inside.setAttribute('d', gap(jaw));
-        teeth.setAttribute('d', gap(Math.max(0, jaw - .15) * .32));
+        const bottom = centre + jaw;
+        const gap = `${upperCurve} C ${.65 * width} ${right} ${.35 * width} ${bottom} 0 ${bottom} S ${-.65 * width} ${left} ${-width} ${left} Z`;
+        inside.setAttribute('d', gap);
+        aperture.setAttribute('d', gap);
+        const visibleTeeth = Math.max(0, jaw - .17);
+        teeth.setAttribute('opacity', Math.min(1, visibleTeeth / .09).toFixed(3));
+        const toothEdge = centre + visibleTeeth * .27;
+        teeth.setAttribute('d', `M ${-.59 * width} ${centre - .28} Q 0 ${centre - .34} ${.59 * width} ${centre - .28} L ${.51 * width} ${toothEdge - .055} Q 0 ${toothEdge + .055} ${-.51 * width} ${toothEdge - .055} Z`);
       }
       for (const [part, d] of Object.entries(geometry)) paths[part].setAttribute('d', d);
     };

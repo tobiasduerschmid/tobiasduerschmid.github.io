@@ -26,9 +26,9 @@ body.interview-page {
 }
 html.dark-mode:not(.print-light-mode) body.interview-page .interview .interview-header h1 { color: white !important; }
 .interview h2 { font-size: 1.65em; }
-.interview h3, .interview-notebook label { font-size: 1.18em; }
+.interview h3 { font-size: 1.2em; }
 .interview a { color: var(--sebook-blue-dark); font-weight: 600; text-decoration: underline; text-underline-offset: .15em; }
-.interview button, .interview :is(input[type=search],textarea,select) {
+.interview button, .interview :is(input[type=search],textarea,select,.interview-draft) {
   border: 2px solid var(--sebook-button-border);
   border-radius: var(--radius-md);
   background: var(--sebook-button-bg);
@@ -192,11 +192,26 @@ html.dark-mode .interview-people button[aria-describedby~="interview-open-lead"]
 .interview-reset { max-width: min(32em, calc(100% - 2em)); }
 .interview-reset-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .6em; margin-top: 1em; }
 .interview-credit { margin-top: 1em !important; }
-.interview-notebook-columns { display: grid; gap: 1.2em; grid-template-columns: repeat(2, minmax(0,1fr)); }
-.interview-notebook :is(h3,label) { display: block; color: var(--sebook-heading); font-weight: 700; margin: 0 0 .35em; }
+.interview-notebook { width: min(75em, calc(100% - 2em)); max-width: none; }
+.interview-notebook-columns { display: grid; gap: 1.2em; grid-template-columns: minmax(0,1fr) minmax(0,2.2fr); }
+.interview-notebook h3 { margin: 0 0 .35em; }
 .interview-notebook :is(ul,ol) { padding-inline-start: 1.4em; }
 .interview-notebook li { margin-bottom: .7em; overflow-wrap: anywhere; }
-.interview-notebook textarea { width: 100%; resize: vertical; margin-top: .45em; }
+.interview-format { display: flex; flex-wrap: wrap; gap: .4em; margin-block: .65em .45em; }
+.interview .interview-format button[aria-pressed="true"] {
+  border-color: var(--sebook-blue-dark); background: var(--sebook-button-bg-hover);
+  box-shadow: inset 0 -3px var(--sebook-blue-dark);
+}
+.interview-format-status {
+  position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+/* Firefox treats the interview's inherited weight of 500 as already bold when editing. */
+.interview-draft { font: inherit; font-weight: 400; white-space: pre-wrap; overflow-wrap: anywhere; }
+.interview-notebook .interview-draft { min-height: clamp(14em, 44svh, 28em); }
+.interview :is(.interview-draft,.interview-print-notes) :is(ul,ol) { padding-inline-start: 1.5em; }
+.interview :is(.interview-draft,.interview-print-notes) ul { list-style: disc; }
+.interview :is(.interview-draft,.interview-print-notes) ol { list-style: decimal; }
+.interview :is(.interview-draft,.interview-print-notes) li { margin: 0; }
 .interview-notebook-actions { flex-wrap: wrap; margin-block: 1em; }
 .interview-notebook :is(details,[data-review-panel]) { border-top: 1px solid var(--sebook-border); padding-block: .65em; }
 .interview-notebook summary { cursor: pointer; font-weight: 600; }
@@ -232,8 +247,8 @@ html.dark-mode .interview-people button[aria-describedby~="interview-open-lead"]
   background: var(--sebook-surface-band); border-top: 2px solid var(--sebook-button-border);
 }
 .interview-notes-dock .interview-notes-warning { grid-column: 1 / -1; margin: 0; line-height: 1.35; overflow-wrap: anywhere; }
-.interview-notes-dock label { grid-area: label; align-self: end; margin: 0; color: var(--sebook-heading); font-weight: 700; }
-.interview .interview-notes-dock textarea {
+.interview-quick-label { grid-area: label; align-self: end; margin: 0; color: var(--sebook-heading); font-weight: 700; }
+.interview .interview-notes-dock .interview-draft {
   grid-area: draft; display: block; width: 100%; height: calc(var(--draft-lines) * 1lh + .6em + 4px);
   min-height: 0; resize: none; overflow: auto; margin: 0; padding: .3em .65em; line-height: 1.4;
 }
@@ -281,7 +296,7 @@ html:has(body.interview-page) { scroll-padding-bottom: calc(8 * var(--font-size-
   .interview-console { gap: .65em; }
   .interview-notes-dock { --draft-lines: 2; gap: .12em .5em; padding-block-start: .24em; padding-block-end: max(.24em, env(safe-area-inset-bottom)); }
   .interview-notes-dock button i { display: none; }
-  .interview-notes-dock label { line-height: 1.15; }
+  .interview-quick-label { line-height: 1.15; }
   .interview .interview-notes-dock button { padding-inline: .35em; }
   .interview .interview-roster { padding-bottom: .4em; }
   .interview-notebook-columns, .interview-debrief-columns { grid-template-columns: 1fr; }
@@ -294,6 +309,7 @@ html:has(body.interview-page) { scroll-padding-bottom: calc(8 * var(--font-size-
     background: var(--sebook-surface); border-inline-end: 0; border-block-end: 2px solid var(--sebook-button-border);
   }
   .interview-overlay { max-width: calc(100% - 1em); max-height: calc(100svh - 1em); }
+  .interview-notebook { width: calc(100% - 1em); }
 }
 @media (max-width: 24em) {
   .interview-people { gap: .25em; }
@@ -313,11 +329,12 @@ html:has(body.interview-page) { scroll-padding-bottom: calc(8 * var(--font-size-
   .interview-header, .interview-ident { display: block; background: white; padding: 0; border: 0; }
   .interview .interview-notes-dock, .interview .interview-workspace, .interview-tools, .interview-exit, .interview-skip, .interview-message,
   .interview .interview-reset, .interview .interview-briefing, .interview .interview-notebook-actions, .interview-page button, .interview-page textarea,
-  .interview-page details, .interview-page [data-notebook-status] { display: none !important; }
+  .interview-page details, .interview-page [data-notebook-status], .interview .interview-draft, .interview-format,
+  .interview-format-status, .interview-page [data-copy-status] { display: none !important; }
   .interview .interview-notebook, .interview .interview-debrief { display: block !important; position: static; max-width: none; max-height: none; width: auto; overflow: visible; padding: .8em 0; border: 0; box-shadow: none; background: white; }
   /* The notebook above already prints the pins and notes. Unopened questions stay off the page. */
   .interview .interview-debrief[data-locked], .interview .interview-debrief-evidence, .interview .interview-debrief-intro { display: none !important; }
   .interview-notebook-columns, .interview-debrief-columns { display: block; }
-  .interview-print-notes { display: block; white-space: pre-wrap; }
+  .interview-print-notes { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
   .interview-page ::backdrop { background: transparent; }
 }

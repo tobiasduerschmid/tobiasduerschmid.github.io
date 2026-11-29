@@ -44,8 +44,9 @@ export function interviewProgress(scenarioId) {
       try {
         const saved = this.read();
         if (saved) {
-          const {debrief, ...cleared} = snapshot;
+          const {debrief, notesHtml, ...cleared} = snapshot;
           if (saved.debrief) cleared.debrief = saved.debrief;
+          if (saved.notesHtml) cleared.notesHtml = saved.notesHtml;
           localStorage.setItem(key, JSON.stringify({...cleared, notes: saved.notes ?? ''}));
         }
         return this.status();

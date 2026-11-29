@@ -166,6 +166,6 @@ test('reset clears asked questions and dependent leads across reloads while keep
     if (reload) await page.reload();
     await expect(await find('desk-entry')).toHaveCount(0);
     await expect(await find('desk-job')).toBeVisible();
-    await expect(notes).toHaveValue('Ask about rehearsals.');
+    await expect(notes).toHaveText('Ask about rehearsals.');
   }
 });

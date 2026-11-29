@@ -39,7 +39,7 @@ test('two accounts of “tomorrow” unlock a follow-up and accompany the learne
   await page.getByRole('link', { name: 'Reopen the interviews and notebook' }).click();
   await expect(transcript).toContainText("the invitation should've said both");
   await notebook.click();
-  await expect(page.getByLabel('My requirements and open questions')).toHaveValue(draft);
+  await expect(page.getByLabel('My requirements and open questions')).toHaveJSProperty('innerText', draft);
   await expect(notes.getByRole('button', { name: /^Unpin/ })).toHaveCount(2);
 });
 
@@ -76,6 +76,8 @@ test('background music starts with the briefing, follows locations and pauses in
   await stage.getByLabel('Playback speed').selectOption('1.5');
   await expect(stage.locator('audio')).toHaveJSProperty('playbackRate', 1.5);
   await expect(music).toHaveJSProperty('playbackRate', 1);
+  // The soundtrack stays under the voices, which play at full volume.
+  expect(await music.evaluate(audio => audio.volume)).toBeLessThan(1);
   async function setTabHidden(hidden) {
     await page.evaluate(value => {
       Object.defineProperty(document, 'hidden', { configurable: true, value });

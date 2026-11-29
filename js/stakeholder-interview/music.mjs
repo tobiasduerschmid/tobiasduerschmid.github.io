@@ -1,9 +1,13 @@
+// The tracks are mixed quietly already. This keeps them a further 5 dB under the voices.
+const musicVolume = 0.56;
+
 /** Select a scene for the soundtrack, independently of the voice transport. */
 export function bindMusic(root, tracks) {
   if (!tracks) return () => {};
   const button = root.querySelector('[data-interview-music]');
   const audio = root.querySelector('[data-music-audio]');
   const status = root.querySelector('#interview-music-status');
+  audio.volume = musicVolume;
   const icon = button.querySelector('i');
   const siteRoot = root.dataset.siteRoot.replace(/\/$/, '');
   let track;

@@ -34,14 +34,14 @@ for (const viewport of [{width:3840, height:2160}, {width:390, height:844}]) {
   });
 }
 
-async function firstVisit(page) {
+async function firstVisit(page, url = interview) {
   await muteTestSpeakers(page);
   const requests = [];
   page.on('request', request => {
     if (request.url().includes('/stakeholder-interviews/speech/')) requests.push(request.url().split('/').pop());
   });
-  const { scenario, clips } = await (await page.request.get(interview + 'scenario.json')).json();
-  await page.goto(interview);
+  const { scenario, clips } = await (await page.request.get(url + 'scenario.json')).json();
+  await page.goto(url);
   const opening = page.getByRole('region', { name: 'Opening briefing' });
   await expect(opening).toBeVisible();
   // The media element must also be inspectable after the briefing is dismissed.
@@ -54,6 +54,72 @@ async function playing(audio, filename) {
 }
 
 const cast = page => page.getByRole('group', { name: 'Choose a stakeholder' });
+
+for (const viewport of [{width:1440, height:900}, {width:390, height:844}]) {
+  test('the Mars briefing keeps its layout fixed between scenes at ' + viewport.width + 'px', async ({page}) => {
+    await page.setViewportSize(viewport);
+    const {opening, beats} = await firstVisit(page, '/SEBook/interviews/mars-friends/');
+    await page.evaluate(() => document.fonts.ready);
+    const anchors = [
+      opening.locator('[data-opening-scene]'),
+      opening.getByRole('button', {name:/^(Pause|Resume|Start) briefing$/}),
+      opening.getByRole('button', {name:/^(Next scene|Enter interviews)$/}),
+      opening.getByRole('button', {name:'Skip to interviews'}),
+      opening.getByLabel('Playback speed'),
+    ];
+    async function geometry() {
+      const frame = await opening.boundingBox();
+      const boxes = await Promise.all(anchors.map(anchor => anchor.boundingBox()));
+      return {
+        anchors: boxes.map(({x, y, width, height}) => [x - frame.x, y - frame.y, width, height].map(Math.round)),
+        title: Math.round((await opening.getByRole('heading', {level:2}).boundingBox()).y - frame.y),
+        caption: Math.round((await opening.locator('[data-opening-caption]').boundingBox()).y - frame.y),
+      };
+    }
+    const initial = await geometry();
+    await opening.getByRole('button', {name:'Start briefing'}).click();
+    await expect(opening.getByRole('button', {name:'Pause briefing'})).toBeVisible();
+    expect(await geometry()).toEqual(initial);
+    await opening.getByRole('button', {name:'Pause briefing'}).click();
+    await expect(opening.getByRole('button', {name:'Resume briefing'})).toBeVisible();
+    expect(await geometry()).toEqual(initial);
+    for (const [index, beat] of beats.entries()) {
+      await expect(opening.getByRole('heading', {name:beat.title})).toBeVisible();
+      await expect(opening.getByText(beat.text, {exact:true})).toBeVisible();
+      expect(await geometry()).toEqual(initial);
+      if (index < beats.length - 1) await opening.getByRole('button', {name:'Next scene'}).click();
+    }
+  });
+}
+
+test('Ari reads the first greeting in order after entering or resetting the Mars interview', async ({page}) => {
+  await page.addInitScript(() => {
+    window.greetingRecordings = [];
+    document.addEventListener('playing', ({target}) => {
+      if (target.matches('audio[data-stage-audio]')) window.greetingRecordings.push(target.currentSrc.split('/').pop());
+    }, true);
+  });
+  const {opening, clips} = await firstVisit(page, '/SEBook/interviews/mars-friends/');
+  const stage = page.getByRole('region', {name:'Stakeholder reply'});
+  const audio = stage.locator('audio');
+  async function expectGreeting() {
+    await expect(stage.getByLabel('Reply transcript').getByText('Hi', {exact:true})).toBeVisible();
+    const voice = await stage.getByLabel('Your voice').inputValue();
+    const sequence = [clips['student/' + voice + '/intro'], clips['ari/intro']];
+    await playing(audio, sequence[1]);
+    expect(await page.evaluate(() => window.greetingRecordings)).toEqual(sequence);
+  }
+  await opening.getByRole('button', {name:'Skip to interviews'}).click();
+  await expectGreeting();
+
+  // A separate visit keeps a previously met Ari quiet. Reset is a fresh meeting.
+  await page.reload();
+  await expect(cast(page).getByRole('button', {name:'Ari Friend on Earth'})).toHaveAttribute('aria-pressed', 'true');
+  await expect(audio).toHaveJSProperty('paused', true);
+  await page.getByRole('button', {name:'Reset Interview',exact:true}).click();
+  await page.getByRole('dialog', {name:'Reset this interview?'}).getByRole('button', {name:'Reset Interview'}).click();
+  await expectGreeting();
+});
 
 test('the opening uses the notes area for the painting and restores the interview draft after a replay', async ({ page }) => {
   await page.setViewportSize({width:1728, height:943});
@@ -73,7 +139,7 @@ test('the opening uses the notes area for the painting and restores the intervie
   const draft = 'Ask what an arrival stamp means to Noor.';
   await quick.fill(draft);
   await notebook.click();
-  await expect(page.getByLabel('My requirements and open questions')).toHaveValue(draft);
+  await expect(page.getByLabel('My requirements and open questions')).toHaveJSProperty('innerText', draft);
   await page.getByRole('button', {name:'Close notebook'}).click();
   await page.getByRole('button', {name:'Briefing', exact:true}).click();
   await page.getByRole('button', {name:'Watch opening again'}).click();
@@ -81,10 +147,10 @@ test('the opening uses the notes area for the painting and restores the intervie
   await expect(quick).toBeHidden();
   await expect(notebook).toBeHidden();
   await opening.getByRole('button', {name:'Skip to interviews'}).click();
-  await expect(quick).toHaveValue(draft);
+  await expect(quick).toHaveJSProperty('innerText', draft);
   await page.reload({waitUntil:'domcontentloaded'});
   await expect(opening).toBeHidden();
-  await expect(quick).toHaveValue(draft);
+  await expect(quick).toHaveJSProperty('innerText', draft);
 });
 
 test('an existing interview draft saved before the opening was introduced resumes at the cast', async ({ page }) => {
@@ -93,7 +159,7 @@ test('an existing interview draft saved before the opening was introduced resume
     JSON.stringify({ version:1, speaker:'stage-manager', notes:'Find out what Mira saw.', history:[], pins:[] })));
   await page.reload();
   await expect(cast(page).getByRole('button', {name:'Mira Stage manager'})).toHaveAttribute('aria-pressed','true');
-  await expect(page.getByLabel('Quick notes')).toHaveValue('Find out what Mira saw.');
+  await expect(page.getByLabel('Quick notes')).toHaveText('Find out what Mira saw.');
   await expect(page.getByRole('region', {name:'Opening briefing'})).toBeHidden();
 });
 
