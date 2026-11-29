@@ -116,8 +116,20 @@ test('reset clears asked questions and dependent leads across reloads while keep
   await expect(await find('desk-entry')).toBeVisible();
   const notes = page.getByLabel('Quick notes', {exact:true});
   await notes.fill('Ask about rehearsals.');
-  page.once('dialog', dialog => dialog.accept());
-  await page.getByRole('button', {name:'Reset Interview'}).click();
+  await page.getByRole('button', {name:'Full screen', exact:true}).click();
+  const fullscreen = page.getByRole('button', {name:'Exit full screen'});
+  await expect(fullscreen).toHaveAttribute('aria-pressed','true');
+  const reset = page.getByRole('button', {name:'Reset Interview', exact:true});
+  const modal = page.getByRole('dialog', {name:'Reset this interview?'});
+  await reset.click();
+  await expect(modal.getByRole('button', {name:'Cancel'})).toBeFocused();
+  await modal.getByRole('button', {name:'Cancel'}).click();
+  await expect(reset).toBeFocused();
+  await expect(await find('desk-entry')).toBeVisible();
+  await reset.click();
+  await modal.getByRole('button', {name:'Reset Interview'}).click();
+  await expect(modal).toBeHidden();
+  await expect(fullscreen).toHaveAttribute('aria-pressed','true');
   for (const reload of [false, true]) {
     if (reload) await page.reload();
     await expect(await find('desk-entry')).toHaveCount(0);

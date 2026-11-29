@@ -223,8 +223,11 @@ export function mountInterview(root, {scenario, clips = {}}) {
     }
     opening.open(narrate);
   }
-  part('reset-interview').addEventListener('click', () => {
-    if (!window.confirm('Reset this interview? This clears asked questions, leads, and pinned quotes. Your written notes are kept.')) return;
+  const resetDialog = part('reset-dialog');
+  part('reset-interview').addEventListener('click', () => resetDialog.showModal());
+  part('cancel-reset').addEventListener('click', () => resetDialog.close());
+  part('confirm-reset').addEventListener('click', () => {
+    resetDialog.close();
     session.reset();
     changePerson(people.get(session.speaker));
     part('lead-notice').textContent = '';
