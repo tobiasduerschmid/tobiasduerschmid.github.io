@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { enterInterview } = require('./helpers/stakeholder-interview');
+const { enterInterview, muteTestSpeakers } = require('./helpers/stakeholder-interview');
 
 test('two accounts of “tomorrow” unlock a follow-up and accompany the learner into the Mars design exercise', async ({ page }) => {
   await enterInterview(page, '/SEBook/interviews/mars-friends/');
@@ -40,4 +40,78 @@ test('two accounts of “tomorrow” unlock a follow-up and accompany the learne
   await notebook.click();
   await expect(page.getByLabel('My requirements and open questions')).toHaveValue(draft);
   await expect(notes.getByRole('button', { name: /^Unpin/ })).toHaveCount(2);
+});
+
+test('background music starts with the briefing, follows locations and pauses in a hidden tab', async ({ page }) => {
+  await muteTestSpeakers(page);
+  await page.goto('/SEBook/interviews/mars-friends/');
+  const musicSwitch = page.getByRole('button', { name: 'Music', exact: true });
+  const music = page.getByRole('navigation', { name: 'Interview tools' }).locator('audio');
+  await expect(musicSwitch).toHaveAttribute('aria-pressed', 'true');
+  await expect(music).toHaveJSProperty('controls', false);
+  await expect(music).toBeHidden();
+  await expect(music).toHaveJSProperty('paused', true);
+  await expect(music).toHaveJSProperty('currentSrc', '');
+  await page.getByRole('button', { name: 'Start briefing' }).click();
+  const expectPlaying = async track => {
+    await expect(music).toHaveAttribute('src', new RegExp('/' + track + '\\.mp3$'));
+    await expect(music).toHaveJSProperty('paused', false);
+    await expect.poll(() => music.evaluate(audio => audio.currentTime)).toBeGreaterThan(.05);
+  };
+  await expectPlaying('intro');
+  await page.getByRole('button', { name: 'Skip to interviews' }).click();
+  await expectPlaying('ari');
+  await page.getByRole('button', { name: /^Noor\b/ }).click();
+  await expectPlaying('noor');
+  await page.getByRole('button', { name: /^Val\b/ }).click();
+  await expectPlaying('val');
+  await page.getByRole('button', { name: 'Briefing', exact: true }).click();
+  await page.getByRole('button', { name: 'Watch opening again' }).click();
+  await expectPlaying('intro');
+  await page.getByRole('button', { name: 'Skip to interviews' }).click();
+  await expectPlaying('val');
+
+  const stage = page.getByRole('region', { name: 'Stakeholder reply' });
+  await stage.getByLabel('Playback speed').selectOption('1.5');
+  await expect(stage.locator('audio')).toHaveJSProperty('playbackRate', 1.5);
+  await expect(music).toHaveJSProperty('playbackRate', 1);
+  async function setTabHidden(hidden) {
+    await page.evaluate(value => {
+      Object.defineProperty(document, 'hidden', { configurable: true, value });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, hidden);
+  }
+  await setTabHidden(true);
+  await expect(music).toHaveJSProperty('paused', true);
+  await setTabHidden(false);
+  await expectPlaying('val');
+  await musicSwitch.click();
+  await expect(musicSwitch).toHaveAttribute('aria-pressed', 'false');
+  await expect(music).toHaveJSProperty('paused', true);
+  await setTabHidden(true);
+  await setTabHidden(false);
+  await page.getByRole('button', { name: /^Ari\b/ }).click();
+  await expect(music).toHaveJSProperty('paused', true);
+  await musicSwitch.press('Space');
+  await expectPlaying('ari');
+});
+
+test('Music offers a retry after a track fails to load', async ({ page }) => {
+  const introTrack = '**/music/mars-friends/intro.mp3';
+  // Exercise a temporary network failure, followed by the real file on retry.
+  await page.route(introTrack, route => route.abort('internetdisconnected'));
+  await muteTestSpeakers(page);
+  await page.goto('/SEBook/interviews/mars-friends/');
+  await page.getByRole('button', { name: 'Start briefing' }).click();
+  const status = page.getByRole('status').filter({ hasText: 'Background music could not play' });
+  const toggle = page.getByRole('button', { name: 'Music', exact: true });
+  await expect(status).toBeVisible();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+
+  await page.unroute(introTrack);
+  await toggle.click();
+  const music = page.getByRole('navigation', { name: 'Interview tools' }).locator('audio');
+  await expect.poll(() => music.evaluate(audio => audio.currentTime)).toBeGreaterThan(.05);
+  await expect(status).toHaveCount(0);
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
 });

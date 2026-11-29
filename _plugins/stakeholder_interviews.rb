@@ -27,11 +27,31 @@ module StakeholderInterviews
           validate_image(site, id, "#{person['id']} portrait", person['portrait']) if person.key?('portrait')
         end
         validate_opening(id, scenario) if scenario.key?('opening')
+        validate_music(site, id, scenario) if scenario.key?('music')
         emit_interview(site, id, scenario)
       end
     end
 
     private
+
+    def validate_music(site, id, scenario)
+      tracks = scenario['music']
+      unless tracks.is_a?(Hash) && !tracks.empty?
+        raise Jekyll::Errors::FatalException, "#{id}: music must map scene IDs to MP3 files"
+      end
+
+      scenes = scenario.fetch('stakeholders').map { |person| person.fetch('id') }
+      scenes << 'opening' if scenario['opening']
+      tracks.each do |scene, path|
+        unless scenes.include?(scene)
+          raise Jekyll::Errors::FatalException, "#{id}/#{scene}: unknown music scene"
+        end
+        unless path.is_a?(String) && path.match?(%r{\A/(?:[\w-]+/)*[\w-]+\.mp3\z}) &&
+               File.file?(site.in_source_dir(path)) && File.size?(site.in_source_dir(path))
+          raise Jekyll::Errors::FatalException, "#{id}/#{scene}: music must name an existing local MP3"
+        end
+      end
+    end
 
     def validate_opening(id, scenario)
       opening = scenario['opening']

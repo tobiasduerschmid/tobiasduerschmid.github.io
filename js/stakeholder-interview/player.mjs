@@ -1,5 +1,6 @@
 import {Interview} from './conversation.mjs';
 import {createInterviewStage} from './stage.mjs';
+import {bindMusic} from './music.mjs';
 import {createOpening} from './opening.mjs';
 import {bindScenery} from './scenery.mjs';
 import {interviewProgress} from './progress.mjs';
@@ -18,6 +19,7 @@ export function mountInterview(root, {scenario, clips = {}}) {
   const session = new Interview(scenario, saved);
   const media = {baseUrl:root.dataset.speechBase, clips};
   const stage = createInterviewStage(part('interview-stage'), media);
+  const selectMusic = bindMusic(root, scenario.music);
   const showScenery = bindScenery(part('scenery-toggle'), stage.setAmbientMotion);
   const people = new Map(scenario.stakeholders.map(person => [person.id, person]));
   let entered = false;
@@ -124,6 +126,7 @@ export function mountInterview(root, {scenario, clips = {}}) {
   function changePerson(person, turn = session.lastReply(person.id), play = false) {
     part('discovery').hidden = true;
     session.speaker = person.id;
+    selectMusic(person.id);
     for (const item of part('people').children) item.setAttribute('aria-pressed', String(item.dataset.person === person.id));
     part('phrase').value = '';
     part('kind').value = '';
@@ -207,7 +210,10 @@ export function mountInterview(root, {scenario, clips = {}}) {
       if (fromOpening) meetPerson(person);
       else changePerson(person);
       renderLeads();
-    } else showScenery(part('interview-stage'));
+    } else {
+      selectMusic(session.speaker);
+      showScenery(part('interview-stage'));
+    }
     if (fromOpening && !root.querySelector('[popover]:popover-open')) {
       part('people').querySelector('[aria-pressed="true"]').focus();
     }
@@ -221,6 +227,7 @@ export function mountInterview(root, {scenario, clips = {}}) {
       skip.href = '#interview-opening-title';
       skip.textContent = 'Skip to briefing';
     }
+    selectMusic('opening');
     opening.open(narrate);
   }
   const resetDialog = part('reset-dialog');

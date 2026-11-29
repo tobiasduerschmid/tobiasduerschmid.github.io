@@ -88,7 +88,7 @@ def spoken_form(text, pronunciations):
 
 
 def load_delivery(scenario):
-    """Respellings, each stakeholder voice's speaking pace, and the silence that ends every recording."""
+    """Read the recording settings shared by the renderer and manifest checks."""
     import yaml
 
     config = yaml.safe_load((ROOT / "_data/stakeholder_interviews" / f"{scenario}.yml").read_text())
@@ -98,7 +98,11 @@ def load_delivery(scenario):
     rest = float(config.get("rest", 0))
     if not 0 <= rest <= 1:
         raise ValueError(f"{scenario}: rest must lie between 0 and 1 second")
-    return config.get("pronunciations") or {}, {person["voice"]: pace for person in config["stakeholders"]}, rest
+    gain_db = float(config.get("speech_gain_db", 0))
+    if not 0 <= gain_db <= 6:
+        raise ValueError(f"{scenario}: speech_gain_db must lie between 0 and 6")
+    paces = {person["voice"]: pace for person in config["stakeholders"]}
+    return config.get("pronunciations") or {}, paces, rest, gain_db
 
 
 def read_index(path):
@@ -170,7 +174,7 @@ def publish(lines, voices, directory, manifest, encode, retakes=()):
 
 
 def main():
-    from narration_speech.audio import quicken, rest, write_mp3
+    from narration_speech.audio import PEAK_CEILING, quicken, rest, write_mp3
     from narration_speech.cache import cue_speech
     from narration_speech.voices import open_speaker, registered_voice
 
@@ -183,15 +187,16 @@ def main():
     parser.add_argument("--work-dir", type=Path, default=Path.home() / ".cache/sebook-narration/interviews")
     args = parser.parse_args()
     lines = load_lines(args.scenario)
-    pronunciations, paces, silence = load_delivery(args.scenario)
+    pronunciations, paces, silence, gain_db = load_delivery(args.scenario)
     speakers = {}
     for voice in sorted({voice for _, voice, _ in lines}):
         if not registered_voice(voice):
             parser.error(f"Unknown registered Drama 3 voice {voice!r}")
         speakers[voice] = open_speaker(voice, 1, server=args.server, takes=args.takes)
-    # A changed pace or closing silence is a different recording of the same take.
+    # A delivery change needs a new encoding of the same take.
     identities = {voice: actor.identity + (f"@pace{paces[voice]:g}/2" if paces.get(voice, 1) != 1 else "")
-                  + (f"@rest{silence:g}" if silence else "") for voice, actor in speakers.items()}
+                  + (f"@rest{silence:g}" if silence else "")
+                  + (f"@gain{gain_db:g}" if gain_db else "") for voice, actor in speakers.items()}
     media = ROOT / "assets/stakeholder-interviews/speech"
     manifest = ROOT / "_data/stakeholder_interview_audio" / f"{args.scenario}.json"
     if not args.check:
@@ -203,7 +208,13 @@ def main():
             if speech.needs_review:
                 print(f"Review {key}: {', '.join(speech.mismatch.differences(speech.heard))}", flush=True)
             data = io.BytesIO()
-            write_mp3(data, quicken(rest(speech.samples, silence), paces.get(voice, 1)))
+            samples = quicken(rest(speech.samples, silence), paces.get(voice, 1))
+            if gain_db:
+                peak = float(abs(samples).max())
+                if peak:
+                    gain = min(10 ** (gain_db / 20), PEAK_CEILING / peak)
+                    samples = samples * gain
+            write_mp3(data, samples)
             print(f"Encoded {key}", flush=True)
             return data.getvalue()
 

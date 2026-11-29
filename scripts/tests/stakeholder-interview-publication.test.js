@@ -84,6 +84,30 @@ test('an incremental Jekyll build publishes independent scenario pages, catalog 
   }
 });
 
+test('publishing a soundtrack requires an existing MP3 for a known scene', t => {
+  const site = fixture(t);
+  const setting = scenario('museum', 'Curator');
+  const file = 'assets/stakeholder-interviews/music/gallery.mp3';
+  const source = '_data/stakeholder_interviews/museum.yml';
+  setting.music = { guide: '/' + file };
+  site.write(source, yaml.dump(setting));
+
+  const missing = site.build();
+  assert.notEqual(missing.status, 0);
+  assert.match(missing.stderr, /museum.*guide.*existing local MP3/);
+
+  site.write(file, 'background music');
+  const published = site.build();
+  assert.equal(published.status, 0, published.stderr);
+  assert.deepEqual(JSON.parse(site.output('museum/scenario.json')).scenario.music, setting.music);
+
+  setting.music = { misspelled: '/' + file };
+  site.write(source, yaml.dump(setting));
+  const unknown = site.build();
+  assert.notEqual(unknown.status, 0);
+  assert.match(unknown.stderr, /museum.*misspelled.*unknown music scene/);
+});
+
 test('publishes each student recording for its selected voice and drops only outdated lines after edits', t => {
   const site = fixture(t);
   const setting = scenario('rail', 'Dispatcher');
