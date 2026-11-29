@@ -7,13 +7,15 @@ permalink: /SEBook/interviews/mars-friends/design/
 
 # Design the next breakfast
 
-Ari and Noor each kept the breakfast they had promised. Each of them ate alone. The Mars residents’ cooperative has one question for your software company: **How can two friends keep a promise about a shared moment when they live by different days, a message needs minutes to cross, and a shift can move one friend’s morning overnight?**
+Ari and Noor each kept the breakfast they had promised. Each of them ate alone. The Mars residents’ cooperative has one question for your software company: **How can two friends keep a promise about a shared moment when they live by different days, a message needs minutes to cross, and their two mornings slide further apart every week?**
 
-Bring your notebook from the [stakeholder interviews]({{ '/SEBook/interviews/mars-friends/' | relative_url }}). Pick one answer that changed how you understood that Saturday. What did you believe before you heard it? Wednesday’s breakfast worked and Saturday’s did not. What changed in between, and who knew?
+Bring your notebook from the [stakeholder interviews]({{ '/SEBook/interviews/mars-friends/' | relative_url }}). Pick one answer that changed how you understood that Saturday. What did you believe before you heard it? The first Saturday’s breakfast worked and the third did not. What changed in between, and who could have seen it coming?
 
 ## What counts as keeping the promise?
 
 Ari’s wishlist had one item: “Tell me the moment Noor has read my message”. That is a feature. Reconstruct what Ari did while waiting, then write down what Ari needed to know in order to decide what to do next. Check it against what Noor is willing to share and what Val says the relay can establish.
+
+Ari also told you how messages travel, with complete confidence. List what he said about “Sent”, about sending again, and about Mars time. Which of those did Val correct? A stakeholder is the authority on what they did and what they need. For how the system works, check with the person who runs it, and check each account against the others before you write a requirement.
 
 Write at least three user stories, one for each person you interviewed: a friend on Earth, a resident on Mars, and the steward of the relay. Take each benefit from that person’s own words. For every story, mark which part is the outcome that person needs and which part is a feature somebody proposed.
 
@@ -25,7 +27,7 @@ Use these fictional incidents to compare two plausible designs. For each one, wr
 
 | Incident | Decision for the product team |
 | --- | --- |
-| Ari has put an ending under the virtual mug. Noor’s roster changes, and by her next breakfast she has written nothing. | Who may open what now? Compare holding both endings until both are written with sealing each one until its reader’s breakfast. Who can call a tin week, and what does the other friend see? |
+| Ari has put an ending under the virtual mug. The greenhouse takes Noor’s whole week, and by her next breakfast she has written nothing. | Who may open what now? Compare holding both endings until both are written with sealing each one until its reader’s breakfast. Who can call a tin week, and what does the other friend see? |
 | The ending has reached the habitat, and its delivery receipt is still waiting at the station. In a second run, the ending itself is still waiting for a pass. Ari has exactly the same evidence on Earth in both runs. | What can the service truthfully tell Ari in both cases? What new evidence would justify changing those words, and how old is that evidence when it arrives? |
 | The story ending arrives after Noor’s breakfast. A photo of burnt toast arrives just as late. | Which should stay sealed, which can appear as soon as she is up, and who marks the difference? What must never appear on a lock screen? |
 
