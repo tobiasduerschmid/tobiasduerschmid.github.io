@@ -40,7 +40,10 @@ test('the desktop toolbar drops its button labels to keep the scenario title on 
   expect(await titleLines(title), 'the published title fits on a wide screen').toEqual({count:1, fits:true});
   const briefing = page.getByRole('button', {name:'Briefing', exact:true});
   const label = briefing.getByText('Briefing', {exact:true});
-  expect((await label.boundingBox()).height).toBeGreaterThan(1);
+  const briefingLabel = await label.boundingBox();
+  const autosaveLabel = await page.getByRole('navigation', {name:'Interview tools'}).getByText('Autosave', {exact:true}).boundingBox();
+  expect(briefingLabel.height).toBeGreaterThan(1);
+  expect(Math.abs(autosaveLabel.y - briefingLabel.y)).toBeLessThanOrEqual(1);
   for (const width of [1024,780]) {
     await page.setViewportSize({width,height:740});
     expect((await label.boundingBox()).height).toBeLessThanOrEqual(1);

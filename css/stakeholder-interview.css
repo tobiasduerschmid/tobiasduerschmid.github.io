@@ -18,13 +18,11 @@ body.interview-page {
 }
 html.dark-mode .interview { --interview-lead-gold: var(--sebook-gold); }
 @media screen {
-  .interview .is-spoken-sentence { color: #005587; }
   .interview .is-spoken-sentence > span {
     text-decoration: underline;
     text-decoration-thickness: 1px;
     text-underline-offset: .15em;
   }
-  html.dark-mode .interview .is-spoken-sentence { color: var(--sebook-gold); }
 }
 .interview *, .interview ::before, .interview ::after { box-sizing: border-box; }
 .interview [hidden] { display: none !important; }
@@ -81,9 +79,7 @@ html body.interview-page a.interview-skip:focus { outline: var(--focus-width) so
   height: 1.6em; border: 1px solid currentColor; border-radius: var(--radius-circle);
   font-size: 1em; line-height: 1; text-decoration: none;
 }
-.interview-autosave {
-  position: relative; display: inline-flex; align-items: center; column-gap: .23em; cursor: pointer;
-}
+.interview-autosave { position: relative; cursor: pointer; }
 .interview-autosave input {
   appearance: none; position: absolute; inset: 0; inline-size: 100%; block-size: 100%;
   margin: 0; padding: 0; border: 0; border-radius: inherit; background: transparent; cursor: pointer;
@@ -96,10 +92,10 @@ html body.interview-page a.interview-skip:focus { outline: var(--focus-width) so
 }
 .interview-tools { flex: none; justify-content: end; gap: .2em; }
 .interview .interview-tools :is(button,.interview-autosave) {
-  min-height: max(24px,1.75em); padding: .12em .48em; color: white; background: transparent;
+  display: inline-flex; align-items: center; gap: .42em;
+  min-height: max(24px,1.75em); margin: 0; padding: .12em .48em; color: white; background: transparent;
   border: 2px solid transparent; border-radius: var(--radius-pill); font-weight: 700; line-height: 1.3;
 }
-.interview-tools i { margin-inline-end: .2em; }
 html.dark-mode .interview-theme__light, html:not(.dark-mode) .interview-theme__dark { display: none; }
 html body.interview-page .interview a.interview-exit:any-link { color: white !important; }
 .interview .interview-tools :is(button:enabled,.interview-autosave):hover,
@@ -313,9 +309,8 @@ html:has(body.interview-page) { scroll-padding-bottom: calc(8 * var(--font-size-
 @container interview-viewport (max-width: 1300px) {
   .interview-tools { gap: .12em; }
   .interview .interview-tools :is(button,.interview-autosave) {
-    display: grid; place-items: center; width: 1.8em; min-height: 1.8em; padding: 0;
+    display: grid; place-items: center; gap: 0; width: 1.8em; min-height: 1.8em; padding: 0;
   }
-  .interview-tools i { margin: 0; }
   .interview-tool-label {
     position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
     overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;

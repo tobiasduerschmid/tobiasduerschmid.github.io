@@ -192,9 +192,9 @@ test('the narrated briefing highlights the current sentence and follows playback
   await expect(first).toHaveCSS('text-decoration-line', 'none');
 
   await page.evaluate(() => document.documentElement.classList.remove('dark-mode'));
-  await expect(second).toHaveCSS('color', 'rgb(0, 85, 135)');
+  await expect(second).toHaveCSS('color', await first.evaluate(sentence => getComputedStyle(sentence).color));
   await page.evaluate(() => document.documentElement.classList.add('dark-mode'));
-  await expect(second).toHaveCSS('color', 'rgb(255, 209, 0)');
+  await expect(second).toHaveCSS('color', await first.evaluate(sentence => getComputedStyle(sentence).color));
   await briefing.getByRole('button', {name:'Replay briefing', exact:true}).click();
   await expect(first).toHaveCSS('text-decoration-line', 'underline');
   await expect(second).toHaveCSS('text-decoration-line', 'none');
