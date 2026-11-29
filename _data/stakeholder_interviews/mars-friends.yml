@@ -115,7 +115,7 @@ stakeholders:
         facialHair: trimmed-beard
     voice: drama3-jules
     introEmotion: warm
-    intro: Hey, I'm Ari. You've caught me in my kitchen in Seattle. I've got coffee, and I've burnt the toast again, so, normal morning. Noor says you're the people building the new messaging thing? Ask me whatever. Just so you know, last Saturday is still kind of a sore spot.
+    intro: Hey, I'm Ari. You've caught me in my kitchen in Seattle. I've got coffee, and I've burnt the toast again, so, normal morning. Noor says you're the people building the new messaging thing? I'm so glad that you'll help me keep our breakfasts. Breakfasts with Noor are the best part of my week. Ask me whatever you need to know.
     turns:
       # Three ways to begin. The wishlist answers with a feature. The need behind it comes out in the follow-ups.
       - id: ari-ritual
@@ -583,7 +583,7 @@ stakeholders:
       accessories: [wireframe-glasses]
     voice: drama3-ren
     introEmotion: neutral
-    intro: Hi, Val here, on the relay station. I look after the relay that carries people's messages. I should say up front, it carries them by itself. Nobody up here reads messages or passes them along. If I go quiet for a second, I'm checking the log, not dodging the question.
+    intro: Hi, Val here, on the relay station. I look after the relay that carries people's messages. I should say up front, it carries them by itself. Nobody up here reads messages or passes them along.
     turns:
       # Two ways to begin
       - id: val-shift
@@ -600,7 +600,7 @@ stakeholders:
         label: Walk me through a message's trip from Seattle to the habitat.
         keywords: [trip, journey, route, how it works, process, path, relay]
         emotion: neutral
-        reply: Sure. It's three stretches, and nobody touches it on any of them. First it crosses from Earth to the station by radio. That takes minutes, because radio only goes at the speed of light and Mars is a long way off. Then it waits here until the habitat comes around underneath us. We call that a pass, and on it the message lands in the habitat's inbox, which marks it delivered. The last hop is from that inbox to Noor's tablet.
+        reply: Sure. It's three steps. First it crosses from Earth to the station by radio. That takes minutes, because radio only goes at the speed of light and Mars is a long way off. Then it waits here until the habitat comes around underneath us. We call that a pass, and on it the message lands in the habitat's inbox, which marks it delivered. The last hop is from that inbox to Noor's tablet.
         evidence: Then it waits here until the habitat comes around underneath us.
       - id: val-means-pass
         kind: Probe
@@ -768,7 +768,7 @@ stakeholders:
         label: Is there anything a personal message must never do to the relay?
         keywords: [limits, constraints, never, size, photos, capacity, operations]
         emotion: neutral
-        reply: Get in the way of operations traffic. That's the one rule. A pass only carries so much, and work orders go first. One photo of a mug is fine. Somebody's forty holiday photos will sit here for days, and they'll think it's lost. Nobody told them it was big before they hit send. The first they hear about passes is from me, three days later, which is nobody's idea of good news.
+        reply: Get in the way of operations traffic. That's the one rule. A pass only carries so much, and work orders go first. One photo of a mug is fine. Somebody's hundred holiday photos will sit here for days, and they'll think it's lost. Nobody told them it was big before they hit send. The first they hear about passes is from me, three days later, which is nobody's idea of good news.
         evidence: Nobody told them it was big before they hit send.
       # The morning test and what it leaves out
       - id: val-boundary
