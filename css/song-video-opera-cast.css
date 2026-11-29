@@ -743,3 +743,110 @@
 .oc-figure--flight-crew .oc-flight-piping { fill: none; stroke: #91aca9; stroke-width: .65; }
 .oc-figure--flight-crew .oc-flight-patch { fill: #223c52; stroke: #dfb472; stroke-width: .65; }
 .oc-figure--flight-crew .oc-flight-orbit { fill: none; stroke: #f3d6a6; stroke-width: .65; stroke-linecap: round; }
+
+/* Close-up costumes (the stakeholder interviews' casual hoodie and flight
+ * jacket): form light carried by copies of each garment's outline, seams
+ * and topstitching, folds, and hardware. Like all stage artwork they keep
+ * their palette in both page themes; print hides the stage. */
+.oc-form-shade,
+.oc-hood-lining,
+.oc-hand-volume { stroke: none; }
+.oc-form-side-stop-0 { stop-color: var(--oc-cloth-shade); stop-opacity: 0.3; }
+.oc-form-side-stop-1 { stop-color: var(--oc-cloth-shade); stop-opacity: 0.12; }
+.oc-form-side-stop-2,
+.oc-form-side-stop-3 { stop-color: var(--oc-cloth-shade); stop-opacity: 0; }
+.oc-form-side-stop-4 { stop-color: var(--oc-cloth-shade); stop-opacity: 0.2; }
+.oc-form-side-stop-5 { stop-color: var(--oc-cloth-shade); stop-opacity: 0.5; }
+.oc-form-collar-stop-0 { stop-color: var(--oc-occlusion); stop-opacity: 0.5; }
+.oc-form-collar-stop-1 { stop-color: var(--oc-occlusion); stop-opacity: 0.2; }
+.oc-form-collar-stop-2 { stop-color: var(--oc-occlusion); stop-opacity: 0; }
+.oc-form-armpit-stop-0 { stop-color: var(--oc-occlusion); stop-opacity: 0.42; }
+.oc-form-armpit-stop-1 { stop-color: var(--oc-occlusion); stop-opacity: 0; }
+.oc-fold-light { fill: none; stroke: var(--oc-cloth-light); stroke-width: 0.6; stroke-linecap: round; opacity: 0.45; }
+.oc-seam-line { fill: none; stroke: var(--oc-cloth-shade); stroke-width: 0.75; stroke-linecap: round; opacity: 0.75; }
+.oc-topstitch { fill: none; stroke: var(--oc-stitch); stroke-width: 0.3; stroke-dasharray: 0.9 0.6; stroke-linecap: round; opacity: 0.8; }
+.oc-topstitch--trousers { stroke: var(--oc-trouser-stitch); }
+.oc-pocket-gap { fill: var(--oc-occlusion); opacity: 0.6; }
+.oc-legs .oc-pocket-gap { fill: #0b0c10; opacity: 0.22; }
+.oc-fly,
+.oc-trouser-fold { fill: none; stroke: #0b0c10; stroke-width: 0.6; stroke-linecap: round; opacity: 0.32; }
+.oc-trouser-fold-light { fill: none; stroke: #ffffff; stroke-width: 0.5; stroke-linecap: round; opacity: 0.2; }
+.oc-rib--cuff { stroke: var(--oc-cuff-rib); }
+
+/* The hoodie's hood, drawstrings, and pocket. */
+.oc-hood-volume-stop-0 { stop-color: var(--oc-cloth-light); stop-opacity: 0.35; }
+.oc-hood-volume-stop-1 { stop-color: var(--oc-cloth-light); stop-opacity: 0; }
+.oc-hood-volume-stop-2 { stop-color: var(--oc-occlusion); stop-opacity: 0.35; }
+.oc-hood-lining-stop-0 { stop-color: var(--oc-occlusion); }
+.oc-hood-lining-stop-1 { stop-color: var(--oc-lining); }
+.oc-hood-lining-stop-2 { stop-color: var(--oc-lining-light); }
+.oc-hood-rim { fill: none; stroke: var(--oc-cloth-light); stroke-width: 1.1; stroke-linecap: round; opacity: 0.7; }
+.oc-hood-band { fill: var(--oc-cloth); }
+.oc-eyelet { fill: #d9dee6; stroke: #4b515c; stroke-width: 0.35; }
+.oc-eyelet-hole { fill: #2a1a12; }
+.oc-drawstring-shade { fill: none; stroke: #b7bfcb; stroke-width: 0.4; stroke-linecap: round; }
+.oc-cord-shadow { fill: none; stroke: var(--oc-occlusion); stroke-width: 1; stroke-linecap: round; opacity: 0.3; }
+.oc-aglet-shine { fill: none; stroke: #ffffff; stroke-width: 0.35; stroke-linecap: round; opacity: 0.85; }
+.oc-pocket-volume-stop-0 { stop-color: var(--oc-cloth-light); stop-opacity: 0.18; }
+.oc-pocket-volume-stop-1 { stop-color: var(--oc-cloth-light); stop-opacity: 0; }
+.oc-pocket-volume-stop-2 { stop-color: var(--oc-occlusion); stop-opacity: 0.3; }
+
+/* The flight jacket's hardware, welts, patch, and pen pocket. */
+.oc-collar-volume-stop-0 { stop-color: var(--oc-cloth-light); stop-opacity: 0.3; }
+.oc-collar-volume-stop-1 { stop-color: var(--oc-cloth-light); stop-opacity: 0; }
+.oc-collar-volume-stop-2 { stop-color: var(--oc-occlusion); stop-opacity: 0.4; }
+.oc-piping-shadow { fill: none; stroke: var(--oc-occlusion); stroke-width: 0.6; stroke-linecap: round; opacity: 0.45; }
+.oc-welt-band { fill: var(--oc-cloth-shade); stroke: var(--oc-occlusion); stroke-width: 0.35; stroke-linejoin: round; opacity: 0.85; }
+.oc-zip-tape { fill: var(--oc-zip-tape); }
+.oc-zip-teeth { fill: none; stroke: #8c9ba5; stroke-width: 0.76; stroke-dasharray: 0.4 0.4; }
+.oc-zip-teeth--small { stroke: #7d8c96; stroke-width: 0.55; stroke-dasharray: 0.32 0.32; }
+.oc-zip-stop,
+.oc-zip-slider { fill: #c7d0d8; stroke: #3b4650; stroke-width: 0.35; stroke-linejoin: round; }
+.oc-zip-hole { fill: #2a3540; }
+.oc-patch-satin { fill: none; stroke: #dfb472; stroke-width: 0.32; stroke-linecap: round; opacity: 0.9; }
+.oc-patch-planet { fill: #c8613a; }
+.oc-patch-star { fill: #f3d6a6; }
+.oc-sleeve-pocket { fill: var(--oc-occlusion); fill-opacity: 0.12; stroke: var(--oc-occlusion); stroke-width: 0.45; stroke-linejoin: round; }
+.oc-sleeve-pocket-flap { fill: var(--oc-cloth-light); fill-opacity: 0.2; stroke: var(--oc-occlusion); stroke-width: 0.45; stroke-linejoin: round; }
+.oc-pen-cap { fill: #d9dee6; stroke: #3b4650; stroke-width: 0.3; }
+.oc-pen-clip { fill: none; stroke: #8a96a3; stroke-width: 0.35; stroke-linecap: round; }
+.oc-cuff-tab { fill: var(--oc-cloth); stroke: var(--oc-occlusion); stroke-width: 0.4; stroke-linejoin: round; }
+.oc-snap { fill: #c7d0d8; stroke: #3b4650; stroke-width: 0.3; }
+.oc-snap-shine { fill: none; stroke: #ffffff; stroke-width: 0.3; stroke-linecap: round; }
+
+/* Close-up hands: a rounded light like the worn face's, knuckles, and the
+ * face's warm anatomical edge ink (its contrast line turns light on deep skin). */
+.oc-hand-volume-stop-0 { stop-color: var(--oc-skin-light); stop-opacity: 0.45; }
+.oc-hand-volume-stop-1 { stop-color: var(--oc-skin); stop-opacity: 0; }
+.oc-hand-volume-stop-2 { stop-color: var(--oc-skin-shade); stop-opacity: 0.4; }
+.oc-hand-volume-stop-3 { stop-color: var(--oc-skin-shade); stop-opacity: 0.75; }
+.oc-knuckle-light { fill: none; stroke: var(--oc-skin-light); stroke-width: 0.45; stroke-linecap: round; opacity: 0.75; }
+.oc-art--hero .oc-hand-volume-stop-0 { stop-color: var(--hero-skin-highlight-soft); }
+.oc-art--hero .oc-hand-volume-stop-1 { stop-color: var(--hero-skin-light); }
+.oc-art--hero .oc-hand-volume-stop-2 { stop-color: var(--hero-skin-mid); }
+.oc-art--hero .oc-hand-volume-stop-3 { stop-color: var(--hero-skin-shadow, var(--hero-skin)); }
+.oc-art--hero .oc-knuckle-light { stroke: var(--hero-hand-highlight, var(--hero-skin-highlight-soft)); }
+:is(.oc-figure--casual-hoodie, .oc-figure--flight-crew).oc-art--hero .oc-hand-outline { stroke: var(--hero-face-edge-ink, var(--hero-face-line)); }
+
+/* Ari's rust hoodie over stone chinos. */
+.oc-figure--casual-hoodie {
+  --oc-occlusion: #4a1a06;
+  --oc-stitch: #f0a273;
+  --oc-lining: #8c3a12;
+  --oc-lining-light: #a8481a;
+  --oc-cuff-rib: #6d2c0e;
+  --oc-trouser-stitch: #7c7259;
+}
+.oc-figure--casual-hoodie .oc-cuff { fill: #a84a1b; }
+
+/* The crew's teal flight jacket: knit hem and cuffs, and dark cargo trousers. */
+.oc-figure--flight-crew {
+  --oc-occlusion: #0c1c24;
+  --oc-stitch: #8fb0b2;
+  --oc-cuff-rib: #2f5060;
+  --oc-trouser-stitch: #4d5563;
+  --oc-zip-tape: #1d2f39;
+}
+.oc-figure--flight-crew .oc-cuff,
+.oc-figure--flight-crew .oc-rib-band { fill: #1f3744; }
+.oc-figure--flight-crew .oc-rib { stroke: #2f5060; }

@@ -1259,7 +1259,7 @@
 
 </g>
 
-<g class="orrery-legend"><rect x="894" y="224.6" width="240.23" height="30.8" rx="6" fill="#020d1c" fill-opacity=".8" stroke="#5fdcff" stroke-opacity=".75"/><path d="M900 239.4h18" stroke="#ffe7a0" stroke-width="2.6" stroke-linecap="round"/><text x="1027.12" y="246" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="20" font-weight="650" fill="#eafcff"><tspan x="1027.12" dy="0">Light time 3–22 min</tspan></text></g>
+<g class="orrery-legend"><rect x="886" y="252.4" width="240.23" height="30.8" rx="6" fill="#020d1c" fill-opacity=".8" stroke="#5fdcff" stroke-opacity=".75"/><path d="M892 267.2h18" stroke="#ffe7a0" stroke-width="2.6" stroke-linecap="round"/><text x="1019.12" y="273.8" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="20" font-weight="650" fill="#eafcff"><tspan x="1019.12" dy="0">Light time 3–22 min</tspan></text></g>
 
 </g>
 <rect width="1200" height="740" fill="url(#grain)" opacity=".5"/>

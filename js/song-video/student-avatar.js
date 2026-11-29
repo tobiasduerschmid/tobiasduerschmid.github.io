@@ -446,17 +446,26 @@
   }
 
   /** Tapered lip surfaces share one seam, so the lips stay joined as they move. */
-  function closedLipPaths([width, left, centre, right, upper, lower]) {
+  /**
+   * Closed lips from their landmarks. rounding 0 keeps each half an S-curve
+   * that leaves the corners level; rounding 1 turns the seam and both lip
+   * outlines into one smooth crescent whose corners rise into the cheeks,
+   * as a smiling mouth does (the control point a third of the way toward
+   * the centre makes each half a parabola).
+   */
+  function closedLipPaths([width, left, centre, right, upper, lower], rounding = 0) {
     const p = (x, y) => `${(x * width).toFixed(3)} ${y.toFixed(3)}`;
-    const across = `M${p(-1, left)} C${p(-0.65, left)} ${p(-0.35, centre)} ${p(0, centre)} C${p(0.35, centre)} ${p(0.65, right)} ${p(1, right)}`;
-    const back = `C${p(0.65, right)} ${p(0.35, centre)} ${p(0, centre)} C${p(-0.35, centre)} ${p(-0.65, left)} ${p(-1, left)} Z`;
+    const toward = (corner, middle, share = 2 / 3) => corner + (middle - corner) * share * rounding;
+    const [leftSeam, rightSeam] = [toward(left, centre), toward(right, centre)];
+    const across = `M${p(-1, left)} C${p(-0.65, leftSeam)} ${p(-0.35, centre)} ${p(0, centre)} C${p(0.35, centre)} ${p(0.65, rightSeam)} ${p(1, right)}`;
+    const back = `C${p(0.65, rightSeam)} ${p(0.35, centre)} ${p(0, centre)} C${p(-0.35, centre)} ${p(-0.65, leftSeam)} ${p(-1, left)} Z`;
     return {
       shadow: `M${p(-0.58, centre + lower + 0.04)} C${p(-0.3, centre + lower + 0.1)} ${p(0.3, centre + lower + 0.1)} ${p(0.58, centre + lower + 0.04)} C${p(0.3, centre + lower + 0.15)} ${p(-0.3, centre + lower + 0.15)} ${p(-0.58, centre + lower + 0.04)} Z`,
-      upper: `M${p(-1, left)} C${p(-0.68, left - 0.01)} ${p(-0.42, centre - upper)} ${p(-0.18, centre - upper * 0.9)} C${p(-0.08, centre - upper * 0.8)} ${p(-0.07, centre - upper * 0.25)} ${p(0, centre - upper * 0.2)} C${p(0.07, centre - upper * 0.25)} ${p(0.08, centre - upper * 0.8)} ${p(0.18, centre - upper * 0.9)} C${p(0.42, centre - upper)} ${p(0.68, right - 0.01)} ${p(1, right)} ${back}`,
-      lower: `${across} C${p(0.68, right + 0.045)} ${p(0.42, centre + lower)} ${p(0, centre + lower)} C${p(-0.42, centre + lower)} ${p(-0.68, left + 0.045)} ${p(-1, left)} Z`,
+      upper: `M${p(-1, left)} C${p(-0.68, toward(left - 0.01, centre - upper, 0.6))} ${p(-0.42, centre - upper)} ${p(-0.18, centre - upper * 0.9)} C${p(-0.08, centre - upper * 0.8)} ${p(-0.07, centre - upper * 0.25)} ${p(0, centre - upper * 0.2)} C${p(0.07, centre - upper * 0.25)} ${p(0.08, centre - upper * 0.8)} ${p(0.18, centre - upper * 0.9)} C${p(0.42, centre - upper)} ${p(0.68, toward(right - 0.01, centre - upper, 0.6))} ${p(1, right)} ${back}`,
+      lower: `${across} C${p(0.68, toward(right + 0.045, centre + lower, 0.6))} ${p(0.42, centre + lower)} ${p(0, centre + lower)} C${p(-0.42, centre + lower)} ${p(-0.68, toward(left + 0.045, centre + lower, 0.6))} ${p(-1, left)} Z`,
       reflection: `M${p(-0.42, centre + lower * 0.58)} C${p(-0.18, centre + lower * 0.69)} ${p(0.18, centre + lower * 0.69)} ${p(0.42, centre + lower * 0.58)} C${p(0.18, centre + lower * 0.91)} ${p(-0.18, centre + lower * 0.91)} ${p(-0.42, centre + lower * 0.58)} Z`,
       edge: `M${p(-0.38, centre + lower * 0.86)} Q${p(0, centre + lower * 1.12)} ${p(0.38, centre + lower * 0.86)}`,
-      seam: `${across} C${p(0.65, right + 0.015)} ${p(0.35, centre + 0.045)} ${p(0, centre + 0.04)} C${p(-0.35, centre + 0.045)} ${p(-0.65, left + 0.015)} ${p(-1, left)} Z`,
+      seam: `${across} C${p(0.65, rightSeam + 0.015)} ${p(0.35, centre + 0.045)} ${p(0, centre + 0.04)} C${p(-0.35, centre + 0.045)} ${p(-0.65, leftSeam + 0.015)} ${p(-1, left)} Z`,
     };
   }
 
@@ -589,6 +598,8 @@
       mouth.setAttribute('opacity', singing ? '0' : String(1 - weight));
       reaction.setAttribute('opacity', String(weight));
       let landmarks = shapes[start].map((value, i) => value + (shapes[end][i] - value) * blend);
+      // A stage portrait's smile curves the whole lip line; song mouths keep their level corners.
+      let rounding = 0;
       if (emotion) {
         const { smile, frown, misery, happy } = emotion;
         const joy = Math.max(0, smile), sad = Math.max(0, -smile);
@@ -597,17 +608,19 @@
         landmarks = [0.96 + 0.14 * joy - 0.08 * misery, corner,
           (conversational ? .10 : .13) * joy - 0.07 * sad - 0.06 * misery, corner - 0.035 * happy * joy,
           0.11 - 0.045 * frown, 0.17 - 0.06 * frown];
+        if (conversational) rounding = Math.min(1, joy);
       }
-      const geometry = closedLipPaths(landmarks);
+      const geometry = closedLipPaths(landmarks, rounding);
       if (cavity) {
         const [width, left, centre, right, upper, lower] = landmarks;
         const jaw = singing * .43;
-        const lowered = closedLipPaths([width, left, centre + jaw, right, upper, lower]);
+        const lowered = closedLipPaths([width, left, centre + jaw, right, upper, lower], rounding);
         for (const part of ['lower', 'reflection', 'edge', 'shadow']) geometry[part] = lowered[part];
         cavity.setAttribute('display', jaw > .005 ? 'inline' : 'none');
-        const upperCurve = `M ${-width} ${left} C ${-.65 * width} ${left} ${-.35 * width} ${centre} 0 ${centre} S ${.65 * width} ${right} ${width} ${right}`;
         const bottom = centre + jaw;
-        const gap = `${upperCurve} C ${.65 * width} ${right} ${.35 * width} ${bottom} 0 ${bottom} S ${-.65 * width} ${left} ${-width} ${left} Z`;
+        const bend = (corner, middle) => corner + (middle - corner) * (2 / 3) * rounding;
+        const upperCurve = `M ${-width} ${left} C ${-.65 * width} ${bend(left, centre)} ${-.35 * width} ${centre} 0 ${centre} C ${.35 * width} ${centre} ${.65 * width} ${bend(right, centre)} ${width} ${right}`;
+        const gap = `${upperCurve} C ${.65 * width} ${bend(right, bottom)} ${.35 * width} ${bottom} 0 ${bottom} C ${-.35 * width} ${bottom} ${-.65 * width} ${bend(left, bottom)} ${-width} ${left} Z`;
         inside.setAttribute('d', gap);
         aperture.setAttribute('d', gap);
         const visibleTeeth = Math.max(0, jaw - .17);

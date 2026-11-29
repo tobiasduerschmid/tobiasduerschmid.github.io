@@ -216,10 +216,12 @@
     )],
   };
 
-  function drawHandParts(parent, parts) {
+  /** Draws a hand's parts; `volume`, a gradient, rounds each silhouette's light. */
+  function drawHandParts(parent, parts, volume) {
     for (const { fill, ink, details, transform } of parts) {
       const layer = transform ? svg('g', { transform }, parent) : parent;
       svg('path', { class: 'oc-skin', d: fill }, layer);
+      if (volume) svg('path', { class: 'oc-hand-volume', d: fill, fill: volume }, layer);
       svg('path', { class: 'oc-hand-outline', d: ink }, layer);
       for (const [cls, d] of details || []) svg('path', { class: cls, d }, layer);
     }
@@ -801,18 +803,20 @@
    * A hoodie, its hood behind the neck, drawstrings, a kangaroo pocket, and
    * print(layer) on the chest; long sleeves and sneakers.
    */
+  // The hood lying behind the neck and on the shoulders, and the kangaroo pocket.
+  const HOOD = 'M64 86 C62 76 66 66.6 73 63.4 C78 61.4 82 61.4 87 63.4 C94 66.6 98 76 96 86 C91 82.6 86 81 80 81 C74 81 69 82.6 64 86 Z';
+  const KANGAROO_POCKET = 'M64 128.4 C72 127.4 88 127.4 96 128.4 C97.4 134 99 140 100.6 146.6 C88 148.4 72 148.4 59.4 146.6 C61 140 62.6 134 64 128.4 Z';
   function hoodie(print) {
     return {
       sleeve: 'long', head: TEAMMATE_HEAD, shoes: 'sneaker',
       back(layer) {
-        // The hood, lying behind the neck and on the shoulders.
-        inked(layer, 'M64 86 C62 76 66 66.6 73 63.4 C78 61.4 82 61.4 87 63.4 C94 66.6 98 76 96 86 C91 82.6 86 81 80 81 C74 81 69 82.6 64 86 Z', 'oc-hood', 'oc-ink oc-ink--cool');
+        inked(layer, HOOD, 'oc-hood', 'oc-ink oc-ink--cool');
       },
       top(layer, paint) {
         garment(layer, TOP, 'oc-top', paint, paint.top);
         inked(layer, RIB_HEM, 'oc-rib-band', 'oc-ink oc-ink--cool');
         svg('path', { class: 'oc-rib', d: Array.from({ length: 21 }, (_, i) => `M${59.6 + i * 2.05} 152.4 V157.6`).join(' ') }, layer);
-        inked(layer, 'M64 128.4 C72 127.4 88 127.4 96 128.4 C97.4 134 99 140 100.6 146.6 C88 148.4 72 148.4 59.4 146.6 C61 140 62.6 134 64 128.4 Z', 'oc-pocket-patch', 'oc-ink oc-ink--cool');
+        inked(layer, KANGAROO_POCKET, 'oc-pocket-patch', 'oc-ink oc-ink--cool');
         svg('path', { class: 'oc-fold', d: 'M64.4 130 C63 135.4 61.6 140.6 60.4 145.4 M95.6 130 C97 135.4 98.4 140.6 99.6 145.4' }, layer);
         if (!paint.roleSticker) print?.(layer);
       },
@@ -826,27 +830,290 @@
     };
   }
 
-  const COSTUMES = {
-    'casual-hoodie': { ...hoodie(), palette: 'engineer' },
-    'flight-crew': {
-      sleeve: 'long', head: TEAMMATE_HEAD, cargo: true, shoes: 'boot', palette: 'security',
+  // ------------------------------------------------------------------
+  // The stakeholder interviews show one figure from the hips up, large,
+  // in front of richly painted sets, so their costumes model the cloth:
+  // form light, seams and topstitching, folds, and hardware. Every mark is
+  // static, drawn once into the part that carries it (sleeve marks inside
+  // the arm's own clipped groups), so a pose costs no more per frame. No
+  // filters or masks: gradients on copies of each garment's own outline.
+  // ------------------------------------------------------------------
+
+  /** Path data in absolute M/L/C/Q/Z commands, with its mirror image across the figure's centre line. */
+  function bothSides(d) {
+    return `${d} ${d.replace(/(-?\d*\.?\d+)\s+(-?\d*\.?\d+)/g, (_, x, y) => `${+(160 - x).toFixed(2)} ${y}`)}`;
+  }
+
+  /**
+   * A build for a costume's torso: path data (absolute coordinate pairs;
+   * H, V and arc values pass unchanged) widened or narrowed about the
+   * centre line by a scale interpolated between [y, scale] knots, and the
+   * shoulder line near the neck raised by `trapezius` (figure units).
+   */
+  function torsoBuild(knots, trapezius = 0) {
+    const scaleAt = (y) => {
+      if (y <= knots[0][0]) return knots[0][1];
+      const i = knots.findIndex(([ky]) => ky >= y);
+      if (i < 0) return knots.at(-1)[1];
+      const [[y0, s0], [y1, s1]] = [knots[i - 1], knots[i]];
+      const u = (y - y0) / (y1 - y0);
+      return s0 + (s1 - s0) * u * u * (3 - 2 * u);
+    };
+    const lift = (x, y) => {
+      if (!trapezius || y > 90) return 0;
+      const across = Math.abs(x - 80);
+      return trapezius * Math.max(0, Math.sin(Math.PI * clamp((across - 6) / 18, 0, 1))) * clamp((90 - y) / 8, 0, 1);
+    };
+    return (d) => d.replace(/(-?\d*\.?\d+)\s+(-?\d*\.?\d+)/g, (_, x, y) => {
+      const [px, py] = [+x, +y];
+      return `${+(80 + (px - 80) * scaleAt(py)).toFixed(2)} ${+(py - lift(px, py)).toFixed(2)}`;
+    });
+  }
+  // Ari: squarer, slightly broader shoulders, a touch more trapezius, and
+  // a straighter torso. The crew (both women): a slightly narrower shoulder
+  // line, a gentle waist, the jacket easing out again over the hips.
+  const BROADER = torsoBuild([[78, 1.02], [86, 1.045], [98, 1.045], [114, 1.03], [140, 1.025], [160, 1.02]], 0.7);
+  const TAPERED = torsoBuild([[78, 0.975], [90, 0.96], [100, 0.975], [108, 1], [120, 1], [138, 0.94], [158, 0.99], [166, 1]]);
+
+  /** A band's edge through (a, y) and (b, y), sagging `sag` lower at its middle. */
+  const sagging = (a, b, y, sag) => (x) => y + sag * (1 - ((2 * x - a - b) / (b - a)) ** 2);
+
+  /** Knit ribs: short verticals every `step` from x = from to to, between top(x) and bottom(x). */
+  function ribs(from, to, step, top, bottom) {
+    const lines = [];
+    for (let x = from; x <= to + 1e-6; x += step) lines.push(`M${x.toFixed(2)} ${top(x).toFixed(2)} V${bottom(x).toFixed(2)}`);
+    return lines.join(' ');
+  }
+
+  // The knit of a long sleeve's cuff (CUFF).
+  const CUFF_RIBS = ribs(106.6, 114.6, 0.89, (x) => sagging(105.4, 115.6, 166.7, 1)(x) + 0.8, (x) => sagging(106, 115.2, 172.7, 1)(x) - 0.6);
+
+  /**
+   * Form light on a garment's front: its sides turn away from the light
+   * (the right, away from it, more), and the collar and armpits hold
+   * occlusion. Copies of the garment's outline carry the gradients, so the
+   * shading needs no clip and cannot leave the cloth.
+   */
+  function shapeTorso(layer, d, paint) {
+    const user = { gradientUnits: 'userSpaceOnUse' };
+    const fills = [
+      paint.gradient('linearGradient', 'form-side', { ...user, x1: 52, y1: 0, x2: 108, y2: 0 }, ['0', '0.12', '0.3', '0.64', '0.84', '1']),
+      paint.gradient('radialGradient', 'form-collar', { ...user, cx: 80, cy: 82, r: 18, gradientTransform: 'translate(0 41) scale(1 0.5)' }, ['0', '0.5', '1']),
+      ...[57.4, 102.6].map((cx) => paint.gradient('radialGradient', 'form-armpit',
+        { ...user, cx, cy: 107, r: 10, gradientTransform: `translate(${(cx * 0.4).toFixed(2)} 0) scale(0.6 1)` }, ['0', '1'])),
+    ];
+    for (const fill of fills) svg('path', { class: 'oc-form-shade', d, fill }, layer);
+  }
+
+  // The folds a long sleeve gathers at the inner elbow and above its cuff,
+  // in the rest pose of the picture's right arm: [shade, light] pairs.
+  const ELBOW_FOLDS = {
+    upper: ['M102.6 131.4 C104.6 133 106.8 133.8 109.2 133.6 M114.8 130.8 C113.6 132.8 113.2 134.8 113.6 137',
+      'M102.8 130 C104.8 131.5 107 132.3 109.4 132.1'],
+    fore: ['M103 142 C105.2 143 107.6 143.2 109.8 142.6 M107.6 164.6 C109.8 165.4 112.4 165.2 114.8 164.2',
+      'M103.2 140.8 C105.4 141.8 107.8 142 110 141.4 M107.9 163.6 C110 164.3 112.5 164.1 114.8 163.2'],
+  };
+  function foldSleeve(upper, fore) {
+    for (const [layer, [shade, light]] of [[upper, ELBOW_FOLDS.upper], [fore, ELBOW_FOLDS.fore]]) {
+      drawParts(layer, [['oc-fold', shade], ['oc-fold-light', light]]);
+    }
+  }
+
+  // Trousers below a short top: front pockets with their openings in
+  // shadow, the fly's J of topstitching, and folds from the crotch.
+  const TROUSER_DETAIL = [
+    [
+      ['oc-pocket-gap', 'M63.4 152 C62 157 60.2 162 58.2 165.6 C58.6 161.2 60.6 156.4 62.2 152 Z'],
+      ['oc-topstitch oc-topstitch--trousers', 'M64.6 152.2 C63.2 157.4 61.4 162.4 59.4 166.2'],
+      ['oc-trouser-fold', 'M79 167.6 C76.4 168.8 73.8 170.6 71.8 172.8 M79.4 173.4 C77.2 174.8 75.2 176.6 73.8 178.6'],
+      ['oc-trouser-fold-light', 'M78.6 166.4 C76 167.6 73.4 169.4 71.4 171.6'],
+    ],
+    [
+      ['oc-pocket-gap', 'M96.6 154.4 C98.2 159.2 100.2 163.6 102.2 167 C101.8 162.8 99.8 158.4 97.9 154.4 Z'],
+      ['oc-fly', 'M80.7 153 V176.2'],
+      ['oc-topstitch oc-topstitch--trousers', 'M80.9 153.2 L83.9 153.4 L84.1 167.6 C84.1 171.4 82.9 174.4 80.9 175.8 M95.4 154.6 C97 159.6 99 164 101 167.6'],
+      ['oc-trouser-fold', 'M82.6 169.4 C85 170.4 87.4 172 89.2 174'],
+    ],
+  ];
+
+  // Ari's hoodie: the hood's lining and rolled rim behind the neck, its
+  // front edge a stitched band with metal eyelets for round drawstrings,
+  // raglan seams, a kangaroo pocket whose openings gape, the fleece
+  // blousing over a ribbed hem, and knit cuffs.
+  const HOODIE = {
+    lining: 'M67.6 85.4 C67 77.8 69.8 70.8 74.6 68.2 C78 66.6 82 66.6 85.4 68.2 C90.2 70.8 93 77.8 92.4 85.4 C88.8 83.2 84.6 82.2 80 82.2 C75.4 82.2 71.2 83.2 67.6 85.4 Z',
+    rim: 'M67.6 85.4 C67 77.8 69.8 70.8 74.6 68.2 C78 66.6 82 66.6 85.4 68.2 C90.2 70.8 93 77.8 92.4 85.4',
+    hoodStitch: 'M65.8 85.8 C65.2 77.2 68.2 69.6 73.6 66.8 C77.8 64.8 82.2 64.8 86.4 66.8 C91.8 69.6 94.8 77.2 94.2 85.8',
+    band: 'M66.6 86.2 C70.6 81.6 75.2 79.8 80 79.8 C84.8 79.8 89.4 81.6 93.4 86.2 C94 86.9 94.4 87.6 94.6 88.2 C90.4 83.8 85.4 82.4 80 82.4 C74.6 82.4 69.6 83.8 65.4 88.2 C65.6 87.6 66 86.9 66.6 86.2 Z',
+    bandLight: 'M67.8 85.2 C71.4 81.5 75.6 80.5 80 80.5 C84.4 80.5 88.6 81.5 92.2 85.2',
+    bandStitch: 'M67 87.3 C70.8 83.5 75.2 81.9 80 81.9 C84.8 81.9 89.2 83.5 93 87.3',
+    eyelets: 'M74.6 81.2 A1 1 0 1 0 76.6 81.2 A1 1 0 1 0 74.6 81.2 Z M83.4 81.2 A1 1 0 1 0 85.4 81.2 A1 1 0 1 0 83.4 81.2 Z',
+    eyeletHoles: 'M75.15 81.3 A0.45 0.45 0 1 0 76.05 81.3 A0.45 0.45 0 1 0 75.15 81.3 Z M83.95 81.3 A0.45 0.45 0 1 0 84.85 81.3 A0.45 0.45 0 1 0 83.95 81.3 Z',
+    cords: 'M75.6 81.6 C75.2 91.6 75.8 101.6 76.6 110 M84.4 81.6 C84.8 91.6 84.2 101.6 83.4 110',
+    cordShade: 'M76 83 C75.6 92 76.2 101.6 77 109.6 M84.8 83 C85.2 92 84.6 101.6 83.8 109.6',
+    cordShadow: 'M76.7 84.4 C76.3 93 76.9 102 77.7 110.8 M85.5 84.4 C85.9 93 85.3 102 84.5 110.8',
+    aglets: 'M75.8 109.6 L77.4 109.6 L77.6 113.6 L76 113.6 Z M82.6 109.6 L84.2 109.6 L84 113.6 L82.4 113.6 Z',
+    agletShine: 'M76.3 110.3 L76.4 112.9 M83.2 110.3 L83.1 112.9',
+    seams: bothSides('M70.2 83.8 C67 90.8 62.2 99.2 57.6 106.4'),
+    seamStitch: bothSides('M71.3 84.5 C68.1 91.5 63.4 99.8 58.9 107.1'),
+    folds: bothSides('M59.4 110.6 C62.4 112.2 65.6 113.2 69.2 113.6 M61.6 151.6 C62.4 149.8 64.8 149.4 66.2 151.8 M69.8 152.6 C70.8 150.6 73.6 150.4 74.8 152.8'),
+    foldLight: bothSides('M59.8 109 C62.8 110.4 65.8 111.4 69.4 111.8 M62.4 150.2 C63.4 149.2 64.6 149.1 65.6 149.8 M70.8 151.2 C71.8 150.2 73.2 150.2 74.2 151'),
+    hemStitch: 'M58.2 150.5 C66.2 152.2 93.8 152.2 101.8 150.5',
+    pocketGap: bothSides('M64 128.4 C61.2 133.8 59.6 139.8 59.4 146.6 C61 140 62.6 134 64 128.4 Z'),
+    pocketLip: bothSides('M64.9 129.8 C63.8 135 62.5 140.6 61.1 145.6'),
+    pocketStitch: `M65.4 130 C72.8 129 87.2 129 94.6 130 M61.2 145.2 C72.2 146.7 87.8 146.7 98.8 145.2 ${bothSides('M66 130.6 C65 135.4 63.8 140.4 62.6 144.8')}`,
+  };
+
+  function detailedHoodie() {
+    const user = { gradientUnits: 'userSpaceOnUse' };
+    return {
+      ...hoodie(), palette: 'engineer', detailedHands: true,
+      back(layer, paint) {
+        inked(layer, HOOD, 'oc-hood', 'oc-ink oc-ink--cool');
+        svg('path', { class: 'oc-form-shade', d: HOOD, fill: paint.gradient('linearGradient', 'hood-volume', { ...user, x1: 0, y1: 62, x2: 0, y2: 87 }, ['0', '0.5', '1']) }, layer);
+        svg('path', { class: 'oc-topstitch', d: HOODIE.hoodStitch }, layer);
+        svg('path', { class: 'oc-hood-lining', d: HOODIE.lining, fill: paint.gradient('radialGradient', 'hood-lining', { ...user, cx: 80, cy: 86, r: 17 }, ['0', '0.6', '1']) }, layer);
+        svg('path', { class: 'oc-hood-rim', d: HOODIE.rim }, layer);
+      },
       top(layer, paint) {
-        garment(layer, ZIP_JACKET, 'oc-top', paint, paint.top);
-        drawParts(layer, [
-          ['oc-zip oc-zip--dark', 'M80 82 V163'],
-          ['oc-flight-piping', 'M57 89 Q65 93 77 94 M83 94 Q95 93 103 89'],
-          ['oc-welt', 'M62 106 L74 104 M62 108 L74 106 M61 137 L70 133 M91 133 L100 137'],
-          ['oc-fold', 'M60 121 Q68 126 74 125 M98 126 Q92 130 86 130 M60 153 Q67 156 72 155'],
-        ]);
-        const patch = svg('g', { transform: 'translate(91 103)' }, layer);
-        svg('circle', { class: 'oc-flight-patch', r: 4.8 }, patch);
-        svg('path', { class: 'oc-flight-orbit', d: 'M-3.8 1.6 Q0 2.4 3.8 -2 M-2.2 .5 A2.2 2.2 0 1 1 2.1 -.6' }, patch);
+        const torso = BROADER(TOP);
+        garment(layer, torso, 'oc-top', paint, paint.top);
+        drawParts(layer, [['oc-seam-line', HOODIE.seams], ['oc-topstitch', HOODIE.seamStitch], ['oc-fold', HOODIE.folds], ['oc-fold-light', HOODIE.foldLight], ['oc-topstitch', HOODIE.hemStitch]].map(([cls, d]) => [cls, BROADER(d)]));
+        inked(layer, BROADER(RIB_HEM), 'oc-rib-band', 'oc-ink oc-ink--cool');
+        svg('path', { class: 'oc-rib', d: BROADER(Array.from({ length: 21 }, (_, i) => `M${59.6 + i * 2.05} 152.4 L${59.6 + i * 2.05} 157.6`).join(' ')) }, layer);
+        svg('path', { class: 'oc-pocket-gap', d: BROADER(HOODIE.pocketGap) }, layer);
+        inked(layer, BROADER(KANGAROO_POCKET), 'oc-pocket-patch', 'oc-ink oc-ink--cool');
+        svg('path', { class: 'oc-form-shade', d: BROADER(KANGAROO_POCKET), fill: paint.gradient('linearGradient', 'pocket-volume', { ...user, x1: 0, y1: 127.4, x2: 0, y2: 148.4 }, ['0', '0.45', '1']) }, layer);
+        drawParts(layer, [['oc-fold-light', BROADER(HOODIE.pocketLip)], ['oc-topstitch', BROADER(HOODIE.pocketStitch)]]);
+        shapeTorso(layer, torso, paint);
       },
       collar(layer) {
-        inked(layer, STAND_COLLAR, 'oc-collar', 'oc-ink oc-ink--cool');
-        svg('path', { class: 'oc-zip oc-zip--dark', d: 'M80 73 V83' }, layer);
+        svg('path', { class: 'oc-under-neck oc-hood-inside', d: 'M72.4 79 C75 83.6 85 83.6 87.6 79 C85.6 80.2 74.4 80.2 72.4 79 Z' }, layer);
+        svg('path', { class: 'oc-cord-shadow', d: HOODIE.cordShadow }, layer);
+        inked(layer, HOODIE.band, 'oc-hood-band', 'oc-ink oc-ink--cool');
+        drawParts(layer, [
+          ['oc-fold-light', HOODIE.bandLight], ['oc-topstitch', HOODIE.bandStitch],
+          ['oc-eyelet', HOODIE.eyelets], ['oc-eyelet-hole', HOODIE.eyeletHoles],
+          ['oc-drawstring', HOODIE.cords], ['oc-drawstring-shade', HOODIE.cordShade],
+          ['oc-aglet', HOODIE.aglets], ['oc-aglet-shine', HOODIE.agletShine],
+        ]);
       },
+      sleeveTrim: foldSleeve,
+      cuffTrim(fore) {
+        svg('path', { class: 'oc-rib oc-rib--cuff', d: CUFF_RIBS }, fore);
+      },
+      trouserTrim(leg, i) {
+        drawParts(leg, TROUSER_DETAIL[i]);
+      },
+    };
+  }
+
+  // Noor's and Val's flight jacket: set-in sleeves and side panels with
+  // topstitched seams, a zip with teeth, tape and a pull at the stand
+  // collar, a zipped chest pocket and slanted hand-warmer welts, the
+  // mission patch's satin-stitched rim, a knit hem and cuffs with snap
+  // tabs, and a pen pocket on the wearer's left sleeve.
+  const FLIGHT_JACKET = {
+    hem: 'M58.3 158 C66 159.8 94 159.8 101.7 158 L102.2 163.4 C94 165.2 66 165.2 57.8 163.4 Z',
+    hemRibs: ribs(59.6, 100.4, 1.7, (x) => sagging(58.3, 101.7, 158, 1.35)(x) + 0.8, (x) => sagging(57.8, 102.2, 163.4, 1.35)(x) - 0.6),
+    hemShadow: 'M58.2 164.4 C66 166.4 94 166.4 101.8 164.4',
+    seams: bothSides('M58.9 110.6 C61.2 121 62 138 61.8 157.8 M62.6 83.6 C59.4 89.6 58.4 96.8 59 103.6 C59.2 105.8 59 108 58.4 109.8'),
+    seamStitch: bothSides('M60.1 111.6 C62.3 122 63.1 138.6 62.9 157.6 M63.8 84.2 C60.8 90 59.8 97 60.4 103.6 C60.6 105.8 60.4 108 59.8 110'),
+    piping: 'M60.4 91.4 Q66 93.4 77 94 M83 94 Q94 93.4 99.6 91.4',
+    pipingShadow: 'M60.6 92.5 Q66.2 94.5 77 95.1 M83 95.1 Q93.8 94.5 99.4 92.5',
+    chestWelt: 'M62.2 105.6 L74.2 103.6 L74.4 105.8 L62.4 107.8 Z',
+    chestTeeth: 'M62.9 106.75 L73.8 104.9',
+    chestPull: 'M72.6 105.3 L73.8 105.1 L74.3 108.6 C73.9 109.1 73.2 109.2 72.9 108.8 Z',
+    chestStitch: 'M61.4 104.7 L75 102.5 M61.7 108.7 L75.3 106.5',
+    handWelts: bothSides('M61 137 L70 133 L70.5 134.3 L61.5 138.3 Z'),
+    handWeltLips: bothSides('M61.7 138.8 L70.7 134.8'),
+    zipTape: 'M78.9 82.6 H81.1 V160.8 H78.9 Z',
+    zipTeeth: 'M79.62 82.6 V160.8 M80.38 83 V160.8',
+    zipStop: 'M78.8 160.4 H81.2 V163.8 H78.8 Z',
+    // Folds, a soft line beneath each side of the chest, and light above it.
+    folds: `M60 121 Q68 126 74 125 M98 126 Q92 130 86 130 M62.6 152.6 Q68 155.6 73 155 M97.4 153.6 Q92.6 156 88 155.8 ${bothSides('M64.2 112.2 C67.2 114.2 71.2 114.5 74.6 113')}`,
+    foldLight: `M60.4 119.6 Q68.2 124.6 74.4 123.6 M98 124.6 Q92 128.6 86.2 128.6 M62.8 151.2 Q68.2 154.2 73.2 153.6 M97.2 152.2 Q92.6 154.6 88.2 154.4 ${bothSides('M65 107.6 C67.6 106.6 71 106.7 73.8 107.8')}`,
+    satin: Array.from({ length: 30 }, (_, i) => {
+      const [c, s] = [Math.cos(i * Math.PI / 15), Math.sin(i * Math.PI / 15)];
+      return `M${(3.9 * c).toFixed(2)} ${(3.9 * s).toFixed(2)} L${(4.75 * c).toFixed(2)} ${(4.75 * s).toFixed(2)}`;
+    }).join(' '),
+    collarLight: 'M72.7 71.7 C76.4 73.1 83.6 73.1 87.3 71.7',
+    collarStitch: 'M72.9 73.3 C76.4 74.6 83.6 74.6 87.1 73.3 M73.8 79.7 C77 81.6 83 81.6 86.2 79.7',
+    collarZip: [
+      ['oc-zip-tape', 'M78.9 72.6 H81.1 V83 H78.9 Z'],
+      ['oc-zip-teeth', 'M79.62 72.6 V83 M80.38 73 V83'],
+      ['oc-zip-slider', 'M78.5 72.4 H81.5 L81.2 75.8 C80.5 76.3 79.5 76.3 78.8 75.8 Z'],
+      ['oc-zip-pull', 'M79.3 75.2 H80.7 L81.1 80 C80.6 80.7 79.4 80.7 78.9 80 Z'],
+      ['oc-zip-hole', 'M79.6 78.3 H80.4 V79.4 H79.6 Z'],
+    ],
+    // The pen pocket on the upper sleeve, in the rest pose of the
+    // picture's right arm (the wearer's left), with a pen clipped inside.
+    sleevePocket: [
+      ['oc-sleeve-pocket', 'M106.2 107.5 L111.4 106.9 L112.9 120.8 L107.7 121.4 Z'],
+      ['oc-topstitch', 'M106.9 111.4 L108.2 120.7 L112.3 120.2 L111.3 110.9'],
+      ['oc-pen-cap', 'M107 104.4 L108.1 104.3 L108.4 107.7 L107.3 107.8 Z'],
+      ['oc-sleeve-pocket-flap', 'M106 107 L111.5 106.4 L111.9 110.6 C110.2 111.6 108.2 111.8 106.4 111.2 Z'],
+      ['oc-pen-clip', 'M107.8 104.8 L108 108.6'],
+    ],
+    cuffTab: [
+      ['oc-cuff-tab', 'M111.4 168.6 L115.4 168.3 C116.3 168.3 116.6 169.1 116.5 169.8 C116.4 170.6 116 171 115.2 171 L111.4 171.3 Z'],
+      ['oc-snap', 'M114.2 169.7 A0.75 0.75 0 1 0 115.7 169.7 A0.75 0.75 0 1 0 114.2 169.7 Z'],
+      ['oc-snap-shine', 'M114.6 169.4 L114.9 169.25'],
+    ],
+  };
+
+  const flightCrew = {
+    sleeve: 'long', head: TEAMMATE_HEAD, cargo: true, shoes: 'boot', palette: 'security', detailedHands: true,
+    top(layer, paint) {
+      const J = FLIGHT_JACKET;
+      const jacket = TAPERED(ZIP_JACKET);
+      // The jacket's hem shades the trousers beneath it.
+      svg('path', { class: 'oc-hem-shadow', d: TAPERED(J.hemShadow) }, layer);
+      garment(layer, jacket, 'oc-top', paint, paint.top);
+      drawParts(layer, [
+        ['oc-seam-line', J.seams], ['oc-topstitch', J.seamStitch],
+        ['oc-fold', J.folds], ['oc-fold-light', J.foldLight],
+        ['oc-piping-shadow', J.pipingShadow], ['oc-flight-piping', J.piping],
+        ['oc-welt-band', J.chestWelt], ['oc-zip-teeth oc-zip-teeth--small', J.chestTeeth], ['oc-topstitch', J.chestStitch],
+        ['oc-welt-band', J.handWelts], ['oc-fold-light', J.handWeltLips],
+      ].map(([cls, d]) => [cls, TAPERED(d)]));
+      inked(layer, TAPERED(J.hem), 'oc-rib-band', 'oc-ink oc-ink--cool');
+      drawParts(layer, [['oc-rib', TAPERED(J.hemRibs)], ['oc-zip-tape', J.zipTape], ['oc-zip-teeth', J.zipTeeth], ['oc-zip-stop', J.zipStop], ['oc-zip-pull', TAPERED(J.chestPull)]]);
+      const patch = svg('g', { transform: `translate(${TAPERED('91 103')})` }, layer);
+      svg('circle', { class: 'oc-flight-patch', r: 4.8 }, patch);
+      svg('circle', { class: 'oc-patch-planet', cx: 0, cy: 0, r: 2.1 }, patch);
+      svg('path', { class: 'oc-flight-orbit', d: 'M-3.8 1.6 Q0 2.4 3.8 -2 M-2.2 .5 A2.2 2.2 0 1 1 2.1 -.6' }, patch);
+      svg('circle', { class: 'oc-patch-star', cx: -2.3, cy: -2.4, r: 0.42 }, patch);
+      svg('path', { class: 'oc-patch-satin', d: J.satin }, patch);
+      shapeTorso(layer, jacket, paint);
     },
+    collar(layer, paint) {
+      inked(layer, STAND_COLLAR, 'oc-collar', 'oc-ink oc-ink--cool');
+      svg('path', { class: 'oc-form-shade', d: STAND_COLLAR, fill: paint.gradient('linearGradient', 'collar-volume', { gradientUnits: 'userSpaceOnUse', x1: 0, y1: 70.4, x2: 0, y2: 83.4 }, ['0', '0.4', '1']) }, layer);
+      drawParts(layer, [['oc-fold-light', FLIGHT_JACKET.collarLight], ['oc-topstitch', FLIGHT_JACKET.collarStitch], ...FLIGHT_JACKET.collarZip]);
+    },
+    sleeveTrim(upper, fore, side) {
+      foldSleeve(upper, fore);
+      if (side > 0) drawParts(upper, FLIGHT_JACKET.sleevePocket);
+    },
+    cuffTrim(fore) {
+      drawParts(fore, [['oc-rib oc-rib--cuff', CUFF_RIBS], ...FLIGHT_JACKET.cuffTab]);
+    },
+    trouserTrim(leg, i) {
+      drawParts(leg, TROUSER_DETAIL[i]);
+    },
+  };
+
+  // The backs of the hands' knuckles, for costumes with detailed hands, in
+  // each dorsal view's own frame (HANDS: the view mirrors its silhouette).
+  const KNUCKLES = {
+    flat: 'M3 12.4 Q3.9 11.4 4.8 12.2 M0.3 12.6 Q1.2 11.6 2.1 12.5 M-2.8 12.4 Q-1.9 11.5 -1 12.4 M-5.4 11.8 Q-4.6 11 -3.8 11.7',
+    rest: 'M2.6 12.6 Q3.5 11.7 4.4 12.4 M-0.3 13 Q0.6 12.1 1.5 12.9 M-3.2 12.8 Q-2.3 11.9 -1.4 12.7 M-5.8 11.9 Q-5 11.1 -4.2 11.8',
+  };
+
+  const COSTUMES = {
+    'casual-hoodie': detailedHoodie(),
+    'flight-crew': flightCrew,
     // The Teammate: a teal quarter-zip pullover, its collar unzipped over a
     // white tee, a rocket on its chest; studio headphones round the neck.
     tenor: {
@@ -1347,7 +1614,12 @@
       nose: gradient('linearGradient', 'face', { ...user, x1: -5, y1: -48, x2: 9, y2: -44 }, ['0', '0.55', '1']),
       clothDepth: gradient('radialGradient', 'cloth-depth', { ...user, cx: 78, cy: 111, r: 34, gradientTransform: 'translate(0 -77.7) scale(1 1.7)' }, ['0', '0.45', '0.78', '1']),
       clothGlow: gradient('radialGradient', 'cloth-glow', { ...user, cx: 71, cy: 106, r: 26, gradientTransform: 'translate(0 -74.2) scale(1 1.7)' }, ['0', '0.5', '1']),
+      // Costumes define their own gradients with it, coloured by stop class.
+      gradient,
     };
+    // A costume that renders its hands closely gives each one a rounded light.
+    const handVolume = costume.detailedHands
+      ? gradient('radialGradient', 'hand-volume', { cx: 0.44, cy: 0.34, r: 0.72 }, ['0', '0.45', '0.82', '1']) : null;
 
     for (const [name, transform] of [['clothDepth', 'translate(0 -77.7) scale(1 1.7)'], ['clothGlow', 'translate(0 -74.2) scale(1 1.7)']]) {
       const gid = id(name);
@@ -1375,6 +1647,7 @@
       inked(leg, LEGS[i], 'oc-trousers', 'oc-ink oc-ink--cool', i ? paint.trouserRight : paint.trouserLeft);
       svg('path', { class: 'oc-trouser-fall', d: LEGS[i], fill: paint.trouserFall }, leg);
       drawParts(leg, LEG_DETAIL[i]);
+      costume.trouserTrim?.(leg, i);
       if (costume.cargo) {
         inked(leg, CARGO[i][0], 'oc-cargo', 'oc-ink oc-ink--cool');
         svg('path', { class: 'oc-cargo-flap', d: CARGO[i][1] }, leg);
@@ -1410,7 +1683,7 @@
     const drawnNeck = svg('g', {}, trunk);
     inked(drawnNeck, NECK, 'oc-skin-neck', 'oc-ink oc-ink--face', paint.skin);
     svg('path', { class: 'oc-neck-shade', d: NECK_SHADE }, drawnNeck);
-    costume.collar(svg('g', { 'data-testid': 'oc-collar' }, trunk));
+    costume.collar(svg('g', { 'data-testid': 'oc-collar' }, trunk), paint);
     if (costume.neckwear) costume.neckwear(svg('g', {}, trunk));
     const headGroup = svg('g', {}, trunk);
     const drawnFace = svg('g', { 'data-testid': 'oc-drawn-face' }, headGroup);
@@ -1479,11 +1752,14 @@
       if (costume.sleeve === 'long') svg('path', { class: 'oc-sleeve-fold', d: FORE_SLEEVE_FOLDS }, foreDetails);
       // The cuff ends behind the wrist assembly. Raised, upright props can
       // overlap it; only the gripping fingers belong in front of the prop.
-      if (costume.sleeve === 'long') inked(fore, CUFF, 'oc-cuff', 'oc-ink oc-ink--cool');
+      if (costume.sleeve === 'long') {
+        inked(fore, CUFF, 'oc-cuff', 'oc-ink oc-ink--cool');
+        costume.cuffTrim?.(fore, paint);
+      }
       const wrist = svg('g', {}, fore);
       const heldBehind = svg('g', {}, wrist);
       const hand = svg('g', { class: 'oc-hand', 'data-testid': 'oc-hand', transform: `translate(${WRIST[0]} ${WRIST[1]})` }, wrist);
-      if (costume.sleeveTrim) costume.sleeveTrim(folds, foreDetails);
+      if (costume.sleeveTrim) costume.sleeveTrim(folds, foreDetails, side);
       const shapes = new Map();
       let shown = null;
       const held = { name: null, node: null };
@@ -1499,9 +1775,14 @@
           if (!shapes.has(name)) {
             const g = svg('g', {}, hand);
             const behind = svg('g', {}, g);
-            drawHandParts(behind, HANDS[name].behind);
+            drawHandParts(behind, HANDS[name].behind, handVolume);
             const between = svg('g', {}, g);
-            drawHandParts(g, HANDS[name].front);
+            drawHandParts(g, HANDS[name].front, handVolume);
+            if (handVolume && KNUCKLES[name]) {
+              // The back of the hand: its knuckles, in the view's own frame.
+              const { transform } = HANDS[name].front[0];
+              svg('path', { class: 'oc-knuckle-light', d: KNUCKLES[name], ...(transform ? { transform } : {}) }, g);
+            }
             shapes.set(name, { g, between });
           }
           for (const [key, { g }] of shapes) g.setAttribute('display', key === name ? 'inline' : 'none');
