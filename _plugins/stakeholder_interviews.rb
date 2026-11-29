@@ -87,10 +87,8 @@ module StakeholderInterviews
       unless scene.is_a?(Hash)
         raise Jekyll::Errors::FatalException, "#{id}: scene must contain a location or backdrop"
       end
-      %w[location objective].each do |key|
-        if scene.key?(key) && (!scene[key].is_a?(String) || scene[key].strip.empty?)
-          raise Jekyll::Errors::FatalException, "#{id}: scene #{key} must be nonempty text"
-        end
+      if scene.key?('location') && (!scene['location'].is_a?(String) || scene['location'].strip.empty?)
+        raise Jekyll::Errors::FatalException, "#{id}: scene location must be nonempty text"
       end
       validate_image(site, id, 'backdrop', scene['backdrop']) unless scene['backdrop'].nil?
     end

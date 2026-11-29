@@ -11,7 +11,8 @@
   position: absolute; content: ""; inset: 0; z-index: -1; pointer-events: none;
   background: linear-gradient(0deg, #1423328c, transparent 28%), linear-gradient(90deg, #1626384a, transparent 23%, transparent 86%, #15253655);
 }
-.interview-stage__set, .interview-stage__scene .interview-scene-motion { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; }
+/* Each picture gets its own compositor layer: the motion layer's frames then never re-rasterize the detailed still beneath it. */
+.interview-stage__set, .interview-stage__scene .interview-scene-motion { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; will-change: transform; }
 .interview-scene-motion { pointer-events: none; }
 .interview-stage__setting {
   position: absolute; z-index: 1; top: clamp(.75em, 1.5vw, 1.5em); left: clamp(.9em, 2vw, 2em);
@@ -19,9 +20,11 @@
 }
 .interview-stage__location {
   display: inline-flex; align-items: center; gap: .45em; padding: .35em .7em;
-  background: var(--sebook-surface); border: 1px solid var(--sebook-button-border); border-radius: var(--radius-md); color: var(--sebook-heading); font-weight: 700;
+  background: var(--sebook-surface); border: 1px solid var(--sebook-button-border); border-radius: var(--radius-md); color: var(--sebook-heading); font-weight: 500;
 }
 .interview-stage__location i { color: var(--sebook-blue); }
+/* Authors bold the decisive word of a place, such as its planet, with Markdown. */
+.interview-stage__location strong { font-weight: 800; }
 .interview-stage__picture {
   position: absolute; inset-block: 3% 0; left: 54%; transform: translateX(-50%);
   height: 97%; aspect-ratio: 140/175; max-width: 99%;
@@ -142,12 +145,6 @@
 @media (max-width: 41em) and (max-height: 42em) {
   .interview-stage { grid-template-rows: auto clamp(10.75em,26svh,14em); }
   .interview-stage__scene { height: clamp(10em,29svh,13.5em); }
-}
-/* The hologram rises from the left console. Keep stage captions off its light field. */
-@media (min-width: 41.01em) {
-  .interview-stage__scene:has(.interview-stage__set[src$="/mars-orbital-station.svg"]) .interview-stage__setting {
-    left: auto; right: clamp(.9em, 2vw, 1.5em); max-width: 29%;
-  }
 }
 /* Frame the optical bench beside Val at phone sizes. */
 @media (max-width: 41em) {

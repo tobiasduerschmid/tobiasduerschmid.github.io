@@ -9,8 +9,7 @@ music:
   noor: /assets/stakeholder-interviews/music/mars-friends/noor.mp3
   val: /assets/stakeholder-interviews/music/mars-friends/val.mp3
 scene:
-  location: Earth–Mars correspondence desk
-  objective: Find out what each person needs from messages between two planets.
+  location: '**Earth**–**Mars** correspondence desk'
   backdrop: /assets/stakeholder-interviews/scenes/mars-friends.svg
 handoff:
   label: Design the next breakfast
@@ -96,7 +95,7 @@ stakeholders:
   - id: ari
     name: Ari
     scene:
-      location: Kitchen in Seattle, Earth
+      location: 'Kitchen in Seattle, **Earth**'
       backdrop: /assets/stakeholder-interviews/scenes/earth-kitchen.svg
     role: Friend on Earth
     cast: casual-hoodie
@@ -295,7 +294,7 @@ stakeholders:
   - id: noor
     name: Noor
     scene:
-      location: Surface habitat on Mars
+      location: 'Surface habitat on **Mars**'
       lighting: sunrise
       backdrop: /assets/stakeholder-interviews/scenes/mars-friends.svg
     role: Astronaut on Mars
@@ -560,9 +559,8 @@ stakeholders:
   - id: val
     name: Val
     scene:
-      location: Space station in Mars orbit
+      location: 'Space station in **Mars** orbit'
       lighting: orbit
-      objective: Messages wait in orbit for a pass. The dashed path returns a delivery receipt to Earth.
       backdrop: /assets/stakeholder-interviews/scenes/mars-orbital-station.svg
     role: Orbital relay steward
     cast: flight-crew

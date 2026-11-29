@@ -64,27 +64,26 @@ test('the moving Seattle ferry and its wake pass behind shoreline trees', async 
   await page.goto(mars);
   await page.getByRole('button', {name:'Skip to interviews'}).click();
   await page.getByRole('button', {name:/Ari Friend/}).click();
-  const view = page.locator('img.interview-stage__set');
-  await expect.poll(() => view.evaluate(img => new URL(img.src).hash)).toBe('#in-motion');
+  const still = page.locator('img.interview-stage__set');
+  const motion = page.locator('img.interview-scene-motion');
+  await expect.poll(() => still.evaluate(img => new URL(img.src).hash)).toBe('#in-motion');
+  const sources = {still: await still.evaluate(img => img.src), motion: await motion.evaluate(img => img.src)};
   await page.getByRole('button', {name:'Pause scenery'}).click();
-  await expect.poll(() => view.evaluate(img => new URL(img.src).hash)).toBe('');
+  await expect.poll(() => still.evaluate(img => new URL(img.src).hash)).toBe('');
 
-  const evidence = await view.evaluate(async img => {
-    const source = new DOMParser().parseFromString(await (await fetch(img.src)).text(), 'image/svg+xml');
-    const inlet = source.getElementById('puget-sound').cloneNode(true);
-    inlet.removeAttribute('transform');
-    const svg = source.documentElement.cloneNode(false);
-    svg.removeAttribute('id');
-    svg.setAttribute('width', '1000');
-    svg.setAttribute('height', '100');
-    svg.setAttribute('viewBox', '0 230 1000 100');
-    svg.append(source.querySelector('defs').cloneNode(true));
-    const canvas = document.createElement('canvas');
-    canvas.width = 1000;
-    canvas.height = 100;
+  // The moving ferry is drawn in the motion layer above the still. Wherever the still's
+  // shoreline is opaque, the layer must leave the ferry out so it passes behind the trees.
+  const evidence = await page.evaluate(async ({still, motion}) => {
+    const parse = async url => new DOMParser().parseFromString(await (await fetch(url)).text(), 'image/svg+xml');
+    const [scene, layer] = await Promise.all([parse(still), parse(motion)]);
+    const canvas = Object.assign(document.createElement('canvas'), {width:1200, height:740});
     const ctx = canvas.getContext('2d', {willReadFrequently:true});
-    async function pixels(drawing) {
-      svg.append(drawing);
+    async function pixels(source, drawing) {
+      const svg = source.documentElement.cloneNode(false);
+      svg.removeAttribute('id');
+      svg.setAttribute('width', '1200');
+      svg.setAttribute('height', '740');
+      svg.append(source.querySelector('style')?.cloneNode(true) ?? '', source.querySelector('defs').cloneNode(true), drawing);
       const picture = new Image();
       picture.src = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)], {type:'image/svg+xml'}));
       try {
@@ -94,29 +93,33 @@ test('the moving Seattle ferry and its wake pass behind shoreline trees', async 
         return ctx.getImageData(0, 0, canvas.width, canvas.height).data;
       } finally {
         URL.revokeObjectURL(picture.src);
-        drawing.remove();
       }
     }
-    const foreground = await pixels(inlet.querySelector('#near-shore').cloneNode(true));
-    const empty = inlet.cloneNode(true);
-    empty.querySelector('#ferry-lane').remove();
-    const backdrop = await pixels(empty);
+    const sound = scene.getElementById('puget-sound');
+    const shoreline = sound.cloneNode(false);
+    shoreline.append(scene.getElementById('near-shore').cloneNode(true));
+    const shore = await pixels(scene, shoreline);
+    const harbour = layer.getElementById('ferry-crossing').closest('.harbour');
     let occluded = 0, leaked = 0, exposed = 0;
     for (const x of [241, 499, 746, 924]) {
-      inlet.querySelector('#ferry-crossing').setAttribute('transform', `translate(${x} 280)`);
-      const vessel = await pixels(inlet.querySelector('#ferry-lane').cloneNode(true));
-      const actual = await pixels(inlet.cloneNode(true));
-      for (let i = 0; i < vessel.length; i += 4) {
-        if (vessel[i + 3] < 245) continue;
-        const diff = Math.max(...[0,1,2].map(c => Math.abs(actual[i+c] - backdrop[i+c])));
-        if (foreground[i+3] === 255) {
+      const moored = harbour.cloneNode(true);
+      const ferry = moored.querySelector('#ferry-crossing');
+      ferry.style.animation = 'none';
+      ferry.setAttribute('transform', `translate(${x} 280)`);
+      const drawn = await pixels(layer, moored);
+      const unmasked = moored.cloneNode(true);
+      unmasked.querySelector('[mask]').removeAttribute('mask');
+      const vessel = await pixels(layer, unmasked);
+      for (let i = 3; i < vessel.length; i += 4) {
+        if (vessel[i] < 245) continue;
+        if (shore[i] === 255) {
           occluded++;
-          if (diff > 2) leaked++;
-        } else if (foreground[i+3] === 0 && diff > 10) exposed++;
+          if (drawn[i] > 10) leaked++;
+        } else if (shore[i] === 0 && drawn[i] >= 245) exposed++;
       }
     }
     return {occluded, leaked, exposed};
-  });
+  }, sources);
   expect(evidence.occluded, 'the route crosses real tree silhouettes').toBeGreaterThan(30);
   expect(evidence.exposed, 'the ferry is visible on open water').toBeGreaterThan(100);
   expect(evidence.leaked, 'opaque shore pixels cover the vessel').toBe(0);
