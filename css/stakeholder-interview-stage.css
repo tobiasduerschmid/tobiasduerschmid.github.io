@@ -56,7 +56,7 @@
 .interview-stage__transcript:focus-visible, .interview-stage__byline:focus-visible { outline-offset: -3px; }
 .interview-stage__byline strong { font: 800 clamp(1.6em, 2.15vw, 2.12em)/1.1 var(--sebook-font-heading); color: var(--sebook-heading); }
 .interview-stage__byline span { color: var(--color-text-muted); font-size: 1em; }
-.interview-stage .interview-stage__caption { margin: 0; max-width: 68ch; font: 500 var(--font-size-body)/var(--line-height-body) var(--font-body); color: var(--sebook-content-text); }
+.interview-stage .interview-stage__caption { margin: 0; font: 500 var(--font-size-body)/var(--line-height-body) var(--font-body); color: var(--sebook-content-text); }
 .interview-stage__question { margin: 0 0 .68em; padding: .18em 0 .2em .65em; border-inline-start: 3px solid var(--sebook-blue); background: var(--sebook-surface-band); color: var(--sebook-content-text); }
 .interview-stage__question strong { padding-inline-end: .44em; color: var(--sebook-blue-dark); }
 .interview-stage__byline::after {
