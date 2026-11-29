@@ -52,6 +52,7 @@ export function createInterviewStage(root, media) {
       if (speaker === speaking) line.setAttribute('aria-current', 'true');
       else line.removeAttribute('aria-current');
     }
+    portrait.express(state.speaker === 'stakeholder' || ['idle','ended','failed'].includes(state.phase));
     if (speaking === 'stakeholder') portrait.start();
     else if (state.speaker === 'stakeholder' && ['paused', 'loading'].includes(state.phase)) portrait.pause();
     else portrait.rest();
@@ -72,7 +73,7 @@ export function createInterviewStage(root, media) {
     if (autoplay && cues.some(cue => cue.src)) playback.replay();
   }
 
-  function show(stakeholder, turnId, text, { play: autoplay = false, student, gesture } = {}) {
+  function show(stakeholder, turnId, text, { play: autoplay = false, student, gesture, emotion } = {}) {
     const setting = settings.get(stakeholder.id) ?? settings.get('');
     if (setting !== currentSetting) {
       part('setting').replaceChildren(setting.content.cloneNode(true));
@@ -83,7 +84,7 @@ export function createInterviewStage(root, media) {
     part('role').textContent = stakeholder.role;
     updateBylineFocus();
     part('caption').textContent = text;
-    portrait.show(stakeholder, text, gesture);
+    portrait.show(stakeholder, text, gesture, emotion);
     selectDialogue(student, turnId, autoplay);
   }
 

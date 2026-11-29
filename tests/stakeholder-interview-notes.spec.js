@@ -173,3 +173,35 @@ test('a phone reader can write from the dock at the bottom of the question list'
   await expect(quick).toBeFocused();
   await expect(quick).toHaveValue('Ask about the time between cues.');
 });
+
+test('the toolbar saves the current draft when enabled and preserves the last saved draft when disabled', async ({page}) => {
+  await enterInterview(page, interview);
+  const toggle = page.getByRole('switch', {name:'Autosave'});
+  const draft = page.getByLabel('Quick notes');
+  await expect(toggle).toBeChecked();
+  await toggle.uncheck();
+  await draft.fill('Keep the rehearsal evidence');
+  await expect(page.locator('[data-notes-warning]')).toContainText('Autosave is off');
+  await toggle.check();
+  await expect(page.locator('[data-notes-warning]')).toBeHidden();
+  await page.reload();
+  await expect(draft).toHaveValue('Keep the rehearsal evidence');
+  await toggle.uncheck();
+  await draft.fill('Private addition');
+  await page.reload();
+  await expect(toggle).not.toBeChecked();
+  await expect(draft).toHaveValue('Keep the rehearsal evidence');
+  await page.goto('/settings/');
+  await expect(page.getByLabel('Autosave tutorial work')).not.toBeChecked();
+});
+
+test('blocked storage leaves a usable notebook and reports that autosave is unavailable', async ({page}) => {
+  await page.addInitScript(() => Object.defineProperty(window,'localStorage',{get(){throw new DOMException('Blocked','SecurityError');}}));
+  await enterInterview(page, interview);
+  await page.getByLabel('Quick notes').fill('Still editable');
+  const toggle = page.getByRole('switch',{name:'Autosave'});
+  await toggle.click();
+  await expect(toggle).not.toBeChecked();
+  await expect(page.locator('[data-notes-warning]')).toContainText('storage is unavailable');
+  await expect(page.getByLabel('Quick notes')).toHaveValue('Still editable');
+});

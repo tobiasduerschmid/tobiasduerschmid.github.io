@@ -3,7 +3,7 @@ import '../song-video/kit.js';
 import '../song-video/figure-geometry.js';
 import '../song-video/opera-cast.js';
 import '../video-narration-marks.js';
-import { interviewGestures } from './scenario.mjs';
+import { interviewGestures, interviewEmotions } from './scenario.mjs';
 import { createFaceWardrobe } from './faces.mjs';
 
 const cast = window.OperaCast;
@@ -37,12 +37,27 @@ export function createPortrait(host, audio) {
   let phase = 0;
   let reduced = false;
 
+  let emotion = 'neutral';
+  let expressive = false;
+
+  function pose(body, time, open, blink) {
+    const mood = expressive ? interviewEmotions[emotion] : interviewEmotions.neutral;
+    actor.pose({ ...body, ...interviewEmotions.neutral, ...mood }, time, open, blink);
+  }
+
+  function express(enabled) {
+    if (expressive === enabled) return;
+    expressive = enabled;
+    if (actor) pose(cast.REST, 0, 0, 0);
+    lastPaint = -1;
+  }
+
   function still() {
     cancelAnimationFrame(frame);
     frame = 0;
     lastPaint = -1;
     idlePaint = null;
-    if (actor && !resting) actor.pose(cast.REST, 0, 0, 0);
+    if (actor && !resting) pose(cast.REST, 0, 0, 0);
     resting = true;
   }
 
@@ -57,7 +72,7 @@ export function createPortrait(host, audio) {
       const breath = Math.sin(t * 1.32 + phase + .13 * Math.sin(t * .57));
       const glance = Math.tanh(3 * Math.sin(t * .48 + phase)) * easeIn;
       const blinkTime = .42 + .18 * phase + t + .14 * Math.sin(.73 * t);
-      actor.pose({
+      pose({
         ...cast.REST,
         look: .12 * glance, down: .034 * breath * easeIn, turn: .07 * glance,
         nod: .19 * breath * easeIn,
@@ -83,7 +98,7 @@ export function createPortrait(host, audio) {
       }
       // Give even a short answer time to lower the hands before the recording ends.
       const bodyTime = duration > 0 ? time * Math.max(1, gesture.length / duration) : time;
-      actor.pose(cast.poseAt(gesture.track, bodyTime, false), time, cast.mouthAt(words, time, false), cast.blinkAt(time, 3));
+      pose(cast.poseAt(gesture.track, bodyTime, false), time, cast.mouthAt(words, time, false), cast.blinkAt(time, 3));
       resting = false;
       lastPaint = time;
     }
@@ -110,7 +125,7 @@ export function createPortrait(host, audio) {
     lastPaint = -1;
   }
 
-  function show(stakeholder, reply, move = 'chest') {
+  function show(stakeholder, reply, move = 'chest', mood = 'neutral') {
     const recast = !actor || costume !== stakeholder.cast || face !== stakeholder.face;
     if (recast) {
       pause();
@@ -127,6 +142,9 @@ export function createPortrait(host, audio) {
       actor = cast.buildFigure(svg, window.SongKit.svg('g', {}, svg), role, typeof face === 'string' ? face : undefined);
       resting = false;
     }
+    emotion = mood;
+    expressive = true;
+    pose(cast.REST, 0, 0, 0);
     text = reply;
     gesture = gestures.get(move);
     duration = undefined;
@@ -179,5 +197,5 @@ export function createPortrait(host, audio) {
     document.removeEventListener('visibilitychange', updateMotion);
     host.replaceChildren();
   }
-  return { show, start, rest, pause, setAmbientMotion, destroy };
+  return { show, express, start, rest, pause, setAmbientMotion, destroy };
 }

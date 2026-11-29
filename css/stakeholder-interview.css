@@ -68,6 +68,8 @@ html body.interview-page a.interview-skip:focus { outline: var(--focus-width) so
   height: 1.6em; border: 1px solid currentColor; border-radius: var(--radius-circle);
   font-size: 1em; line-height: 1; text-decoration: none;
 }
+.interview-autosave { display: inline-flex; align-items: center; gap: .25em; min-height: 24px; cursor: pointer; }
+.interview-autosave input { margin: 0; }
 .interview-tools { flex: none; justify-content: end; gap: .2em; }
 .interview .interview-tools button { min-height: 1.75em; padding: .12em .48em; color: white; background: transparent; border-color: transparent; border-radius: var(--radius-pill); }
 .interview-tools i { margin-inline-end: .2em; }

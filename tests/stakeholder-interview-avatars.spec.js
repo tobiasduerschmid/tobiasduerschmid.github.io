@@ -195,3 +195,44 @@ test('pausing midway through a reply holds the speaker’s gesture', async ({ pa
   await expect(stage.getByRole('button', { name: 'Resume dialogue' })).toBeVisible();
   expect(await angle()).toBeCloseTo(held, 4);
 });
+
+for (const [scenarioId, first, second] of [
+  ['concert-cues','desk-job','desk-incident'], ['mars-friends','ari-ritual','ari-breakfast'],
+]) {
+  test(scenarioId + ' acts the reply while reading and restores it after the student speaks', async ({page}, testInfo) => {
+    const reduced = scenarioId === 'concert-cues';
+    await page.emulateMedia({reducedMotion:reduced ? 'reduce' : 'no-preference'});
+    const url = '/SEBook/interviews/' + scenarioId + '/';
+    const {scenario} = await (await page.request.get(url + 'scenario.json')).json();
+    const person = scenario.stakeholders[0];
+    await enterInterview(page, url);
+    await page.getByLabel('Read dialogue aloud').uncheck();
+    await page.getByRole('button',{name:person.name + ' ' + person.role,exact:true}).click();
+    const portrait = page.locator('[data-stage-portrait][data-face-state="ready"]');
+    const seam = portrait.locator('.song-hero-expression-seam');
+    async function ask(id) {
+      const turn = person.turns.find(t => t.id === id);
+      await page.getByRole('button',{name:turn.label,exact:false}).click();
+      await expect(page.locator('[data-stage-caption]')).toHaveText(turn.reply);
+      await expect(seam).toHaveAttribute('d', /./);
+      await portrait.screenshot({path:testInfo.outputPath(id+'.png')});
+      return seam.getAttribute('d');
+    }
+    const previous = await ask(first);
+    const reply = await ask(second);
+    expect(reply).not.toBe(previous);
+    await page.getByRole('button',{name:'Play dialogue',exact:true}).click();
+    const stage = page.locator('[data-interview-stage]');
+    await expect(stage).toHaveAttribute('data-speaking','student');
+    await expect(seam).not.toHaveAttribute('d',reply);
+    await stage.locator('audio').evaluate(a=>{a.currentTime=a.duration-.08;});
+    await expect(stage).toHaveAttribute('data-speaking','stakeholder');
+    if (!reduced) await expect(portrait.locator('.song-hero-singing-mouth')).toHaveAttribute('display','inline');
+    await expect(seam).toHaveAttribute('d',reply);
+    await page.getByRole('button',{name:'Pause dialogue',exact:true}).click();
+    await expect(seam).toHaveAttribute('d',reply);
+    await page.getByRole('button',{name:'Replay dialogue',exact:true}).click();
+    await expect(stage).toHaveAttribute('data-speaking','student');
+    await expect(seam).not.toHaveAttribute('d',reply);
+  });
+}

@@ -1,3 +1,19 @@
+// Facial controls shared by the drawn Opera Cast and the wearable Gym heads.
+export const interviewEmotions = Object.freeze({
+  neutral: { smile: .12, brow: 0, frown: 0, wide: 0, happy: 0, misery: 0, round: 0 },
+  warm: { smile: .9, happy: .64, brow: .16 },
+  concerned: { smile: -.48, misery: .82, wide: .24, brow: .12 },
+  thoughtful: { smile: -.08, frown: .36, brow: .22, round: .12 },
+  skeptical: { smile: -.38, frown: .84, wide: .16 },
+  surprised: { smile: -.12, brow: .86, wide: .92, round: .76 },
+});
+
+function validateEmotion(value, owner) {
+  if (value !== undefined && (typeof value !== 'string' || !Object.hasOwn(interviewEmotions, value))) {
+    throw new Error(owner + ': unknown emotion ' + value);
+  }
+}
+
 // Validate once at the author/player boundary. Runtime choices can then trust the graph.
 export const interviewGestures = ['chest', 'shrug', 'reassure', 'finger', 'temple'];
 export const turnKinds = ['Open', 'Probe', 'React', 'Confirm'];
@@ -78,10 +94,12 @@ export function indexScenario(scenario) {
     uniqueId(person, people, 'Stakeholder');
     checkFace(person);
     requireText(person, ['name', 'role', 'cast', 'voice', 'intro'], person.id);
+    validateEmotion(person.introEmotion, person.id);
     if (!Array.isArray(person.turns) || !person.turns.length) throw new Error(person.id + ' needs turns');
     for (const turn of person.turns) {
       uniqueId(turn, ids, person.id);
       requireText(turn, ['label', 'kind', 'reply'], turn.id);
+      validateEmotion(turn.emotion, turn.id);
       if (turn.gesture && !interviewGestures.includes(turn.gesture)) throw new Error(turn.id + ': unknown gesture ' + turn.gesture);
       if (!turnKinds.includes(turn.kind)) throw new Error(turn.id + ': unknown kind ' + turn.kind);
       if (turn.keywords && (!Array.isArray(turn.keywords) || turn.keywords.some(w => typeof w !== 'string' || !w.trim()))) {

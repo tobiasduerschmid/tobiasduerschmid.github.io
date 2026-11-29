@@ -25,8 +25,10 @@ export function mountInterview(root, {scenario, clips = {}}) {
   const choiceList = part('choices');
   const renderNotebook = bindNotebook(part, session, {save, updatePin: paintPin});
 
-  function save(announcement = '') {
-    const warning = storage.write({...session.snapshot(), enteredInterview: entered});
+  const autosave = part('interview-autosave');
+  let pendingSave = false;
+  function showStorageStatus(warning, announcement = '') {
+    autosave.checked = storage.enabled() === true && !warning;
     const dockStatus = part('notes-warning');
     if (dockStatus.textContent !== warning) {
       dockStatus.hidden = !warning;
@@ -34,6 +36,23 @@ export function mountInterview(root, {scenario, clips = {}}) {
     }
     part('notebook-status').textContent = [announcement, warning].filter(Boolean).join(' ');
   }
+  function save(announcement = '') {
+    const warning = storage.write({...session.snapshot(), enteredInterview: entered});
+    pendingSave = Boolean(warning);
+    showStorageStatus(warning, warning ? '' : announcement);
+  }
+  autosave.addEventListener('change', () => {
+    const warning = storage.setEnabled(autosave.checked);
+    if (warning) showStorageStatus(warning);
+    else if (autosave.checked) save('Notebook saved.');
+    else showStorageStatus(storage.status());
+  });
+  storage.observe(() => {
+    if (pendingSave && storage.enabled()) save();
+    else showStorageStatus(storage.status());
+  });
+  showStorageStatus(storage.status());
+
   function paintPin() {
     const pin = part('pin-current');
     const pinned = session.pins.has(current?.id);
@@ -45,7 +64,7 @@ export function mountInterview(root, {scenario, clips = {}}) {
   function selectReply(person, turn, play) {
     current = turn;
     const student = {label: turn?.label ?? root.dataset.greeting, voice: part('student-voice').value};
-    stage.show(person, turn?.id ?? 'intro', turn?.reply ?? person.intro, {play, student, gesture: turn?.gesture});
+    stage.show(person, turn?.id ?? 'intro', turn?.reply ?? person.intro, {play, student, gesture: turn?.gesture, emotion: turn ? turn.emotion : person.introEmotion});
     paintPin();
   }
   function ask(turn, choiceIndex) {

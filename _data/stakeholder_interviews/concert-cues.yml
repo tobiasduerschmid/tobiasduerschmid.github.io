@@ -71,29 +71,34 @@ stakeholders:
         facialHair: soft-beard-shadow
         blushStyle: none
     voice: drama3-jules
+    introEmotion: warm
     intro: Hey, grab that spare headset. We've got a few minutes before sound check. From my end it looked like that last change had gone through.
     turns:
       - id: desk-incident
         kind: Open
         label: Take me back to the last time that happened.
         keywords: [last time, happened, incident, green light, walk me through]
+        emotion: surprised
         reply: I sent the chorus cue. The desk went green. Then Mira came over the headset asking when I was going to send it.
         evidence: The desk went green. Then Mira came over the headset asking when I was going to send it.
       - id: desk-job
         kind: Open
         label: What are you trying to get done during a changeover?
         keywords: [job, changeover, trying to do, workflow]
+        emotion: neutral
         reply: Keep the next instruction in front of the performers. Between cues I jot things down for the debrief. Both go through this desk.
       - id: desk-artifact
         kind: Open
         label: Is there something from rehearsal we could look at together?
         keywords: [evidence, desk tape, something to look at, logs, artifact]
+        emotion: neutral
         reply: Here's the desk tape. There's a line for every thing I sent, with its number, its time, and whether I marked it for the stage.
       - id: desk-burst
         kind: Probe
         requires: [desk-artifact]
         label: How close together were those entries on the tape?
         keywords: [how often, how close, workload, burst, six entries, timing on tape]
+        emotion: neutral
         reply: Six offers, thirty milliseconds apart. Stage cue, operator note, stage cue, operator note, stage cue, operator note. The first cue is our time zero.
         evidence: Six offers, thirty milliseconds apart. Stage cue, operator note, stage cue, operator note, stage cue, operator note.
       - id: desk-signal
@@ -101,6 +106,7 @@ stakeholders:
         requires: [desk-incident]
         label: What did you actually see when the light changed?
         keywords: [what did you see, green mean, light confirm, acknowledge, acceptance]
+        emotion: thoughtful
         reply: With that desk, green means it accepted my entry. I couldn't see the stage screen from my chair. I'd need Mira to tell me what it showed.
         evidence: With that desk, green means it accepted my entry.
       - id: desk-workaround
@@ -108,29 +114,34 @@ stakeholders:
         requires: [desk-incident]
         label: What do you do when the stage asks for the cue again?
         keywords: [workaround, repeat, resend, again]
+        emotion: concerned
         reply: First, I read the cue number back over the headset. Then I decide whether to send it again. Sending it twice could leave Ren wondering whether we called two changes.
       - id: desk-who
         kind: Probe
         label: Who can tell us whether that cue made it all the way?
         keywords: [who else, whom, stakeholder, who knows]
+        emotion: neutral
         reply: Mira can see the stage display. Ren can open the show record. I can give them both the number from my desk tape.
       - id: desk-entry
         kind: Probe
         requires: [[desk-job, desk-burst]]
         label: Could you give me an example of the two kinds of entries?
         keywords: [example, types, different entries, operator note, kinds]
+        emotion: neutral
         reply: “Chorus in blue” goes to the stage. “Singer asked for a monitor adjustment” is a note for our debrief. I select the kind before I send it.
       - id: desk-empathy
         kind: React
         requires: [desk-incident]
         label: That sounds like a hard call. What made you hesitate?
         keywords: [hesitate, pressure, hard call, difficult]
+        emotion: concerned
         reply: I had a green light in front of me and a person telling me the screen was wrong. I didn't want to send another cue on a guess.
       - id: desk-leading
         gesture: shrug
         kind: React
         label: A message bus would fix this for you, wouldn't it?
         keywords: [message bus, broker, publish, solution]
+        emotion: skeptical
         reply: Maybe? I'd tell you the same story if you changed the wiring overnight. What I need to know is what that green light lets me say over the headset.
       - id: desk-responsibility
         gesture: temple
@@ -139,12 +150,14 @@ stakeholders:
         unless: [stage-moment, stage-cross-check]
         label: Perhaps Mira simply missed the change.
         keywords: [missed, blame, operator error, mistake]
+        emotion: thoughtful
         reply: She might have, or the cue might have been late. We can line up my tape with what she saw before we put that in the incident report.
       - id: desk-limit-owner
         kind: Probe
         unless: [stage-limit]
         label: How long can a performer wait for a change?
         keywords: [how long, deadline, performer wait]
+        emotion: thoughtful
         reply: It feels like no time at all from this chair. Mira calls the show. She's the person I'd ask before promising a number.
       - id: desk-readback
         gesture: reassure
@@ -152,6 +165,7 @@ stakeholders:
         requires: [desk-signal]
         label: So I can tell the band the desk accepted their cue. Is that fair?
         keywords: [readback, accepted their cue, correct understanding]
+        emotion: neutral
         reply: Yes. If you also want to say the performers saw it, you'll need a second observation from the stage.
       - id: desk-wrong-readback
         kind: Confirm
@@ -159,6 +173,7 @@ stakeholders:
         unless: [desk-signal, archive-proof]
         label: I'll write that the green light proves the cue was saved.
         keywords: [green proves saved, light means saved, stored, saved]
+        emotion: skeptical
         reply: Hang on. I don't open the show record at this desk. Take the cue number to Ren before you write that down.
       - id: desk-cross-check
         kind: Confirm
@@ -166,6 +181,7 @@ stakeholders:
         lead: Ren checks records by cue number. Ask Jules how to identify the same offer at the desk.
         label: Ren wants the original cue number. Does it survive a desk handoff?
         keywords: [original number, handoff, correlate, match records]
+        emotion: warm
         reply: Yes. The number sticks with that offer all the way from the tape. Even two entries with the same words get different numbers.
       - id: desk-replay
         gesture: finger
@@ -174,6 +190,7 @@ stakeholders:
         lead: Ren can line up the two records. Find one specific offer on Jules's tape to trace through both.
         label: Ren can match each cue by number. Which one should we replay first?
         keywords: [which cue, replay, trace, second cue, chorus, follow the number]
+        emotion: neutral
         reply: Take the second stage cue, sixty milliseconds into the tape. That's the chorus change. Follow that number to the stage screen and the show record.
         evidence: Take the second stage cue, sixty milliseconds into the tape. That's the chorus change.
   - id: stage-manager
@@ -196,28 +213,33 @@ stakeholders:
         eyelashStyle: short-natural
         blushStyle: subtle
     voice: drama3-mira
+    introEmotion: concerned
     intro: Hi, come stand here with me. The band got through that change because I called it on the headset. We won't have that luxury every night.
     turns:
       - id: stage-moment
         kind: Open
         label: Could you show me where you were standing when this happened?
         keywords: [where standing, last time, happened, witnessed, walk me through]
+        emotion: thoughtful
         reply: Right in the wing. I could see the performer's screen still showing the verse. Jules was already calling the chorus over the headset.
       - id: stage-job
         kind: Open
         label: What is the performer looking for on that screen?
         keywords: [job, performer, goal, what matters, workflow]
+        emotion: neutral
         reply: The next instruction at a glance. A player looking up between two beats has just that one chance to catch the change.
       - id: stage-risk
         kind: Open
         label: Tell me about a time the wrong thing was on the screen.
         keywords: [wrong thing, example, risk, unwanted, audience]
+        emotion: concerned
         reply: At a past show a singer's monitor request went up as if it were a cue. The drummer actually stopped to read it.
       - id: stage-private
         kind: Probe
         requires: [stage-risk]
         label: Where should a note like that monitor request go?
         keywords: [private, monitor request, operator notes, exclude, who should see]
+        emotion: neutral
         reply: The stage screen is for stage cues only. Operator notes stay off that screen, even for an instant. Ren still needs them for the debrief.
         evidence: The stage screen is for stage cues only. Operator notes stay off that screen, even for an instant.
       - id: stage-endpoints
@@ -225,6 +247,7 @@ stakeholders:
         requires: [stage-moment]
         label: What two moments would you time in a replay?
         keywords: [start, finish, measure, time from, clock, endpoints]
+        emotion: neutral
         reply: Start when Jules offers the stage cue at the desk. Stop when that same cue appears on the stage display. We can film both at rehearsal.
         evidence: Start when Jules offers the stage cue at the desk. Stop when that same cue appears on the stage display.
       - id: stage-limit
@@ -232,40 +255,47 @@ stakeholders:
         requires: [stage-endpoints]
         label: At what point would you call a cue late?
         keywords: [deadline, limit, how late, how fast, threshold, milliseconds]
+        emotion: neutral
         reply: At dress rehearsal we allow eighty milliseconds for each stage cue. Right on eighty passes. Anything later and I'd call that change late.
         evidence: At dress rehearsal we allow eighty milliseconds for each stage cue. Right on eighty passes.
       - id: stage-burst
         kind: Probe
         label: When is it easiest to miss a change?
         keywords: [busy, burst, worst, easiest to miss, load]
+        emotion: neutral
         reply: In the run into the chorus. Entries arrive one after another then. A test with someone pressing a key every few seconds would miss the trouble.
       - id: stage-owner
         kind: Probe
         label: Whose call is it to let the show proceed after a miss?
         keywords: [approve, decision, override, authority, whose call]
+        emotion: neutral
         reply: I call the show. If a cue disappears, I'll use the headset to keep rehearsal moving. That rescue still goes in my report as a missed change.
       - id: stage-empathy
         gesture: chest
         kind: React
         label: What did it cost you to step in over the headset?
         keywords: [cost, compensate, rescue, headset, impact]
+        emotion: concerned
         reply: While I was reading out the chorus cue, I couldn't listen for the next entrance. The audience heard a smooth change. The crew got away with one.
       - id: stage-average
         kind: React
         requires: [stage-limit]
         label: If the average is inside that limit, could we sign it off?
         keywords: [average, mean, on average]
+        emotion: skeptical
         reply: Imagine telling the drummer her cue was late but the next player's was early. I'd want to see the time for each cue.
       - id: stage-feedback
         kind: React
         requires: [stage-cross-check]
         label: Would a brighter green light at the desk help?
         keywords: [brighter, bigger light, desk light, green light]
+        emotion: thoughtful
         reply: I can't see the desk from the wing. I'd look at the performer's screen during the change before spending anything on the lamp.
       - id: stage-archive
         kind: React
         label: Would you wait for the archive if that made the records more reliable?
         keywords: [wait for archive, tradeoff, prioritize, reliable]
+        emotion: neutral
         reply: I need the cue in time for the entrance. Ren must also be able to reconstruct the show. We'd both need to see what a change does to our end.
       - id: stage-confirm
         gesture: reassure
@@ -273,6 +303,7 @@ stakeholders:
         requires: [stage-private, stage-limit]
         label: I'll check every stage cue against its deadline and watch for notes appearing. Fair?
         keywords: [readback, every stage cue, summary, check notes]
+        emotion: neutral
         reply: Yes. Include a busy changeover. If one private note flashes on that screen, a perfect timing sheet won't make the rehearsal pass.
       - id: stage-wrong-clock
         gesture: finger
@@ -281,6 +312,7 @@ stakeholders:
         unless: [stage-confirm]
         label: I'll measure from when the display first gets the message.
         keywords: [when display gets, received at display, processing time]
+        emotion: skeptical
         reply: That leaves out the time Jules is wondering where the cue went. Start at the desk, when the cue is offered.
       - id: stage-cross-check
         gesture: temple
@@ -289,6 +321,7 @@ stakeholders:
         lead: Jules can only see the desk. Ask Mira what she saw from the wing during that change.
         label: Jules saw the desk accept the cue. Can you corroborate what appeared?
         keywords: [jules, corroborate, two accounts, accepted]
+        emotion: thoughtful
         reply: I remember the verse still showing when I heard “chorus.” That tells us the two observations differ. I'd want the rehearsal recording to put a time on it.
   - id: archivist
     name: Ren
@@ -312,28 +345,33 @@ stakeholders:
         blushStyle: subtle
       accessories: [thin-rectangular-glasses]
     voice: drama3-ren
+    introEmotion: warm
     intro: Hello. Pull up a chair while I find the rehearsal. People usually come to me after a show with a cue number and a question.
     turns:
       - id: archive-incident
         kind: Open
         label: What was the last thing someone asked you to find?
         keywords: [last time, incident, example, happened, last thing]
+        emotion: concerned
         reply: The singer wanted to know when she'd asked for more monitor. The stage video had no trace of that conversation. I found her operator note in our record.
       - id: archive-job
         kind: Open
         label: Walk me through your work after a rehearsal.
         keywords: [walk me through, job, workflow, after rehearsal]
+        emotion: neutral
         reply: I take Jules's tape and tick off the entries against our show record. If I can't account for a number, the debrief starts with a hole in the story.
       - id: archive-during
         kind: Open
         label: Who uses the record while the show is still running?
         keywords: [during, user, during show, who uses, live]
+        emotion: neutral
         reply: Our crew lead looks things up during changes. Last night she checked whether the monitor request had come in. Catching up after the show wouldn't have helped her.
       - id: archive-scope
         kind: Probe
         requires: [archive-job]
         label: Which offers on the desk tape have to match a record?
         keywords: [scope, which offers, every entry, what is recorded, private notes]
+        emotion: neutral
         reply: Every stage cue and every operator note needs one matching record. If a number appears twice, I can't tell which row to trust.
         evidence: Every stage cue and every operator note needs one matching record.
       - id: archive-proof
@@ -341,6 +379,7 @@ stakeholders:
         requires: [archive-job]
         label: What evidence lets you tick off one cue number?
         keywords: [proof, evidence, tick off, finished, queued, recorded, acceptance]
+        emotion: neutral
         reply: I tick a number off when its entry has finished recording in the archive. A receipt saying it joined the queue still leaves me waiting.
         evidence: I tick a number off when its entry has finished recording in the archive.
       - id: archive-limit
@@ -348,29 +387,34 @@ stakeholders:
         requires: [archive-proof]
         label: How long after an offer can you wait for that finished record?
         keywords: [how long, deadline, latency, limit, threshold, milliseconds]
+        emotion: neutral
         reply: Each entry gets seven hundred milliseconds from its own desk offer to the finished record. At exactly seven hundred I can still sign it off.
         evidence: Each entry gets seven hundred milliseconds from its own desk offer to the finished record.
       - id: archive-example
         kind: Probe
         label: What would make two identical-looking notes different entries?
         keywords: [same text, duplicates, similar, identity, number]
+        emotion: neutral
         reply: The singer can ask twice, in the same words. If Jules sent it twice, those are two different numbers on the tape. I'd expect both in the record.
       - id: archive-boundary
         kind: Probe
         requires: [archive-proof]
         label: What would you write if the recording were still pending when your test stopped?
         keywords: [pending, missing, stopped, observation, loss]
+        emotion: thoughtful
         reply: I'd mark it unconfirmed at that time. If its deadline passed, it's late. To say it's lost for good I'd need to look further.
       - id: archive-outage
         gesture: shrug
         kind: Probe
         label: What have you agreed to do if the archive goes offline?
         keywords: [failure, offline, crash, recovery, outage]
+        emotion: thoughtful
         reply: We haven't agreed how to recover from an outage. That's a question for the venue before opening night. This rehearsal assumes the archive stays up.
       - id: archive-empathy
         kind: React
         label: What makes a gap in the record especially frustrating for you?
         keywords: [frustration, gap, frustrating, consequence, impact]
+        emotion: concerned
         reply: The crew starts reconstructing the night from memory. An innocent monitor adjustment can turn into three different stories by the time everyone gets to the debrief.
       - id: archive-leading
         gesture: temple
@@ -378,6 +422,7 @@ stakeholders:
         unless: [archive-proof]
         label: Shall I specify a bigger queue for the archive?
         keywords: [bigger queue, buffer, queue size, proposal]
+        emotion: skeptical
         reply: It might give more cues somewhere to wait. Can you show me when the last entry actually finishes in that design? That's the point I'd sign for.
       - id: archive-sample
         kind: React
@@ -385,6 +430,7 @@ stakeholders:
         lead: Jules counted three stage cues on the tape. Check with Ren whether those three would be enough to review the rehearsal.
         label: We could check just the three public cues as a sample.
         keywords: [sample, public only, just three, only public]
+        emotion: concerned
         reply: Then a whole evening's worth of private notes could vanish and your test would pass. The singer would certainly notice at the debrief.
       - id: archive-confirm
         gesture: reassure
@@ -392,6 +438,7 @@ stakeholders:
         requires: [archive-limit, archive-scope]
         label: One finished record per offer, each timed from its own offer. Have I captured it?
         keywords: [readback, one finished record, summary, own offer]
+        emotion: warm
         reply: You have. Match by cue number, include both kinds of entry, and keep the elapsed time beside each match.
       - id: archive-wrong-clock
         kind: Confirm
@@ -399,6 +446,7 @@ stakeholders:
         unless: [archive-confirm]
         label: I'll start one timer at the beginning of the whole run.
         keywords: [whole run, single timer, absolute time, first offer]
+        emotion: skeptical
         reply: The last note would lose part of its allowance before Jules even sent it. Give each offer its own start time.
       - id: archive-cross-check
         kind: Confirm
@@ -406,6 +454,7 @@ stakeholders:
         lead: Mira keeps an operator note off the screen. Ask Ren what becomes of that same note after the show.
         label: Mira keeps private notes off the stage. Does that also mean you should discard them?
         keywords: [mira, discard, delete, privacy, disagree]
+        emotion: neutral
         reply: We agree they stay off the stage. The crew still needs a record of those notes. The audience and the debrief team have different jobs.
       - id: archive-timeline
         gesture: finger
@@ -414,6 +463,7 @@ stakeholders:
         lead: Mira remembers seeing the verse. Ask Ren how the crew could reconcile the stage video with the show record.
         label: Mira remembers a different cue. How could we compare her video with your record?
         keywords: [reconcile, compare video, different cue, corroborate, timeline, compare records]
+        emotion: neutral
         reply: The cue number ties our accounts together. My record shows when the archive finished. Mira's rehearsal video shows when that number appeared on stage.
         evidence: My record shows when the archive finished. Mira's rehearsal video shows when that number appeared on stage.
 

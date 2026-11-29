@@ -13,6 +13,7 @@
           <h1>{{ interview.title | escape }}</h1>
         </div>
         <nav class="interview-tools" aria-label="Interview tools">
+          <label class="interview-autosave"><input type="checkbox" role="switch" data-interview-autosave> Autosave</label>
           <button type="button" data-scenery-toggle hidden><i class="fa-solid fa-pause" aria-hidden="true"></i> <span class="interview-tool-label">Pause scenery</span></button>
           <button type="button" popovertarget="interview-briefing"><i class="fa-solid fa-file-lines" aria-hidden="true"></i> <span class="interview-tool-label">Briefing</span></button>
           <button type="button" data-browser-fullscreen aria-pressed="false" aria-describedby="browser-fullscreen-status"><i class="fa fa-expand" aria-hidden="true"></i> <span class="interview-tool-label" data-fullscreen-label>Full screen</span></button>

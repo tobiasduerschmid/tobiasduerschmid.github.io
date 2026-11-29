@@ -9,7 +9,7 @@
 (function () {
   window.__sebookStorageCatalog = {
     version: 1,
-    retired: [{ area: 'local', key: 'sebook-code-language' }]
+    retired: [{ area: 'local', key: 'sebook-code-language' }, { area: 'local', key: 'sebook-interview-student-voice' }]
   };
   window.dispatchEvent(new Event('sebook-storage-catalog'));
 })();

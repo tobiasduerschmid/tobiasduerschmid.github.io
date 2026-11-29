@@ -263,3 +263,31 @@ test('a speaker change interrupts the old recording; reduced motion keeps the ne
   await expectRecording(clock, clips['stage-manager/intro']);
   await expectStillPortrait(speaker, clock);
 });
+
+test('voice migrates to a cookie and both voice and speed follow the student to another interview', async ({page, context}) => {
+  const concert = '/SEBook/interviews/concert-cues/';
+  await page.goto('/settings/');
+  await page.evaluate(() => localStorage.setItem('sebook-interview-student-voice','drama3-male-a'));
+  await enterInterview(page, concert);
+  const voice = page.getByRole('combobox',{name:'Your voice',exact:true});
+  const speed = page.locator('[data-interview-stage]').getByRole('combobox',{name:'Playback speed'});
+  await expect(voice).toHaveValue('drama3-male-a');
+  expect(await page.evaluate(() => localStorage.getItem('sebook-interview-student-voice'))).toBeNull();
+  await voice.selectOption({label:'Female'});
+  await speed.selectOption('1.5');
+  const cookies = await context.cookies();
+  expect(cookies.find(c=>c.name==='sebook-interview-student-voice')?.value).toBe('drama3-female6');
+  expect(JSON.parse(decodeURIComponent(cookies.find(c=>c.name==='sebook-narration-preferences').value)).speed).toBe(1.5);
+  await enterInterview(page, '/SEBook/interviews/mars-friends/');
+  await expect(voice).toHaveValue('drama3-female6');
+  await expect(speed).toHaveValue('1.5');
+  await expect(page.locator('[data-stage-audio]')).toHaveJSProperty('playbackRate',1.5);
+  await page.goto('/cookies/');
+  for (const key of ['sebook-interview-student-voice','sebook-narration-preferences']) {
+    await page.getByRole('button',{name:'Delete '+key,exact:true}).click();
+    expect((await context.cookies()).some(cookie => cookie.name === key)).toBe(false);
+  }
+  await enterInterview(page, concert);
+  await expect(voice).toHaveValue('drama3-female6');
+  await expect(speed).toHaveValue('1');
+});

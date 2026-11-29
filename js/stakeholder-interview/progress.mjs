@@ -1,19 +1,47 @@
-// Reuse the SEBook tutorial autosave preference and its per-exercise deletion controls.
+// Interviews and tutorials share this switch. Each interview keeps its own notebook.
+const preference = 'tutorial-autosave';
+const unavailable = 'Browser storage is unavailable. Download your notebook to keep it.';
+const off = 'Autosave is off. Download your notebook to keep it.';
+
 export function interviewProgress(scenarioId) {
   const key = 'tutorial-progress-interview-' + scenarioId;
+  let suspended = false;
+  function enabled() {
+    if (suspended) return false;
+    try { return localStorage.getItem(preference) !== 'false'; }
+    catch { return null; }
+  }
   return {
-    read() {
+    enabled,
+    setEnabled(value) {
       try {
-        if (localStorage.getItem('tutorial-autosave') !== 'false') return JSON.parse(localStorage.getItem(key));
-      } catch { /* Private browsing or an obsolete draft can start a fresh session. */ }
-      return null;
+        localStorage.setItem(preference, String(value));
+        suspended = false;
+        return '';
+      } catch {
+        suspended = !value;
+        return unavailable;
+      }
+    },
+    read() {
+      try { return JSON.parse(localStorage.getItem(key)); }
+      catch { return null; }
+    },
+    status() {
+      const state = enabled();
+      return state === null ? unavailable : state ? '' : off;
     },
     write(snapshot) {
       try {
-        if (localStorage.getItem('tutorial-autosave') === 'false') return 'Autosave is off. Download your notebook to keep it.';
+        if (suspended || localStorage.getItem(preference) === 'false') return off;
         localStorage.setItem(key, JSON.stringify(snapshot));
         return '';
-      } catch { return 'Browser storage is unavailable. Download your notebook to keep it.'; }
-    }
+      } catch { return unavailable; }
+    },
+    observe(listener) {
+      window.addEventListener('storage', event => {
+        if (event.key === preference || event.key === null) listener();
+      });
+    },
   };
 }

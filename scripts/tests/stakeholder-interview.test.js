@@ -285,3 +285,16 @@ test('every authored face can be built with the current SE Gym catalog', () => {
     }
   }
 });
+
+test('an optional actor direction is checked for introductions and individual replies', async () => {
+  const {Interview} = await model;
+  for (const field of ['introEmotion', 'emotion']) {
+    const scenario = clinic();
+    const actor = scenario.stakeholders[0];
+    const owner = field === 'emotion' ? actor.turns[0] : actor;
+    owner[field] = 'concerned';
+    assert.doesNotThrow(() => new Interview(scenario));
+    owner[field] = 'unknown';
+    assert.throws(() => new Interview(scenario), /unknown emotion/);
+  }
+});

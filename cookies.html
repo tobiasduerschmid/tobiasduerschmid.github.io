@@ -81,6 +81,11 @@ info_nav_title: "Browser storage"
         <td class="status-cell"></td>
         <td class="action-cell"></td>
       </tr>
+      <tr data-storage="cookie" data-key="sebook-interview-student-voice" data-legacy-local>
+        <td class="storage-key">sebook-interview-student-voice</td>
+        <td>The voice to use for your own lines in stakeholder interviews. Defaults to Female. Saved for one year across this site with SameSite=Lax and Secure on HTTPS. An earlier localStorage selection migrates when cookies are available.</td>
+        <td class="status-cell"></td><td class="action-cell"></td>
+      </tr>
       <tr data-storage="cookie" data-key="sebook-narration-preferences">
         <td class="storage-key">sebook-narration-preferences</td>
         <td>Stores narration preferences for captions and their size, speed, volume and mute, landscape layout, prediction pauses, animation, and whether to pause only for the final knowledge check. Stakeholder interviews use the same playback speed for both voices. Defaults are captions on at 100%, 1× speed, full volume, unmuted, landscape and predictions on, system motion preference, and all knowledge checks. Changes in a player or My Settings are saved for one year across this site, with SameSite=Lax and Secure on HTTPS. Scene navigation stays specific to each lesson. <a href="{{ '/settings/' | relative_url }}">My Settings</a></td>
@@ -276,11 +281,7 @@ info_nav_title: "Browser storage"
         <td class="status-cell"></td>
         <td class="action-cell"></td>
       </tr>
-      <tr data-storage="localStorage" data-key="sebook-interview-student-voice">
-        <td class="storage-key">sebook-interview-student-voice</td>
-        <td>The voice to use for your own lines in stakeholder interviews. Saved when you choose a voice in an interview or in My Settings.</td>
-        <td class="status-cell"></td><td class="action-cell"></td>
-      </tr>
+
       <tr data-storage="localStorage" data-key="tts-voice-name">
         <td class="storage-key">tts-voice-name</td>
         <td>Selected text-to-speech voice for the read-aloud feature.</td>
@@ -386,7 +387,7 @@ info_nav_title: "Browser storage"
     <tbody>
       <tr data-storage="localStorage" data-key="tutorial-autosave">
         <td class="storage-key">tutorial-autosave</td>
-        <td>Whether autosave is enabled for tutorials.</td>
+        <td>Whether tutorial and stakeholder interview autosave is enabled. Defaults to on. Turning it off preserves previously saved notebooks.</td>
         <td class="status-cell"></td>
         <td class="action-cell"></td>
       </tr>
@@ -941,6 +942,7 @@ info_nav_title: "Browser storage"
     var actionCell = row.querySelector('.action-cell');
 
     var value = (storage === 'cookie') ? readCookie(key) : readLS(key);
+    if (value === null && row.hasAttribute('data-legacy-local')) value = readLS(key);
     var isSet = (value !== null && value !== '');
 
     // Status badge (with tooltip showing actual value)
@@ -962,8 +964,7 @@ info_nav_title: "Browser storage"
     btn.disabled = !isSet;
     btn.addEventListener('click', async function () {
       if (isDestructiveStorageKey(key) && !await confirmDeletion('Delete ' + key + '? This may remove saved tutorial work, bookmarks, or SE Gym data and cannot be undone.')) return;
-      if (storage === 'cookie') deleteCookie(key);
-      else deleteLS(key);
+      deleteRowEntry(row);
       renderRow(row);
       toast('Deleted ' + key);
     });
@@ -1091,6 +1092,7 @@ info_nav_title: "Browser storage"
   function deleteRowEntry(row) {
     var storage = row.getAttribute('data-storage');
     var key     = row.getAttribute('data-key');
+    if (row.hasAttribute('data-legacy-local')) deleteLS(key);
     if (storage === 'cookie') deleteCookie(key);
     else deleteLS(key);
   }
