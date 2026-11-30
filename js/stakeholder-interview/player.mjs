@@ -427,12 +427,9 @@ export function mountInterview(root, {scenario, clips = {}, sentences = {}}) {
   renderNotebook();
   // Older v1 snapshots could only be created inside the interview itself.
   const returning = saved?.version === 1 && saved.enteredInterview !== false;
-  const warmScenes = () => stage.preload(people.values(), session.speaker);
-  // Let the briefing open before background requests join the browser's load queue.
-  if (document.readyState === 'complete') warmScenes();
-  else window.addEventListener('load', warmScenes, {once:true});
   if (opening && (!returning || !session.met.size)) showOpening(false);
   else enter(false);
+  stage.preload(people.values(), session.speaker);
 }
 
 for (const root of document.querySelectorAll('[data-interview]')) {

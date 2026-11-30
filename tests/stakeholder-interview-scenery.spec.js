@@ -4,6 +4,31 @@ const mars = '/SEBook/interviews/mars-friends/';
 const concert = '/SEBook/interviews/concert-cues/';
 const animation = /\/scenes\/(?:motion\/[^/]+|opening\/[^/]+\/motion)\.svg$/;
 
+test('the page preloads interview scenes even while the conversation data is still arriving', async ({page}) => {
+  await page.emulateMedia({reducedMotion:'reduce'});
+  const backdrop = '/assets/stakeholder-interviews/scenes/mars-orbital-station.svg';
+  let release;
+  const delayed = new Promise(resolve => { release = resolve; });
+  await page.route('**/mars-friends/scenario.json', async route => { await delayed; await route.continue(); });
+  const transfers = [];
+  page.on('requestfinished', request => {
+    if (new URL(request.url()).pathname === backdrop) transfers.push(request);
+  });
+  try {
+    await page.goto(mars, {waitUntil:'commit'});
+    await expect.poll(() => transfers.length, {message:'Val’s backdrop is available before the player starts'}).toBe(1);
+    release();
+    await page.getByRole('button', {name:'Skip to interviews'}).click();
+    await page.getByRole('button', {name:/Val Orbital/}).click();
+    const stage = page.getByRole('region', {name:'Stakeholder reply'});
+    await expect(stage.getByText('Space station in Mars orbit', {exact:true})).toBeVisible();
+    await expect(stage.locator('img.interview-stage__set')).toHaveJSProperty('complete', true);
+    expect(transfers).toHaveLength(1);
+  } finally {
+    release();
+  }
+});
+
 test('the briefing preloads interview scenes and a slow backdrop never replaces a complete frame', async ({page}) => {
   await page.emulateMedia({reducedMotion:'reduce'});
   const {scenario} = await (await page.request.get(mars + 'scenario.json')).json();

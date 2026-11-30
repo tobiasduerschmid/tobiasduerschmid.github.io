@@ -103,7 +103,9 @@ module StakeholderInterviews
     def emit_interview(site, id, scenario)
       directory = "SEBook/interviews/#{id}"
       artwork = opening_artwork(site, id, scenario)
-      motion = scenery_layers(site, scenario)
+      scenes = [scenario['scene']] + scenario.fetch('stakeholders').map { |person| person['scene'] }
+      backdrops = scenes.compact.filter_map { |scene| scene['backdrop'] }.uniq
+      motion = scenery_layers(site, backdrops)
       animated_backdrops = motion.keys.select do |path|
         path.end_with?('.svg') && File.foreach(site.in_source_dir(path)).any? { |line| line.include?('id="in-motion"') }
       end
@@ -113,7 +115,7 @@ module StakeholderInterviews
       interview.data.merge!('layout' => 'stakeholder-interview', 'title' => scenario.fetch('title'),
                             'description' => scenario.fetch('brief'), 'interview_id' => id,
                             'stakeholder_interview' => true, 'scenery_layers' => motion, 'animated_backdrops' => animated_backdrops,
-                            'opening_artwork' => artwork,
+                            'opening_artwork' => artwork, 'interview_backdrops' => backdrops,
                             'permalink' => "/#{directory}/", 'regenerate' => true)
       payload = Jekyll::PageWithoutAFile.new(site, site.source, directory, 'scenario.json')
       payload.data.merge!('layout' => nil, 'render_with_liquid' => false, 'sitemap' => false, 'regenerate' => true)
@@ -144,9 +146,8 @@ module StakeholderInterviews
     end
 
     # Art belongs to a place and is shared by every speaker or opening using it.
-    def scenery_layers(site, scenario)
-      scenes = [scenario['scene']] + scenario.fetch('stakeholders').map { |person| person['scene'] }
-      scenes.compact.filter_map { |scene| scene['backdrop'] }.uniq.each_with_object({}) do |backdrop, layers|
+    def scenery_layers(site, backdrops)
+      backdrops.each_with_object({}) do |backdrop, layers|
         next unless File.extname(backdrop) == '.svg'
         layer = File.join(File.dirname(backdrop), 'motion', File.basename(backdrop))
         layers[backdrop] = layer if File.file?(site.in_source_dir(layer))

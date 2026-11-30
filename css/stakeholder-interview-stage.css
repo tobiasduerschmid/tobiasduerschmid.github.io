@@ -144,11 +144,11 @@
 @media (max-width: 24em) {
   .interview-stage__speech { padding-inline: .36em; }
 }
-/* Frame the optical bench beside Val at phone sizes. */
+/* Keep Olympus Mons and the relay hologram in Val’s shallow phone crop. */
 @media (max-width: 41em) {
   .interview-stage__scene:has(.interview-stage__set[data-stage-src$="/mars-orbital-station.svg"]) {
     & :is(.interview-stage__set, .interview-scene-motion) {
-      inset-inline-start: -4%; width: 141%; max-width: none; object-position: center 74%;
+      inset-inline-start: -4%; width: 141%; max-width: none; object-position: center 44%;
     }
     & .interview-stage__picture { left: 79%; }
   }

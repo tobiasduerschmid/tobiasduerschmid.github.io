@@ -1,6 +1,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1{% if page.stakeholder_interview %}, interactive-widget=resizes-content{% endif %}">
+  {% for backdrop in page.interview_backdrops %}
+  <link rel="preload" as="image" href="{{ backdrop | relative_url | escape }}" fetchpriority="low">
+  {% endfor %}
   <script src="{{ '/js/sebook-code-preferences.js' | relative_url }}?v={{ site.asset_version }}"></script>
   <script src="{{ '/js/profile-sync-catalog.js' | prepend: site.baseurl }}?v={{ site.asset_version }}"></script>
 
