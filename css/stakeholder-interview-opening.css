@@ -29,7 +29,10 @@
   }
   html:not(.prm-reduce) .interview-opening__scene.is-moving .interview-opening__camera { animation-play-state: running; }
 }
-@keyframes opening-camera-move { from { transform: scale(1); } to { transform: scale(1.034); } }
+@keyframes opening-camera-move {
+  from { transform: scale(1); }
+  to { transform: scale(clamp(1, 1.034, var(--opening-native-scale, 1.034))); }
+}
 .interview-opening__scene img[data-lighting="sunrise"] { filter: saturate(1.035) contrast(1.015); }
 .interview-opening__scene img[data-lighting="orbit"] { filter: saturate(1.19) contrast(1.12) brightness(1.045); }
 html.prm-reduce .interview-opening__outgoing { display: none; }

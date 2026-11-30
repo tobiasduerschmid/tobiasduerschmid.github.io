@@ -16,9 +16,19 @@ async function preparePainting(camera, image) {
 export function createOpeningArt(scene, shots, showScenery) {
   let revision = 0;
   let dissolve;
+  const cameraSize = new ResizeObserver(([entry]) => {
+    const image = entry.target;
+    const width = entry.contentRect.width * window.devicePixelRatio;
+    const height = entry.contentRect.height * window.devicePixelRatio;
+    if (!width || !height) return;
+    // With object-fit: cover, the first dimension to exhaust its source pixels limits the zoom.
+    const nativeScale = Math.min(image.naturalWidth / width, image.naturalHeight / height);
+    image.parentElement?.style.setProperty('--opening-native-scale', nativeScale);
+  });
 
   function clear() {
     revision++;
+    cameraSize.disconnect();
     dissolve?.cancel();
     scene.replaceChildren();
   }
@@ -29,6 +39,11 @@ export function createOpeningArt(scene, shots, showScenery) {
     const previous = scene.querySelector('.interview-opening__camera');
     const last = previous?.querySelector('.interview-opening__set');
     const next = camera?.querySelector('.interview-opening__set');
+    cameraSize.disconnect();
+    if (next?.currentSrc && new URL(next.currentSrc).pathname.endsWith('.webp')) {
+      const box = 'devicePixelContentBoxSize' in ResizeObserverEntry.prototype ? 'device-pixel-content-box' : 'content-box';
+      cameraSize.observe(next, {box});
+    }
     if (!last || !next || last.currentSrc === next.currentSrc || !scene.classList.contains('is-moving') || reducedMotion()) {
       scene.replaceChildren(content);
       showScenery(scene);

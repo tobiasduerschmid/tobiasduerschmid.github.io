@@ -40,6 +40,30 @@ for (const viewport of [{width:3840, height:2160}, {width:390, height:844}]) {
   });
 }
 
+test.describe('briefing camera on a high-density display', () => {
+  test.use({deviceScaleFactor:1.5, reducedMotion:'no-preference'});
+
+  test('the camera keeps 4K paintings sharp at native size and can zoom on smaller screens', async ({page}) => {
+    await page.setViewportSize({width:1280, height:720});
+    await page.goto('/SEBook/interviews/mars-friends/');
+    const frame = page.locator('.interview-opening__camera .interview-opening__set');
+    await expect(frame).toHaveJSProperty('naturalWidth', 3840);
+    // Measure the shot at the far end of its camera move without waiting for the narration.
+    await frame.evaluate(img => {
+      for (const animation of img.parentElement.getAnimations()) {
+        animation.pause();
+        animation.currentTime = animation.effect.getTiming().duration;
+      }
+    });
+    const paintedWidth = () => frame.evaluate(img => img.getBoundingClientRect().width * devicePixelRatio);
+    await expect.poll(paintedWidth).toBeGreaterThan(1280 * 1.5 + 1);
+    await page.setViewportSize({width:2560, height:1440});
+    await expect.poll(paintedWidth).toBeCloseTo(3840, 0);
+    await page.setViewportSize({width:1280, height:720});
+    await expect.poll(paintedWidth).toBeGreaterThan(1280 * 1.5 + 1);
+  });
+});
+
 async function firstVisit(page, url = interview) {
   await muteTestSpeakers(page);
   const requests = [];
