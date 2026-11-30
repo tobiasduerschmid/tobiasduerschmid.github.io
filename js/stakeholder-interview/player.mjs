@@ -274,6 +274,7 @@ export function mountInterview(root, {scenario, clips = {}, sentences = {}}) {
     part('notes').closest('[popover]').hidePopover();
     changePerson(person, turn, play);
     save();
+    if (!play) part('stage-full-reply').open = true;
     part('stage-transcript').focus();
   }
   function renderHistory() {

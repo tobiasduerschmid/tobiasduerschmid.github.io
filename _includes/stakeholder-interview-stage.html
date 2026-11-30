@@ -7,15 +7,19 @@
     {% endif %}{% endfor %}
     <div class="interview-stage__picture" data-stage-portrait data-avatar-script="{{ '/js/se-gym-hero-avatar.js' | relative_url }}" data-avatar-template="{{ '/assets/se-gym-hero-template.svg' | relative_url }}" aria-hidden="true"></div>
     <p class="interview-stage__byline" id="interview-stage-speaker" data-stage-byline><strong data-stage-name></strong> <span data-stage-role></span></p>
+    <p class="interview-stage__subtitles" data-stage-subtitles aria-hidden="true" hidden><strong class="interview-stage__subtitle-speaker" data-stage-subtitle-speaker></strong> <span class="interview-stage__subtitle-text" data-stage-subtitle-text></span></p>
   </div>
   <div class="interview-stage__speech">
     <div class="interview-stage__dialogue" role="group" aria-label="Reply transcript" aria-describedby="interview-stage-speaker">
       <div class="interview-stage__transcript" role="region" aria-label="Conversation text" tabindex="0" data-stage-transcript>
-        <div aria-live="polite">
+        <div class="interview-stage__question-row" aria-live="polite">
           <div class="interview-stage__question" data-stage-student-line hidden><strong>You</strong> <span data-stage-question></span></div>
-          <div class="interview-stage__reply" data-stage-reply-line>
-            <p class="interview-stage__caption" data-stage-caption></p>
-          </div>
+          <details class="interview-stage__full-reply" data-stage-full-reply>
+            <summary data-interview-help="Show or hide the complete written reply.">Transcript</summary>
+            <div class="interview-stage__reply" data-stage-reply-line>
+              <p class="interview-stage__caption" data-stage-caption></p>
+            </div>
+          </details>
         </div>
         <p class="interview-discovery" data-discovery hidden><span data-lead-notice role="status"></span> <a href="#interview-leads-title">See open leads</a></p>
         <p class="interview-stage__notice" data-stage-status role="status"></p>

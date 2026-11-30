@@ -146,9 +146,16 @@ for (const viewport of [{width:390, height:844}, {width:320, height:640}]) {
       const subtitle = await stakeholder.getByText(role, {exact:true}).boundingBox();
       expect(subtitle.height).toBeLessThanOrEqual(1);
       await page.evaluate(() => window.scrollTo(0, 0));
-      await expect(stage.getByText(role, {exact:true})).toBeInViewport();
-      const marker = await stage.locator('.interview-stage__location').filter({hasText:location}).boundingBox();
-      expect(marker.height).toBeLessThanOrEqual(1);
+      const byline = stage.getByText(role, {exact:true});
+      const locationBadge = stage.locator('.interview-stage__location').filter({hasText:location});
+      await expect(byline).toBeInViewport({ratio:1});
+      await expect(locationBadge).toBeInViewport({ratio:1});
+      const marker = await locationBadge.boundingBox();
+      const identity = await byline.boundingBox();
+      const scene = await stage.locator('.interview-stage__scene').boundingBox();
+      expect(marker.height).toBeGreaterThan(16);
+      expect(marker.x + marker.width).toBeLessThanOrEqual(identity.x);
+      expect(Math.max(marker.y, identity.y)).toBeLessThan(scene.y + scene.height / 2);
 
       const firstTwo = choices.getByRole('button');
       const dock = await notes.boundingBox();

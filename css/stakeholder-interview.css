@@ -381,6 +381,12 @@ html:has(body.interview-page) { scroll-padding-bottom: calc(8 * var(--font-size-
   .interview-prompts { grid-template-columns: minmax(0,1fr) auto; }
   .interview-prompts h2 { font-size: 1.45em; }
 }
+@media (max-width: 24em) and (max-height: 42em) {
+  /* Leave the second choice clear of the notebook dock on short phones. */
+  .interview-console { gap: .2em; padding-block-start: .24em; }
+  .interview .interview-roster { padding-block-end: .22em; }
+  .interview-choices { gap: .24em; }
+}
 @media print {
   .interview-page, .interview { background: white; color: black; height: auto; min-height: 0; }
   .interview { display: block; font-size: 12pt; }

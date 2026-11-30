@@ -113,7 +113,7 @@ test('interview stays readable with keyboard, reduced motion, and narrow screens
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(376);
   }
-  await work.getByText('Sound and voice', {exact:true}).click();
+  await work.getByLabel('Sound and voice', {exact:true}).click();
   await work.getByLabel('Read dialogue aloud').uncheck();
   const {scenario} = await (await page.request.get(path + 'scenario.json')).json();
   const jules = scenario.stakeholders.find(person => person.name === 'Jules');

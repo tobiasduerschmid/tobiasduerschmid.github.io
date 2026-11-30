@@ -24,7 +24,7 @@ function captionNode(text) {
 }
 
 /** Keep the script selectable and update only the sentence at the media clock. */
-export function createSentenceHighlight(audio, signal, transcript) {
+export function createSentenceHighlight(audio, signal, {transcript, onSentence} = {}) {
   const tracks = new Map();
   let current;
   let highlighted;
@@ -45,7 +45,8 @@ export function createSentenceHighlight(audio, signal, transcript) {
   }
 
   function reveal(node) {
-    if (!transcript || transcript.contains(document.activeElement)) return;
+    if (!transcript || transcript.contains(document.activeElement) || node.closest('details:not([open])')) return;
+    if (!node.getClientRects().length) return;
     const selection = window.getSelection();
     if (selection?.type === 'Range' && transcript.contains(selection.anchorNode)) return;
     const view = transcript.getBoundingClientRect();
@@ -59,14 +60,15 @@ export function createSentenceHighlight(audio, signal, transcript) {
     const next = track?.sentences.findLast(sentence => {
       const estimate = sentence.offset === 0 ? 0 : audio.duration * sentence.offset / track.weight;
       return (sentence.time ?? estimate) <= audio.currentTime;
-    })?.node;
+    });
     if (next === highlighted) return;
-    highlighted?.classList.remove('is-spoken-sentence');
+    highlighted?.node.classList.remove('is-spoken-sentence');
     highlighted = next;
     if (next) {
-      next.classList.add('is-spoken-sentence');
-      reveal(next);
+      next.node.classList.add('is-spoken-sentence');
+      reveal(next.node);
     }
+    onSentence?.(current, next?.text.trim() ?? '');
   }
 
   function reflect({speaker, phase}) {

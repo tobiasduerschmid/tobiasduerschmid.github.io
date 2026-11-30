@@ -28,6 +28,11 @@ export function createInterviewStage(root, media, ended, sceneChanged) {
   const question = part('question');
   const responseLine = part('reply-line');
   const transcript = part('transcript');
+  const fullReply = part('full-reply');
+  const sound = root.querySelector('[data-sound]');
+  const subtitles = part('subtitles');
+  const subtitleSpeaker = part('subtitle-speaker');
+  const subtitleText = part('subtitle-text');
   const byline = part('byline');
   const settings = createStageSettings(part('setting'), root.querySelectorAll('template[data-setting-for]'));
   function updateBylineFocus() {
@@ -42,13 +47,25 @@ export function createInterviewStage(root, media, ended, sceneChanged) {
   let playbackState;
   const listeners = new AbortController();
   const options = { signal: listeners.signal };
-  const captions = createSentenceHighlight(audio, listeners.signal, transcript);
+  const captions = createSentenceHighlight(audio, listeners.signal, {transcript, onSentence(speaker, text) {
+    subtitles.hidden = !text;
+    subtitleSpeaker.textContent = text ? (speaker === 'student' ? 'You' : part('name').textContent) + ':' : '';
+    subtitleText.textContent = text;
+    subtitles.scrollTop = 0;
+  }});
   bindSpeechSpeed(root, audio, listeners.signal);
   let stakeholderId;
   let replyId;
   let questionId;
   let playbackNotice = '';
   let seekNotice = '';
+  let needsWrittenReply = false;
+
+  function updateReadingMode(state) {
+    const needsText = !sound.checked || state.missing.length > 0;
+    if (needsText && !needsWrittenReply) fullReply.open = true;
+    needsWrittenReply = needsText;
+  }
 
   function renderNotice() {
     const loading = pendingScene ? 'Loading the scene for ' + pendingScene.person.name + '…' : '';
@@ -62,7 +79,8 @@ export function createInterviewStage(root, media, ended, sceneChanged) {
   }
 
   function reflectPlayback(state) {
-    captions.reflect(state);
+    captions.reflect(pendingScene ? {phase:'idle'} : state);
+    updateReadingMode(state);
     const noun = state.dialogue ? 'dialogue' : 'reply';
     playLabel.textContent = action[state.phase];
     playIcon.classList.toggle('fa-play', action[state.phase] !== 'Pause');
@@ -130,6 +148,7 @@ export function createInterviewStage(root, media, ended, sceneChanged) {
       portrait.show(person, text, gesture, emotion, look);
       part('name').textContent = person.name;
       part('role').textContent = person.role;
+      captions.reflect(playbackState);
       updateBylineFocus();
       if (changed) sceneChanged();
       updatePortrait(playbackState);
@@ -151,6 +170,7 @@ export function createInterviewStage(root, media, ended, sceneChanged) {
 
   play.addEventListener('click', playback.toggle, options);
   replay.addEventListener('click', playback.replay, options);
+  sound.addEventListener('change', () => updateReadingMode(playbackState), options);
   window.addEventListener('pagehide', stop, options);
 
   function stop() {

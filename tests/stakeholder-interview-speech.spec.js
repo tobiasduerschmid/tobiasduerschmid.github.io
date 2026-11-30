@@ -76,6 +76,32 @@ test('first meetings voice Hi and the introduction while the next questions are 
   expect(await page.evaluate(() => window.interviewRecordings)).toEqual([]);
 });
 
+test('on-scene captions follow each voice and recorded sentence while the full reply stays available', async ({page}) => {
+  const {stage, audio, clips} = await openConcert(page);
+  const caption = stage.locator('[data-stage-subtitles]');
+  const transcript = stage.getByLabel('Reply transcript');
+  const toggle = transcript.getByText('Transcript', {exact:true});
+  await page.getByRole('button', {name:incident, exact:true}).click();
+  await expect(caption).toBeVisible();
+  await expect(caption).toHaveText('You: ' + incident);
+  await expect(transcript.getByText(incident, {exact:true})).toBeVisible();
+  await finishRecording(audio);
+  await expectRecording(audio, clips['operator/desk-incident']);
+  await stage.getByRole('button', {name:'Pause dialogue', exact:true}).click();
+  await audio.evaluate(clip => {clip.currentTime = 2.1;});
+  await expect(caption).toHaveText('Jules: The desk went green.');
+  await toggle.focus();
+  await toggle.press('Enter');
+  const fullReply = 'I sent the chorus cue. The desk went green. Then Mira came over the headset asking when I was going to send it.';
+  await expect(transcript.getByText(fullReply, {exact:true})).toBeVisible();
+  await toggle.press('Enter');
+  await stage.getByRole('button', {name:'Replay dialogue', exact:true}).click();
+  await expect(caption).toHaveText('You: ' + incident);
+  await stage.getByLabel('Read dialogue aloud').uncheck();
+  await expect(caption).toBeHidden();
+  await expect(transcript.getByText(fullReply, {exact:true})).toBeVisible();
+});
+
 test('pinned evidence replays the original question and reply and can be unpinned on stage', async ({page}) => {
   const {stage, audio, clips} = await openConcert(page);
   const voice = await stage.getByLabel('Your voice').inputValue();
@@ -181,6 +207,7 @@ test('15-second jumps cross exchanges at twice the playback speed without changi
   const previousSentence = transcript.getByText(/Anyway, we made up this whole story/);
   await expect(previousSentence).toHaveCSS('text-decoration-line', 'underline');
   await expect(previousSentence).toBeInViewport();
+  await expect(stage.locator('[data-stage-subtitles]')).toHaveText(/^Ari: Anyway, we made up this whole story/);
   await expect(audio).toHaveJSProperty('paused', true);
   await expect(nextSpeaker).toHaveAttribute('aria-pressed', 'true');
 
@@ -188,6 +215,7 @@ test('15-second jumps cross exchanges at twice the playback speed without changi
   await expect(transcript).toContainText(second.label);
   await expect.poll(() => audio.evaluate(clip => clip.currentTime)).toBeCloseTo(.5, 1);
   await expect(transcript.getByText(second.label, {exact:true})).toHaveCSS('text-decoration-line', 'underline');
+  await expect(stage.locator('[data-stage-subtitles]')).toHaveText('You: ' + second.label);
   await expect(audio).toHaveJSProperty('playbackRate', 2);
   await back.click();
   await expect(transcript).toContainText(first.label);
@@ -205,6 +233,7 @@ test('15-second jumps cross exchanges at twice the playback speed without changi
   await expect(stage).toHaveAttribute('data-speaking', 'stakeholder');
   await finishRecording(audio);
   await expect(forward).toBeDisabled();
+  await expect(stage.locator('[data-stage-subtitles]')).toBeHidden();
 });
 
 test('the narrated briefing highlights the current sentence and follows playback', async ({page}) => {
