@@ -3,6 +3,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="darkreader-lock">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{{ song.title | escape }} — interactive music player</title>
   {% include ai-training-opt-out-meta.html %}
@@ -11,10 +12,13 @@
     // Theme messages arrive after the player loads. Match the host before
     // styles or content can paint, including on a slow connection.
     (function () {
-      if (window.parent === window) return;
+      if (window.parent === window) {
+        document.documentElement.classList.toggle('dark-mode', matchMedia('(prefers-color-scheme: dark)').matches);
+        return;
+      }
       try {
         document.documentElement.classList.toggle(
-          'dark-mode', window.parent.document.documentElement.classList.contains('dark-mode')
+          'dark-mode', window.parent.document.documentElement.matches('.dark-mode, [data-darkreader-scheme="dark"]')
         );
       } catch (error) { /* Cross-origin embeds keep the standalone light theme. */ }
     })();

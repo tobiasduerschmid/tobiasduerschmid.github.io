@@ -62,10 +62,10 @@
     }
   } catch (error) { /* cross-origin host */ }
   function syncTheme() {
-    document.documentElement.classList.toggle('dark-mode', Boolean(host && host.classList.contains('dark-mode')));
+    document.documentElement.classList.toggle('dark-mode', Boolean(host && host.matches('.dark-mode, [data-darkreader-scheme="dark"]')));
   }
   syncTheme();
-  if (host) new MutationObserver(syncTheme).observe(host, { attributes: true, attributeFilter: ['class'] });
+  if (host) new MutationObserver(syncTheme).observe(host, { attributes: true, attributeFilter: ['class', 'data-darkreader-scheme'] });
 
   // A lesson with code in several languages draws each code piece in every
   // language; the stage shows the viewer's (data-code-language). It follows

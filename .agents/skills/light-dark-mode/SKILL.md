@@ -137,3 +137,12 @@ If you genuinely cannot run the site (e.g. you're operating headlessly), say so 
 | Adding a Mermaid / ArchUML diagram | The existing invert filter handles it — verify visually that the result is legible |
 | Working on the editor / terminal workspace panels | These are always dark; match the local convention — light-mode overrides are for the chrome only |
 | Anything that prints or exports to PDF | Print is always light, whatever theme is saved. Read [`print-light-mode`](../print-light-mode/SKILL.md) before touching `@media print`, print views, or theme-restore scripts |
+
+## Dark Reader and illustrated players
+
+Dark Reader can recolor inline SVG skin tones, scenery, and diagram fills. In Chrome, a transparent animation frame can also paint an opaque canvas when its color scheme differs from the embedding element.
+
+- Keep authored artwork in a dedicated document when page-wide recoloring would distort it. Add `<meta name="darkreader-lock">` in that document’s head. Scope the lock to the artwork or to a player that provides its own accessible dark palette. Leave the surrounding chapter under the reader’s theme.
+- For a transparent overlay, declare `color-scheme: light dark` on both the iframe element and the embedded document root. The interview motion SVGs load this rule with an XML stylesheet instruction. Check that the painting underneath stays visible with motion running and paused.
+- Embedded players with native themes should read both the host’s `.dark-mode` class and its `[data-darkreader-scheme="dark"]` attribute before first paint. Observe both for changes or relay the result through the existing player theme message. Keep controls, captions, and transcripts readable when the extension switches off again.
+- Verify representative scenes in Chrome with Dark Reader enabled. Compare artwork colors against the same scene in the corresponding native theme, then toggle the extension after playback starts. Check Chrome’s built-in automatic darkening separately for composited images, and verify that print still uses the light palette.

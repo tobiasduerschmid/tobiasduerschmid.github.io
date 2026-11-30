@@ -57,3 +57,17 @@ test('song player follows theme changes after startup and returns to dark after 
   await expect(frameElement).toBeVisible();
   await expect.poll(background).toBeLessThan(0.2);
 });
+
+test('the music player follows Dark Reader when a reader switches it on and off', async ({ page }) => {
+  await page.goto('/SEBook/process/scrum.html');
+  await setSiteTheme(page, false);
+  const frame = page.getByTitle(title, { exact: true }).contentFrame();
+  await expect(frame.getByRole('button', { name: 'Play song', exact: true })).toBeVisible();
+  const background = () => paletteOf(frame.getByRole('main')).then(palette => luminance(palette.background));
+
+  // Dark Reader signals its scheme on the chapter independently of the site's switch.
+  await page.evaluate(() => document.documentElement.setAttribute('data-darkreader-scheme', 'dark'));
+  await expect.poll(background).toBeLessThan(0.2);
+  await page.evaluate(() => document.documentElement.removeAttribute('data-darkreader-scheme'));
+  await expect.poll(background).toBeGreaterThan(0.8);
+});

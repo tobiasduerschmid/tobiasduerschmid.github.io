@@ -73,7 +73,7 @@
     const fontSize = Math.max(16, parseFloat(getComputedStyle(figure).fontSize));
     frame.contentWindow.postMessage({
       type: 'song-player:theme',
-      dark: document.documentElement.classList.contains('dark-mode'),
+      dark: document.documentElement.matches('.dark-mode, [data-darkreader-scheme="dark"]'),
       fontSize,
       hasTranscript: Boolean(figure.querySelector('.song-video-transcript')),
     }, window.location.origin);
@@ -117,7 +117,7 @@
   // A cached frame may finish before this deferred host script attaches.
   frames.forEach(sendTheme);
   const themeObserver = new MutationObserver(() => frames.forEach(sendTheme));
-  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-darkreader-scheme'] });
   window.addEventListener('resize', () => { resizeFullscreenFrame(); frames.forEach(sendTheme); });
   if (window.visualViewport) {
     window.visualViewport.addEventListener('resize', resizeFullscreenFrame);
