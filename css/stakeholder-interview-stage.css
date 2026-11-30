@@ -12,7 +12,7 @@
   background: linear-gradient(0deg, #1423328c, transparent 28%), linear-gradient(90deg, #1626384a, transparent 23%, transparent 86%, #15253655);
 }
 /* Each picture gets its own compositor layer: the motion layer's frames then never re-rasterize the detailed still beneath it. */
-.interview-stage__set, .interview-stage__scene .interview-scene-motion { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; will-change: transform; }
+.interview-stage__scene :is(.interview-stage__underlay, .interview-stage__set, .interview-scene-motion) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; will-change: transform; }
 .interview-scene-motion { pointer-events: none; }
 .interview-stage__setting {
   position: absolute; z-index: 1; top: clamp(.75em, 1.5vw, 1.5em); left: clamp(.9em, 2vw, 2em);
@@ -33,7 +33,7 @@
 .interview-stage__scene:has([data-lighting="sunrise"]) { --rim-x: 1.4px; --scene-rim: #ffb974bc; }
 .interview-stage__scene:has([data-lighting="orbit"]) { --rim-x: -1.2px; --scene-rim: #80e6fbad; }
 /* Keep the split peak above Noor’s shoulder even in a shallow widescreen frame. */
-.interview-stage__scene:has(.interview-stage__set[src*="/scenes/mars-friends.svg"]) :is(.interview-stage__set, .interview-scene-motion) {
+.interview-stage__scene:has(.interview-stage__set[src*="/scenes/mars-friends.svg"]) :is(.interview-stage__underlay, .interview-stage__set, .interview-scene-motion) {
   object-position: center 40%;
 }
 .interview-stage__picture .oc-figure { display: block; position: relative; width: 100%; height: 100%; overflow: visible; }
@@ -147,7 +147,7 @@
 /* Keep Olympus Mons and the relay hologram in Val’s shallow phone crop. */
 @media (max-width: 41em) {
   .interview-stage__scene:has(.interview-stage__set[data-stage-src$="/mars-orbital-station.svg"]) {
-    & :is(.interview-stage__set, .interview-scene-motion) {
+    & :is(.interview-stage__underlay, .interview-stage__set, .interview-scene-motion) {
       inset-inline-start: -4%; width: 141%; max-width: none; object-position: center 44%;
     }
     & .interview-stage__picture { left: 79%; }

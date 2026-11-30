@@ -75,6 +75,8 @@ To animate a place, keep its backdrop a complete still illustration. Put a trans
 
 The briefing gives the player time to load each interview backdrop and prepare the cast portraits. When a setting is still loading, the last complete frame stays visible. The new backdrop, portrait and location appear together. The still illustration also stays complete while its optional motion layer loads.
 
+For a vector set with a photographic or rendered background, put that background in `scenes/underlays/<set-name>.webp`. Give it the same aspect ratio and framing as the SVG and leave the corresponding area of the vector artwork transparent. The interview preloads both files and decodes both images before showing the setting. Val’s orbital window uses this arrangement for the Mars terrain.
+
 When tightening an existing turn’s prerequisites, the scenario can record its original `requires` list under `previousRequirements`, keyed by turn ID. Loading an older notebook can then reconstruct turns that used to be available. New questions follow the current prerequisites. Downloaded notebooks retain their exported wording.
 
 Add an optional `opening` alongside `scene`. Each beat gives the learner a new piece of information. For the concert, the first shows the missed cue, the second describes the system the crew uses, and the third asks students to gather evidence for a user story and a quality attribute scenario. The stakeholders disclose their individual accounts during the interview.

@@ -105,7 +105,8 @@ module StakeholderInterviews
       artwork = opening_artwork(site, id, scenario)
       scenes = [scenario['scene']] + scenario.fetch('stakeholders').map { |person| person['scene'] }
       backdrops = scenes.compact.filter_map { |scene| scene['backdrop'] }.uniq
-      motion = scenery_layers(site, backdrops)
+      motion = scenery_layers(site, backdrops, 'motion', '.svg')
+      underlays = scenery_layers(site, backdrops, 'underlays', '.webp')
       animated_backdrops = motion.keys.select do |path|
         path.end_with?('.svg') && File.foreach(site.in_source_dir(path)).any? { |line| line.include?('id="in-motion"') }
       end
@@ -115,7 +116,8 @@ module StakeholderInterviews
       interview.data.merge!('layout' => 'stakeholder-interview', 'title' => scenario.fetch('title'),
                             'description' => scenario.fetch('brief'), 'interview_id' => id,
                             'stakeholder_interview' => true, 'scenery_layers' => motion, 'animated_backdrops' => animated_backdrops,
-                            'opening_artwork' => artwork, 'interview_backdrops' => backdrops,
+                            'opening_artwork' => artwork, 'scene_underlays' => underlays,
+                            'interview_backdrops' => backdrops | underlays.values,
                             'permalink' => "/#{directory}/", 'regenerate' => true)
       payload = Jekyll::PageWithoutAFile.new(site, site.source, directory, 'scenario.json')
       payload.data.merge!('layout' => nil, 'render_with_liquid' => false, 'sitemap' => false, 'regenerate' => true)
@@ -145,11 +147,11 @@ module StakeholderInterviews
       end
     end
 
-    # Art belongs to a place and is shared by every speaker or opening using it.
-    def scenery_layers(site, backdrops)
+    # Companion images share the vector set's coordinate system and framing.
+    def scenery_layers(site, backdrops, directory, extension)
       backdrops.each_with_object({}) do |backdrop, layers|
         next unless File.extname(backdrop) == '.svg'
-        layer = File.join(File.dirname(backdrop), 'motion', File.basename(backdrop))
+        layer = File.join(File.dirname(backdrop), directory, File.basename(backdrop, '.svg') + extension)
         layers[backdrop] = layer if File.file?(site.in_source_dir(layer))
       end
     end

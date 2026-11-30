@@ -16,7 +16,9 @@
           {% include stakeholder-interview-motion.html backdrop=backdrop %}
         </div>
       {% else %}
-        {% if backdrop %}<img class="interview-opening__set" data-opening-src="{{ backdrop | relative_url | escape }}" alt="" decoding="async">{% endif %}
+        {% assign underlay = page.scene_underlays[backdrop] %}
+        {% if underlay %}<img data-stage-src="{{ underlay | relative_url | escape }}" alt="" decoding="sync">{% endif %}
+        {% if backdrop %}<img class="interview-opening__set" data-stage-src="{{ backdrop | relative_url | escape }}" alt="" decoding="async">{% endif %}
         {% include stakeholder-interview-motion.html backdrop=backdrop %}
       {% endif %}
     </template>

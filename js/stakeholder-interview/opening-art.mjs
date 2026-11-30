@@ -1,4 +1,4 @@
-import {loadSceneImage} from './scene-image.mjs';
+import {loadSceneImage, loadSettingImages} from './scene-image.mjs';
 
 function reducedMotion() {
   return document.documentElement.classList.contains('prm-reduce') || matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -59,8 +59,8 @@ export function createOpeningArt(scene, shots, showScenery) {
       const [x, y] = beat.focus ?? [50, 50];
       camera.style.setProperty('--opening-focus', `${x}% ${y}%`);
       await preparePainting(camera, image);
-    } else if (image?.dataset.openingSrc) {
-      image.src = image.dataset.openingSrc;
+    } else {
+      await loadSettingImages(content, 'auto');
     }
     if (request === revision) present(content, camera);
   }

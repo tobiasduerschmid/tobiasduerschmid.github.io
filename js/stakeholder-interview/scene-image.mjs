@@ -6,7 +6,19 @@ export async function loadSceneImage(image, source) {
     image.src = source;
   });
   image.onload = image.onerror = null;
-  // A successfully loaded SVG can still be displayed if decoding is unsupported.
-  if (loaded) await image.decode().catch(() => {});
-  return loaded;
+  if (!loaded || !image.decode) return loaded;
+  return image.decode().then(() => true, () => false);
+}
+
+/** Prepare the actual image nodes that will be painted, including any terrain behind the vector set. */
+export async function loadSettingImages(fragment, priority) {
+  const images = Array.from(fragment.querySelectorAll('img[data-stage-src]'));
+  const loaded = await Promise.all(images.map(image => {
+    image.fetchPriority = priority;
+    return loadSceneImage(image, image.dataset.stageSrc);
+  }));
+  if (loaded.every(Boolean)) return true;
+  for (const image of images) image.remove();
+  fragment.querySelector('template[data-scenery-layer]')?.remove();
+  return false;
 }

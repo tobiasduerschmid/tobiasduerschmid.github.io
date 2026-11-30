@@ -79,6 +79,31 @@ test('the briefing preloads interview scenes and a slow backdrop never replaces 
   }
 });
 
+test('the briefing preloads interview scenes and Val appears together with the Mars surface', async ({page}) => {
+  const surface = '**/underlays/mars-orbital-station.webp';
+  let release;
+  const delayed = new Promise(resolve => { release = resolve; });
+  await page.route(surface, async route => { await delayed; await route.continue(); });
+  try {
+    await page.goto(mars, {waitUntil:'domcontentloaded'});
+    await page.getByRole('button', {name:'Skip to interviews'}).click();
+    const stage = page.getByRole('region', {name:'Stakeholder reply'});
+    const location = place => stage.getByText(place, {exact:true});
+    await expect(location('Kitchen in Seattle, Earth')).toBeVisible();
+    await page.getByRole('button', {name:/Val Orbital/}).click();
+    await expect(stage.getByText('Loading the scene for Val…')).toBeVisible();
+    await expect(location('Kitchen in Seattle, Earth')).toBeVisible();
+    await expect(location('Space station in Mars orbit')).toBeHidden();
+    release();
+    await expect(location('Space station in Mars orbit')).toBeVisible();
+    const terrain = stage.locator('img[src$="/underlays/mars-orbital-station.webp"]');
+    await expect(terrain).toBeVisible();
+    expect(await terrain.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+  } finally {
+    release();
+  }
+});
+
 test('a slow moving layer keeps the full static station visible until it can take over', async ({page}) => {
   await page.emulateMedia({reducedMotion:'no-preference'});
   const backdrop = '/assets/stakeholder-interviews/scenes/mars-orbital-station.svg';

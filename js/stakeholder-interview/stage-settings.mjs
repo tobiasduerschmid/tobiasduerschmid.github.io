@@ -1,4 +1,4 @@
-import {loadSceneImage} from './scene-image.mjs';
+import {loadSettingImages} from './scene-image.mjs';
 
 /** Keep each decoded still in its own reusable setting. */
 export function createStageSettings(host, templates) {
@@ -14,18 +14,10 @@ export function createStageSettings(host, templates) {
     const template = setting(person);
     if (!prepared.has(template)) {
       const fragment = host.ownerDocument.importNode(template.content, true);
-      const image = fragment.querySelector('[data-stage-src]');
       const entry = {};
       prepared.set(template, entry);
       entry.pending = (async () => {
-        if (image) {
-          image.fetchPriority = priority;
-          if (!await loadSceneImage(image, image.dataset.stageSrc)) {
-            image.remove();
-            fragment.querySelector('template[data-scenery-layer]')?.remove();
-            prepared.delete(template);
-          }
-        }
+        if (!await loadSettingImages(fragment, priority)) prepared.delete(template);
         entry.nodes = Array.from(fragment.childNodes);
         return entry.nodes;
       })();
