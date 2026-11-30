@@ -152,7 +152,7 @@ export function mountInterview(root, {scenario, clips = {}, sentences = {}}) {
     review.index = index;
     showReply(review.exchanges[index], play);
     showScenery(part('interview-stage'));
-    stage.setSeekNotice(index < review.exchanges.length - 1 ? 'Earlier exchange.' : '');
+    stage.setSeekNotice(index < review.exchanges.length - 1 ? 'Earlier exchange.' : '', {announceOnly:true});
   }
 
   function advanceReview() {
@@ -180,7 +180,7 @@ export function mountInterview(root, {scenario, clips = {}, sentences = {}}) {
       pendingSeek = undefined;
       review = queue;
       if (review.index !== entry.index) showReview(entry.index, false);
-      else stage.setSeekNotice(entry.index < review.exchanges.length - 1 ? 'Earlier exchange.' : '');
+      else stage.setSeekNotice(entry.index < review.exchanges.length - 1 ? 'Earlier exchange.' : '', {announceOnly:true});
       const paused = atEnd || position.phase === 'paused' || (!part('sound').checked && !['loading','playing'].includes(position.phase));
       void stage.seek(entry.cue, {time, paused, source:url});
       updateSeekButtons();
@@ -274,8 +274,7 @@ export function mountInterview(root, {scenario, clips = {}, sentences = {}}) {
     part('notes').closest('[popover]').hidePopover();
     changePerson(person, turn, play);
     save();
-    if (!play) part('stage-full-reply').open = true;
-    part('stage-transcript').focus();
+    stage.focusExchange(play);
   }
   function renderHistory() {
     if (!part('transcript').open) return;

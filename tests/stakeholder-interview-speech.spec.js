@@ -76,30 +76,50 @@ test('first meetings voice Hi and the introduction while the next questions are 
   expect(await page.evaluate(() => window.interviewRecordings)).toEqual([]);
 });
 
-test('on-scene captions follow each voice and recorded sentence while the full reply stays available', async ({page}) => {
+test('on-scene captions follow the active recording across pause, replay and toggling CC', async ({page}) => {
   const {stage, audio, clips} = await openConcert(page);
   const caption = stage.locator('[data-stage-subtitles]');
-  const transcript = stage.getByLabel('Reply transcript');
-  const toggle = transcript.getByText('Transcript', {exact:true});
+  const phrase = stage.locator('[data-stage-subtitle-text]');
+  const toggle = stage.getByRole('button', {name:/^Closed captions/});
+  const voice = await stage.getByLabel('Your voice').inputValue();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(stage.getByRole('button', {name:'Transcript', exact:true})).toHaveCount(0);
   await page.getByRole('button', {name:incident, exact:true}).click();
   await expect(caption).toBeVisible();
-  await expect(caption).toHaveText('You: ' + incident);
-  await expect(transcript.getByText(incident, {exact:true})).toBeVisible();
+  await expect(phrase).toHaveText(/^Take me back/);
+  const firstCue = await phrase.textContent();
+  expect(incident.startsWith(firstCue)).toBe(true);
+  await toggle.press('Space');
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(caption).toBeHidden();
   await finishRecording(audio);
   await expectRecording(audio, clips['operator/desk-incident']);
   await stage.getByRole('button', {name:'Pause dialogue', exact:true}).click();
   await audio.evaluate(clip => {clip.currentTime = 2.1;});
-  await expect(caption).toHaveText('Jules: The desk went green.');
-  await toggle.focus();
-  await toggle.press('Enter');
-  const fullReply = 'I sent the chorus cue. The desk went green. Then Mira came over the headset asking when I was going to send it.';
-  await expect(transcript.getByText(fullReply, {exact:true})).toBeVisible();
-  await toggle.press('Enter');
-  await stage.getByRole('button', {name:'Replay dialogue', exact:true}).click();
-  await expect(caption).toHaveText('You: ' + incident);
-  await stage.getByLabel('Read dialogue aloud').uncheck();
   await expect(caption).toBeHidden();
-  await expect(transcript.getByText(fullReply, {exact:true})).toBeVisible();
+  await toggle.press('Enter');
+  await expect(caption).toHaveText('Jules: The desk went green.');
+  await expect(caption).toBeVisible();
+  await expect(audio).toHaveJSProperty('paused', true);
+  await stage.getByRole('button', {name:'Replay dialogue', exact:true}).click();
+  await expect(phrase).toHaveText(firstCue);
+  await stage.getByLabel('Read dialogue aloud').uncheck();
+  await expect(caption).toBeVisible();
+  await expect(stage.getByRole('button', {name:'Next caption'})).toBeEnabled();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(caption).toBeHidden();
+  await expect(stage.getByRole('button', {name:'Next caption'})).toBeHidden();
+  await toggle.click();
+  await stage.getByLabel('Read dialogue aloud').check();
+  await stage.getByRole('button', {name:'Play dialogue', exact:true}).click();
+  await expectRecording(audio, clips['student/' + voice + '/desk-incident']);
+  await finishRecording(audio);
+  await expectRecording(audio, clips['operator/desk-incident']);
+  await finishRecording(audio);
+  await expect(audio).toHaveJSProperty('ended', true);
+  await expect(caption).toBeHidden();
+  await expect(stage.getByRole('button', {name:'Next caption'})).toBeHidden();
 });
 
 test('pinned evidence replays the original question and reply and can be unpinned on stage', async ({page}) => {
@@ -122,7 +142,7 @@ test('pinned evidence replays the original question and reply and can be unpinne
   await exchange.press('Enter');
   await expect(notebook).toBeHidden();
   const transcript = stage.getByRole('region', {name:'Conversation text'});
-  await expect(transcript).toBeFocused();
+  await expect(stage.getByRole('button', {name:'Pause dialogue'})).toBeFocused();
   await expect(transcript).toContainText(incident);
   await expectRecording(audio, clips['student/' + voice + '/desk-incident']);
   await finishRecording(audio);
@@ -137,6 +157,104 @@ test('pinned evidence replays the original question and reply and can be unpinne
   await expect(notebook.getByRole('button', {name:/^Play exchange with Ren/})).toBeVisible();
   await notebook.getByText('Conversation history', {exact:true}).click();
   await expect(notebook.getByRole('button', {name:'Revisit reply'})).toHaveCount(2);
+});
+
+test('both interviews and My Settings share the closed captions choice', async ({page}) => {
+  const setting = page.getByRole('checkbox', {name:'Narration closed captions'});
+  const cc = page.getByRole('button', {name:/^Closed captions/});
+  await page.goto('/settings/');
+  await expect(setting).toBeChecked();
+  await setting.press('Space');
+  for (const slug of ['mars-friends', 'concert-cues']) {
+    await enterInterview(page, '/SEBook/interviews/' + slug + '/');
+    await expect(cc).toHaveAttribute('aria-pressed', 'false');
+  }
+  await cc.press('Space');
+  await page.reload();
+  await expect(cc).toHaveAttribute('aria-pressed', 'true');
+  await page.goto('/settings/');
+  await expect(setting).toBeChecked();
+});
+
+test('on-scene captions let a phone reader step through every word at double caption size', async ({page}) => {
+  await page.setViewportSize({width:390, height:844});
+  await page.addInitScript(() => Object.defineProperty(document, 'fullscreenEnabled', {value:false}));
+  await page.goto('/settings/');
+  await page.getByLabel('Narration caption size', {exact:true}).selectOption('2');
+  const mars = '/SEBook/interviews/mars-friends/';
+  const {scenario} = await (await page.request.get(mars + 'scenario.json')).json();
+  const question = scenario.stakeholders[0].turns.find(turn => turn.id === 'ari-ritual');
+  await enterInterview(page, mars);
+  const stage = page.getByRole('region', {name:'Stakeholder reply'});
+  const soundOptions = stage.getByLabel('Sound and voice', {exact:true});
+  await soundOptions.click();
+  await stage.getByLabel('Read dialogue aloud').uncheck();
+  await soundOptions.click();
+  await page.getByRole('button', {name:question.label, exact:true}).click();
+  const previous = stage.getByRole('button', {name:'Previous caption'});
+  const next = stage.getByRole('button', {name:'Next caption'});
+  const phrase = stage.locator('[data-stage-subtitle-text]');
+  const speaker = stage.locator('[data-stage-subtitle-speaker]');
+  await expect(previous).toBeDisabled();
+  await expect(next).toBeEnabled();
+  const firstPhrase = await phrase.innerText();
+  await next.press('Enter');
+  await expect(phrase).not.toHaveText(firstPhrase);
+  await previous.press('Enter');
+  await expect(phrase).toHaveText(firstPhrase);
+  const arrow = await next.boundingBox();
+  const spoken = {'You:':[], 'Ari:':[]};
+  while (true) {
+    await expect(phrase).toBeInViewport({ratio:1});
+    const text = await phrase.innerText();
+    const lines = await phrase.evaluate(el => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return new Set(Array.from(range.getClientRects(), rect => Math.round(rect.top))).size;
+    });
+    expect(lines, text).toBeLessThanOrEqual(4);
+    spoken[await speaker.innerText()].push(text);
+    if (!await next.isEnabled()) break;
+    // A reader can keep tapping the same arrow as the caption changes length.
+    await page.mouse.click(arrow.x + arrow.width / 2, arrow.y + arrow.height / 2);
+    await expect(phrase).not.toHaveText(text);
+  }
+  expect(spoken['You:'].join(' ')).toBe(question.label);
+  expect(spoken['Ari:'].join(' ')).toBe(question.reply);
+  await expect(stage.locator('audio')).toHaveJSProperty('paused', true);
+  await expect(stage.getByRole('button', {name:/^Closed captions/})).toBeInViewport({ratio:1});
+});
+
+test('on-scene captions advance within a long recorded sentence and follow a backward seek', async ({page}) => {
+  const path = '/SEBook/interviews/mars-friends/';
+  const {scenario, clips, sentences} = await (await page.request.get(path + 'scenario.json')).json();
+  const ari = scenario.stakeholders.find(person => person.id === 'ari');
+  const turn = ari.turns.find(turn => turn.id === 'ari-ritual');
+  const clip = clips['ari/ari-ritual'];
+  const band = sentences[clip];
+  const lineIndex = band.findIndex(([end]) => end > turn.reply.indexOf('Anyway,'));
+  const start = band[lineIndex][1];
+  const end = band[lineIndex + 1][1];
+  const line = turn.reply.slice(band[lineIndex - 1][0], band[lineIndex][0]).trim();
+  await enterInterview(page, path);
+  const stage = page.getByRole('region', {name:'Stakeholder reply'});
+  const audio = stage.locator('audio');
+  const phrase = stage.locator('[data-stage-subtitle-text]');
+  await page.getByRole('button', {name:turn.label, exact:true}).click();
+  await expect(stage).toHaveAttribute('data-speaking', 'student');
+  await finishRecording(audio);
+  await expectRecording(audio, clip);
+  await stage.getByRole('button', {name:'Pause dialogue'}).click();
+  await audio.evaluate((el, time) => { el.currentTime = time; }, start + .05);
+  await expect(phrase).toHaveText(/^Anyway,/);
+  const openingWords = await phrase.innerText();
+  expect(line.startsWith(openingWords)).toBe(true);
+  expect(openingWords.length).toBeLessThan(line.length);
+  await audio.evaluate((el, time) => { el.currentTime = time; }, end - .05);
+  await expect(phrase).toHaveText(/under our mug\.$/);
+  expect(line.endsWith(await phrase.innerText())).toBe(true);
+  await audio.evaluate((el, time) => { el.currentTime = time; }, start + .05);
+  await expect(phrase).toHaveText(openingWords);
 });
 
 test('playback speed applies immediately to both voices, replays, and the next visit on a phone', async ({ page }) => {
@@ -204,18 +322,22 @@ test('15-second jumps cross exchanges at twice the playback speed without changi
   await back.click();
   await expect(transcript).toContainText(first.label);
   await expect.poll(() => audio.evaluate(clip => clip.currentTime)).toBeCloseTo(firstReplyLength - 14.5, 1);
-  const previousSentence = transcript.getByText(/Anyway, we made up this whole story/);
-  await expect(previousSentence).toHaveCSS('text-decoration-line', 'underline');
-  await expect(previousSentence).toBeInViewport();
-  await expect(stage.locator('[data-stage-subtitles]')).toHaveText(/^Ari: Anyway, we made up this whole story/);
+  const captionSpeaker = stage.locator('[data-stage-subtitle-speaker]');
+  const phrase = stage.locator('[data-stage-subtitle-text]');
+  await expect(captionSpeaker).toHaveText('Ari:');
+  const recalledSentence = first.reply.match(/Anyway,[^.]+\./)[0];
+  await expect.poll(async () => {
+    const words = await phrase.innerText();
+    return words.length > 0 && words.length < recalledSentence.length && recalledSentence.includes(words);
+  }).toBe(true);
   await expect(audio).toHaveJSProperty('paused', true);
   await expect(nextSpeaker).toHaveAttribute('aria-pressed', 'true');
 
   await forward.click();
   await expect(transcript).toContainText(second.label);
   await expect.poll(() => audio.evaluate(clip => clip.currentTime)).toBeCloseTo(.5, 1);
-  await expect(transcript.getByText(second.label, {exact:true})).toHaveCSS('text-decoration-line', 'underline');
-  await expect(stage.locator('[data-stage-subtitles]')).toHaveText('You: ' + second.label);
+  await expect(captionSpeaker).toHaveText('You:');
+  expect(second.label.startsWith(await phrase.innerText())).toBe(true);
   await expect(audio).toHaveJSProperty('playbackRate', 2);
   await back.click();
   await expect(transcript).toContainText(first.label);
@@ -233,7 +355,6 @@ test('15-second jumps cross exchanges at twice the playback speed without changi
   await expect(stage).toHaveAttribute('data-speaking', 'stakeholder');
   await finishRecording(audio);
   await expect(forward).toBeDisabled();
-  await expect(stage.locator('[data-stage-subtitles]')).toBeHidden();
 });
 
 test('the narrated briefing highlights the current sentence and follows playback', async ({page}) => {
@@ -329,6 +450,11 @@ test('an unavailable student recording still plays the answer and preserves both
   const transcript = stage.getByLabel('Reply transcript');
   await expect(transcript).toContainText(incident);
   await expect(transcript).toContainText('desk went green');
+  await expect(stage.locator('[data-stage-subtitle-speaker]')).toHaveText('Jules:');
+  await expect(stage.locator('[data-stage-subtitles]')).toBeVisible();
+  await finishRecording(audio);
+  await expect(stage.getByRole('button', {name:'Next caption'})).toBeEnabled();
+  await expect(stage.locator('[data-stage-subtitle-speaker]')).toHaveText('You:');
 });
 
 test('changing voices interrupts a student mid-question, leaves an answer playing, and affects the next replay', async ({ page }) => {
@@ -415,10 +541,11 @@ test('a missing recording preserves the visible reply and permits retry', async 
   await enterInterview(page, interview);
   const speaker = page.getByRole('region', { name: 'Stakeholder reply' });
   const { scenario, clips } = await (await page.request.get(interview + 'scenario.json')).json();
-  const spokenLine = speaker.getByText(scenario.stakeholders[0].intro, {exact:true});
-  await expect(spokenLine).toBeVisible();
   await expect(speaker.getByRole('status')).toContainText('Audio could not play');
-  await expect(spokenLine).toBeVisible();
+  const phrases = speaker.locator('[data-stage-subtitle-text]');
+  await expect(phrases).toHaveText('Hi');
+  await speaker.getByRole('button', {name:'Next caption'}).click();
+  expect(scenario.stakeholders[0].intro.startsWith(await phrases.innerText())).toBe(true);
   await page.unroute(clipUrl);
   await speaker.getByRole('button', { name: 'Play dialogue', exact: true }).click();
   await expectRecording(speaker.locator('audio'), clips['operator/intro']);

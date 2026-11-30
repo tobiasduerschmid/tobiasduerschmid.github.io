@@ -49,6 +49,7 @@
             <h2 id="interview-ask" tabindex="-1">Your next turn</h2>
             <p data-choice-count role="status" class="interview-count"></p>
             <div data-choices class="interview-choices" role="group" aria-labelledby="interview-ask" tabindex="0"></div>
+            <p class="interview-discovery" data-discovery hidden><span data-lead-notice role="status"></span> <a href="#interview-leads-title">See open leads</a></p>
             <button type="button" class="interview-repeat" data-interview-help="Ask the current speaker to repeat their last reply." data-repeat><i class="fa-solid fa-comment-dots" aria-hidden="true"></i> {{ site.data.interview_prompts.repeat | escape }}</button>
             <div class="interview-filter">
               <label for="interview-phrase">Find a question</label>

@@ -17,14 +17,14 @@ async function rectangle(locator) {
 
 async function stagePositions(page) {
   const portrait = page.locator('[data-stage-portrait]');
-  const transcriptGroup = page.getByLabel('Reply transcript');
+  const scene = page.locator('.interview-stage__scene');
   const speaker = page.getByRole('region', {name:'Stakeholder reply'}).getByText('Jules', {exact:true});
   const play = page.locator('[data-stage-play]');
   const consoleTitle = page.getByRole('heading', {name:'Your next turn'});
-  const [picture, transcript, byline, playback, choices] = await Promise.all([
-    rectangle(portrait), rectangle(transcriptGroup), rectangle(speaker), rectangle(play), rectangle(consoleTitle),
+  const [picture, artwork, byline, playback, choices] = await Promise.all([
+    rectangle(portrait), rectangle(scene), rectangle(speaker), rectangle(play), rectangle(consoleTitle),
   ]);
-  return {picture, transcript, byline:{y:byline.y}, playback, choices:{y:choices.y}};
+  return {picture, artwork, byline:{y:byline.y}, playback, choices:{y:choices.y}};
 }
 
 function assertStable(before, after, state) {
@@ -65,6 +65,11 @@ for (const [device, viewport] of [
     }
     await expect(stage.locator('[data-stage-portrait]')).toHaveAttribute('data-face-state', 'ready');
     const intro = await stagePositions(page);
+    expect(intro.playback.y - (intro.artwork.y + intro.artwork.height),
+      'the playback bar sits directly below the artwork').toBeLessThan(24);
+    if (device === 'desktop') {
+      expect(intro.artwork.width, 'the illustration uses the wider share of the interview').toBeGreaterThan(viewport.width * .70);
+    }
     await ask('What are you trying to get done during a changeover?');
     assertStable(intro, await stagePositions(page), 'first student question');
     await ask(example);
@@ -104,7 +109,7 @@ for (const [device, viewport] of [
     assertStable(intro, await stagePositions(page), 'replaying the student question');
     await ask(incident);
     await ask(signal);
-    await expect(stage.getByRole('link', {name:'See open leads'})).toBeVisible();
+    await expect(page.getByRole('button', {name:'Follow lead with Mira'})).toBeVisible();
     assertStable(intro, await stagePositions(page), 'new evidence and lead notice');
   });
 }
@@ -129,6 +134,7 @@ for (const viewport of [{width:390, height:844}, {width:320, height:640}]) {
       stage.getByRole('button', {name:/^(Play|Pause|Resume) dialogue$/}),
       stage.getByRole('button', {name:'Replay dialogue'}),
       stage.getByRole('button', {name:/Pin quote/}),
+      stage.getByRole('button', {name:/^Closed captions/}),
       stage.getByLabel('Sound and voice'),
     ];
     const transportBoxes = await Promise.all(transport.map(control => control.boundingBox()));
@@ -167,6 +173,19 @@ for (const viewport of [{width:390, height:844}, {width:320, height:640}]) {
     }
   });
 }
+
+test('one-line questions use less height than wrapped questions on a phone', async ({page}) => {
+  await page.setViewportSize({width:390, height:844});
+  await page.addInitScript(() => Object.defineProperty(document, 'fullscreenEnabled', {value:false}));
+  await enterInterview(page, '/SEBook/interviews/mars-friends/');
+  const choices = page.getByRole('group', {name:'Your next turn'});
+  await choices.getByRole('button', {name:'What are these breakfasts with Noor, and what do you get out of them?'}).click();
+  const short = choices.getByRole('button', {name:'What do you mean by “hers and mine”?'});
+  const wrapped = choices.getByRole('button', {name:'At the apartment, what happened when one of you was late to breakfast?'});
+  const [shortCard, wrappedCard] = await Promise.all([rectangle(short), rectangle(wrapped)]);
+  expect(shortCard.height).toBeGreaterThanOrEqual(24);
+  expect(shortCard.height).toBeLessThan(wrappedCard.height);
+});
 
 test('selecting an already-visible question preserves the reader’s position on a scrolled phone', async ({page}) => {
   await page.setViewportSize({width:375, height:812});

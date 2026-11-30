@@ -23,21 +23,23 @@ for (const theme of ['light', 'dark']) {
       await page.reload();
     }
     const heading = await renderedStyle(page.getByRole('heading', {name:'Examples',exact:true}), ['fontFamily','color']);
-    const prose = await renderedStyle(page.getByText(/^Requirements define the problem space/), ['fontFamily','color','fontSize']);
+    const prose = await renderedStyle(page.getByText(/^Requirements define the problem space/), ['fontFamily','fontSize']);
     const navigation = await renderedStyle(page.getByRole('navigation', {name:'Main navigation'}), ['backgroundColor','borderBottomColor']);
 
     await enterInterview(page, path);
     const consoleHeading = page.getByRole('heading', {name:'Your next turn',exact:true});
-    const {scenario} = await (await page.request.get(path + 'scenario.json')).json();
-    const intro = page.getByRole('group', {name:'Reply transcript'}).getByText(scenario.stakeholders[0].intro, {exact:true});
+    const caption = page.locator('[data-stage-subtitle-text]');
     const question = page.getByRole('button', {name:'Take me back to the last time that happened.'});
     const header = page.locator('header').filter({has:page.getByRole('navigation', {name:'Interview tools'})});
     await expect(consoleHeading).toBeVisible();
+    await page.getByLabel('Read dialogue aloud').uncheck();
     expect(await renderedStyle(consoleHeading, Object.keys(heading))).toEqual(heading);
-    expect(await renderedStyle(intro, Object.keys(prose))).toEqual(prose);
+    await expect(caption).toBeInViewport({ratio:1});
+    await expect(caption).toHaveCSS('font-family', prose.fontFamily);
+    const captionSize = await caption.evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+    expect(captionSize).toBeGreaterThanOrEqual(parseFloat(prose.fontSize));
     expect(await renderedStyle(header, Object.keys(navigation))).toEqual(navigation);
     await expect(question).toHaveCSS('font-family', prose.fontFamily);
-    await page.getByLabel('Read dialogue aloud').uncheck();
     await question.click();
     await expect(page.getByRole('group', {name:'Reply transcript'})).toContainText('desk went green');
   });

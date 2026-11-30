@@ -7,24 +7,23 @@
     {% endif %}{% endfor %}
     <div class="interview-stage__picture" data-stage-portrait data-avatar-script="{{ '/js/se-gym-hero-avatar.js' | relative_url }}" data-avatar-template="{{ '/assets/se-gym-hero-template.svg' | relative_url }}" aria-hidden="true"></div>
     <p class="interview-stage__byline" id="interview-stage-speaker" data-stage-byline><strong data-stage-name></strong> <span data-stage-role></span></p>
-    <p class="interview-stage__subtitles" data-stage-subtitles aria-hidden="true" hidden><strong class="interview-stage__subtitle-speaker" data-stage-subtitle-speaker></strong> <span class="interview-stage__subtitle-text" data-stage-subtitle-text></span></p>
-  </div>
-  <div class="interview-stage__speech">
-    <div class="interview-stage__dialogue" role="group" aria-label="Reply transcript" aria-describedby="interview-stage-speaker">
-      <div class="interview-stage__transcript" role="region" aria-label="Conversation text" tabindex="0" data-stage-transcript>
-        <div class="interview-stage__question-row" aria-live="polite">
-          <div class="interview-stage__question" data-stage-student-line hidden><strong>You</strong> <span data-stage-question></span></div>
-          <details class="interview-stage__full-reply" data-stage-full-reply>
-            <summary data-interview-help="Show or hide the complete written reply.">Transcript</summary>
-            <div class="interview-stage__reply" data-stage-reply-line>
-              <p class="interview-stage__caption" data-stage-caption></p>
-            </div>
-          </details>
+    <div id="interview-stage-captions">
+      <div class="interview-stage__subtitles" data-stage-subtitles hidden>
+        <span class="interview-stage__cue" data-stage-cue aria-atomic="true"><strong class="interview-stage__subtitle-speaker" data-stage-subtitle-speaker></strong> <span class="interview-stage__subtitle-text" data-stage-subtitle-text></span></span>
+        <span class="interview-stage__caption-nav" data-stage-caption-nav hidden>
+          <button type="button" data-stage-previous-caption aria-label="Previous caption" aria-disabled="true" data-interview-help="Read the previous phrase in this exchange."><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
+          <button type="button" data-stage-next-caption aria-label="Next caption" aria-disabled="true" data-interview-help="Read the next phrase in this exchange."><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
+        </span>
+      </div>
+      <div class="interview-stage__transcript sr-only" role="region" aria-label="Conversation text" data-stage-transcript>
+        <div role="group" aria-label="Reply transcript" aria-describedby="interview-stage-speaker">
+          <p class="interview-stage__question" data-stage-student-line hidden><strong>You:</strong> <span data-stage-question></span></p>
+          <p class="interview-stage__reply" data-stage-reply-line><strong data-stage-reply-speaker></strong> <span class="interview-stage__caption" data-stage-caption></span></p>
         </div>
-        <p class="interview-discovery" data-discovery hidden><span data-lead-notice role="status"></span> <a href="#interview-leads-title">See open leads</a></p>
-        <p class="interview-stage__notice" data-stage-status role="status"></p>
       </div>
     </div>
+  </div>
+  <div class="interview-stage__speech">
     <div class="interview-stage__actions">
       <div class="interview-stage__controls">
         <button type="button" data-interview-help="Go back 15 seconds on the conversation timeline." data-seek-back aria-label="Back 15 seconds" aria-disabled="true"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i></button>
@@ -32,6 +31,7 @@
         <button type="button" data-interview-help="Play, pause, or resume this exchange." data-stage-play aria-label="Play reply" disabled><i class="fa-solid fa-play interview-stage__control-icon" data-stage-play-icon aria-hidden="true"></i><span class="interview-stage__control-label" data-stage-play-label>Play</span></button>
         <button type="button" data-interview-help="Replay this exchange from the beginning." data-stage-replay aria-label="Replay reply" disabled><i class="fa-solid fa-rotate-left interview-stage__control-icon" aria-hidden="true"></i><span class="interview-stage__control-label">Replay</span></button>
         <button type="button" data-interview-help="Add this reply to your notebook or remove it if it is already pinned." data-pin-current aria-label="Pin quote to notebook" disabled><i class="fa-solid fa-thumbtack interview-pin-icon" aria-hidden="true"></i><i class="fa-solid fa-check interview-stage__pinned-icon" aria-hidden="true"></i><span class="interview-stage__control-label"><span data-pin-label>Pin</span><span class="interview-pin-detail"> quote</span></span></button>
+        <button type="button" class="interview-stage__cc" data-stage-cc aria-label="Closed captions" aria-pressed="true" aria-controls="interview-stage-captions" data-interview-help="Show or hide dialogue captions on the scene."><i class="fa-solid fa-closed-captioning" aria-hidden="true"></i></button>
       </div>
       <details class="interview-audio-menu" data-compact-panel open>
         <summary data-interview-help="Show controls for spoken dialogue, your voice, and playback speed." aria-label="Sound and voice"><i class="fa-solid fa-volume-high interview-audio-menu__icon" aria-hidden="true"></i><span class="interview-audio-menu__label">Sound<span class="interview-audio-menu__detail"> and voice</span></span></summary>
@@ -44,6 +44,7 @@
         </div>
       </details>
     </div>
+    <p class="interview-stage__notice" data-stage-status role="status"></p>
     <audio preload="none" data-stage-audio></audio>
   </div>
 </section>

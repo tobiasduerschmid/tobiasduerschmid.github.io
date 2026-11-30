@@ -309,7 +309,7 @@ html:has(body.interview-page) { scroll-padding-bottom: calc(8 * var(--font-size-
 @media screen and (min-width: 61em) and (min-height: 33em) {
   .interview { height: 100vh; height: 100svh; }
   .interview:has(.interview-workspace:not([hidden])) {
-    display: grid; grid-template-columns: minmax(0,1.84fr) minmax(22.5em,.9fr);
+    display: grid; grid-template-columns: minmax(0,1fr) clamp(20em, 26vw, 24em);
     grid-template-rows: auto auto auto minmax(0,1fr) auto;
     grid-template-areas: "header header" "fullscreen fullscreen" "status status" "stage conversation" "draft conversation";
   }
@@ -318,10 +318,18 @@ html:has(body.interview-page) { scroll-padding-bottom: calc(8 * var(--font-size-
   .interview [data-load-status] { grid-area: status; }
   .interview-workspace { display: contents; }
   .interview-stage { grid-area: stage; }
-  .interview-console { grid-area: conversation; }
+  .interview-console { grid-area: conversation; padding-inline: clamp(.65em, .9vw, .9em); }
+  /* Give the role the whole card width so that names of occupations wrap at words. */
+  .interview-people button:has(.interview-person__portrait) {
+    grid-template-columns: 1.65em minmax(0,1fr); grid-template-areas: "portrait name" "role role";
+    align-content: start;
+  }
+  .interview-people button > span { text-wrap: balance; }
   .interview-notes-dock { grid-area: draft; }
   /* The conversation runs beside both the stage and draft, down to the edge of the screen. */
-  .interview-choices { height: max(10em, calc(100svh - 24em)); }
+  .interview-choices { height: max(10em, calc(100svh - 24em)); gap: .26em; }
+  .interview-choices button { min-height: 2.75em; padding: .2em .52em .2em 1.72em; line-height: 1.34; }
+  .interview-choices button::before { inset-inline-start: .57em; }
 }
 @media (max-width: 60.99em), (max-height: 32.99em) {
   .interview-workspace { display: flex; flex-direction: column; }
@@ -356,8 +364,10 @@ html:has(body.interview-page) { scroll-padding-bottom: calc(8 * var(--font-size-
   .interview-quick-label { line-height: 1.15; }
   .interview .interview-notes-dock button { padding-inline: .35em; }
   .interview .interview-roster { padding-bottom: .4em; }
+  .interview-prompts h2 { font-size: 1.4em; }
   .interview-prompts h2::after { margin-top: .1em; }
   .interview-choices { margin-top: .15em; }
+  .interview-choices button { min-height: max(44px, 2.45em); }
   .interview-notebook-columns, .interview-debrief-columns { grid-template-columns: 1fr; }
   /* On a phone the evidence stays as a short pane above the questions. */
   .interview-debrief { scroll-padding-block-start: calc(38svh + 1em); }
@@ -379,7 +389,6 @@ html:has(body.interview-page) { scroll-padding-bottom: calc(8 * var(--font-size-
   .interview-tools { gap: .1em; }
   .interview .interview-tools :is(button,.interview-autosave) { width: max(24px,1.43em); }
   .interview-prompts { grid-template-columns: minmax(0,1fr) auto; }
-  .interview-prompts h2 { font-size: 1.45em; }
 }
 @media (max-width: 24em) and (max-height: 42em) {
   /* Leave the second choice clear of the notebook dock on short phones. */

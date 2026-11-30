@@ -1,7 +1,7 @@
 import { createPortrait } from './portrait.mjs';
 import { bindSpeechSpeed, exchangeRecordings, speechCue } from './speech-media.mjs';
 import { createSpeechPlayback } from './speech-playback.mjs';
-import { createSentenceHighlight } from './sentence-highlight.mjs';
+import { createStageCaptions } from './stage-captions.mjs';
 import { createStageSettings } from './stage-settings.mjs';
 
 const action = { idle: 'Play', loading: 'Pause', playing: 'Pause', paused: 'Resume', ended: 'Play', failed: 'Play' };
@@ -9,10 +9,10 @@ const action = { idle: 'Play', loading: 'Pause', playing: 'Pause', paused: 'Resu
 function audioNotice({ available, dialogue, missing, failed }) {
   if (!missing.length) return '';
   if (!available) return dialogue ? 'This conversation is available as text.' : 'This reply is available as text.';
-  if (!dialogue || missing.length === 2) return 'Audio could not play. You can read the transcript or try again.';
+  if (!dialogue || missing.length === 2) return 'Audio could not play. Use closed captions to read the exchange, or try again.';
   const line = missing[0] === 'student' ? 'your question' : 'the stakeholder’s reply';
-  return failed ? `Audio could not play for ${line}. Both lines are in the transcript.`
-    : `The recording for ${line} is unavailable. Both lines are in the transcript.`;
+  return failed ? `Audio could not play for ${line}. Both lines are available in closed captions.`
+    : `The recording for ${line} is unavailable. Both lines are available in closed captions.`;
 }
 
 /** Present a stakeholder intro or a complete, individually voiced exchange. */
@@ -25,20 +25,39 @@ export function createInterviewStage(root, media, ended, sceneChanged) {
   const replay = part('replay');
   const notice = part('status');
   const questionLine = part('student-line');
-  const question = part('question');
   const responseLine = part('reply-line');
-  const transcript = part('transcript');
-  const fullReply = part('full-reply');
-  const sound = root.querySelector('[data-sound]');
-  const subtitles = part('subtitles');
-  const subtitleSpeaker = part('subtitle-speaker');
-  const subtitleText = part('subtitle-text');
+  const cc = part('cc');
   const byline = part('byline');
   const settings = createStageSettings(part('setting'), root.querySelectorAll('template[data-setting-for]'));
   function updateBylineFocus() {
     if (byline.scrollHeight > byline.clientHeight || byline.scrollWidth > byline.clientWidth) byline.tabIndex = 0;
     else byline.removeAttribute('tabindex');
   }
+  // Balanced lines can be much shorter than the half-screen collision limit.
+  // Fit each badge to its painted words, including the location icon and padding.
+  function fitBadges() {
+    for (const badge of [root.querySelector('.interview-stage__location'), byline]) {
+      if (!badge) continue;
+      badge.style.removeProperty('inline-size');
+      if (!window.matchMedia('(max-width: 41em)').matches) continue;
+      const box = badge.getBoundingClientRect();
+      if (!box.width) continue;
+      const range = document.createRange();
+      const text = document.createTreeWalker(badge, NodeFilter.SHOW_TEXT);
+      let right = box.left;
+      while (text.nextNode()) {
+        if (!text.currentNode.textContent.trim()) continue;
+        range.selectNodeContents(text.currentNode);
+        for (const rect of range.getClientRects()) right = Math.max(right, rect.right);
+      }
+      const style = getComputedStyle(badge);
+      const width = Math.ceil(right - box.left + parseFloat(style.paddingRight) + parseFloat(style.borderRightWidth));
+      if (width > 0 && width < box.width - 1) badge.style.inlineSize = width + 'px';
+    }
+    updateBylineFocus();
+  }
+  const sceneSize = new ResizeObserver(fitBadges);
+  sceneSize.observe(root.querySelector('.interview-stage__scene'));
   const bylineSize = new ResizeObserver(updateBylineFocus);
   bylineSize.observe(byline);
   const portrait = createPortrait(part('portrait'), audio);
@@ -47,40 +66,32 @@ export function createInterviewStage(root, media, ended, sceneChanged) {
   let playbackState;
   const listeners = new AbortController();
   const options = { signal: listeners.signal };
-  const captions = createSentenceHighlight(audio, listeners.signal, {transcript, onSentence(speaker, text) {
-    subtitles.hidden = !text;
-    subtitleSpeaker.textContent = text ? (speaker === 'student' ? 'You' : part('name').textContent) + ':' : '';
-    subtitleText.textContent = text;
-    subtitles.scrollTop = 0;
-  }});
+  const captions = createStageCaptions(root, audio, listeners.signal);
   bindSpeechSpeed(root, audio, listeners.signal);
   let stakeholderId;
   let replyId;
   let questionId;
   let playbackNotice = '';
   let seekNotice = '';
-  let needsWrittenReply = false;
-
-  function updateReadingMode(state) {
-    const needsText = !sound.checked || state.missing.length > 0;
-    if (needsText && !needsWrittenReply) fullReply.open = true;
-    needsWrittenReply = needsText;
-  }
+  let seekNoticeOnlyForReaders = false;
 
   function renderNotice() {
     const loading = pendingScene ? 'Loading the scene for ' + pendingScene.person.name + '…' : '';
-    const message = [loading, seekNotice, playbackNotice].filter(Boolean).join(' ');
+    const otherNotice = [loading, playbackNotice].filter(Boolean).join(' ');
+    const message = (seekNoticeOnlyForReaders && otherNotice) ? otherNotice : [seekNotice, otherNotice].filter(Boolean).join(' ');
+    notice.classList.toggle('sr-only', seekNoticeOnlyForReaders && !otherNotice);
     if (notice.textContent !== message) notice.textContent = message;
   }
 
-  function setSeekNotice(message) {
+  function setSeekNotice(message, {announceOnly = false} = {}) {
     seekNotice = message;
+    seekNoticeOnlyForReaders = announceOnly;
     renderNotice();
   }
 
   function reflectPlayback(state) {
-    captions.reflect(pendingScene ? {phase:'idle'} : state);
-    updateReadingMode(state);
+    playbackState = state;
+    captions.reflect(state, Boolean(visibleScene && !pendingScene));
     const noun = state.dialogue ? 'dialogue' : 'reply';
     playLabel.textContent = action[state.phase];
     playIcon.classList.toggle('fa-play', action[state.phase] !== 'Pause');
@@ -96,7 +107,6 @@ export function createInterviewStage(root, media, ended, sceneChanged) {
       if (speaker === speaking) line.setAttribute('aria-current', 'true');
       else line.removeAttribute('aria-current');
     }
-    playbackState = state;
     if (!pendingScene) updatePortrait(state);
     playbackNotice = audioNotice(state);
     renderNotice();
@@ -112,13 +122,10 @@ export function createInterviewStage(root, media, ended, sceneChanged) {
     else portrait.rest();
   }
 
-  function selectDialogue(student, id, text) {
+  function selectDialogue(person, student, id, text) {
     questionId = id;
-    questionLine.hidden = !student;
     const cues = exchangeRecordings(media, stakeholderId, replyId, student ? {...student, id} : null);
-    captions.setText('student', question, student?.label ?? '', student ? cues[0].timings : undefined);
-    captions.setText('stakeholder', part('caption'), text, cues.at(-1).timings);
-    transcript.scrollTop = 0;
+    captions.select(person.name, student?.label ?? '', text, cues);
     playback.select(cues);
   }
 
@@ -139,7 +146,7 @@ export function createInterviewStage(root, media, ended, sceneChanged) {
     if (pendingScene) portrait.rest();
     stakeholderId = person.id;
     replyId = turnId;
-    selectDialogue(student, student?.id ?? turnId, text);
+    selectDialogue(person, student, student?.id ?? turnId, text);
 
     function present(nodes, look) {
       pendingScene = undefined;
@@ -148,8 +155,9 @@ export function createInterviewStage(root, media, ended, sceneChanged) {
       portrait.show(person, text, gesture, emotion, look);
       part('name').textContent = person.name;
       part('role').textContent = person.role;
-      captions.reflect(playbackState);
-      updateBylineFocus();
+      captions.reflect(playbackState, true);
+      if (request.focusReading && document.activeElement === cc) captions.focusReading();
+      fitBadges();
       if (changed) sceneChanged();
       updatePortrait(playbackState);
       renderNotice();
@@ -164,13 +172,20 @@ export function createInterviewStage(root, media, ended, sceneChanged) {
   function setStudentVoice(voice) {
     if (!questionId) return;
     const cue = speechCue(media, `student/${voice}/${questionId}`, 'student');
-    captions.setText(cue.speaker, question, question.textContent, cue.timings);
+    captions.retimeQuestion(cue.timings);
     playback.changeStudentSource(cue.src);
+  }
+
+  function focusExchange(playRequested) {
+    if (playRequested && !play.disabled) play.focus();
+    else if (!captions.focusReading()) {
+      cc.focus();
+      if (pendingScene) pendingScene.focusReading = true;
+    }
   }
 
   play.addEventListener('click', playback.toggle, options);
   replay.addEventListener('click', playback.replay, options);
-  sound.addEventListener('change', () => updateReadingMode(playbackState), options);
   window.addEventListener('pagehide', stop, options);
 
   function stop() {
@@ -181,10 +196,11 @@ export function createInterviewStage(root, media, ended, sceneChanged) {
   function destroy() {
     pendingScene = undefined;
     listeners.abort();
+    sceneSize.disconnect();
     bylineSize.disconnect();
     playback.destroy();
     portrait.destroy();
   }
-  return { show, preload, setStudentVoice, setAmbientMotion: portrait.setAmbientMotion, stop,
+  return { show, preload, setStudentVoice, setAmbientMotion: portrait.setAmbientMotion, stop, focusExchange,
     position:playback.position, seek:playback.seek, setSeekNotice, destroy };
 }

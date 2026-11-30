@@ -1,15 +1,28 @@
 const english = Intl.Segmenter && new Intl.Segmenter('en', {granularity:'sentence'});
 
-function splitCaption(text, timings) {
-  const characters = Array.from(text);
-  if (timings?.length && timings.at(-1)[0] === characters.length) {
-    let start = 0;
-    return timings.map(([end, time]) => {
-      const sentence = {text:characters.slice(start, end).join(''), time};
-      start = end;
-      return sentence;
-    });
+function recordedSentences(characters, timings) {
+  if (!Array.isArray(timings) || !timings.length) return;
+  let start = 0;
+  let previousTime = -1;
+  const sentences = [];
+  for (const timing of timings) {
+    if (!Array.isArray(timing)) return;
+    const [end, time] = timing;
+    if (!Number.isInteger(end) || end <= start || end > characters.length ||
+        !Number.isFinite(time) || time < 0 || time <= previousTime) return;
+    if (end < characters.length && /\S/.test(characters[end - 1]) && /\S/.test(characters[end])) return;
+    const text = characters.slice(start, end).join('');
+    if (!text.trim()) return;
+    sentences.push({text, time});
+    start = end;
+    previousTime = time;
   }
+  if (start === characters.length) return sentences;
+}
+
+export function splitCaption(text, timings) {
+  const recorded = recordedSentences(Array.from(text), timings);
+  if (recorded) return recorded;
   if (!english) return text ? [{text}] : [];
   return Array.from(english.segment(text), ({segment}) => ({text:segment}));
 }
@@ -24,7 +37,7 @@ function captionNode(text) {
 }
 
 /** Keep the script selectable and update only the sentence at the media clock. */
-export function createSentenceHighlight(audio, signal, {transcript, onSentence} = {}) {
+export function createSentenceHighlight(audio, signal) {
   const tracks = new Map();
   let current;
   let highlighted;
@@ -44,17 +57,6 @@ export function createSentenceHighlight(audio, signal, {transcript, onSentence} 
     tracks.set(speaker, {sentences, weight});
   }
 
-  function reveal(node) {
-    if (!transcript || transcript.contains(document.activeElement) || node.closest('details:not([open])')) return;
-    if (!node.getClientRects().length) return;
-    const selection = window.getSelection();
-    if (selection?.type === 'Range' && transcript.contains(selection.anchorNode)) return;
-    const view = transcript.getBoundingClientRect();
-    const line = node.getBoundingClientRect();
-    if (line.top < view.top || line.height > view.height) transcript.scrollTop += line.top - view.top;
-    else if (line.bottom > view.bottom) transcript.scrollTop += line.bottom - view.bottom;
-  }
-
   function update() {
     const track = tracks.get(current);
     const next = track?.sentences.findLast(sentence => {
@@ -64,11 +66,7 @@ export function createSentenceHighlight(audio, signal, {transcript, onSentence} 
     if (next === highlighted) return;
     highlighted?.node.classList.remove('is-spoken-sentence');
     highlighted = next;
-    if (next) {
-      next.node.classList.add('is-spoken-sentence');
-      reveal(next.node);
-    }
-    onSentence?.(current, next?.text.trim() ?? '');
+    next?.node.classList.add('is-spoken-sentence');
   }
 
   function reflect({speaker, phase}) {
