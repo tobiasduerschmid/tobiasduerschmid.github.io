@@ -1,8 +1,64 @@
 const {test, expect} = require('@playwright/test');
+const {PNG} = require('playwright-core/lib/utilsBundle');
+const {enterInterview, portraitArtwork} = require('./helpers/stakeholder-interview');
 
 const mars = '/SEBook/interviews/mars-friends/';
 const concert = '/SEBook/interviews/concert-cues/';
 const animation = /\/scenes\/(?:motion\/[^/]+|opening\/[^/]+\/motion)\.svg$/;
+
+function meanColorChange(first, second, left, right) {
+  let sum = 0, channels = 0;
+  for (let y = Math.floor(first.height * .18); y < first.height * .7; y++) {
+    for (let x = Math.floor(first.width * left); x < first.width * right; x++) {
+      const offset = (y * first.width + x) * 4;
+      for (let c = 0; c < 3; c++) sum += Math.abs(first.data[offset + c] - second.data[offset + c]);
+      channels += 3;
+    }
+  }
+  return sum / channels;
+}
+
+test('page dark styling preserves the painted scenery and the speaker’s colors', async ({page}) => {
+  await page.emulateMedia({colorScheme:'dark', reducedMotion:'reduce'});
+  await enterInterview(page, mars);
+  const stage = page.getByRole('region', {name:'Stakeholder reply'});
+  await stage.getByLabel('Read dialogue aloud').uncheck();
+  await expect(stage.locator('[data-stage-portrait]')).toHaveAttribute('data-face-state', 'ready');
+  const scene = stage.locator('.interview-stage__scene');
+  const still = PNG.sync.read(await scene.screenshot());
+  await page.emulateMedia({colorScheme:'dark', reducedMotion:'no-preference'});
+  await expect(stage.locator('.interview-scene-motion')).toBeVisible();
+  await page.getByRole('button', {name:'Pause scenery', exact:true}).click();
+  const before = PNG.sync.read(await scene.screenshot());
+
+  // Reproduce two separate effects of a page-level dark theme: a dark frame
+  // canvas and new paint colors for inline SVG. The interface may take either.
+  await page.addStyleTag({content:`
+    @layer browserTheme { html, iframe { color-scheme: dark !important; } }
+    svg [fill]:not([fill^="url"]):not([fill="none"]) { fill: #cabfaf !important; }
+    svg stop { stop-color: #362d28 !important; }
+  `});
+  const after = PNG.sync.read(await scene.screenshot());
+  expect.soft(meanColorChange(still, before, .12, .32), 'adding the weather preserves the still painting').toBeLessThan(5);
+  expect.soft(meanColorChange(before, after, .12, .32), 'the kitchen stays visible through the weather').toBeLessThan(3);
+  expect.soft(meanColorChange(before, after, .45, .55), 'Ari keeps his skin and costume colors').toBeLessThan(3);
+});
+
+test('Chrome automatic darkening preserves the Mars surface through the orbital window', async ({page, browserName}) => {
+  test.skip(browserName !== 'chromium', 'Chrome browser setting');
+  await page.emulateMedia({colorScheme:'dark', reducedMotion:'reduce'});
+  await enterInterview(page, mars);
+  const stage = page.getByRole('region', {name:'Stakeholder reply'});
+  await stage.getByLabel('Read dialogue aloud').uncheck();
+  await page.getByRole('button', {name:/^Val Orbital/}).click();
+  await expect(stage.getByText('Space station in Mars orbit', {exact:true})).toBeVisible();
+  const scene = stage.locator('.interview-stage__scene');
+  const before = PNG.sync.read(await scene.screenshot());
+  const session = await page.context().newCDPSession(page);
+  await session.send('Emulation.setAutoDarkModeOverride', {enabled:true});
+  const after = PNG.sync.read(await scene.screenshot());
+  expect(meanColorChange(before, after, .16, .32), 'the Martian terrain keeps its painted colors').toBeLessThan(3);
+});
 
 test('the page preloads interview scenes even while the conversation data is still arriving', async ({page}) => {
   await page.emulateMedia({reducedMotion:'reduce'});
@@ -46,7 +102,7 @@ test('the briefing preloads interview scenes and a slow backdrop never replaces 
     await page.getByRole('button', {name:'Skip to interviews'}).click();
     const stage = page.getByRole('region', {name:'Stakeholder reply'});
     const scene = stage.locator('.interview-stage__scene');
-    const head = stage.getByTestId('song-hero-head');
+    const head = portraitArtwork(stage).getByTestId('song-hero-head');
     const image = scene.locator('img.interview-stage__set');
 
     await expect(stage.getByText('Loading the scene for Ari…')).toBeVisible();

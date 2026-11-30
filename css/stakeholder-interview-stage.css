@@ -16,6 +16,13 @@
 .interview-stage__scene :is(.interview-stage__underlay, .interview-stage__set, .interview-scene-motion) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; will-change: transform; }
 .interview-scene-motion { container-type: size; overflow: hidden; pointer-events: none; visibility: hidden; }
 .interview-scene-motion.is-ready { visibility: visible; }
+/* Automatic darkening must not repaint the transparent cutouts in the stills. */
+.interview-stage__set, .interview-stage__underlay, .interview-opening__set { color-scheme: only light; }
+/* Negotiate the same transparent canvas as the artwork document, even
+   when the browser prefers dark and the interview itself uses light. */
+.interview-scene-motion iframe, .interview-stage__picture iframe { color-scheme: light dark; }
+.interview-stage__picture iframe { display: block; width: 100%; height: 100%; border: 0; pointer-events: none; }
+.interview-stage__picture:not([data-face-state]) { visibility: hidden; }
 /* Fit the SVG document to the same cover crop and focal point as its still. */
 .interview-scene-motion iframe {
   position: absolute; display: block; border: 0; max-width: none;

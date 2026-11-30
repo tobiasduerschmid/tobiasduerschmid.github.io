@@ -1,10 +1,10 @@
 const { test, expect } = require('@playwright/test');
-const {enterInterview} = require('./helpers/stakeholder-interview');
+const {enterInterview, portraitArtwork} = require('./helpers/stakeholder-interview');
 
 const interview = '/SEBook/interviews/concert-cues/';
 
 async function expectCastFace(stage, person) {
-  const head = stage.getByTestId('song-hero-head');
+  const head = portraitArtwork(stage).getByTestId('song-hero-head');
   expect(person.face?.appearance, person.name + ' has an authored face').toBeDefined();
   const look = person.face.appearance;
   await expect(head, person.name + ' wears the configured Gym Hero head').toBeVisible();
@@ -18,7 +18,7 @@ async function expectCastFace(stage, person) {
   ]) {
     await expect(head.locator(`[data-hero-slot="${slot}"][data-hero-option="${option}"]`), person.name + ' · ' + option).toBeVisible();
   }
-  await expect(stage.getByTestId('oc-drawn-face')).toBeHidden();
+  await expect(portraitArtwork(stage).getByTestId('oc-drawn-face')).toBeHidden();
 }
 
 test('each stakeholder wears their authored face and keeps it when revisited', async ({ page }) => {
@@ -48,7 +48,7 @@ test('a slow first visit and a crew change never paint a temporary song face', a
   await page.addInitScript(() => {
     window.temporaryFacePainted = false;
     function sample() {
-      const face = document.querySelector('[data-stage-portrait] [data-testid="oc-drawn-face"]');
+      const face = document.querySelector('[data-stage-portrait] iframe')?.contentDocument?.querySelector('[data-testid="oc-drawn-face"]');
       if (face?.checkVisibility({opacityProperty:true, visibilityProperty:true}) && face.getBoundingClientRect().width) {
         window.temporaryFacePainted = true;
       }
@@ -79,7 +79,7 @@ test('the listener keeps their own face as they turn and speak the answer', asyn
   await enterInterview(page, interview);
   const stage = page.getByRole('region', {name:'Stakeholder reply'});
   await expectCastFace(stage, jules);
-  const head = stage.getByTestId('song-hero-head');
+  const head = portraitArtwork(stage).getByTestId('song-hero-head');
   const mouth = head.locator('.song-hero-singing-mouth');
   const audio = stage.locator('audio');
   const restAngle = await head.evaluate(svg => { const m = svg.getScreenCTM(); return Math.atan2(m.b, m.a); });
@@ -120,7 +120,7 @@ test('a crew member can still answer if their portrait fails, then wear their ow
   await page.getByLabel('Read dialogue aloud').uncheck();
   const portrait = stage.locator('[data-stage-portrait]');
   await expect(portrait).toHaveAttribute('data-face-state', 'fallback');
-  await expect(stage.getByTestId('oc-drawn-face')).toBeVisible();
+  await expect(portraitArtwork(stage).getByTestId('oc-drawn-face')).toBeVisible();
   await page.getByRole('button', {name:first.turns[0].label, exact:true}).click();
   await expect(stage.getByLabel('Reply transcript')).toContainText(first.turns[0].reply);
 
@@ -131,18 +131,30 @@ test('a crew member can still answer if their portrait fails, then wear their ow
   await expectCastFace(stage, first);
 });
 
+test('a blocked art document still shows the speaker and lets the interview continue', async ({page}) => {
+  await page.route('**/assets/stakeholder-interviews/portrait.html', route => route.abort());
+  await enterInterview(page, interview);
+  const stage = page.getByRole('region', {name:'Stakeholder reply'});
+  await expect(stage.getByTestId('song-hero-head')).toBeVisible();
+  await page.getByRole('button', {name:'Take me back to the last time that happened.', exact:true}).click();
+  await expect(stage.getByLabel('Reply transcript')).toContainText('desk went green');
+});
+
 test('a silent listener blinks, shifts slightly and settles when scenery is paused', async ({ page }) => {
   await page.emulateMedia({reducedMotion:'no-preference'});
   await page.clock.install();
   await enterInterview(page, '/SEBook/interviews/mars-friends/');
   await page.getByLabel('Read dialogue aloud').uncheck();
   const stage = page.getByRole('region', {name:'Stakeholder reply'});
-  const head = stage.getByTestId('song-hero-head');
+  const head = portraitArtwork(stage).getByTestId('song-hero-head');
   await expect(head).toBeVisible();
 
   // Observe the actual eye mask and head transform of the face students see.
   async function watchListener() {
-    await head.evaluate(svg => {
+    const frame = stage.getByTitle('Stakeholder portrait');
+    // The player animates the script-free art document from its parent.
+    await frame.evaluate(frame => {
+      const svg = frame.contentDocument.querySelector('[data-testid="song-hero-head"]');
       const closed = svg.querySelector('mask[id$="-eyes-shut"] rect');
       const samples = {angles:[], blink:0};
       const observer = new MutationObserver(() => {
@@ -151,13 +163,13 @@ test('a silent listener blinks, shifts slightly and settles when scenery is paus
         samples.blink = Math.max(samples.blink, Number(closed.getAttribute('fill-opacity')));
       });
       observer.observe(closed, {attributes:true, attributeFilter:['fill-opacity']});
-      svg.finishObservation = () => {
+      frame.finishObservation = () => {
         observer.disconnect();
         return {blink:samples.blink, travel:Math.max(0, ...samples.angles) - Math.min(0, ...samples.angles)};
       };
     });
     await page.clock.runFor(6100);
-    return head.evaluate(svg => svg.finishObservation());
+    return frame.evaluate(frame => frame.finishObservation());
   }
   const listening = await watchListener();
   expect(listening.blink).toBeGreaterThan(.8);
@@ -176,7 +188,7 @@ test('pausing midway through a reply holds the speaker’s gesture', async ({ pa
   await enterInterview(page, interview);
   const stage = page.getByRole('region', { name: 'Stakeholder reply' });
   await stage.getByLabel('Read dialogue aloud').uncheck();
-  const head = stage.getByTestId('song-hero-head');
+  const head = portraitArtwork(stage).getByTestId('song-hero-head');
   await expect(head).toBeVisible();
   const angle = () => head.evaluate(svg => {
     const m = svg.getScreenCTM();
@@ -189,7 +201,7 @@ test('pausing midway through a reply holds the speaker’s gesture', async ({ pa
   // Sample and pause together so a delayed test click cannot miss the gesture.
   const held = await head.evaluate(svg => {
     const m = svg.getScreenCTM();
-    svg.closest('[data-stage-portrait]').closest('.interview-stage').querySelector('audio').pause();
+    svg.ownerDocument.defaultView.frameElement.closest('.interview-stage').querySelector('audio').pause();
     return Math.atan2(m.b, m.a);
   });
   await expect(stage.getByRole('button', { name: 'Resume dialogue' })).toBeVisible();
@@ -209,14 +221,14 @@ for (const [scenarioId, first, second] of [
     await page.getByLabel('Read dialogue aloud').uncheck();
     await page.getByRole('button',{name:person.name + ' ' + person.role,exact:true}).click();
     const portrait = page.locator('[data-stage-portrait][data-face-state="ready"]');
-    const seam = portrait.locator('.song-hero-expression-seam');
+    const seam = portraitArtwork(portrait).locator('.song-hero-expression-seam');
     await seam.waitFor({state:'attached'});
     async function ask(id) {
       const turn = person.turns.find(t => t.id === id);
       // Observe the actual lip curve from the click through the settled expression.
       const choice = page.getByRole('button',{name:turn.label,exact:false});
       await choice.evaluate(button => button.addEventListener('click', () => {
-        const lip = document.querySelector('.song-hero-expression-seam');
+        const lip = document.querySelector('[data-stage-portrait] iframe').contentDocument.querySelector('.song-hero-expression-seam');
         window.interviewLipFrames = new Promise(resolve => {
           const shapes = new Set([lip.getAttribute('d')]);
           let lastChange = performance.now();
@@ -249,7 +261,7 @@ for (const [scenarioId, first, second] of [
     await expect(seam).not.toHaveAttribute('d',reply);
     await stage.locator('audio').evaluate(a=>{a.currentTime=a.duration-.08;});
     await expect(stage).toHaveAttribute('data-speaking','stakeholder');
-    if (!reduced) await expect(portrait.locator('.song-hero-singing-mouth')).toHaveAttribute('display','inline');
+    if (!reduced) await expect(portraitArtwork(portrait).locator('.song-hero-singing-mouth')).toHaveAttribute('display','inline');
     await expect(seam).toHaveAttribute('d',reply);
     await page.getByRole('button',{name:'Pause dialogue',exact:true}).click();
     await expect(seam).toHaveAttribute('d',reply);
@@ -265,19 +277,21 @@ test('magnifying the interview and panning to its questions keeps the active act
   await page.getByRole('button', {name:'Exit full screen',exact:true}).click();
   await expect(page.getByRole('button', {name:'Full screen',exact:true})).toBeVisible();
   await page.getByLabel('Read dialogue aloud').uncheck();
-  const head = page.getByTestId('song-hero-head');
+  const head = portraitArtwork(page).getByTestId('song-hero-head');
   await expect(head).toBeVisible();
   await page.setViewportSize({width:360,height:225});
   await page.locator('html').evaluate(root => { root.style.zoom = '200%'; });
   await page.getByRole('group',{name:'Your next turn'}).scrollIntoViewIfNeeded();
   await expect(head).not.toBeInViewport();
-  const eyelid = head.locator('mask[id$="-eyes-shut"] rect').first();
-  await expect.poll(() => eyelid.evaluate(rect => new Promise(resolve => {
+  const frame = page.getByTitle('Stakeholder portrait');
+  await expect.poll(() => frame.evaluate(frame => new Promise(resolve => {
+    const rect = frame.contentDocument.querySelector('mask[id$="-eyes-shut"] rect');
     const observer = new MutationObserver(() => {observer.disconnect(); resolve(true);});
     observer.observe(rect,{attributes:true,attributeFilter:['fill-opacity']});
     setTimeout(() => {observer.disconnect(); resolve(false);},350);
   }))).toBe(true);
-  await head.scrollIntoViewIfNeeded();
+  // Pan back to the stationary frame; the face inside it keeps moving.
+  await frame.evaluate(frame => frame.scrollIntoView({block:'start', inline:'center'}));
   await expect(head).toBeInViewport();
 });
 
@@ -306,7 +320,7 @@ async function expectSpeakingLipsAtZoom(page, {stillHead = false} = {}) {
   await page.getByLabel('Read dialogue aloud').uncheck();
   await page.locator('html').evaluate(root => { root.style.zoom = '200%'; });
   const stage = page.getByRole('region', {name:'Stakeholder reply'});
-  const head = stage.getByTestId('song-hero-head');
+  const head = portraitArtwork(stage).getByTestId('song-hero-head');
   const lips = head.locator('.song-hero-singing-mouth');
   const pose = () => head.evaluate(svg => svg.getScreenCTM().toString());
   await stage.getByRole('button', {name:'Play dialogue', exact:true}).click();
@@ -333,7 +347,7 @@ for (const scenarioId of ['mars-friends','concert-cues']) {
     await enterInterview(page,url);
     await page.getByLabel('Read dialogue aloud').uncheck();
     const stage = page.getByRole('region',{name:'Stakeholder reply'});
-    const seam = stage.locator('[data-face-state="ready"] .song-hero-expression-seam');
+    const seam = portraitArtwork(stage).locator('.song-hero-expression-seam');
     const audio = stage.locator('audio');
     for (const person of scenario.stakeholders) {
       await page.getByRole('button',{name:person.name+' '+person.role,exact:true}).click();

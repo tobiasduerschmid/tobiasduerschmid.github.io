@@ -19,4 +19,8 @@ async function enterInterview(page, url, options) {
   await choices.waitFor();
 }
 
-module.exports = {enterInterview, muteTestSpeakers};
+function portraitArtwork(scope) {
+  return scope.getByTitle('Stakeholder portrait', {exact:true}).contentFrame();
+}
+
+module.exports = {enterInterview, muteTestSpeakers, portraitArtwork};

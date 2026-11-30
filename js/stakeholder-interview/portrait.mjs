@@ -91,6 +91,22 @@ const armActivity = (pose, side) => Math.min(1, (Math.abs(pose[side][0] - cast.R
 export function createPortrait(host, audio) {
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const faces = createFaceWardrobe(host);
+  // Keep the animated SVG out of the page's text/icon palette. The same actor
+  // and audio clock drive the inline fallback if the frame fails to load.
+  const artFrame = host.querySelector('template')?.content.querySelector('iframe');
+  let surface = artFrame ? null : host;
+  const surfaceReady = artFrame && new Promise(resolve => {
+    function mount() {
+      artFrame.onload = artFrame.onerror = null;
+      surface = artFrame.contentDocument?.querySelector('.interview-portrait') ?? host;
+      if (surface === host) artFrame.remove();
+      resolve();
+    }
+    artFrame.onload = artFrame.onerror = mount;
+    // Attach the configured frame once. Navigating an attached blank frame
+    // can add a Firefox history entry between the interview and its chooser.
+    host.replaceChildren(artFrame);
+  });
   let actor;
   let body;
   let bodyTransform = '';
@@ -278,12 +294,12 @@ export function createPortrait(host, audio) {
       costume = stakeholder.cast;
       face = stakeholder.face;
       appearance = look;
-      host.replaceChildren();
+      surface.replaceChildren();
       const role = Object.hasOwn(cast.COSTUMES, costume) ? costume : 'tenor';
       const svg = window.SongKit.svg('svg', {
         class: `oc-figure oc-figure--${role} oc-art`, viewBox: '10 6 140 175',
         preserveAspectRatio: 'xMidYMin slice', 'aria-hidden': 'true', focusable: 'false',
-      }, host);
+      }, surface);
       body = window.SongKit.svg('g', {}, svg);
       bodyTransform = '';
       nods = nodSchedule(phase);
@@ -342,5 +358,9 @@ export function createPortrait(host, audio) {
     document.removeEventListener('visibilitychange', updateMotion);
     host.replaceChildren();
   }
-  return { show, prepare:faces.prepare, ready:faces.ready, express, start, rest, pause, setAmbientMotion, destroy };
+  async function prepare(face) {
+    const [, look] = await Promise.all([surfaceReady, faces.prepare(face)]);
+    return look;
+  }
+  return { show, prepare, ready:face => surface && faces.ready(face), express, start, rest, pause, setAmbientMotion, destroy };
 }

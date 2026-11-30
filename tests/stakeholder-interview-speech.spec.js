@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const {enterInterview, muteTestSpeakers} = require('./helpers/stakeholder-interview');
+const {enterInterview, muteTestSpeakers, portraitArtwork} = require('./helpers/stakeholder-interview');
 
 const interview = '/SEBook/interviews/concert-cues/';
 const clipUrl = '**/assets/stakeholder-interviews/speech/*.mp3';
@@ -32,7 +32,7 @@ async function expectStillPortrait(stage, clock) {
 }
 
 async function expectSpeechWithoutHeadMotion(stage) {
-  const head = stage.getByTestId('song-hero-head');
+  const head = portraitArtwork(stage).getByTestId('song-hero-head');
   const mouth = head.locator('.song-hero-singing-mouth');
   await expect(mouth).toBeVisible();
   const transform = () => head.evaluate(svg => svg.getScreenCTM().toString());
@@ -426,7 +426,7 @@ test('a selected student voice asks first, the stakeholder answers second, and r
   await expectRecording(audio, student);
   await expect(stage.getByLabel('Reply transcript')).toContainText(incident);
   await expect(stage.locator('[aria-current=true]')).toContainText(incident);
-  const face = stage.getByTestId('song-hero-head');
+  const face = portraitArtwork(stage).getByTestId('song-hero-head');
   await expect(face).toBeVisible();
   await expect(face.locator('.song-hero-singing-mouth')).toBeHidden();
   await stage.getByRole('button', { name: 'Pause dialogue' }).click();

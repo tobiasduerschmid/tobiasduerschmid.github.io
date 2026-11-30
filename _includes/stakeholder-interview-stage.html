@@ -5,7 +5,11 @@
     {% for person in interview.stakeholders %}{% if person.scene %}
       <template data-setting-for="{{ person.id | escape }}">{% include stakeholder-interview-setting.html scene=person.scene %}</template>
     {% endif %}{% endfor %}
-    <div class="interview-stage__picture" data-stage-portrait data-avatar-script="{{ '/js/se-gym-hero-avatar.js' | relative_url }}" data-avatar-template="{{ '/assets/se-gym-hero-template.svg' | relative_url }}" aria-hidden="true"></div>
+    <div class="interview-stage__picture" data-stage-portrait data-avatar-script="{{ '/js/se-gym-hero-avatar.js' | relative_url }}" data-avatar-template="{{ '/assets/se-gym-hero-template.svg' | relative_url }}" aria-hidden="true" inert>
+      <template>
+        <iframe title="Stakeholder portrait" tabindex="-1" sandbox="allow-same-origin" src="{{ '/assets/stakeholder-interviews/portrait.html' | relative_url }}"></iframe>
+      </template>
+    </div>
     <p class="interview-stage__byline" id="interview-stage-speaker" data-stage-byline><strong data-stage-name></strong> <span data-stage-role></span></p>
     <div id="interview-stage-captions">
       <div class="interview-stage__subtitles" data-stage-subtitles hidden>
