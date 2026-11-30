@@ -5,22 +5,20 @@
   overflow: auto; background: var(--sebook-surface);
 }
 .interview-opening__scene {
+  --scenery-x: 50%; --scenery-y: 51%;
   position: relative; min-height: 0; overflow: hidden; isolation: isolate;
   background: var(--sebook-nav-bg); border-bottom: 4px solid var(--sebook-blue);
 }
-.interview-opening__scene img {
+.interview-opening__scene :is(img, .interview-scene-motion) {
   position: absolute; inset: 0; display: block; width: 100%; height: 100%;
-  object-fit: cover; object-position: center 51%; transform-origin: center;
+  object-fit: cover; object-position: var(--scenery-x) var(--scenery-y); transform-origin: center;
 }
 /* The still and its motion plate use the same lens and focal point. */
 .interview-opening[data-view="illustration"] .interview-opening__scene {
   background: #10191e;
   border-color: var(--sebook-border);
 }
-.interview-opening[data-view="illustration"] .interview-opening__scene img {
-  object-position: var(--opening-focus, center);
-}
-.interview-opening__camera, .interview-opening__outgoing { position: absolute; inset: 0; transform-origin: var(--opening-focus, center); }
+.interview-opening__camera, .interview-opening__outgoing { position: absolute; inset: 0; transform-origin: var(--scenery-x) var(--scenery-y); }
 .interview-opening__outgoing { z-index: 1; pointer-events: none; }
 @media (prefers-reduced-motion: no-preference) {
   html:not(.prm-reduce) .interview-opening__camera {
@@ -37,17 +35,17 @@
 .interview-opening__scene img[data-lighting="orbit"] { filter: saturate(1.19) contrast(1.12) brightness(1.045); }
 html.prm-reduce .interview-opening__outgoing { display: none; }
 @media (prefers-reduced-motion: reduce) { .interview-opening__outgoing { display: none; } }
-.interview-opening[data-view="desk"] .interview-opening__scene > img {
-  object-position: left 72%; transform: scale(1.8); transform-origin: 7% 68%;
+.interview-opening[data-view="desk"] .interview-opening__scene > :is(img, .interview-scene-motion) {
+  --scenery-x: 0%; --scenery-y: 72%; transform: scale(1.8); transform-origin: 7% 68%;
 }
-.interview-opening[data-view="stage"] .interview-opening__scene > img {
-  object-position: 58% 52%; transform: scale(1.45); transform-origin: 59% 49%;
+.interview-opening[data-view="stage"] .interview-opening__scene > :is(img, .interview-scene-motion) {
+  --scenery-x: 58%; --scenery-y: 52%; transform: scale(1.45); transform-origin: 59% 49%;
 }
-.interview-opening[data-view="tabletop"] .interview-opening__scene > img {
-  object-position: right 68%; transform: scale(1.7); transform-origin: 88% 65%;
+.interview-opening[data-view="tabletop"] .interview-opening__scene > :is(img, .interview-scene-motion) {
+  --scenery-x: 100%; --scenery-y: 68%; transform: scale(1.7); transform-origin: 88% 65%;
 }
 @media (prefers-reduced-motion: no-preference) {
-  html:not(.prm-reduce) .interview-opening__scene > img {
+  html:not(.prm-reduce) .interview-opening__scene > :is(img, .interview-scene-motion) {
     transition: transform .5s ease-out, object-position .5s ease-out;
   }
 }

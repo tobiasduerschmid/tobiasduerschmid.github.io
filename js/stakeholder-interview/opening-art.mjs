@@ -72,7 +72,8 @@ export function createOpeningArt(scene, shots, showScenery) {
     if (camera) {
       if (!scene.firstElementChild) showScenery(scene);
       const [x, y] = beat.focus ?? [50, 50];
-      camera.style.setProperty('--opening-focus', `${x}% ${y}%`);
+      camera.style.setProperty('--scenery-x', `${x}%`);
+      camera.style.setProperty('--scenery-y', `${y}%`);
       await preparePainting(camera, image);
     } else {
       await loadSettingImages(content, 'auto');

@@ -119,14 +119,73 @@ test('a slow moving layer keeps the full static station visible until it can tak
     await moving;
     const stage = page.getByRole('region', {name:'Stakeholder reply'});
     const image = stage.locator('img.interview-stage__set');
-    const layer = stage.locator('img.interview-scene-motion');
+    const layer = stage.locator('.interview-scene-motion iframe');
     await expect(image).toHaveAttribute('src', backdrop);
-    await expect(layer).toHaveCount(0);
+    await expect(layer).toBeHidden();
+    await page.getByRole('button', {name:'Pause scenery'}).click();
     release();
+    await expect.poll(() => layer.evaluate(frame => frame.contentDocument?.documentElement.localName)).toBe('svg');
+    await expect(layer).toBeHidden();
+    await expect(image).toHaveAttribute('src', backdrop);
+    await page.getByRole('button', {name:'Play scenery'}).click();
     await expect(layer).toHaveAttribute('src', motion);
+    await expect(layer).toBeVisible();
     await expect(image).toHaveAttribute('src', backdrop + '#in-motion');
   } finally {
     release();
+  }
+});
+
+test('pausing scenery holds the painted frame and resumes its motion in the briefing and interview', async ({page}) => {
+  // Keep the toolbar stationary while moving from the briefing into the interview.
+  await page.addInitScript(() => Object.defineProperty(document, 'fullscreenEnabled', {value:false}));
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.goto(mars);
+  const pause = page.getByRole('button', {name:'Pause scenery', exact:true});
+  const play = page.getByRole('button', {name:'Play scenery', exact:true});
+
+  for (const live of [false, true]) {
+    if (live) await page.getByRole('button', {name:'Skip to interviews'}).click();
+    const scene = page.getByRole('region', {name:live ? 'Stakeholder reply' : 'Opening briefing'});
+    const layer = scene.locator('.interview-scene-motion');
+    await expect(layer).toBeVisible();
+    await pause.click();
+    await expect(play).toBeVisible();
+    await expect(layer).toBeVisible();
+    const frame = layer.locator('iframe');
+    // A CSS pause takes effect on the SVG document's next painted frame.
+    await frame.evaluate(async frame => {
+      await Promise.all(frame.contentDocument.getAnimations().map(animation => animation.ready));
+      await new Promise(resolve => frame.contentWindow.requestAnimationFrame(resolve));
+    });
+    // Read the ferry, falling rain, wave crests and expanding rings, or the briefing's drifting dust.
+    const pose = () => layer.locator('iframe').evaluate((frame, live) => {
+      const doc = frame.contentDocument;
+      const item = doc.querySelector(live ? '#ferry-crossing' : '.drift');
+      const transforms = [doc.defaultView.getComputedStyle(item).transform];
+      if (live) {
+        const rain = doc.querySelector('animateTransform').parentElement.transform.animVal.getItem(0);
+        transforms.push(rain.matrix.f);
+        for (const selector of ['.wave-crest', '.rain-rings ellipse']) {
+          transforms.push(doc.defaultView.getComputedStyle(doc.querySelector(selector)).transform);
+        }
+      }
+      return transforms;
+    }, live);
+    const held = await pose();
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    expect(await pose()).toEqual(held);
+    const time = () => frame.evaluate((frame, live) => {
+      const doc = frame.contentDocument;
+      return live ? doc.documentElement.getCurrentTime() : doc.querySelector('.drift').getAnimations()[0].currentTime;
+    }, live);
+    const pausedTime = await time();
+    await play.click();
+    await expect.poll(time).toBeGreaterThan(pausedTime);
+    for (const [index, value] of held.entries()) {
+      await expect.poll(async () => (await pose())[index]).not.toEqual(value);
+    }
+    await expect(pause).toBeVisible();
   }
 });
 
@@ -194,11 +253,12 @@ test('the moving Seattle ferry and its wake pass behind shoreline trees', async 
   await page.getByRole('button', {name:'Skip to interviews'}).click();
   await page.getByRole('button', {name:/Ari Friend/}).click();
   const still = page.locator('img.interview-stage__set');
-  const motion = page.locator('img.interview-scene-motion');
+  const motion = page.locator('.interview-scene-motion iframe');
   await expect.poll(() => still.evaluate(img => new URL(img.src).hash)).toBe('#in-motion');
   const sources = {still: await still.evaluate(img => img.src), motion: await motion.evaluate(img => img.src)};
   await page.getByRole('button', {name:'Pause scenery'}).click();
-  await expect.poll(() => still.evaluate(img => new URL(img.src).hash)).toBe('');
+  await expect(motion).toBeVisible();
+  await expect.poll(() => still.evaluate(img => new URL(img.src).hash)).toBe('#in-motion');
 
   // The moving ferry is drawn in the motion layer above the still. Wherever the still's
   // shoreline is opaque, the layer must leave the ferry out so it passes behind the trees.

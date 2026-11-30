@@ -328,7 +328,7 @@ test('a slow shot keeps its predecessor and its motion together, and a fallback 
   await page.goto(url);
   const briefing = page.getByRole('region', {name:'Opening briefing'});
   const frame = briefing.locator('img.interview-opening__set');
-  const motion = briefing.locator('img.interview-scene-motion');
+  const motion = briefing.locator('.interview-scene-motion iframe');
   await expect.poll(() => frame.evaluate(img => img.naturalWidth)).toBe(3840);
   await expect(motion).toHaveAttribute('src', first.artwork + '/motion.svg');
   try {

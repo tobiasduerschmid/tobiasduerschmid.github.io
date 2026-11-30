@@ -1,4 +1,4 @@
-import {loadSceneImage} from './scene-image.mjs';
+import {mountMotionLayer} from './motion-layer.mjs';
 
 /** Mount only the current place's moving details. The base illustration is always present. */
 export function bindScenery(button, setAmbientMotion) {
@@ -9,7 +9,6 @@ export function bindScenery(button, setAmbientMotion) {
   let region;
   let current;
   let layer;
-  let loading;
   let failed;
   let art;
   let paused = false;
@@ -22,25 +21,6 @@ export function bindScenery(button, setAmbientMotion) {
     if (artwork.getAttribute('src') !== source) artwork.setAttribute('src', source);
   }
 
-  function mountMotion(template) {
-    const image = document.createElement('img');
-    image.className = 'interview-scene-motion';
-    image.alt = '';
-    image.decoding = 'async';
-    loading = image;
-    void loadSceneImage(image, template.dataset.sceneryLayer).then(loaded => {
-      if (loading !== image) return;
-      loading = null;
-      if (!loaded) {
-        failed = template;
-        return;
-      }
-      layer = image;
-      template.after(layer);
-      useMotionFrame(art, true);
-    });
-  }
-
   function update() {
     const reduced = document.documentElement.classList.contains('prm-reduce')
       || (window.__prefersReducedMotion?.() ?? preference.matches);
@@ -49,7 +29,6 @@ export function bindScenery(button, setAmbientMotion) {
     const playing = available && !stopped && !document.hidden;
     region?.classList.toggle('is-moving', playing);
     setAmbientMotion(portrait && playing);
-    useMotionFrame(art, playing && Boolean(layer));
     button.hidden = !available;
     button.disabled = reduced;
     label.textContent = reduced ? 'Scenery paused' : paused ? 'Play scenery' : 'Pause scenery';
@@ -58,17 +37,29 @@ export function bindScenery(button, setAmbientMotion) {
     icon.classList.toggle('fa-play', playing);
     icon.classList.toggle('fa-pause', !playing);
 
-    if (current && playing) {
-      if (!layer && !loading && failed !== current) mountMotion(current);
-    } else {
+    if (reduced) {
       layer?.remove();
       layer = null;
-      loading = null;
       failed = null;
+    } else if (current && playing && !layer && failed !== current) {
+      layer = mountMotionLayer(current, ready => {
+        if (!ready) {
+          failed = current;
+          layer.remove();
+          layer = null;
+        }
+        update();
+      });
     }
+    layer?.setPlaying(playing);
+    useMotionFrame(art, layer?.visible);
   }
 
-  button.addEventListener('click', () => { paused = !paused; update(); });
+  button.addEventListener('click', () => {
+    paused = !paused;
+    if (!paused) failed = null;
+    update();
+  });
   preference.addEventListener('change', update);
   document.addEventListener('visibilitychange', update);
   new MutationObserver(update).observe(document.documentElement, {attributes:true, attributeFilter:['class']});
@@ -83,7 +74,6 @@ export function bindScenery(button, setAmbientMotion) {
     if (template !== current) {
       layer?.remove();
       layer = null;
-      loading = null;
       failed = null;
       current = template;
     }

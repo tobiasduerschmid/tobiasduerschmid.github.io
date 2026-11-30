@@ -14,7 +14,16 @@
 }
 /* Each picture gets its own compositor layer: the motion layer's frames then never re-rasterize the detailed still beneath it. */
 .interview-stage__scene :is(.interview-stage__underlay, .interview-stage__set, .interview-scene-motion) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; will-change: transform; }
-.interview-scene-motion { pointer-events: none; }
+.interview-scene-motion { container-type: size; overflow: hidden; pointer-events: none; visibility: hidden; }
+.interview-scene-motion.is-ready { visibility: visible; }
+/* Fit the SVG document to the same cover crop and focal point as its still. */
+.interview-scene-motion iframe {
+  position: absolute; display: block; border: 0; max-width: none;
+  width: max(100cqw, calc(100cqh * var(--scenery-aspect)));
+  height: max(100cqh, calc(100cqw / var(--scenery-aspect)));
+  left: var(--scenery-x, 50%); top: var(--scenery-y, 50%);
+  translate: calc(-1 * var(--scenery-x, 50%)) calc(-1 * var(--scenery-y, 50%));
+}
 .interview-stage__setting {
   position: absolute; z-index: 1; inset-block-start: var(--stage-badge-inset); inset-inline-start: var(--stage-badge-inset);
   max-inline-size: min(23em, 44%);
@@ -41,7 +50,7 @@
 .interview-stage__scene:has([data-lighting="orbit"]) { --rim-x: -1.2px; --scene-rim: #80e6fbad; }
 /* Keep the split peak above Noor’s shoulder even in a shallow widescreen frame. */
 .interview-stage__scene:has(.interview-stage__set[src*="/scenes/mars-friends.svg"]) :is(.interview-stage__underlay, .interview-stage__set, .interview-scene-motion) {
-  object-position: center 40%;
+  --scenery-y: 40%; object-position: center var(--scenery-y);
 }
 .interview-stage__picture .oc-figure { display: block; position: relative; width: 100%; height: 100%; overflow: visible; }
 .interview-stage__speech {
@@ -213,7 +222,7 @@
   }
   .interview-stage__scene:has(.interview-stage__set[data-stage-src$="/mars-orbital-station.svg"]) {
     & :is(.interview-stage__underlay, .interview-stage__set, .interview-scene-motion) {
-      inset-inline-start: -4%; width: 141%; max-width: none; object-position: center 44%;
+      inset-inline-start: -4%; width: 141%; max-width: none; --scenery-y: 44%; object-position: center var(--scenery-y);
     }
     & .interview-stage__picture { left: 79%; }
   }
