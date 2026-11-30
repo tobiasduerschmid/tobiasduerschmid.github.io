@@ -36,7 +36,7 @@ async function openPortrait(page) {
 // The documented art slots identify materials to inspect, never their authored
 // path structure. Rasterize real paint with its complete ancestry, so a future
 // wrapper, path rewrite, or fitting algorithm preserves these behavioral checks.
-async function inspectPortrait(svg, { appearance, fineTune, surfaceSelector, targetSelectors, checkClipping = false, alphaThreshold = 8, crownCoverage = false, jawCoverage = false }) {
+async function inspectPortrait(svg, { appearance, fineTune, surfaceSelector, targetSelectors, checkClipping = false, alphaThreshold = 8, crownCoverage = false, jawCoverage = false, templeOpacity = false }) {
   const avatar = structuredClone(window.HeroAvatar.DEFAULTS);
   Object.assign(avatar.appearance, { hairStyle: 'bald' }, appearance);
   Object.assign(avatar.fineTune, fineTune);
@@ -53,7 +53,7 @@ async function inspectPortrait(svg, { appearance, fineTune, surfaceSelector, tar
     properties.forEach(property => copy.style.setProperty(property, computed.getPropertyValue(property)));
   }
 
-  async function raster(selector, unclipAncestors = false) {
+  async function raster(selector, unclipAncestors = false, threshold = alphaThreshold) {
     const layers = [...svg.querySelectorAll(selector)];
     if (!layers.length) throw new Error(`Missing rendered art layer: ${selector}`);
     const imageSvg = document.createElementNS(namespace, 'svg');
@@ -96,7 +96,7 @@ async function inspectPortrait(svg, { appearance, fineTune, surfaceSelector, tar
     const context = canvas.getContext('2d');
     context.drawImage(image, 0, 0);
     const rgba = context.getImageData(0, 0, width, height).data;
-    return Uint8Array.from({ length: width * height }, (_, index) => rgba[index * 4 + 3] >= alphaThreshold ? 1 : 0);
+    return Uint8Array.from({ length: width * height }, (_, index) => rgba[index * 4 + 3] >= threshold ? 1 : 0);
   }
 
   const surface = await raster(surfaceSelector);
@@ -215,7 +215,30 @@ async function inspectPortrait(svg, { appearance, fineTune, surfaceSelector, tar
         if (!covered) uncoveredJawPixels++;
       }
     }
-    results.push({ painted, overlap, exterior, components, detachedComponents, clippedAwayPixels, crownPixels, uncoveredCrownPixels, jawContourPixels, uncoveredJawPixels });
+    const temples = [];
+    if (templeOpacity) {
+      // At alpha 250/255, switching from a black scene to a white one can
+      // change the material by at most five levels, with any hair color.
+      const opaque = await raster(selector, false, 250);
+      const top = Math.floor(paint.findIndex(Boolean) / width);
+      const bottom = Math.floor(paint.findLastIndex(Boolean) / width);
+      for (const [half, side] of ['left', 'right'].entries()) {
+        let outsideSkin = 0;
+        let translucent = 0;
+        // Follow the fitted cut's lower sides. A margin of one portrait unit
+        // excludes fine tips and antialiased contours from its solid interior.
+        for (let y = Math.ceil(top + (bottom - top) * 0.75); y < top + (bottom - top) * 0.92; y++) {
+          for (let x = half * width / 2 + 2; x < (half + 1) * width / 2 - 2; x++) {
+            const i = y * width + x;
+            if (![i, i - 2, i + 2, i - 2 * width, i + 2 * width].every(index => paint[index])) continue;
+            if (!surface[i]) outsideSkin++;
+            if (!opaque[i]) translucent++;
+          }
+        }
+        temples.push({ side, outsideSkin, translucent });
+      }
+    }
+    results.push({ painted, overlap, exterior, components, detachedComponents, clippedAwayPixels, crownPixels, uncoveredCrownPixels, jawContourPixels, uncoveredJawPixels, temples });
   }
   return results;
 }
@@ -373,6 +396,20 @@ test('Full-coverage hair caps cover the upper scalp when hair proportions are mi
       expect(hair.crownPixels, `${context}: the upper scalp is in view`).toBeGreaterThan(0);
       expect(hair.uncoveredCrownPixels, `${context}: opaque hair covers the scalp; a translucent shadow does not suffice`).toBe(0);
     }
+  }
+});
+
+test('Clean taper hair blocks the scene through the interior of both lower temples', async ({ page }) => {
+  const svg = await openPortrait(page);
+  const [hair] = await svg.evaluate(inspectPortrait, {
+    appearance: { headStyle: 'soft-square', hairStyle: 'clean-taper' },
+    surfaceSelector: `${headSelector('soft-square')}, [data-hero-slot="ear-shape"][display="inline"]`,
+    targetSelectors: ['[data-hero-slot="hair"][display="inline"], [data-hero-slot="hairline"][display="inline"], [data-hero-slot="hair-root"][display="inline"]'],
+    templeOpacity: true,
+  });
+  for (const { side, outsideSkin, translucent } of hair.temples) {
+    expect(outsideSkin, `${side} temple exercises hair extending beyond the skin`).toBeGreaterThan(0);
+    expect.soft(translucent, `${side} temple must block the backdrop inside the hair silhouette`).toBe(0);
   }
 });
 

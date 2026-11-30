@@ -210,6 +210,7 @@ for (const [scenarioId, first, second] of [
     await page.getByRole('button',{name:person.name + ' ' + person.role,exact:true}).click();
     const portrait = page.locator('[data-stage-portrait][data-face-state="ready"]');
     const seam = portrait.locator('.song-hero-expression-seam');
+    await seam.waitFor({state:'attached'});
     async function ask(id) {
       const turn = person.turns.find(t => t.id === id);
       // Observe the actual lip curve from the click through the settled expression.

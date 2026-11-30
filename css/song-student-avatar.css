@@ -36,18 +36,19 @@
    Like the other video artwork, they keep that palette in both site themes;
    printable pages use the transcript instead of the stage. */
 .song-hero-expression-mouth path { stroke: none; }
-.song-hero-expression-shadow { fill: var(--hero-face-line, #7a4a2a); opacity: .12; }
-.song-hero-expression-upper { opacity: .68; }
-.song-hero-expression-lower { opacity: .78; }
-.song-hero-expression-reflection { fill: var(--hero-lip-reflection, #d68b75); opacity: .38; }
+.song-hero-expression-shadow { fill: var(--hero-face-plane-shadow, #7a4a2a); opacity: .24; }
+.song-hero-expression-upper { opacity: .83; }
+.song-hero-expression-lower { opacity: .85; }
+.song-hero-expression-reflection { fill: var(--hero-lip-reflection, #d68b75); opacity: .55; }
 .song-hero-expression-seam { fill: var(--hero-lip-seam, #492016); opacity: .9; }
-/* Small accents use the hero's skin-relative ink in either site theme. */
+.song-hero-mouth-tongue { fill: color-mix(in srgb, var(--hero-lip-shadow, #8f5351) 66%, #995660); }
+/* The lower vermilion border turns softly into the chin. */
 .song-hero-expression-mouth .song-hero-expression-edge {
   fill: none;
-  stroke: var(--hero-face-accent, #54251f);
-  stroke-width: .055;
+  stroke: color-mix(in srgb, var(--hero-lip-shadow, #8f5351) 83%, var(--hero-face-accent, #492016));
+  stroke-width: .029;
   stroke-linecap: round;
-  opacity: .9;
+  opacity: .66;
 }
 .student-ground { fill: #030913; opacity: .42; }
 .student-arms { transform-box: view-box; transform-origin: 130px 160px; transform: scaleX(var(--hero-body-fit-x, 1)); }

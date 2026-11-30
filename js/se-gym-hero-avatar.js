@@ -2094,11 +2094,11 @@
     // close to the base skin color loses the nose and closed lips once the
     // SVG gradients, masks, and antialiasing are composited at hero size.
     var lipFill = darkSkin
-      ? skinRelativeAccent(skin, '#b27b70', deepSkin ? 0.52 : 0.38, 2.7)
+      ? skinRelativeAccent(skin, '#b97679', deepSkin ? 0.52 : 0.38, 2.7)
       : skinRelativeAccent(skin, '#b85a55', skinLum > 0.65 ? 0.42 : 0.34, 2.2);
-    var lipShadow = darkSkin ? mix(lipFill, skinShadow, 0.3) : mix(lipFill, '#7a2e2e', 0.42);
+    var lipShadow = darkSkin ? mix(lipFill, mix(skinShadow, '#633742', 0.42), 0.39) : mix(lipFill, '#7a2e2e', 0.42);
     var lipHighlight = darkSkin
-      ? skinRelativeAccent(lipFill, warmHighlight, 0.78, 1.9)
+      ? skinRelativeAccent(lipFill, mix(warmHighlight, '#edb8af', 0.44), 0.78, 1.45)
       : skinRelativeAccent(lipFill, '#ffd0bc', 0.34, 1.55);
     // A thin closed lip needs a compact reflection that survives subpixel
     // coverage; wider lip surfaces keep the softer pigment highlight above.
@@ -2974,6 +2974,34 @@
       // complete accessory so bridge, temples and reflections stay joined.
       if (count) prependTransformInSvgFrame(eyewear, frame,
         new DOMMatrix().translate(shiftX / count, shiftY / count));
+      fitGlassesTemples(svg, eyewear, frame);
+    });
+  }
+
+  function fitGlassesTemples(svg, eyewear, frame) {
+    const temples = eyewear.querySelectorAll('[data-hero-glasses-temple]');
+    if (!temples.length) return;
+    const head = svg.querySelector('[data-hero-slot="head-shape"][display="inline"] > path');
+    const ears = svg.querySelector('[data-hero-slot="ear-shape"][display="inline"]');
+    if (!head || !ears) return;
+    temples.forEach(function (temple) {
+      const side = temple.getAttribute('data-hero-glasses-temple');
+      const ear = ears.querySelector('[data-hero-face-detail="ear-' + side + '"]');
+      if (!ear) return;
+      const bounds = boundsInSvgFrame(ear, frame);
+      const earY = bounds.top + (bounds.bottom - bounds.top) * .24;
+      const tip = new DOMPoint(headEdgeAt(head, earY, side), earY)
+        .matrixTransform(localSvgMatrix(temple, frame).inverse());
+      // The first point stays at the lens hinge. Both authored paths run toward
+      // the left in their own coordinates since the right arm is mirrored.
+      const hinge = temple.getPointAtLength(0);
+      const middleX = (hinge.x + tip.x) / 2;
+      const middleY = (hinge.y + tip.y) / 2 - .65;
+      const point = (x, y) => fmtPathNumber(x) + ' ' + fmtPathNumber(y);
+      temple.setAttribute('d', 'M ' + point(hinge.x, hinge.y)
+        + ' Q ' + point(middleX, middleY) + ' ' + point(tip.x, tip.y)
+        + ' L ' + point(tip.x, tip.y + .48)
+        + ' Q ' + point(middleX, middleY + 1.05) + ' ' + point(hinge.x, hinge.y + 1.42) + ' Z');
     });
   }
 
@@ -3176,6 +3204,15 @@
     });
     var lift = bounds.bottom + 1.5 - upperLip;
     if (lift > 0) nose.setAttribute('transform', 'translate(0 ' + (-lift) + ') ' + (nose.getAttribute('transform') || ''));
+    // The groove below the nose ends at the upper lip, even when the two
+    // features are tuned independently. Its soft ridges sit beneath facial hair.
+    var philtrum = svg.querySelector('[data-hero-philtrum]');
+    if (philtrum && Number.isFinite(upperLip)) {
+      var top = bounds.bottom - Math.max(0, lift) - 0.8;
+      var center = (bounds.left + bounds.right) / 2;
+      philtrum.setAttribute('transform', 'translate(' + fmtTransformNumber(center) + ' ' + fmtTransformNumber(top)
+        + ') scale(' + fmtTransformNumber((bounds.right - bounds.left) / 17) + ' ' + fmtTransformNumber((upperLip - top) / 10) + ')');
+    }
   }
 
   function boundsInSvgFrame(node, frame) {
