@@ -72,7 +72,6 @@
 /* Each command has a permanent cell. Pausing and pinning change only its caption/state. */
 .interview-stage__controls { display: grid; grid-template-columns: repeat(2, 3.25em) 5.6em 4.9em 7.4em; grid-auto-rows: minmax(2.1em, auto); gap: .35em; }
 .interview-stage__controls :is([data-seek-back], [data-seek-forward]) { display: flex; align-items: center; justify-content: center; gap: .22em; }
-.interview-stage__controls :is([data-seek-back], [data-seek-forward]) span { white-space: nowrap; }
 .interview-speech-options, .interview-speech-options label { display: flex; align-items: center; flex-wrap: wrap; gap: .35em .55em; }
 .interview .interview-stage__actions :is(button,select) { min-height: 2em; font-size: 1em; padding: .16em .45em; }
 .interview-stage__controls button { white-space: nowrap; }
