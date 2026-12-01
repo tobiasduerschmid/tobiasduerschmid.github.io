@@ -34,8 +34,8 @@ decks:
   - dev_practice_genai
   - design_with_reuse
   - dev_practice_code_comprehension
+  - process_people_tailoring
 
 other:
   - design_pattern_observer
   - design_principle_information_hiding
-  - process_people_tailoring
