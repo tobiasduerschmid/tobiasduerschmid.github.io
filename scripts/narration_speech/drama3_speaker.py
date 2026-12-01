@@ -24,7 +24,7 @@ MEDIA_TYPES = {".flac": "audio/flac", ".wav": "audio/wav"}
 
 @dataclass(frozen=True)
 class Drama3Voice:
-    """A cloned voice: a reference clip, its transcript, and the delivery tag every cue starts with."""
+    """A cloned voice: a reference clip, its transcript, and the delivery direction its cues start with."""
     name: str
     direction: str
     reference_text: str
@@ -45,8 +45,13 @@ class Drama3Voice:
                    digest=hashlib.sha256(definition + reference).hexdigest()[:16])
 
     def request(self, spoken):
-        """The /v1/audio/speech body that speaks `spoken` in this voice."""
-        return {"input": f"{self.direction} {spoken}".strip(),
+        """The /v1/audio/speech body that speaks `spoken` in this voice.
+
+        A cue that opens with its own direction, such as "[tired, quiet] Hello.", is performed
+        that way. Any other cue gets the voice's usual direction.
+        """
+        opening = "" if spoken.lstrip().startswith("[") else self.direction
+        return {"input": f"{opening} {spoken}".strip(),
                 "references": [{"data": base64.b64encode(self.reference).decode("ascii"),
                                 "media_type": self.media_type, "text": self.reference_text}]}
 

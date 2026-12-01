@@ -158,6 +158,87 @@ def test_concert_cast_has_distinct_synthetic_voices_outside_student_defaults():
         assert (registry / profile["reference_audio"]).stat().st_size > 0
 
 
+DIRECTED = """
+id: transfer
+pronunciations: {to read: to reed}
+stakeholders:
+  - id: curator
+    voice: curator-voice
+    intro: I'm finding my notes.
+    introDelivery: flustered, apologetic
+    turns:
+      - id: timeline
+        label: When did it arrive?
+        asking: curious, unhurried
+        reply: The clock had already struck four. I had nothing to read.
+        delivery: weary, matter-of-fact
+        phrasing:
+          already: <emphasis>already</emphasis>
+          I had nothing: "[sighs] I had nothing"
+      - id: plain
+        label: And then?
+        reply: Then we went home.
+"""
+
+
+def directed_scenario(tmp_path, monkeypatch, source=DIRECTED):
+    import render_stakeholder_interview as renderer
+
+    data = tmp_path / "_data"
+    (data / "stakeholder_interviews").mkdir(parents=True)
+    (data / "interview_student_voices.yml").write_text("- {id: narrator-one, label: One}\n")
+    (data / "interview_prompts.yml").write_text("intro: Hi\n")
+    (data / "stakeholder_interviews/transfer.yml").write_text(source)
+    monkeypatch.setattr(renderer, "ROOT", tmp_path)
+    return renderer
+
+
+def test_a_turn_directs_how_its_question_and_reply_are_spoken_while_captions_keep_the_words(tmp_path, monkeypatch):
+    renderer = directed_scenario(tmp_path, monkeypatch)
+    script = {key: (written, spoken) for key, _, written, spoken in renderer.load_script("transfer")}
+    assert script["curator/intro"] == ("I'm finding my notes.", "[flustered, apologetic] I'm finding my notes.")
+    assert script["student/narrator-one/timeline"] == ("When did it arrive?", "[curious, unhurried] When did it arrive?")
+    assert script["curator/timeline"] == (
+        "The clock had already struck four. I had nothing to read.",
+        "[weary, matter-of-fact] The clock had <emphasis>already</emphasis> struck four. [sighs] I had nothing to reed.")
+    assert script["curator/plain"] == ("Then we went home.", "Then we went home.")
+    assert script["student/narrator-one/intro"] == ("Hi", "Hi")
+
+
+@pytest.mark.parametrize("old, new, complaint", [
+    ("already: <emphasis>already</emphasis>", "five: <emphasis>five</emphasis>", "timeline.*five"),
+    ("I had nothing:", "had:", "timeline.*had"),
+    ("delivery: weary, matter-of-fact", "delivery: '[weary]'", "timeline.*delivery"),
+])
+def test_a_direction_that_cannot_be_placed_stops_the_render_and_names_the_turn(tmp_path, monkeypatch, old, new, complaint):
+    assert old in DIRECTED
+    renderer = directed_scenario(tmp_path, monkeypatch, DIRECTED.replace(old, new))
+    with pytest.raises(ValueError, match=complaint):
+        renderer.load_script("transfer")
+
+
+def test_changing_only_how_a_line_is_spoken_records_it_again(tmp_path):
+    directory, manifest = tmp_path / "media", tmp_path / "scenario.json"
+    lines, takes = speech_lines(), []
+
+    def record(voice, words, key):
+        takes.append(key)
+        return (voice + " take " + str(len(takes))).encode()
+
+    publish(lines, VOICES, directory, manifest, record)
+    spoken = {"operator/intro": "[warm] Welcome."}
+    with pytest.raises(ValueError, match="operator/intro"):
+        validate_publication(lines, VOICES, directory, manifest, spoken)
+    publish(lines, VOICES, directory, manifest, record, spoken=spoken)
+    assert takes == ["coordinator/intro", "operator/intro", "operator/intro"]
+    validate_publication(lines, VOICES, directory, manifest, spoken)
+    publish(lines, VOICES, directory, manifest, record, spoken=spoken)
+    assert len(takes) == 3
+    # The site matches a clip to its caption by voice and words alone, whatever the delivery.
+    from render_stakeholder_interview import source_key
+    assert json.loads(manifest.read_text())["sources"]["operator/intro"] == source_key("cast-b", "Welcome.")
+
+
 def test_a_respelling_changes_what_is_spoken_and_longer_phrases_win():
     from render_stakeholder_interview import spoken_form
 

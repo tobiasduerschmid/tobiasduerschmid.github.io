@@ -339,3 +339,50 @@ test('a debrief question needs a unique id and its wording', async () => {
     {id: 'checked', question: 'One?'}];
   for (const debrief of broken) assert.throws(() => new Interview({...clinic(), debrief}), /[Dd]ebrief/);
 });
+
+test('upcoming exchanges come nearest first: what can be asked now, then what those answers open', async () => {
+  const {Interview} = await model;
+  const scenario = {id: 'lab', title: 'Lab', brief: 'A lost sample.', stakeholders: [
+    {id: 'nurse', name: 'Lea', role: 'Nurse', cast: 'pm', voice: 'sample', intro: 'Hello.', turns: [
+      answer('incident', 'What happened?'),
+      answer('label', 'What was on the label?', {requires: ['incident']}),
+      answer('fridge', 'Where was it kept?', {requires: ['label']}),
+      answer('means-label', 'What do you mean by label?', {follows: ['label']})]},
+    {id: 'porter', name: 'Ali', role: 'Porter', cast: 'build', voice: 'sample', intro: 'Hi.', turns: [
+      answer('round', 'Walk me through your round.'),
+      answer('handover', 'Who took it from you?', {requires: ['round', 'incident']})]}]};
+  const visit = new Interview(scenario);
+  const ids = limit => visit.upcoming('nurse', limit).map(({person, turn}) => turn?.id ?? 'greet ' + person.id);
+  // A question for the nurse is one step. Turning to the porter is a step and a half, and his questions follow from there.
+  assert.deepEqual(ids(), ['incident', 'greet porter', 'label', 'round', 'fridge', 'means-label', 'handover']);
+  assert.deepEqual(ids(3), ['incident', 'greet porter', 'label']);
+  visit.ask('nurse', 'incident');
+  assert.deepEqual(ids(), ['label', 'greet porter', 'fridge', 'means-label', 'round', 'handover'],
+    'an answer already heard needs no preparing');
+  visit.ask('porter', 'round');
+  assert.deepEqual(ids(), ['label', 'fridge', 'means-label', 'handover'], 'someone already spoken with has no greeting to prepare');
+});
+
+test('the preloader fetches in the planned order, a few at a time, and a new plan replaces what was waiting', async () => {
+  const {createSpeechPreloader} = await import('../../js/stakeholder-interview/speech-preload.mjs');
+  const started = [];
+  const finish = new Map();
+  const load = url => new Promise(resolve => { started.push(url); finish.set(url, resolve); });
+  const settle = () => new Promise(resolve => setImmediate(resolve));
+  const preloader = createSpeechPreloader(load, 2);
+  preloader.plan(['a', 'b', 'c', 'd']);
+  assert.deepEqual(started, ['a', 'b']);
+  preloader.plan(['e', 'b', 'c']);
+  finish.get('a')();
+  await settle();
+  assert.deepEqual(started, ['a', 'b', 'e'], 'the new plan comes first and nothing is fetched twice');
+  finish.get('b')();
+  finish.get('e')();
+  await settle();
+  assert.deepEqual(started, ['a', 'b', 'e', 'c'], 'd was dropped with the old plan');
+  preloader.stop();
+  finish.get('c')();
+  preloader.plan(['f']);
+  await settle();
+  assert.deepEqual(started, ['a', 'b', 'e', 'c'], 'a stopped preloader stays quiet until it is planned again after start');
+});

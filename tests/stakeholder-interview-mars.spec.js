@@ -11,7 +11,7 @@ test('two accounts of “tomorrow” unlock a follow-up and accompany the learne
   await expect(choices.getByRole('button')).toHaveCount(3);
   await choices.getByRole('button', { name: 'Walk me through last Saturday morning, step by step.' }).click();
   await expect(choices.getByRole('button').first()).toHaveAccessibleName('When you wrote “tomorrow”, which morning were you picturing?');
-  await expect(choices.getByRole('button').nth(1)).toHaveAccessibleName('That sounds like a lonely breakfast. What did you think had happened?');
+  await expect(choices.getByRole('button').nth(1)).toHaveAccessibleName("You'd written a whole apology by lunch. What did you think had happened?");
   await choices.getByRole('button', { name: 'When you wrote “tomorrow”, which morning were you picturing?' }).click();
   await expect(transcript).toContainText('Nothing about Seattle. Nothing about eight.');
   await pin.click();
@@ -26,7 +26,7 @@ test('two accounts of “tomorrow” unlock a follow-up and accompany the learne
   await lead.getByRole('button', { name: 'Follow lead with Ari' }).click();
   await expect(invitation).toBeFocused();
   await invitation.click();
-  await expect(transcript).toContainText("the invitation should've said both");
+  await expect(transcript).toContainText('What time would that have been for me?');
 
   const draft = 'Ari wants to agree which two breakfasts they mean before either friend sends an ending.';
   await page.getByLabel('Quick notes').fill(draft);
@@ -39,7 +39,7 @@ test('two accounts of “tomorrow” unlock a follow-up and accompany the learne
   await page.getByRole('region', { name: 'Debrief' }).getByRole('link', { name: 'Design the next breakfast' }).click();
   await expect(page.getByRole('heading', { name: 'Give two designs the same bad morning' })).toBeVisible();
   await page.getByRole('link', { name: 'Reopen the interviews and notebook' }).click();
-  await expect(transcript).toContainText("the invitation should've said both");
+  await expect(transcript).toContainText('What time would that have been for me?');
   await notebook.click();
   await expect(page.getByLabel('My requirements and open questions')).toHaveJSProperty('innerText', draft);
   await expect(notes.getByRole('button', { name: /^Unpin/ })).toHaveCount(2);

@@ -23,6 +23,12 @@ export function matchTurns(turns, query) {
     .sort((a,b) => b.score - a.score).map(item => item.turn);
 }
 
+// A clarification is a question about the answer just given. Any other exchange ends that moment.
+function askable(turn, heard, last) {
+  return evidenceAvailable(turn.requires ?? [], heard) && !turn.unless?.some(id => heard.has(id)) &&
+    (!turn.follows || turn.follows.includes(last));
+}
+
 export class Interview {
   constructor(scenario, saved = {}) {
     this.scenario = scenario;
@@ -78,9 +84,39 @@ export class Interview {
     this.speaker = this.scenario.stakeholders[0].id;
   }
   unlocked(turn) {
-    // A clarification is a question about the answer just given. Any other exchange ends that moment.
-    return evidenceAvailable(turn.requires ?? [], this.heard) && !turn.unless?.some(id => this.heard.has(id)) &&
-      (!turn.follows || turn.follows.includes(this.history.at(-1)));
+    return askable(turn, this.heard, this.history.at(-1));
+  }
+  /**
+   * The exchanges a learner could reach soonest, nearest first. Asking a question is one step.
+   * Turning to another person, whose greeting is the entry without a `turn`, counts as a step and a half. Each
+   * round of questions assumes all nearer answers were heard, so none is planned too late.
+   */
+  upcoming(speaker, limit = 24) {
+    const people = [...this.scenario.stakeholders].sort((a, b) => (b.id === speaker) - (a.id === speaker));
+    const elsewhere = person => person.id === speaker ? 0 : 1.5;
+    const found = people.filter(person => elsewhere(person) && !this.lastReply(person.id))
+      .map(person => ({person, turn: null, steps: elsewhere(person)}));
+    const reachable = new Set(this.heard);
+    const last = this.history.at(-1);
+    for (let round = 1; ; round++) {
+      const opened = [];
+      for (const person of people) {
+        for (const turn of person.turns) {
+          if (reachable.has(turn.id) || turn.unless?.some(id => this.heard.has(id)) ||
+              !evidenceAvailable(turn.requires ?? [], reachable)) continue;
+          // A clarification follows its answer directly: the last one given, or one still to come.
+          const follows = !turn.follows || turn.follows.includes(last) ||
+            turn.follows.some(id => reachable.has(id) && !this.heard.has(id));
+          if (follows) opened.push({person, turn, steps: round + elsewhere(person)});
+        }
+      }
+      if (!opened.length) break;
+      for (const entry of opened) reachable.add(entry.turn.id);
+      found.push(...opened);
+    }
+    // The current speaker's next questions come before a greeting at the same distance.
+    const order = new Map(found.map((entry, index) => [entry, entry.turn ? index : found.length + index]));
+    return found.sort((a, b) => a.steps - b.steps || order.get(a) - order.get(b)).slice(0, limit);
   }
   available(speaker) {
     return this.scenario.stakeholders.find(person => person.id === speaker).turns.filter(turn => this.unlocked(turn));

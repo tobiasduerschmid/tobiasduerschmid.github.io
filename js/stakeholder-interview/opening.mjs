@@ -85,6 +85,7 @@ export function createOpening(root, beats, media, enterInterviews, showScenery) 
     active = true;
     root.hidden = false;
     showBeat(0, narrate);
+    art.preload(beats);
   }
 
   function close() {

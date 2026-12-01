@@ -75,12 +75,19 @@ class Mismatch:
         return [labels[kind].format(said, got) for kind, said, got, _ in slips(self.reference, heard)]
 
 
+# What a spoken form tells the voice about delivery: "[sighs]", "<emphasis>…</emphasis>".
+DIRECTIONS = re.compile(r"\[[^\]\n]*\]|</?(?:whisper|emphasis|stress|soft|forceful|slow|fast)>")
+
+
 def mismatch(written, spoken, heard):
-    """Score `heard` against whichever of the cue's written or spoken form it matches better."""
+    """Score `heard` against whichever of the cue's written or spoken form it matches better.
+
+    Delivery directions in the spoken form are not words to hear, so one read aloud counts as a slip.
+    """
     def score(form):
         return Mismatch(sum(size for *_, size in slips(form, heard)) / max(1, len(words(form))), form)
 
-    return min((score(form) for form in (written, spoken)), key=lambda candidate: candidate.rate)
+    return min((score(form) for form in (written, DIRECTIONS.sub(" ", spoken))), key=lambda candidate: candidate.rate)
 
 
 def transcribe(samples):

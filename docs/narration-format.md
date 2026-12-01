@@ -281,7 +281,11 @@ heard as "hallhopper") are not listed. Listen to each listed cue: a misheard
 homophone ("whole" as "hole") is fine; a missing or repeated word is a slip.
 Re-render a slip with `--retake <scene>/<cue>`. When every take drops the same
 word, reword it for speech only with a pronunciation entry; the captions keep
-the written text. Drama 3 tends to drop a label that opens a sentence before a
+the written text. A spoken form may also carry Drama 3 directions: a cue that
+opens with its own bracketed direction, such as `[tired, quiet] Hello.`, is
+performed that way in place of the voice's usual direction, and directions
+(`[sighs]`, `<emphasis>…</emphasis>`) are never counted as words to hear, so
+one read aloud shows up as a slip. Drama 3 tends to drop a label that opens a sentence before a
 colon, so `"Predict: the battery": "Now predict: the battery"` keeps it.
 Keep pronunciation entries that spell out identifiers and acronyms
 (`setState: set state`, `UML: U M L`); Drama 3 needs no phonetic respellings.

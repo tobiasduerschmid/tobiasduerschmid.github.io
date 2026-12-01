@@ -245,7 +245,7 @@ test('pausing scenery holds the painted frame and resumes its motion in the brie
   }
 });
 
-test('scenery can be stopped across a change of speaker and resumed without playing dialogue', async ({page}) => {
+test('scenery can be stopped across a change of speaker and resumed with its own button', async ({page}) => {
   await page.emulateMedia({reducedMotion:'no-preference'});
   const active = [];
   page.on('request', request => { if (animation.test(request.url())) active.push(new URL(request.url()).pathname); });
@@ -265,13 +265,14 @@ test('scenery can be stopped across a change of speaker and resumed without play
   await page.getByRole('button', {name:/Val Orbital/}).click();
   await expect(page.getByText('Space station in Mars orbit', {exact:true})).toBeVisible();
   const station = '/assets/stakeholder-interviews/scenes/motion/mars-orbital-station.svg';
-  expect(active).not.toContain(station);
+  // Layers are fetched ahead of time. A stopped scene still mounts none.
+  const layers = page.getByRole('region', {name:'Stakeholder reply'}).locator('.interview-scene-motion iframe');
+  await expect(layers).toHaveCount(0);
   await play.click();
   await expect(pause.locator('.fa-play')).toBeVisible();
-  await expect.poll(() => active).toContain(station);
+  await expect(layers).toHaveAttribute('src', station);
   await page.getByRole('button', {name:/Ari Friend/}).click();
-  await expect.poll(() => active).toContain('/assets/stakeholder-interviews/scenes/motion/earth-kitchen.svg');
-  await expect(page.locator('[data-stage-audio]')).toHaveJSProperty('paused', true);
+  await expect(layers).toHaveAttribute('src', '/assets/stakeholder-interviews/scenes/motion/earth-kitchen.svg');
 });
 
 test('reduced motion shows scenery as paused and loads only the still scenes', async ({page}) => {

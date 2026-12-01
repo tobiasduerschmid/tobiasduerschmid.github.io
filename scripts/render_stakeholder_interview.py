@@ -31,11 +31,49 @@ def sha256(data):
 
 
 def source_key(voice, text):
+    """Identifies the caption a recording belongs to. The site plays a clip only while this matches."""
     return sha256((voice + "\n" + text).encode())
 
 
+def take_key(voice, text, spoken=None):
+    """Identifies a performance: the caption's voice and words, and how they are spoken when that differs."""
+    return source_key(voice, text) if spoken in (None, text) else sha256("\n".join([voice, text, spoken]).encode())
+
+
+def direction(words, where):
+    """A delivery direction as Drama 3 reads it: the author's plain words in square brackets."""
+    if not isinstance(words, str) or not words.strip() or re.search(r"[\[\]<>\n]", words):
+        raise ValueError(f"{where} must be plain words for the voice, such as “curious, unhurried”")
+    return f"[{words.strip()}] "
+
+
+def directed(text, opening, phrasing, pronunciations, where):
+    """The words as the voice is asked to perform them. Captions and transcripts keep `text`."""
+    phrasing = phrasing or {}
+    if not isinstance(phrasing, dict) or not all(isinstance(said, str) and said.strip() for said in phrasing.values()):
+        raise ValueError(f"{where}: phrasing maps a phrase of the reply to the same words with directions")
+    for phrase in phrasing:
+        if text.count(phrase) != 1:
+            raise ValueError(f"{where}: phrasing needs “{phrase}” exactly once in the reply")
+    if phrasing:
+        phrases = re.compile("|".join(re.escape(phrase) for phrase in sorted(phrasing, key=len, reverse=True)))
+        text, placed = phrases.subn(lambda found: phrasing[found.group()], text)
+        if placed != len(phrasing):
+            raise ValueError(f"{where}: phrasing has phrases that overlap in the reply")
+    start = "" if opening is None else direction(opening, f"{where}: delivery")
+    return start + spoken_form(text, pronunciations)
+
+
 def load_lines(scenario):
-    """Expand each exchange into a cast reply and the interviewer readings offered on the site."""
+    """Each recording's key, voice and written words."""
+    return [line[:3] for line in load_script(scenario)]
+
+
+def load_script(scenario):
+    """Expand each exchange into a cast reply and the interviewer readings offered on the site.
+
+    Each entry is a recording's key, voice, written words, and those words as directed for the voice.
+    """
     import yaml
 
     if not SLUG.fullmatch(scenario):
@@ -48,15 +86,16 @@ def load_lines(scenario):
     student_voices = [option["id"] for option in catalog]
     if not student_voices or len(set(student_voices)) != len(student_voices):
         raise ValueError("The student voice catalog needs at least one voice and unique IDs")
+    pronunciations = config.get("pronunciations") or {}
     lines = []
 
-    def add(parts, voice, words):
+    def add(parts, voice, words, opening=None, phrasing=None):
         if not all(isinstance(part, str) and SLUG.fullmatch(part) for part in (*parts, voice)):
             raise ValueError(f"{source}: invalid voice or clip ID in {parts!r}")
         key = "/".join(parts)
         if not isinstance(words, str) or not words.strip():
             raise ValueError(f"{source}: {key} needs words to speak")
-        lines.append((key, voice, words))
+        lines.append((key, voice, words, directed(words, opening, phrasing, pronunciations, key)))
 
     opening = config.get("opening")
     if opening is not None:
@@ -70,19 +109,19 @@ def load_lines(scenario):
 
     for person in config["stakeholders"]:
         actor, voice = person["id"], person["voice"]
-        add((actor, "intro"), voice, person["intro"])
+        add((actor, "intro"), voice, person["intro"], person.get("introDelivery"))
         for turn in person["turns"]:
             turn_id = turn["id"]
-            add((actor, turn_id), voice, turn["reply"])
+            add((actor, turn_id), voice, turn["reply"], turn.get("delivery"), turn.get("phrasing"))
             for narrator in student_voices:
-                add(("student", narrator, turn_id), narrator, turn["label"])
-    if len({key for key, _, _ in lines}) != len(lines):
+                add(("student", narrator, turn_id), narrator, turn["label"], turn.get("asking"))
+    if len({line[0] for line in lines}) != len(lines):
         raise ValueError(f"{source}: duplicate clip key; use unique turn and stakeholder IDs")
     return lines
 
 
 def spoken_form(text, pronunciations):
-    """Respell words a voice would misread. Captions and clip identity keep the written text."""
+    """Respell words a voice would misread. Captions keep the written text."""
     for written in sorted(pronunciations, key=lambda phrase: (-len(phrase), phrase)):
         text = text.replace(written, pronunciations[written])
     return text
@@ -130,14 +169,26 @@ def replace_bytes(destination, data):
         temporary.unlink(missing_ok=True)
 
 
-def validate_publication(lines, voices, directory, manifest):
+def recording_takes(lines, spoken):
+    """Each line's take key. `spoken` holds the lines whose performance differs from their words."""
+    spoken = spoken or {}
+    return {key: take_key(voice, text, spoken.get(key)) for key, voice, text in lines}
+
+
+def published_takes(index):
+    """Take keys of a published manifest. Manifests from before directed delivery list sources only."""
+    return {**index["sources"], **index.get("takes", {})}
+
+
+def validate_publication(lines, voices, directory, manifest, spoken=None):
     previous = read_index(manifest)
     if previous.get("version") != 1:
         raise ValueError(f"Missing or unsupported audio manifest: {manifest}")
     clips = previous["clips"]
     expected = {key for key, _, _ in lines}
+    takes, recorded = recording_takes(lines, spoken), published_takes(previous)
     for key, voice, text in lines:
-        if (previous["sources"].get(key) != source_key(voice, text)
+        if (previous["sources"].get(key) != source_key(voice, text) or recorded.get(key) != takes[key]
                 or previous["voices"].get(voice) != voices[voice]
                 or not valid_clip(directory, clips.get(key))):
             raise ValueError(f"Missing, stale, or damaged interview recording: {key}")
@@ -145,23 +196,25 @@ def validate_publication(lines, voices, directory, manifest):
         raise ValueError(f"Retired interview recordings still listed: {sorted(set(clips) - expected)}")
 
 
-def publish(lines, voices, directory, manifest, encode, retakes=()):
+def publish(lines, voices, directory, manifest, encode, retakes=(), spoken=None):
     previous = read_index(manifest)
     if previous.get("version") != 1:
         previous = {"clips": {}, "sources": {}, "voices": {}}
     sources = {key: source_key(voice, text) for key, voice, text in lines}
+    takes = recording_takes(lines, spoken)
     unknown = set(retakes) - sources.keys()
     if unknown:
         raise ValueError(f"Unknown retake IDs: {sorted(unknown)}")
-    retake_sources = {sources[key] for key in retakes}
-    # Look up by words and voice so renaming a choice also reuses its take.
-    old_files = {previous["sources"][key]: name for key, name in previous["clips"].items()}
+    retaken = {takes[key] for key in retakes}
+    # Look up by voice, words and delivery so renaming a choice also reuses its take.
+    recorded = published_takes(previous)
+    old_files = {recorded[key]: name for key, name in previous["clips"].items()}
     rendered, clips = {}, {}
     for key, voice, text in lines:
-        source = sources[key]
+        source = takes[key]
         if source not in rendered:
             name = old_files.get(source)
-            if (source in retake_sources or previous["voices"].get(voice) != voices[voice]
+            if (source in retaken or previous["voices"].get(voice) != voices[voice]
                     or not valid_clip(directory, name)):
                 encoded = encode(voice, text, key)
                 name = sha256(encoded) + ".mp3"
@@ -170,6 +223,9 @@ def publish(lines, voices, directory, manifest, encode, retakes=()):
             rendered[source] = name
         clips[key] = rendered[source]
     index = {"version": 1, "clips": clips, "sources": sources, "voices": voices}
+    directed = {key: take for key, take in takes.items() if take != sources[key]}
+    if directed:
+        index["takes"] = directed
     if "sentences" in previous:
         index["sentences"] = {name: previous["sentences"][name] for name in set(clips.values()) & previous["sentences"].keys()}
     if index != previous:
@@ -210,7 +266,9 @@ def main():
     mode.add_argument("--align-sentences", action="store_true", help="Time existing recordings without starting a synthesis")
     parser.add_argument("--work-dir", type=Path, default=Path.home() / ".cache/sebook-narration/interviews")
     args = parser.parse_args()
-    lines = load_lines(args.scenario)
+    script = load_script(args.scenario)
+    lines = [line[:3] for line in script]
+    spoken = {key: said for key, _, _, said in script}
     pronunciations, paces, silence, gain_db = load_delivery(args.scenario)
     speakers = {}
     for voice in sorted({voice for _, voice, _ in lines}):
@@ -225,10 +283,11 @@ def main():
     manifest = ROOT / "_data/stakeholder_interview_audio" / f"{args.scenario}.json"
     if not (args.check or args.align_sentences):
         args.work_dir.mkdir(parents=True, exist_ok=True)
-        retake_lines = {(voice, text) for key, voice, text in lines if key in args.retake}
+        retaken = {take_key(voice, text, spoken[key]) for key, voice, text in lines if key in args.retake}
 
         def encode(voice, text, key):
-            speech = cue_speech(speakers[voice], args.work_dir, spoken_form(text, pronunciations), text, (voice, text) in retake_lines)
+            speech = cue_speech(speakers[voice], args.work_dir, spoken[key], text,
+                                take_key(voice, text, spoken[key]) in retaken)
             if speech.needs_review:
                 print(f"Review {key}: {', '.join(speech.mismatch.differences(speech.heard))}", flush=True)
             data = io.BytesIO()
@@ -242,8 +301,8 @@ def main():
             print(f"Encoded {key}", flush=True)
             return data.getvalue()
 
-        publish(lines, identities, media, manifest, encode, args.retake)
-    validate_publication(lines, identities, media, manifest)
+        publish(lines, identities, media, manifest, encode, args.retake, spoken)
+    validate_publication(lines, identities, media, manifest, spoken)
     if not args.check:
         align_published_sentences(lines, media, manifest, pronunciations)
     print(f"{args.scenario}: verified {len(lines)} spoken entries")

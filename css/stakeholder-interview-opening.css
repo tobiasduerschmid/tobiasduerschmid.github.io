@@ -6,7 +6,7 @@
 }
 .interview-opening__scene {
   --scenery-x: 50%; --scenery-y: 51%;
-  position: relative; min-height: 0; overflow: hidden; isolation: isolate;
+  position: relative; min-height: 0; overflow: hidden; isolation: isolate; container-type: size;
   background: var(--sebook-nav-bg); border-bottom: 4px solid var(--sebook-blue);
 }
 .interview-opening__scene :is(img, .interview-scene-motion) {
@@ -18,18 +18,51 @@
   background: #10191e;
   border-color: var(--sebook-border);
 }
-.interview-opening__camera, .interview-opening__outgoing { position: absolute; inset: 0; transform-origin: var(--scenery-x) var(--scenery-y); }
+/* The camera holds the whole 16:9 painting. On a wide stage the part that does not fit
+   hangs above and below, placed by the focal point, so a pan is one smooth slide. */
+.interview-opening__camera, .interview-opening__outgoing {
+  --pan-room: max(0px, 56.25cqw - 100cqh);
+  position: absolute; inset-inline: 0; height: calc(100cqh + var(--pan-room));
+  top: calc(var(--pan-room) * var(--focus-y, 50) / -100);
+  transform-origin: var(--scenery-x) var(--scenery-y);
+}
 .interview-opening__outgoing { z-index: 1; pointer-events: none; }
+.interview-opening__camera.is-arriving { visibility: hidden; }
+/* Shown on the dark stage until the first painting and its motion are ready. */
+.interview-opening__scene[data-loading]::after {
+  content: "Loading the briefing…"; position: absolute; inset: 0; display: grid; place-items: center;
+  color: #e6edf0; background: #10191e;
+}
 @media (prefers-reduced-motion: no-preference) {
   html:not(.prm-reduce) .interview-opening__camera {
     animation: opening-camera-move 24s ease-in-out infinite alternate;
     animation-play-state: paused;
   }
+  /* An authored move plays once over a scene: a pan, a zoom, or both. A pan crosses the
+     whole painting, edge to edge. Without a pan or a zoom that part of the move stays put. */
+  html:not(.prm-reduce) .interview-opening__camera[data-move] {
+    --pan-from: var(--focus-y, 50); --pan-to: var(--focus-y, 50); --zoom-from: 1; --zoom-to: 1.034;
+    animation: opening-camera-pan 22s ease-in-out both, opening-camera-zoom 22s ease-in-out both;
+    animation-play-state: paused; will-change: translate, transform;
+  }
+  html:not(.prm-reduce) .interview-opening__camera[data-move~="pan-up"] { --pan-from: 100; --pan-to: 0; }
+  html:not(.prm-reduce) .interview-opening__camera[data-move~="pan-down"] { --pan-from: 0; --pan-to: 100; }
+  html:not(.prm-reduce) .interview-opening__camera[data-move~="zoom-in"] { --zoom-to: 1.16; }
+  html:not(.prm-reduce) .interview-opening__camera[data-move~="zoom-out"] { --zoom-from: 1.16; --zoom-to: 1; }
   html:not(.prm-reduce) .interview-opening__scene.is-moving .interview-opening__camera { animation-play-state: running; }
 }
 @keyframes opening-camera-move {
   from { transform: scale(1); }
   to { transform: scale(clamp(1, 1.034, var(--opening-native-scale, 1.034))); }
+}
+@keyframes opening-camera-pan {
+  from { translate: 0 calc(var(--pan-room) * (var(--focus-y, 50) - var(--pan-from)) / 100); }
+  to { translate: 0 calc(var(--pan-room) * (var(--focus-y, 50) - var(--pan-to)) / 100); }
+}
+/* Never magnify a painting past its own pixels. */
+@keyframes opening-camera-zoom {
+  from { transform: scale(clamp(1, var(--zoom-from), var(--opening-native-scale, 1.16))); }
+  to { transform: scale(clamp(1, var(--zoom-to), var(--opening-native-scale, 1.16))); }
 }
 .interview-opening__scene img[data-lighting="sunrise"] { filter: saturate(1.035) contrast(1.015); }
 .interview-opening__scene img[data-lighting="orbit"] { filter: saturate(1.19) contrast(1.12) brightness(1.045); }

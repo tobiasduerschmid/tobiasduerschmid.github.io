@@ -47,7 +47,7 @@ Try to break each scenario by changing one condition. For example, the message i
 
 If you reached Val’s last answer, it ended with questions about the first Saturday of the pilot. Answer them from your stories and scenarios.
 
-Finally, look back at your own questions. Find one that proposed a solution or put words in someone’s mouth. How did that person respond, and what would you ask instead? [Reopen the interviews and notebook]({{ '/SEBook/interviews/mars-friends/' | relative_url }}).
+Finally, look back at your own questions. Find one that carried an idea from you or from another person. How was it worded so that the listener could disagree, and how did they respond? [Reopen the interviews and notebook]({{ '/SEBook/interviews/mars-friends/' | relative_url }}).
 
 ## Where the case comes from
 
@@ -57,4 +57,4 @@ Heshmat and colleagues studied two pairs of relatives over five weeks. Listening
 
 Chou and colleagues found that senders’ explanations for an unanswered read receipt could differ from recipients’ reasons. That finding motivates the two runs with identical evidence on Earth. The cooperative can test whether a status statement is accurate and ask both friends how they interpret it. [Read-receipt study](https://doi.org/10.1145/3491102.3517496)
 
-Bano and colleagues observed that student analysts went wrong most often in how they worded questions, which questions they left out, and the order in which they asked them. That is why some of the questions offered in these interviews propose a solution, and why the people answering push back. [Requirements elicitation interview study](https://par.nsf.gov/servlets/purl/10105611)
+Bano and colleagues observed that student analysts went wrong most often in how they worded questions, which questions they left out, and the order in which they asked them. That is why the questions offered here ask for one thing at a time, start from what a person did or said, and name whose idea it is when they carry one. The people answering still push back. [Requirements elicitation interview study](https://par.nsf.gov/servlets/purl/10105611)

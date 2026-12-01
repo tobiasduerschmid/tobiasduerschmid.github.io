@@ -3,6 +3,7 @@ import {createInterviewStage} from './stage.mjs';
 import {bindMusic} from './music.mjs';
 import {createOpening} from './opening.mjs';
 import {bindScenery} from './scenery.mjs';
+import {createSpeechPreloader} from './speech-preload.mjs';
 import {interviewProgress} from './progress.mjs';
 import {bindStudentVoice} from './student-voice.mjs';
 import {bindInterviewFullscreen} from './fullscreen.mjs';
@@ -34,6 +35,24 @@ export function mountInterview(root, {scenario, clips = {}, sentences = {}}) {
   const selectMusic = bindMusic(root, scenario.music);
   const showScenery = bindScenery(part('scenery-toggle'), stage.setAmbientMotion);
   const people = new Map(scenario.stakeholders.map(person => [person.id, person]));
+  // Recordings are fetched ahead only once the learner has started sound in this visit.
+  const preloader = createSpeechPreloader(url => fetch(url, {priority:'low'}).then(response => response.arrayBuffer()));
+  let soundStarted = false;
+  function planRecordings() {
+    if (!soundStarted || !part('sound').checked || navigator.connection?.saveData) {
+      preloader.stop();
+      return;
+    }
+    const voice = part('student-voice').value;
+    const recordings = (person, id) => exchangeRecordings(media, person.id, id, {voice, id}).map(cue => cue.src);
+    preloader.start();
+    preloader.plan(session.upcoming(session.speaker).flatMap(({person, turn}) => recordings(person, turn?.id ?? 'intro')));
+  }
+  root.addEventListener('playing', event => {
+    if (soundStarted || !event.target.matches('[data-stage-audio], [data-opening-audio]')) return;
+    soundStarted = true;
+    planRecordings();
+  }, true);
   let entered = false;
   let current = null;
   let displayed;
@@ -205,6 +224,7 @@ export function mountInterview(root, {scenario, clips = {}, sentences = {}}) {
     renderChoices();
     renderHistory();
     save();
+    planRecordings();
     // The old button is gone. Keep focus in the same part of the question list.
     const replacement = choiceList.children[Math.min(choiceIndex, choiceList.children.length - 1)] ?? part('repeat');
     replacement.focus({preventScroll:true});
@@ -261,10 +281,13 @@ export function mountInterview(root, {scenario, clips = {}, sentences = {}}) {
     selectReply(person, turn, play);
     showScenery(part('interview-stage'));
     resetChoices();
+    planRecordings();
   }
   function greetPerson(person) {
-    const firstMeeting = session.meet(person.id);
-    changePerson(person, session.lastReply(person.id), firstMeeting && part('sound').checked);
+    // Until a question has been asked, arriving at someone starts with the greeting again.
+    const last = session.lastReply(person.id);
+    session.meet(person.id);
+    changePerson(person, last, !last && part('sound').checked);
   }
   function meetPerson(person) {
     greetPerson(person);
@@ -326,8 +349,10 @@ export function mountInterview(root, {scenario, clips = {}, sentences = {}}) {
     if (review) review.timeline = undefined;
     stage.setStudentVoice(voice);
     updateSeekButtons();
+    planRecordings();
   });
   part('sound').addEventListener('change', () => {
+    planRecordings();
     if (part('sound').checked) return;
     pendingSeek = undefined;
     stage.stop();

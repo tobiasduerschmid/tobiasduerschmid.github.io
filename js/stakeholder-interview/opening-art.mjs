@@ -12,10 +12,17 @@ async function preparePainting(camera, image) {
   if (!fallback || !await loadSceneImage(image, fallback)) image.remove();
 }
 
+// A moving layer that is slow to arrive must not hold a finished painting back for long.
+function soon(painted) {
+  return Promise.race([painted, new Promise(resolve => setTimeout(resolve, 1200))]);
+}
+
 /** Keep one complete shot on screen while the next painting decodes. */
 export function createOpeningArt(scene, shots, showScenery) {
   let revision = 0;
   let dissolve;
+  // Shots fetched and decoded ahead of their turn, each used once.
+  const prepared = new Map();
   const cameraSize = new ResizeObserver(([entry]) => {
     const image = entry.target;
     const width = entry.contentRect.width * window.devicePixelRatio;
@@ -33,7 +40,7 @@ export function createOpeningArt(scene, shots, showScenery) {
     scene.replaceChildren();
   }
 
-  function present(content, camera) {
+  async function present(content, camera) {
     dissolve?.cancel();
     scene.querySelector('.interview-opening__outgoing')?.remove();
     const previous = scene.querySelector('.interview-opening__camera');
@@ -46,40 +53,69 @@ export function createOpeningArt(scene, shots, showScenery) {
     }
     if (!last || !next || last.currentSrc === next.currentSrc || !scene.classList.contains('is-moving') || reducedMotion()) {
       scene.replaceChildren(content);
-      showScenery(scene);
+      // Reveal the painting and its moving layer in the same frame.
+      camera?.classList.add('is-arriving');
+      await soon(showScenery(scene));
+      camera?.classList.remove('is-arriving');
       return;
     }
 
     // Keep the outgoing atmosphere in its own camera until the dissolve completes.
-    const transform = getComputedStyle(previous).transform;
+    const {transform, translate} = getComputedStyle(previous);
     previous.className = 'interview-opening__outgoing';
     previous.style.transform = transform;
+    previous.style.translate = translate;
     last.classList.remove('interview-opening__set');
+    previous.querySelector('template[data-scenery-layer]')?.remove();
     scene.append(content);
+    // The incoming motion loads beneath the outgoing shot, so the dissolve uncovers a complete picture.
+    const shot = revision;
+    await soon(showScenery(scene, {keepPrevious:true}));
+    if (shot !== revision || !scene.contains(previous)) return;
     dissolve = previous.animate([{opacity:1}, {opacity:0}], {duration:420, easing:'ease-in-out', fill:'forwards'});
-    dissolve.finished.then(() => {
-      previous.remove();
-      if (scene.contains(camera)) showScenery(scene);
-    }, () => { /* A later cut or the interview handoff has already replaced this shot. */ });
+    dissolve.finished.then(() => previous.remove(), () => { /* A later cut or the interview handoff has already replaced this shot. */ });
   }
 
-  async function show(beat) {
-    const request = ++revision;
+  function prepare(beat) {
+    if (!prepared.has(beat.id)) prepared.set(beat.id, build(beat));
+    return prepared.get(beat.id);
+  }
+
+  /** Start loading every shot now, so a change of scene never waits for the network. */
+  function preload(beats) {
+    for (const beat of beats) void prepare(beat);
+  }
+
+  async function build(beat) {
     // Import into the active document so the image can decode without exposing a partial frame.
     const content = scene.ownerDocument.importNode(shots.get(beat.id).content, true);
     const image = content.querySelector('.interview-opening__set');
     const camera = content.querySelector('.interview-opening__camera');
     if (camera) {
-      if (!scene.firstElementChild) showScenery(scene);
       const [x, y] = beat.focus ?? [50, 50];
       camera.style.setProperty('--scenery-x', `${x}%`);
       camera.style.setProperty('--scenery-y', `${y}%`);
+      camera.style.setProperty('--focus-y', y);
+      if (beat.move) camera.dataset.move = beat.move;
       await preparePainting(camera, image);
     } else {
       await loadSettingImages(content, 'auto');
     }
-    if (request === revision) present(content, camera);
+    return {content, camera};
   }
 
-  return { show, clear };
+  async function show(beat) {
+    const request = ++revision;
+    if (!scene.firstElementChild) {
+      scene.dataset.loading = '';
+      showScenery(scene);
+    }
+    const {content, camera} = await prepare(beat);
+    if (request !== revision) return;
+    prepared.delete(beat.id);
+    await present(content, camera);
+    delete scene.dataset.loading;
+  }
+
+  return { show, preload, clear };
 }

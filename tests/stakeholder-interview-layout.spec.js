@@ -179,9 +179,9 @@ test('one-line questions use less height than wrapped questions on a phone', asy
   await page.addInitScript(() => Object.defineProperty(document, 'fullscreenEnabled', {value:false}));
   await enterInterview(page, '/SEBook/interviews/mars-friends/');
   const choices = page.getByRole('group', {name:'Your next turn'});
-  await choices.getByRole('button', {name:'What are these breakfasts with Noor, and what do you get out of them?'}).click();
+  await choices.getByRole('button', {name:'How did these breakfasts with Noor get started?'}).click();
   const short = choices.getByRole('button', {name:'What do you mean by “hers and mine”?'});
-  const wrapped = choices.getByRole('button', {name:'At the apartment, what happened when one of you was late to breakfast?'});
+  const wrapped = choices.getByRole('button', {name:"Back at the apartment, was there ever a morning when breakfast didn't go to plan? What happened?"});
   const [shortCard, wrappedCard] = await Promise.all([rectangle(short), rectangle(wrapped)]);
   expect(shortCard.height).toBeGreaterThanOrEqual(24);
   expect(shortCard.height).toBeLessThan(wrappedCard.height);

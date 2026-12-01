@@ -44,7 +44,7 @@ test('the pilot review opens once the friends agree on an invitation, Noor says 
   assert.equal(offered('val-handoff'), true);
 });
 
-test('proposing a read receipt to Noor withdraws the neutral question, and asking what she would share repairs it', async () => {
+test('putting Ari’s read-receipt wish to Noor withdraws the open question, and asking what she would share leads back to Ari', async () => {
   const {ask, offered} = await interview();
   ask('ari-breakfast', 'ari-silence', 'noor-breakfast', 'noor-felt');
   assert.equal(offered('noor-signal'), true);
@@ -54,7 +54,7 @@ test('proposing a read receipt to Noor withdraws the neutral question, and askin
   assert.equal(offered('ari-respect'), true, 'her choice can be taken back to Ari');
 });
 
-test('asking Noor what Ari should know withdraws the read-receipt proposal', async () => {
+test('asking Noor what Ari should know withdraws the question about Ari’s read-receipt wish', async () => {
   const {ask, offered} = await interview();
   ask('ari-wishlist', 'noor-breakfast', 'noor-felt');
   assert.equal(offered('noor-watch'), true);

@@ -10,7 +10,7 @@ test.beforeEach(async ({page}) => {
 });
 
 for (const viewport of [{width:3840, height:2160}, {width:390, height:844}]) {
-  test(`the Mars briefing loads one 4K painting at a time and fills the stage at ${viewport.width}px`, async ({page}) => {
+  test(`the Mars briefing loads each 4K painting once, ahead of its scene, and fills the stage at ${viewport.width}px`, async ({page}) => {
     const url = '/SEBook/interviews/mars-friends/';
     const requested = [];
     page.on('request', request => {
@@ -23,19 +23,18 @@ for (const viewport of [{width:3840, height:2160}, {width:390, height:844}]) {
     const scene = opening.locator('[data-opening-scene]');
     const frame = scene.locator('img.interview-opening__set');
     const {scenario} = await (await page.request.get(url + 'scenario.json')).json();
-    const visited = new Set();
     for (const [index, beat] of scenario.opening.beats.entries()) {
       await expect(opening.getByRole('heading', {name:beat.title})).toBeVisible();
       await expect.poll(() => frame.evaluate(img => img.complete && img.naturalWidth > 0 &&
         new URL(img.currentSrc).pathname)).toBe(beat.artwork + '/3840.webp');
-      visited.add(beat.artwork + '/3840.webp');
-      expect(new Set(requested.filter(path => path.endsWith('/3840.webp')))).toEqual(visited);
       await expect(frame).toHaveCSS('object-fit', 'cover');
       const area = await scene.boundingBox();
       expect(area.width).toBeGreaterThanOrEqual(viewport.width - 4);
       expect(await frame.evaluate(img => [img.naturalWidth, img.naturalHeight])).toEqual([3840, 2160]);
       if (index < scenario.opening.beats.length - 1) await opening.getByRole('button', {name:'Next scene'}).click();
     }
+    expect(requested.filter(path => path.endsWith('/3840.webp')).sort())
+      .toEqual(scenario.opening.beats.map(beat => beat.artwork + '/3840.webp').sort());
     expect(requested.filter(url => url.endsWith('/vector.svg'))).toEqual([]);
   });
 }
@@ -61,6 +60,60 @@ test.describe('briefing camera on a high-density display', () => {
     await expect.poll(paintedWidth).toBeCloseTo(3840, 0);
     await page.setViewportSize({width:1280, height:720});
     await expect.poll(paintedWidth).toBeGreaterThan(1280 * 1.5 + 1);
+  });
+});
+
+// Hold the one-off camera move at its first or last frame, with the endless breathing zoom at rest.
+async function holdCamera(frame, end) {
+  await frame.evaluate((img, atEnd) => {
+    for (const animation of img.parentElement.getAnimations()) {
+      const {duration, iterations} = animation.effect.getTiming();
+      animation.pause();
+      animation.currentTime = atEnd && iterations === 1 ? duration : 0;
+    }
+  }, end);
+}
+
+// How far the painting's top edge sits above the stage, and how much of it does not fit.
+function overhang(frame) {
+  return frame.evaluate(img => {
+    const stage = img.closest('[data-opening-scene]');
+    const painting = img.getBoundingClientRect();
+    return {above: stage.getBoundingClientRect().top + stage.clientTop - painting.top, spare: painting.height - stage.clientHeight};
+  });
+}
+
+test.describe('authored camera moves in the Mars briefing', () => {
+  test('a pan crosses the whole painting from one edge to the other', async ({page}) => {
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    await page.setViewportSize({width:1280, height:720});
+    await page.goto('/SEBook/interviews/mars-friends/');
+    const {scenario} = await (await page.request.get('/SEBook/interviews/mars-friends/scenario.json')).json();
+    const [beat] = scenario.opening.beats;
+    expect(beat.move).toBe('pan-up');
+    const frame = page.locator('.interview-opening__camera .interview-opening__set');
+    await expect(frame).toHaveJSProperty('naturalWidth', 3840);
+    await holdCamera(frame, false);
+    const start = await overhang(frame);
+    expect(start.spare).toBeGreaterThan(50);
+    expect(start.above).toBeCloseTo(start.spare, 0);
+    await holdCamera(frame, true);
+    // The gentle push-in at the end of a move enlarges the painting by a few percent.
+    const rest = await overhang(frame);
+    expect(rest.above).toBeLessThan(rest.spare * 0.08);
+  });
+
+  test('with reduced motion the shot simply rests on its focal point', async ({page}) => {
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await page.setViewportSize({width:1280, height:720});
+    await page.goto('/SEBook/interviews/mars-friends/');
+    const {scenario} = await (await page.request.get('/SEBook/interviews/mars-friends/scenario.json')).json();
+    const [beat] = scenario.opening.beats;
+    const frame = page.locator('.interview-opening__camera .interview-opening__set');
+    await expect(frame).toHaveJSProperty('naturalWidth', 3840);
+    const rest = await overhang(frame);
+    expect(rest.above).toBeCloseTo(rest.spare * beat.focus[1] / 100, 0);
+    expect(await frame.evaluate(img => img.parentElement.getAnimations().length)).toBe(0);
   });
 });
 
@@ -244,9 +297,12 @@ test('the opening is user-started, captioned against each recording, and hands o
   expect(await page.evaluate(() => window.finalBriefingHold)).toBeGreaterThanOrEqual(1950);
   const voice = await page.getByLabel('Your voice').inputValue();
   await playing(page.locator('audio[data-stage-audio]'), clips['operator/intro']);
-  expect([...new Set(requests)]).toEqual([
-    ...beats.map(beat => clips['opening/' + beat.id]), clips['student/' + voice + '/intro'], clips['operator/intro'],
-  ]);
+  const played = [...beats.map(beat => clips['opening/' + beat.id]), clips['student/' + voice + '/intro'], clips['operator/intro']];
+  // The shared “Hi” may already have been fetched ahead, so only membership is fixed here.
+  expect(new Set(requests.filter(name => played.includes(name)))).toEqual(new Set(played));
+  // With sound started, the questions nearest in the conversation are fetched before they are asked.
+  await expect.poll(() => requests).toContain(clips['student/' + voice + '/desk-incident']);
+  await expect.poll(() => requests).toContain(clips['operator/desk-incident']);
 });
 
 test('silent reading and skipping restore directly to the interview, with the opening available to replay', async ({ page }) => {
@@ -325,14 +381,15 @@ test('a slow shot keeps its predecessor and its motion together, and a fallback 
   let release;
   const waiting = new Promise(resolve => { release = resolve; });
   await page.route('**' + second.artwork + '/3840.webp', async route => { await waiting; await route.abort(); });
-  await page.goto(url);
+  // Every painting is requested ahead of its scene, so the stalled one is already on its way.
+  const loading = page.waitForRequest(request => new URL(request.url()).pathname === second.artwork + '/3840.webp');
+  await page.goto(url, {waitUntil:'domcontentloaded'});
   const briefing = page.getByRole('region', {name:'Opening briefing'});
   const frame = briefing.locator('img.interview-opening__set');
   const motion = briefing.locator('.interview-scene-motion iframe');
   await expect.poll(() => frame.evaluate(img => img.naturalWidth)).toBe(3840);
   await expect(motion).toHaveAttribute('src', first.artwork + '/motion.svg');
   try {
-    const loading = page.waitForRequest(request => new URL(request.url()).pathname === second.artwork + '/3840.webp');
     await briefing.getByRole('button', {name:'Next scene'}).click();
     await loading;
     await expect(briefing.locator(`img[src="${first.artwork}/3840.webp"]`)).toBeVisible();

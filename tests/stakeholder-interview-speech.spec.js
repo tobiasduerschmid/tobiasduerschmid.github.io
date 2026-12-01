@@ -68,9 +68,10 @@ test('first meetings voice Hi and the introduction while the next questions are 
   await expectRecording(audio, clips['student/drama3-male-a/stage-moment']);
 
   await page.getByRole('button', {name:'Jules Cue operator'}).click();
+  // Nothing has been asked of Jules yet, so arriving again starts with the greeting.
   await expect(transcript.getByText('Hi', {exact:true})).toBeVisible();
-  await expect(stage.getByRole('button', {name:'Play dialogue', exact:true})).toBeEnabled();
-  await expect(audio).toHaveJSProperty('paused', true);
+  await expectRecording(audio, clips['operator/intro']);
+  expect(await page.evaluate(() => window.interviewRecordings.slice(-2))).toEqual([clips['student/drama3-male-a/intro'], clips['operator/intro']]);
   await page.reload();
   await expect(transcript.getByText('Hi', {exact:true})).toBeVisible();
   expect(await page.evaluate(() => window.interviewRecordings)).toEqual([]);

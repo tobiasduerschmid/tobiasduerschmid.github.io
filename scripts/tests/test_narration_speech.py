@@ -116,6 +116,16 @@ def test_among_equally_accurate_takes_the_length_nearest_the_median_wins():
     assert len(choose_take([take(10, 0.25), take(20, 0.25), take(90, 0.25)]).samples) == 20
 
 
+def test_directions_in_the_spoken_form_are_not_words_to_hear():
+    spoken = "[tired] I can't see <stress>her</stress> end. [sighs] Sit down."
+    assert mismatch("I cannot see her end. Sit down.", spoken, "I can't see her end. Sit down.").rate == 0
+
+
+def test_a_direction_read_aloud_is_a_slip():
+    result = mismatch("Sit down.", "[sighs] Sit down.", "Sighs. Sit down.")
+    assert result.differences("Sighs. Sit down.") == ["extra 'sighs'"]
+
+
 # --- Speaking through a Drama 3 server --------------------------------------------------------
 
 VOICE = Drama3Voice(name="Test voice", direction="[warm]", reference_text="A reference line.",
@@ -180,6 +190,13 @@ def test_each_request_carries_the_reference_clip_inline_and_starts_with_the_dire
     reference = body["references"][0]
     assert base64.b64decode(reference["data"]) == VOICE.reference
     assert (reference["media_type"], reference["text"]) == ("audio/flac", "A reference line.")
+
+
+def test_a_cue_that_opens_with_its_own_direction_is_spoken_that_way_instead_of_the_voices(server_with_takes):
+    server = server_with_takes(1.0)
+    speaker = Drama3Speaker("test", VOICE, 1, server=server.url, takes=1, transcriber=scripted("Hello. Sit down."))
+    speaker.speak("[tired, quiet] Hello. [sighs] Sit down.", "Hello. Sit down.")
+    assert server.requests[0][1]["input"] == "[tired, quiet] Hello. [sighs] Sit down."
 
 
 def test_rendering_stops_at_the_first_take_heard_exactly_as_written(server_with_takes):
