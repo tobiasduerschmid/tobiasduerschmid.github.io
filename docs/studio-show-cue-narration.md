@@ -22,19 +22,19 @@ In the event-oriented design, the desk publishes a cue through the named bus. Th
 | Equivalent measure | Call–return | Publish–subscribe |
 | --- | ---: | ---: |
 | Stage cues displayed within deadline | 1 of 3 | 3 of 3 |
-| Mean observed stage display response | 180.009576 ms | 20.001512 ms |
+| Mean observed stage display response | 220.010584 ms | 20.001512 ms |
 | Operator notes with an applicable display requirement | 0 of 3 | 0 of 3 |
 | Cues recorded within deadline | 6 of 6 | 6 of 6 |
 
-The first call-route display finishes at 20.001512 ms. The desk waits for the matched replies. The next two displays finish at 280.010584 and 420.016632 ms. The bus releases the desk at publication and sends stage cues at 0, 60, and 120 ms. Each reaches the display one link traversal later and takes 20 ms to process. Both styles send three display requests and six archive requests over the venue links. Calls also return three and six reply frames respectively. The bus sends no return frames in this model.
+The first call-route display finishes at 20.001512 ms. The desk waits for the matched replies. A matched reply resumes the desk before cues already queued there, so each stage cue's archive call follows its display reply at once. The next two displays finish at 280.010584 and 540.019656 ms, 220.010584 and 420.019656 ms after their offers. The bus releases the desk at publication and sends stage cues at 0, 60, and 120 ms. Each reaches the display one link traversal later and takes 20 ms to process. Both styles send three display requests and six archive requests over the venue links. Calls also return three and six reply frames respectively. The bus sends no return frames in this model.
 
 The second stage cue keeps the same original request ID, `stage-cues:2`, in both alternatives. The timestamps below are on each experiment clock for the offer at 60 ms.
 
 | Milestone | Call–return | Publish–subscribe |
 | --- | ---: | ---: |
 | Display completed | 280.010584 ms | 80.001512 ms |
-| Archive completed | 660.022680 ms | 360.001512 ms |
-| Desk signal | Completed-work confirmation at 780.027216 ms | Publication accepted at 60 ms |
+| Archive completed | 400.013608 ms | 360.001512 ms |
+| Desk signal | Completed-work confirmation at 400.015120 ms | Publication accepted at 60 ms |
 
 The walkthrough rounds timestamps and means to the nearest millisecond. The Studio tables retain additional precision. The synchronous timestamp after the actual archive output includes reply transit and desk scheduling of the continuation. The acceptance timestamp is evidence that the bus scheduled the event. Comparing these desk timestamps as the same measure would change the obligation. Keeping the archive output separate also distinguishes a still-unconfirmed observation at a finite horizon from a proven loss. The topic filter is a requirement on display applicability, independent of whether a connector actually delivers an event.
 
@@ -42,7 +42,7 @@ The walkthrough rounds timestamps and means to the nearest millisecond. The Stud
 
 ## Walkthrough media
 
-The player cuts between screens captured from the real Studio. Its trace and comparison close-ups preserve the original table headers and selected rows. The lesson source identifies each cut and the captions follow the Drama 3 speech. [Script](../_data/narrations/studio_queue.yml), [footage cues](../_data/narration_visuals/studio_queue.json), [captions](../assets/narration/studio-show-cues.vtt)
+The player cuts between screens captured from an earlier version of the Studio. The narration, captions, and footage give the call–return values of the engine before a matched reply resumed the desk ahead of queued cues: archive at 660 ms, desk confirmation at 780 ms, and a mean display response of 180 ms. The tables above give the current values. Its trace and comparison close-ups preserve the original table headers and selected rows. The lesson source identifies each cut and the captions follow the Drama 3 speech. [Script](../_data/narrations/studio_queue.yml), [footage cues](../_data/narration_visuals/studio_queue.json), [captions](../assets/narration/studio-show-cues.vtt)
 
 With the local SEBook preview running, this command repeats the Studio interactions in a fresh Chromium context and writes the resulting screenshots outside the project.
 

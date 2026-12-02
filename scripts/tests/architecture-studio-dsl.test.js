@@ -376,3 +376,31 @@ test('inconsistent assembly host bindings identify the role and both physical ho
   });
   assert.equal(model.assemblies[0].hosts.processor, 'physical');
 });
+
+test('library text round-trips a join timeout and a pipe that has no overflow setting', async () => {
+  const { applyArchitectureDsl, printArchitectureDsl } = await api();
+  const model = await example('batch');
+  model.connectorTypes.push({ id: 'Gather', kind: 'correlated-join', settings: { delayMs: 1, timeoutMs: 500 },
+    roles: [{ id: 'branch', direction: 'input', event: 'Record' }, { id: 'complete', direction: 'output', event: 'Record' }] });
+  const source = printArchitectureDsl(model, library);
+  assert.match(source, /Timeout 500 ms;/);
+  assert.doesNotMatch(source, /Overflow/);
+  const reread = applyArchitectureDsl(model, library, source);
+  assert.deepEqual(reread.connectorTypes, model.connectorTypes);
+});
+
+test('a connector view prints its one connector type, and edits to its elements apply to that type only', async () => {
+  const { applyArchitectureDsl, printArchitectureDsl } = await api();
+  const model = await example('notifications');
+  const view = { kind: 'connector', typeId: 'NoticeChannel' };
+  const source = printArchitectureDsl(model, view);
+  assert.match(source, /^ConnectorType NoticeChannel /);
+  assert.equal(applyArchitectureDsl(model, view, source), model);
+  const buffered = applyArchitectureDsl(model, view, source.replace(/\}\s*$/, `  Element distribute { To matching; }
+  Element buffer receiver { Capacity 4; WhenFull block; }
+  Element transfer { Delay 3 ms; }
+  Element deliver { WhenBusy wait; }
+}`));
+  assert.deepEqual(buffered.connectorTypes[0].elements.map(element => element.element), ['distribute', 'buffer', 'transfer', 'deliver']);
+  assert.throws(() => applyArchitectureDsl(model, view, source.replace('NoticeChannel', 'OtherChannel')), /This view edits ConnectorType NoticeChannel/);
+});

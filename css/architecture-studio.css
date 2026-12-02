@@ -193,7 +193,8 @@ body.sebook-layout #main-content .architecture-studio .studio-panel > h2::after 
   border-radius: .36em;
 }
 
-.architecture-studio .studio-subgroup legend { font-weight: 700; }
+/* A legend is a sub-heading of the element: above paragraph size, below the element heading (h4) above it. */
+.architecture-studio .studio-subgroup legend { font-size: 1.1em; font-weight: 700; }
 .architecture-studio .studio-subgroup .studio-actions { margin-block-start: .5em; }
 
 .architecture-studio .studio-behavior,
@@ -287,6 +288,24 @@ body.sebook-layout #main-content .architecture-studio .studio-panel > h2::after 
 .architecture-studio .studio-table-scroll thead th {
   background: var(--studio-surface);
   border-block-end-color: var(--studio-border);
+}
+
+/* Every Studio table keeps whole words and scrolls inside its focusable region on a narrow screen (print fits the page width instead); only the row
+   header column may break a long name. :is(#main-content, html) lifts the rules over the SEBook layout's
+   #main-content table cell rule, which breaks words anywhere. */
+@media screen {
+  :is(#main-content, html) .architecture-studio .studio-table-scroll table {
+    inline-size: max-content;
+    min-inline-size: 100%;
+  }
+  :is(#main-content, html) .architecture-studio .studio-table-scroll :is(th, td) {
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+  :is(#main-content, html) .architecture-studio .studio-table-scroll :is(th, td):first-child {
+    overflow-wrap: anywhere;
+    min-inline-size: 7em;
+  }
 }
 
 .architecture-studio .studio-result-overview {
@@ -417,6 +436,14 @@ body.sebook-layout #main-content .architecture-studio .studio-panel > h2::after 
 .architecture-studio .studio-print-summary { display: none; }
 
 @media print {
+  /* On paper a table fits the page width. A table of up to seven columns has room for whole words, so its cells
+     break only a word that is wider than its column. A wider table keeps the site's break-anywhere rule, so that
+     no column runs off the page. */
+  :is(#main-content, html) .architecture-studio table:not(:has(:is(th, td):nth-child(8))) :is(th, td) {
+    overflow-wrap: break-word;
+    word-break: normal;
+  }
+
   .architecture-studio,
   html.dark-mode .architecture-studio {
     --studio-bg: #fff;

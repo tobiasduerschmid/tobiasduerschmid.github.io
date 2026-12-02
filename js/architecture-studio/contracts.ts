@@ -3,7 +3,7 @@ import type { RoutingAttachment, RoutingDecisionEvidence } from './router.ts';
 import type { ConnectorInstance, ConnectorType } from './named-connectors.ts';
 import type { StyleClaim, StyleDiagnostic } from './design-rules.ts';
 import type { TacticApplication } from './tactic-applications.ts';
-import type { NetworkLink, SimulatedNetwork } from './network.ts';
+import type { NetworkLink, SimulatedNetwork, Site, SiteLink } from './network.ts';
 
 export type ConnectionMode = 'queue' | 'call' | 'dispatch';
 export type InputSchedule = 'once' | 'periodic' | 'poisson';
@@ -54,6 +54,8 @@ export interface Host {
   idleW: number;
   activeW: number;
   downW: number;
+  /** Site of this device when the document has no networkLinks; omitted means the implicit site Local. */
+  site?: string;
 }
 
 export interface Connection {
@@ -74,6 +76,8 @@ export interface Workload {
   untilMs: number | null;
   completion: string;
   deadlineMs: number;
+  /** The share of requests that must finish within the deadline, in (0, 1]. Omitted means 1 (every request). */
+  onTimeTarget?: number;
   requestClass?: string;
   assertions?: WorkloadAssertion[];
   observations?: WorkloadObservation[];
@@ -112,7 +116,10 @@ export interface ArchitectureModel {
   instances: ComponentInstance[];
   hosts: Host[];
   connections: Connection[];
+  /** Present, even empty, selects explicit host-to-host links; absent selects the site-based network. */
   networkLinks?: NetworkLink[];
+  sites?: Site[];
+  siteLinks?: SiteLink[];
   eventSizes?: Record<string, number>;
   workloads: Workload[];
   experiment: Experiment;
@@ -132,6 +139,8 @@ export interface ModelIssue {
   missingHandler?: { endpoint: string; typeId: string; portId: string; event: string };
   connectorRole?: string;
   networkRoute?: { fromHost: string; toHost: string };
+  /** Two sites that no chain of site links joins. */
+  networkSites?: { from: string; to: string };
 }
 
 export interface MeanEstimate {
@@ -188,11 +197,45 @@ export interface SimulatedHost {
   utilization?: MeanEstimate;
 }
 
+/**
+ * Per-instance measurements. Counts and durations include a job when the workload request it serves arrived inside the
+ * observation window, the rule the workload counters use. Occupancy and `waitingAtEnd` are measured over time instead.
+ */
 export interface SimulatedInstance {
   id: string;
+  /** Inputs this instance admitted, matched replies included. */
+  admitted: number;
   execution: ObservedDuration;
+  /** Admission to service start, for jobs that started. */
+  waiting: ObservedDuration;
+  /** Service start until the job finished: processing plus time blocked in calls and hand-offs. */
+  occupied: ObservedDuration;
+  /** Per finished job: occupied minus execution, the time held in blocking calls and blocked connector writes. */
+  blocked: ObservedDuration;
+  /**
+   * What held the blocked jobs: the callee instance of a blocking call, or the connector reference of a blocked write.
+   * `n` counts the jobs held by that cause and `meanMs` their mean time held by it. Largest total first.
+   */
+  blockedBy: { id: string; n: number; meanMs: number }[];
+  /** Fraction of the observed up time in which this instance held a job, one sample per replication. */
+  occupancy: MeanEstimate;
+  /** Jobs waiting (admitted, not started) at the horizon, one sample per replication. */
+  waitingAtEnd: MeanEstimate;
+  /** The sum of `rejectedBy`. */
   rejected: number;
+  rejectedBy: { queueFull: number; hostDown: number; noHandler: number };
   aborted: number;
+}
+
+/** One named connector occurrence, identified by its scoped reference. Items count by the request's arrival in the window. */
+export interface SimulatedConnector {
+  id: string;
+  /** Items a receiving attachment admitted (call–return: requests and matched replies). */
+  delivered: number;
+  /** Items the connector lost: dropped when full, refused by the receiver, timed out, or unavailable. */
+  dropped: number;
+  /** Offer until delivery, for the buffered kinds (pipe, message queue, competing-consumer queue). */
+  transit?: ObservedDuration;
 }
 
 export interface ObservedLatencyBin {
@@ -246,6 +289,10 @@ export interface SimulatedWorkload {
   completionRateFraction?: MeanEstimate;
   missionReliability?: MeanEstimate;
   rejected?: number;
+  /** Requests whose last work ended before they completed: rejected, dropped, aborted, failed, or consumed without output. */
+  lost: number;
+  /** Requests not completed with work still in the system at the horizon, summed over replications. */
+  pending: number;
   successful?: number;
   successfulEligible?: number;
   successfulOnTime?: number;
@@ -272,7 +319,7 @@ export interface TraceEntry {
   invocation?: string | null;
   parentInvocation?: string | null;
   definition?: string;
-  status?: 'completed' | 'rejected' | 'aborted';
+  status?: 'completed' | 'rejected' | 'aborted' | 'failed';
   routing?: RoutingDecisionEvidence;
   observations?: { id: string; duplicate: boolean }[];
 }
@@ -313,6 +360,8 @@ export interface ExecutionSequences {
 
 export interface AnalysisResult {
   experiment: Experiment;
+  /** True when any replication drew a random number. Without draws every replication repeats the first, and estimates are exact. */
+  stochastic: boolean;
   exact: { handlers: ExactHandler[]; hosts: ExactHost[]; services?: ExactService[] };
   simulated: {
     sampling: 'deterministic' | 'stochastic';
@@ -320,6 +369,7 @@ export interface AnalysisResult {
     observedWindowEnergyJ: MeanEstimate;
     hosts: SimulatedHost[];
     instances: SimulatedInstance[];
+    connectors: SimulatedConnector[];
     workloads: SimulatedWorkload[];
     network?: SimulatedNetwork;
     rejectedDispatches?: number;

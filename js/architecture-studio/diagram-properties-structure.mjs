@@ -1,11 +1,51 @@
 import { diagramEndpoints } from './diagram-model.mjs';
 import { diagramScope } from './diagram-projection.mjs';
 import {
-  fieldGrid, idOptions, node, numberField, readFields, selectField, setOptions, wrapField,
+  fieldGrid, idOptions, node, numberField, readFields, selectField, setOptions, subgroup, wrapField,
 } from './editor-forms.mjs';
 import { choices, disclosure, fieldValues, identifierField } from './diagram-properties-controls.mjs';
+import { authoredScopes } from './diagram-references.mjs';
+import { siteOf, siteTable, usesSites } from './analysis.mjs';
+import { messageCrossing } from './diagram-network.mjs';
+import { connectorTypeField } from './diagram-properties-connectors.mjs';
 
-const connectorModes = choices({ queue: 'Queued', call: 'Blocking call', dispatch: 'Dispatch to one target' });
+const milliseconds = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
+
+function handlerName(handler) {
+  const guards = [handler.state && `in state ${handler.state}`, handler.requestClass && `for class ${handler.requestClass}`];
+  return [handler.input, ...guards.filter(Boolean)].join(' ');
+}
+
+function sharingSentence(model, type) {
+  const users = authoredScopes(model).flatMap(scope => scope.instances).filter(item => item.type === type.id).length;
+  return users === 1 ? `Only this component uses type ${type.id}.` : `Shared by ${users} components of type ${type.id}.`;
+}
+
+/**
+ * The instance's type behavior in brief: an editable processing time for each single-outcome handler, a mean for
+ * the others. Reads the changed times by handler index; a time edit applies to every instance of the type.
+ */
+function typeBehavior(form, model, type) {
+  const group = subgroup(`Behavior of ${type.id}`);
+  const times = new Map();
+  for (const [index, handler] of type.handlers.entries()) {
+    const { outcomes } = handler;
+    if (outcomes.length === 1) {
+      const field = numberField(`Processing time for ${handlerName(handler)} (ms)`, outcomes[0].durationMs);
+      field.control.dataset.studioField = 'processing';
+      times.set(index, field);
+      group.append(field.wrapper);
+    } else {
+      const mean = outcomes.reduce((sum, outcome) => sum + outcome.probability * outcome.durationMs, 0);
+      group.append(node('p', `${handlerName(handler)}: ${outcomes.length} outcomes, mean ${milliseconds.format(mean)} ms`, 'studio-help'));
+    }
+  }
+  if (!type.handlers.length) group.append(node('p', `${type.id} has no handlers yet. Open its behavior to add one.`, 'studio-help'));
+  group.append(node('p', sharingSentence(model, type), 'studio-help'));
+  form.append(group);
+  return () => Object.fromEntries([...times].filter(([index, field]) => field.read() !== type.handlers[index].outcomes[0].durationMs)
+    .map(([index, field]) => [index, field.read()]));
+}
 
 function scopeHosts(model, view) {
   return view.assembly ? diagramScope(model, view).hostRoles.map(value => ({ value })) : idOptions(model.hosts);
@@ -27,12 +67,19 @@ function instanceProperties(form, record, { model, view }) {
     host: selectField(view.assembly ? 'Host role' : 'Assigned host', scopeHosts(model, view), record.host),
     queue: numberField('Waiting capacity', record.queue, { integer: true, max: 10000 }),
   };
-  form.append(fieldGrid(fields));
+  // The type's processing times, the property a student changes most, sit directly under the type they belong to.
+  form.append(fieldGrid({ id: fields.id, type: fields.type }));
+  const readProcessing = typeBehavior(form, model, model.types.find(type => type.id === record.type));
+  form.append(fieldGrid({ host: fields.host, queue: fields.queue }));
   const advanced = disclosure('Execution settings');
   const streamId = textArea('Random stream identity', record.streamId, 2, 512);
   advanced.append(streamId.wrapper, node('p', 'Leave empty to use the instance’s scoped identifier.', 'studio-help'));
   form.append(advanced);
-  return () => ({ ...readFields(fields), streamId: streamId.read() });
+  return () => {
+    const values = readFields(fields);
+    const processing = values.type === record.type ? readProcessing() : {};
+    return { ...values, streamId: streamId.read(), ...(Object.keys(processing).length && { processing }) };
+  };
 }
 
 function occurrenceProperties(form, record, { model, view }) {
@@ -71,10 +118,11 @@ function definitionProperties(form, record) {
   });
 }
 
-function hostProperties(form, record) {
+function hostProperties(form, record, { model }) {
   const main = {
     id: identifierField('Host ID', record.id),
     slots: numberField('Processing lanes', record.slots, { min: 1, max: 64, integer: true }),
+    ...(usesSites(model) && { site: selectField('Site', [...siteTable(model).keys()].map(value => ({ value })), siteOf(record)) }),
   };
   const failure = disclosure('Failure and repair');
   const reliability = {
@@ -93,18 +141,21 @@ function hostProperties(form, record) {
   return () => readFields({ ...main, ...reliability, ...power });
 }
 
-function connectionProperties(form, record, { model, view }) {
+/** A line is a connector too: its two ends are the source and destination roles, its mode is its connector type. */
+function connectionProperties(form, record, { model, view, item }) {
   const inputs = diagramEndpoints(model, view, 'input');
   const outputs = diagramEndpoints(model, view, 'output');
   const compatible = source => inputs.filter(input => input.event === outputs.find(output => output.value === source)?.event);
   const fields = {
-    id: identifierField('Connection ID', record.id),
-    from: selectField('From output', outputs, record.from, 'Choose an output'),
-    to: selectField('To input', compatible(record.from), record.to, 'Choose a compatible input'),
-    mode: selectField('Connection mode', connectorModes, record.mode),
+    id: identifierField('Connector ID', record.id),
+    from: selectField('Source role attached to', outputs, record.from, 'Choose an output'),
+    to: selectField('Destination role attached to', compatible(record.from), record.to, 'Choose a compatible input'),
+    connectorType: connectorTypeField(model, view, item),
     delayMs: numberField('Transfer delay (ms)', record.delayMs),
   };
   form.append(fieldGrid(fields));
+  const crossing = !view.assembly && messageCrossing(model, record.from, record.to);
+  if (crossing) form.append(node('p', `This connection ${crossing.sentence}.`, 'studio-help'));
   const advanced = disclosure('Connection properties');
   const weight = numberField('Connection weight', record.weight, { optional: true, max: 1e12 });
   const { connections } = diagramScope(model, view);
@@ -112,14 +163,10 @@ function connectionProperties(form, record, { model, view }) {
   const order = numberField('Connection position', currentPosition, { min: 1, max: connections.length, integer: true });
   advanced.append(fieldGrid({ weight, order }), node('p', 'Among targets of the same dispatch output, relative connection position determines the default candidate order.', 'studio-help'));
   form.append(advanced);
-  const refresh = () => {
-    weight.wrapper.hidden = weight.control.disabled = fields.mode.read() !== 'dispatch';
-  };
-  fields.mode.control.addEventListener('change', refresh);
+  weight.wrapper.hidden = weight.control.disabled = record.mode !== 'dispatch';
   fields.from.control.addEventListener('change', () => {
     setOptions(fields.to.control, compatible(fields.from.read()), fields.to.read(), 'Choose a compatible input');
   });
-  refresh();
   return () => ({
     ...readFields(fields), weight: weight.control.disabled ? undefined : weight.read() ?? undefined,
     ...(order.read() !== currentPosition && { order: order.read() }),
@@ -159,5 +206,5 @@ const structureFields = {
 };
 
 export function structureProperties(form, item, view, model) {
-  return structureFields[item.kind]?.(form, item.record, { model, view });
+  return structureFields[item.kind]?.(form, item.record, { model, view, item });
 }

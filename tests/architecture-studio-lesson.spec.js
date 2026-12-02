@@ -33,7 +33,8 @@ test('both concert examples reproduce the observed sequence for the same stage c
   const studio = page.getByRole('region', { name: 'Architecture Studio workspace', exact: true });
   await expect(studio.getByRole('heading', { name: 'Interplanetary Relay', exact: true })).toBeVisible();
   await compareExample(studio, 'show-cue-call', 'Concert cues · call–return', {
-    'display.displayed': 280.0106, 'archive.recorded': 660.0227, 'desk.confirmed': 780.0272,
+    // A matched reply resumes the desk ahead of queued cues (see scripts/tests/architecture-studio-lesson.test.js).
+    'display.displayed': 280.0106, 'archive.recorded': 400.0136, 'desk.confirmed': 400.0151,
   });
   await compareExample(studio, 'show-cue-events', 'Concert cues · publish–subscribe', {
     'desk.accepted': 60, 'display.displayed': 80.0015, 'archive.recorded': 360.0015,

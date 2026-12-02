@@ -434,7 +434,8 @@ test('decoupling a nested alert updates its real binding and the authored style 
   assert.equal(evaluateStyleClaim(authored, claim)[0].connectorId, 'notice');
   assert.equal(analyzeArchitecture(authored).simulated.workloads[0].latency.meanMs, 21);
   const result = analyzeArchitecture(saved);
-  assert.equal(result.simulated.workloads[0].latency.meanMs, 3);
+  // The queued alert's 2 ms delay is transfer latency, so the forwarder emits to the 1 ms archive at once: 0 + 1 = 1 ms.
+  assert.equal(result.simulated.workloads[0].latency.meanMs, 1);
   assert.equal(result.simulated.workloads[0].onTime, 1);
   assert.deepEqual(result.styles, []);
   assert.deepEqual(evaluateStyleClaim(saved, claim), []);

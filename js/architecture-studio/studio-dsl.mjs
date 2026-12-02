@@ -21,10 +21,25 @@ function typeIndex(model, view) {
   return position;
 }
 
+function connectorTypeIndex(model, view) {
+  const position = (model.connectorTypes ?? []).findIndex(type => type.id === view.typeId);
+  if (position < 0) throw new ArchitectureDslError(`The connector type ${view.typeId} is unavailable.`);
+  return position;
+}
+
+/** The authored record a single-definition view edits, with its path: a component type's behavior or a connector type. */
+function definitionOf(model, view) {
+  if (view.kind === 'behavior') return { collection: 'types', position: typeIndex(model, view), declaration: 'Behavior', noun: 'component' };
+  if (view.kind === 'connector') {
+    return { collection: 'connectorTypes', position: connectorTypeIndex(model, view), declaration: 'ConnectorType', noun: 'connector type' };
+  }
+  return null;
+}
+
 function deploymentData(model, view) {
   const { owner } = ownerOf(model, view);
   const resources = owner === model ? {
-    hosts: model.hosts, networkLinks: model.networkLinks, eventSizes: model.eventSizes,
+    hosts: model.hosts, sites: model.sites, siteLinks: model.siteLinks, networkLinks: model.networkLinks, eventSizes: model.eventSizes,
   } : { id: owner.id, hostRoles: owner.hostRoles };
   return {
     ...resources,
@@ -35,7 +50,8 @@ function deploymentData(model, view) {
 }
 
 function sourceData(model, view) {
-  if (view.kind === 'behavior') return model.types[typeIndex(model, view)];
+  const definition = definitionOf(model, view);
+  if (definition) return model[definition.collection][definition.position];
   if (view.kind === 'deployment') return deploymentData(model, view);
   if (view.kind === 'topology' && view.assembly) return ownerOf(model, view).owner;
   if (view.kind === 'topology' && view.notation === 'document') {
@@ -160,7 +176,7 @@ function applyDeployment(model, view, parsed, locations, embeddedPath) {
   if (view.assembly) owner.hostRoles = parsed.hostRoles;
   else {
     owner.hosts = parsed.hosts;
-    for (const key of ['networkLinks', 'eventSizes']) setOptional(owner, key, parsed[key]);
+    for (const key of ['sites', 'siteLinks', 'networkLinks', 'eventSizes']) setOptional(owner, key, parsed[key]);
   }
   applyAllocations(owner, parsed.allocations, locations, parsePath, ownerPath);
   applyBindings(model, owner, parsed.bindings, locations, parsePath, ownerPath);
@@ -205,7 +221,7 @@ function applySystem(model, parsed, locations) {
   initializeInstances(model, oldInstances, (deploymentSection?.hosts ?? model.hosts)[0]?.id);
   if (deploymentSection) {
     locations.copyPrefix('deploymentSection.hosts', 'hosts');
-    locations.copyPrefix('deploymentSection.networkLinks', 'networkLinks');
+    for (const key of ['sites', 'siteLinks', 'networkLinks']) locations.copyPrefix(`deploymentSection.${key}`, key);
     locations.copyPrefix('deploymentSection.eventSizes', 'eventSizes');
     applyDeployment(model, rootView, deploymentSection, locations, 'deploymentSection');
   }
@@ -220,13 +236,13 @@ function applyView(model, view, parsed, locations) {
   if (view.kind === 'deployment') applyDeployment(model, view, parsed, locations);
   else if (view.kind === 'workload') applyWorkloads(model, parsed);
   else if (view.kind === 'library') applyLibrary(model, parsed);
-  else if (view.kind === 'behavior') {
-    const position = typeIndex(model, view);
+  else if (definitionOf(model, view)) {
+    const { collection, position, declaration, noun } = definitionOf(model, view);
     if (parsed.id !== view.typeId) {
-      const path = `types[${position}].id`;
-      fail(`This view edits Behavior ${view.typeId}. Rename the component in the Library or the diagram.`, locations.get(path), path);
+      const path = `${collection}[${position}].id`;
+      fail(`This view edits ${declaration} ${view.typeId}. Rename the ${noun} in the Library or the diagram.`, locations.get(path), path);
     }
-    model.types[position] = parsed;
+    model[collection][position] = parsed;
   } else if (view.assembly) applyRepresentation(model, view, parsed, locations);
   else applySystem(model, parsed, locations);
 }
@@ -246,7 +262,8 @@ export function applyArchitectureDsl(model, view = rootView, source) {
   const root = statements[0];
   if (!root || !keyword(root.name, declaration)) throw new ArchitectureDslError(`Start this view with ${declaration}.`, root?.at);
   if (statements.length > 1) throw new ArchitectureDslError(`Keep one ${declaration} block in this view.`, statements[1].at);
-  const path = view.kind === 'behavior' ? `types[${typeIndex(model, view)}]` : ownerOf(model, view).path;
+  const definition = definitionOf(model, view);
+  const path = definition ? `${definition.collection}[${definition.position}]` : ownerOf(model, view).path;
   const locations = new DslLocations();
   locations.set('', root.at);
   const parsed = grammar.read(root, { locations }, path);

@@ -1,5 +1,7 @@
 const VERSION = 1;
 const MAX_TIME_MS = 1e12;
+/** Simulation time runs in whole nanoseconds; beyond 8e9 ms a nanosecond count is no longer exact in a double. */
+const MAX_HORIZON_MS = 8e9;
 const MAX_FILE_LENGTH = 512 * 1024;
 const ID = /^[A-Za-z][A-Za-z0-9_-]{0,39}$/;
 const ADDRESS = /^[A-Za-z][A-Za-z0-9_-]{0,39}\.[A-Za-z][A-Za-z0-9_-]{0,39}$/;
@@ -278,6 +280,10 @@ function checkWorkloads(workloads, ports, report, forRun) {
       if (workload.untilMs < workload.startMs) report(`${path}.untilMs`, 'End the input window at or after its start.');
     }
     checkQuantity(workload.deadlineMs, `${path}.deadlineMs`, report, { positive: true });
+    const share = workload.onTimeTarget;
+    if (share !== undefined && !(Number.isFinite(share) && share > 0 && share <= 1)) {
+      report(`${path}.onTimeTarget`, 'Enter a share above 0% and at most 100%.');
+    }
   }
 }
 
@@ -286,7 +292,7 @@ function checkExperiment(experiment, report) {
     report('experiment', 'Enter the experiment settings.');
     return;
   }
-  checkQuantity(experiment.horizonMs, 'experiment.horizonMs', report, { positive: true });
+  checkQuantity(experiment.horizonMs, 'experiment.horizonMs', report, { positive: true, max: MAX_HORIZON_MS });
   checkInteger(experiment.replications, 1, 200, 'experiment.replications', report);
   checkInteger(experiment.seed, 0, 0xffffffff, 'experiment.seed', report);
   const { observationStartMs = 0, observationEndMs = experiment.horizonMs } = experiment;

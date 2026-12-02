@@ -46,7 +46,7 @@ const batch = {
   connections: [{ id: 'handoff-complete', from: 'batch.ready', to: 'batchArchive.receive', mode: 'queue', delayMs: 2 }],
   connectorTypes: [{ id: 'Incremental', kind: 'pipe', roles: [
     { id: 'writer', event: 'Record', direction: 'input' }, { id: 'reader', event: 'Record', direction: 'output' },
-  ], settings: { delayMs: 2, capacity: 2, overflow: 'block' } }],
+  ], settings: { delayMs: 2, capacity: 2 } }],
   connectorInstances: [{ id: 'pipe', type: 'Incremental', attachments: [
     { role: 'writer', endpoint: 'sender.send' }, { role: 'reader', endpoint: 'streamArchive.receive' },
   ] }],

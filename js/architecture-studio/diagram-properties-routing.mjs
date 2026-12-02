@@ -135,6 +135,7 @@ function showLibraryProgram(list, program) {
 function editPolicy(form, original) {
   const isLibrary = typeof original === 'string';
   const policy = selectField('Routing policy', choices(policies), isLibrary ? original : 'custom');
+  policy.control.dataset.studioField = 'policy';
   const library = disclosure('Library rule steps');
   const descriptions = node('ol');
   library.append(descriptions);

@@ -1,4 +1,4 @@
-import { isNetworkPort } from './diagram-network.mjs';
+import { isNetworkPort, isSitePort } from './diagram-network.mjs';
 
 const svgNamespace = 'http://www.w3.org/2000/svg';
 let nextDiagram = 0;
@@ -74,6 +74,8 @@ function componentGlyph(document) {
 const palettePaths = {
   assembly: 'M2 7h8l3 3h9v9H2z M2 7V4h9l3 3h8v3',
   connector: 'M3 10h5m8 0h5 M8 7h8v6H8z',
+  // A catalog connector is drawn as a «connector» box with a role on each side.
+  'connector-kind': 'M3 10h5m8 0h5 M8 7h8v6H8z',
   host: 'M3 6h15v12H3z M3 6l4-4h14v12l-3 4 M18 6l3-4',
   'host-role': 'M3 6h15v12H3z M3 6l4-4h14v12l-3 4 M18 6l3-4',
   input: 'M14 4h8v12h-8z M2 10h12m-4-4 4 4-4 4',
@@ -86,8 +88,18 @@ export function diagramTool(document, item) {
   const button = diagramButton(document, 'studio-diagram-tool', item.label, `Add ${item.label}`);
   button.dataset.diagramTool = item.id;
   button.disabled = Boolean(item.disabled);
+  // A tool unavailable for a stated reason says why, to assistive technology and as a tooltip.
+  if (typeof item.disabled === 'string') {
+    button.setAttribute('aria-description', item.disabled);
+    button.title = item.disabled;
+  }
+  // A tool a declared style allows says so; inside a menu its note is shown beside it instead.
+  if (item.inStyle && !item.menu) {
+    button.setAttribute('aria-description', item.note);
+    button.title = item.note;
+  }
   const kind = item.id.split(':')[0];
-  if (kind === 'component' || kind === 'type') {
+  if (kind === 'component' || kind === 'component-kind' || kind === 'type') {
     button.prepend(componentGlyph(document));
   } else {
     const icon = svgElement(document, 'svg', { viewBox: '0 0 24 21', class: 'studio-uml-palette-glyph',
@@ -96,6 +108,85 @@ export function diagramTool(document, item) {
     button.prepend(icon);
   }
   return button;
+}
+
+/**
+ * A palette choice rather than a tool, such as New connectors: a labeled select with grouped options. The surface
+ * reports changes; the host keeps the chosen value.
+ */
+export function diagramToolChoice(document, item, value) {
+  const field = document.createElement('label');
+  field.className = 'studio-palette-choice';
+  const select = document.createElement('select');
+  select.setAttribute('aria-label', item.label);
+  select.dataset.diagramChoice = item.id;
+  const groups = new Map();
+  for (const choice of item.choices) {
+    if (!groups.has(choice.group)) {
+      const group = document.createElement('optgroup');
+      group.label = choice.group;
+      groups.set(choice.group, group);
+    }
+    groups.get(choice.group).append(new Option(choice.label, choice.value, false, choice.value === value));
+  }
+  select.append(...groups.values());
+  field.append(textSpan(document, 'studio-palette-choice-label', item.label), select);
+  return field;
+}
+
+/** A labeled group of palette tools. The group's name carries the label; the visible copy is hidden from the tree. */
+export function diagramToolGroup(document, label, tools) {
+  const group = document.createElement('div');
+  group.className = 'studio-palette-group';
+  group.setAttribute('role', 'group');
+  group.setAttribute('aria-label', label);
+  const visibleLabel = textSpan(document, 'studio-palette-group-label', label);
+  visibleLabel.setAttribute('aria-hidden', 'true');
+  group.append(visibleLabel, ...tools);
+  return group;
+}
+
+let toolMenus = 0;
+
+/**
+ * Tools behind a disclosure button, each with its note. The button is a chevron beside the tool before it, so
+ * the closed palette keeps its width; the open list shows the label. The surface owns the toggle. Component kinds
+ * and the connector catalog use it, hence the data-studio-kinds hook.
+ */
+export function diagramToolMenu(document, label, tools) {
+  const menu = document.createElement('div');
+  menu.className = 'studio-palette-more';
+  const list = document.createElement('div');
+  list.className = 'studio-palette-more-list';
+  list.id = `architecture-studio-palette-more-${++toolMenus}`;
+  list.setAttribute('role', 'group');
+  list.hidden = true;
+  const caption = textSpan(document, 'studio-palette-more-label', label);
+  caption.id = `${list.id}-label`;
+  list.setAttribute('aria-labelledby', caption.id);
+  list.append(caption);
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  toggle.className = 'studio-palette-more-toggle';
+  toggle.setAttribute('aria-label', label);
+  toggle.title = label;
+  toggle.dataset.studioKinds = '';
+  toggle.setAttribute('aria-expanded', 'false');
+  toggle.setAttribute('aria-controls', list.id);
+  for (const { button, note } of tools) {
+    const item = document.createElement('div');
+    item.className = 'studio-palette-more-item';
+    item.append(button);
+    if (note) {
+      const text = textSpan(document, 'studio-palette-more-note', note);
+      text.id = `${list.id}-${button.dataset.diagramTool.replace(/[^A-Za-z0-9-]/g, '-')}`;
+      button.setAttribute('aria-describedby', text.id);
+      item.append(text);
+    }
+    list.append(item);
+  }
+  menu.append(toggle, list);
+  return menu;
 }
 
 function diagramPort(document, node, port) {
@@ -116,7 +207,7 @@ function diagramPort(document, node, port) {
   let pin;
   if (metadata) control.append(document.createTextNode(' '), textSpan(document, 'studio-diagram-port-event', metadata));
   const eventPin = metadata && ['component', 'action', 'boundary-port', 'named-connector'].includes(node.notation);
-  if (eventPin || isNetworkPort(port.id)) {
+  if (eventPin || isNetworkPort(port.id) || isSitePort(port.id)) {
     pin = textSpan(document, 'studio-uml-pin', '');
     pin.setAttribute('aria-hidden', 'true');
     control.append(pin);
@@ -176,9 +267,20 @@ export function diagramNode(document, node) {
   if (['device', 'host-role'].includes(node.notation)) {
     card.prepend(textSpan(document, 'studio-uml-device-kind', node.notation === 'host-role' ? '«node role»' : '«device»'));
   }
+  // Roles from a declared style are stereotypes: one «a, b» pair, beside the connector keyword on a connector box.
+  const roles = node.stereotypes ?? [];
   if (node.notation === 'named-connector') {
-    card.prepend(textSpan(document, 'studio-uml-connector-kind', node.kind === 'connector-type' ? '«connector type»' : '«connector»'));
+    const keyword = node.kind === 'connector-type' ? 'connector type' : 'connector';
+    card.prepend(textSpan(document, 'studio-uml-connector-kind', `«${[keyword, ...roles].join(', ')}»`));
     if (node.protocol) card.append(textSpan(document, 'studio-diagram-node-detail', node.protocol));
+    if (node.tags) card.append(textSpan(document, 'studio-diagram-node-detail studio-uml-tags', node.tags.join(', ')));
+  }
+  if (node.stereotype) card.prepend(textSpan(document, 'studio-uml-stereotype', node.stereotype));
+  // A role line on a component card is display-only height that the layout keeps clear of the cards below.
+  let styleRole;
+  if (roles.length && node.notation !== 'named-connector') {
+    styleRole = textSpan(document, 'studio-uml-stereotype studio-uml-style-role', `«${roles.join(', ')}»`);
+    card.prepend(styleRole);
   }
   if (node.detail && !occurrence) card.append(textSpan(document, 'studio-diagram-node-detail', node.detail));
 
@@ -198,7 +300,7 @@ export function diagramNode(document, node) {
   const compartment = document.createElement('div');
   compartment.className = 'studio-uml-compartment';
   card.append(compartment);
-  return { node, card, label, ports, compartment, dot };
+  return { node, card, label, ports, compartment, dot, styleRole };
 }
 
 export function diagramEdge(document, markerId, edge, name) {
@@ -213,13 +315,25 @@ export function diagramEdge(document, markerId, edge, name) {
     ? textSpan(document, 'studio-diagram-edge studio-uml-static-label', edge.label)
     : diagramButton(document, 'studio-diagram-edge', edge.label, name);
   if (!edge.readOnly) control.replaceChildren(textSpan(document, 'studio-diagram-edge-caption', edge.label));
+  // A connector's caption is a stereotype (CSS draws the guillemets) followed by its tagged values in braces.
+  if (edge.tags && !edge.readOnly) {
+    const tags = textSpan(document, 'studio-diagram-edge-tags', edge.tags.join(', '));
+    // The name stays the connector type and its two ends, which contains the visible type (WCAG 2.5.3).
+    // The tagged values are read out once, through the description set below.
+    tags.setAttribute('aria-hidden', 'true');
+    control.append(tags);
+  }
   control.dataset.diagramEdge = edge.id;
   control.dataset.kind = edge.kind;
   if (edge.notation) control.dataset.notation = edge.notation;
-  if (edge.detail) control.setAttribute('aria-description', edge.detail);
+  const description = [edge.detail, edge.tags?.join(', ')].filter(Boolean).join('. ');
+  if (description) control.setAttribute('aria-description', description);
   const grips = new Map((edge.rewire ?? []).map(end => {
-    const label = end === 'from' ? 'Move source' : 'Move destination';
+    const role = end === 'from' ? 'source' : 'destination';
+    const label = `Move ${role}`;
     const grip = diagramButton(document, 'studio-diagram-rewire-grip', '', label);
+    // A connection's ends are its two roles; the selected line names them where they attach.
+    if (edge.kind === 'connection') grip.append(textSpan(document, 'studio-diagram-grip-role', role));
     grip.hidden = true;
     grip.dataset.diagramRewire = end;
     grip.dataset.diagramGrip = JSON.stringify([edge.id, end]);
@@ -229,4 +343,28 @@ export function diagramEdge(document, markerId, edge, name) {
     return [end, grip];
   }));
   return { edge, route, hit, control, grips };
+}
+
+/**
+ * The overlay rows at the end of a card: plain text, or a button when the row opens its element in another
+ * view. Links carry `data-diagram-link` = `{node id}#{row index}`; the surface resolves it to the row's target.
+ */
+export function diagramOverlay(document, node, rows) {
+  if (!rows?.length) return null;
+  const overlay = document.createElement('div');
+  overlay.className = 'studio-diagram-overlay';
+  overlay.setAttribute('role', 'group');
+  overlay.setAttribute('aria-label', `Overlays on ${node.label}`);
+  rows.forEach((row, index) => {
+    let item;
+    if (row.target) {
+      item = diagramButton(document, 'studio-diagram-overlay-row studio-diagram-overlay-link', row.text, `${row.text}: ${row.action}`);
+      item.dataset.diagramLink = `${node.id}#${index}`;
+    } else {
+      item = textSpan(document, 'studio-diagram-overlay-row', row.text);
+    }
+    item.dataset.overlay = row.kind;
+    overlay.append(item);
+  });
+  return overlay;
 }

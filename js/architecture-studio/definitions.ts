@@ -6,9 +6,11 @@ import { connectorProtocols } from './simulator.ts';
 import type { ArchitectureModel, TraceEntry } from './contracts.ts';
 import type { AssemblyDefinition, AssemblyExpansion } from './assembly.ts';
 import type { AppliedTactic } from './tactic-applications.ts';
-import { namedConnectorProtocols } from './named-connectors.ts';
-import type { ConnectorInstance, ConnectorOperation, ConnectorType, ResolvedConnector } from './named-connectors.ts';
-import { PhysicalNetwork } from './network.ts';
+import { connectorLabel, namedConnectorProtocols } from './named-connectors.ts';
+import type { ConnectorInstance, ConnectorType, NamedConnectorKind, ResolvedConnector } from './named-connectors.ts';
+import { connectorElements, presetElements } from './connector-elements.ts';
+import type { ConnectorElement } from './connector-elements.ts';
+import { PhysicalNetwork, usesSites } from './network.ts';
 import { connectionControl, namedTransportLegs, physicalPorts, physicalRoute } from './network-bindings.ts';
 
 export interface DefinitionNode {
@@ -27,18 +29,18 @@ const priorityOrder = [EventPriority.HostState, EventPriority.ServiceFinish, Eve
 
 const kernelAxioms = {
   calendar: { title: 'Event calendar', definition: 'Run the earliest scheduled event. Break ties by priority and insertion order.', priorityOrder },
-  admission: { title: 'Finite queue admission', definition: 'An up host admits a request that can start immediately or has a free waiting place. The earliest eligible queued job gets the next free lane.' },
+  admission: { title: 'Finite queue admission', definition: 'An up host admits a request that can start immediately or has a free waiting place. A matched reply resumes its caller without a waiting place, ahead of queued arrivals. The earliest eligible queued job gets the next free lane.' },
   execution: { title: 'Service on a processor lane', definition: 'An admitted handler holds its logical instance. Its selected service duration occupies one host lane. Release the lane before processing emissions.' },
   state: { title: 'Local state transition', definition: 'Prefer a guard matching state and request class, then state, class, and the default. Commit the next state at service completion.' },
   timer: { title: 'Local timer', definition: 'Schedule admission to a local input with the same request identity. The host epoch invalidates timers left behind by a failure.' },
   draw: { title: 'Seeded draw', definition: 'Take the next draw on the named replication stream. For authored alternatives, use the draw to select one positive-weight interval.' },
-  offer: { title: 'Typed offer and terminal status', definition: 'Carry the request and a new invocation linked to its parent. Record admission and return completion, rejection, or abortion.' },
-  'fifo-buffer': { title: 'Finite FIFO transfer buffer', definition: 'One active transfer is separate from the finite waiting places. Admit or release waiting offers in their arrival order.' },
+  offer: { title: 'Typed offer and terminal status', definition: 'Carry the request and a new invocation linked to its parent. Record admission and return completion, rejection, abortion, or failure.' },
+  'fifo-buffer': { title: 'Finite FIFO transfer buffer', definition: 'Hold at most the capacity, counting items in transfer. Transfers overlap; items leave and blocked offers enter in their arrival order.' },
   'call-identity': { title: 'Correlated invocation context', definition: 'Give an offer a fresh invocation ID. A descendant inherits the current call context unless it starts a new call; the matching return restores the caller’s context.' },
   'topic-match': { title: 'Exact topic match', definition: 'A subscriber match equals the offered workload request class. An omitted selector accepts every class.' },
   'request-set': { title: 'Request-keyed set insertion', definition: 'Track a set of branch endpoints and their first invocation IDs for each original request, local connector occurrence and receiver uptime epoch. Repeated insertion of the same endpoint leaves the set unchanged.' },
   'set-complete': { title: 'All required members present', definition: 'The first insertion that completes the required set of distinct branches enables one continuation. Partial sets wait.' },
-  'network-route': { title: 'Fixed physical route', definition: 'Each inter-device transfer needs a directed path. For each payload size choose the path of least unloaded serialization and propagation delay. A down forwarding device holds its link FIFO until repair. Colocated ports need no physical link.' },
+  'network-route': { title: 'Fixed physical route', definition: 'Each inter-device transfer needs a directed path. For each payload size choose the path of least unloaded serialization and propagation delay. A down forwarding device holds its link FIFO until repair. Colocated ports need no physical link. Without explicit links, a transfer first takes the sending device’s outgoing lane with its site’s delay and bandwidth, then each site link on the chain of least delay.' },
   'network-serialization': { title: 'Directional FIFO serialization', definition: 'A physical direction serializes one payload at a time; the lane is free after bytes are sent. Propagation follows serialization. A later hop starts only after receipt of the whole payload.' },
   fault: { title: 'Physical host failure and repair', definition: 'An alternating host up/down process controls all its placed instances. Failure aborts jobs. Repair reinitializes the local state.' },
   energy: { title: 'Power integral', definition: 'Integrate each host once using down power or base power plus incremental occupied-lane power.' },
@@ -107,20 +109,33 @@ type InspectionModel = ElaboratedArchitecture & {
 
 type AddDefinition = (id: string, kind: DefinitionNode['kind'], title: string, data: unknown, children: string[], root?: boolean) => void;
 
-const connectorSteps: Record<ConnectorOperation, { description: string; primitives: string[] }> = {
-  'collect-branch': { description: 'On arrival at the receiver, insert this sender and its invocation ID into the set for the original request. The set is volatile across receiver failures.', primitives: ['request-set', 'workload', 'fault'] },
-  'release-complete': { description: 'When the original has a completion from every attached branch, offer its single continuation and retain all contributing invocation IDs in the trace.', primitives: ['set-complete', 'graph-binding', 'offer'] },
-  'select-all': { description: 'Select every bound receiving attachment for the emitted event.', primitives: ['graph-binding'] },
-  'match-subscription': { description: 'Select every receiving attachment whose static subscription accepts the event topic. The publisher continues independently.', primitives: ['graph-binding', 'topic-match'] },
-  'enqueue-fifo': { description: 'Enqueue by arrival order. When capacity is exhausted, drop the new offer or block its sender until there is a waiting place, according to the instance setting.', primitives: ['fifo-buffer', 'offer'] },
-  transfer: { description: 'Schedule delivery after the declared transfer time. Each delivery uses a fresh causal invocation of the receiving input.', primitives: ['calendar', 'offer', 'admission'] },
-  'notify-ready': { description: 'If a pipe cannot deliver its transferred head, retry when receiver capacity becomes available.', primitives: ['calendar', 'admission', 'fifo-buffer'] },
-  'poll-ready': { description: 'Keep a queued message at the head and check the receiver again after each declared retry interval until admitted.', primitives: ['calendar', 'admission', 'fifo-buffer'] },
-  'choose-ready': { description: 'Visit attached consumers in order from the last selection. After the head offer’s configured delay, select the first consumer with admission space. Retry after the polling interval when none can accept. A started transfer keeps its choice.', primitives: ['calendar', 'admission', 'fifo-buffer'] },
-  'open-call': { description: 'Bind the invoking member’s return port to this request. Make a timed offer to the callee. A blocking caller holds its logical instance meanwhile.', primitives: ['call-identity', 'offer', 'calendar'] },
-  'match-reply': { description: 'Accept the first causally matching event emitted on the callee’s declared reply port. Send it only to the caller on this invocation.', primitives: ['call-identity', 'offer', 'calendar'] },
-  'settle-call': { description: 'Release a blocking caller on return delivery, callee failure, or a timeout. A typed return becomes a receiving invocation after the original caller can finish.', primitives: ['call-identity', 'offer', 'calendar', 'admission'] },
+type ElementStep = { title: string; description: string; primitives: string[] };
+
+/** How each connector element runs on the kernel primitives. Keyed by `elementStepId`. */
+const elementSteps: Record<string, ElementStep> = {
+  join: { title: 'join', description: 'Each branch crosses the connector to the receiver, where its sender and invocation ID join the set for the original request. When every attached branch has arrived, release one continuation; a set still incomplete at the timeout is dropped, naming its missing branches. The set is volatile across receiver failures.', primitives: ['request-set', 'set-complete', 'workload', 'fault', 'calendar', 'offer'] },
+  'buffer-shared': { title: 'shared buffer', description: 'Accept an offer while fewer than capacity items are held, counting items in transfer, and release its sender. When full, block the sender until an item leaves, drop the new item, or drop the oldest item not yet under way.', primitives: ['fifo-buffer', 'offer'] },
+  'buffer-receiver': { title: 'receiver buffer', description: 'Hold the items bound to one receiving attachment, first in, first out, with its own capacity and its own policy when full.', primitives: ['fifo-buffer', 'offer'] },
+  'distribute-all': { title: 'distribute to all', description: 'Select every bound receiving attachment; each gets its own copy.', primitives: ['graph-binding'] },
+  'distribute-matching': { title: 'distribute to matching', description: 'Select every receiving attachment whose static subscription accepts the event topic.', primitives: ['graph-binding', 'topic-match'] },
+  'distribute-one-ready': { title: 'distribute to one ready', description: 'Visit receiving attachments in order from the last selection and choose the first that can take the item now. With one possible receiver the item is bound to it on acceptance.', primitives: ['graph-binding', 'admission'] },
+  transfer: { title: 'transfer', description: 'Deliver after the declared latency and any network time; transfers of different items overlap. Each delivery uses a fresh causal invocation of the receiving input.', primitives: ['calendar', 'offer'] },
+  'deliver-reject': { title: 'deliver or reject', description: 'Offer the item to the receiver; a receiver that cannot admit it drops it, counted by this connector.', primitives: ['admission', 'offer'] },
+  'deliver-wait': { title: 'deliver when ready', description: 'Keep the item at the head until the receiver’s capacity changes, then offer it again.', primitives: ['admission', 'fifo-buffer'] },
+  'deliver-poll': { title: 'deliver by polling', description: 'Keep the item at the head and check the receiver again after each retry interval until admitted.', primitives: ['calendar', 'admission', 'fifo-buffer'] },
+  reply: { title: 'reply', description: 'Bind the caller’s return port to the request and make a timed offer to the callee. Accept the first causally matching event on the callee’s reply port and send it only to that caller, as a continuation that needs no waiting place. A waiting caller holds its instance and stops with status failed on a callee failure or timeout; a continuing caller gets no continuation.', primitives: ['call-identity', 'offer', 'calendar', 'admission'] },
 };
+
+function elementStepId(element: ConnectorElement): string {
+  switch (element.element) {
+    case 'buffer': return `buffer-${element.scope}`;
+    case 'distribute': return `distribute-${element.to}`;
+    case 'deliver': return `deliver-${element.whenBusy}`;
+    default: return element.element;
+  }
+}
+
+const elementLinks = (elements: readonly ConnectorElement[]) => elements.map(element => `connector-element:${elementStepId(element)}`);
 
 function addNamedType(type: ConnectorType, add: AddDefinition): void {
   const root = `connector-type:${type.id}`;
@@ -129,8 +144,9 @@ function addNamedType(type: ConnectorType, add: AddDefinition): void {
     add(id, 'port', `${role.id} · ${role.direction} · ${role.event}`, role, ['axiom:graph-binding', 'axiom:offer']);
     return id;
   });
-  const protocol = namedConnectorProtocols[type.kind];
-  add(root, 'connector-type', `${type.id} · ${protocol.label}`, type, [...roles, `named-protocol:${type.kind}`], true);
+  const behavior = type.elements ? elementLinks(connectorElements(type)) : [`named-protocol:${type.kind}`];
+  const label = connectorLabel({ kind: type.kind, elements: connectorElements(type) });
+  add(root, 'connector-type', `${type.id} · ${label}`, type, [...roles, ...behavior], true);
 }
 
 function addNamedInstance(
@@ -187,7 +203,7 @@ function addAssemblyDefinition(template: AssemblyDefinition, add: AddDefinition)
 /** Name the next inspectable layer from real model records or the exact data the interpreter consumes. */
 export function buildDefinitionGraph(elaborated: InspectionModel, authored: ArchitectureModel): { roots: string[]; nodes: DefinitionNode[] } {
   const { model, controllers } = elaborated;
-  const network = new PhysicalNetwork(model.networkLinks, model.eventSizes);
+  const network = PhysicalNetwork.forModel(model);
   const networkPorts = physicalPorts(model);
   function transit(from: string, to: string, control = false): string[] {
     return physicalRoute(network, networkPorts, from, to, control)?.map(hop => `network-link:${hop.id}`) ?? [];
@@ -222,13 +238,12 @@ export function buildDefinitionGraph(elaborated: InspectionModel, authored: Arch
   for (const [mode, protocol] of Object.entries(connectorProtocols)) {
     add(`protocol:${mode}`, 'protocol', `${mode} connector protocol`, protocol, ['axiom:offer', 'axiom:admission', 'axiom:calendar'], true);
   }
-  for (const [operation, step] of Object.entries(connectorSteps)) {
-    add(`connector-operation:${operation}`, 'connector-operation', operation.replaceAll('-', ' '), step,
-      step.primitives.map(primitive => `axiom:${primitive}`));
+  for (const [id, step] of Object.entries(elementSteps)) {
+    add(`connector-element:${id}`, 'connector-operation', step.title, step, step.primitives.map(primitive => `axiom:${primitive}`));
   }
   for (const [kind, protocol] of Object.entries(namedConnectorProtocols)) {
     add(`named-protocol:${kind}`, 'protocol', `${protocol.label} protocol`, protocol,
-      protocol.operations.map(operation => `connector-operation:${operation}`), true);
+      elementLinks(presetElements(kind as NamedConnectorKind)), true);
   }
   for (const type of authored.connectorTypes ?? []) addNamedType(type, add);
   for (const [name, definition] of Object.entries(routingLibrary)) {
@@ -255,6 +270,11 @@ export function buildDefinitionGraph(elaborated: InspectionModel, authored: Arch
   for (const link of model.networkLinks ?? []) {
     add(`network-link:${link.id}`, 'network-link', `${link.id} · physical link`, link,
       [`host:${link.from}`, `host:${link.to}`, 'axiom:network-route', 'axiom:network-serialization'], true);
+  }
+  if (usesSites(model)) for (const lane of network.directions) {
+    const device = lane.device ? [`host:${lane.device}`] : [];
+    add(`network-link:${lane.id}`, 'network-link', `${lane.id} · ${lane.device ? 'outgoing lane' : 'site link direction'}`, lane,
+      [...device, 'axiom:network-route', 'axiom:network-serialization'], true);
   }
   for (const connection of model.connections) {
     const key = `connection:${connection.id}`;

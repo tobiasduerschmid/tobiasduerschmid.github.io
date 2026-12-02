@@ -1,4 +1,5 @@
 const { expect, test } = require('@playwright/test');
+const { showAllMeasurements } = require('./helpers/architecture-studio');
 
 function dispatchDesign() {
   return {
@@ -53,6 +54,7 @@ async function openBehavior(studio, member) {
 
 async function expectLatency(studio, name, value) {
   await studio.getByRole('button', { name: 'Run simulation', exact: true }).click();
+  await showAllMeasurements(studio);
   const latency = studio.getByRole('table', { name: 'Observed workload latency', exact: true });
   const job = latency.getByRole('row').filter({ has: studio.page().getByRole('rowheader', { name, exact: true }) });
   await expect(latency.getByRole('columnheader', { name: 'Mean (ms)', exact: true })).toBeVisible();

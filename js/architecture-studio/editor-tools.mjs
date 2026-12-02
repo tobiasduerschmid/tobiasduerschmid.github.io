@@ -2,6 +2,9 @@ import { evaluateStyleClaim, parseArchitecture, styleProfiles } from './analysis
 import { mountDefinitionInspector } from './editor-inspector.mjs';
 import { mountTacticExperiment, mountScalabilitySweep } from './editor-experiments.mjs';
 import { mountDesignComparison } from './editor-comparison.mjs';
+import { renderTacticCatalog } from './editor-tactic-catalog.mjs';
+import { propertyLocation, tacticCategoryFor, tacticRequestFor, tacticsFor } from './tactic-catalog.mjs';
+import { styleQualities, styleRequirements, suggestStyleRoles, suggestsRoles } from './style-guidance.mjs';
 
 function selected(control) {
   return Array.from(control.selectedOptions, option => option.value);
@@ -65,6 +68,10 @@ function mountStyleClaims(root, host, openDefinition) {
   const status = form.querySelector('[data-studio-style-status]');
   const results = form.querySelector('[data-studio-style-results]');
   const remove = form.querySelector('[data-studio-style-remove]');
+  const requirements = form.querySelector('[data-studio-style-requirements]');
+  const qualities = form.querySelector('[data-studio-style-qualities]');
+  const suggest = form.querySelector('[data-studio-style-suggest]');
+  const suggestHelp = form.querySelector('[data-studio-style-suggest-help]');
   let model;
   let inspection;
   let claims = [];
@@ -100,10 +107,47 @@ function mountStyleClaims(root, host, openDefinition) {
     explicit.hidden = membership.value !== 'explicit';
   }
 
+  /** What the chosen profile requires and, where the course source states them, its quality tradeoffs. */
+  function describeProfile(current) {
+    form.querySelector('[data-studio-style-description]').textContent = current.description;
+    requirements.replaceChildren(...styleRequirements(current).map(sentence => element('li', sentence)));
+    const tradeoff = styleQualities[profile.value];
+    qualities.hidden = !tradeoff;
+    if (tradeoff) {
+      const source = element('cite', tradeoff.source);
+      qualities.replaceChildren(element('strong', 'Promotes:'), ` ${tradeoff.promotes} `,
+        element('strong', 'Costs:'), ` ${tradeoff.costs} `, source);
+    }
+    suggest.disabled = !suggestsRoles(profile.value);
+    suggestHelp.textContent = suggest.disabled
+      ? `The roles of ${current.label} do not follow from the connections alone, so choose them below.`
+      : 'Suggest roles reads the roles off the connections in this context. Check the result before you save it.';
+  }
+
+  /** The chosen context's members and connections, over the model's types, as suggestStyleRoles reads them. */
+  function contextScope() {
+    const owner = contextDefinition();
+    return { ...model, instances: owner.instances, assemblies: owner.assemblies ?? [], connections: owner.connections,
+      connectorInstances: owner.connectorInstances ?? [] };
+  }
+
+  function suggestRoles() {
+    const suggestion = suggestStyleRoles(contextScope(), profile.value);
+    for (const control of roles.querySelectorAll('select')) {
+      const chosen = new Set(suggestion[control.dataset.studioStyleRole] ?? []);
+      for (const option of control.options) option.selected = chosen.has(option.value);
+    }
+    const assigned = Object.entries(suggestion).filter(([, ids]) => ids.length).map(([role, ids]) => `${role} ${ids.join(', ')}`);
+    status.textContent = assigned.length
+      ? `Roles suggested from the connections: ${assigned.join('; ')}. Check style to see whether the design conforms.`
+      : `No part of this context takes the roles of ${styleProfiles[profile.value].label}.`;
+    results.replaceChildren();
+  }
+
   function buildRoles(bindings = {}) {
     roles.replaceChildren();
     const current = styleProfiles[profile.value];
-    form.querySelector('[data-studio-style-description]').textContent = current.description;
+    describeProfile(current);
     for (const [role, definition] of Object.entries(current.roles)) {
       const control = element('select');
       control.id = `architecture-studio-style-role-${role}`;
@@ -175,18 +219,41 @@ function mountStyleClaims(root, host, openDefinition) {
     return scope ? `assembly:${scope}` : `style:${claim.profile}`;
   }
 
+  /** Where the element a violation names is drawn, so its type can be changed in place; null for a tactic's copy. */
+  function architectureLocation(diagnosis, claim) {
+    const id = diagnosis.connectorId ?? diagnosis.instanceId;
+    const definition = claim.inAssembly && inspection.occurrences.find(item => item.id === claim.inAssembly)?.definition;
+    const scope = definition ? model.assemblyLibrary?.find(item => item.id === definition) : model;
+    if (!id || !scope) return null;
+    const view = definition ? { kind: 'topology', assembly: definition } : { kind: 'topology' };
+    const drawn = [['connections', 'edge', 'connection'], ['connectorInstances', 'node', 'connector-instance'],
+      ['instances', 'node', 'instance'], ['assemblies', 'node', 'assembly']]
+      .find(([records]) => scope[records]?.some(record => record.id === id));
+    return drawn && { view, kind: drawn[1], id: `${drawn[2]}:${id}` };
+  }
+
   function check(claim) {
     const diagnostics = evaluateStyleClaim(model, claim);
     status.textContent = diagnostics.length ? `${diagnostics.length} style ${diagnostics.length === 1 ? 'violation' : 'violations'}.` : 'No style violations.';
     const list = element('ul');
-    for (const diagnosis of diagnostics) {
-      const item = element('li', diagnosis.message);
+    for (const [index, diagnosis] of diagnostics.entries()) {
+      const message = element('span', diagnosis.message);
+      message.id = `architecture-studio-style-violation-${index}`;
+      const item = element('li');
       const id = diagnosisDefinition(diagnosis, claim);
       const label = diagnosis.connectorId ?? diagnosis.instanceId ?? 'style profile';
       const inspect = element('button', `Inspect ${label}`);
       inspect.type = 'button';
       inspect.addEventListener('click', () => openDefinition(id));
-      item.append(' ', inspect);
+      item.append(message, ' ', inspect);
+      const location = architectureLocation(diagnosis, claim);
+      if (location) {
+        const show = element('button', 'Show in Architecture');
+        show.type = 'button';
+        show.setAttribute('aria-describedby', message.id);
+        show.addEventListener('click', () => host.showDiagramLocation(location));
+        item.append(' ', show);
+      }
       list.append(item);
     }
     results.replaceChildren(...(diagnostics.length ? [list] : []));
@@ -197,6 +264,7 @@ function mountStyleClaims(root, host, openDefinition) {
     buildRoles();
   });
   membership.addEventListener('change', refreshMembership);
+  suggest.addEventListener('click', suggestRoles);
   context.addEventListener('change', () => {
     scopeChoices();
     buildRoles();
@@ -237,7 +305,7 @@ function mountStyleClaims(root, host, openDefinition) {
     }
   });
 
-  return (expanded, authored) => {
+  function refresh(expanded, authored) {
     model = authored;
     inspection = expanded;
     claims = authored.styleClaims ?? [];
@@ -247,7 +315,17 @@ function mountStyleClaims(root, host, openDefinition) {
     saved.replaceChildren(new Option('New style claim', ''), ...claims.map(claim => new Option(claim.id, claim.id)));
     saved.value = claims.some(claim => claim.id === previous) ? previous : '';
     useClaim(claims.find(claim => claim.id === saved.value));
-  };
+  }
+
+  /** Show the design's declared style, its first top-level claim, checked; or a new claim when none is declared. */
+  function showDeclared() {
+    const claim = claims.find(item => item.inAssembly === undefined);
+    saved.value = claim?.id ?? '';
+    useClaim(claim);
+    if (claim) check(claim);
+  }
+
+  return { refresh, showDeclared };
 }
 
 export function mountStudioTools(root, host) {
@@ -256,10 +334,41 @@ export function mountStudioTools(root, host) {
     if (!inspector.open(id)) host.report('That definition is unavailable in the current model.');
   };
   const refreshJson = mountJsonSource(root, host);
-  const refreshClaims = mountStyleClaims(root, host, openDefinition);
-  const refreshTactics = mountTacticExperiment(root, host, openDefinition);
+  const styleClaims = mountStyleClaims(root, host, openDefinition);
+  const tactics = mountTacticExperiment(root, host, openDefinition);
+  const tacticStatus = root.querySelector('[data-studio-tactic-status]');
+
+  // The recorded tactic the student last chose from an element or a finding; the catalog opens on its category.
+  let chosenTactic;
+
+  /** Open the tactic form prefilled for a recorded tactic on `item`, a component or a blocking call. */
+  function useTactic(tactic, item) {
+    chosenTactic = tactic;
+    host.openView('design');
+    tactics.prefill(tacticRequestFor(tactic, item, host.getInspection()));
+  }
+
+  const catalog = root.querySelector('[data-studio-tactic-catalog]');
+  const catalogEntries = renderTacticCatalog(root.querySelector('[data-studio-tactic-catalog-entries]'), {
+    use({ studio }) {
+      const selected = host.selection();
+      const offered = selected && tacticsFor(selected.item, selected.view, host.getModel()).some(offer => offer.tactic === studio.tactic);
+      if (offered) tactics.prefill(tacticRequestFor(studio.tactic, selected.item, host.getInspection()));
+      else tactics.start(studio.tactic);
+    },
+    locate({ studio }) {
+      const location = propertyLocation(studio, host.selection(), host.getModel());
+      if (location.reason) tacticStatus.textContent = location.reason;
+      else host.openProperty(location.target, { field: location.field });
+    },
+  });
+  catalog.addEventListener('toggle', () => {
+    if (!catalog.open) return;
+    catalogEntries.openCategory(tacticCategoryFor({ tactic: chosenTactic, selection: host.selection(), model: host.getModel() }));
+    chosenTactic = undefined;
+  });
   const refreshSweep = mountScalabilitySweep(root, host);
-  const refreshComparison = mountDesignComparison(root, host);
+  const comparison = mountDesignComparison(root, host);
   let lastModel;
 
   function refresh() {
@@ -269,10 +378,10 @@ export function mountStudioTools(root, host) {
     lastModel = model;
     inspector.refresh(inspection);
     refreshJson();
-    refreshClaims(inspection, model);
-    refreshTactics(inspection);
+    styleClaims.refresh(inspection, model);
+    tactics.refresh(inspection);
     refreshSweep(model);
-    refreshComparison(model);
+    comparison.update(model);
   }
 
   function refreshLayout() {
@@ -280,5 +389,17 @@ export function mountStudioTools(root, host) {
     refreshJson();
   }
 
-  return { refresh, refreshLayout, openDefinition };
+  return {
+    refresh, refreshLayout, openDefinition, captureDesign: comparison.capture, useTactic,
+    /** Open Styles and tactics on the design's declared style, as the Architecture toolbar's Style control does. */
+    openStyles() {
+      host.openView('design', { focus: true });
+      styleClaims.showDeclared();
+    },
+    /** Open a saved tactic application for editing in the tactic form. */
+    editTactic(applicationId) {
+      host.openView('design');
+      if (!tactics.edit(applicationId)) host.report('That tactic is no longer in this design.');
+    },
+  };
 }

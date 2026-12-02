@@ -4,7 +4,8 @@ import type { AssemblyDefinition, AssemblyExpansion } from './assembly.ts';
 import { TacticApplicationError } from './design-rules-tactics.ts';
 import { elaborateDesign } from './tactic-applications.ts';
 import { validateModel } from './model.mjs';
-import { compileNamedConnectors, connectorLegs } from './named-connectors.ts';
+import { callerWaits, compileNamedConnectors, connectorLegs } from './named-connectors.ts';
+import { classifyElements } from './connector-elements.ts';
 import type { NamedConnectorKind, ResolvedConnector } from './named-connectors.ts';
 import { additionalStyleProfiles } from './style-profiles.ts';
 import { edgeFields, evaluateConstraints } from './style-constraints.ts';
@@ -148,7 +149,7 @@ function authoredScope(model: ArchitectureModel, occurrencePath?: string): Autho
 function namedBindings(connector: ResolvedConnector, exposeRoles: boolean): Binding[] {
   const owner = (endpoint: string) => endpoint.split('.')[0];
   const binding = (sourceEndpoint: string, destination: string) => ({
-    connector: { id: connector.id, mode: connector.kind, blocking: connector.settings.blocking === true },
+    connector: { id: connector.id, mode: classifyElements(connector.elements, connector.kind), blocking: callerWaits(connector) },
     sourceEndpoint, source: owner(sourceEndpoint), destination,
   });
   if (exposeRoles) {

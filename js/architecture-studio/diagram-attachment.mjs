@@ -5,10 +5,13 @@ import { isNetworkPort, networkIn, networkOut } from './diagram-network.mjs';
 
 const opposite = direction => direction === 'input' ? 'output' : 'input';
 const boundaryTools = new Set(['input', 'output']);
+const connectorTool = tool => tool.id.startsWith('connector-type:') || tool.id.startsWith('connector-kind:');
+// A catalog connector takes the event type of the first port attached to it, so any event fits its roles.
+const adaptsEvent = tool => tool.id.startsWith('connector-kind:');
 
 function placementTools(model, view) {
   const topology = { kind: 'topology', assembly: view.assembly };
-  return diagramSnapshot(model, topology).palette.filter(tool => !boundaryTools.has(tool.id) && !tool.id.startsWith('connector-type:'));
+  return diagramSnapshot(model, topology).palette.filter(tool => !boundaryTools.has(tool.id) && !connectorTool(tool));
 }
 
 const behaviorTools = {
@@ -41,7 +44,7 @@ function candidateTools(model, view, graph, anchor) {
     const member = item.kind === 'instance' || item.kind === 'assembly';
     return graph.palette.filter(tool => {
       if (boundaryTools.has(tool.id)) return member && tool.id === port.direction;
-      return member || !tool.id.startsWith('connector-type:');
+      return member || !connectorTool(tool);
     });
   }
   if (needsPlacement(view, anchor)) return placementTools(model, view);
@@ -68,11 +71,11 @@ function matchEvent(model, view, anchor, tool, added) {
 function prepareCandidate(model, view, anchor, tool) {
   const selection = { kind: 'node', id: anchor.item.id };
   const placement = needsPlacement(view, anchor) ? { kind: 'topology', assembly: view.assembly } : view;
-  const added = diagramAdd(model, placement, tool.id, selection);
+  const added = diagramAdd(model, placement, tool.id, selection, { wireBehavior: false });
   matchEvent(added.model, view, anchor, tool, added);
   const node = diagramSnapshot(added.model, view).nodes.find(candidate => candidate.id === added.select.id);
   const ports = node.ports.filter(port => port.direction === opposite(anchor.port.direction)
-    && (!port.event || !anchor.port.event || port.event === anchor.port.event)
+    && (!port.event || !anchor.port.event || port.event === anchor.port.event || adaptsEvent(tool))
     && (tool.portId === undefined || tool.portId === port.id));
   return { added, ports };
 }
@@ -83,7 +86,7 @@ function connectAttachment(view, endpoint, anchor, { added, port }) {
   const connected = diagramConnect(added.model, view, from, to);
   const [issue] = validateArchitecture(connected.model);
   if (issue) throw new Error(issue.message);
-  return { model: connected.model, select: added.select, connection: connected.select };
+  return { model: connected.model, select: added.select, connection: connected.select, ...(connected.notice && { notice: connected.notice }) };
 }
 
 function examineCandidates(model, view, endpoint) {

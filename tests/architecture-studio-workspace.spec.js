@@ -80,7 +80,7 @@ test('Results leads with workload outcomes and opens the intended recorded execu
   const operator = summary.getByRole('article', { name: 'operator-notes', exact: true });
   await expect(operator).toContainText('3 of 3 observed at archive.recorded');
   await expect(operator).toContainText(/On time/);
-  await expect(operator).toContainText(/95th-percentile observed latency/);
+  await expect(operator, 'three requests are too few for a 95th percentile').not.toContainText(/95% within/);
   const stageCues = summary.getByRole('article', { name: 'stage-cues', exact: true });
   await expect(stageCues.getByRole('list', { name: 'Output milestones' })).toContainText(/display.*1 of 3 on time.*80 ms/);
   await expect(operator.getByRole('list', { name: 'Output milestones' })).toContainText(/display.*Not applicable/);
@@ -148,7 +148,7 @@ test('Run readiness guides a blank design to the editors that unblock its first 
 
   await readiness.getByText('Run readiness', { exact: true }).click();
   await button(readiness, /add at least one workload/i).click();
-  const addArrival = button(studio, 'Add Arrival stream');
+  const addArrival = button(studio, 'Add Workload');
   await expect(addArrival).toBeFocused();
   await addArrival.press('Enter');
   await expect(readiness).toContainText('Ready to run');

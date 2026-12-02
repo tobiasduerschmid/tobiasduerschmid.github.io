@@ -1,4 +1,5 @@
 const { expect, test } = require('@playwright/test');
+const { showAllMeasurements } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 
 const studioPath = '/SEBook/tools/architecture-studio';
@@ -117,6 +118,7 @@ test('native controls offer a no-drag connection and layout-only undo keeps the 
   await expect(connection(canvas, name)).toBeVisible();
 
   await studio.getByRole('button', { name: 'Run simulation', exact: true }).click();
+  await showAllMeasurements(studio);
   await expect(studio.getByRole('table', { name: 'Observed workload latency', exact: true })).toBeVisible();
   await studio.getByRole('button', { name: 'Architecture', exact: true }).click();
   const actor = canvas.getByRole('button', { name, exact: true });
@@ -128,6 +130,7 @@ test('native controls offer a no-drag connection and layout-only undo keeps the 
   await studio.getByRole('button', { name: 'Undo', exact: true }).press('Enter');
   await expect.poll(async () => Math.round((await actor.boundingBox()).x)).toBe(Math.round(before.x));
   await studio.getByRole('button', { name: 'Results', exact: true }).click();
+  await showAllMeasurements(studio);
   await expect(studio.getByRole('table', { name: 'Observed workload latency', exact: true })).toBeVisible();
   await expect(studio.getByText('Simulation complete.', { exact: true })).toBeVisible();
 });
@@ -249,7 +252,9 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 
     await expect(studio.getByRole('group', { name: 'Add', exact: true }).getByRole('button').first()).toBeInViewport();
     await expect(canvas.getByRole('button', { name: 'receiver', exact: true })).toBeInViewport();
     await expect(port(canvas, 'dispatch', 'output', 'receiver')).toBeInViewport({ ratio: 1 });
-    expect(viewport.height - (await canvas.boundingBox()).y).toBeGreaterThanOrEqual(280);
+    // Below 680 px the closed design path keeps one row between the view tabs and the canvas.
+    const visibleCanvas = viewport.width < 680 ? 230 : 280;
+    expect(viewport.height - (await canvas.boundingBox()).y).toBeGreaterThanOrEqual(visibleCanvas);
     await page.getByText('Book contents', { exact: true }).press('Enter');
     await expect(page.getByRole('navigation', { name: 'SE Book table of contents' })).toBeInViewport();
     await expect(page.getByText('Dark Mode', { exact: true })).toBeInViewport();

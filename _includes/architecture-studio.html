@@ -81,6 +81,16 @@
         </details>
       </div>
     </div>
+    <nav class="studio-guide" data-studio-guide aria-label="Design path" hidden>
+      <details open data-studio-guide-overview>
+        <summary>Design path</summary>
+        <ol class="studio-guide-steps" data-studio-guide-steps></ol>
+      </details>
+      <div class="studio-guide-next">
+        <p class="studio-guide-advice" data-studio-guide-advice></p>
+        <button type="button" class="studio-guide-action" data-studio-guide-action></button>
+      </div>
+    </nav>
     <p class="studio-notice" data-studio-save-status role="status"></p>
     <p class="studio-notice" data-studio-run-status role="status"></p>
     <div class="studio-diagnostics" data-studio-diagnostics role="alert"></div>
@@ -119,12 +129,26 @@
       <details class="studio-diagram-commands" data-studio-diagram-commands open>
         <summary aria-label="Diagram tools">Tools</summary>
         <div class="studio-actions studio-diagram-tools" role="group" aria-label="Diagram tools">
+          <span class="studio-style-status" aria-live="polite"><button type="button" data-studio-style-status aria-describedby="architecture-studio-style-status-help" hidden>Style: none declared</button></span>
+          <span class="sr-only" id="architecture-studio-style-status-help">Opens the style claim in Styles and tactics.</span>
           <div class="studio-zoom" role="group" aria-label="Zoom">
             <button type="button" data-studio-diagram-zoom-out aria-label="Zoom out">−</button>
             <output data-studio-diagram-zoom aria-label="Diagram zoom">100%</output>
             <button type="button" data-studio-diagram-zoom-in aria-label="Zoom in">+</button>
           </div>
           <button type="button" data-studio-diagram-reset-layout aria-disabled="true">Reset layout</button>
+          <details class="studio-popover studio-overlays" data-studio-overlays>
+            <summary>Overlays</summary>
+            <fieldset class="studio-popover-body studio-overlay-choices">
+              <legend>Show from other views</legend>
+              <p class="studio-help">Overlay rows appear at the end of each card. The diagram itself stays one view.</p>
+              <label class="studio-overlay-choice"><input type="checkbox" value="allocation" aria-describedby="architecture-studio-overlay-allocation"> Allocation</label>
+              <p class="studio-help" id="architecture-studio-overlay-allocation" data-studio-overlay-reason="allocation" hidden></p>
+              <label class="studio-overlay-choice"><input type="checkbox" value="workloads"> Workloads</label>
+              <label class="studio-overlay-choice"><input type="checkbox" value="results" aria-describedby="architecture-studio-overlay-results"> Results</label>
+              <p class="studio-help" id="architecture-studio-overlay-results" data-studio-overlay-reason="results" hidden></p>
+            </fieldset>
+          </details>
           <details class="studio-popover">
             <summary>Pan</summary>
             <div class="studio-popover-body studio-menu-choices" role="group" aria-label="Pan diagram">
@@ -136,6 +160,11 @@
           </details>
         </div>
       </details>
+    </div>
+    <p class="studio-connector-contract" data-studio-connector-contract aria-live="polite" hidden></p>
+    <div class="studio-connector-preset" data-studio-connector-preset hidden>
+      <p data-studio-connector-preset-line></p>
+      <button type="button" data-studio-connector-customize>Customize</button>
     </div>
     <div id="architecture-studio-diagram-pane" role="tabpanel" aria-labelledby="architecture-studio-diagram-tab" data-studio-representation-pane="diagram">
       <div id="architecture-studio-component-menu" class="studio-component-menu" data-studio-component-menu role="menu" popover="manual" hidden></div>
@@ -154,6 +183,15 @@
               <button type="button" data-studio-diagram-connect-new hidden>Create connected element</button>
               <button type="button" data-studio-diagram-cancel hidden>Cancel gesture</button>
             </div>
+          </div>
+          <div class="studio-start-card" data-studio-start hidden>
+            <h3>Start your architecture</h3>
+            <p>Add the first runtime component of your system, or explore a finished design.</p>
+            <div class="studio-actions">
+              <button type="button" class="studio-primary" data-studio-start-component>Add first component</button>
+              <button type="button" data-studio-start-example>Open an example</button>
+            </div>
+            <a href="{{ '/SEBook/tools/architecture-studio-lesson' | relative_url }}">Watch the tutorial</a>
           </div>
           <div class="studio-diagram-viewport" aria-label="Diagram canvas" role="region" data-studio-viewport></div>
         </div>
@@ -230,7 +268,7 @@
 
   <section class="studio-panel" data-studio-panel="workload" id="architecture-studio-workload" aria-labelledby="architecture-studio-workload-title" hidden>
     <h2 id="architecture-studio-workload-title" tabindex="-1">Workload and experiment</h2>
-    <p>Inject requests at an input and choose the output that counts as completion.</p>
+    <p>Choose the input where requests arrive and the output that completes them.</p>
     <div class="studio-editor-grid">
       <div data-studio-editor="workloads"></div>
       <div data-studio-editor="experiment"></div>
@@ -283,6 +321,11 @@
 
   <section class="studio-panel" data-studio-panel="design" id="architecture-studio-design" aria-labelledby="architecture-studio-design-title" hidden>
     <h2 id="architecture-studio-design-title" tabindex="-1">Styles and tactics</h2>
+    <details class="studio-tactic-catalog" data-studio-tactic-catalog>
+      <summary>Tactic catalog</summary>
+      <p class="studio-help">The performance and availability tactics of <cite>Software Architecture in Practice</cite>, by quality and category. Three run here as recorded tactics you can preview, compare, and remove; others are a property you change on an element; the rest the Studio cannot express.</p>
+      <div data-studio-tactic-catalog-entries></div>
+    </details>
     <div class="studio-editor-grid">
       <form class="studio-form studio-form-card" data-studio-style-form>
         <div class="studio-hint-label"><h3>Style claim</h3><span data-studio-hint="style"></span></div>
@@ -310,6 +353,12 @@
             </select>
           </div>
         </div>
+        <div class="studio-style-guide">
+          <p class="studio-help" id="architecture-studio-style-description" data-studio-style-description></p>
+          <h4 id="architecture-studio-style-requirements-title">What the style requires</h4>
+          <ul class="studio-style-requirements" aria-labelledby="architecture-studio-style-requirements-title" data-studio-style-requirements></ul>
+          <p class="studio-style-qualities" data-studio-style-qualities hidden></p>
+        </div>
         <fieldset class="studio-subgroup" data-studio-style-explicit hidden>
           <legend>Explicit scope</legend>
           <p class="studio-help" id="architecture-studio-style-scope-help">Choose members from this context. A closed boundary also checks connections crossing the scope.</p>
@@ -329,6 +378,10 @@
         </fieldset>
         <fieldset class="studio-subgroup">
           <legend>Role bindings</legend>
+          <div class="studio-actions">
+            <button type="button" data-studio-style-suggest aria-describedby="architecture-studio-style-suggest-help">Suggest roles</button>
+          </div>
+          <p class="studio-help" id="architecture-studio-style-suggest-help" data-studio-style-suggest-help></p>
           <div class="studio-field-grid" data-studio-style-roles></div>
         </fieldset>
         <div class="studio-actions">
@@ -337,7 +390,6 @@
           <button type="button" data-studio-style-save>Save style claim</button>
           <button type="button" data-studio-style-remove disabled>Remove selected claim</button>
         </div>
-        <p class="studio-help" id="architecture-studio-style-description" data-studio-style-description></p>
         <p class="studio-notice" data-studio-style-status role="status"></p>
         <div data-studio-style-results></div>
       </form>
@@ -402,10 +454,10 @@
             <select id="architecture-studio-sweep-workload" data-studio-sweep-workload required></select>
           </div>
           <div class="studio-field">
-            <label for="architecture-studio-sweep-schedule">Arrival schedule</label>
+            <label for="architecture-studio-sweep-schedule">Arrival pattern</label>
             <select id="architecture-studio-sweep-schedule" data-studio-sweep-schedule>
-              <option value="poisson">Poisson arrivals</option>
-              <option value="periodic">Periodic arrivals</option>
+              <option value="poisson">Stochastic (random arrivals)</option>
+              <option value="periodic">Periodic (steady rate)</option>
             </select>
           </div>
           <label class="studio-field" for="architecture-studio-sweep-counts">Replica counts

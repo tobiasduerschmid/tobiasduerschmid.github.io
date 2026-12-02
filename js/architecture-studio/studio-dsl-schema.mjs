@@ -52,6 +52,17 @@ export function measured(type, unit) {
 export const milliseconds = measured(number, 'ms');
 export const watts = measured(number, 'W');
 
+/** A share written as a percentage with an optional `%`: `95 %` reads as 0.95. */
+export const percentage = {
+  syntax: number.syntax.flatMap(sequence => [sequence, [...sequence, literalSyntax('%')]]),
+  read(cursor, path) {
+    const value = number.read(cursor, path);
+    if (cursor.peek()?.kind === 'symbol' && cursor.peek().value === '%') cursor.take();
+    return value / 100;
+  },
+  write: value => [String(Number((value * 100).toPrecision(12))), '%'],
+};
+
 export function nullable(type, nullWord) {
   return {
     syntax: [...type.syntax, [literalSyntax(nullWord)]],

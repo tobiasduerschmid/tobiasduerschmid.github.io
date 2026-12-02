@@ -83,6 +83,8 @@ test('Fit includes elements separated by many viewport heights', async ({ page }
   await panCanvas(page, canvas, 0, 7000);
   await button(page, 'Add Decoder').dragTo(canvas, { targetPosition: { x: 140, y: 180 } });
   await button(page, 'Fit diagram').click();
+  // The design path sits above the canvas, so the canvas's lower edge can start below the fold.
+  await canvas.scrollIntoViewIfNeeded();
 
   await expect(receiver).toBeInViewport({ ratio: .95 });
   await expect(button(canvas, 'decoder5')).toBeInViewport({ ratio: .95 });

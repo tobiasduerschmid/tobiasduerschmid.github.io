@@ -1,4 +1,5 @@
 const { expect, test } = require('@playwright/test');
+const { showAllMeasurements } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 
 const button = (area, name) => area.getByRole('button', { name, exact: typeof name === 'string' });
@@ -57,6 +58,7 @@ test('a missing input handler marks only its wire and receiving port, and the re
   await button(studio, 'Architecture').click();
   await expect(port).not.toHaveAccessibleDescription(/handler/i);
   await button(studio, 'Run simulation').click();
+  await showAllMeasurements(studio);
   await expect(studio.getByRole('table', { name: 'Observed workload latency', exact: true })).toBeVisible();
   await button(studio, 'Undo').click();
   await expect(alert).toContainText('decoder4.input1');

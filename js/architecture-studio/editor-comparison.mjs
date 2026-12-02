@@ -96,12 +96,15 @@ export function mountDesignComparison(root, host) {
 
   setOptions(candidate, [{ value: 'current', label: 'Open design' }, ...choices], 'current', 'Choose a candidate design');
   refreshBaseline();
-  capture.addEventListener('click', () => {
-    captured = structuredClone(current);
+  /** Hold a copy of a design as the comparison baseline; Results' Keep as baseline captures the same design. */
+  function captureDesign(design) {
+    captured = structuredClone(design);
     refreshBaseline();
     baseline.value = 'captured';
     clearEvidence(`Captured ${captured.title} as the baseline.`);
-  });
+  }
+
+  capture.addEventListener('click', () => captureDesign(current));
   form.addEventListener('change', () => clearEvidence());
 
   form.addEventListener('submit', event => {
@@ -118,10 +121,13 @@ export function mountDesignComparison(root, host) {
     });
   });
 
-  return next => {
-    if (current && current !== next && candidate.value === 'current' && results.hasAttribute('data-studio-comparison-ready')) {
-      clearEvidence('The open design changed. Simulate both designs to refresh the comparison.');
-    }
-    current = next;
+  return {
+    update(next) {
+      if (current && current !== next && candidate.value === 'current' && results.hasAttribute('data-studio-comparison-ready')) {
+        clearEvidence('The open design changed. Simulate both designs to refresh the comparison.');
+      }
+      current = next;
+    },
+    capture: captureDesign,
   };
 }

@@ -1,9 +1,12 @@
 import { connectorAttachmentEdge, connectorType } from './diagram-connectors.mjs';
+import { connectorCrossings } from './diagram-network.mjs';
 import { namedConnectorProtocols } from './analysis.mjs';
 import { diagramEndpoints } from './diagram-commands.mjs';
 import { diagramScope } from './diagram-projection.mjs';
-import { button, fieldGrid, idOptions, node, numberField, readFields, selectField, setOptions, subgroup } from './editor-forms.mjs';
+import { button, fieldGrid, idOptions, node, numberField, readFields, selectField, setOptions, subgroup, wrapField } from './editor-forms.mjs';
+import { connectorChoices, connectorMeaning } from './connector-catalog.mjs';
 import { choices, disclosure, identifierField, optionalSelect } from './diagram-properties-controls.mjs';
+import { styleVocabulary } from './style-guidance.mjs';
 
 const protocolChoices = () => Object.entries(namedConnectorProtocols).map(([value, protocol]) => ({ value, label: protocol.label }));
 const overflowChoices = choices({ drop: 'Drop new event', block: 'Wait for space' });
@@ -23,8 +26,8 @@ function choiceSetting(label, options, value, inherited) {
 const settingField = {
   delayMs: (value, inherited, kind) => numericSetting(kind === 'call-return' ? 'Request delay (ms)' : 'Transfer delay (ms)', value, inherited),
   replyDelayMs: (value, inherited) => numericSetting('Reply delay (ms)', value, inherited),
-  timeoutMs: (value, inherited) => numericSetting('Reply timeout (ms)', value, inherited),
-  capacity: (value, inherited) => numericSetting('Waiting capacity', value, inherited, { integer: true }),
+  timeoutMs: (value, inherited, kind) => numericSetting(kind === 'correlated-join' ? 'Join timeout (ms)' : 'Reply timeout (ms)', value, inherited),
+  capacity: (value, inherited) => numericSetting('Capacity (items)', value, inherited, { integer: true, min: 1 }),
   retryMs: (value, inherited) => numericSetting('Retry interval (ms)', value, inherited),
   overflow: (value, inherited) => choiceSetting('When full', overflowChoices, value, inherited),
   blocking: (value, inherited) => choiceSetting('Caller behavior', blockingChoices, value, inherited),
@@ -101,25 +104,51 @@ function attachmentList(form, connector, model, activate) {
   form.append(details);
 }
 
-function instanceProperties(form, connector, model, activate) {
-  const id = identifierField('Connector instance ID', connector.id);
-  const type = selectField('Connector type', idOptions(model.connectorTypes), connector.type);
-  const settings = subgroup('Instance overrides');
-  form.append(fieldGrid({ id, type }), settings);
-  const drafts = new Map([[connector.type, connector.settings]]);
-  let current;
-  let parameters;
-  function refresh() {
-    if (parameters) drafts.set(current, parameters());
-    current = type.read();
-    if (!current) return;
-    const definition = connectorType(model, current);
-    parameters = settingsEditor(settings, definition.kind, drafts.get(current), 'Blank fields inherit settings from the connector type.', definition.settings);
+/**
+ * The one Connector type field of a selected connector, a line or a connector instance: every line mode, catalog
+ * entry and Library type, grouped, with the meaning of the chosen one under it. A change converts the connector at
+ * once; a refused change shows the saved type again.
+ */
+export function connectorTypeField(model, view, item) {
+  const control = node('select');
+  control.required = true;
+  const groups = new Map();
+  // On the top-level Architecture, the connector types the declared style allows come first.
+  const style = view.assembly === undefined && view.kind === 'topology' ? styleVocabulary(model) : null;
+  for (const choice of connectorChoices(model, view, item, style)) {
+    if (!groups.has(choice.group)) {
+      const group = node('optgroup');
+      group.label = choice.group;
+      groups.set(choice.group, group);
+    }
+    groups.get(choice.group).append(new Option(choice.label, choice.value, choice.selected, choice.selected));
   }
-  type.control.addEventListener('change', refresh);
-  refresh();
+  control.append(...groups.values());
+  control.dataset.studioRevert = '';
+  const field = wrapField('Connector type', control);
+  const meaning = node('p', '', 'studio-help studio-connector-meaning');
+  meaning.dataset.studioConnectorMeaning = '';
+  meaning.id = `${control.id}-meaning`;
+  control.setAttribute('aria-describedby', meaning.id);
+  // The connector's own type is explained with its instance overrides; another choice as the catalog or Library has it.
+  const saved = control.value;
+  const explain = () => { meaning.textContent = connectorMeaning(control.value, model, control.value === saved ? item.record.settings : undefined); };
+  control.addEventListener('change', explain);
+  control.addEventListener('studio-revert', explain);
+  explain();
+  field.wrapper.append(meaning);
+  return field;
+}
+
+function instanceProperties(form, connector, model, view, item, activate) {
+  const id = identifierField('Connector instance ID', connector.id);
+  const typeField = connectorTypeField(model, view, item);
+  const settings = subgroup('Instance overrides');
+  form.append(fieldGrid({ id, connectorType: typeField }), settings);
+  const definition = connectorType(model, connector.type);
+  const parameters = settingsEditor(settings, definition.kind, connector.settings, 'Blank fields inherit settings from the connector type.', definition.settings);
   attachmentList(form, connector, model, activate);
-  return () => ({ id: id.read(), type: type.read(), settings: parameters() });
+  return () => ({ id: id.read(), connectorType: typeField.read(), settings: parameters() });
 }
 
 function attachmentProperties(form, item, view, model) {
@@ -154,6 +183,10 @@ function attachmentProperties(form, item, view, model) {
 
 export function namedConnectorProperties(form, item, view, model, activate) {
   if (item.kind === 'connector-type') return typeProperties(form, item.record);
-  if (item.kind === 'connector-instance') return instanceProperties(form, item.record, model, activate);
+  if (item.kind === 'connector-instance') {
+    const read = instanceProperties(form, item.record, model, view, item, activate);
+    if (!view.assembly) for (const { sentence } of connectorCrossings(model, item.record)) form.append(node('p', `This connector ${sentence}.`, 'studio-help'));
+    return read;
+  }
   if (item.kind === 'connector-attachment') return attachmentProperties(form, item, view, model);
 }

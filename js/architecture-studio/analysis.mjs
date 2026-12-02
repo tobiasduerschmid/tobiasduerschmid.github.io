@@ -16,9 +16,9 @@ function records(value, path2, report, optional2 = false) {
     return [];
   }
   const result = [];
-  for (const [index, row2] of value.entries()) {
+  for (const [index, row3] of value.entries()) {
     const item = `${path2}[${index}]`;
-    if (isRow(row2)) result.push({ row: row2, path: item });
+    if (isRow(row3)) result.push({ row: row3, path: item });
     else report(item, "Enter an object.");
   }
   return result;
@@ -26,16 +26,16 @@ function records(value, path2, report, optional2 = false) {
 function named(rows2, report) {
   const result = /* @__PURE__ */ new Map();
   for (const entry of rows2) {
-    const { row: row2, path: path2 } = entry;
-    if (!isId(row2.id) || result.has(row2.id)) report(`${path2}.id`, "Enter a unique identifier in this scope.");
-    else result.set(row2.id, entry);
+    const { row: row3, path: path2 } = entry;
+    if (!isId(row3.id) || result.has(row3.id)) report(`${path2}.id`, "Enter a unique identifier in this scope.");
+    else result.set(row3.id, entry);
   }
   return result;
 }
 function portEvents(ports, report) {
   const result = /* @__PURE__ */ new Map();
-  for (const [id2, { row: row2, path: path2 }] of ports) {
-    if (isId(row2.event)) result.set(id2, row2.event);
+  for (const [id2, { row: row3, path: path2 }] of ports) {
+    if (isId(row3.event)) result.set(id2, row3.event);
     else report(`${path2}.event`, "Enter a valid event type.");
   }
   return result;
@@ -57,20 +57,20 @@ function readRoleNames(value, path2, report) {
   });
   return roles;
 }
-function readScope({ row: row2, path: path2 }, report) {
-  const inputs = named(records(row2.inputs, `${path2}.inputs`, report), report);
-  const outputs = named(records(row2.outputs, `${path2}.outputs`, report), report);
+function readScope({ row: row3, path: path2 }, report) {
+  const inputs = named(records(row3.inputs, `${path2}.inputs`, report), report);
+  const outputs = named(records(row3.outputs, `${path2}.outputs`, report), report);
   for (const [id2, item] of outputs) {
     if (inputs.has(id2)) report(`${item.path}.id`, "Use distinct input and output names.");
   }
   return {
-    hostRoles: readRoleNames(row2.hostRoles, `${path2}.hostRoles`, report),
+    hostRoles: readRoleNames(row3.hostRoles, `${path2}.hostRoles`, report),
     ports: { input: portEvents(inputs, report), output: portEvents(outputs, report) },
     inputs,
     outputs,
-    instances: named(records(row2.instances, `${path2}.instances`, report), report),
-    occurrences: named(records(row2.assemblies, `${path2}.assemblies`, report, true), report),
-    connections: named(records(row2.connections, `${path2}.connections`, report), report)
+    instances: named(records(row3.instances, `${path2}.instances`, report), report),
+    occurrences: named(records(row3.assemblies, `${path2}.assemblies`, report, true), report),
+    connections: named(records(row3.connections, `${path2}.connections`, report), report)
   };
 }
 function checkHostBindings(occurrence, enclosing, desired, report) {
@@ -92,11 +92,11 @@ function checkHostBindings(occurrence, enclosing, desired, report) {
 }
 function memberPorts(scope, scopes, types, report) {
   const result = /* @__PURE__ */ new Map();
-  for (const [id2, { row: row2, path: path2 }] of scope.instances) {
-    if (!isId(row2.type) || !types.has(row2.type)) report(`${path2}.type`, "Choose an existing component type.");
-    else result.set(id2, types.get(row2.type));
-    if (typeof row2.host !== "string" || !scope.hostRoles.has(row2.host)) report(`${path2}.host`, "Choose a host role in this scope.");
-    if (typeof row2.queue !== "number" || !Number.isInteger(row2.queue) || row2.queue < 0 || row2.queue > 1e4) {
+  for (const [id2, { row: row3, path: path2 }] of scope.instances) {
+    if (!isId(row3.type) || !types.has(row3.type)) report(`${path2}.type`, "Choose an existing component type.");
+    else result.set(id2, types.get(row3.type));
+    if (typeof row3.host !== "string" || !scope.hostRoles.has(row3.host)) report(`${path2}.host`, "Choose a host role in this scope.");
+    if (typeof row3.queue !== "number" || !Number.isInteger(row3.queue) || row3.queue < 0 || row3.queue > 1e4) {
       report(`${path2}.queue`, "Enter a queue capacity from 0 to 10000.");
     }
   }
@@ -123,21 +123,21 @@ function endpointEvent(address, direction2, members, path2, report) {
 }
 function checkBoundary(ports, direction2, members, report) {
   const field2 = direction2 === "input" ? "to" : "from";
-  for (const { row: row2, path: path2 } of ports.values()) {
-    const event = endpointEvent(row2[field2], direction2, members, `${path2}.${field2}`, report);
-    if (event && isId(row2.event) && event !== row2.event) report(`${path2}.event`, "The boundary and bound port must carry the same event type.");
+  for (const { row: row3, path: path2 } of ports.values()) {
+    const event = endpointEvent(row3[field2], direction2, members, `${path2}.${field2}`, report);
+    if (event && isId(row3.event) && event !== row3.event) report(`${path2}.event`, "The boundary and bound port must carry the same event type.");
   }
 }
 function checkConnections(connections, members, report) {
-  for (const { row: row2, path: path2 } of connections.values()) {
-    const from = endpointEvent(row2.from, "output", members, `${path2}.from`, report);
-    const to = endpointEvent(row2.to, "input", members, `${path2}.to`, report);
+  for (const { row: row3, path: path2 } of connections.values()) {
+    const from = endpointEvent(row3.from, "output", members, `${path2}.from`, report);
+    const to = endpointEvent(row3.to, "input", members, `${path2}.to`, report);
     if (from && to && from !== to) report(path2, "Both ports must carry the same event type.");
-    if (row2.mode !== "queue" && row2.mode !== "call" && row2.mode !== "dispatch") report(`${path2}.mode`, "Choose queued, blocking call, or dispatch.");
-    if (typeof row2.delayMs !== "number" || !Number.isFinite(row2.delayMs) || row2.delayMs < 0 || row2.delayMs > 1e12) {
+    if (row3.mode !== "queue" && row3.mode !== "call" && row3.mode !== "dispatch") report(`${path2}.mode`, "Choose queued, blocking call, or dispatch.");
+    if (typeof row3.delayMs !== "number" || !Number.isFinite(row3.delayMs) || row3.delayMs < 0 || row3.delayMs > 1e12) {
       report(`${path2}.delayMs`, "Enter a finite delay in milliseconds from 0 to one trillion.");
     }
-    if (row2.weight !== void 0 && (row2.mode !== "dispatch" || typeof row2.weight !== "number" || !Number.isFinite(row2.weight) || row2.weight <= 0 || row2.weight > 1e12)) {
+    if (row3.weight !== void 0 && (row3.mode !== "dispatch" || typeof row3.weight !== "number" || !Number.isFinite(row3.weight) || row3.weight <= 0 || row3.weight > 1e12)) {
       report(`${path2}.weight`, "Give a dispatch connection a positive finite weight of at most one trillion.");
     }
   }
@@ -148,8 +148,8 @@ function checkRecursion(scopes, report) {
   function visit(id2) {
     if (complete.has(id2)) return;
     chain.add(id2);
-    for (const { row: row2, path: path2 } of scopes.get(id2).occurrences.values()) {
-      const next = row2.definition;
+    for (const { row: row3, path: path2 } of scopes.get(id2).occurrences.values()) {
+      const next = row3.definition;
       if (typeof next !== "string" || !scopes.has(next)) continue;
       if (chain.has(next)) report(`${path2}.definition`, "An assembly library cannot recursively contain itself.");
       else visit(next);
@@ -170,11 +170,11 @@ function checkAssemblySource(model) {
   if (declared.size > 96) report("assemblyLibrary", "Keep the library within 96 definitions.");
   if (issues.some((issue) => issue.path === "assemblyLibrary")) return { issues, definitions };
   for (const [id2, item] of declared) {
-    const { row: row2, path: path2 } = item;
-    if (row2.kind !== "component" && row2.kind !== "connector") report(`${path2}.kind`, "Choose a component or connector definition.");
-    if (row2.label !== void 0 && typeof row2.label !== "string") report(`${path2}.label`, "Enter a text label.");
+    const { row: row3, path: path2 } = item;
+    if (row3.kind !== "component" && row3.kind !== "connector") report(`${path2}.kind`, "Choose a component or connector definition.");
+    if (row3.label !== void 0 && typeof row3.label !== "string") report(`${path2}.label`, "Enter a text label.");
     scopes.set(id2, readScope(item, report));
-    definitions.set(id2, { definition: row2, path: path2 });
+    definitions.set(id2, { definition: row3, path: path2 });
   }
   checkRecursion(scopes, report);
   const types = primitiveSignatures(model);
@@ -413,6 +413,7 @@ function elaborateAssemblies(model) {
 // js/architecture-studio/model.mjs
 var VERSION = 1;
 var MAX_TIME_MS = 1e12;
+var MAX_HORIZON_MS = 8e9;
 var MAX_FILE_LENGTH = 512 * 1024;
 var ID2 = /^[A-Za-z][A-Za-z0-9_-]{0,39}$/;
 var ADDRESS2 = /^[A-Za-z][A-Za-z0-9_-]{0,39}\.[A-Za-z][A-Za-z0-9_-]{0,39}$/;
@@ -430,19 +431,19 @@ function rows(list, path2, report, limit = 32) {
     return [];
   }
   const entries = [];
-  for (const [index, row2] of list.entries()) {
+  for (const [index, row3] of list.entries()) {
     const itemPath = `${path2}[${index}]`;
-    if (isRecord(row2)) entries.push([row2, itemPath]);
+    if (isRecord(row3)) entries.push([row3, itemPath]);
     else report(itemPath, "Enter an object.");
   }
   return entries;
 }
 function indexById(entries, report) {
   const indexed = /* @__PURE__ */ new Map();
-  for (const [row2, path2] of entries) {
-    if (!isId2(row2.id)) report(`${path2}.id`, "Use an identifier up to 40 characters that starts with a letter and contains only letters, digits, underscores, or hyphens.");
-    else if (indexed.has(row2.id)) report(`${path2}.id`, `The identifier ${row2.id} is already in use here.`);
-    else indexed.set(row2.id, row2);
+  for (const [row3, path2] of entries) {
+    if (!isId2(row3.id)) report(`${path2}.id`, "Use an identifier up to 40 characters that starts with a letter and contains only letters, digits, underscores, or hyphens.");
+    else if (indexed.has(row3.id)) report(`${path2}.id`, `The identifier ${row3.id} is already in use here.`);
+    else indexed.set(row3.id, row3);
   }
   return indexed;
 }
@@ -671,6 +672,10 @@ function checkWorkloads(workloads, ports, report, forRun) {
       if (workload.untilMs < workload.startMs) report(`${path2}.untilMs`, "End the input window at or after its start.");
     }
     checkQuantity(workload.deadlineMs, `${path2}.deadlineMs`, report, { positive: true });
+    const share = workload.onTimeTarget;
+    if (share !== void 0 && !(Number.isFinite(share) && share > 0 && share <= 1)) {
+      report(`${path2}.onTimeTarget`, "Enter a share above 0% and at most 100%.");
+    }
   }
 }
 function checkExperiment(experiment, report) {
@@ -678,7 +683,7 @@ function checkExperiment(experiment, report) {
     report("experiment", "Enter the experiment settings.");
     return;
   }
-  checkQuantity(experiment.horizonMs, "experiment.horizonMs", report, { positive: true });
+  checkQuantity(experiment.horizonMs, "experiment.horizonMs", report, { positive: true, max: MAX_HORIZON_MS });
   checkInteger(experiment.replications, 1, 200, "experiment.replications", report);
   checkInteger(experiment.seed, 0, 4294967295, "experiment.seed", report);
   const { observationStartMs = 0, observationEndMs = experiment.horizonMs } = experiment;
@@ -1463,6 +1468,199 @@ function evaluateTacticConsequences(plan, before, after) {
   });
 }
 
+// js/architecture-studio/connector-elements.ts
+var slots = [
+  ["join", "Join"],
+  ["shared", "shared Buffer"],
+  ["distribute", "Distribute"],
+  ["receiver", "receiver Buffer"],
+  ["transfer", "Transfer"],
+  ["deliver", "Deliver"],
+  ["reply", "Reply"]
+];
+var orderSentence = `The order is ${slots.map(([, name]) => name).join(", ")}.`;
+var slotOf = (element) => element.element === "buffer" ? element.scope : element.element;
+var elementRules = Object.freeze({
+  bufferForWaiting: "Wait and poll need a buffer to hold the item.",
+  readyForSharedWaiting: "With only a shared buffer, waiting needs Distribute to one ready receiver.",
+  directOnly: "Join and Reply carry each item straight to its receiver, so they combine with no buffer.",
+  joinOrReply: "Join and Reply cannot be combined.",
+  replyNeedsCallRoles: "Reply needs the request and reply roles of a call\u2013return connector type.",
+  callRolesNeedReply: "A connector type with request and reply roles needs Reply.",
+  required: "Add {name}: every connector has one Distribute, one Transfer and one Deliver."
+});
+var freeze = (elements) => Object.freeze(elements.map((element) => Object.freeze(element)));
+var fanout = (to) => [{ element: "distribute", to }, { element: "transfer", delayMs: 0 }, { element: "deliver", whenBusy: "reject" }];
+var queue = [
+  { element: "buffer", scope: "shared", capacity: 8, whenFull: "drop-newest" },
+  { element: "distribute", to: "one-ready" },
+  { element: "transfer", delayMs: 0 },
+  { element: "deliver", whenBusy: "poll", retryMs: 1 }
+];
+var presets = Object.freeze({
+  broadcast: freeze(fanout("all")),
+  "publish-subscribe": freeze(fanout("matching")),
+  pipe: freeze([
+    { element: "buffer", scope: "shared", capacity: 8, whenFull: "block" },
+    { element: "distribute", to: "one-ready" },
+    { element: "transfer", delayMs: 0 },
+    { element: "deliver", whenBusy: "wait" }
+  ]),
+  "message-queue": freeze(queue),
+  "competing-queue": freeze(queue),
+  "correlated-join": freeze([{ element: "join", timeoutMs: 1e3 }, ...fanout("all")]),
+  "call-return": freeze([...fanout("all"), { element: "reply", timeoutMs: 1e3, replyDelayMs: 0, callerWaits: true }])
+});
+function presetElements(kind2) {
+  return presets[kind2].map((element) => ({ ...element }));
+}
+function elementPipeline(elements) {
+  const pipeline = {};
+  for (const element of elements) pipeline[slotOf(element)] = element;
+  return pipeline;
+}
+function settingTargets(elements) {
+  const { join: join2, shared, deliver, reply } = elementPipeline(elements);
+  const keys = /* @__PURE__ */ new Set(["delayMs"]);
+  if (shared) keys.add("capacity").add("overflow");
+  if (deliver?.whenBusy === "poll") keys.add("retryMs");
+  if (join2 || reply) keys.add("timeoutMs");
+  if (reply) keys.add("replyDelayMs").add("blocking");
+  return keys;
+}
+function applySettings(elements, settings = {}) {
+  return elements.map((element) => {
+    switch (element.element) {
+      case "transfer":
+        return settings.delayMs === void 0 ? { ...element } : { ...element, delayMs: settings.delayMs };
+      case "buffer":
+        if (element.scope !== "shared") return { ...element };
+        return {
+          ...element,
+          ...settings.capacity !== void 0 && { capacity: settings.capacity },
+          ...settings.overflow !== void 0 && { whenFull: settings.overflow === "drop" ? "drop-newest" : "block" }
+        };
+      case "deliver":
+        return element.whenBusy === "poll" && settings.retryMs !== void 0 ? { ...element, retryMs: settings.retryMs } : { ...element };
+      case "join":
+        return settings.timeoutMs === void 0 ? { ...element } : { ...element, timeoutMs: settings.timeoutMs };
+      case "reply":
+        return {
+          ...element,
+          ...settings.timeoutMs !== void 0 && { timeoutMs: settings.timeoutMs },
+          ...settings.replyDelayMs !== void 0 && { replyDelayMs: settings.replyDelayMs },
+          ...settings.blocking !== void 0 && { callerWaits: settings.blocking }
+        };
+      default:
+        return { ...element };
+    }
+  });
+}
+function connectorElements(type, overrides) {
+  const base = type.elements ? type.elements.map((element) => ({ ...element })) : presetElements(type.kind);
+  return applySettings(applySettings(base, type.settings), overrides);
+}
+function admitsSeveralReceivers(base) {
+  return namedConnectorProtocols[base].maximum.output > 1;
+}
+function classifyElements(elements, base) {
+  const { join: join2, shared, distribute, deliver, reply } = elementPipeline(elements);
+  if (reply) return "call-return";
+  if (join2) return "correlated-join";
+  if (distribute?.to === "matching") return "publish-subscribe";
+  if (shared) {
+    if (shared.whenFull === "block" && deliver?.whenBusy === "wait") return "pipe";
+    return base !== void 0 && admitsSeveralReceivers(base) ? "competing-queue" : "message-queue";
+  }
+  return "broadcast";
+}
+var row = (value) => Boolean(value && typeof value === "object" && !Array.isArray(value));
+var finiteTime = (value, minimum = 0) => typeof value === "number" && Number.isFinite(value) && value >= minimum && value <= 1e12;
+var timeMessage = "Enter a finite time in milliseconds within the supported range.";
+var choice = (values) => (value) => values.includes(value);
+var parameterChecks = {
+  join: { timeoutMs: (value) => finiteTime(value, Number.MIN_VALUE) ? void 0 : timeMessage },
+  buffer: {
+    scope: (value) => choice(["shared", "receiver"])(value) ? void 0 : "Choose shared or receiver.",
+    capacity: (value) => Number.isInteger(value) && value >= 1 && value <= 1e4 ? void 0 : "Enter a capacity from 1 to 10000 items.",
+    whenFull: (value) => choice(["block", "drop-newest", "drop-oldest"])(value) ? void 0 : "Choose block, drop-newest or drop-oldest."
+  },
+  distribute: { to: (value) => choice(["all", "matching", "one-ready"])(value) ? void 0 : "Choose all, matching or one-ready." },
+  transfer: { delayMs: (value) => finiteTime(value) ? void 0 : timeMessage },
+  deliver: {
+    whenBusy: (value) => choice(["reject", "wait", "poll"])(value) ? void 0 : "Choose reject, wait or poll.",
+    retryMs: (value) => value === void 0 || finiteTime(value, Number.MIN_VALUE) ? void 0 : timeMessage
+  },
+  reply: {
+    timeoutMs: (value) => finiteTime(value, Number.MIN_VALUE) ? void 0 : timeMessage,
+    replyDelayMs: (value) => finiteTime(value) ? void 0 : timeMessage,
+    callerWaits: (value) => typeof value === "boolean" ? void 0 : "Enter true or false."
+  }
+};
+function checkElement(value, index) {
+  if (!row(value) || typeof value.element !== "string" || !Object.hasOwn(parameterChecks, value.element)) {
+    return [{ index, field: "element", message: "Choose join, buffer, distribute, transfer, deliver or reply." }];
+  }
+  const checks = parameterChecks[value.element];
+  const issues = [];
+  for (const key of Object.keys(value)) {
+    if (key !== "element" && !Object.hasOwn(checks, key)) issues.push({ index, field: key, message: "This parameter is unavailable for this element." });
+  }
+  for (const [key, check] of Object.entries(checks)) {
+    const message = check(value[key]);
+    if (message) issues.push({ index, field: key, message });
+  }
+  if (value.element === "deliver" && value.whenBusy === "poll" && value.retryMs === void 0) {
+    issues.push({ index, field: "retryMs", message: "Enter a retry interval for poll." });
+  }
+  return issues.length ? issues : value;
+}
+function orderIssues(elements) {
+  const issues = [];
+  const rank = (slot) => slots.findIndex(([name]) => name === slot);
+  const seen = /* @__PURE__ */ new Set();
+  let furthest = -1;
+  for (const [index, element] of elements.entries()) {
+    const slot = slotOf(element);
+    const [, name] = slots[rank(slot)];
+    if (seen.has(slot)) {
+      issues.push({ index, message: `Use one ${name}.` });
+      continue;
+    }
+    seen.add(slot);
+    if (rank(slot) < furthest) {
+      issues.push({ index, message: `${name} is out of order: place it before ${slots[furthest][1]}. ${orderSentence}` });
+      continue;
+    }
+    furthest = rank(slot);
+  }
+  for (const slot of ["distribute", "transfer", "deliver"]) {
+    if (!seen.has(slot)) issues.push({ message: elementRules.required.replace("{name}", slots[rank(slot)][1]) });
+  }
+  return issues;
+}
+function compositionIssues(pipeline, callRoles) {
+  const { join: join2, shared, distribute, receiver: receiver2, deliver, reply } = pipeline;
+  const issues = [];
+  const holds = deliver.whenBusy !== "reject";
+  if (holds && !shared && !receiver2) issues.push({ message: elementRules.bufferForWaiting });
+  else if (holds && shared && !receiver2 && distribute.to !== "one-ready") issues.push({ message: elementRules.readyForSharedWaiting });
+  if ((join2 || reply) && (shared || receiver2)) issues.push({ message: elementRules.directOnly });
+  if (join2 && reply) issues.push({ message: elementRules.joinOrReply });
+  if (reply && !callRoles) issues.push({ message: elementRules.replyNeedsCallRoles });
+  if (!reply && callRoles) issues.push({ message: elementRules.callRolesNeedReply });
+  return issues;
+}
+function elementIssues(value, callRoles) {
+  if (!Array.isArray(value) || value.length > slots.length) return [{ message: `Enter a list of up to ${slots.length} elements.` }];
+  const checked = value.map(checkElement);
+  const malformed = checked.flatMap((result) => Array.isArray(result) ? result : []);
+  if (malformed.length) return malformed;
+  const elements = checked;
+  const order = orderIssues(elements);
+  return order.length ? order : compositionIssues(elementPipeline(elements), callRoles);
+}
+
 // js/architecture-studio/named-connectors.ts
 function role(id2, direction2, event = "Event", phase2) {
   return { id: id2, direction: direction2, event, ...phase2 && { phase: phase2 } };
@@ -1473,52 +1671,45 @@ function protocol(definition) {
     ...definition,
     roles: Object.freeze(roles),
     defaults: Object.freeze(definition.defaults),
-    operations: Object.freeze(definition.operations),
     maximum: Object.freeze(definition.maximum)
   });
 }
-var fanout = { input: 64, output: 64 };
+var fanout2 = { input: 64, output: 64 };
 var namedConnectorProtocols = Object.freeze({
   broadcast: protocol({
     label: "Broadcast",
     roles: [role("sender", "input"), role("receiver", "output")],
     defaults: { delayMs: 0 },
-    operations: ["select-all", "transfer"],
-    maximum: fanout
+    maximum: fanout2
   }),
   "publish-subscribe": protocol({
     label: "Publish\u2013subscribe",
     roles: [role("publisher", "input"), role("subscriber", "output")],
     defaults: { delayMs: 0 },
-    operations: ["match-subscription", "transfer"],
-    maximum: fanout
+    maximum: fanout2
   }),
   pipe: protocol({
     label: "Pipe",
     roles: [role("writer", "input"), role("reader", "output")],
-    defaults: { delayMs: 0, capacity: 8, overflow: "block" },
-    operations: ["enqueue-fifo", "transfer", "notify-ready"],
+    defaults: { delayMs: 0, capacity: 8 },
     maximum: { input: 1, output: 1 }
   }),
   "message-queue": protocol({
     label: "Message queue",
     roles: [role("producer", "input"), role("consumer", "output")],
     defaults: { delayMs: 0, capacity: 8, overflow: "drop", retryMs: 1 },
-    operations: ["enqueue-fifo", "transfer", "poll-ready"],
     maximum: { input: 64, output: 1 }
   }),
   "competing-queue": protocol({
-    label: "Competing-consumer queue",
+    label: "Competing consumers",
     roles: [role("producer", "input"), role("consumer", "output")],
     defaults: { delayMs: 0, capacity: 8, overflow: "drop", retryMs: 1 },
-    operations: ["enqueue-fifo", "choose-ready", "transfer", "poll-ready"],
-    maximum: fanout
+    maximum: fanout2
   }),
   "correlated-join": protocol({
-    label: "Correlated AND join",
+    label: "Join",
     roles: [role("branch", "input"), role("complete", "output")],
-    defaults: { delayMs: 0 },
-    operations: ["transfer", "collect-branch", "release-complete"],
+    defaults: { delayMs: 0, timeoutMs: 1e3 },
     maximum: { input: 64, output: 1 }
   }),
   "call-return": protocol({
@@ -1530,13 +1721,12 @@ var namedConnectorProtocols = Object.freeze({
       role("return", "output", "Reply", "reply")
     ],
     defaults: { delayMs: 0, replyDelayMs: 0, timeoutMs: 1e3, blocking: true },
-    operations: ["open-call", "transfer", "match-reply", "settle-call"],
-    maximum: fanout
+    maximum: fanout2
   })
 });
 var identifier = /^[A-Za-z][A-Za-z0-9_-]{0,39}$/;
 var id = (value) => typeof value === "string" && identifier.test(value);
-var row = (value) => Boolean(value && typeof value === "object" && !Array.isArray(value));
+var row2 = (value) => Boolean(value && typeof value === "object" && !Array.isArray(value));
 var kind = (value) => typeof value === "string" && Object.hasOwn(namedConnectorProtocols, value);
 var direction = (value) => value === "input" || value === "output";
 var phase = (value) => value === "request" || value === "reply";
@@ -1548,34 +1738,40 @@ function records2(value, path2, report, limit = 64) {
   }
   return value.flatMap((record2, index) => {
     const field2 = `${path2}[${index}]`;
-    if (row(record2)) return [[record2, field2]];
+    if (row2(record2)) return [[record2, field2]];
     report(field2, "Enter an object.");
     return [];
   });
 }
-function checkSettings(value, defaults, path2, report) {
-  if (!row(value)) {
+function settingProblem(key, setting, elements) {
+  if (key === "overflow" && classifyElements(elements) === "pipe") return "A pipe blocks its writer when full. Use a message queue to drop.";
+  if (!settingTargets(elements).has(key)) return "This setting is unavailable for the selected protocol.";
+  const number = typeof setting === "number" && Number.isFinite(setting);
+  switch (key) {
+    case "capacity":
+      if (number && Number.isInteger(setting) && setting === 0) return "A buffered connector holds at least one item.";
+      return number && Number.isInteger(setting) && setting >= 1 && setting <= 1e4 ? void 0 : "Enter a capacity from 1 to 10000 items.";
+    case "overflow":
+      return setting === "drop" || setting === "block" ? void 0 : "Choose drop or block.";
+    case "blocking":
+      return typeof setting === "boolean" ? void 0 : "Enter true or false.";
+    default: {
+      const minimum = key === "retryMs" || key === "timeoutMs" ? Number.MIN_VALUE : 0;
+      return number && setting >= minimum && setting <= 1e12 ? void 0 : "Enter a finite time in milliseconds within the supported range.";
+    }
+  }
+}
+function checkSettings(value, elements, path2, report) {
+  if (!row2(value)) {
     report(path2, "Enter a connector settings object.");
     return false;
   }
   let valid = true;
   for (const [key, setting] of Object.entries(value)) {
-    if (!Object.hasOwn(defaults, key)) {
-      report(`${path2}.${key}`, "This setting is unavailable for the selected protocol.");
-      valid = false;
-      continue;
-    }
-    const minimum = key === "retryMs" || key === "timeoutMs" ? Number.MIN_VALUE : 0;
-    const number = typeof setting === "number" && Number.isFinite(setting) && setting >= minimum;
-    const checks = {
-      capacity: number && Number.isInteger(setting) && setting <= 1e4,
-      overflow: setting === "drop" || setting === "block",
-      blocking: typeof setting === "boolean"
-    };
-    if (!(checks[key] ?? (number && setting <= 1e12))) {
-      report(`${path2}.${key}`, key === "capacity" ? "Enter a waiting capacity from 0 to 10000." : key === "overflow" ? "Choose drop or block." : key === "blocking" ? "Enter true or false." : "Enter a finite time in milliseconds within the supported range.");
-      valid = false;
-    }
+    const problem = settingProblem(key, setting, elements);
+    if (!problem) continue;
+    report(`${path2}.${key}`, problem);
+    valid = false;
   }
   return valid;
 }
@@ -1601,10 +1797,17 @@ function checkRoles(value, protocol2, path2, report) {
   }
   return roles;
 }
+function checkElements(value, protocol2, path2, report) {
+  const issues = elementIssues(value, protocol2.roles.some((role2) => role2.phase !== void 0));
+  for (const { index, field: field2, message } of issues) {
+    report(index === void 0 ? path2 : `${path2}[${index}]${field2 === void 0 ? "" : `.${field2}`}`, message);
+  }
+  return issues.length === 0;
+}
 function readTypes(value, report) {
   const result = /* @__PURE__ */ new Map();
   for (const [record2, path2] of records2(value === void 0 ? [] : value, "connectorTypes", report)) {
-    const { id: name, kind: program, roles, settings } = record2;
+    const { id: name, kind: program, roles, settings, elements } = record2;
     if (!id(name) || result.has(name)) {
       report(`${path2}.id`, "Use a unique connector type identifier.");
       continue;
@@ -1615,8 +1818,10 @@ function readTypes(value, report) {
     }
     const descriptor = namedConnectorProtocols[program];
     const fields = checkRoles(roles, descriptor, `${path2}.roles`, report);
-    const defaults = settings !== void 0 && checkSettings(settings, descriptor.defaults, `${path2}.settings`, report) ? settings : void 0;
-    result.set(name, { id: name, kind: program, roles: fields, settings: defaults });
+    const authored = elements !== void 0 && checkElements(elements, descriptor, `${path2}.elements`, report) ? elements : void 0;
+    const pipeline = authored ?? presetElements(program);
+    const defaults = settings !== void 0 && checkSettings(settings, pipeline, `${path2}.settings`, report) ? settings : void 0;
+    result.set(name, { id: name, kind: program, roles: fields, settings: defaults, ...authored && { elements: authored } });
   }
   return result;
 }
@@ -1642,6 +1847,7 @@ function attachmentPort(members, endpoint) {
 }
 function readAttachments(value, type, members, connector, report) {
   const roles = new Map(type.roles.map((role2) => [role2.id, role2]));
+  const subscribes = elementPipeline(connectorElements(type)).distribute.to === "matching";
   const attachments = [];
   const endpoints = /* @__PURE__ */ new Set();
   for (const [binding, field2] of records2(value, connector.path, report, 128)) {
@@ -1664,7 +1870,7 @@ function readAttachments(value, type, members, connector, report) {
     }
     if (endpoints.has(endpoint)) report(`${field2}.endpoint`, "Attach this member port only once to this connector.");
     endpoints.add(endpoint);
-    if (match !== void 0 && (type.kind !== "publish-subscribe" || role2.direction !== "output" || !id(match))) {
+    if (match !== void 0 && (!subscribes || role2.direction !== "output" || !id(match))) {
       report(`${field2}.match`, "Match one topic identifier on a subscriber attachment, or omit the match.");
     }
     attachments.push({
@@ -1683,17 +1889,19 @@ function readAttachments(value, type, members, connector, report) {
 function checkedCounts(connector, roles, report, forRun) {
   const { id: name, kind: kind2, attachments, path: path2 } = connector;
   const field2 = `${path2}.attachments`;
-  if (kind2 !== "call-return") {
-    const maximum = namedConnectorProtocols[kind2].maximum;
+  const { join: join2, distribute, reply } = elementPipeline(connector.elements);
+  if (!reply) {
+    const limits = namedConnectorProtocols[kind2].maximum;
+    const maximum = { input: limits.input, output: join2 ? 1 : limits.output };
     for (const direction2 of ["input", "output"]) {
       const count = attachments.filter((binding) => binding.direction === direction2).length;
       if (count > maximum[direction2]) report(field2, `This protocol accepts up to ${maximum[direction2]} ${direction2} attachment(s).`);
-      const minimum = kind2 === "correlated-join" && direction2 === "input" ? 2 : 1;
+      const minimum = join2 && direction2 === "input" ? 2 : 1;
       if (forRun && count < minimum) {
         const role2 = roles.find((item) => item.direction === direction2);
         const memberDirection = direction2 === "input" ? "output" : "input";
         const ports = minimum === 1 ? `a component ${memberDirection} port` : `two distinct component ${memberDirection} ports`;
-        const participants = kind2 === "publish-subscribe" ? direction2 === "input" ? " publisher" : " subscriber" : "";
+        const participants = distribute.to === "matching" ? direction2 === "input" ? " publisher" : " subscriber" : "";
         report(
           field2,
           `Connect ${name}.${role2.id} to ${ports} carrying ${role2.event}.${participants ? ` The bus needs a${participants} before it can run.` : ""}`,
@@ -1782,16 +1990,14 @@ function readScope2(scope, members, types, path2, report) {
       report(`${item}.type`, "Choose a connector type declared in the library.");
       continue;
     }
-    const protocol2 = namedConnectorProtocols[type.kind];
-    const overrides = settings !== void 0 && checkSettings(settings, protocol2.defaults, `${item}.settings`, report) ? settings : void 0;
+    const overrides = settings !== void 0 && checkSettings(settings, connectorElements(type), `${item}.settings`, report) ? settings : void 0;
     const connector = {
       id: name,
       type: type.id,
       kind: type.kind,
       path: item,
-      operations: protocol2.operations,
-      attachments: readAttachments(attachments, type, members, { name, path: `${item}.attachments` }, report),
-      settings: { ...protocol2.defaults, ...type.settings, ...overrides }
+      elements: connectorElements(type, overrides),
+      attachments: readAttachments(attachments, type, members, { name, path: `${item}.attachments` }, report)
     };
     checkedCounts(connector, type.roles, report, false);
     for (const binding of connector.attachments) if (binding.direction === "input") claimOutput(outputs, binding, report);
@@ -1861,6 +2067,16 @@ function compileNamedConnectors(model, expansion, forRun = false) {
   reportBlockingCycles(active, expansion.model.connections, report);
   return { active, issues };
 }
+function callerWaits(connector) {
+  return elementPipeline(connector.elements).reply?.callerWaits === true;
+}
+function connectorLabel(connector) {
+  if (connector.kind !== "call-return") return namedConnectorProtocols[connector.kind].label;
+  return callerWaits(connector) ? "Synchronous call\u2013return" : "Asynchronous call\u2013return";
+}
+function correlatesReplies(connector) {
+  return elementPipeline(connector.elements).reply !== void 0;
+}
 function connectorCall(connector) {
   const { attachments } = connector;
   const callee = attachments.find((binding) => binding.phase === "request" && binding.direction === "output");
@@ -1874,7 +2090,7 @@ function connectorCall(connector) {
   return { callee, response, callers };
 }
 function connectorLegs(connector) {
-  if (connector.operations.includes("open-call")) {
+  if (correlatesReplies(connector)) {
     const call2 = connectorCall(connector);
     return call2?.callers.flatMap(({ request, returning }) => [{ from: request, to: call2.callee }, { from: call2.response, to: returning }]) ?? [];
   }
@@ -1890,23 +2106,23 @@ function reportBlockingCycles(connectors, legacy, report) {
   };
   for (const link of legacy) if (link.mode === "call") add(link.from, link.to);
   for (const connector of connectors) {
-    if (!connector.settings.blocking) continue;
+    if (!callerWaits(connector)) continue;
     const call2 = connectorCall(connector);
     for (const { request } of call2?.callers ?? []) add(request.endpoint, call2.callee.endpoint);
   }
   for (const connector of connectors) {
-    if (!connector.settings.blocking) continue;
+    if (!callerWaits(connector)) continue;
     const call2 = connectorCall(connector);
     for (const { request } of call2?.callers ?? []) {
       const visited = /* @__PURE__ */ new Set();
-      const queue = [owner(call2.callee.endpoint)];
-      while (queue.length) {
-        const member = queue.pop();
+      const queue2 = [owner(call2.callee.endpoint)];
+      while (queue2.length) {
+        const member = queue2.pop();
         if (member === owner(request.endpoint)) {
           report(`${connector.path}.attachments`, "Blocking calls contain a cycle. Make a call nonblocking or change its endpoints.");
           break;
         }
-        if (!visited.has(member)) queue.push(...outgoing.get(member) ?? []);
+        if (!visited.has(member)) queue2.push(...outgoing.get(member) ?? []);
         visited.add(member);
       }
     }
@@ -2615,7 +2831,7 @@ function authoredScope(model, occurrencePath) {
 function namedBindings(connector, exposeRoles) {
   const owner2 = (endpoint) => endpoint.split(".")[0];
   const binding = (sourceEndpoint, destination) => ({
-    connector: { id: connector.id, mode: connector.kind, blocking: connector.settings.blocking === true },
+    connector: { id: connector.id, mode: classifyElements(connector.elements, connector.kind), blocking: callerWaits(connector) },
     sourceEndpoint,
     source: owner2(sourceEndpoint),
     destination
@@ -2737,19 +2953,15 @@ var EventPriority = /* @__PURE__ */ ((EventPriority2) => {
   EventPriority2[EventPriority2["Timeout"] = 4] = "Timeout";
   return EventPriority2;
 })(EventPriority || {});
-function atOrBefore(value, boundary) {
-  const rounding = Number.EPSILON * Math.max(Math.abs(value), Math.abs(boundary));
-  return value <= boundary || value - boundary <= rounding;
-}
 function earlier(first, second) {
-  const order = first.timeMs - second.timeMs || first.priority - second.priority || first.order - second.order;
+  const order = first.time - second.time || first.priority - second.priority || first.order - second.order;
   return order < 0;
 }
 var EventQueue = class {
   #heap = [];
   #nextOrder = 0;
-  add(timeMs, priority, run) {
-    const event = { timeMs, priority, run, order: this.#nextOrder++ };
+  add(time, priority, run) {
+    const event = { time, priority, run, order: this.#nextOrder++ };
     const heap = this.#heap;
     let position = heap.length;
     heap.push(event);
@@ -2853,6 +3065,117 @@ function elaborateArchitecture(model) {
   return { model: { ...model, types }, controllers, sourceMap: Object.fromEntries(origins) };
 }
 
+// js/architecture-studio/random-stream.ts
+var c1 = 597399067;
+var c2 = 2869860233;
+var c3 = 951274213;
+var c4 = 2716044179;
+var rotl = (value, bits) => value << bits | value >>> 32 - bits;
+function finalMix(value) {
+  let h = value;
+  h ^= h >>> 16;
+  h = Math.imul(h, 2246822507);
+  h ^= h >>> 13;
+  h = Math.imul(h, 3266489909);
+  return h ^ h >>> 16;
+}
+function streamKey(seed, replication, identity) {
+  const bytes = new Uint8Array(16 + 2 * identity.length);
+  const view = new DataView(bytes.buffer);
+  view.setBigInt64(0, BigInt(Math.trunc(seed)), true);
+  view.setBigInt64(8, BigInt(Math.trunc(replication)), true);
+  for (let index = 0; index < identity.length; index += 1) view.setUint16(16 + 2 * index, identity.charCodeAt(index), true);
+  return bytes;
+}
+function murmur128(bytes) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const blocks = Math.floor(bytes.length / 16);
+  let h1 = 0;
+  let h2 = 0;
+  let h3 = 0;
+  let h4 = 0;
+  for (let block = 0; block < blocks; block += 1) {
+    const offset = block * 16;
+    let k1 = view.getUint32(offset, true);
+    let k2 = view.getUint32(offset + 4, true);
+    let k3 = view.getUint32(offset + 8, true);
+    let k4 = view.getUint32(offset + 12, true);
+    k1 = Math.imul(rotl(Math.imul(k1, c1), 15), c2);
+    h1 ^= k1;
+    h1 = rotl(h1, 19);
+    h1 = h1 + h2 | 0;
+    h1 = Math.imul(h1, 5) + 1444728091 | 0;
+    k2 = Math.imul(rotl(Math.imul(k2, c2), 16), c3);
+    h2 ^= k2;
+    h2 = rotl(h2, 17);
+    h2 = h2 + h3 | 0;
+    h2 = Math.imul(h2, 5) + 197830471 | 0;
+    k3 = Math.imul(rotl(Math.imul(k3, c3), 17), c4);
+    h3 ^= k3;
+    h3 = rotl(h3, 15);
+    h3 = h3 + h4 | 0;
+    h3 = Math.imul(h3, 5) + 2530024501 | 0;
+    k4 = Math.imul(rotl(Math.imul(k4, c4), 18), c1);
+    h4 ^= k4;
+    h4 = rotl(h4, 13);
+    h4 = h4 + h1 | 0;
+    h4 = Math.imul(h4, 5) + 850148119 | 0;
+  }
+  const tail = blocks * 16;
+  const remaining = bytes.length & 15;
+  const word = (start) => {
+    let value = 0;
+    for (let index = Math.min(remaining, start + 4) - 1; index >= start; index -= 1) value = value << 8 | bytes[tail + index];
+    return value;
+  };
+  if (remaining > 12) h4 ^= Math.imul(rotl(Math.imul(word(12), c4), 18), c1);
+  if (remaining > 8) h3 ^= Math.imul(rotl(Math.imul(word(8), c3), 17), c4);
+  if (remaining > 4) h2 ^= Math.imul(rotl(Math.imul(word(4), c2), 16), c3);
+  if (remaining > 0) h1 ^= Math.imul(rotl(Math.imul(word(0), c1), 15), c2);
+  const length = bytes.length;
+  h1 ^= length;
+  h2 ^= length;
+  h3 ^= length;
+  h4 ^= length;
+  h1 = h1 + h2 + h3 + h4 | 0;
+  h2 = h2 + h1 | 0;
+  h3 = h3 + h1 | 0;
+  h4 = h4 + h1 | 0;
+  h1 = finalMix(h1);
+  h2 = finalMix(h2);
+  h3 = finalMix(h3);
+  h4 = finalMix(h4);
+  h1 = h1 + h2 + h3 + h4 | 0;
+  h2 = h2 + h1 | 0;
+  h3 = h3 + h1 | 0;
+  h4 = h4 + h1 | 0;
+  return [h1 >>> 0, h2 >>> 0, h3 >>> 0, h4 >>> 0];
+}
+function randomStream(seed, replication, identity) {
+  let [s0, s1, s2, s3] = murmur128(streamKey(seed, replication, identity));
+  if ((s0 | s1 | s2 | s3) === 0) s0 = 1;
+  return () => {
+    const word = Math.imul(rotl(Math.imul(s1, 5), 7), 9) >>> 0;
+    const shifted = s1 << 9;
+    s2 ^= s0;
+    s3 ^= s1;
+    s1 ^= s2;
+    s0 ^= s3;
+    s2 ^= shifted;
+    s3 = rotl(s3, 11);
+    return (word + 0.5) / 4294967296;
+  };
+}
+
+// js/architecture-studio/simulation-time.ts
+var ticksPerMillisecond = 1e6;
+function ticks(ms) {
+  return Math.round(ms * ticksPerMillisecond);
+}
+function milliseconds(time) {
+  return time / ticksPerMillisecond;
+}
+
 // js/architecture-studio/network-bindings.ts
 function physicalPorts(model) {
   const types = new Map(model.types.map((type) => [type.id, type]));
@@ -2874,7 +3197,7 @@ function connectionControl(link, controller) {
 }
 function namedTransportLegs(connector) {
   const legs = connectorLegs(connector);
-  if (!connector.operations.includes("open-call")) return legs;
+  if (!correlatesReplies(connector)) return legs;
   const call2 = connectorCall(connector);
   return call2 ? [...legs, ...call2.callers.map(({ request }) => ({
     from: call2.callee,
@@ -2886,10 +3209,18 @@ function networkPathIssues(network, model, named2, origins) {
   const ports = physicalPorts(model);
   const controllers = new Map(elaborateArchitecture(model).controllers.map((route2) => [route2.output, route2]));
   const issues = [];
+  const unjoined = /* @__PURE__ */ new Set();
   const check = (from, to, path2, control) => {
     if (physicalRoute(network, ports, from, to, Boolean(control)) !== null) return;
     const source = ports.get(from);
     const target = ports.get(to);
+    const sites = network.unjoinedSites(source.host, target.host);
+    if (sites) {
+      const pair = [sites.from, sites.to].sort().join(">");
+      if (!unjoined.has(pair)) issues.push({ path: "siteLinks", networkSites: sites, message: `No connection joins site ${sites.from} to site ${sites.to}.` });
+      unjoined.add(pair);
+      return;
+    }
     issues.push({
       path: path2,
       networkRoute: { fromHost: source.host, toHost: target.host },
@@ -2906,106 +3237,6 @@ function networkPathIssues(network, model, named2, origins) {
     for (const { from, to, control } of namedTransportLegs(connector)) check(from.endpoint, to.endpoint, `${to.path}.endpoint`, control);
   }
   return issues;
-}
-
-// js/architecture-studio/reachability.ts
-function join(graph, from, to, topic, via) {
-  const destinations = graph.get(from) ?? [];
-  destinations.push({ next: to, topic, via });
-  graph.set(from, destinations);
-}
-function compileReachability(model, connectors, network) {
-  const types = new Map(model.types.map((type) => [type.id, type]));
-  const hosts = /* @__PURE__ */ new Map();
-  const edges = /* @__PURE__ */ new Map();
-  const joins = /* @__PURE__ */ new Map();
-  const ports = physicalPorts(model);
-  const route2 = (from, to) => physicalRoute(network, ports, from, to);
-  const calls2 = connectors.flatMap((connector) => {
-    if (!connector.operations.includes("open-call")) return [];
-    const call2 = connectorCall(connector);
-    return call2 ? [call2] : [];
-  });
-  const connect = (from, to, topic) => join(edges, from, to, topic);
-  const transfer = (from, to, topic) => {
-    const path2 = route2(from, to);
-    if (path2) join(edges, from, to, topic, path2.map((hop) => hop.from));
-  };
-  for (const instance of model.instances) {
-    const type = types.get(instance.type);
-    const address = (port) => `${instance.id}.${port}`;
-    for (const { id: id2 } of [...type.inputs, ...type.outputs]) hosts.set(address(id2), instance.host);
-    for (const handler of type.handlers) {
-      for (const outcome of handler.outcomes) {
-        if (outcome.probability <= 0) continue;
-        for (const output of outcome.emit) connect(address(handler.input), address(output));
-        for (const timer of outcome.timers ?? []) connect(address(handler.input), address(timer.input));
-      }
-    }
-  }
-  for (const link of model.connections) transfer(link.from, link.to);
-  for (const connector of connectors) {
-    if (connector.operations.includes("open-call")) continue;
-    const legs = connectorLegs(connector);
-    if (connector.operations.includes("collect-branch")) {
-      const paths = legs.map(({ from, to }) => route2(from.endpoint, to.endpoint));
-      if (legs.length < 2 || paths.some((path2) => path2 === null)) continue;
-      const gate = {
-        branches: legs.map((leg) => leg.from.endpoint),
-        next: legs[0].to.endpoint,
-        via: paths.flatMap((path2) => path2.flatMap((hop) => [hop.from, hop.to]))
-      };
-      for (const branch of gate.branches) joins.set(branch, [...joins.get(branch) ?? [], gate]);
-    } else {
-      for (const { from, to } of legs) transfer(from.endpoint, to.endpoint, to.match);
-    }
-  }
-  for (const call2 of calls2) {
-    for (const { request } of call2.callers) transfer(request.endpoint, call2.callee.endpoint);
-  }
-  return (target, completion, isHostUp, topic) => {
-    const replies = /* @__PURE__ */ new Map();
-    function hasPath(start, finish) {
-      const visited = /* @__PURE__ */ new Set([start]);
-      const remaining = [start];
-      while (remaining.length > 0) {
-        const port = remaining.pop();
-        const host = hosts.get(port);
-        if (host === void 0 || !isHostUp(host)) continue;
-        if (port === finish) return true;
-        for (const gate of joins.get(port) ?? []) {
-          if (visited.has(gate.next) || !gate.via.every(isHostUp)) continue;
-          if (!gate.branches.every((branch) => visited.has(branch) && isHostUp(hosts.get(branch)))) continue;
-          visited.add(gate.next);
-          remaining.push(gate.next);
-        }
-        for (const { next, topic: subscription2, via } of [...edges.get(port) ?? [], ...replies.get(port) ?? []]) {
-          if (visited.has(next) || subscription2 !== void 0 && subscription2 !== topic) continue;
-          if (via && !via.every(isHostUp)) continue;
-          visited.add(next);
-          remaining.push(next);
-        }
-      }
-      return false;
-    }
-    const pending = new Set(calls2);
-    let changed = pending.size > 0;
-    while (changed) {
-      changed = false;
-      for (const call2 of pending) {
-        if (!hasPath(call2.callee.endpoint, call2.response.endpoint)) continue;
-        pending.delete(call2);
-        changed = true;
-        for (const { request, returning } of call2.callers) {
-          const canCarry = (from, to) => route2(from, to)?.every((hop) => isHostUp(hop.from) && isHostUp(hop.to));
-          if (canCarry(request.endpoint, call2.callee.endpoint) && canCarry(call2.response.endpoint, returning.endpoint)) {
-            join(replies, request.endpoint, returning.endpoint);
-          }
-        }
-      }
-    }
-    return hasPath(target, completion);
-  };
 }
 
 // js/architecture-studio/statistics.ts
@@ -3053,6 +3284,13 @@ function withBounds(mean, halfWidth, bounds) {
     high: Math.min(bounds?.maximum ?? Infinity, mean + halfWidth)
   };
 }
+function agreedBounds(mean, runs, sampling, bounds) {
+  if (!sampling.stochastic) return { low: mean, high: mean };
+  const unseen = 0.05 ** (1 / runs);
+  if (bounds === probabilityBounds && mean === 1) return { low: unseen, high: 1 };
+  if (bounds === probabilityBounds && mean === 0) return { low: 0, high: 1 - unseen };
+  return { low: null, high: null };
+}
 var Samples = class {
   #count = 0;
   #mean = 0;
@@ -3099,10 +3337,12 @@ var Samples = class {
     }
     return bins;
   }
-  interval(bounds) {
+  /** One sample per replication: the Student interval of the mean, or `agreedBounds` when every sample is equal. */
+  interval(sampling, bounds) {
     const n = this.#count;
-    const mean = n ? this.#mean : null;
-    if (n < 2 || this.#squareSum <= 0) return { n, mean, low: null, high: null };
+    if (!n) return { n, mean: null, low: null, high: null };
+    const mean = this.#mean;
+    if (!sampling.stochastic || n < 2 || this.#squareSum <= 0) return { n, mean, ...agreedBounds(mean, n, sampling, bounds) };
     const standardError = Math.sqrt(this.#squareSum / (n - 1) / n);
     const halfWidth = criticalValue(n - 1) * standardError;
     return { n, mean, ...withBounds(this.#mean, halfWidth, bounds) };
@@ -3113,7 +3353,8 @@ var ReplicationRatio = class {
   add(numerator, denominator) {
     this.#observations.push({ numerator, denominator });
   }
-  interval(bounds) {
+  /** The ratio of sums with a linearized replication interval, or `agreedBounds` when every replication has the same ratio. */
+  interval(sampling, bounds) {
     const n = this.#observations.length;
     const denominator = this.#observations.reduce((total, observation) => total + observation.denominator, 0);
     if (!denominator) return { n: 0, mean: null, low: null, high: null };
@@ -3122,9 +3363,8 @@ var ReplicationRatio = class {
     const residuals = this.#observations.map((observation) => observation.numerator - mean * observation.denominator);
     const availableRuns = this.#observations.filter((observation) => observation.denominator > 0).length;
     const residualSquares = residuals.reduce((total, residual) => total + residual ** 2, 0);
-    if (availableRuns < 2 || residualSquares <= (Number.EPSILON * denominator) ** 2) {
-      return { n, mean, low: null, high: null };
-    }
+    const agreed = residualSquares <= (Number.EPSILON * denominator) ** 2;
+    if (!sampling.stochastic || availableRuns < 2 || agreed) return { n, mean, ...agreedBounds(mean, availableRuns, sampling, bounds) };
     const standardError = Math.sqrt(residualSquares * n / (n - 1)) / denominator;
     return { n, mean, ...withBounds(mean, criticalValue(n - 1) * standardError, bounds) };
   }
@@ -3165,107 +3405,93 @@ function analyzeExact(model) {
   };
 }
 
-// js/architecture-studio/connector-buffer.ts
-var ConnectorBuffer = class {
-  constructor(settings, operations, polling) {
-    this.settings = settings;
-    this.operations = operations;
-    this.polling = polling;
-  }
-  waiting = [];
-  blocked = [];
-  transferring;
-  ready = false;
-  wakeScheduled = false;
-  offer(item) {
-    if (!this.transferring) {
-      this.begin(item);
-      item.accepted();
-    } else if (this.waiting.length < this.settings.capacity) {
-      this.store(item);
-    } else if (this.settings.overflow === "block") {
-      this.blocked.push(item);
-      this.operations.trace("Connector blocked", item.envelope, "Waiting for space in the connector");
-    } else {
-      this.operations.reject(item.envelope);
-      item.accepted();
-    }
-  }
-  /** A blocked pipe wakes on an actual change of receiver capacity. A message queue wakes only on its next poll. */
-  receiverChanged() {
-    if (this.polling || !this.ready || this.wakeScheduled || !this.operations.receiverReady()) return;
-    this.wakeScheduled = true;
-    this.operations.schedule(0, () => {
-      this.wakeScheduled = false;
-      if (this.ready) this.finishTransfer();
-    });
-  }
-  store(item) {
-    this.waiting.push(item);
-    this.operations.trace("Connector buffered", item.envelope, "Admitted to the waiting queue");
-    item.accepted();
-  }
-  begin(item) {
-    this.transferring = item;
-    this.operations.trace("Connector transfer", item.envelope, "The first offer occupies the transfer lane");
-    this.operations.transfer(item.source, item.envelope, () => {
-      this.ready = true;
-      this.finishTransfer();
-    });
-  }
-  waitingSender() {
-    while (this.blocked.length) {
-      const item = this.blocked.shift();
-      if (item.stillWaiting()) return item;
-    }
-    return void 0;
-  }
-  finishTransfer() {
-    const { receiverReady, schedule, deliver } = this.operations;
-    if (!receiverReady()) {
-      this.operations.trace("Connector waiting", this.transferring.envelope, "The receiver cannot admit the head offer");
-      if (this.polling) schedule(this.settings.retryMs, () => this.finishTransfer());
-      return;
-    }
-    const item = this.transferring;
-    this.ready = false;
-    deliver(item.envelope);
-    this.transferring = void 0;
-    const next = this.waiting.shift();
-    if (next) this.begin(next);
-    const sender = this.waitingSender();
-    if (sender) this.offer(sender);
-  }
-};
-
-// js/architecture-studio/connector-join.ts
-var CorrelatedJoin = class {
-  constructor(required) {
-    this.required = required;
-  }
-  received = /* @__PURE__ */ new WeakMap();
-  receive(key, epoch, branch, invocation2) {
-    let record2 = this.received.get(key);
-    if (!record2 || record2.epoch !== epoch) {
-      record2 = { epoch, branches: /* @__PURE__ */ new Map() };
-      this.received.set(key, record2);
-    }
-    if (record2.branches.has(branch)) return { kind: "duplicate" };
-    record2.branches.set(branch, invocation2);
-    if (record2.branches.size < this.required) return { kind: "waiting" };
-    return { kind: "complete", witnesses: Array.from(record2.branches, ([port, id2]) => `${port} (${id2})`) };
-  }
-};
+// js/architecture-studio/network-profiles.mjs
+var networkProfiles = Object.freeze([
+  { id: "lan", label: "LAN", bandwidthMbps: 1e3, latencyMs: 0.2 },
+  { id: "wifi", label: "Wi-Fi", bandwidthMbps: 100, latencyMs: 2 },
+  { id: "internet", label: "Internet", bandwidthMbps: 50, latencyMs: 40 },
+  { id: "mobile", label: "Mobile", bandwidthMbps: 10, latencyMs: 80 },
+  { id: "satellite", label: "Satellite", bandwidthMbps: 2, latencyMs: 600 }
+].map((entry) => Object.freeze(entry)));
+var sizeClasses = Object.freeze([
+  { id: "signal", label: "Signal", bytes: 128 },
+  { id: "record", label: "Record", bytes: 1024 },
+  { id: "document", label: "Document", bytes: 102400 },
+  { id: "media", label: "Media", bytes: 10485760 }
+].map((entry) => Object.freeze(entry)));
+var defaultProfile = networkProfiles[0];
+var defaultSizeClass = sizeClasses[1];
+var implicitSiteId = "Local";
+function serializationMs(bytes, bandwidthMbps) {
+  return bytes * 8 / (1e3 * bandwidthMbps);
+}
 
 // js/architecture-studio/network.ts
+var hopHosts = (hop) => [hop.device, hop.receiver].filter((host) => host !== void 0);
 var pairKey = (from, to) => `${from}>${to}`;
-var defaultBytes = 1024;
+var defaultBytes = defaultSizeClass.bytes;
 var idPattern = /^[A-Za-z][A-Za-z0-9_-]{0,39}$/;
 var amount = (value, minimum, maximum) => typeof value === "number" && Number.isFinite(value) && value >= minimum && value <= maximum;
-var duration = (bytes, bandwidthMbps) => bytes * 8 / (1e3 * bandwidthMbps);
-function networkIssues({ hosts, networkLinks, eventSizes }) {
+var duration = serializationMs;
+var isRecord2 = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+var usesSites = (model) => model.networkLinks === void 0;
+function siteTable(model) {
+  const table = /* @__PURE__ */ new Map([[implicitSiteId, { id: implicitSiteId, latencyMs: defaultProfile.latencyMs, bandwidthMbps: defaultProfile.bandwidthMbps }]]);
+  for (const site of Array.isArray(model.sites) ? model.sites : []) if (isRecord2(site)) table.set(site.id, site);
+  return table;
+}
+var siteOf = (host) => host.site ?? implicitSiteId;
+function siteIssues({ hosts, sites, siteLinks }, report) {
+  const declared = /* @__PURE__ */ new Set();
+  if (sites !== void 0) {
+    if (!Array.isArray(sites) || sites.length > 64) report("sites", "Enter up to 64 sites.");
+    else for (const [index, site] of sites.entries()) {
+      const path2 = `sites[${index}]`;
+      if (!isRecord2(site)) {
+        report(path2, "Enter a site.");
+        continue;
+      }
+      if (typeof site.id !== "string" || !idPattern.test(site.id) || declared.has(site.id)) report(`${path2}.id`, "Enter a unique site identifier.");
+      declared.add(site.id);
+      if (!amount(site.latencyMs, 0, 1e12)) report(`${path2}.latencyMs`, "Use a delay from zero to one trillion milliseconds.");
+      if (!amount(site.bandwidthMbps, 1e-3, 1e9)) report(`${path2}.bandwidthMbps`, "Use a bandwidth from 0.001 to one billion megabits per second.");
+    }
+  }
+  const known = (id2) => id2 === implicitSiteId || typeof id2 === "string" && declared.has(id2);
+  for (const [index, host] of hosts.entries()) {
+    if (host.site !== void 0 && !known(host.site)) report(`hosts[${index}].site`, "Choose a declared site.");
+  }
+  if (siteLinks === void 0) return;
+  if (!Array.isArray(siteLinks) || siteLinks.length > 192) {
+    report("siteLinks", "Enter up to 192 site links.");
+    return;
+  }
+  const ids = /* @__PURE__ */ new Set();
+  const joined = /* @__PURE__ */ new Set();
+  for (const [index, link] of siteLinks.entries()) {
+    const path2 = `siteLinks[${index}]`;
+    if (!isRecord2(link)) {
+      report(path2, "Enter a site link.");
+      continue;
+    }
+    if (typeof link.id !== "string" || !idPattern.test(link.id) || ids.has(link.id)) report(`${path2}.id`, "Enter a unique site link identifier.");
+    ids.add(link.id);
+    if (!amount(link.latencyMs, 0, 1e12)) report(`${path2}.latencyMs`, "Use a delay from zero to one trillion milliseconds.");
+    if (!amount(link.bandwidthMbps, 1e-3, 1e9)) report(`${path2}.bandwidthMbps`, "Use a bandwidth from 0.001 to one billion megabits per second.");
+    if (!known(link.from)) report(`${path2}.from`, "Choose a site.");
+    if (!known(link.to) || link.to === link.from) report(`${path2}.to`, "Choose a different site.");
+    else if (known(link.from)) {
+      const pair = [link.from, link.to].sort().join(">");
+      if (joined.has(pair)) report(path2, `A site link already joins ${link.from} and ${link.to}.`);
+      joined.add(pair);
+    }
+  }
+}
+function networkIssues(model) {
+  const { hosts, networkLinks, eventSizes } = model;
   const faults = [];
   const report = (path2, message) => faults.push({ path: path2, message });
+  siteIssues(model, report);
   if (eventSizes !== void 0) {
     if (!eventSizes || typeof eventSizes !== "object" || Array.isArray(eventSizes)) {
       report("eventSizes", "Enter event names and their payload sizes in bytes.");
@@ -3314,11 +3540,14 @@ function networkIssues({ hosts, networkLinks, eventSizes }) {
   }
   return faults;
 }
-var PhysicalNetwork = class {
-  constructor(links = [], sizes = {}) {
+var PhysicalNetwork = class _PhysicalNetwork {
+  /** Site ids and host ids may coincide, so only connections between sites enter the routing graph in site mode. */
+  constructor(links = [], sizes = {}, sites) {
     this.sizes = sizes;
-    this.directions = links.flatMap(({ bidirectional, ...link }) => bidirectional ? [link, { ...link, from: link.to, to: link.from }] : [link]);
-    for (const direction2 of this.directions) {
+    const graph = sites?.connections ?? links.flatMap(({ bidirectional, ...link }) => bidirectional ? [{ ...link, device: link.from, receiver: link.to }, { ...link, from: link.to, to: link.from, device: link.to, receiver: link.from }] : [{ ...link, device: link.from, receiver: link.to }]);
+    this.directions = sites ? [...sites.egress.values(), ...graph] : graph;
+    if (sites) this.#sites = { of: sites.of, egress: sites.egress };
+    for (const direction2 of graph) {
       const edges = this.#outgoing.get(direction2.from) ?? [];
       edges.push(direction2);
       this.#outgoing.set(direction2.from, edges);
@@ -3328,6 +3557,34 @@ var PhysicalNetwork = class {
   directions;
   #outgoing = /* @__PURE__ */ new Map();
   #paths = /* @__PURE__ */ new Map();
+  #sites;
+  static forModel(model) {
+    return usesSites(model) ? _PhysicalNetwork.#siteNetwork(model) : new _PhysicalNetwork(model.networkLinks, model.eventSizes);
+  }
+  static #siteNetwork(model) {
+    const table = siteTable(model);
+    const of = new Map(model.hosts.map((host) => [host.id, siteOf(host)]));
+    const egress = new Map(model.hosts.map((host) => {
+      const site = table.get(siteOf(host));
+      return [host.id, {
+        id: `egress:${host.id}`,
+        from: host.id,
+        to: site.id,
+        latencyMs: site.latencyMs,
+        bandwidthMbps: site.bandwidthMbps,
+        device: host.id
+      }];
+    }));
+    const connections = (model.siteLinks ?? []).flatMap(({ id: id2, from, to, latencyMs, bandwidthMbps }) => [
+      { id: `${id2}:${from}>${to}`, from, to, latencyMs, bandwidthMbps },
+      { id: `${id2}:${to}>${from}`, from: to, to: from, latencyMs, bandwidthMbps }
+    ]);
+    return new _PhysicalNetwork([], model.eventSizes, { connections, of, egress });
+  }
+  /** Every explicit direction is reported; a site lane is reported once a frame used it. */
+  get reportsUnusedDirections() {
+    return !this.#sites;
+  }
   bytes(event) {
     if (event === null) return 0;
     return Object.hasOwn(this.sizes, event) ? this.sizes[event] : defaultBytes;
@@ -3336,8 +3593,18 @@ var PhysicalNetwork = class {
     if (from === to) return [];
     const bytes = this.bytes(event);
     const key = `${from}>${to}:${bytes}`;
-    if (!this.#paths.has(key)) this.#paths.set(key, this.#shortest(from, to, bytes));
+    if (!this.#paths.has(key)) this.#paths.set(key, this.#resolve(from, to, bytes));
     return this.#paths.get(key);
+  }
+  /** The two sites no chain of site links joins, for a pair of hosts that cannot exchange a frame; otherwise undefined. */
+  unjoinedSites(fromHost, toHost) {
+    if (!this.#sites || this.route(fromHost, toHost, null)) return void 0;
+    return { from: this.#sites.of.get(fromHost), to: this.#sites.of.get(toHost) };
+  }
+  #resolve(from, to, bytes) {
+    if (!this.#sites) return this.#shortest(from, to, bytes);
+    const chain = this.#shortest(this.#sites.of.get(from), this.#sites.of.get(to), bytes);
+    return chain && [this.#sites.egress.get(from), ...chain];
   }
   #shortest(from, to, bytes) {
     const pending = /* @__PURE__ */ new Map([[from, 0]]);
@@ -3375,7 +3642,7 @@ var NetworkTransport = class {
         waiting: [],
         head: 0,
         wakeScheduled: false,
-        sample: { deliveredFrames: 0, deliveredBytes: 0, totalLatencyMs: 0, busyMs: 0 }
+        sample: { enqueuedFrames: 0, deliveredFrames: 0, deliveredBytes: 0, totalLatency: 0, busy: 0 }
       });
     }
   }
@@ -3383,7 +3650,7 @@ var NetworkTransport = class {
   /** Frames wait in the link FIFO while their sending device is down; an in-flight frame finishes its hop. */
   #startWaiting(direction2, now) {
     const lane = this.#lanes.get(direction2);
-    if (lane.wakeScheduled || !this.isHostUp(direction2.from)) return;
+    if (lane.wakeScheduled || direction2.device !== void 0 && !this.isHostUp(direction2.device)) return;
     while (lane.head < lane.waiting.length) {
       if (lane.nextFree > now) {
         const freeAt = lane.nextFree;
@@ -3405,10 +3672,10 @@ var NetworkTransport = class {
   }
   deviceRepaired(host, now) {
     for (const direction2 of this.network.directions) {
-      if (direction2.from === host) this.#startWaiting(direction2, now);
+      if (direction2.device === host) this.#startWaiting(direction2, now);
     }
   }
-  send({ fromHost, toHost, event, timeMs }, deliver, observe) {
+  send({ fromHost, toHost, event, time }, deliver, observe) {
     const path2 = this.network.route(fromHost, toHost, event);
     if (!path2) return false;
     const bytes = this.network.bytes(event);
@@ -3417,17 +3684,18 @@ var NetworkTransport = class {
       const direction2 = path2[index];
       if (!direction2) return deliver();
       const lane = this.#lanes.get(direction2);
+      lane.sample.enqueuedFrames += 1;
       lane.waiting.push((begins) => {
-        const finishes = begins + duration(bytes, direction2.bandwidthMbps);
-        const reaches = finishes + direction2.latencyMs;
-        lane.sample.busyMs += Math.max(0, Math.min(finishes, windowEnd) - Math.max(begins, windowStart));
+        const finishes = begins + ticks(duration(bytes, direction2.bandwidthMbps));
+        const reaches = finishes + ticks(direction2.latencyMs);
+        lane.sample.busy += Math.max(0, Math.min(finishes, windowEnd) - Math.max(begins, windowStart));
         const { id: id2, from, to } = direction2;
-        observe?.({ id: id2, from, to, enqueuedMs: arrival, startsMs: begins, arrivesMs: reaches, bytes });
+        observe?.({ id: id2, from, to, enqueued: arrival, starts: begins, arrives: reaches, bytes });
         this.schedule(reaches, () => {
           if (reaches >= windowStart && reaches < windowEnd) {
             lane.sample.deliveredFrames += 1;
             lane.sample.deliveredBytes += bytes;
-            lane.sample.totalLatencyMs += reaches - arrival;
+            lane.sample.totalLatency += reaches - arrival;
           }
           advance(index + 1, reaches);
         });
@@ -3435,19 +3703,19 @@ var NetworkTransport = class {
       });
       this.#startWaiting(direction2, arrival);
     };
-    advance(0, timeMs);
+    advance(0, time);
     return true;
   }
   samples() {
     return new Map([...this.#lanes].map(([direction2, lane]) => [direction2, lane.sample]));
   }
 };
-function summarizeNetwork(network, window, runs) {
+function summarizeNetwork(network, window, runs, sampling) {
   const width = window.end - window.start;
   return {
     observationStartMs: window.start,
     observationEndMs: window.end,
-    links: network.directions.map((direction2) => {
+    links: network.directions.filter((direction2) => network.reportsUnusedDirections || runs.some((run) => run.get(direction2).enqueuedFrames > 0)).map((direction2) => {
       const rate = new Samples();
       const busy = new Samples();
       const latency = new ReplicationRatio();
@@ -3456,8 +3724,8 @@ function summarizeNetwork(network, window, runs) {
       for (const run of runs) {
         const sample2 = run.get(direction2);
         rate.add(sample2.deliveredBytes * 8 / (width * 1e3));
-        busy.add(sample2.busyMs / width);
-        latency.add(sample2.totalLatencyMs, sample2.deliveredFrames);
+        busy.add(milliseconds(sample2.busy) / width);
+        latency.add(milliseconds(sample2.totalLatency), sample2.deliveredFrames);
         deliveredFrames += sample2.deliveredFrames;
         deliveredBytes += sample2.deliveredBytes;
       }
@@ -3470,12 +3738,683 @@ function summarizeNetwork(network, window, runs) {
         bandwidthMbps,
         deliveredFrames,
         deliveredBytes,
-        throughputMbps: rate.interval({ minimum: 0 }),
-        utilization: busy.interval(probabilityBounds),
-        latencyMs: latency.interval({ minimum: 0 })
+        throughputMbps: rate.interval(sampling, { minimum: 0 }),
+        utilization: busy.interval(sampling, probabilityBounds),
+        latencyMs: latency.interval(sampling, { minimum: 0 })
       };
     })
   };
+}
+function messageTransit(model, fromHost, toHost, event) {
+  const network = PhysicalNetwork.forModel(model);
+  const path2 = network.route(fromHost, toHost, event);
+  if (!path2) return null;
+  const bytes = network.bytes(event);
+  const time = path2.reduce((sum, hop) => sum + ticks(duration(bytes, hop.bandwidthMbps)) + ticks(hop.latencyMs), 0);
+  return { bytes, ms: milliseconds(time), hops: path2.map(({ id: id2, from, to }) => ({ id: id2, from, to })) };
+}
+
+// js/architecture-studio/reachability.ts
+function join(graph, from, to, topic, via) {
+  const destinations = graph.get(from) ?? [];
+  destinations.push({ next: to, topic, via });
+  graph.set(from, destinations);
+}
+function compileReachability(model, connectors, network) {
+  const types = new Map(model.types.map((type) => [type.id, type]));
+  const hosts = /* @__PURE__ */ new Map();
+  const edges = /* @__PURE__ */ new Map();
+  const joins = /* @__PURE__ */ new Map();
+  const ports = physicalPorts(model);
+  const route2 = (from, to) => physicalRoute(network, ports, from, to);
+  const calls2 = connectors.flatMap((connector) => {
+    if (!correlatesReplies(connector)) return [];
+    const call2 = connectorCall(connector);
+    return call2 ? [call2] : [];
+  });
+  const connect = (from, to, topic) => join(edges, from, to, topic);
+  const transfer = (from, to, topic) => {
+    const path2 = route2(from, to);
+    if (path2) join(edges, from, to, topic, path2.flatMap((hop) => hop.device ?? []));
+  };
+  for (const instance of model.instances) {
+    const type = types.get(instance.type);
+    const address = (port) => `${instance.id}.${port}`;
+    for (const { id: id2 } of [...type.inputs, ...type.outputs]) hosts.set(address(id2), instance.host);
+    for (const handler of type.handlers) {
+      for (const outcome of handler.outcomes) {
+        if (outcome.probability <= 0) continue;
+        for (const output of outcome.emit) connect(address(handler.input), address(output));
+        for (const timer of outcome.timers ?? []) connect(address(handler.input), address(timer.input));
+      }
+    }
+  }
+  for (const link of model.connections) transfer(link.from, link.to);
+  for (const connector of connectors) {
+    if (correlatesReplies(connector)) continue;
+    const legs = connectorLegs(connector);
+    if (elementPipeline(connector.elements).join) {
+      const paths = legs.map(({ from, to }) => route2(from.endpoint, to.endpoint));
+      if (legs.length < 2 || paths.some((path2) => path2 === null)) continue;
+      const gate = {
+        branches: legs.map((leg) => leg.from.endpoint),
+        next: legs[0].to.endpoint,
+        via: paths.flatMap((path2) => path2.flatMap(hopHosts))
+      };
+      for (const branch of gate.branches) joins.set(branch, [...joins.get(branch) ?? [], gate]);
+    } else {
+      for (const { from, to } of legs) transfer(from.endpoint, to.endpoint, to.match);
+    }
+  }
+  for (const call2 of calls2) {
+    for (const { request } of call2.callers) transfer(request.endpoint, call2.callee.endpoint);
+  }
+  return (target, completion, isHostUp, topic) => {
+    const replies = /* @__PURE__ */ new Map();
+    function hasPath(start, finish) {
+      const visited = /* @__PURE__ */ new Set([start]);
+      const remaining = [start];
+      while (remaining.length > 0) {
+        const port = remaining.pop();
+        const host = hosts.get(port);
+        if (host === void 0 || !isHostUp(host)) continue;
+        if (port === finish) return true;
+        for (const gate of joins.get(port) ?? []) {
+          if (visited.has(gate.next) || !gate.via.every(isHostUp)) continue;
+          if (!gate.branches.every((branch) => visited.has(branch) && isHostUp(hosts.get(branch)))) continue;
+          visited.add(gate.next);
+          remaining.push(gate.next);
+        }
+        for (const { next, topic: subscription2, via } of [...edges.get(port) ?? [], ...replies.get(port) ?? []]) {
+          if (visited.has(next) || subscription2 !== void 0 && subscription2 !== topic) continue;
+          if (via && !via.every(isHostUp)) continue;
+          visited.add(next);
+          remaining.push(next);
+        }
+      }
+      return false;
+    }
+    const pending = new Set(calls2);
+    let changed = pending.size > 0;
+    while (changed) {
+      changed = false;
+      for (const call2 of pending) {
+        if (!hasPath(call2.callee.endpoint, call2.response.endpoint)) continue;
+        pending.delete(call2);
+        changed = true;
+        for (const { request, returning } of call2.callers) {
+          const canCarry = (from, to) => route2(from, to)?.every((hop) => hopHosts(hop).every(isHostUp));
+          if (canCarry(request.endpoint, call2.callee.endpoint) && canCarry(call2.response.endpoint, returning.endpoint)) {
+            join(replies, request.endpoint, returning.endpoint);
+          }
+        }
+      }
+    }
+    return hasPath(target, completion);
+  };
+}
+
+// js/architecture-studio/connector-buffer.ts
+var ConnectorBuffer = class {
+  constructor(policy, operations) {
+    this.policy = policy;
+    this.operations = operations;
+    this.polling = policy.retryMs !== void 0;
+  }
+  held = [];
+  blocked = [];
+  handingOver = false;
+  waitingForReceiver = false;
+  pollScheduled = false;
+  announcedWait;
+  polling;
+  offer(item) {
+    this.consider({ ...item, offeredAt: item.offeredAt ?? this.operations.now() });
+  }
+  /** Whether an offer now would be accepted without blocking or dropping. */
+  hasRoom() {
+    return this.held.length < this.policy.capacity;
+  }
+  /** A waiting buffer wakes on an actual change of receiver capacity. A polling one waits for its next poll instead. */
+  receiverChanged() {
+    if (this.polling || !this.waitingForReceiver) return;
+    this.waitingForReceiver = false;
+    this.operations.schedule(0, () => this.handOverHead());
+  }
+  consider(item) {
+    if (this.hasRoom() || this.policy.whenFull === "drop-oldest" && this.displaceOldest()) this.accept(item);
+    else if (this.policy.whenFull === "block") {
+      this.blocked.push(item);
+      this.operations.trace("Connector blocked", item.envelope, "Waiting for space in the connector");
+    } else {
+      this.operations.reject(item.envelope);
+      item.accepted();
+    }
+  }
+  /** Drop the oldest held item that is not being handed over. Returns false when every held item is under way. */
+  displaceOldest() {
+    const index = this.held.findIndex((entry2, position) => !(position === 0 && this.handingOver));
+    if (index < 0) return false;
+    const [entry] = this.held.splice(index, 1);
+    entry.displaced = true;
+    this.operations.displace(entry.envelope);
+    return true;
+  }
+  accept(item) {
+    const entry = { source: item.source, envelope: item.envelope, offeredAt: item.offeredAt, arrived: false, displaced: false };
+    this.held.push(entry);
+    this.operations.accepted(entry.envelope);
+    const place = this.policy.place === void 0 ? "" : ` for ${this.policy.place}`;
+    this.operations.trace("Connector buffered", item.envelope, `Holds ${this.held.length} of ${this.policy.capacity} items${place}`);
+    item.accepted();
+    this.operations.transfer(entry.source, entry.envelope, () => {
+      if (entry.displaced) return;
+      entry.arrived = true;
+      this.handOverHead();
+    });
+  }
+  handOverHead() {
+    const head = this.held[0];
+    if (!head?.arrived || this.handingOver) return;
+    this.handingOver = true;
+    const underWay = this.operations.handOver(head.source, head.envelope, (admitted) => {
+      this.handingOver = false;
+      if (admitted) this.release(head);
+      this.handOverHead();
+    }, head.offeredAt);
+    if (underWay) return;
+    this.handingOver = false;
+    this.awaitReceiver(head);
+  }
+  awaitReceiver(head) {
+    if (this.waitingForReceiver || this.pollScheduled) return;
+    if (this.announcedWait !== head) this.operations.trace("Connector waiting", head.envelope, "No receiver can admit the head item");
+    this.announcedWait = head;
+    if (!this.polling) {
+      this.waitingForReceiver = true;
+      return;
+    }
+    this.pollScheduled = true;
+    this.operations.schedule(ticks(this.policy.retryMs), () => {
+      this.pollScheduled = false;
+      this.handOverHead();
+    });
+  }
+  release(head) {
+    this.held.shift();
+    this.operations.delivered(head.envelope, this.operations.now() - head.offeredAt);
+    while (this.hasRoom() && this.blocked.length) {
+      const sender = this.blocked.shift();
+      if (sender.stillWaiting()) this.accept(sender);
+    }
+  }
+};
+
+// js/architecture-studio/connector-join.ts
+var CorrelatedJoin = class {
+  constructor(branches) {
+    this.branches = branches;
+  }
+  received = /* @__PURE__ */ new WeakMap();
+  receive(key, epoch, branch, invocation2) {
+    let record2 = this.received.get(key);
+    const opened = !record2 || record2.epoch !== epoch;
+    if (opened) {
+      record2 = { epoch, branches: /* @__PURE__ */ new Map(), closed: false };
+      this.received.set(key, record2);
+    }
+    if (record2.branches.has(branch)) return { kind: "duplicate" };
+    if (record2.closed) return { kind: "late" };
+    record2.branches.set(branch, invocation2);
+    if (record2.branches.size < this.branches.length) return { kind: "waiting", opened };
+    record2.closed = true;
+    return { kind: "complete", witnesses: Array.from(record2.branches, ([port, id2]) => `${port} (${id2})`) };
+  }
+  /** Close an incomplete set. Returns its missing branches, or undefined when the set already closed or was lost. */
+  expire(key, epoch) {
+    const record2 = this.received.get(key);
+    if (!record2 || record2.epoch !== epoch || record2.closed) return void 0;
+    record2.closed = true;
+    return this.branches.filter((branch) => !record2.branches.has(branch));
+  }
+};
+
+// js/architecture-studio/connector-runtime.ts
+var ConnectorMeasurements = class {
+  delivered = 0;
+  dropped = 0;
+  transit;
+  constructor(elements) {
+    if (elements.some((element) => element.element === "buffer")) this.transit = new Samples({ quantiles: true });
+  }
+  summary(id2) {
+    return { id: id2, delivered: this.delivered, dropped: this.dropped, ...this.transit && { transit: this.transit.durations() } };
+  }
+};
+function subscriptionSelection(topic, matches2, receivers) {
+  const label = topic === void 0 ? "Unclassified request" : `Request class ${topic}`;
+  const summary = `${label} matched ${matches2} of ${receivers.length} subscriber attachments.`;
+  if (matches2 === receivers.length) return summary;
+  const skipped = receivers.filter((receiver2) => receiver2.match !== void 0 && receiver2.match !== topic);
+  const sample2 = skipped.slice(0, 3).map((receiver2) => `${receiver2.authoredEndpoint} (matches ${receiver2.match})`);
+  const additional = skipped.length - sample2.length;
+  return `${summary} Filtered ${sample2.join(", ")}${additional ? ` and ${additional} more` : ""}.`;
+}
+var MountedConnector = class {
+  constructor(connector, env, counts) {
+    this.connector = connector;
+    this.env = env;
+    this.counts = counts;
+    this.pipeline = elementPipeline(connector.elements);
+    this.reference = connector.reference;
+    this.senders = connector.attachments.filter((binding) => binding.direction === "input");
+    this.receivers = connector.attachments.filter((binding) => binding.direction === "output");
+  }
+  pipeline;
+  reference;
+  senders;
+  receivers;
+  rotation = -1;
+  mount() {
+    const { join: join2, shared, receiver: receiver2, reply } = this.pipeline;
+    if (reply) return this.mountCall();
+    if (join2) return this.forEachSender(this.joining());
+    if (!shared && !receiver2) return this.forEachSender(this.distributing(this.directLanes(this.pipeline.transfer.delayMs)));
+    if (shared && !receiver2 && this.boundAtAcceptance()) return this.forEachSender(this.boundBuffer(shared));
+    return this.forEachSender(this.sharedOrDistributing(shared));
+  }
+  forEachSender(depart) {
+    return new Map(this.senders.map((sender) => [
+      sender.endpoint,
+      { holder: this.reference, depart: (departure) => depart(sender, departure) }
+    ]));
+  }
+  /** With one possible receiver, Distribute has nothing to choose: an item is bound to it when the buffer accepts it. */
+  boundAtAcceptance() {
+    return !admitsSeveralReceivers(this.connector.kind);
+  }
+  // ---- Distribute ----
+  audience(item) {
+    if (this.pipeline.distribute.to !== "matching") return this.receivers;
+    const topic = this.env.topicOf(item);
+    return this.receivers.filter((receiver2) => receiver2.match === void 0 || receiver2.match === topic);
+  }
+  selection(item, audience) {
+    return this.pipeline.distribute.to === "matching" ? subscriptionSelection(this.env.topicOf(item), audience.length, this.receivers) : `${audience.length} receiving attachment(s)`;
+  }
+  /** The next lane in turn from the last selection that is ready, or none. */
+  nextReady(lanes) {
+    for (let offset = 1; offset <= lanes.length; offset += 1) {
+      const index = (this.rotation + offset) % lanes.length;
+      if (!lanes[index].ready()) continue;
+      this.rotation = index;
+      return lanes[index];
+    }
+    return void 0;
+  }
+  /** Offer copies to every selected lane, or the item to one ready lane; `accepted` once every offer is accepted. */
+  distributing(lanes) {
+    const byReceiver = new Map(lanes.map((lane) => [lane.receiver, lane]));
+    return (sender, { item, resume, stillWaiting }) => {
+      if (this.pipeline.distribute.to === "one-ready") {
+        const chosen = this.nextReady(lanes) ?? (this.pipeline.receiver ? this.nextInTurn(lanes) : void 0);
+        const copy = this.env.derive(item, this.reference);
+        if (!chosen) this.reject("Connector rejected", "No receiver can admit the item", copy);
+        else {
+          this.env.record("Connector selects consumer", this.reference, `Selected ${chosen.receiver.endpoint}`, copy);
+          chosen.offer({ source: sender.endpoint, envelope: copy, accepted: resume, stillWaiting });
+          return;
+        }
+        resume();
+        return;
+      }
+      const audience = this.audience(item);
+      this.env.record("Connector selects", this.reference, this.selection(item, audience), this.env.derive(item, this.reference));
+      const accepted = this.countDown(audience.length, resume);
+      for (const receiver2 of audience) {
+        byReceiver.get(receiver2).offer({ source: sender.endpoint, envelope: this.env.derive(item, this.reference), accepted, stillWaiting });
+      }
+    };
+  }
+  nextInTurn(lanes) {
+    this.rotation = (this.rotation + 1) % lanes.length;
+    return lanes[this.rotation];
+  }
+  countDown(count, done) {
+    let remaining = count;
+    if (remaining === 0) done();
+    return () => {
+      remaining -= 1;
+      if (remaining === 0) done();
+    };
+  }
+  // ---- Buffers ----
+  policy(buffer, waitsAtReceiver, place) {
+    const { deliver } = this.pipeline;
+    return {
+      capacity: buffer.capacity,
+      whenFull: buffer.whenFull,
+      ...waitsAtReceiver && deliver.whenBusy === "poll" && { retryMs: deliver.retryMs },
+      ...place !== void 0 && { place }
+    };
+  }
+  /** A buffer bound to one receiver: Transfer starts on acceptance, and Deliver hands the arrived head over. */
+  receiverBuffer(receiver2, policy, released2) {
+    const { env } = this;
+    const { delayMs } = this.pipeline.transfer;
+    const buffer = new ConnectorBuffer(policy, {
+      ...this.bufferAccounting(true, released2),
+      transfer: (source, item, arrived) => env.transfer(source, receiver2.endpoint, item, delayMs, arrived),
+      handOver: (_source, item, settled) => {
+        if (this.pipeline.deliver.whenBusy !== "reject" && !env.canAdmit(receiver2.endpoint)) return false;
+        this.deliver(receiver2.endpoint, item);
+        settled(true);
+        return true;
+      }
+    });
+    if (this.pipeline.deliver.whenBusy === "wait") env.watchReceiver(receiver2.endpoint, () => buffer.receiverChanged());
+    return buffer;
+  }
+  bufferAccounting(measured, released2) {
+    const { env } = this;
+    return {
+      now: () => env.now(),
+      accepted: (item) => env.beginWork(item),
+      schedule: (delay, action) => env.schedule(delay, action),
+      delivered: (item, transit) => {
+        if (measured && env.inWindow(item)) this.counts.transit.add(milliseconds(transit));
+        env.endWork(item);
+        released2?.();
+      },
+      trace: (event, item, detail) => env.record(event, this.reference, detail, item),
+      reject: (item) => this.reject("Connector rejected", "The connector is full", item),
+      displace: (item) => {
+        this.reject("Connector rejected", "The connector dropped its oldest item to admit a newer one", item);
+        env.endWork(item);
+        released2?.();
+      }
+    };
+  }
+  /** A shared buffer whose single possible receiver is bound on acceptance: the pipe and the message queue. */
+  boundBuffer(shared) {
+    const [receiver2] = this.receivers;
+    const buffer = this.receiverBuffer(receiver2, this.policy(shared, true));
+    return (sender, { item, resume, stillWaiting }) => {
+      if (!this.audience(item).length) {
+        this.env.record("Connector selects", this.reference, this.selection(item, []), this.env.derive(item, this.reference));
+        resume();
+        return;
+      }
+      buffer.offer({ source: sender.endpoint, envelope: this.env.derive(item, this.reference), accepted: resume, stillWaiting });
+    };
+  }
+  /** Lanes without a receiver buffer: Transfer over `delayMs`, then Deliver, which may only reject. */
+  directLanes(delayMs) {
+    return this.receivers.map((receiver2) => ({
+      receiver: receiver2,
+      ready: () => this.env.canAdmit(receiver2.endpoint),
+      offer: ({ source, envelope, accepted }) => {
+        this.env.transfer(source, receiver2.endpoint, envelope, delayMs, () => this.deliver(receiver2.endpoint, envelope));
+        accepted();
+      }
+    }));
+  }
+  /** Lanes with their own receiver buffer, each with its own bound and its own Deliver. */
+  bufferedLanes(released2) {
+    const receiverBuffer = this.pipeline.receiver;
+    return this.receivers.map((receiver2) => {
+      const buffer = this.receiverBuffer(receiver2, this.policy(receiverBuffer, true, receiver2.endpoint), released2);
+      return { receiver: receiver2, ready: () => buffer.hasRoom(), offer: (offer) => buffer.offer(offer) };
+    });
+  }
+  /**
+   * A shared buffer in front of Distribute, or receiver buffers behind it. Items leave a shared buffer in first-in,
+   * first-out order and are bound to a receiver only when they leave it.
+   */
+  sharedOrDistributing(shared) {
+    let front;
+    const lanes = this.pipeline.receiver ? this.bufferedLanes(() => front?.receiverChanged()) : void 0;
+    if (!shared) return this.distributing(lanes);
+    const direct = !lanes;
+    const { env } = this;
+    const delayMs = direct ? this.pipeline.transfer.delayMs : 0;
+    front = new ConnectorBuffer(this.policy(shared, direct), {
+      ...this.bufferAccounting(direct),
+      transfer: (_source, item, arrived) => env.schedule(ticks(delayMs), env.asWork(item, arrived)),
+      handOver: this.pipeline.distribute.to === "one-ready" ? direct ? this.readyReceiver() : this.readyLane(lanes) : this.everyLane(lanes)
+    });
+    const buffer = front;
+    if (direct && this.pipeline.deliver.whenBusy === "wait") {
+      for (const receiver2 of this.receivers) env.watchReceiver(receiver2.endpoint, () => buffer.receiverChanged());
+    }
+    return (sender, { item, resume, stillWaiting }) => buffer.offer({
+      source: sender.endpoint,
+      envelope: env.derive(item, this.reference),
+      accepted: resume,
+      stillWaiting
+    });
+  }
+  /**
+   * Competing consumers: offer the head to the next receiver, in order from the last selection, that can admit it now.
+   * The item is bound to that receiver only when it admits it on arrival; a refusal returns the item to the head.
+   */
+  readyReceiver() {
+    const { env } = this;
+    const consumers = this.directLanes(0);
+    const rejects = this.pipeline.deliver.whenBusy === "reject";
+    return (source, item, settled) => {
+      const consumer = this.nextReady(consumers);
+      if (!consumer) {
+        if (!rejects) return false;
+        this.reject("Connector rejected", "No receiver can admit the item", item);
+        settled(true);
+        return true;
+      }
+      const { endpoint } = consumer.receiver;
+      env.record("Connector selects consumer", this.reference, `Selected ${endpoint}`, item);
+      env.transmit(source, endpoint, item, () => {
+        if (!rejects && !env.canAdmit(endpoint)) {
+          env.record("Consumer refused", this.reference, `${endpoint} cannot admit the item, which returns to the head`, item);
+          settled(false);
+          return;
+        }
+        env.noteHandOff("async", source, endpoint, item);
+        this.deliver(endpoint, item);
+        settled(true);
+      });
+      return true;
+    };
+  }
+  /** One ready receiver buffer takes the head; with none ready the head waits until one releases an item. */
+  readyLane(lanes) {
+    return (source, item, settled, offeredAt) => {
+      const lane = this.nextReady(lanes);
+      if (!lane) return false;
+      this.env.record("Connector forwards", this.reference, `To the receiver buffer of ${lane.receiver.endpoint}`, item);
+      lane.offer({ source, envelope: item, accepted: () => settled(true), stillWaiting: () => true, offeredAt });
+      return true;
+    };
+  }
+  /** Every selected receiver gets a copy of the head: over the network, or into its receiver buffer. */
+  everyLane(lanes) {
+    const { env } = this;
+    const byReceiver = new Map(lanes?.map((lane) => [lane.receiver, lane]));
+    return (source, item, settled, offeredAt) => {
+      const audience = this.audience(item);
+      env.record("Connector forwards", this.reference, this.selection(item, audience), item);
+      const accepted = this.countDown(audience.length, () => settled(true));
+      for (const receiver2 of audience) {
+        const copy = env.derive(item, this.reference);
+        const lane = byReceiver.get(receiver2);
+        if (lane) {
+          lane.offer({ source, envelope: copy, accepted, stillWaiting: () => true, offeredAt });
+          continue;
+        }
+        env.transmit(source, receiver2.endpoint, copy, env.asWork(copy, () => {
+          env.noteHandOff("async", source, receiver2.endpoint, copy);
+          this.deliver(receiver2.endpoint, copy);
+        }));
+        accepted();
+      }
+      return true;
+    };
+  }
+  // ---- Deliver ----
+  /** Offer an item to a receiving attachment; a refused admission is a drop by this connector. */
+  deliver(address, item) {
+    this.env.record("Connector delivery", address, "Receiving attachment offered the event", item);
+    this.count(item, this.env.admit(address, item));
+  }
+  /** Count a delivery or drop when the request arrived inside the observation window, as the workload counters do. */
+  count(item, admitted) {
+    if (!this.env.inWindow(item)) return;
+    if (admitted) this.counts.delivered += 1;
+    else this.counts.dropped += 1;
+  }
+  reject(event, reason, item) {
+    this.count(item, false);
+    this.env.countRejection(item);
+    this.env.record(event, this.reference, reason, item, "rejected");
+  }
+  // ---- Join ----
+  /**
+   * An aggregator: each branch crosses Transfer to the join at its one receiver; one release per original request once
+   * every branch arrived, or a drop when the timeout closes the set first.
+   */
+  joining() {
+    const { env } = this;
+    const { join: join2, transfer, distribute } = this.pipeline;
+    const [receiver2] = this.receivers;
+    const gate = new CorrelatedJoin(this.senders.map((sender) => sender.endpoint));
+    const notes = { waiting: "Join waiting", duplicate: "Duplicate branch", late: "Late branch" };
+    const held = /* @__PURE__ */ new Map();
+    const releaseHeld = (request, epoch) => {
+      const entry = held.get(request);
+      if (entry?.epoch !== epoch) return;
+      held.delete(request);
+      for (let branch = 0; branch < entry.branches; branch += 1) env.endWork(entry.item);
+    };
+    return (sender, { item, resume }) => {
+      const branch = env.derive(item, this.reference);
+      env.transfer(sender.endpoint, receiver2.endpoint, branch, transfer.delayMs, () => {
+        const host = env.hostOf(receiver2.endpoint);
+        if (!host.up) {
+          this.reject("Join unavailable", "The join receiver is down", branch);
+          return;
+        }
+        const { epoch } = host;
+        const request = env.requestOf(branch);
+        const earlier2 = held.get(request);
+        if (earlier2 && earlier2.epoch !== epoch) releaseHeld(request, earlier2.epoch);
+        const receipt = gate.receive(request, epoch, sender.endpoint, branch.id);
+        if (receipt.kind === "complete") {
+          env.record("Join released", this.reference, `Received all branches: ${receipt.witnesses.join(", ")}`, branch);
+          if (distribute.to === "matching" && !this.audience(branch).length) {
+            env.record("Connector selects", this.reference, this.selection(branch, []), branch);
+          } else this.deliver(receiver2.endpoint, branch);
+          releaseHeld(request, epoch);
+          return;
+        }
+        env.record(notes[receipt.kind], this.reference, sender.endpoint, branch);
+        if (receipt.kind !== "waiting") return;
+        env.beginWork(branch);
+        held.set(request, { epoch, branches: (held.get(request)?.branches ?? 0) + 1, item: branch });
+        if (!receipt.opened) return;
+        env.schedule(ticks(join2.timeoutMs), () => {
+          const missing = gate.expire(request, epoch);
+          if (missing) this.reject("Join timed out", `Missing branches: ${missing.join(", ")}`, branch);
+          releaseHeld(request, epoch);
+        }, "timeout");
+      });
+      resume();
+    };
+  }
+  // ---- Reply ----
+  mountCall() {
+    const call2 = connectorCall(this.connector);
+    const senders = /* @__PURE__ */ new Map();
+    const holder = this.env.memberAt(call2.callee.endpoint);
+    for (const { request, returning } of call2.callers) {
+      senders.set(request.endpoint, { holder, depart: (departure) => this.sendCall(call2.callee, request.endpoint, returning, call2.response.endpoint, departure) });
+    }
+    senders.set(call2.response.endpoint, { holder: this.reference, depart: ({ item, resume }) => {
+      this.matchCallReply(call2.response.endpoint, item);
+      resume();
+    } });
+    return senders;
+  }
+  sendCall(callee, source, returning, response, { item, resume, caller }) {
+    const { env } = this;
+    const reply = this.pipeline.reply;
+    const request = env.derive(item, this.reference);
+    const ticket = {
+      connector: this.reference,
+      caller: caller(),
+      returning,
+      response,
+      continueCaller: reply.callerWaits ? resume : () => {
+      },
+      replyStarted: false,
+      settled: false
+    };
+    request.call = ticket;
+    env.record("Connector request", callee.endpoint, `Called from ${source}`, request);
+    env.schedule(ticks(reply.timeoutMs), () => this.failCall(ticket, "Connector timeout", "No matching reply reached the caller before the deadline", request), "timeout");
+    env.transfer(source, callee.endpoint, request, this.pipeline.transfer.delayMs, () => {
+      if (ticket.settled) return;
+      this.count(request, env.admit(callee.endpoint, request, (status) => {
+        if (status !== "completed" && !ticket.replyStarted) {
+          env.transmit(callee.endpoint, source, request, () => this.failCall(ticket, "Connector call failed", `The callee invocation was ${status}`, request, status), true);
+        }
+      }));
+    }, { messageKind: "call", blocking: reply.callerWaits });
+    if (!reply.callerWaits) resume();
+  }
+  /** The call ends in failure: a waiting caller stops; a continuing caller simply never gets a continuation. */
+  failCall(ticket, event, reason, item, calleeStatus) {
+    if (ticket.settled) return;
+    ticket.settled = true;
+    if (!ticket.caller.alive()) return;
+    if (calleeStatus) this.env.record(event, this.reference, reason, item, calleeStatus);
+    else this.reject(event, reason, item);
+    if (this.pipeline.reply.callerWaits) ticket.caller.fail(`${event} on ${this.reference}: ${reason}`);
+  }
+  matchCallReply(source, item) {
+    const ticket = item.call;
+    if (!ticket || ticket.connector !== this.reference || ticket.response !== source || ticket.settled || ticket.replyStarted) {
+      this.env.record("Connector reply ignored", this.reference, "This event has no outstanding matching invocation", this.env.derive(item, this.reference));
+      return;
+    }
+    ticket.replyStarted = true;
+    const target = ticket.returning.endpoint;
+    const reply = this.env.derive(item, this.reference);
+    reply.call = ticket.caller.item.call;
+    this.env.transfer(
+      source,
+      target,
+      reply,
+      this.pipeline.reply.replyDelayMs,
+      () => this.returnCall(ticket, source, target, reply),
+      { messageKind: false }
+    );
+  }
+  /** The matched reply is a continuation of its caller: no waiting-capacity check, ahead of the caller's queued arrivals. */
+  returnCall(ticket, source, address, item) {
+    if (ticket.settled) return;
+    ticket.settled = true;
+    if (!ticket.caller.alive()) {
+      this.env.record("Connector reply lost", address, "The originating caller is no longer available", item, "aborted");
+      return;
+    }
+    this.env.record("Connector return", address, "Reply matched the originating call", item);
+    this.env.noteHandOff("return", source, address, item);
+    this.count(item, true);
+    this.env.admit(address, item, void 0, true);
+    ticket.continueCaller();
+  }
+};
+function mountConnector(connector, env, counts) {
+  return new MountedConnector(connector, env, counts).mount();
 }
 
 // js/architecture-studio/observation-measurements.ts
@@ -3499,7 +4438,7 @@ var ObservationMeasurements = class {
     for (const key of Object.keys(this.count)) this.count[key] += count[key];
     this.proportion.add(count.onTime, count.eligible);
   }
-  summary() {
+  summary(sampling) {
     const { id: id2, output, requestClasses } = this.definition;
     const { eligible, onTime, late, earlyObservations } = this.count;
     return {
@@ -3513,13 +4452,14 @@ var ObservationMeasurements = class {
       observed: onTime + late + earlyObservations,
       missing: eligible - onTime - late,
       censored: this.applicable - eligible - earlyObservations,
-      deadlineProbability: this.proportion.interval(probabilityBounds),
+      deadlineProbability: this.proportion.interval(sampling, probabilityBounds),
       latency: this.latency.durations(),
       latencyDistribution: this.latency.histogram(histogramBins)
     };
   }
 };
 var ObservationRun = class {
+  /** Times are simulation ticks. */
   constructor(measures, requestClass, horizon) {
     this.measures = measures;
     this.horizon = horizon;
@@ -3539,7 +4479,7 @@ var ObservationRun = class {
   offer(time) {
     this.offered += 1;
     for (const [measure2, count] of this.active) {
-      if (atOrBefore(time + measure2.deadline, this.horizon)) count.eligible += 1;
+      if (time + ticks(measure2.deadline) <= this.horizon) count.eligible += 1;
     }
   }
   observe(output, request, time) {
@@ -3552,11 +4492,11 @@ var ObservationRun = class {
       if (duplicate) count.duplicates += 1;
       else {
         seen.add(id2);
-        const deadline = request.arrival + measure2.deadline;
-        if (!atOrBefore(deadline, this.horizon)) count.earlyObservations += 1;
-        else if (atOrBefore(time, deadline)) count.onTime += 1;
+        const deadline = request.arrival + ticks(measure2.deadline);
+        if (deadline > this.horizon) count.earlyObservations += 1;
+        else if (time <= deadline) count.onTime += 1;
         else count.late += 1;
-        measure2.latency.add(time - request.arrival);
+        measure2.latency.add(milliseconds(time - request.arrival));
       }
       return { id: id2, duplicate };
     });
@@ -3605,37 +4545,16 @@ function appendExecutionMessage(sample2, message) {
 // js/architecture-studio/simulator.ts
 var MAX_EVENTS = 5e5;
 var MAX_TRACE_ENTRIES = 300;
-function subscriptionSelection(topic, matches2, receivers) {
-  const label = topic === void 0 ? "Unclassified request" : `Request class ${topic}`;
-  const summary = `${label} matched ${matches2} of ${receivers.length} subscriber attachments.`;
-  if (matches2 === receivers.length) return summary;
-  const skipped = receivers.filter((receiver2) => receiver2.match !== void 0 && receiver2.match !== topic);
-  const sample2 = skipped.slice(0, 3).map((receiver2) => `${receiver2.authoredEndpoint} (matches ${receiver2.match})`);
-  const additional = skipped.length - sample2.length;
-  return `${summary} Filtered ${sample2.join(", ")}${additional ? ` and ${additional} more` : ""}.`;
-}
 function randomOrigin(instance) {
   return instance.streamId ?? instance.id;
 }
 var connectorProtocols = Object.freeze({
-  queue: Object.freeze({ recipients: "all", release: "admission" }),
+  queue: Object.freeze({ recipients: "all", release: "emission" }),
   call: Object.freeze({ recipients: "one", release: "terminal" }),
-  dispatch: Object.freeze({ recipients: "policy", release: "admission" })
+  dispatch: Object.freeze({ recipients: "policy", release: "emission" })
 });
-function randomStream(seed, replication, identity) {
-  let state = seed ^ Math.imul(replication + 1, 2654435769);
-  for (const character of identity) {
-    state = Math.imul(state ^ character.charCodeAt(0), 16777619);
-  }
-  return () => {
-    state = state + 1831565813 | 0;
-    let word = Math.imul(state ^ state >>> 15, state | 1);
-    word ^= word + Math.imul(word ^ word >>> 7, word | 61);
-    return (((word ^ word >>> 14) >>> 0) + 0.5) / 4294967296;
-  };
-}
 function exponential(meanMs, random) {
-  return -Math.log1p(-random()) * meanMs;
+  return ticks(-Math.log1p(-random()) * meanMs);
 }
 function compileGuard(handler) {
   const alternatives = handler.outcomes.filter((outcome) => outcome.probability > 0);
@@ -3682,8 +4601,9 @@ var ObservationWindow = class {
   overlap(from, to) {
     return Math.max(0, Math.min(this.end, to) - Math.max(this.start, from));
   }
+  /** Events per second of window. */
   rate(events) {
-    return events * 1e3 / (this.end - this.start);
+    return events * 1e3 / milliseconds(this.end - this.start);
   }
 };
 var HostRuntime = class {
@@ -3700,6 +4620,8 @@ var HostRuntime = class {
   upTime = 0;
   availableLaneTime = 0;
   busyLaneTime = 0;
+  /** Time in the observation window while the host was up: the interval utilization and occupancy are sampled over. */
+  observedUpTime = 0;
   lastTime = 0;
   instances = [];
   advanceTo(time) {
@@ -3707,10 +4629,11 @@ var HostRuntime = class {
     const { idleW, activeW, downW } = this.definition;
     const watts = this.up ? idleW + activeW * this.busy : downW;
     const observedTime = this.window.overlap(this.lastTime, time);
-    this.energyJ += watts * (interval / 1e3);
-    this.observedWindowEnergyJ += watts * (observedTime / 1e3);
+    this.energyJ += watts * (milliseconds(interval) / 1e3);
+    this.observedWindowEnergyJ += watts * (milliseconds(observedTime) / 1e3);
     if (this.up) {
       this.upTime += interval;
+      this.observedUpTime += observedTime;
       this.availableLaneTime += this.definition.slots * observedTime;
       this.busyLaneTime += this.busy * observedTime;
     }
@@ -3729,6 +4652,25 @@ var InstanceRuntime = class {
   active = null;
   queue = [];
   state;
+  /** Time in the observation window while this instance held a job. */
+  occupiedWindowTime = 0;
+  occupy(job, time) {
+    this.active = job;
+    job.startedAt = time;
+  }
+  vacate(time) {
+    if (this.active) this.occupiedWindowTime += this.host.window.overlap(this.active.startedAt, time);
+    this.active = null;
+  }
+  /** A continuation resumes this instance's suspended work, so it goes ahead of queued arrivals in reply order. */
+  enqueue(job) {
+    if (!job.continuation) {
+      this.queue.push(job);
+      return;
+    }
+    const position = this.queue.findIndex((queued) => !queued.continuation);
+    this.queue.splice(position < 0 ? this.queue.length : position, 0, job);
+  }
   canAccept() {
     if (!this.host.up) return false;
     const canStart = !this.active && this.host.busy < this.host.definition.slots;
@@ -3774,11 +4716,15 @@ var ControllerRuntime = class {
         return { id: id2, eligible: true, queueLength: null, weight, ...explain && { observation: { kind: "blind" } } };
       }
       const report = telemetry.kind === "live" ? observeTarget(binding, time) : this.reports.get(id2);
-      const expired = report && telemetry.maxAgeMs !== void 0 && !atOrBefore(time, report.measuredAt + telemetry.maxAgeMs);
+      const expired = report && telemetry.maxAgeMs !== void 0 && time > report.measuredAt + ticks(telemetry.maxAgeMs);
       const observation = (() => {
         if (!explain) return void 0;
         if (!report) return { kind: "unavailable" };
-        return { kind: expired ? "expired" : telemetry.kind, measuredAtMs: report.measuredAt, ageMs: time - report.measuredAt };
+        return {
+          kind: expired ? "expired" : telemetry.kind,
+          measuredAtMs: milliseconds(report.measuredAt),
+          ageMs: milliseconds(time - report.measuredAt)
+        };
       })();
       const known = !expired && report;
       const target = { id: id2, eligible: Boolean(known && known.eligible), queueLength: known ? known.queueLength : null, weight };
@@ -3794,6 +4740,8 @@ function emptyCounts() {
     onTime: 0,
     duplicates: 0,
     rejected: 0,
+    lost: 0,
+    pending: 0,
     successful: 0,
     successfulEligible: 0,
     successfulOnTime: 0
@@ -3816,7 +4764,7 @@ var Readiness = class {
       this.firstLoss ??= time;
       this.outageStart = time;
     } else if (this.outageStart !== null) {
-      repairs.add(time - this.outageStart);
+      repairs.add(milliseconds(time - this.outageStart));
       this.outageStart = null;
     }
     this.ready = ready;
@@ -3837,7 +4785,7 @@ var AssertionMeasurements = class {
   censored = 0;
   evaluate(packet, count, horizon) {
     const { withinMs } = this.definition;
-    const supported = withinMs === void 0 || atOrBefore(packet.arrival + withinMs, horizon);
+    const supported = withinMs === void 0 || packet.arrival + ticks(withinMs) <= horizon;
     const passes = supported ? count === this.definition.count : null;
     if (packet.cohort) {
       this.observed += count;
@@ -3865,7 +4813,7 @@ function markSuccessful(packet, window) {
   if (window.contains(packet.matchedAt)) packet.workload.completionsInWindow += 1;
   if (!packet.cohort) return;
   packet.workload.counts.successful += 1;
-  if (packet.eligible && atOrBefore(packet.matchedAt, packet.deadline)) packet.workload.counts.successfulOnTime += 1;
+  if (packet.eligible && packet.matchedAt <= packet.deadline) packet.workload.counts.successfulOnTime += 1;
 }
 var WorkloadMeasurements = class {
   counts = emptyCounts();
@@ -3890,6 +4838,7 @@ var WorkloadMeasurements = class {
   }
   addRun(workload, horizon, window) {
     const { counts, readiness } = workload;
+    counts.pending = workload.cohortPackets.filter((packet) => packet.matchedAt === null && packet.work > 0).length;
     workload.observations?.finish();
     for (const packet of workload.pendingAssertions) {
       const outcomes = this.assertions.map((metric, index) => metric.evaluate(packet, packet.assertionMatches[index], horizon));
@@ -3911,35 +4860,78 @@ var WorkloadMeasurements = class {
     this.availability.add(readiness.availableFraction(horizon));
     if (readiness.outageStart !== null) this.censoredRepairs += 1;
     if (!readiness.initiallyReady) return;
-    this.firstFailure.add(readiness.firstLoss ?? horizon);
+    this.firstFailure.add(milliseconds(readiness.firstLoss ?? horizon));
     this.missionReliability.add(Number(readiness.firstLoss === null));
     if (readiness.firstLoss === null) this.censoredFirstFailures += 1;
     else this.firstFailures += 1;
   }
-  summary(id2) {
+  summary(id2, sampling) {
     const { arrivals, observed, eligible } = this.counts;
-    const { n: repairs, mean: mttrMs } = this.repair.interval();
+    const { n: repairs, mean: mttrMs } = this.repair.interval(sampling);
     return {
       id: id2,
       ...this.counts,
       unobserved: arrivals - observed,
       rightCensored: arrivals - eligible,
       latency: this.latency.durations(),
-      deadlineProbability: this.deadlineProbability.interval(probabilityBounds),
-      successfulDeadlineProbability: this.successfulDeadlineProbability.interval(probabilityBounds),
-      completionRateFraction: this.completionRateFraction.interval({ minimum: 0 }),
-      offeredPerSecond: this.offered.interval(),
-      throughputPerSecond: this.throughput.interval(),
-      availability: this.availability.interval(probabilityBounds),
-      mttfMs: this.firstFailure.interval(),
-      missionReliability: this.missionReliability.interval(probabilityBounds),
+      deadlineProbability: this.deadlineProbability.interval(sampling, probabilityBounds),
+      successfulDeadlineProbability: this.successfulDeadlineProbability.interval(sampling, probabilityBounds),
+      completionRateFraction: this.completionRateFraction.interval(sampling, { minimum: 0 }),
+      offeredPerSecond: this.offered.interval(sampling),
+      throughputPerSecond: this.throughput.interval(sampling),
+      availability: this.availability.interval(sampling, probabilityBounds),
+      mttfMs: this.firstFailure.interval(sampling),
+      missionReliability: this.missionReliability.interval(sampling, probabilityBounds),
       firstFailures: this.firstFailures,
       censoredFirstFailures: this.censoredFirstFailures,
       mttrMs,
       repairs,
       censoredRepairs: this.censoredRepairs,
       assertions: this.assertions.map((assertion) => assertion.summary()),
-      ...this.observations.length > 0 && { observations: this.observations.map((observation) => observation.summary()) }
+      ...this.observations.length > 0 && { observations: this.observations.map((observation) => observation.summary(sampling)) }
+    };
+  }
+};
+var InstanceMeasurements = class {
+  execution = new Samples({ quantiles: true });
+  waiting = new Samples({ quantiles: true });
+  occupied = new Samples({ quantiles: true });
+  blocked = new Samples({ quantiles: true });
+  blockedBy = /* @__PURE__ */ new Map();
+  occupancy = new Samples();
+  waitingAtEnd = new Samples();
+  admitted = 0;
+  aborted = 0;
+  rejectedBy = { queueFull: 0, hostDown: 0, noHandler: 0 };
+  /** A finished job: occupied is service start to finish, and the part that was not processing was blocked. */
+  addFinished(job, occupied) {
+    this.occupied.add(milliseconds(occupied));
+    this.blocked.add(milliseconds(occupied - job.execution));
+    for (const [cause, held] of job.blockedBy ?? []) {
+      const samples = this.blockedBy.get(cause) ?? new Samples();
+      samples.add(milliseconds(held));
+      this.blockedBy.set(cause, samples);
+    }
+  }
+  summary(id2, sampling) {
+    const { queueFull, hostDown, noHandler } = this.rejectedBy;
+    const blockedBy = Array.from(this.blockedBy, ([cause, samples]) => {
+      const { n, meanMs } = samples.durations();
+      return { id: cause, n, meanMs };
+    }).sort((first, second) => second.n * second.meanMs - first.n * first.meanMs || (first.id < second.id ? -1 : 1));
+    return {
+      id: id2,
+      admitted: this.admitted,
+      execution: this.execution.durations(),
+      waiting: this.waiting.durations(),
+      occupied: this.occupied.durations(),
+      blocked: this.blocked.durations(),
+      blockedBy,
+      occupancy: this.occupancy.interval(sampling, probabilityBounds),
+      waitingAtEnd: this.waitingAtEnd.interval(sampling),
+      rejected: queueFull + hostDown + noHandler,
+      rejectedBy: { ...this.rejectedBy },
+      aborted: this.aborted
     };
   }
 };
@@ -3948,17 +4940,22 @@ var Measurements = class {
   observedWindowEnergy = new Samples();
   hosts;
   instances;
+  connectors;
   workloads;
   rejectedDispatches = 0;
   stochastic = false;
-  constructor(model) {
+  constructor(model, namedConnectors) {
     this.hosts = new Map(model.hosts.map((host) => [host.id, {
       energy: new Samples(),
       windowEnergy: new Samples(),
       availability: new Samples(),
       utilization: new Samples()
     }]));
-    this.instances = new Map(model.instances.map((instance) => [instance.id, { execution: new Samples({ quantiles: true }), rejected: 0, aborted: 0 }]));
+    this.instances = new Map(model.instances.map((instance) => [instance.id, new InstanceMeasurements()]));
+    this.connectors = new Map(namedConnectors.map((connector) => [
+      connector.reference,
+      new ConnectorMeasurements(connector.elements)
+    ]));
     this.workloads = new Map(model.workloads.map((workload) => [workload.id, new WorkloadMeasurements(workload)]));
   }
   addRun(hosts, workloads, horizon, window) {
@@ -3971,6 +4968,12 @@ var Measurements = class {
       counters.windowEnergy.add(host.observedWindowEnergyJ);
       counters.availability.add(host.upTime / horizon);
       if (host.availableLaneTime > 0) counters.utilization.add(host.busyLaneTime / host.availableLaneTime);
+      for (const instance of host.instances) {
+        instance.vacate(horizon);
+        const measured = this.instances.get(instance.definition.id);
+        measured.waitingAtEnd.add(instance.queue.length);
+        if (host.observedUpTime > 0) measured.occupancy.add(instance.occupiedWindowTime / host.observedUpTime);
+      }
       energy += host.energyJ;
       windowEnergy += host.observedWindowEnergyJ;
     }
@@ -3979,20 +4982,22 @@ var Measurements = class {
     for (const workload of workloads) this.workloads.get(workload.definition.id).addRun(workload, horizon, window);
   }
   summary() {
+    const sampling = { stochastic: this.stochastic };
     return {
       sampling: this.stochastic ? "stochastic" : "deterministic",
-      energyJ: this.energy.interval(),
-      observedWindowEnergyJ: this.observedWindowEnergy.interval(),
+      energyJ: this.energy.interval(sampling),
+      observedWindowEnergyJ: this.observedWindowEnergy.interval(sampling),
       rejectedDispatches: this.rejectedDispatches,
       hosts: Array.from(this.hosts, ([id2, metrics]) => ({
         id: id2,
-        energyJ: metrics.energy.interval(),
-        observedWindowEnergyJ: metrics.windowEnergy.interval(),
-        availability: metrics.availability.interval(probabilityBounds),
-        utilization: metrics.utilization.interval(probabilityBounds)
+        energyJ: metrics.energy.interval(sampling),
+        observedWindowEnergyJ: metrics.windowEnergy.interval(sampling),
+        availability: metrics.availability.interval(sampling, probabilityBounds),
+        utilization: metrics.utilization.interval(sampling, probabilityBounds)
       })),
-      instances: Array.from(this.instances, ([id2, { execution, rejected, aborted }]) => ({ id: id2, execution: execution.durations(), rejected, aborted })),
-      workloads: Array.from(this.workloads, ([id2, metrics]) => metrics.summary(id2))
+      instances: Array.from(this.instances, ([id2, metrics]) => metrics.summary(id2, sampling)),
+      connectors: Array.from(this.connectors, ([id2, metrics]) => metrics.summary(id2)),
+      workloads: Array.from(this.workloads, ([id2, metrics]) => metrics.summary(id2, sampling))
     };
   }
 };
@@ -4008,8 +5013,8 @@ var SimulationRun = class {
         return draw2();
       };
     };
-    this.horizon = horizonMs;
-    this.window = new ObservationWindow(observationStartMs ?? 0, observationEndMs ?? horizonMs);
+    this.horizon = ticks(horizonMs);
+    this.window = new ObservationWindow(ticks(observationStartMs ?? 0), ticks(observationEndMs ?? horizonMs));
     this.transport = new NetworkTransport(
       options.network.specification,
       this.window,
@@ -4030,7 +5035,11 @@ var SimulationRun = class {
       const origin = randomOrigin(owner2.definition);
       this.controllers.set(controller.output, new ControllerRuntime(controller, owner2, bindings, randomFor(`route:${origin}.${localPort}`)));
     }
-    for (const connector of options.namedConnectors) this.mountConnector(connector);
+    const connectors = this.connectorEnvironment();
+    for (const connector of options.namedConnectors) {
+      const counts = options.measurements.connectors.get(connector.reference);
+      for (const [endpoint, sender] of mountConnector(connector, connectors, counts)) this.departures.set(endpoint, sender);
+    }
     this.workloads = model.workloads.map((definition) => {
       const { observations } = options.measurements.workloads.get(definition.id);
       return {
@@ -4041,6 +5050,7 @@ var SimulationRun = class {
         injections: 0,
         completionsInWindow: 0,
         pendingAssertions: [],
+        cohortPackets: [],
         ...observations.length > 0 && { observations: new ObservationRun(observations, definition.requestClass, this.horizon) }
       };
     });
@@ -4050,11 +5060,13 @@ var SimulationRun = class {
   instances = /* @__PURE__ */ new Map();
   controllers = /* @__PURE__ */ new Map();
   departures = /* @__PURE__ */ new Map();
-  buffersByHost = /* @__PURE__ */ new Map();
+  /** Connectors waiting for room at a receiver, by the receiver's host. */
+  receiverWatchers = /* @__PURE__ */ new Map();
   workloads;
   horizon;
   window;
   transport;
+  /** The current simulation time in ticks. */
   now = 0;
   admitted = 0;
   invocationSequence = 0;
@@ -4068,7 +5080,7 @@ var SimulationRun = class {
     }
     for (const workload of this.workloads) this.scheduleArrival(workload);
     for (let event = this.calendar.next(); event; event = this.calendar.next()) {
-      this.now = event.timeMs;
+      this.now = event.time;
       event.run();
     }
     this.options.measurements.addRun(this.hosts.values(), this.workloads, this.horizon, this.window);
@@ -4077,12 +5089,12 @@ var SimulationRun = class {
     return this.transport.samples();
   }
   schedule(time, priority, callback) {
-    if (!atOrBefore(time, this.horizon)) return;
+    if (time > this.horizon) return;
     if (this.scheduledEvents >= this.options.eventLimit) {
       throw new Error("The simulation exceeded its event budget. Shorten the horizon, reduce the replications or input rate, or add a delay to feedback.");
     }
     this.scheduledEvents += 1;
-    this.calendar.add(Math.min(time, this.horizon), priority, callback);
+    this.calendar.add(time, priority, callback);
   }
   record(event, subject, detail, invocation2, status, routing) {
     if (this.options.replication > 0) return;
@@ -4091,7 +5103,7 @@ var SimulationRun = class {
       return;
     }
     const entry = {
-      timeMs: this.now,
+      timeMs: milliseconds(this.now),
       event,
       subject,
       detail,
@@ -4109,14 +5121,16 @@ var SimulationRun = class {
     return this.options.reachable(target, completion, (host) => this.hosts.get(host).up, requestClass);
   }
   createInvocation(packet, parent, definition) {
-    return { id: `invocation-${++this.invocationSequence}`, parent: parent?.id ?? null, createdAtMs: this.now, definition, packet, call: parent?.call };
+    return { id: `invocation-${++this.invocationSequence}`, parent: parent?.id ?? null, createdAt: this.now, definition, packet, call: parent?.call };
   }
-  recordMessage(invocation2, message) {
+  /** Record a hand-off of a sampled request; `sentAt` is the originating emission in ticks. */
+  recordMessage(invocation2, { sentAt, ...message }) {
     const { sequence } = invocation2.packet;
     if (!sequence) return;
     appendExecutionMessage(sequence, {
       ...message,
-      timeMs: this.now,
+      ...sentAt !== void 0 && { sentAtMs: milliseconds(sentAt) },
+      timeMs: milliseconds(this.now),
       invocation: invocation2.id,
       parentInvocation: invocation2.parent
     });
@@ -4133,7 +5147,7 @@ var SimulationRun = class {
       if (host.up) {
         const epoch = host.epoch;
         const reports = controller.sample(this.now);
-        this.schedule(this.now + (telemetry.delayMs ?? 0), 2 /* Terminal */, () => {
+        this.schedule(this.now + ticks(telemetry.delayMs ?? 0), 2 /* Terminal */, () => {
           for (const [endpoint, report] of reports) {
             this.transmit(endpoint, controller.definition.output, null, () => {
               if (host.up && host.epoch === epoch) controller.applyReport(endpoint, report);
@@ -4141,7 +5155,7 @@ var SimulationRun = class {
           }
         });
       }
-      this.scheduleTelemetry(controller, time + telemetry.periodMs);
+      this.scheduleTelemetry(controller, time + ticks(telemetry.periodMs));
     });
   }
   changeHostState(host) {
@@ -4168,29 +5182,53 @@ var SimulationRun = class {
     host.busy = 0;
     for (const instance of host.instances) {
       const jobs = instance.active ? [instance.active, ...instance.queue] : instance.queue;
-      instance.active = null;
+      instance.vacate(this.now);
       instance.queue = [];
       instance.state = instance.component.initialState;
-      this.options.measurements.instances.get(instance.definition.id).aborted += jobs.length;
       for (const job of jobs) {
         job.phase = "finished";
+        const measured = this.windowed(instance, job.invocation);
+        if (measured) measured.aborted += 1;
         this.record("Aborted", job.address, "The host failed before the job settled", job.invocation, "aborted");
         this.settleJob(job, "aborted");
+        this.endWork(job.invocation.packet);
       }
     }
+  }
+  /** An instance's counters, when the request this invocation serves arrived inside the observation window. */
+  windowed(instance, invocation2) {
+    return invocation2.packet.cohort ? this.options.measurements.instances.get(instance.definition.id) : void 0;
+  }
+  /** Register live work of a request: an admitted job, a hand-off or timer under way, or an item a connector holds. */
+  beginWork(packet) {
+    packet.work += 1;
+  }
+  /** End one item of live work. A request whose last work ends before it completed is lost. */
+  endWork(packet) {
+    packet.work -= 1;
+    if (packet.work === 0 && packet.matchedAt === null && packet.cohort) packet.workload.counts.lost += 1;
+  }
+  /** Run `step` as one item of live work, so the work it hands on is registered before this item ends. */
+  asWork(packet, step) {
+    this.beginWork(packet);
+    return () => {
+      step();
+      this.endWork(packet);
+    };
   }
   scheduleArrival(source) {
     const { schedule, startMs, intervalMs, untilMs } = source.definition;
     const count = source.injections;
     if (schedule === "once" && count > 0) return;
-    let time = startMs;
-    if (schedule === "periodic") time += count * intervalMs;
-    if (schedule === "poisson") time = (count ? this.now : startMs) + exponential(intervalMs, source.random);
-    if (untilMs !== null && atOrBefore(untilMs, time)) return;
+    const start = ticks(startMs);
+    let time = start;
+    if (schedule === "periodic") time += count * ticks(intervalMs);
+    if (schedule === "poisson") time = (count ? this.now : start) + exponential(intervalMs, source.random);
+    if (untilMs !== null && ticks(untilMs) <= time) return;
     this.schedule(time, 3 /* Delivery */, () => this.arrive(source));
   }
   arrive(source) {
-    const deadline = this.now + source.definition.deadlineMs;
+    const deadline = this.now + ticks(source.definition.deadlineMs);
     source.injections += 1;
     const cohort = this.window.contains(this.now);
     const packet = {
@@ -4198,9 +5236,10 @@ var SimulationRun = class {
       workload: source,
       arrival: this.now,
       deadline,
-      eligible: cohort && atOrBefore(deadline, this.horizon),
+      eligible: cohort && deadline <= this.horizon,
       cohort,
-      matchedAt: null
+      matchedAt: null,
+      work: 0
     };
     if (source.definition.assertions?.length) {
       packet.assertionMatches = source.definition.assertions.map(() => 0);
@@ -4208,6 +5247,7 @@ var SimulationRun = class {
     }
     if (cohort) {
       source.counts.arrivals += 1;
+      source.cohortPackets.push(packet);
       source.observations?.offer(this.now);
     }
     if (packet.eligible) {
@@ -4219,7 +5259,7 @@ var SimulationRun = class {
       packet.request,
       this.options.replication + 1,
       source.injections,
-      this.now
+      milliseconds(this.now)
     );
     const invocation2 = this.createInvocation(packet, void 0, source.definition.id);
     this.record("Arrival", source.definition.target, `Workload ${source.definition.id}`, invocation2);
@@ -4229,28 +5269,37 @@ var SimulationRun = class {
       to: source.definition.target,
       event: this.options.network.ports.get(source.definition.target).event
     });
-    this.admit(source.definition.target, invocation2);
+    this.asWork(packet, () => this.admit(source.definition.target, invocation2))();
     this.scheduleArrival(source);
   }
   targetInstance(address) {
     return this.instances.get(this.topology.inputs.get(address).instanceId);
   }
-  admit(address, invocation2, settle) {
+  /** Offer an input to its instance. Returns whether the instance admitted it. */
+  admit(address, invocation2, settle, continuation = false) {
     const input = this.topology.inputs.get(address);
     const instance = this.instances.get(input.instanceId);
-    if (!instance.canAccept()) {
-      this.reject(address, invocation2, instance.host.up ? "The waiting queue is full" : "The host is unavailable", instance);
+    if (!instance.host.up || !continuation && !instance.canAccept()) {
+      const cause = instance.host.up ? "queueFull" : "hostDown";
+      this.reject(address, invocation2, cause === "queueFull" ? "The waiting queue is full" : "The host is unavailable", { instance, cause });
       settle?.("rejected");
-      return;
+      return false;
     }
-    const job = { input, instance, invocation: invocation2, address, settle, order: this.admitted++, phase: "waiting" };
-    instance.queue.push(job);
-    this.record("Admitted", address, "Input accepted", invocation2);
+    const job = { input, instance, invocation: invocation2, address, settle, order: this.admitted++, admittedAt: this.now, continuation, phase: "waiting" };
+    instance.enqueue(job);
+    this.beginWork(invocation2.packet);
+    const measured = this.windowed(instance, invocation2);
+    if (measured) measured.admitted += 1;
+    this.record("Admitted", address, continuation ? "Reply resumes its caller" : "Input accepted", invocation2);
     this.startAvailable(instance.host);
+    return true;
   }
-  reject(address, invocation2, reason, instance) {
-    if (instance) this.options.measurements.instances.get(instance.definition.id).rejected += 1;
-    else this.options.measurements.rejectedDispatches += 1;
+  reject(address, invocation2, reason, at) {
+    if (!at) this.options.measurements.rejectedDispatches += 1;
+    else {
+      const measured = this.windowed(at.instance, invocation2);
+      if (measured) measured.rejectedBy[at.cause] += 1;
+    }
     if (invocation2.packet.cohort) invocation2.packet.workload.counts.rejected += 1;
     this.record("Rejected", address, reason, invocation2, "rejected");
   }
@@ -4273,17 +5322,19 @@ var SimulationRun = class {
     const guard = input.guards.find((candidate) => (candidate.state === void 0 || candidate.state === instance.state) && (candidate.requestClass === void 0 || candidate.requestClass === requestClass));
     if (!guard) {
       job.phase = "finished";
-      this.reject(job.address, invocation2, "No handler guard matches the current state and request class", instance);
+      this.reject(job.address, invocation2, "No handler guard matches the current state and request class", { instance, cause: "noHandler" });
       this.settleJob(job, "rejected");
+      this.endWork(invocation2.packet);
       return;
     }
-    instance.active = job;
+    instance.occupy(job, this.now);
+    this.windowed(instance, invocation2)?.waiting.add(milliseconds(this.now - job.admittedAt));
     job.phase = "processing";
     instance.host.advanceTo(this.now);
     instance.host.busy += 1;
     const selected = this.chooseOutcome(guard, instance.random);
     this.record("Service starts", job.address, `Duration ${selected.durationMs} ms`, invocation2);
-    this.schedule(this.now + selected.durationMs, 1 /* ServiceFinish */, () => this.finishService(job, selected));
+    this.schedule(this.now + ticks(selected.durationMs), 1 /* ServiceFinish */, () => this.finishService(job, selected));
   }
   chooseOutcome(guard, random) {
     if (guard.alternatives.length === 1) return guard.alternatives[0];
@@ -4300,7 +5351,8 @@ var SimulationRun = class {
     instance.host.advanceTo(this.now);
     instance.host.busy -= 1;
     job.phase = "emitting";
-    this.options.measurements.instances.get(instance.definition.id).execution.add(outcome.durationMs);
+    job.execution = ticks(outcome.durationMs);
+    this.windowed(instance, invocation2)?.execution.add(milliseconds(job.execution));
     this.record("Service finishes", job.address, "Processor lane released", invocation2);
     if (outcome.nextState !== void 0) {
       instance.state = outcome.nextState;
@@ -4317,17 +5369,18 @@ var SimulationRun = class {
       const address = `${instance.definition.id}.${timer.input}`;
       const timed = this.createInvocation(invocation2.packet, invocation2, address);
       this.record("Timer scheduled", address, `Delay ${timer.delayMs} ms`, timed);
-      this.schedule(this.now + timer.delayMs, 3 /* Delivery */, () => {
+      this.schedule(this.now + ticks(timer.delayMs), 3 /* Delivery */, this.asWork(timed.packet, () => {
         if (instance.host.epoch !== epoch) {
           this.record("Aborted", address, "Timer belonged to an earlier host execution", timed, "aborted");
           return;
         }
         this.admit(address, timed);
-      });
+      }));
     }
   }
   emitFrom(job, outcome, next) {
     if (job.phase !== "emitting") return;
+    this.releaseHold(job);
     const { invocation: invocation2 } = job;
     for (let position = next; position < outcome.emit.length; position += 1) {
       const address = `${job.instance.definition.id}.${outcome.emit[position]}`;
@@ -4335,7 +5388,13 @@ var SimulationRun = class {
       this.observe(address, invocation2.packet, output);
       const departure = this.departures.get(address);
       if (departure) {
-        departure(job, () => this.emitFrom(job, outcome, position + 1));
+        job.hold = { cause: departure.holder, since: this.now };
+        departure.depart({
+          item: invocation2,
+          resume: () => this.emitFrom(job, outcome, position + 1),
+          stillWaiting: () => job.phase === "emitting",
+          caller: () => this.callerHandle(job)
+        });
         return;
       }
       const links = this.topology.connections.get(address);
@@ -4348,15 +5407,38 @@ var SimulationRun = class {
         });
         continue;
       }
-      this.send(links, invocation2, () => this.emitFrom(job, outcome, position + 1));
+      job.hold = { cause: this.targetInstance(links[0].to).definition.id, since: this.now };
+      this.send(links, invocation2, () => this.emitFrom(job, outcome, position + 1), (reason) => this.failCaller(job, reason));
       return;
     }
-    job.phase = "finished";
-    job.instance.active = null;
     this.record("Completed", job.address, "Invocation completed", invocation2, "completed");
-    this.settleJob(job, "completed");
-    for (const { address, invocation: reply } of job.returns ?? []) this.admit(address, reply);
-    this.startAvailable(job.instance.host);
+    this.finishJob(job, "completed");
+  }
+  /** A blocking call failed or timed out: the caller's handler stops here and emits nothing further (an exception). */
+  failCaller(job, reason) {
+    if (job.phase !== "emitting") return;
+    this.record("Call failed", job.address, reason, job.invocation, "failed");
+    this.finishJob(job, "failed");
+  }
+  finishJob(job, status) {
+    const { instance } = job;
+    job.phase = "finished";
+    this.releaseHold(job);
+    this.windowed(instance, job.invocation)?.addFinished(job, this.now - job.startedAt);
+    instance.vacate(this.now);
+    this.settleJob(job, status);
+    this.startAvailable(instance.host);
+    this.endWork(job.invocation.packet);
+  }
+  /** The emitting job resumes or ends: add the time since it was held to its cause. */
+  releaseHold(job) {
+    const { hold } = job;
+    if (!hold) return;
+    job.hold = void 0;
+    const held = this.now - hold.since;
+    if (held === 0) return;
+    job.blockedBy ??= /* @__PURE__ */ new Map();
+    job.blockedBy.set(hold.cause, (job.blockedBy.get(hold.cause) ?? 0) + held);
   }
   observe(address, packet, output) {
     const { definition, counts, observations } = packet.workload;
@@ -4366,7 +5448,7 @@ var SimulationRun = class {
     }
     if (packet.assertionMatches) {
       for (const [index, assertion] of definition.assertions.entries()) {
-        if (assertion.output === address && (assertion.withinMs === void 0 || atOrBefore(this.now, packet.arrival + assertion.withinMs))) {
+        if (assertion.output === address && (assertion.withinMs === void 0 || this.now <= packet.arrival + ticks(assertion.withinMs))) {
           packet.assertionMatches[index] += 1;
         }
       }
@@ -4380,305 +5462,150 @@ var SimulationRun = class {
     if (!packet.assertionMatches) markSuccessful(packet, this.window);
     if (!packet.cohort) return;
     counts.observed += 1;
-    if (packet.eligible && atOrBefore(this.now, packet.deadline)) counts.onTime += 1;
-    this.options.measurements.workloads.get(definition.id).latency.add(this.now - packet.arrival);
+    if (packet.eligible && this.now <= packet.deadline) counts.onTime += 1;
+    this.options.measurements.workloads.get(definition.id).latency.add(milliseconds(this.now - packet.arrival));
   }
   settleJob(job, status) {
     const { settle } = job;
     if (settle) this.schedule(this.now, 2 /* Terminal */, () => settle(status));
   }
-  transfer(source, target, invocation2, delayMs, arrive, { immediate = false, onHandoff, messageKind = "async", blocking, sentAtMs = invocation2.createdAtMs } = {}) {
+  transfer(source, target, invocation2, delayMs, arrive, { immediate = false, messageKind = "async", blocking, sentAt = invocation2.createdAt } = {}) {
     const event = this.options.network.ports.get(source).event;
+    const arrival = this.asWork(invocation2.packet, arrive);
     const receive = messageKind && invocation2.packet.sequence ? () => {
       this.recordMessage(invocation2, {
         kind: messageKind,
         from: source,
         to: target,
         event,
-        sentAtMs,
+        sentAt,
         connection: invocation2.definition,
         ...blocking !== void 0 && { blocking }
       });
-      arrive();
-    } : arrive;
-    const transmit = () => {
-      this.transmit(source, target, event, receive, invocation2);
-      onHandoff?.();
-    };
-    if (immediate) transmit();
-    else this.schedule(this.now + delayMs, 3 /* Delivery */, transmit);
+      arrival();
+    } : arrival;
+    const transmit = () => this.transmit(source, target, event, receive, invocation2);
+    const delay = ticks(delayMs);
+    if (immediate || delay === 0) transmit();
+    else this.schedule(this.now + delay, 3 /* Delivery */, transmit);
   }
   transmit(source, target, event, arrive, invocation2) {
     const { ports } = this.options.network;
     const fromHost = ports.get(source).host;
     const toHost = ports.get(target).host;
     if (fromHost === toHost) return arrive();
-    const sent = this.transport.send({ fromHost, toHost, event, timeMs: this.now }, arrive, (hop) => {
-      const entry = this.record(
-        "Network hop",
-        hop.id,
-        `${event ?? "Control frame"}, ${hop.bytes} bytes from ${hop.from} to ${hop.to}. Serializes at ${hop.startsMs} ms and arrives at ${hop.arrivesMs} ms.`,
-        invocation2
-      );
+    const sent = this.transport.send({ fromHost, toHost, event, time: this.now }, arrive, (hop) => {
+      const entry = this.record("Network hop", hop.id, `${event ?? "Control frame"}, ${hop.bytes} bytes from ${hop.from} to ${hop.to}. Serializes at ${milliseconds(hop.starts)} ms and arrives at ${milliseconds(hop.arrives)} ms.`, invocation2);
       if (entry) entry.definition = `network-link:${hop.id}`;
     });
     if (!sent) throw new Error(`No physical network path carries ${event ?? "the control frame"} from ${fromHost} to ${toHost}.`);
   }
-  mountConnector(connector) {
-    const { attachments, operations, settings } = connector;
-    if (operations.includes("open-call")) {
-      const call2 = connectorCall(connector);
-      for (const { request, returning } of call2.callers) this.departures.set(
-        request.endpoint,
-        (job, resume) => this.sendCall(connector, call2.callee, call2.response, request.endpoint, returning, job, resume)
-      );
-      this.departures.set(call2.response.endpoint, (job, resume) => {
-        this.matchCallReply(connector, call2.response.endpoint, job.invocation);
-        resume();
-      });
-      return;
-    }
-    const receivers = attachments.filter((binding) => binding.direction === "output");
-    const senders = attachments.filter((binding) => binding.direction === "input");
-    if (operations.includes("collect-branch")) {
-      const receiver2 = receivers[0].endpoint;
-      const host = this.targetInstance(receiver2).host;
-      const gate = new CorrelatedJoin(senders.length);
-      for (const sender of senders) this.departures.set(sender.endpoint, (job, resume) => {
-        const branch = this.connectorInvocation(connector, job.invocation);
-        this.transfer(sender.endpoint, receiver2, branch, settings.delayMs, () => {
-          if (!host.up) return this.rejectConnector("Join unavailable", connector, "The join receiver is down", branch);
-          const result = gate.receive(branch.packet, host.epoch, sender.endpoint, branch.id);
-          if (result.kind === "complete") {
-            this.record("Join released", connector.reference, `Received all branches: ${result.witnesses.join(", ")}`, branch);
-            this.deliverConnector(receiver2, branch);
-          } else {
-            this.record(result.kind === "duplicate" ? "Duplicate branch" : "Join waiting", connector.reference, sender.endpoint, branch);
-          }
-        });
-        resume();
-      });
-    } else if (operations.includes("enqueue-fifo")) {
-      const buffer = this.mountConnectorBuffer(connector, receivers);
-      for (const sender of senders) this.departures.set(sender.endpoint, (job, accepted) => buffer.offer({
-        source: sender.endpoint,
-        envelope: this.connectorInvocation(connector, job.invocation),
-        accepted,
-        stillWaiting: () => job.phase === "emitting"
-      }));
-    } else {
-      for (const sender of senders) this.departures.set(sender.endpoint, (job, resume) => {
-        const topic = job.invocation.packet.workload.definition.requestClass;
-        const filters = operations.includes("match-subscription");
-        const audience = filters ? receivers.filter((receiver2) => receiver2.match === void 0 || receiver2.match === topic) : receivers;
-        this.record(
-          "Connector selects",
-          connector.reference,
-          filters ? subscriptionSelection(topic, audience.length, receivers) : `${audience.length} receiving attachment(s)`,
-          this.connectorInvocation(connector, job.invocation)
-        );
-        for (const receiver2 of audience) {
-          const delivery2 = this.connectorInvocation(connector, job.invocation);
-          this.transfer(
-            sender.endpoint,
-            receiver2.endpoint,
-            delivery2,
-            settings.delayMs,
-            () => this.deliverConnector(receiver2.endpoint, delivery2)
-          );
-        }
-        resume();
-      });
-    }
+  /** The emitting job of a call, with the host execution it called in. */
+  callerHandle(job) {
+    const { host } = job.instance;
+    const epoch = host.epoch;
+    return { item: job.invocation, alive: () => host.up && host.epoch === epoch, fail: (reason) => this.failCaller(job, reason) };
   }
-  mountConnectorBuffer(connector, receivers) {
-    const { operations, settings } = connector;
-    const polling = operations.includes("poll-ready");
-    const targets = receivers.map((binding) => ({ endpoint: binding.endpoint, instance: this.targetInstance(binding.endpoint) }));
-    let current = targets[0];
-    let last = -1;
-    const transfer = (source, invocation2, after) => {
-      if (!operations.includes("choose-ready")) {
-        this.transfer(source, current.endpoint, invocation2, settings.delayMs, after);
-        return;
+  /** The services a mounted connector uses; it reaches the simulation only through these. */
+  connectorEnvironment() {
+    const priority = { delivery: 3 /* Delivery */, timeout: 4 /* Timeout */ };
+    const event = (address) => this.options.network.ports.get(address).event;
+    return {
+      now: () => this.now,
+      schedule: (delay, action, kind2 = "delivery") => this.schedule(this.now + delay, priority[kind2], action),
+      derive: (parent, connector) => this.createInvocation(parent.packet, parent, `connector-instance:${connector}`),
+      transfer: (source, target, item, delayMs, arrive, options) => this.transfer(source, target, item, delayMs, arrive, options),
+      transmit: (source, target, item, arrive, control = false) => this.transmit(source, target, control ? null : event(source), arrive, item),
+      noteHandOff: (kind2, source, target, item) => {
+        if (item.packet.sequence) this.recordMessage(item, {
+          kind: kind2,
+          from: source,
+          to: target,
+          event: event(source),
+          sentAt: item.createdAt,
+          connection: item.definition
+        });
+      },
+      canAdmit: (address) => this.targetInstance(address).canAccept(),
+      admit: (address, item, settle, continuation) => this.admit(address, item, settle, continuation),
+      hostOf: (address) => this.targetInstance(address).host,
+      memberAt: (address) => this.targetInstance(address).definition.id,
+      beginWork: (item) => this.beginWork(item.packet),
+      endWork: (item) => this.endWork(item.packet),
+      asWork: (item, step) => this.asWork(item.packet, step),
+      record: (name, subject, detail, item, status) => this.record(name, subject, detail, item, status),
+      countRejection: (item) => {
+        if (item.packet.cohort) item.packet.workload.counts.rejected += 1;
+      },
+      inWindow: (item) => item.packet.cohort,
+      topicOf: (item) => item.packet.workload.definition.requestClass,
+      requestOf: (item) => item.packet,
+      watchReceiver: (address, wake) => {
+        const host = this.targetInstance(address).host.definition.id;
+        const watchers = this.receiverWatchers.get(host) ?? [];
+        watchers.push(wake);
+        this.receiverWatchers.set(host, watchers);
       }
-      const choose = () => {
-        for (let offset = 1; offset <= targets.length; offset += 1) {
-          const index = (last + offset) % targets.length;
-          const offered = targets[index];
-          if (!offered.instance.canAccept()) continue;
-          current = offered;
-          last = index;
-          this.record("Connector selects consumer", connector.reference, `Selected ${offered.endpoint}`, invocation2);
-          this.transfer(source, offered.endpoint, invocation2, 0, after, { immediate: true });
-          return;
-        }
-        this.record("Connector waiting", connector.reference, "No attached consumer can admit the head offer", invocation2);
-        this.schedule(this.now + settings.retryMs, 3 /* Delivery */, choose);
-      };
-      this.schedule(this.now + settings.delayMs, 3 /* Delivery */, choose);
     };
-    const buffer = new ConnectorBuffer(connector.settings, {
-      transfer,
-      schedule: (delay, action) => this.schedule(this.now + delay, 3 /* Delivery */, action),
-      receiverReady: () => current.instance.canAccept(),
-      deliver: (invocation2) => this.deliverConnector(current.endpoint, invocation2),
-      trace: (event, invocation2, detail) => this.record(event, connector.reference, detail, invocation2),
-      reject: (invocation2) => this.rejectConnector("Connector rejected", connector, "The waiting buffer is full", invocation2)
-    }, polling);
-    if (!polling) {
-      const host = current.instance.host.definition.id;
-      const buffers = this.buffersByHost.get(host) ?? [];
-      buffers.push(buffer);
-      this.buffersByHost.set(host, buffers);
-    }
-    return buffer;
   }
   notifyConnectorBuffers(host) {
-    for (const buffer of this.buffersByHost.get(host.definition.id) ?? []) buffer.receiverChanged();
+    for (const wake of this.receiverWatchers.get(host.definition.id) ?? []) wake();
   }
-  connectorInvocation(connector, parent) {
-    return this.createInvocation(parent.packet, parent, `connector-instance:${connector.reference}`);
-  }
-  deliverConnector(address, invocation2) {
-    this.record("Connector delivery", address, "Receiving attachment offered the event", invocation2);
-    this.admit(address, invocation2);
-  }
-  rejectConnector(event, connector, reason, invocation2) {
-    if (invocation2.packet.cohort) invocation2.packet.workload.counts.rejected += 1;
-    this.record(event, connector.reference, reason, invocation2, "rejected");
-  }
-  sendCall(connector, callee, response, source, returning, caller, resume) {
-    const { settings } = connector;
-    const request = this.connectorInvocation(connector, caller.invocation);
-    const ticket = {
-      connector,
-      caller,
-      returning,
-      epoch: caller.instance.host.epoch,
-      response: response.endpoint,
-      continueCaller: settings.blocking ? resume : () => {
-      },
-      replyStarted: false,
-      settled: false
-    };
-    request.call = ticket;
-    this.record("Connector request", callee.endpoint, `Called from ${source}`, request);
-    this.schedule(this.now + settings.timeoutMs, 4 /* Timeout */, () => this.failCall(ticket, "Connector timeout", "No matching reply reached the caller before the deadline", request));
-    this.transfer(source, callee.endpoint, request, settings.delayMs, () => {
-      if (ticket.settled) return;
-      this.admit(callee.endpoint, request, (status) => {
-        if (status !== "completed" && !ticket.replyStarted) {
-          this.transmit(callee.endpoint, source, null, () => this.failCall(ticket, "Connector call failed", `The callee invocation was ${status}`, request, status), request);
-        }
-      });
-    }, { messageKind: "call", blocking: settings.blocking });
-    if (!settings.blocking) resume();
-  }
-  callerAlive(ticket) {
-    const { host } = ticket.caller.instance;
-    return host.up && host.epoch === ticket.epoch;
-  }
-  failCall(ticket, event, reason, invocation2, calleeStatus) {
-    if (ticket.settled) return;
-    ticket.settled = true;
-    if (!this.callerAlive(ticket)) return;
-    if (calleeStatus) this.record(event, ticket.connector.reference, reason, invocation2, calleeStatus);
-    else this.rejectConnector(event, ticket.connector, reason, invocation2);
-    ticket.continueCaller();
-  }
-  matchCallReply(connector, source, invocation2) {
-    const ticket = invocation2.call;
-    if (!ticket || ticket.connector !== connector || ticket.response !== source || ticket.settled || ticket.replyStarted) {
-      this.record(
-        "Connector reply ignored",
-        connector.reference,
-        "This event has no outstanding matching invocation",
-        this.connectorInvocation(connector, invocation2)
-      );
-      return;
-    }
-    ticket.replyStarted = true;
-    const target = ticket.returning.endpoint;
-    const reply = this.connectorInvocation(connector, invocation2);
-    reply.call = ticket.caller.invocation.call;
-    this.transfer(
-      source,
-      target,
-      reply,
-      connector.settings.replyDelayMs,
-      () => this.returnCall(ticket, source, target, reply),
-      { messageKind: false }
-    );
-  }
-  returnCall(ticket, source, address, invocation2) {
-    if (ticket.settled) return;
-    ticket.settled = true;
-    if (!this.callerAlive(ticket)) {
-      this.record("Connector reply lost", address, "The originating caller is no longer available", invocation2, "aborted");
-      return;
-    }
-    this.record("Connector return", address, "Reply matched the originating call", invocation2);
-    if (invocation2.packet.sequence) this.recordMessage(invocation2, {
-      kind: "return",
-      from: source,
-      to: address,
-      event: this.options.network.ports.get(source).event,
-      sentAtMs: invocation2.createdAtMs,
-      connection: invocation2.definition
-    });
-    if (ticket.caller.phase === "finished") this.admit(address, invocation2);
-    else (ticket.caller.returns ??= []).push({ address, invocation: invocation2 });
-    ticket.continueCaller();
-  }
-  send(links, parent, resume) {
+  send(links, parent, resume, fail3) {
     const first = links[0];
     const protocol2 = connectorProtocols[first.mode];
     if (protocol2.recipients === "policy") {
       const controller = this.controllers.get(first.from);
-      const sentAtMs = this.now;
-      const decisionTime = sentAtMs + (controller.definition.implicit ? first.delayMs : 0);
-      this.schedule(decisionTime, 3 /* Delivery */, () => this.dispatch(controller, parent, sentAtMs, resume));
+      const sentAt = this.now;
+      const decisionTime = sentAt + ticks(controller.definition.implicit ? first.delayMs : 0);
+      const dispatch = this.asWork(parent.packet, () => this.dispatch(controller, parent, sentAt));
+      if (decisionTime === sentAt) dispatch();
+      else this.schedule(decisionTime, 3 /* Delivery */, dispatch);
+      resume();
       return;
     }
-    const recipients = protocol2.recipients === "one" ? [first] : links;
-    let awaitingRelease = recipients.length;
-    for (const link of recipients) {
-      const sent = this.createInvocation(parent.packet, parent, link.id);
-      this.offer(link, sent, protocol2, () => {
-        awaitingRelease -= 1;
-        if (awaitingRelease === 0) resume();
-      });
+    if (protocol2.release === "terminal") {
+      this.call(first, this.createInvocation(parent.packet, parent, first.id), resume, fail3);
+      return;
     }
+    for (const link of links) this.offer(link, this.createInvocation(parent.packet, parent, link.id));
+    resume();
   }
-  offer(link, invocation2, protocol2, release2) {
-    const blocking = protocol2.release === "terminal";
-    const settle = blocking ? (status) => {
-      const sentAtMs = this.now;
-      this.transmit(link.to, link.from, null, () => {
+  /** A queued hand-off: the delay is transfer latency, and the sender has already moved on. */
+  offer(link, invocation2) {
+    this.record("Offer", link.to, "Queued handoff sent", invocation2);
+    this.transfer(link.from, link.to, invocation2, link.delayMs, () => this.admit(link.to, invocation2));
+  }
+  /** A blocking call: its settlement returns over the same delay as the request, and a failed callee fails the caller. */
+  call(link, invocation2, resume, fail3) {
+    const settle = (status) => {
+      const sentAt = this.now;
+      const settleBack = () => this.transmit(link.to, link.from, null, () => {
         if (invocation2.packet.sequence) this.recordMessage(invocation2, {
           kind: "return",
           from: link.to,
           to: link.from,
           event: `Settlement (${status})`,
-          sentAtMs,
+          sentAt,
           connection: link.id
         });
-        if (status !== "completed") this.record("Call failed", link.id, "The caller can continue", invocation2);
-        release2();
+        if (status === "completed") resume();
+        else fail3(`The call over ${link.id} was ${status}`);
       }, invocation2);
-    } : void 0;
-    this.record("Offer", link.to, blocking ? "Blocking call sent" : "Queued handoff sent", invocation2);
+      if (link.delayMs > 0) this.schedule(this.now + ticks(link.delayMs), 3 /* Delivery */, settleBack);
+      else settleBack();
+    };
+    this.record("Offer", link.to, "Blocking call sent", invocation2);
     this.transfer(
       link.from,
       link.to,
       invocation2,
       link.delayMs,
       () => this.admit(link.to, invocation2, settle),
-      { messageKind: blocking ? "call" : "async", ...blocking && { blocking }, onHandoff: blocking ? void 0 : release2 }
+      { messageKind: "call", blocking: true }
     );
   }
-  dispatch(controller, parent, sentAtMs, release2) {
+  dispatch(controller, parent, sentAt) {
     const { id: id2, output, implicit, definition } = controller.definition;
     const invocation2 = this.createInvocation(parent.packet, parent, id2);
     const explain = this.options.replication === 0 && this.trace.length < MAX_TRACE_ENTRIES;
@@ -4694,7 +5621,6 @@ var SimulationRun = class {
     this.record("Routing decision", output, selected ? `Selected ${selected.id}` : "No destination selected", invocation2, void 0, evidence);
     if (!selected) {
       this.reject(output, invocation2, "The routing policy had no eligible destination");
-      release2();
       return;
     }
     const { link } = controller.bindings.find((binding) => binding.link.to === selected.id);
@@ -4702,12 +5628,12 @@ var SimulationRun = class {
     this.record("Dispatched", link.to, `Connection ${link.id}`, sent);
     const settle = definition.onSettle?.length ? this.routeSettlement(controller, link.to, invocation2) : void 0;
     const deliver = () => this.admit(link.to, sent, settle);
-    this.transfer(link.from, link.to, sent, implicit ? 0 : link.delayMs, deliver, { immediate: implicit, onHandoff: release2, sentAtMs });
+    this.transfer(link.from, link.to, sent, implicit ? 0 : link.delayMs, deliver, { immediate: implicit, sentAt });
   }
   routeSettlement(controller, from, invocation2) {
     const { host } = controller.owner;
     const epoch = host.epoch;
-    const delay = controller.definition.telemetry.terminalDelayMs ?? 0;
+    const delay = ticks(controller.definition.telemetry.terminalDelayMs ?? 0);
     return (status) => this.schedule(this.now + delay, 2 /* Terminal */, () => this.transmit(from, controller.definition.output, null, () => {
       if (!host.up || host.epoch !== epoch) return;
       controller.policy.settle(invocation2.id);
@@ -4733,7 +5659,7 @@ function simulate(model, elaborated, namedConnectors, network, origins) {
   const topology = compile(executable);
   const reachable = compileReachability(executable, namedConnectors, network);
   const transport = { specification: network, ports: physicalPorts(executable) };
-  const measurements = new Measurements(executable);
+  const measurements = new Measurements(executable, namedConnectors);
   const executions = new ExecutionRecorder(executable, origins);
   const { experiment } = executable;
   let processedEvents = 0;
@@ -4757,14 +5683,16 @@ function simulate(model, elaborated, namedConnectors, network, origins) {
     if (replication === 0) ({ trace, traceTruncated } = run);
   }
   const simulated = measurements.summary();
-  if (executable.networkLinks !== void 0) simulated.network = summarizeNetwork(
+  simulated.network = summarizeNetwork(
     network,
     { start: experiment.observationStartMs ?? 0, end: experiment.observationEndMs ?? experiment.horizonMs },
-    networkSamples
+    networkSamples,
+    { stochastic: measurements.stochastic }
   );
   const unreachable = unreachableOutputs(executable, simulated.workloads, reachable);
   return {
     experiment: { ...experiment },
+    stochastic: measurements.stochastic,
     exact: analyzeExact(model),
     simulated,
     trace,
@@ -4779,18 +5707,18 @@ function simulate(model, elaborated, namedConnectors, network, origins) {
 var priorityOrder = [0 /* HostState */, 1 /* ServiceFinish */, 2 /* Terminal */, 3 /* Delivery */, 4 /* Timeout */].map((priority) => EventPriority[priority]);
 var kernelAxioms = {
   calendar: { title: "Event calendar", definition: "Run the earliest scheduled event. Break ties by priority and insertion order.", priorityOrder },
-  admission: { title: "Finite queue admission", definition: "An up host admits a request that can start immediately or has a free waiting place. The earliest eligible queued job gets the next free lane." },
+  admission: { title: "Finite queue admission", definition: "An up host admits a request that can start immediately or has a free waiting place. A matched reply resumes its caller without a waiting place, ahead of queued arrivals. The earliest eligible queued job gets the next free lane." },
   execution: { title: "Service on a processor lane", definition: "An admitted handler holds its logical instance. Its selected service duration occupies one host lane. Release the lane before processing emissions." },
   state: { title: "Local state transition", definition: "Prefer a guard matching state and request class, then state, class, and the default. Commit the next state at service completion." },
   timer: { title: "Local timer", definition: "Schedule admission to a local input with the same request identity. The host epoch invalidates timers left behind by a failure." },
   draw: { title: "Seeded draw", definition: "Take the next draw on the named replication stream. For authored alternatives, use the draw to select one positive-weight interval." },
-  offer: { title: "Typed offer and terminal status", definition: "Carry the request and a new invocation linked to its parent. Record admission and return completion, rejection, or abortion." },
-  "fifo-buffer": { title: "Finite FIFO transfer buffer", definition: "One active transfer is separate from the finite waiting places. Admit or release waiting offers in their arrival order." },
+  offer: { title: "Typed offer and terminal status", definition: "Carry the request and a new invocation linked to its parent. Record admission and return completion, rejection, abortion, or failure." },
+  "fifo-buffer": { title: "Finite FIFO transfer buffer", definition: "Hold at most the capacity, counting items in transfer. Transfers overlap; items leave and blocked offers enter in their arrival order." },
   "call-identity": { title: "Correlated invocation context", definition: "Give an offer a fresh invocation ID. A descendant inherits the current call context unless it starts a new call; the matching return restores the caller\u2019s context." },
   "topic-match": { title: "Exact topic match", definition: "A subscriber match equals the offered workload request class. An omitted selector accepts every class." },
   "request-set": { title: "Request-keyed set insertion", definition: "Track a set of branch endpoints and their first invocation IDs for each original request, local connector occurrence and receiver uptime epoch. Repeated insertion of the same endpoint leaves the set unchanged." },
   "set-complete": { title: "All required members present", definition: "The first insertion that completes the required set of distinct branches enables one continuation. Partial sets wait." },
-  "network-route": { title: "Fixed physical route", definition: "Each inter-device transfer needs a directed path. For each payload size choose the path of least unloaded serialization and propagation delay. A down forwarding device holds its link FIFO until repair. Colocated ports need no physical link." },
+  "network-route": { title: "Fixed physical route", definition: "Each inter-device transfer needs a directed path. For each payload size choose the path of least unloaded serialization and propagation delay. A down forwarding device holds its link FIFO until repair. Colocated ports need no physical link. Without explicit links, a transfer first takes the sending device\u2019s outgoing lane with its site\u2019s delay and bandwidth, then each site link on the chain of least delay." },
   "network-serialization": { title: "Directional FIFO serialization", definition: "A physical direction serializes one payload at a time; the lane is free after bytes are sent. Propagation follows serialization. A later hop starts only after receipt of the whole payload." },
   fault: { title: "Physical host failure and repair", definition: "An alternating host up/down process controls all its placed instances. Failure aborts jobs. Repair reinitializes the local state." },
   energy: { title: "Power integral", definition: "Integrate each host once using down power or base power plus incremental occupied-lane power." },
@@ -4842,20 +5770,32 @@ var rulePrimitives = {
   "set-waiting-capacity": ["axiom:graph-update", "axiom:admission"],
   "replace-connection-mode": ["axiom:graph-update", "axiom:graph-binding"]
 };
-var connectorSteps = {
-  "collect-branch": { description: "On arrival at the receiver, insert this sender and its invocation ID into the set for the original request. The set is volatile across receiver failures.", primitives: ["request-set", "workload", "fault"] },
-  "release-complete": { description: "When the original has a completion from every attached branch, offer its single continuation and retain all contributing invocation IDs in the trace.", primitives: ["set-complete", "graph-binding", "offer"] },
-  "select-all": { description: "Select every bound receiving attachment for the emitted event.", primitives: ["graph-binding"] },
-  "match-subscription": { description: "Select every receiving attachment whose static subscription accepts the event topic. The publisher continues independently.", primitives: ["graph-binding", "topic-match"] },
-  "enqueue-fifo": { description: "Enqueue by arrival order. When capacity is exhausted, drop the new offer or block its sender until there is a waiting place, according to the instance setting.", primitives: ["fifo-buffer", "offer"] },
-  transfer: { description: "Schedule delivery after the declared transfer time. Each delivery uses a fresh causal invocation of the receiving input.", primitives: ["calendar", "offer", "admission"] },
-  "notify-ready": { description: "If a pipe cannot deliver its transferred head, retry when receiver capacity becomes available.", primitives: ["calendar", "admission", "fifo-buffer"] },
-  "poll-ready": { description: "Keep a queued message at the head and check the receiver again after each declared retry interval until admitted.", primitives: ["calendar", "admission", "fifo-buffer"] },
-  "choose-ready": { description: "Visit attached consumers in order from the last selection. After the head offer\u2019s configured delay, select the first consumer with admission space. Retry after the polling interval when none can accept. A started transfer keeps its choice.", primitives: ["calendar", "admission", "fifo-buffer"] },
-  "open-call": { description: "Bind the invoking member\u2019s return port to this request. Make a timed offer to the callee. A blocking caller holds its logical instance meanwhile.", primitives: ["call-identity", "offer", "calendar"] },
-  "match-reply": { description: "Accept the first causally matching event emitted on the callee\u2019s declared reply port. Send it only to the caller on this invocation.", primitives: ["call-identity", "offer", "calendar"] },
-  "settle-call": { description: "Release a blocking caller on return delivery, callee failure, or a timeout. A typed return becomes a receiving invocation after the original caller can finish.", primitives: ["call-identity", "offer", "calendar", "admission"] }
+var elementSteps = {
+  join: { title: "join", description: "Each branch crosses the connector to the receiver, where its sender and invocation ID join the set for the original request. When every attached branch has arrived, release one continuation; a set still incomplete at the timeout is dropped, naming its missing branches. The set is volatile across receiver failures.", primitives: ["request-set", "set-complete", "workload", "fault", "calendar", "offer"] },
+  "buffer-shared": { title: "shared buffer", description: "Accept an offer while fewer than capacity items are held, counting items in transfer, and release its sender. When full, block the sender until an item leaves, drop the new item, or drop the oldest item not yet under way.", primitives: ["fifo-buffer", "offer"] },
+  "buffer-receiver": { title: "receiver buffer", description: "Hold the items bound to one receiving attachment, first in, first out, with its own capacity and its own policy when full.", primitives: ["fifo-buffer", "offer"] },
+  "distribute-all": { title: "distribute to all", description: "Select every bound receiving attachment; each gets its own copy.", primitives: ["graph-binding"] },
+  "distribute-matching": { title: "distribute to matching", description: "Select every receiving attachment whose static subscription accepts the event topic.", primitives: ["graph-binding", "topic-match"] },
+  "distribute-one-ready": { title: "distribute to one ready", description: "Visit receiving attachments in order from the last selection and choose the first that can take the item now. With one possible receiver the item is bound to it on acceptance.", primitives: ["graph-binding", "admission"] },
+  transfer: { title: "transfer", description: "Deliver after the declared latency and any network time; transfers of different items overlap. Each delivery uses a fresh causal invocation of the receiving input.", primitives: ["calendar", "offer"] },
+  "deliver-reject": { title: "deliver or reject", description: "Offer the item to the receiver; a receiver that cannot admit it drops it, counted by this connector.", primitives: ["admission", "offer"] },
+  "deliver-wait": { title: "deliver when ready", description: "Keep the item at the head until the receiver\u2019s capacity changes, then offer it again.", primitives: ["admission", "fifo-buffer"] },
+  "deliver-poll": { title: "deliver by polling", description: "Keep the item at the head and check the receiver again after each retry interval until admitted.", primitives: ["calendar", "admission", "fifo-buffer"] },
+  reply: { title: "reply", description: "Bind the caller\u2019s return port to the request and make a timed offer to the callee. Accept the first causally matching event on the callee\u2019s reply port and send it only to that caller, as a continuation that needs no waiting place. A waiting caller holds its instance and stops with status failed on a callee failure or timeout; a continuing caller gets no continuation.", primitives: ["call-identity", "offer", "calendar", "admission"] }
 };
+function elementStepId(element) {
+  switch (element.element) {
+    case "buffer":
+      return `buffer-${element.scope}`;
+    case "distribute":
+      return `distribute-${element.to}`;
+    case "deliver":
+      return `deliver-${element.whenBusy}`;
+    default:
+      return element.element;
+  }
+}
+var elementLinks = (elements) => elements.map((element) => `connector-element:${elementStepId(element)}`);
 function addNamedType(type, add) {
   const root = `connector-type:${type.id}`;
   const roles = type.roles.map((role2) => {
@@ -4863,8 +5803,9 @@ function addNamedType(type, add) {
     add(id2, "port", `${role2.id} \xB7 ${role2.direction} \xB7 ${role2.event}`, role2, ["axiom:graph-binding", "axiom:offer"]);
     return id2;
   });
-  const protocol2 = namedConnectorProtocols[type.kind];
-  add(root, "connector-type", `${type.id} \xB7 ${protocol2.label}`, type, [...roles, `named-protocol:${type.kind}`], true);
+  const behavior = type.elements ? elementLinks(connectorElements(type)) : [`named-protocol:${type.kind}`];
+  const label = connectorLabel({ kind: type.kind, elements: connectorElements(type) });
+  add(root, "connector-type", `${type.id} \xB7 ${label}`, type, [...roles, ...behavior], true);
 }
 function addNamedInstance(root, connector, add, memberLink, context, atRoot = false) {
   const type = `connector-type:${connector.type}`;
@@ -4923,7 +5864,7 @@ function addAssemblyDefinition(template2, add) {
 }
 function buildDefinitionGraph(elaborated, authored) {
   const { model, controllers } = elaborated;
-  const network = new PhysicalNetwork(model.networkLinks, model.eventSizes);
+  const network = PhysicalNetwork.forModel(model);
   const networkPorts = physicalPorts(model);
   function transit(from, to, control = false) {
     return physicalRoute(network, networkPorts, from, to, control)?.map((hop) => `network-link:${hop.id}`) ?? [];
@@ -4963,14 +5904,8 @@ function buildDefinitionGraph(elaborated, authored) {
   for (const [mode, protocol2] of Object.entries(connectorProtocols)) {
     add(`protocol:${mode}`, "protocol", `${mode} connector protocol`, protocol2, ["axiom:offer", "axiom:admission", "axiom:calendar"], true);
   }
-  for (const [operation, step] of Object.entries(connectorSteps)) {
-    add(
-      `connector-operation:${operation}`,
-      "connector-operation",
-      operation.replaceAll("-", " "),
-      step,
-      step.primitives.map((primitive) => `axiom:${primitive}`)
-    );
+  for (const [id2, step] of Object.entries(elementSteps)) {
+    add(`connector-element:${id2}`, "connector-operation", step.title, step, step.primitives.map((primitive) => `axiom:${primitive}`));
   }
   for (const [kind2, protocol2] of Object.entries(namedConnectorProtocols)) {
     add(
@@ -4978,7 +5913,7 @@ function buildDefinitionGraph(elaborated, authored) {
       "protocol",
       `${protocol2.label} protocol`,
       protocol2,
-      protocol2.operations.map((operation) => `connector-operation:${operation}`),
+      elementLinks(presetElements(kind2)),
       true
     );
   }
@@ -5035,6 +5970,17 @@ function buildDefinitionGraph(elaborated, authored) {
       `${link.id} \xB7 physical link`,
       link,
       [`host:${link.from}`, `host:${link.to}`, "axiom:network-route", "axiom:network-serialization"],
+      true
+    );
+  }
+  if (usesSites(model)) for (const lane of network.directions) {
+    const device = lane.device ? [`host:${lane.device}`] : [];
+    add(
+      `network-link:${lane.id}`,
+      "network-link",
+      `${lane.id} \xB7 ${lane.device ? "outgoing lane" : "site link direction"}`,
+      lane,
+      [...device, "axiom:network-route", "axiom:network-serialization"],
       true
     );
   }
@@ -5179,40 +6125,40 @@ function solve(rows2) {
   const size = rows2.length;
   for (let column = 0; column < size; column += 1) {
     let best = column;
-    for (let row2 = column + 1; row2 < size; row2 += 1) {
-      if (Math.abs(rows2[row2][column]) > Math.abs(rows2[best][column])) best = row2;
+    for (let row3 = column + 1; row3 < size; row3 += 1) {
+      if (Math.abs(rows2[row3][column]) > Math.abs(rows2[best][column])) best = row3;
     }
     [rows2[column], rows2[best]] = [rows2[best], rows2[column]];
     const pivot = rows2[column][column];
     if (!Number.isFinite(pivot) || Math.abs(pivot) <= Number.EPSILON * size) return null;
     for (let entry = column; entry <= size; entry += 1) rows2[column][entry] /= pivot;
-    for (let row2 = column + 1; row2 < size; row2 += 1) {
-      const factor = rows2[row2][column];
-      for (let entry = column; entry <= size; entry += 1) rows2[row2][entry] -= factor * rows2[column][entry];
+    for (let row3 = column + 1; row3 < size; row3 += 1) {
+      const factor = rows2[row3][column];
+      for (let entry = column; entry <= size; entry += 1) rows2[row3][entry] -= factor * rows2[column][entry];
     }
   }
   const solution = new Array(size);
-  for (let row2 = size - 1; row2 >= 0; row2 -= 1) {
-    let value = rows2[row2][size];
-    for (let column = row2 + 1; column < size; column += 1) value -= rows2[row2][column] * solution[column];
+  for (let row3 = size - 1; row3 >= 0; row3 -= 1) {
+    let value = rows2[row3][size];
+    for (let column = row3 + 1; column < size; column += 1) value -= rows2[row3][column] * solution[column];
     if (!Number.isFinite(value) || value < 0) return null;
-    solution[row2] = value;
+    solution[row3] = value;
   }
   return solution;
 }
 function passageTimes(states, from) {
   const indices = new Map(from.map((state, index) => [state, index]));
   const rows2 = from.map((state, index) => {
-    const row2 = new Array(from.length + 1).fill(0);
-    row2[index] = 1;
+    const row3 = new Array(from.length + 1).fill(0);
+    row3[index] = 1;
     const transitions = states[state].transitions;
     const total = transitions.reduce((rate, next) => rate + next.rate, 0);
-    row2[from.length] = 1 / total;
+    row3[from.length] = 1 / total;
     for (const next of transitions) {
       const other = indices.get(next.to);
-      if (other !== void 0) row2[other] -= next.rate / total;
+      if (other !== void 0) row3[other] -= next.rate / total;
     }
-    return row2;
+    return row3;
   });
   const values = solve(rows2);
   return values && new Map(from.map((state, index) => [state, values[index]]));
@@ -5367,12 +6313,12 @@ function compare(evidence, sampling) {
   if (interval.low >= minimum) return "met";
   return `${label} has a replication interval that crosses the target.`;
 }
-function classify(row2, workload, targets) {
+function classify(row3, workload, targets) {
   const comparisons = [];
   if (targets?.minimumOnTimeFraction !== void 0) {
     comparisons.push({
       label: "On-time completion fraction",
-      point: row2.onTimeFraction,
+      point: row3.onTimeFraction,
       minimum: targets.minimumOnTimeFraction,
       interval: workload.successfulDeadlineProbability ?? workload.deadlineProbability
     });
@@ -5380,7 +6326,7 @@ function classify(row2, workload, targets) {
   if (targets?.maximumP95Ms !== void 0) {
     comparisons.push({
       label: "95th percentile",
-      point: row2.p95Ms === null ? null : -row2.p95Ms,
+      point: row3.p95Ms === null ? null : -row3.p95Ms,
       minimum: -targets.maximumP95Ms,
       uncertainty: "The observed 95th percentile has no supported population bound."
     });
@@ -5395,7 +6341,7 @@ function classify(row2, workload, targets) {
     });
   }
   if (!comparisons.length) return { status: "no-targets" };
-  const outcomes = comparisons.map((evidence) => compare(evidence, row2.sampling));
+  const outcomes = comparisons.map((evidence) => compare(evidence, row3.sampling));
   if (outcomes.includes("missed")) return { status: "misses-targets" };
   const unresolvedReasons = outcomes.filter((outcome) => outcome !== "met");
   return unresolvedReasons.length ? { status: "unresolved", unresolvedReasons } : { status: "meets-targets" };
@@ -5411,7 +6357,7 @@ function measure(model, sweep, settings, analyze) {
     } : workload2);
     const { simulated } = analyze({ ...model, workloads, experiment });
     const workload = simulated.workloads.find((source) => source.id === sweep.workloadId);
-    const row2 = {
+    const row3 = {
       ...settings,
       offeredPerSecond: workload.offeredPerSecond?.mean ?? null,
       throughputPerSecond: workload.throughputPerSecond?.mean ?? null,
@@ -5425,7 +6371,7 @@ function measure(model, sweep, settings, analyze) {
       resources: simulated.hosts.map((host) => ({ id: host.id, utilization: host.utilization?.mean ?? null })),
       status: "unresolved"
     };
-    return { ...row2, ...classify(row2, workload, sweep.targets) };
+    return { ...row3, ...classify(row3, workload, sweep.targets) };
   } catch (error) {
     return {
       ...settings,
@@ -5455,8 +6401,8 @@ function runSweep(model, sweep, analyze) {
     }
   }
   const envelope = replicas.flatMap((count) => policies.map((policy) => {
-    const matching = rows2.filter((row2) => row2.replicas === count && row2.policy === policy && row2.status === "meets-targets");
-    return { replicas: count, policy, largestObservedRate: matching.length ? Math.max(...matching.map((row2) => row2.requestsPerSecond)) : null };
+    const matching = rows2.filter((row3) => row3.replicas === count && row3.policy === policy && row3.status === "meets-targets");
+    return { replicas: count, policy, largestObservedRate: matching.length ? Math.max(...matching.map((row3) => row3.requestsPerSecond)) : null };
   }));
   return { workloadId: sweep.workloadId, experiment: { ...model.experiment, ...sweep.experiment }, rows: rows2, envelope };
 }
@@ -5498,11 +6444,11 @@ var reviewSections = {
 };
 
 // js/architecture-studio/architecture-review.ts
-var isRecord2 = (value) => Boolean(value && typeof value === "object" && !Array.isArray(value));
+var isRecord3 = (value) => Boolean(value && typeof value === "object" && !Array.isArray(value));
 var identifier3 = (value) => typeof value === "string" && /^[A-Za-z][A-Za-z0-9_-]{0,39}$/.test(value);
 function reviewIssues(review) {
   if (review === void 0) return [];
-  if (!isRecord2(review)) return [{ path: "review", message: "Provide an architecture review record." }];
+  if (!isRecord3(review)) return [{ path: "review", message: "Provide an architecture review record." }];
   const issues = [];
   for (const [section, { fields, noun }] of Object.entries(reviewSections)) {
     const items = review[section];
@@ -5515,7 +6461,7 @@ function reviewIssues(review) {
     const ids = /* @__PURE__ */ new Set();
     items.forEach((item, index) => {
       const at = `${path2}[${index}]`;
-      if (!isRecord2(item) || !identifier3(item.id) || ids.has(item.id)) {
+      if (!isRecord3(item) || !identifier3(item.id) || ids.has(item.id)) {
         issues.push({ path: at, message: `Give each ${noun.toLowerCase()} its own identifier.` });
         return;
       }
@@ -5550,8 +6496,8 @@ function assessArchitectureReview(model) {
     }
   }
   for (const item of modules) {
-    checkChain("modules", item, byId, (row2) => row2.parent, "Module decomposition");
-    checkChain("modules", item, byId, (row2) => row2.specializes, "Module specialization");
+    checkChain("modules", item, byId, (row3) => row3.parent, "Module decomposition");
+    checkChain("modules", item, byId, (row3) => row3.specializes, "Module specialization");
     for (const id2 of item.realizes ?? []) if (!types.has(id2)) add("modules", item.id, `Component type ${id2} is missing from the Library.`);
     for (const id2 of item.uses ?? []) {
       const other = byId.get(id2);
@@ -5562,10 +6508,10 @@ function assessArchitectureReview(model) {
     }
   }
   for (const scenario of scenarios) {
-    checkChain("scenarios", scenario, goals, (row2) => row2.parent, "Utility tree");
-    const load = model.workloads.find((row2) => row2.id === scenario.workload);
+    checkChain("scenarios", scenario, goals, (row3) => row3.parent, "Utility tree");
+    const load = model.workloads.find((row3) => row3.id === scenario.workload);
     if (scenario.workload && !load) add("scenarios", scenario.id, `Workload ${scenario.workload} is missing.`);
-    else if (scenario.milestone && !load?.observations?.some((row2) => row2.id === scenario.milestone)) {
+    else if (scenario.milestone && !load?.observations?.some((row3) => row3.id === scenario.milestone)) {
       add("scenarios", scenario.id, `Choose a workload that observes ${scenario.milestone}.`);
     }
   }
@@ -5633,7 +6579,7 @@ function requireModel(model, forRun = false) {
   rules.push(...connectorIssues);
   if (rules.length) throw new ArchitectureModelError(rules);
   const executable = expansion.model;
-  const network = new PhysicalNetwork(executable.networkLinks, executable.eventSizes);
+  const network = PhysicalNetwork.forModel(executable);
   if (forRun) {
     const paths = networkPathIssues(network, executable, namedConnectors, expansion.sourceMap.connections);
     if (paths.length) throw new ArchitectureModelError(paths);
@@ -5758,25 +6704,40 @@ export {
   ArchitectureModelError,
   AssemblyModelError,
   TacticApplicationError,
+  admitsSeveralReceivers,
   analyzeArchitecture,
   analyzeExactArchitecture,
   analyzeSweep,
+  applySettings,
   assessArchitectureReview,
   capacityBounds,
+  classifyElements,
+  connectorElements,
+  connectorLabel,
   connectorLegs,
   connectorProtocols,
   createLoadBalancerType,
   elaborateArchitecture2 as elaborateArchitecture,
   elaborateAssemblies,
+  elementIssues,
+  elementPipeline,
+  elementRules,
   evaluateStyleClaim,
   evaluateTacticConsequences,
   inspectArchitecture,
+  messageTransit,
   namedConnectorProtocols,
   parseArchitecture,
   planTactic2 as planTactic,
+  presetElements,
+  randomStream,
   routingLibrary,
+  settingTargets,
+  siteOf,
+  siteTable,
   styleProfiles,
   tacticDefinitions,
   traceDefinitionIds,
+  usesSites,
   validateArchitecture
 };

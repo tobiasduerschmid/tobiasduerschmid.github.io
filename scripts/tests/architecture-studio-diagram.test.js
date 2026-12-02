@@ -359,3 +359,269 @@ test('attached deployment and behavior edits create only the resource or output 
   assert.equal(added.model.types[0].handlers[0].outcomes[0].emit.length, 2);
   assert.equal(added.model.types[0].handlers[0].outcomes[1].emit.length, 1);
 });
+
+const paletteGroups = palette => new Map(palette.map(tool => [tool.id, tool.group]));
+const groupOrder = palette => [...new Set(palette.map(tool => tool.group))];
+
+test('the Architecture palette puts a new component apart from the types it can reuse', async () => {
+  const { model, diagramSnapshot } = await setup('relay');
+  const { palette } = diagramSnapshot(model, topology);
+  assert.equal(paletteGroups(palette).get('component'), 'New');
+  assert.equal(paletteGroups(palette).get('type:Decoder'), 'Reuse a type');
+});
+
+test('connector types and an assembly’s public ports have their own palette groups, in order', async () => {
+  const channel = await setup('notifications');
+  const top = channel.diagramSnapshot(channel.model, topology).palette;
+  assert.equal(paletteGroups(top).get('connector-type:NoticeChannel'), 'Connectors');
+  assert.deepEqual(groupOrder(top), ['New', 'Reuse a type', 'Connectors']);
+  const nested = await setup('nested');
+  const inside = nested.diagramSnapshot(nested.model, { kind: 'topology', assembly: 'Link' }).palette;
+  assert.equal(paletteGroups(inside).get('assembly:Leaf'), 'Reuse a type');
+  assert.equal(paletteGroups(inside).get('input'), 'Public ports');
+  assert.equal(paletteGroups(inside).get('output'), 'Public ports');
+  // The connector catalog is offered in every component view, so an assembly's palette has Connectors too.
+  assert.deepEqual(groupOrder(inside), ['New', 'Reuse a type', 'Connectors', 'Public ports']);
+});
+
+test('the Workloads view states each workload as a scenario over the architecture wiring', async () => {
+  const { model, diagramSnapshot } = await setup('relay');
+  const scenario = diagramSnapshot(model, workload);
+  const context = scenario.edges.filter(item => item.kind === 'context');
+  assert.equal(context.length, 10);
+  assert.ok(context.every(item => item.readOnly && item.label === '' && item.presentation === 'context' && !item.rewire));
+  assert.equal(scenario.nodes.find(item => item.id === 'workload:contact').detail, 'every 250 ms (4 requests/s) · within 1,200 ms');
+  assert.equal(scenario.nodes.find(item => item.kind === 'experiment').detail, '23,000 ms simulated · 8 runs');
+  const column = id => scenario.nodes.find(item => item.id === id).column;
+  assert.ok(column('instance:receiver') < column('instance:decoder1'));
+  assert.equal(scenario.nodes.some(item => item.kind === 'connector-instance'), false);
+});
+
+test('the Workloads view draws each connector as context from its senders to its receivers in the same phase', async () => {
+  const { model, diagramSnapshot } = await setup('show-cue-call');
+  const scenario = diagramSnapshot(model, workload);
+  const address = ({ node: id, port }) => `${id.split(':')[1]}.${port}`;
+  const pairs = scenario.edges.filter(item => item.kind === 'context').map(item => `${address(item.from)} -> ${address(item.to)}`);
+  assert.deepEqual(new Set(pairs), new Set([
+    'desk.show -> display.cue', 'display.displayed -> desk.displayReply',
+    'desk.record -> archive.cue', 'archive.recorded -> desk.archiveReply',
+  ]));
+  assert.equal(pairs.length, 4);
+});
+
+const behaviorOf = typeId => ({ kind: 'behavior', typeId });
+
+test('the Architecture and Library palettes offer every component kind beside New component', async () => {
+  const { model, diagramSnapshot } = await setup('relay');
+  const kinds = ['processor', 'sink', 'splitter', 'router', 'service', 'balancer'].map(kind => `component-kind:${kind}`);
+  const top = paletteGroups(diagramSnapshot(model, topology).palette);
+  for (const id of kinds.slice(1)) assert.equal(top.get(id), 'New', `${id} is offered in the Architecture palette`);
+  const shelf = new Set(diagramSnapshot(model, library).palette.map(tool => tool.id));
+  for (const id of kinds.slice(1)) assert.ok(shelf.has(id), `${id} is offered in the Library palette`);
+});
+
+test('a component kind from the Architecture palette places an instance of a new type', async () => {
+  const { model, diagramAdd } = await setup();
+  const placed = diagramAdd(model, topology, 'component-kind:splitter');
+  assert.deepEqual(placed.model.types.map(type => type.id), ['Splitter1']);
+  assert.equal(placed.select.id, `instance:${placed.model.instances[0].id}`);
+  assert.equal(placed.model.instances[0].type, 'Splitter1');
+  const shelved = diagramAdd(model, library, 'component-kind:sink');
+  assert.deepEqual(shelved.select, node('type:Sink1'));
+  assert.equal(shelved.model.instances.length, 0);
+});
+
+test('a new input port in a behavior view comes with its handler and stays selected', async () => {
+  const { model, diagramAdd } = await setup();
+  const shelved = diagramAdd(model, library, 'component');
+  const view = behaviorOf(shelved.select.id.split(':')[1]);
+  const added = diagramAdd(shelved.model, view, 'input');
+  assert.deepEqual(added.select, node('input:input1'));
+  assert.deepEqual(added.model.types[0].handlers, [{ input: 'input1', outcomes: [{ probability: 1, durationMs: 10, emit: [] }] }]);
+});
+
+test('a new output port is emitted by the selected outcome, or by a selected handler’s only outcome', async () => {
+  const { model, diagramAdd } = await setup();
+  const shelved = diagramAdd(model, library, 'component');
+  const view = behaviorOf(shelved.select.id.split(':')[1]);
+  const withInput = diagramAdd(shelved.model, view, 'input').model;
+  const fromOutcome = diagramAdd(withInput, view, 'output', node('outcome:0:0'));
+  assert.deepEqual(fromOutcome.model.types[0].handlers[0].outcomes[0].emit, ['output1']);
+  const fromHandler = diagramAdd(fromOutcome.model, view, 'output', node('handler:0'));
+  assert.deepEqual(fromHandler.model.types[0].handlers[0].outcomes[0].emit, ['output1', 'output2']);
+  const unselected = diagramAdd(fromHandler.model, view, 'output', node('input:input1'));
+  assert.deepEqual(unselected.model.types[0].handlers[0].outcomes[0].emit, ['output1', 'output2']);
+});
+
+test('a handler with several outcomes does not pick which one emits a new output', async () => {
+  const { model, diagramAdd } = await setup();
+  const shelved = diagramAdd(model, library, 'component-kind:router');
+  const view = behaviorOf('Router1');
+  const added = diagramAdd(shelved.model, view, 'output', node('handler:0'));
+  assert.deepEqual(added.model.types[0].handlers[0].outcomes.map(outcome => outcome.emit), [['first'], ['second']]);
+});
+
+test('duplicating a library type copies its ports and behavior and leaves the instances on the original', async () => {
+  const { model, diagramUpdate } = await setup('relay');
+  const original = model.types.find(type => type.id === 'Decoder');
+  const users = model.instances.filter(item => item.type === 'Decoder').map(item => item.id);
+  const copied = diagramUpdate(model, library, node('type:Decoder'), { duplicate: true });
+  assert.deepEqual(copied.select, node('type:DecoderCopy'));
+  const { id, ...behavior } = copied.model.types.find(type => type.id === 'DecoderCopy');
+  const { id: originalId, ...originalBehavior } = original;
+  assert.deepEqual(behavior, originalBehavior);
+  assert.deepEqual(copied.model.instances.filter(item => item.type === 'Decoder').map(item => item.id), users);
+  const again = diagramUpdate(copied.model, library, node('type:Decoder'), { duplicate: true });
+  assert.deepEqual(again.select, node('type:DecoderCopy2'));
+});
+
+test('a processing time set from one component changes the simulated service time of every instance of its type', async () => {
+  const { model, diagramAdd, diagramConnect, diagramUpdate, analyzeArchitecture } = await setup();
+  const first = diagramAdd(model, topology, 'component');
+  const second = diagramAdd(first.model, topology, `type:${first.model.types[0].id}`);
+  const wired = diagramConnect(second.model, topology, handle(first.select.id, 'send'), handle(second.select.id, 'receive'));
+  const scenario = diagramAdd(wired.model, workload, 'workload').model;
+  const timed = diagramUpdate(scenario, topology, first.select, { processing: { 0: 25 } }).model;
+  assert.equal(timed.types[0].handlers[0].outcomes[0].durationMs, 25);
+  const { instances } = analyzeArchitecture(timed, { replications: 1 }).simulated;
+  assert.deepEqual(instances.map(item => item.execution.meanMs), [25, 25]);
+});
+
+// Task 8b: a connector type opens like a behavior, its elements in order between its roles.
+const connectorOf = typeId => ({ kind: 'connector', typeId });
+const contracts = import('../../js/architecture-studio/connector-contracts.mjs');
+const elementsOf = canvas => canvas.nodes.filter(item => item.kind === 'connector-element');
+const presetKinds = ['broadcast', 'publish-subscribe', 'pipe', 'message-queue', 'competing-queue', 'correlated-join', 'call-return'];
+
+function oneTypeModel(model, namedConnectorProtocols, kind) {
+  return { ...model, connectorTypes: [{ id: 'Channel', kind, roles: structuredClone(namedConnectorProtocols[kind].roles) }] };
+}
+
+test('the connector view of each catalog preset lists its elements in pipeline order between its roles', async () => {
+  const { model, diagramSnapshot, namedConnectorProtocols, presetElements } = await setup();
+  const { describeElements } = await contracts;
+  for (const kind of presetKinds) {
+    const design = oneTypeModel(model, namedConnectorProtocols, kind);
+    const canvas = diagramSnapshot(design, connectorOf('Channel'));
+    assert.equal(canvas.title, 'Channel connector');
+    assert.deepEqual(elementsOf(canvas).map(item => item.record), presetElements(kind), `${kind} shows its preset in order`);
+    assert.equal(canvas.contract, describeElements(presetElements(kind)), `${kind} states the contract its elements compose`);
+    const request = canvas.nodes.filter(item => item.kind === 'connector-role' && item.record.phase !== 'reply');
+    const flow = canvas.edges.filter(item => item.layout !== 'return').map(item => [item.from.node, item.to.node]);
+    const chain = [...request.filter(item => item.record.direction === 'input'),
+      ...elementsOf(canvas).filter(item => item.record.element !== 'reply'), ...request.filter(item => item.record.direction === 'output')];
+    assert.deepEqual(flow, chain.slice(1).map((item, index) => [chain[index].id, item.id]), `${kind} flows from its input role to its output role`);
+    assert.ok(canvas.edges.every(item => item.readOnly), `${kind} draws its flow read-only`);
+  }
+  const pipe = diagramSnapshot(oneTypeModel(model, namedConnectorProtocols, 'pipe'), connectorOf('Channel'));
+  assert.equal(elementsOf(pipe)[0].label, 'Buffer · shared · 8 · block');
+});
+
+test('a call–return connector carries its reply back in a second row from the callee’s role to the caller’s', async () => {
+  const { model, diagramSnapshot } = await setup('show-cue-call');
+  const canvas = diagramSnapshot(model, connectorOf('ShowCueCall'));
+  const replyRow = canvas.edges.filter(item => item.layout === 'return').map(item => [item.from.node, item.to.node]);
+  assert.deepEqual(replyRow, [['role:reply', 'element:reply'], ['element:reply', 'role:return']]);
+  const column = id => canvas.nodes.find(item => item.id === id).column;
+  assert.ok(column('role:reply') > column('element:reply') && column('element:reply') > column('role:return'),
+    'the reply row runs from right to left');
+});
+
+test('a catalog preset is read-only until it is customized', async () => {
+  const { model, diagramSnapshot, diagramUpdate } = await setup('notifications');
+  const canvas = diagramSnapshot(model, connectorOf('NoticeChannel'));
+  assert.equal(canvas.preset, 'This is the catalog’s Publish–subscribe. Customize it to change its elements.');
+  assert.deepEqual(canvas.palette, []);
+  assert.ok(elementsOf(canvas).every(item => item.locked && !item.removable));
+  assert.throws(() => diagramUpdate(model, connectorOf('NoticeChannel'), node('element:distribute'), { to: 'all' }), /Customize/);
+});
+
+test('Customize stores the type’s elements with its settings folded in, and opens nothing new', async () => {
+  const { model, diagramSnapshot, diagramUpdate, connectorElements } = await setup('notifications');
+  const before = structuredClone(model);
+  const customized = diagramUpdate(model, connectorOf('NoticeChannel'), node('connector-type:NoticeChannel'), { customize: true });
+  const type = customized.model.connectorTypes.find(item => item.id === 'NoticeChannel');
+  assert.deepEqual(type.elements, connectorElements(before.connectorTypes[0]));
+  assert.equal(type.settings, undefined);
+  assert.deepEqual(model, before);
+  const canvas = diagramSnapshot(customized.model, connectorOf('NoticeChannel'));
+  assert.equal(canvas.preset, undefined);
+  assert.deepEqual(canvas.palette.map(tool => tool.id), ['element:join', 'element:shared', 'element:receiver', 'element:reply']);
+});
+
+async function customizedNotices() {
+  const api = await setup('notifications');
+  const view = connectorOf('NoticeChannel');
+  const { model } = api.diagramUpdate(api.model, view, node('connector-type:NoticeChannel'), { customize: true });
+  return { ...api, model, view };
+}
+
+test('a receiver buffer and Deliver wait make a publish–subscribe a durable subscription that validates', async () => {
+  const { model, view, diagramAdd, diagramUpdate, diagramSnapshot, validateArchitecture } = await customizedNotices();
+  const buffered = diagramAdd(model, view, 'element:receiver');
+  assert.deepEqual(buffered.select, node('element:receiver'));
+  const waiting = diagramUpdate(buffered.model, view, node('element:deliver'), { whenBusy: 'wait' });
+  assert.deepEqual(waiting.model.connectorTypes[0].elements, [
+    { element: 'distribute', to: 'matching' }, { element: 'buffer', scope: 'receiver', capacity: 8, whenFull: 'block' },
+    { element: 'transfer', delayMs: 3 }, { element: 'deliver', whenBusy: 'wait' },
+  ]);
+  assert.deepEqual(validateArchitecture(waiting.model), []);
+  assert.match(diagramSnapshot(waiting.model, view).contract, /Each receiver has its own buffer of 8 items.*A busy receiver is waited for/);
+});
+
+test('Deliver wait without a buffer is refused with the engine’s rule and leaves the model unchanged', async () => {
+  const { model, view, diagramUpdate, elementRules } = await customizedNotices();
+  const before = structuredClone(model);
+  assert.throws(() => diagramUpdate(model, view, node('element:deliver'), { whenBusy: 'wait' }), { message: elementRules.bufferForWaiting });
+  assert.deepEqual(model, before);
+});
+
+test('the element palette disables an element that is present or that the engine’s rules refuse, and says why', async () => {
+  const { model, view, diagramAdd, diagramSnapshot, elementRules } = await customizedNotices();
+  const tools = canvas => new Map(canvas.palette.map(tool => [tool.id, tool.disabled]));
+  const open = tools(diagramSnapshot(model, view));
+  assert.equal(open.get('element:reply'), elementRules.replyNeedsCallRoles);
+  assert.equal(open.get('element:receiver'), undefined);
+  const buffered = tools(diagramSnapshot(diagramAdd(model, view, 'element:receiver').model, view));
+  assert.equal(buffered.get('element:receiver'), 'Receiver buffer is already in this connector.');
+  assert.equal(buffered.get('element:join'), elementRules.directOnly);
+});
+
+test('only Join, the buffers and Reply can be removed, and the rules still apply to a removal', async () => {
+  const { model, diagramSnapshot, diagramUpdate, diagramRemove, elementRules } = await setup('show-cue-call');
+  const view = connectorOf('ShowCueCall');
+  const { model: customized } = diagramUpdate(model, view, node('connector-type:ShowCueCall'), { customize: true });
+  const removable = new Map(elementsOf(diagramSnapshot(customized, view)).map(item => [item.id, item.removable]));
+  assert.deepEqual(Object.fromEntries(removable), {
+    'element:distribute': false, 'element:transfer': false, 'element:deliver': false, 'element:reply': true,
+  });
+  assert.throws(() => diagramRemove(customized, view, node('element:reply')), { message: elementRules.callRolesNeedReply });
+});
+
+test('the Reply element’s Caller makes a call–return asynchronous', async () => {
+  const { model, diagramUpdate, connectorLabel, connectorElements } = await setup('show-cue-call');
+  const view = connectorOf('ShowCueCall');
+  const { model: customized } = diagramUpdate(model, view, node('connector-type:ShowCueCall'), { customize: true });
+  const calling = diagramUpdate(customized, view, node('element:reply'), { callerWaits: false }).model;
+  const type = calling.connectorTypes.find(item => item.id === 'ShowCueCall');
+  assert.equal(connectorLabel({ kind: type.kind, elements: connectorElements(type) }), 'Asynchronous call–return');
+});
+
+test('Customize a copy gives a placed connector its own type and opens it, leaving the shared type alone', async () => {
+  const { model, diagramUpdate } = await setup('notifications');
+  const before = structuredClone(model.connectorTypes[0]);
+  const copied = diagramUpdate(model, topology, node('connector-instance:notifications'), { customize: true });
+  assert.deepEqual(copied.open, connectorOf('NoticeChannelCustom'));
+  assert.deepEqual(copied.select, node('connector-instance:notifications'));
+  assert.equal(copied.model.connectorInstances[0].type, 'NoticeChannelCustom');
+  assert.deepEqual(copied.model.connectorTypes[0], before);
+  const copy = copied.model.connectorTypes[1];
+  assert.equal(copy.id, 'NoticeChannelCustom');
+  assert.deepEqual(copy.elements, [{ element: 'distribute', to: 'matching' }, { element: 'transfer', delayMs: 3 }, { element: 'deliver', whenBusy: 'reject' }]);
+});
+
+test('a Library connector type opens its connector view', async () => {
+  const { model, diagramSnapshot } = await setup('notifications');
+  const card = diagramSnapshot(model, library).nodes.find(item => item.id === 'connector-type:NoticeChannel');
+  assert.deepEqual(card.open, connectorOf('NoticeChannel'));
+});

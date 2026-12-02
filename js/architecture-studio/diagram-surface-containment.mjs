@@ -1,6 +1,10 @@
 import { diagramButton } from './diagram-surface-markup.mjs';
 
 const insideGap = 20;
+/** A site frame holds devices; a device or host role holds execution occurrences. */
+const containerNotations = ['site', 'device', 'host-role'];
+const isOccurrenceHost = entry => entry.contents && entry.node.notation !== 'site';
+const depth = item => (item.parent ? 1 + depth(item.parent) : 0);
 
 /** Resolve the painted device, including drops over one of its contained occurrences. */
 export function deploymentDropHost(document, event, cards, moving) {
@@ -9,8 +13,8 @@ export function deploymentDropHost(document, event, cards, moving) {
     const painted = element.closest('[data-diagram-node]');
     const entry = cards.get(painted?.dataset.diagramNode);
     if (!entry || entry.card !== painted) continue;
-    const device = entry?.contents ? entry : entry?.parent;
-    if (!device) continue;
+    const device = isOccurrenceHost(entry) ? entry : entry.parent;
+    if (!device || !isOccurrenceHost(device)) continue;
     if (device !== moving.parent) return device;
     original = device;
   }
@@ -26,7 +30,7 @@ export function hostLocalPlacement(host, deviceBox, point, snap) {
 /** A singly allocated execution occurrence belongs inside its host; a spanning assembly has role references. */
 export function containDeploymentItems(document, cards) {
   for (const item of cards.values()) {
-    if (!['device', 'host-role'].includes(item.node.notation)) continue;
+    if (!containerNotations.includes(item.node.notation)) continue;
     const header = document.createElement('div');
     header.append(...item.card.childNodes);
     const contents = document.createElement('div');
@@ -64,8 +68,13 @@ function gridSize(children) {
 
 export function layoutDeploymentContents(cards, positions) {
   const contents = new Map();
-  for (const host of cards) {
-    if (!host.contained?.length) continue;
+  // Inner containers first, so a site measures devices that already hold their occurrences.
+  for (const host of [...cards].sort((a, b) => depth(b) - depth(a))) {
+    if (!host.contained?.length) {
+      // Custom properties inherit: an empty device inside a site must not take the site's measured size.
+      if (host.contents) for (const size of ['--diagram-host-width', '--diagram-host-height']) host.card.style.setProperty(size, 'initial');
+      continue;
+    }
     const { columns, cellWidth, cellHeight } = gridSize(host.contained);
     const headerDepth = host.header.offsetHeight + insideGap;
     const rows = Math.ceil(host.contained.length / columns);
@@ -104,3 +113,6 @@ export function layoutDeploymentContents(cards, positions) {
   }
   return contents;
 }
+
+/** Outer containers first, so each nested box can be placed relative to its already placed parent. */
+export const outerFirst = cards => [...cards].sort((a, b) => depth(a) - depth(b));

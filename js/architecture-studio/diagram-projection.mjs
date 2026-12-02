@@ -1,14 +1,42 @@
 import {
   connectorAttachmentEdge, connectorAttachmentRole, connectorInstanceNode, connectorType,
 } from './diagram-connectors.mjs';
-import { namedConnectorProtocols } from './analysis.mjs';
-import { networkIn, networkLinkId, networkOut, networkSettingsId } from './diagram-network.mjs';
+import { connectorElements, siteOf, usesSites } from './analysis.mjs';
+import {
+  drawnSites, networkIn, networkLinkId, networkOut, networkSettingsId, siteLinkEdgeId, siteLinkIn, siteLinkOut, siteNodeId,
+} from './diagram-network.mjs';
+import { networkProfiles, profileFor } from './network-profiles.mjs';
+import { arrivalLine, experimentLine, responseMeasureLine } from './workload-summary.mjs';
+import { componentKinds } from './component-kinds.mjs';
+import { connectorTypeLabel, drawChoices, lineLabel, typedConnectorKinds } from './connector-catalog.mjs';
+import { styleRoleLabels, styleVocabulary } from './style-guidance.mjs';
+import { connectorElementsView, connectorView } from './diagram-connector-view.mjs';
 
 const handle = (node, port) => ({ node, port });
 const port = (id, label, direction, event) => ({ id, label, direction, event });
 const input = (id, label, event) => port(id, label, 'input', event);
 const output = (id, label, event) => port(id, label, 'output', event);
 const tool = (id, label, disabled) => ({ id, label, ...(disabled && { disabled }) });
+const inGroup = (group, tools) => tools.map(item => ({ ...item, group }));
+const moreKinds = 'More component kinds';
+// New component already makes the processor; the other kinds wait behind More component kinds.
+const kindTools = () => componentKinds.filter(kind => kind.id !== 'processor')
+  .map(kind => ({ ...tool(`component-kind:${kind.id}`, kind.label), menu: moreKinds, note: kind.describe }));
+const connectorCatalog = 'Connector catalog';
+/** Tools whose choice value a declared style allows come first, marked `inStyle` and noted as allowed by the style. */
+function inStyleFirst(tools, style, valueOf) {
+  if (!style) return tools;
+  const allowed = item => style.values.has(valueOf(item));
+  const marked = item => ({ ...item, inStyle: true, note: [`Allowed by ${style.label}.`, item.note].filter(Boolean).join(' ') });
+  return [...tools.filter(allowed).map(marked), ...tools.filter(item => !allowed(item))];
+}
+const catalogTools = style => inStyleFirst(typedConnectorKinds
+  .map(entry => ({ ...tool(`connector-kind:${entry.id}`, entry.label), menu: connectorCatalog, note: entry.describe })),
+style, item => `kind:${item.id.slice('connector-kind:'.length)}`);
+const libraryConnectorTools = (model, style) => inStyleFirst((model.connectorTypes ?? [])
+  .map(item => tool(`connector-type:${item.id}`, item.id)), style, item => item.id.slice('connector-type:'.length));
+// Not a tool: the choice of what a port-to-port drag creates, first in the Connector catalog. The editor holds the value.
+const newConnectors = style => ({ id: 'new-connectors', label: 'New connectors', choices: drawChoices(style), menu: connectorCatalog });
 const memberKind = record => ('definition' in record ? 'assembly' : 'instance');
 const memberId = record => `${memberKind(record)}:${record.id}`;
 const typeView = typeId => ({ kind: 'behavior', typeId });
@@ -71,7 +99,17 @@ function memberNode(model, record) {
   });
 }
 
-const protocol = { queue: 'Queued', call: 'Blocking call', dispatch: 'Dispatch' };
+/** A line's non-default properties, as the tagged values its caption shows after the stereotype. */
+function lineTags(link) {
+  const tags = [...(link.delayMs ? [`delay = ${link.delayMs} ms`] : []), ...(link.weight !== undefined ? [`weight = ${link.weight}`] : [])];
+  return tags.length ? tags : undefined;
+}
+
+/** A call–return connector says whether its caller waits for the reply or continues. */
+function connectorTags(type, settings) {
+  const reply = connectorElements(type, settings).find(element => element.element === 'reply');
+  return reply && [`caller = ${reply.callerWaits ? 'waits' : 'continues'}`];
+}
 
 function setTopologyColumns(nodes, edges) {
   const byId = new Map(nodes.map(item => [item.id, item]));
@@ -111,9 +149,10 @@ function boundaryNode(record, direction) {
 
 function namedConnectorNode(model, record, nested) {
   const type = connectorType(model, record.type);
+  const tags = connectorTags(type, record.settings);
   return node('connector-instance', record, {
     notation: 'named-connector', role: nested, detail: type.id,
-    protocol: namedConnectorProtocols[type.kind].label,
+    protocol: connectorTypeLabel(type, record.settings), ...(tags && { tags }),
     ports: type.roles.map(role => ({ ...port(role.id, role.id, role.direction, role.event), phase: role.phase })),
   });
 }
@@ -135,17 +174,23 @@ function namedConnectorArms(model, scope, endpoint) {
 
 function topology(model, view) {
   const scope = diagramScope(model, view);
+  // The design's declared style shows on the top-level Architecture: roles as stereotypes, its connectors first.
+  const style = view.assembly ? null : styleVocabulary(model);
+  const roles = view.assembly ? new Map() : styleRoleLabels(model);
+  const styled = item => (roles.has(item.record.id) ? { ...item, stereotypes: roles.get(item.record.id) } : item);
   const placements = [
     ...diagramMembers(scope).map(item => ({ ...memberNode(model, item), role: Boolean(view.assembly) })),
     ...(scope.connectorInstances ?? []).map(item => namedConnectorNode(model, item, Boolean(view.assembly))),
-  ];
+  ].map(styled);
   const { endpoint, addresses } = diagramAddresses(scope, placements);
   const inputs = (scope.inputs ?? []).map(item => boundaryNode(item, 'input'));
   const outputs = (scope.outputs ?? []).map(item => boundaryNode(item, 'output'));
   const nodes = [...inputs, ...placements, ...outputs];
-  const edges = scope.connections.map(item => ({
-    ...edge('connection', item.id, endpoint(item.from), endpoint(item.to), protocol[item.mode], item), notation: 'assembly', rewire: ['from', 'to'],
-  }));
+  const edges = scope.connections.map(item => {
+    const tags = lineTags(item);
+    return { ...edge('connection', item.id, endpoint(item.from), endpoint(item.to), lineLabel(item.mode), item),
+      notation: 'assembly', rewire: ['from', 'to'], ...(tags && { tags }) };
+  });
   for (const item of inputs) edges.push({ ...edge('binding', item.id, handle(item.id, item.record.id), endpoint(item.record.to), 'Input binding', item.record),
     notation: 'delegation', caption: false, rewire: ['to'] });
   for (const item of outputs) edges.push({ ...edge('binding', item.id, endpoint(item.record.from), handle(item.id, item.record.id), 'Output binding', item.record),
@@ -158,12 +203,16 @@ function topology(model, view) {
     const last = Math.max(1, ...placements.map(item => item.column)) + 1;
     for (const item of outputs) item.column = last;
   }
-  const palette = [tool('component', 'New component'), ...model.types.map(item => tool(`type:${item.id}`, item.id)), ...assemblyTools(model, scope),
-    ...(model.connectorTypes ?? []).map(item => tool(`connector-type:${item.id}`, item.id))];
-  if (view.assembly) {
-    if (addresses('input').length) palette.push(tool('input', 'Public input'));
-    if (addresses('output').length) palette.push(tool('output', 'Public output'));
-  }
+  const publicPorts = view.assembly ? [
+    ...(addresses('input').length ? [tool('input', 'Public input')] : []),
+    ...(addresses('output').length ? [tool('output', 'Public output')] : []),
+  ] : [];
+  const palette = [
+    ...inGroup('New', [tool('component', 'New component'), ...kindTools()]),
+    ...inGroup('Reuse a type', [...model.types.map(item => tool(`type:${item.id}`, item.id)), ...assemblyTools(model, scope)]),
+    ...inGroup('Connectors', [newConnectors(style), ...catalogTools(style), ...libraryConnectorTools(model, style)]),
+    ...inGroup('Public ports', publicPorts),
+  ];
   return { key: view.assembly ? `topology:${view.assembly}` : 'topology', title: view.assembly ? definitionLabel(scope) : 'Architecture',
     notation: 'component', internalStructure: Boolean(view.assembly), nodes, edges, palette };
 }
@@ -189,17 +238,41 @@ function networkConnections(model) {
   }));
 }
 
+const profileLabel = (latencyMs, bandwidthMbps) => networkProfiles.find(profile => profile.id === profileFor(latencyMs, bandwidthMbps))?.label ?? 'Custom';
+const networkCaption = ({ latencyMs, bandwidthMbps }) => `${latencyMs} ms · ${bandwidthMbps} Mbps`;
+
+/** Each site is a UML node frame around its devices; a site link is a communication path between two frames. */
+function siteNodes(model) {
+  return drawnSites(model).map(record => node('site', record, {
+    id: siteNodeId(record.id), notation: 'site', stereotype: '«site»',
+    detail: `${profileLabel(record.latencyMs, record.bandwidthMbps)} · ${networkCaption(record)}`,
+    ports: [input(siteLinkIn, 'Site link'), output(siteLinkOut, 'Site link')],
+  }));
+}
+
+function siteConnections(model) {
+  return (model.siteLinks ?? []).map(record => ({
+    id: siteLinkEdgeId(record.id), kind: 'site-link', record, notation: 'physical-link', label: networkCaption(record),
+    detail: 'A site link, usable in both directions with an independent lane in each direction.',
+    from: handle(siteNodeId(record.from), siteLinkOut), to: handle(siteNodeId(record.to), siteLinkIn),
+    bidirectional: true, rewire: ['from', 'to'],
+  }));
+}
+
 function deployment(model, view) {
   const scope = diagramScope(model, view);
   const hostKind = view.assembly ? 'host-role' : 'host';
   const hosts = view.assembly ? scope.hostRoles.map(id => ({ id })) : model.hosts;
   const members = diagramMembers(scope).map(deploymentMember(model, hostKind));
+  const sites = !view.assembly && usesSites(model);
   const resources = hosts.map(record => node(hostKind, record, {
     notation: view.assembly ? 'host-role' : 'device',
     detail: view.assembly ? 'Host role' : `${record.slots} processing ${record.slots === 1 ? 'lane' : 'lanes'}`,
-    column: 1, ports: view.assembly ? [input('allocation', 'Allocation')]
+    column: 1, ports: view.assembly || sites ? [input('allocation', 'Allocation')]
       : [input(networkIn, 'Network'), output(networkOut, 'Network'), input('allocation', 'Allocation')],
+    ...(sites && { containers: [{ host: siteNodeId(siteOf(record)) }] }),
   }));
+  if (sites) resources.push(...siteNodes(model));
   const allocation = (member, name, host, role) => ({
     ...edge('allocation', `${member.id}:${name}`, handle(member.id, name),
       handle(`${hostKind}:${host}`, 'allocation'), role ? `Host role ${role}` : 'Runs on', { host, role }),
@@ -211,36 +284,61 @@ function deployment(model, view) {
   const physical = view.assembly ? [] : [node('network-settings', { id: 'configuration' }, {
     id: networkSettingsId, label: 'Network settings', presentation: 'settings',
   })];
-  if (!view.assembly) edges.push(...networkConnections(model));
+  if (!view.assembly) edges.push(...(sites ? siteConnections(model) : networkConnections(model)));
   return {
     key: view.assembly ? `deployment:${view.assembly}` : 'deployment',
     title: view.assembly ? `Deployment roles for ${definitionLabel(scope)}` : 'Deployment',
     notation: 'deployment', nodes: [...members, ...resources, ...physical], edges,
     ...(physical.length && { settings: networkSettingsId, settingsLabel: 'Network settings' }),
-    palette: view.assembly ? [tool('host-role', 'Host role')] : [tool('host', 'Host')],
+    palette: view.assembly ? [tool('host-role', 'Host role')] : [tool('host', 'Host'), ...(sites ? [tool('site', 'Site')] : [])],
   };
 }
 
+const contextEdge = (id, from, to, record) => ({ ...edge('context', id, from, to, '', record), readOnly: true, presentation: 'context' });
+
+// Senders reach the receivers of the same phase: a request goes to the callee, a reply back to the caller.
+function connectorContext(model, scope, endpoint) {
+  return (scope.connectorInstances ?? []).flatMap(instance => {
+    const arms = instance.attachments.map(arm => ({ arm, role: connectorAttachmentRole(model, instance, arm) }));
+    const senders = arms.filter(({ role }) => role.direction === 'input');
+    return senders.flatMap(sender => arms.filter(({ role }) => role.direction === 'output' && role.phase === sender.role.phase)
+      .map(receiver => contextEdge(`${instance.id}:${sender.arm.endpoint}:${receiver.arm.endpoint}`,
+        endpoint(sender.arm.endpoint), endpoint(receiver.arm.endpoint), instance)));
+  });
+}
+
+/** The architecture's wiring, read-only, so the path from a workload's entry to its completion is visible. */
+function architectureContext(model, members, endpoint) {
+  const edges = [
+    ...model.connections.map(item => contextEdge(item.id, endpoint(item.from), endpoint(item.to), item)),
+    ...connectorContext(model, model, endpoint),
+  ];
+  setTopologyColumns(members, edges);
+  for (const item of members) item.column = (item.column ?? 0) + 1;
+  return edges;
+}
+
 function workload(model) {
-  const members = diagramMembers(model).map(item => ({ ...memberNode(model, item), column: 1 }));
+  const members = diagramMembers(model).map(item => memberNode(model, item));
   const { endpoint, addresses } = diagramAddresses(model, members);
+  const context = architectureContext(model, members, endpoint);
   const streams = model.workloads.map(record => node('workload', record, {
-    notation: 'action',
-    detail: `${{ once: 'One arrival', periodic: 'Periodic arrivals', poisson: 'Poisson arrivals' }[record.schedule]} · ${record.deadlineMs} ms deadline`,
-    column: 0, ports: [output('target', 'Inject at input'), input('completion', 'Observe completion'), input('assertion', 'Check output')],
+    notation: 'action', stereotype: '«workload»',
+    detail: `${arrivalLine(record)} · ${responseMeasureLine(record)}`,
+    column: 0, ports: [output('target', 'Arrives at'), input('completion', 'Completes at'), input('assertion', 'Also check')],
   }));
   const edges = streams.flatMap(item => {
     const { record } = item;
-    return [flow(edge('workload-target', record.id, handle(item.id, 'target'), endpoint(record.target), 'Inject', record)),
-      observation(edge('workload-completion', record.id, endpoint(record.completion), handle(item.id, 'completion'), 'Observe completion', record)),
+    return [flow(edge('workload-target', record.id, handle(item.id, 'target'), endpoint(record.target), 'Arrives', record)),
+      observation(edge('workload-completion', record.id, endpoint(record.completion), handle(item.id, 'completion'), 'Completes', record)),
       ...(record.assertions ?? []).map((assertion, index) => observation(edge('workload-assertion', `${record.id}:${index}`,
         endpoint(assertion.output), handle(item.id, 'assertion'), `Check ${assertion.count} ${assertion.count === 1 ? 'event' : 'events'}`, assertion)))];
   });
-  const settings = node('experiment', model.experiment, { id: 'experiment:settings', label: 'Experiment', detail: `${model.experiment.horizonMs} ms horizon`, notation: 'note', column: 0 });
+  const settings = node('experiment', model.experiment, { id: 'experiment:settings', label: 'Experiment', detail: experimentLine(model.experiment), notation: 'note', column: 0 });
   const canPlace = addresses('input').length > 0 && addresses('output').length > 0;
-  return { key: 'workload', title: 'Workload', notation: 'activity', nodes: [...streams, settings, ...members], edges,
-    palette: [tool('workload', 'Arrival stream', !canPlace)],
-    description: canPlace ? undefined : 'Add a component with input and output ports before placing an arrival stream.' };
+  return { key: 'workload', title: 'Workload', notation: 'activity', nodes: [...streams, settings, ...members], edges: [...context, ...edges],
+    palette: [tool('workload', 'Workload', !canPlace)],
+    description: canPlace ? undefined : 'Add a component with input and output ports before placing a workload.' };
 }
 
 function library(model) {
@@ -249,10 +347,10 @@ function library(model) {
     notation: 'component', label: definitionLabel(record), detail: record.kind === 'connector' ? 'Reusable connector' : 'Reusable assembly', open: assemblyView(record.id),
   }));
   const connectors = (model.connectorTypes ?? []).map(record => node('connector-type', record, {
-    notation: 'named-connector', detail: namedConnectorProtocols[record.kind].label,
+    notation: 'named-connector', detail: connectorTypeLabel(record), open: connectorView(record.id), openLabel: 'connector',
   }));
   return { key: 'library', title: 'Library', nodes: [...types, ...assemblies, ...connectors], edges: [],
-    palette: [tool('component', 'Component type'), tool('assembly', 'Assembly'), tool('connector-type', 'Connector type'), tool('connector', 'Connector assembly')] };
+    palette: [tool('component', 'Component type'), ...kindTools(), tool('assembly', 'Assembly'), tool('connector-type', 'Connector type'), tool('connector', 'Connector assembly')] };
 }
 
 const flow = item => ({ ...item, notation: 'flow' });
@@ -394,7 +492,7 @@ function stateMachine(type) {
   };
 }
 
-const views = { topology, deployment, workload, library, behavior };
+const views = { topology, deployment, workload, library, behavior, connector: connectorElementsView };
 
 /** Project authored records into the selected diagram without changing the design. */
 export function diagramSnapshot(model, view) {

@@ -1,6 +1,7 @@
 import { namedConnectorProtocols, validateArchitecture } from './analysis.mjs';
 import { unusedId } from './diagram-edit-utils.mjs';
 import { portMismatch } from './diagram-port-contract.mjs';
+import { adaptConnectorEvent } from './connector-catalog.mjs';
 
 export const connectorTypeNode = id => `connector-type:${id}`;
 export const connectorInstanceNode = id => `connector-instance:${id}`;
@@ -77,7 +78,10 @@ function requireConnectorMember(connector, role, member) {
 export function attachConnector(model, scope, from, to) {
   const [end, member] = from.item.kind === 'connector-instance' ? [from, to] : [to, from];
   const instance = end.item.record;
-  const role = connectorRoles(model, instance).find(role => role.id === end.port.id);
+  const before = instance.type;
+  const authored = connectorRoles(model, instance).find(role => role.id === end.port.id);
+  const role = ['instance', 'assembly'].includes(member.item.kind)
+    ? adaptConnectorEvent(model, instance, authored, member.port.event) : authored;
   requireConnectorMember(instance, role, member);
   if (role.direction === 'input') {
     requireFreeNamedOutput(model, scope, member.address);
@@ -89,7 +93,8 @@ export function attachConnector(model, scope, from, to) {
   const index = instance.attachments.length;
   instance.attachments.push({ role: role.id, endpoint: member.address });
   ensureValid(model);
-  return selectedEdge(connectorAttachmentEdge(instance.id, index));
+  const retyped = instance.type !== before && { notice: `Connection saved. ${instance.id} now has connector type ${instance.type}.` };
+  return { ...selectedEdge(connectorAttachmentEdge(instance.id, index)), ...retyped };
 }
 
 /** Rewire only the member end of an existing arm, retaining its role and filter. */
@@ -142,11 +147,13 @@ function updateConnectorType(model, type, patch) {
   return selectedNode(connectorTypeNode(type.id));
 }
 
+/** Rename an instance or set its overrides; a `type` in the patch switches its type, keeping attachments by role shape. */
 function updateConnectorInstance(model, instance, patch) {
-  if (instance.type !== patch.type) {
-    exchangeRoles(instance, connectorRoles(model, instance), connectorType(model, patch.type).roles);
+  const type = patch.type ?? instance.type;
+  if (instance.type !== type) {
+    exchangeRoles(instance, connectorRoles(model, instance), connectorType(model, type).roles);
   }
-  Object.assign(instance, { id: patch.id, type: patch.type });
+  Object.assign(instance, { id: patch.id ?? instance.id, type });
   replaceSettings(instance, patch.settings);
   return selectedNode(connectorInstanceNode(instance.id));
 }

@@ -222,6 +222,11 @@ export function requireUnusedMember(model, scope, id) {
   }
 }
 
+/** The ids of the applied tactics that refer to connection `id` of `scope`, at every occurrence of the scope. */
+export function connectionTactics(model, scope, id) {
+  return tacticReferences(model, atEachOccurrence(model, scope, id, '!removed'), { fields: connectionFields });
+}
+
 export function requireUnusedConnection(model, scope, id) {
   if (tacticReferences(model, atEachOccurrence(model, scope, id, '!removed'), { fields: connectionFields }).length) {
     throw new Error('This connection is referenced by a saved tactic application. Remove or revise that application first.');

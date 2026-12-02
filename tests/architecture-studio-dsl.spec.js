@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { showAllMeasurements } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 
 const path = '/SEBook/tools/architecture-studio';
@@ -27,6 +28,7 @@ async function apply(studio, view, text) {
 
 async function expectMean(studio, value) {
   await studio.getByRole('button', { name: 'Run simulation', exact: true }).click();
+  await showAllMeasurements(studio);
   const latency = studio.getByRole('table', { name: 'Observed workload latency', exact: true });
   await expect(latency).toBeVisible();
   const headers = await latency.getByRole('columnheader').allTextContents();

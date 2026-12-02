@@ -227,7 +227,8 @@ test('decoupling preserves the archive and checks the alert against the same req
   const after = analyzeArchitecture(plan.after);
 
   assert.equal(before.simulated.workloads[0].latency.meanMs, 21);
-  assert.equal(after.simulated.workloads[0].latency.meanMs, 3);
+  // The queued alert's 2 ms delay is transfer latency, so the forwarder emits to the 1 ms archive at once: 0 + 1 = 1 ms.
+  assert.equal(after.simulated.workloads[0].latency.meanMs, 1);
   assert.equal(after.simulated.workloads[0].onTime, 1);
   const consequence = evaluateTacticConsequences(plan, before, after).find(result => result.definition.metric === 'branch-completions');
   assert.equal(consequence.before, 1);

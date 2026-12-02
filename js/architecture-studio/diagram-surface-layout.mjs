@@ -1,4 +1,4 @@
-import { layoutDeploymentContents } from './diagram-surface-containment.mjs';
+import { layoutDeploymentContents, outerFirst } from './diagram-surface-containment.mjs';
 
 const diagramMargin = 24;
 const columnGap = 112;
@@ -36,14 +36,19 @@ export function diagramBoxes(cards, positions = {}, { gap = columnGap, deviceGap
     columnsY.set(column, diagramMargin + topInset + (balance ? Math.min(170, (tallest - heights.get(column)) / 2) : 0));
     x += columns.get(column) + (hosts.length ? deviceGap : gap);
   }
-  standalone.forEach(({ node, card }, index) => {
+  const rowsOf = new Map();
+  standalone.forEach((item, index) => {
+    const { node, card } = item;
     const column = columnOf(node, index);
     const y = columnsY.get(column);
     const saved = Object.hasOwn(positions, node.id) ? positions[node.id] : null;
-    boxes.set(node.id, { x: columnsX.get(column), y, ...saved, width: card.offsetWidth, height: card.offsetHeight });
+    const box = { x: columnsX.get(column), y, ...saved, width: card.offsetWidth, height: card.offsetHeight };
+    boxes.set(node.id, box);
+    rowsOf.set(box, rowsHeight(item));
     columnsY.set(column, y + card.offsetHeight + rowGap);
   });
-  for (const { node, parent } of cards) {
+  keepCardsApart(boxes, rowsOf);
+  for (const { node, parent } of outerFirst(cards)) {
     if (!parent) continue;
     const local = contents.get(node.id);
     const outer = boxes.get(parent.node.id);
@@ -55,6 +60,39 @@ export function diagramBoxes(cards, positions = {}, { gap = columnGap, deviceGap
     });
   }
   return boxes;
+}
+
+/**
+ * The height a card's overlay or tactic rows and its style-role stereotype line add, measured in the page; a test
+ * may state the rows' height directly.
+ */
+function rowsHeight(item) {
+  const stereotype = item.styleRole?.offsetHeight ?? 0;
+  if (item.rowsHeight !== undefined) return item.rowsHeight + stereotype;
+  const rows = item.overlay;
+  if (!rows) return stereotype;
+  return stereotype + rows.offsetHeight + parseFloat(rows.ownerDocument.defaultView.getComputedStyle(rows).marginBlockStart || 0);
+}
+
+/**
+ * Rows and a style-role stereotype make a card taller than it was when its neighbours were placed. Top to bottom
+ * by saved position, a card that overlaps an earlier card as displayed moves down to sit one row gap below it, when
+ * the two were clear of each other where they were saved or either shows rows (a student who drops a card where
+ * the rows make it look free cannot see the saved positions). Cards saved on top of each other with no rows stay as
+ * they are, as a drop on a card leaves them, and the saved positions never change.
+ */
+function keepCardsApart(boxes, rowsOf) {
+  const placed = [];
+  const savedBottom = new Map();
+  for (const box of [...boxes.values()].sort((left, right) => left.y - right.y || left.x - right.x)) {
+    const savedTop = box.y;
+    savedBottom.set(box, box.y + box.height - rowsOf.get(box));
+    const separate = above => savedTop >= savedBottom.get(above) || rowsOf.get(above) > 0 || rowsOf.get(box) > 0;
+    const covering = () => placed.find(above => box.x < above.x + above.width && above.x < box.x + box.width &&
+      separate(above) && box.y < above.y + above.height && above.y < box.y + box.height);
+    for (let above = covering(); above; above = covering()) box.y = above.y + above.height + rowGap;
+    placed.push(box);
+  }
 }
 
 export function diagramBounds(geometry, boxes) {
@@ -146,13 +184,16 @@ export function diagramRoute(source, target, sourceBox, targetBox, {
 } = {}) {
   const span = target.x - source.x;
   const clear = route => route.segments.every(segment => obstacles.every(box => !segmentCrossesBox(segment, box, 6)));
-  if (span >= 42 && !offset) {
+  // Ends that face each other right to left (leaving a box's left side for another's right side) route like left to right.
+  const leftward = Boolean(sourceBox && targetBox) && source.x <= sourceBox.x && target.x >= targetBox.x + targetBox.width;
+  if ((leftward ? -span : span) >= 42 && !offset) {
     if (source.y === target.y) {
       const route = orthogonalRoute([source, target]);
       if (clear(route)) return route;
     }
+    const [low, high] = [Math.min(source.x, target.x) + 16, Math.max(source.x, target.x) - 16];
     for (const ratio of [firstElbow, .32, .68]) {
-      const x = Math.max(source.x + 16, Math.min(target.x - 16, source.x + span * ratio + laneShift));
+      const x = Math.max(low, Math.min(high, source.x + span * ratio + laneShift));
       const route = orthogonalRoute([source, { x, y: source.y }, { x, y: target.y }, target]);
       if (clear(route)) return route;
     }
@@ -214,7 +255,16 @@ export function diagramRouteLabel(geometry, route, occupied, size, otherSegments
     ? [{ x, y: y - size.height / 2 - distance }, { x, y: y + size.height / 2 + distance }]
     : [{ x: x - size.width / 2 - distance, y }, { x: x + size.width / 2 + distance, y }];
   const candidates = [5, 13, 24, 44].flatMap(distance => anchors.flatMap(anchor => alongside(distance, anchor)));
+  // With no free place, the place that covers the least of cards, handles and grips, so a crowded caption stays readable.
+  const covered = position => occupied.reduce((sum, other) => sum + sharedArea(diagramLabelBox(position, size), other), 0);
+  const leastCovered = () => candidates.reduce((best, position) => (covered(position) < covered(best) ? position : best));
   return (branch && anchors.find(position => fits(position, false))) ??
     candidates.find(position => fits(position)) ??
-    candidates.find(position => fits(position, false)) ?? anchors[0] ?? { x: 24, y: 24 };
+    candidates.find(position => fits(position, false)) ?? (candidates.length ? leastCovered() : { x: 24, y: 24 });
+}
+
+/** The area two boxes share; zero when they only touch. */
+export function sharedArea(a, b) {
+  return Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) *
+    Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));
 }

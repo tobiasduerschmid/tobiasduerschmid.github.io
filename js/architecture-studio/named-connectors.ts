@@ -1,6 +1,8 @@
 import type { AssemblyDefinition, AssemblyExpansion } from './assembly.ts';
 import type { ArchitectureModel, ModelIssue } from './contracts.ts';
 import { missingHandlerIssue } from './model.mjs';
+import { classifyElements, connectorElements, elementIssues, elementPipeline, presetElements, settingTargets } from './connector-elements.ts';
+import type { ConnectorElement } from './connector-elements.ts';
 
 export type ConnectorDirection = 'input' | 'output';
 export type ConnectorPhase = 'request' | 'reply';
@@ -24,9 +26,12 @@ export interface ConnectorSettings {
 
 export interface ConnectorType {
   id: string;
+  /** The catalog kind. With `elements`, it is the base that fixes role structure and attachment limits. */
   kind: NamedConnectorKind;
   roles: ConnectorRole[];
   settings?: ConnectorSettings;
+  /** The connector's own pipeline; without it the type runs its kind's preset (`presetElements`). */
+  elements?: ConnectorElement[];
 }
 
 export interface ConnectorAttachment {
@@ -46,46 +51,45 @@ function role(id: string, direction: ConnectorDirection, event = 'Event', phase?
   return { id, direction, event, ...(phase && { phase }) };
 }
 
-export type ConnectorOperation = 'select-all' | 'match-subscription' | 'enqueue-fifo' | 'transfer' | 'notify-ready'
-  | 'poll-ready' | 'choose-ready' | 'open-call' | 'match-reply' | 'settle-call' | 'collect-branch' | 'release-complete';
-
 interface Protocol {
   label: string;
   roles: readonly ConnectorRole[];
   defaults: ConnectorSettings;
-  operations: readonly ConnectorOperation[];
   maximum: { input: number; output: number };
 }
 
 function protocol<T extends ConnectorSettings & { delayMs: number }>(definition: Protocol & { defaults: T }) {
   const roles = definition.roles.map(entry => Object.freeze(entry));
   return Object.freeze({ ...definition, roles: Object.freeze(roles), defaults: Object.freeze(definition.defaults),
-    operations: Object.freeze(definition.operations), maximum: Object.freeze(definition.maximum) });
+    maximum: Object.freeze(definition.maximum) });
 }
 
 const fanout = { input: 64, output: 64 };
 
-/** Templates for the executable connector programs. Role names and event types are freely authored. */
+/**
+ * Role structure, attachment limits and default settings of each catalog kind. Its behavior is the kind's element
+ * composition (`presetElements`). Role names and event types are freely authored.
+ */
 export const namedConnectorProtocols = Object.freeze({
   broadcast: protocol({ label: 'Broadcast', roles: [role('sender', 'input'), role('receiver', 'output')],
-    defaults: { delayMs: 0 }, operations: ['select-all', 'transfer'], maximum: fanout }),
+    defaults: { delayMs: 0 }, maximum: fanout }),
   'publish-subscribe': protocol({ label: 'Publish–subscribe', roles: [role('publisher', 'input'), role('subscriber', 'output')],
-    defaults: { delayMs: 0 }, operations: ['match-subscription', 'transfer'], maximum: fanout }),
+    defaults: { delayMs: 0 }, maximum: fanout }),
   pipe: protocol({ label: 'Pipe', roles: [role('writer', 'input'), role('reader', 'output')],
-    defaults: { delayMs: 0, capacity: 8, overflow: 'block' }, operations: ['enqueue-fifo', 'transfer', 'notify-ready'],
+    defaults: { delayMs: 0, capacity: 8 },
     maximum: { input: 1, output: 1 } }),
   'message-queue': protocol({ label: 'Message queue', roles: [role('producer', 'input'), role('consumer', 'output')],
-    defaults: { delayMs: 0, capacity: 8, overflow: 'drop', retryMs: 1 }, operations: ['enqueue-fifo', 'transfer', 'poll-ready'],
+    defaults: { delayMs: 0, capacity: 8, overflow: 'drop', retryMs: 1 },
     maximum: { input: 64, output: 1 } }),
-  'competing-queue': protocol({ label: 'Competing-consumer queue', roles: [role('producer', 'input'), role('consumer', 'output')],
-    defaults: { delayMs: 0, capacity: 8, overflow: 'drop', retryMs: 1 }, operations: ['enqueue-fifo', 'choose-ready', 'transfer', 'poll-ready'],
+  'competing-queue': protocol({ label: 'Competing consumers', roles: [role('producer', 'input'), role('consumer', 'output')],
+    defaults: { delayMs: 0, capacity: 8, overflow: 'drop', retryMs: 1 },
     maximum: fanout }),
-  'correlated-join': protocol({ label: 'Correlated AND join', roles: [role('branch', 'input'), role('complete', 'output')],
-    defaults: { delayMs: 0 }, operations: ['transfer', 'collect-branch', 'release-complete'], maximum: { input: 64, output: 1 } }),
+  'correlated-join': protocol({ label: 'Join', roles: [role('branch', 'input'), role('complete', 'output')],
+    defaults: { delayMs: 0, timeoutMs: 1000 },
+    maximum: { input: 64, output: 1 } }),
   'call-return': protocol({ label: 'Call–return', roles: [role('caller', 'input', 'Request', 'request'),
     role('callee', 'output', 'Request', 'request'), role('response', 'input', 'Reply', 'reply'), role('return', 'output', 'Reply', 'reply')],
-    defaults: { delayMs: 0, replyDelayMs: 0, timeoutMs: 1000, blocking: true },
-    operations: ['open-call', 'transfer', 'match-reply', 'settle-call'], maximum: fanout }),
+    defaults: { delayMs: 0, replyDelayMs: 0, timeoutMs: 1000, blocking: true }, maximum: fanout }),
 });
 
 export type NamedConnectorKind = keyof typeof namedConnectorProtocols;
@@ -106,8 +110,8 @@ export interface ResolvedConnector {
   scope: readonly string[];
   path: string;
   attachments: ResolvedConnectorAttachment[];
-  settings: ConnectorSettings & { delayMs: number };
-  operations: readonly ConnectorOperation[];
+  /** The pipeline this occurrence runs: the type's elements with type and instance settings applied. */
+  elements: readonly ConnectorElement[];
 }
 
 type Scope = Pick<AssemblyDefinition, 'instances' | 'connections' | 'assemblies' | 'connectorInstances'>;
@@ -138,29 +142,35 @@ function records(value: unknown, path: string, report: Report, limit = 64): [Row
   });
 }
 
-function checkSettings(value: unknown, defaults: ConnectorSettings, path: string, report: Report): value is ConnectorSettings {
+/** A setting is available when an element takes it; a pipe's buffer always blocks. */
+function settingProblem(key: string, setting: unknown, elements: readonly ConnectorElement[]): string | undefined {
+  if (key === 'overflow' && classifyElements(elements) === 'pipe') return 'A pipe blocks its writer when full. Use a message queue to drop.';
+  if (!settingTargets(elements).has(key as keyof ConnectorSettings)) return 'This setting is unavailable for the selected protocol.';
+  const number = typeof setting === 'number' && Number.isFinite(setting);
+  switch (key as keyof ConnectorSettings) {
+    case 'capacity':
+      if (number && Number.isInteger(setting) && setting === 0) return 'A buffered connector holds at least one item.';
+      return number && Number.isInteger(setting) && setting >= 1 && setting <= 10000 ? undefined : 'Enter a capacity from 1 to 10000 items.';
+    case 'overflow': return setting === 'drop' || setting === 'block' ? undefined : 'Choose drop or block.';
+    case 'blocking': return typeof setting === 'boolean' ? undefined : 'Enter true or false.';
+    default: {
+      const minimum = key === 'retryMs' || key === 'timeoutMs' ? Number.MIN_VALUE : 0;
+      return number && setting >= minimum && setting <= 1e12 ? undefined : 'Enter a finite time in milliseconds within the supported range.';
+    }
+  }
+}
+
+function checkSettings(value: unknown, elements: readonly ConnectorElement[], path: string, report: Report): value is ConnectorSettings {
   if (!row(value)) {
     report(path, 'Enter a connector settings object.');
     return false;
   }
   let valid = true;
   for (const [key, setting] of Object.entries(value)) {
-    if (!Object.hasOwn(defaults, key)) {
-      report(`${path}.${key}`, 'This setting is unavailable for the selected protocol.');
-      valid = false;
-      continue;
-    }
-    const minimum = key === 'retryMs' || key === 'timeoutMs' ? Number.MIN_VALUE : 0;
-    const number = typeof setting === 'number' && Number.isFinite(setting) && setting >= minimum;
-    const checks: Partial<Record<keyof ConnectorSettings, boolean>> = {
-      capacity: number && Number.isInteger(setting) && setting <= 10000,
-      overflow: setting === 'drop' || setting === 'block', blocking: typeof setting === 'boolean',
-    };
-    if (!(checks[key as keyof ConnectorSettings] ?? (number && setting <= 1e12))) {
-      report(`${path}.${key}`, key === 'capacity' ? 'Enter a waiting capacity from 0 to 10000.'
-        : key === 'overflow' ? 'Choose drop or block.' : key === 'blocking' ? 'Enter true or false.' : 'Enter a finite time in milliseconds within the supported range.');
-      valid = false;
-    }
+    const problem = settingProblem(key, setting, elements);
+    if (!problem) continue;
+    report(`${path}.${key}`, problem);
+    valid = false;
   }
   return valid;
 }
@@ -188,10 +198,19 @@ function checkRoles(value: unknown, protocol: Protocol, path: string, report: Re
   return roles;
 }
 
+/** Report an authored element list's issues at the list, the element, or the parameter. */
+function checkElements(value: unknown, protocol: Protocol, path: string, report: Report): value is ConnectorElement[] {
+  const issues = elementIssues(value, protocol.roles.some(role => role.phase !== undefined));
+  for (const { index, field, message } of issues) {
+    report(index === undefined ? path : `${path}[${index}]${field === undefined ? '' : `.${field}`}`, message);
+  }
+  return issues.length === 0;
+}
+
 function readTypes(value: unknown, report: Report): Map<string, ConnectorType> {
   const result = new Map<string, ConnectorType>();
   for (const [record, path] of records(value === undefined ? [] : value, 'connectorTypes', report)) {
-    const { id: name, kind: program, roles, settings } = record;
+    const { id: name, kind: program, roles, settings, elements } = record;
     if (!id(name) || result.has(name)) {
       report(`${path}.id`, 'Use a unique connector type identifier.');
       continue;
@@ -202,8 +221,10 @@ function readTypes(value: unknown, report: Report): Map<string, ConnectorType> {
     }
     const descriptor = namedConnectorProtocols[program];
     const fields = checkRoles(roles, descriptor, `${path}.roles`, report);
-    const defaults = settings !== undefined && checkSettings(settings, descriptor.defaults, `${path}.settings`, report) ? settings : undefined;
-    result.set(name, { id: name, kind: program, roles: fields, settings: defaults });
+    const authored = elements !== undefined && checkElements(elements, descriptor, `${path}.elements`, report) ? elements : undefined;
+    const pipeline = authored ?? presetElements(program);
+    const defaults = settings !== undefined && checkSettings(settings, pipeline, `${path}.settings`, report) ? settings : undefined;
+    result.set(name, { id: name, kind: program, roles: fields, settings: defaults, ...(authored && { elements: authored }) });
   }
   return result;
 }
@@ -232,6 +253,7 @@ function attachmentPort(members: MemberSignatures, endpoint: unknown): PortSigna
 
 function readAttachments(value: unknown, type: ConnectorType, members: MemberSignatures, connector: { name: string; path: string }, report: Report) {
   const roles = new Map(type.roles.map(role => [role.id, role]));
+  const subscribes = elementPipeline(connectorElements(type)).distribute.to === 'matching';
   const attachments: ResolvedConnectorAttachment[] = [];
   const endpoints = new Set<string>();
   for (const [binding, field] of records(value, connector.path, report, 128)) {
@@ -254,7 +276,7 @@ function readAttachments(value: unknown, type: ConnectorType, members: MemberSig
     }
     if (endpoints.has(endpoint)) report(`${field}.endpoint`, 'Attach this member port only once to this connector.');
     endpoints.add(endpoint);
-    if (match !== undefined && (type.kind !== 'publish-subscribe' || role.direction !== 'output' || !id(match))) {
+    if (match !== undefined && (!subscribes || role.direction !== 'output' || !id(match))) {
       report(`${field}.match`, 'Match one topic identifier on a subscriber attachment, or omit the match.');
     }
     attachments.push({ role: role.id, endpoint, authoredEndpoint: endpoint, direction: role.direction, event: role.event,
@@ -263,20 +285,26 @@ function readAttachments(value: unknown, type: ConnectorType, members: MemberSig
   return attachments;
 }
 
+/**
+ * Attachment counts. The base kind limits them; a Join needs two branches and releases to one receiver, and a Reply
+ * pairs each caller's request with its return.
+ */
 function checkedCounts(connector: AuthoredConnector, roles: readonly ConnectorRole[], report: Report, forRun: boolean) {
   const { id: name, kind, attachments, path } = connector;
   const field = `${path}.attachments`;
-  if (kind !== 'call-return') {
-    const maximum = namedConnectorProtocols[kind].maximum;
+  const { join, distribute, reply } = elementPipeline(connector.elements);
+  if (!reply) {
+    const limits = namedConnectorProtocols[kind].maximum;
+    const maximum = { input: limits.input, output: join ? 1 : limits.output };
     for (const direction of ['input', 'output'] as const) {
       const count = attachments.filter(binding => binding.direction === direction).length;
       if (count > maximum[direction]) report(field, `This protocol accepts up to ${maximum[direction]} ${direction} attachment(s).`);
-      const minimum = kind === 'correlated-join' && direction === 'input' ? 2 : 1;
+      const minimum = join && direction === 'input' ? 2 : 1;
       if (forRun && count < minimum) {
         const role = roles.find(item => item.direction === direction)!;
         const memberDirection = direction === 'input' ? 'output' : 'input';
         const ports = minimum === 1 ? `a component ${memberDirection} port` : `two distinct component ${memberDirection} ports`;
-        const participants = kind === 'publish-subscribe' ? direction === 'input' ? ' publisher' : ' subscriber' : '';
+        const participants = distribute.to === 'matching' ? direction === 'input' ? ' publisher' : ' subscriber' : '';
         report(field, `Connect ${name}.${role.id} to ${ports} carrying ${role.event}.${participants ? ` The bus needs a${participants} before it can run.` : ''}`,
           { connectorRole: role.id });
       }
@@ -362,11 +390,9 @@ function readScope(scope: Scope, members: MemberSignatures, types: Map<string, C
       report(`${item}.type`, 'Choose a connector type declared in the library.');
       continue;
     }
-    const protocol = namedConnectorProtocols[type.kind];
-    const overrides = settings !== undefined && checkSettings(settings, protocol.defaults, `${item}.settings`, report) ? settings : undefined;
-    const connector = { id: name, type: type.id, kind: type.kind, path: item, operations: protocol.operations,
-      attachments: readAttachments(attachments, type, members, { name, path: `${item}.attachments` }, report),
-      settings: { ...protocol.defaults, ...type.settings, ...overrides } };
+    const overrides = settings !== undefined && checkSettings(settings, connectorElements(type), `${item}.settings`, report) ? settings : undefined;
+    const connector = { id: name, type: type.id, kind: type.kind, path: item, elements: connectorElements(type, overrides),
+      attachments: readAttachments(attachments, type, members, { name, path: `${item}.attachments` }, report) };
     checkedCounts(connector, type.roles, report, false);
     for (const binding of connector.attachments) if (binding.direction === 'input') claimOutput(outputs, binding, report);
     list.push(connector);
@@ -439,6 +465,25 @@ export function compileNamedConnectors(model: ArchitectureModel, expansion: Asse
   return { active, issues };
 }
 
+/** Whether a caller waits for its reply: a synchronous call–return. False for every other connector. */
+export function callerWaits(connector: Pick<ResolvedConnector, 'elements'>): boolean {
+  return elementPipeline(connector.elements).reply?.callerWaits === true;
+}
+
+/**
+ * The name a student sees for a connector: its kind's catalog label, and for call–return the catalog entry its
+ * Reply element selects, since synchronous and asynchronous call–return share one kind.
+ */
+export function connectorLabel(connector: Pick<ResolvedConnector, 'kind' | 'elements'>): string {
+  if (connector.kind !== 'call-return') return namedConnectorProtocols[connector.kind].label;
+  return callerWaits(connector) ? 'Synchronous call–return' : 'Asynchronous call–return';
+}
+
+/** Whether the connector correlates replies with requests (it has Reply). */
+export function correlatesReplies(connector: Pick<ResolvedConnector, 'elements'>): boolean {
+  return elementPipeline(connector.elements).reply !== undefined;
+}
+
 export function connectorCall(connector: ResolvedConnector) {
   const { attachments } = connector;
   const callee = attachments.find(binding => binding.phase === 'request' && binding.direction === 'output');
@@ -460,7 +505,7 @@ export interface ConnectorLeg {
 
 /** All possible typed transport legs before topic, failure, or admission checks. */
 export function connectorLegs(connector: ResolvedConnector): ConnectorLeg[] {
-  if (connector.operations.includes('open-call')) {
+  if (correlatesReplies(connector)) {
     const call = connectorCall(connector);
     return call?.callers.flatMap(({ request, returning }) => [{ from: request, to: call.callee }, { from: call.response, to: returning }]) ?? [];
   }
@@ -477,12 +522,12 @@ function reportBlockingCycles(connectors: readonly ResolvedConnector[], legacy: 
   };
   for (const link of legacy) if (link.mode === 'call') add(link.from, link.to);
   for (const connector of connectors) {
-    if (!connector.settings.blocking) continue;
+    if (!callerWaits(connector)) continue;
     const call = connectorCall(connector);
     for (const { request } of call?.callers ?? []) add(request.endpoint, call!.callee.endpoint);
   }
   for (const connector of connectors) {
-    if (!connector.settings.blocking) continue;
+    if (!callerWaits(connector)) continue;
     const call = connectorCall(connector);
     for (const { request } of call?.callers ?? []) {
       const visited = new Set<string>();

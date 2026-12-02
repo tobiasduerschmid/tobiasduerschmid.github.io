@@ -1,10 +1,12 @@
 const { test, expect } = require('@playwright/test');
+const { showAllMeasurements } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 
 test('the trace can isolate one original request without changing result measurements', async ({ page }) => {
   await page.goto('/SEBook/tools/architecture-studio');
   const studio = page.getByRole('region', { name: 'Architecture Studio workspace', exact: true });
   await studio.getByRole('button', { name: 'Run simulation', exact: true }).click();
+  await showAllMeasurements(studio);
   const results = studio.getByRole('table', { name: 'Observed workload latency', exact: true });
   await expect(results).toBeVisible();
   const before = await results.innerText();
@@ -52,9 +54,9 @@ test('a concert trace shows one cue and its matched milestones in chronological 
   await studio.getByRole('checkbox', { name: 'Offers and milestones only', exact: true }).check();
 
   const trace = studio.getByRole('table', { name: 'First replication trace', exact: true });
-  // Seven, fifteen and eighteen 0.001512 ms network crossings on the respective
-  // causal paths add to the service-only event times, including the earlier cues.
-  await expect(trace.getByRole('rowheader')).toHaveText(['60', '280.0106', '660.0227', '780.0272']);
+  // Seven, nine and ten 0.001512 ms network crossings on the respective causal paths add to the service-only event
+  // times 280, 400 and 400 ms: the matched display reply resumes the desk ahead of queued cues.
+  await expect(trace.getByRole('rowheader')).toHaveText(['60', '280.0106', '400.0136', '400.0151']);
   await expect(trace.getByRole('cell', { name: /Milestone (display|archive|confirmed)/ })).toHaveText([
     /Milestone display/, /Milestone archive/, /Milestone confirmed/,
   ]);

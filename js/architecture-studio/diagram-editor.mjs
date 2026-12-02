@@ -8,6 +8,10 @@ import { diagramCoordinateLimit } from './diagram-surface-layout.mjs';
 import { mountStudioCanvasMode } from './editor-canvas-mode.mjs';
 import { mountStudioDsl } from './editor-dsl.mjs';
 import { marksForView } from './diagram-issues.mjs';
+import { combineRows, mountStudioOverlays, overlayRows } from './diagram-overlays.mjs';
+import { appliedTacticRows } from './tactic-catalog.mjs';
+import { drawChoices } from './connector-catalog.mjs';
+import { styleStatus, styleStatusText } from './style-guidance.mjs';
 
 export const diagramViews = new Map([
   ['topology', { kind: 'topology' }],
@@ -19,10 +23,11 @@ export const diagramViews = new Map([
 const panOffset = { left: [140, 0], right: [-140, 0], up: [0, 140], down: [0, -140] };
 
 const notationHelp = {
-  component: 'Squares mark typed event ports. Inputs on the left accept events. Outputs on the right emit them. Dashed wires bind an assembly’s public ports to its parts. Other wire captions name Studio delivery modes. A caption can apply to several branches, each of which can be selected. On a selected wire, the round grip moves the source and the diamond grip moves the destination. A named connector box owns its typed roles and the attachments drawn to them.',
-  deployment: 'A three-dimensional node represents a physical host. The occurrences inside it share its processing lanes and failure process. Network links between physical hosts show propagation delay and bandwidth with arrows indicating direction. In shared definitions, a host role stands in for an eventual physical placement.',
+  component: 'Squares mark typed event ports. Inputs on the left accept events. Outputs on the right emit them. Dashed wires bind an assembly’s public ports to its parts. Every other line is a connector: its caption names its type as a stereotype in guillemets, with non-default properties as tagged values in braces. A caption can apply to several branches, each of which can be selected. On a selected line, the round grip at its source role and the diamond grip at its destination role move that end. A «connector» box owns its typed roles and the attachments drawn to them.',
+  deployment: 'A three-dimensional node represents a physical host. The occurrences inside it share its processing lanes and failure process. A «site» frame groups the hosts of one local network and states its delay and bandwidth. A line between two sites is a site link, labeled with its delay and bandwidth, which carries messages in both directions. With explicit links, network links between physical hosts show propagation delay and bandwidth with arrows indicating direction. In shared definitions, a host role stands in for an eventual physical placement.',
   activity: 'Rounded rectangles represent actions. Event shapes show inputs and emissions. Observation links record events. Percentages annotate simulation outcomes.',
   state: 'A solid dot marks the initial state. A transition label gives its trigger, any guard in brackets, and any effect after the slash. Percentages annotate simulation outcomes.',
+  connector: 'Each card between the roles is one element of the connector, in the order the simulator applies them: Join, shared Buffer, Distribute, receiver Buffer, Transfer, Deliver. Arrows follow an item from the input role on the left to the output role on the right. With Reply, the lower row carries the reply back from the callee’s role on the right to the caller’s role on the left.',
 };
 
 function positionsFor(model, key) {
@@ -55,6 +60,9 @@ export function mountDiagramEditor(root, host) {
   const title = get('diagram-title');
   const description = get('diagram-description');
   const workloadPrerequisite = get('workload-prerequisite');
+  const connectorContract = get('connector-contract');
+  const connectorPreset = get('connector-preset');
+  const connectorPresetLine = get('connector-preset-line');
   const status = get('diagram-status');
   const backButton = get('diagram-back');
   const resetLayoutButton = get('diagram-reset-layout');
@@ -67,6 +75,7 @@ export function mountDiagramEditor(root, host) {
   const alternate = get('diagram-alternate');
   const settings = get('diagram-settings');
   const commands = get('diagram-commands');
+  const styleButton = root.querySelector('button[data-studio-style-status]');
   const compact = root.ownerDocument.defaultView.matchMedia('(max-width: 680px)');
   const setControlsDisclosure = () => {
     commands.open = !compact.matches;
@@ -84,6 +93,11 @@ export function mountDiagramEditor(root, host) {
   let graph;
   let selection = null;
   let problems = [];
+  // The run the Results overlay describes ({ result, inspection }), held only while its results are current.
+  let currentRun;
+  let activeOverlays = new Set();
+  // What a port-to-port drag in Architecture draws (New connectors), for this page session only.
+  let drawConnector = 'direct:queue';
   const ancestors = [];
 
   const announce = message => { status.textContent = message ?? ''; };
@@ -92,7 +106,7 @@ export function mountDiagramEditor(root, host) {
     select,
     remove,
     open: openScope,
-    connect: (from, to) => change(() => diagramConnect(model, view, from, to), 'Connection saved.'),
+    connect: (from, to) => change(() => diagramConnect(model, view, from, to, { connector: drawConnector }), 'Connection saved.'),
     rejectConnection(message, { node, port }, retry) {
       const target = { kind: 'node', id: node, port };
       if (retry.start) {
@@ -108,7 +122,14 @@ export function mountDiagramEditor(root, host) {
       for (const from of sources) reallocated = diagramConnect(reallocated, view, from, to).model;
       return { model: reallocated, select: { kind: 'node', id: sources[0].node } };
     }, 'Allocation saved.', position),
-    connectionIssue: (from, to) => diagramConnectionIssue(model, view, from, to),
+    connectionIssue: (from, to) => diagramConnectionIssue(model, view, from, to, { connector: drawConnector }),
+    paletteChoice: id => (id === 'new-connectors' ? drawConnector : undefined),
+    choosePalette(id, value) {
+      if (id !== 'new-connectors') return;
+      drawConnector = value;
+      const label = drawChoices().find(choice => choice.value === value)?.label;
+      announce(`New connectors are drawn as ${label}.`);
+    },
     prepareReconnect: (id, end) => prepareDiagramReconnection(model, view, graph, id, end),
     reconnect: (move, endpoint) => change(() => move(endpoint), 'Connection moved.'),
     position: (id, point) => {
@@ -128,12 +149,19 @@ export function mountDiagramEditor(root, host) {
       cancel.hidden = !state;
       createConnected.hidden = state !== 'connecting';
     },
+    follow: target => (target.tactic ? host.editTactic(target.tactic) : host.showDiagramLocation(target)),
     onZoom: scale => {
       const percent = scale * 100;
       zoom.textContent = `${percent < 1 ? percent.toFixed(1) : Math.round(percent)}%`;
     },
   });
   surface.attachPalette(palette);
+  const overlays = mountStudioOverlays(root, {
+    change(active) {
+      activeOverlays = active;
+      if (graph) renderSurface();
+    },
+  });
   const contextMenu = mountDiagramContextMenu({ menu: get('component-menu'), toggle: get('component-actions'), viewport: get('viewport') }, {
     select, cancel: surface.cancel, placementAt: surface.placementAt, add: surface.addAt,
     remove: () => remove(),
@@ -145,6 +173,7 @@ export function mountDiagramEditor(root, host) {
       const result = change(() => diagramUpdate(model, view, { kind: 'node', id: item.id }, { type }), 'Component type changed.');
       if (result) surface.focusItem(result.select.id);
     },
+    useTactic: host.useTactic,
   });
   const properties = mountDiagramProperties(get('properties'), {
     update: (patch, options) => change(() => diagramUpdate(model, view, selection, patch), 'Properties saved.', undefined, options),
@@ -155,9 +184,19 @@ export function mountDiagramEditor(root, host) {
     positionOf: surface.positionOf,
     place: surface.place,
     nudge: surface.moveBy,
+    customizeConnector() {
+      change(() => diagramUpdate(model, view, selection, { customize: true }), 'Connector type customized.');
+    },
+    duplicateType() {
+      const result = change(() => diagramUpdate(model, view, selection, { duplicate: true }), 'Component type duplicated.');
+      if (result) surface.focusItem(result.select.id);
+    },
     report: announce,
+    useTactic: host.useTactic,
+    inspection: host.getInspection,
     confirm: host.confirm,
     openDefinition: host.openDefinition,
+    openReview: () => host.openView('review', { focus: true }),
     revealActions(item) {
       return [
         ['Reveal in Architecture', 'topology'], ['Reveal in Deployment', 'deployment-diagram'],
@@ -170,7 +209,8 @@ export function mountDiagramEditor(root, host) {
 
   function graphFor(current, architecture = model) {
     if ((current.assembly && !architecture.assemblyLibrary?.some(item => item.id === current.assembly)) ||
-      (current.kind === 'behavior' && !architecture.types.some(type => type.id === current.typeId))) return null;
+      (current.kind === 'behavior' && !architecture.types.some(type => type.id === current.typeId)) ||
+      (current.kind === 'connector' && !architecture.connectorTypes?.some(type => type.id === current.typeId))) return null;
     return diagramSnapshot(architecture, current);
   }
 
@@ -186,7 +226,10 @@ export function mountDiagramEditor(root, host) {
   function renderSurface() {
     const positions = positionsFor(model, graph.key);
     resetLayoutButton.setAttribute('aria-disabled', String(Object.keys(positions).length === 0));
-    surface.update(graph, { positions, selection, marks: marksForView(problems, view) });
+    const topLevel = view.assembly === undefined && ['topology', 'deployment'].includes(view.kind);
+    const rows = combineRows(overlayRows(graph, view, { model, active: activeOverlays, ...currentRun }),
+      topLevel ? appliedTacticRows(host.getInspection()) : new Map());
+    surface.update(graph, { positions, selection, marks: marksForView(problems, view), rows });
   }
 
   function renderSelection() {
@@ -230,6 +273,11 @@ export function mountDiagramEditor(root, host) {
     title.textContent = graph.title;
     description.textContent = graph.description ?? '';
     workloadPrerequisite.hidden = graph.key !== 'workload' || !graph.description;
+    // The contract is announced when it changes; an unchanged sentence is left alone so it is not read again.
+    if (connectorContract.textContent !== (graph.contract ?? '')) connectorContract.textContent = graph.contract ?? '';
+    connectorContract.hidden = !graph.contract;
+    connectorPreset.hidden = !graph.preset;
+    connectorPresetLine.textContent = graph.preset ?? '';
     const toolCount = graph.palette?.length ?? 0;
     if (graph.key !== previousKey || toolCount < 2) closePalette();
     paletteToggle.hidden = toolCount < 2;
@@ -238,6 +286,9 @@ export function mountDiagramEditor(root, host) {
     alternate.textContent = graph.alternate?.label ?? '';
     settings.hidden = !graph.settings;
     settings.textContent = graph.settingsLabel ?? 'Component settings';
+    // The declared style and whether the design conforms, on the top-level Architecture only.
+    styleButton.hidden = graph.key !== 'topology';
+    if (!styleButton.hidden) styleButton.textContent = styleStatusText(styleStatus(model));
     notation.hidden = !notationHelp[graph.notation];
     notationDescription.textContent = notationHelp[graph.notation] ?? '';
     backButton.hidden = ancestors.length === 0;
@@ -245,6 +296,7 @@ export function mountDiagramEditor(root, host) {
     const parentTitle = ancestors.at(-1)?.title;
     if (parentTitle) backButton.textContent = `Back to ${parentTitle}`;
     dsl.update(model, view, { reset: resetText });
+    overlays.update({ view });
     renderSelection();
     if (focus && ancestors.length) title.focus();
   }
@@ -305,12 +357,14 @@ export function mountDiagramEditor(root, host) {
         const relocated = previous?.id && removed.some(node => node.id === previous.id) && surface.positionOf(previous.id);
         if (position || relocated) next = withPosition(next, nextGraph.key, selection.id, position ?? relocated);
       }
-      if (!host.commit(next, { notice, historyGroup })) {
+      // A command may name what it made, such as the connector type a first attachment chose.
+      const message = result.notice ?? notice;
+      if (!host.commit(next, { notice: message, historyGroup })) {
         selection = previous;
         view = previousView;
         return null;
       }
-      announce(notice);
+      announce(message);
       if (result.open && !renamedScope) openScope(result.open);
       return result;
     } catch (error) {
@@ -347,6 +401,7 @@ export function mountDiagramEditor(root, host) {
   });
   createConnected.addEventListener('click', () => surface.chooseAttachment());
   settings.addEventListener('click', () => select({ kind: 'node', id: graph.settings }));
+  styleButton.addEventListener('click', () => host.openStyles());
   alternate.addEventListener('click', () => {
     properties.flush();
     if (!graph.alternate) return;
@@ -363,11 +418,47 @@ export function mountDiagramEditor(root, host) {
   function focusPaletteTool(tool) {
     const button = palette.querySelector(`[data-diagram-tool="${CSS.escape(tool)}"]:not(:disabled)`);
     if (!button) return false;
-    if (compact.matches && button !== palette.firstElementChild && !paletteToggle.hidden) paletteToggle.setAttribute('aria-expanded', 'true');
+    // The closed compact palette shows only its first tool; any other tool needs it open.
+    const firstTool = palette.querySelector('[data-diagram-tool]');
+    if (compact.matches && button !== firstTool && !paletteToggle.hidden) paletteToggle.setAttribute('aria-expanded', 'true');
     button.focus();
     return true;
   }
 
+  function revealProblem(target) {
+    if (view.kind !== target.view.kind || view.assembly !== target.view.assembly || view.typeId !== target.view.typeId) {
+      openScope(target.view);
+    }
+    dsl.showDiagram();
+    if (target.tool && focusPaletteTool(target.tool)) return;
+    if (!target.id && target.view.kind === 'workload') {
+      if (!workloadPrerequisite.hidden) {
+        workloadPrerequisite.focus();
+        return;
+      }
+      if (focusPaletteTool('workload')) return;
+    }
+    if (!target.id || !selectedItem(graph, target)) {
+      title.focus();
+      return;
+    }
+    if (target.rewire) {
+      select({ kind: 'edge', id: target.rewire.edge });
+      surface.resumeRewire(target.rewire, target);
+      surface.focusTarget(target);
+      return;
+    }
+    select({ kind: target.kind, id: target.id });
+    if (target.startConnection) surface.beginAt({ node: target.id, port: target.port });
+    if (target.milestone && properties.focusMilestone(target.milestone)) return;
+    surface.focusTarget(target);
+  }
+
+  get('connector-customize').addEventListener('click', () => {
+    if (change(() => diagramUpdate(model, view, { kind: 'node', id: graph.settings }, { customize: true }), 'Connector type customized.')) {
+      title.focus();
+    }
+  });
   workloadPrerequisite.addEventListener('click', () => {
     host.openView('topology');
     focusPaletteTool('component');
@@ -386,34 +477,45 @@ export function mountDiagramEditor(root, host) {
       problems = next;
       if (graph) renderSurface();
     },
-    revealProblem(target) {
-      if (view.kind !== target.view.kind || view.assembly !== target.view.assembly || view.typeId !== target.view.typeId) {
-        openScope(target.view);
-      }
+    revealProblem,
+    /** Open a diagram view and add a palette tool there, as a click on the tool would; an unavailable tool explains why instead. */
+    addTool(key, toolId) {
+      host.openView(key);
       dsl.showDiagram();
-      if (target.tool && focusPaletteTool(target.tool)) return;
-      if (!target.id && target.view.kind === 'workload') {
-        if (!workloadPrerequisite.hidden) {
-          workloadPrerequisite.focus();
-          return;
-        }
-        if (focusPaletteTool('workload')) return;
-      }
-      if (!target.id || !selectedItem(graph, target)) {
-        title.focus();
-        return;
-      }
-      if (target.rewire) {
-        select({ kind: 'edge', id: target.rewire.edge });
-        surface.resumeRewire(target.rewire, target);
-        surface.focusTarget(target);
-        return;
-      }
-      select({ kind: target.kind, id: target.id });
-      if (target.startConnection) surface.beginAt({ node: target.id, port: target.port });
-      if (target.milestone && properties.focusMilestone(target.milestone)) return;
-      surface.focusTarget(target);
+      if (graph.palette?.some(tool => tool.id === toolId && !tool.disabled)) surface.placeTool(toolId);
+      else revealProblem({ view, tool: toolId });
     },
+    /** Hold the run that the Results overlay describes; its results are current until clearResults. */
+    showResults(run) {
+      currentRun = run;
+      overlays.update({ resultsCurrent: true });
+      if (graph) renderSurface();
+    },
+    /** Results went stale or the design was replaced: drop the run and uncheck Results. */
+    clearResults() {
+      currentRun = undefined;
+      overlays.clearResults();
+    },
+    /** The selected element and its view, or null. */
+    selection: () => {
+      const item = graph && selectedItem(graph, selection);
+      return item ? { view, item } : null;
+    },
+    /**
+     * After revealProblem has selected an element: focus its property `field`, first setting it to `value` as
+     * one undoable edit when a value is given. The status line names the change.
+     */
+    changeProperty({ field, value }) {
+      if (value !== undefined) {
+        const label = properties.fieldLabel(field) ?? field;
+        change(() => diagramUpdate(model, view, selection, { [field]: value }), `${label} set to ${value}.`);
+      }
+      properties.focusField(field);
+    },
+    /** Turn one overlay on, as Show on diagram does for Results. */
+    showOverlay: kind => overlays.show(kind),
+    /** True while the top-level Architecture diagram is open and has nothing on it. */
+    showsEmptyArchitecture: () => graph?.key === 'topology' && graph.nodes.length === 0,
     update(next, { reset = false, layoutOnly = false, problems: updatedProblems = problems } = {}) {
       model = next;
       problems = updatedProblems;

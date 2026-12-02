@@ -3,20 +3,25 @@ import {
 } from './diagram-projection.mjs';
 import { addHost, normalizeOutcomeMass, unusedId } from './diagram-edit-utils.mjs';
 import { addHostRole, connectorSiblings, defaultHost } from './diagram-references.mjs';
-import { addConnectorType, attachConnector, connectorMemberEndpoints, connectorScopeIds, placeConnector, requireFreeNamedOutput } from './diagram-connectors.mjs';
-import { addNetworkLink, isNetworkPort } from './diagram-network.mjs';
+import {
+  addConnectorType, attachConnector, connectorMemberEndpoints, connectorScopeIds, connectorType, placeConnector, requireFreeNamedOutput,
+} from './diagram-connectors.mjs';
+import { addNetworkLink, addSite, addSiteLink, isNetworkPort, isSitePort, siteNodeId } from './diagram-network.mjs';
+import { usesSites } from './analysis.mjs';
+import { createComponentKind } from './component-kinds.mjs';
+import { parseConnectorChoice, placeCatalogConnector } from './connector-catalog.mjs';
+import { convertConnector } from './connector-conversion.mjs';
+import { addConnectorElement } from './connector-composition.mjs';
+import { elementNodeId } from './diagram-connector-view.mjs';
 
 const selectNode = id => ({ select: { kind: 'node', id } });
 const selectEdge = id => ({ select: { kind: 'edge', id } });
 const viewOfAssembly = assembly => ({ kind: 'topology', assembly });
 const viewOfType = typeId => ({ kind: 'behavior', typeId });
 
-function createType(model, working = false) {
+function createEmptyType(model) {
   const id = unusedId('Component', model.types.map(type => type.id));
-  const type = working ? {
-    id, inputs: [{ id: 'receive', event: 'Event' }], outputs: [{ id: 'send', event: 'Event' }],
-    handlers: [{ input: 'receive', outcomes: [{ probability: 1, durationMs: 10, emit: ['send'] }] }],
-  } : { id, inputs: [], outputs: [], handlers: [] };
+  const type = { id, inputs: [], outputs: [], handlers: [] };
   model.types.push(type);
   return type;
 }
@@ -75,10 +80,12 @@ function addBoundary(model, view, direction) {
 function addTopology(model, view, toolId) {
   const scope = diagramScope(model, view);
   const [kind, definition] = toolId.split(':');
-  if (kind === 'component') return placeType(model, scope, createType(model, true));
+  if (kind === 'component') return placeType(model, scope, createComponentKind(model, 'processor'));
+  if (kind === 'component-kind') return placeType(model, scope, createComponentKind(model, definition));
   if (kind === 'type') return placeType(model, scope, model.types.find(item => item.id === definition));
   if (kind === 'assembly') return placeAssembly(model, scope, model.assemblyLibrary?.find(item => item.id === definition));
   if (kind === 'connector-type') return placeConnector(model, scope, definition);
+  if (kind === 'connector-kind') return placeCatalogConnector(model, scope, definition);
   if (view.assembly && (kind === 'input' || kind === 'output')) return addBoundary(model, view, kind);
   throw new Error('Choose a component, assembly, connector or public port from the palette.');
 }
@@ -89,6 +96,7 @@ function addDeployment(model, view, toolId) {
     return selectNode(`host-role:${addHostRole(model, scope)}`);
   }
   if (!view.assembly && toolId === 'host') return selectNode(`host:${addHost(model)}`);
+  if (!view.assembly && toolId === 'site' && usesSites(model)) return selectNode(siteNodeId(addSite(model)));
   throw new Error('Choose a resource from the palette.');
 }
 
@@ -99,7 +107,7 @@ function preferredBoundary(endpoints, occupied, linked) {
 }
 
 function addWorkload(model, view, toolId) {
-  if (toolId !== 'workload') throw new Error('Choose an arrival stream from the palette.');
+  if (toolId !== 'workload') throw new Error('Choose a workload from the palette.');
   const inputs = diagramEndpoints(model, view, 'input');
   const outputs = diagramEndpoints(model, view, 'output');
   const consumed = new Set(model.connections.map(link => link.to));
@@ -117,9 +125,10 @@ function addWorkload(model, view, toolId) {
 
 function addLibrary(model, view, toolId) {
   if (toolId === 'component') {
-    const { id } = createType(model);
+    const { id } = createEmptyType(model);
     return { ...selectNode(`type:${id}`), open: viewOfType(id) };
   }
+  if (toolId.startsWith('component-kind:')) return selectNode(`type:${createComponentKind(model, toolId.split(':')[1]).id}`);
   if (toolId === 'connector-type') return addConnectorType(model);
   if (toolId !== 'assembly' && toolId !== 'connector') throw new Error('Choose a component type, assembly or connector.');
   const entries = model.assemblyLibrary ??= [];
@@ -157,6 +166,26 @@ function addBehaviorOutcome(type, selection) {
   return selectNode(`outcome:${index}:${handler.outcomes.length - 1}`);
 }
 
+/** The outcome a new output joins: the selected outcome, or the only outcome of the selected handler. */
+function selectedOutcome(type, selection) {
+  const [kind, handlerIndex, outcomeIndex] = selection?.id.split(':') ?? [];
+  const outcomes = ['handler', 'outcome'].includes(kind) ? type.handlers[handlerIndex]?.outcomes : undefined;
+  if (kind === 'outcome') return outcomes?.[outcomeIndex];
+  return outcomes?.length === 1 ? outcomes[0] : undefined;
+}
+
+/**
+ * Add a port. Wired, a new input comes with its handler and a new output joins the selected outcome's
+ * emissions; a gesture that draws the port's own relationship asks for the bare port instead.
+ */
+function addBehaviorPort(type, direction, selection, wired) {
+  const id = unusedId(direction, [...type.inputs, ...type.outputs].map(port => port.id));
+  (direction === 'input' ? type.inputs : type.outputs).push({ id, event: 'Event' });
+  if (wired && direction === 'input') type.handlers.push({ input: id, outcomes: [defaultOutcome()] });
+  if (wired && direction === 'output') selectedOutcome(type, selection)?.emit.push(id);
+  return selectNode(`${direction}:${id}`);
+}
+
 function addBehaviorRoute(type, selection) {
   const output = selection?.id.startsWith('output:') ? selection.id.split(':')[1] : null;
   const candidates = type.outputs.filter(port => !type.routes?.some(route => route.output === port.id));
@@ -166,7 +195,7 @@ function addBehaviorRoute(type, selection) {
   return selectNode(`route:${port.id}`);
 }
 
-function addBehavior(model, view, toolId, selection) {
+function addBehavior(model, view, toolId, selection, { wireBehavior = true } = {}) {
   const type = diagramType(model, view);
   const actions = {
     handler: () => addBehaviorHandler(type, selection),
@@ -180,22 +209,30 @@ function addBehavior(model, view, toolId, selection) {
       return selectNode(`state:${id}`);
     },
   };
-  if (toolId === 'input' || toolId === 'output') {
-    const id = unusedId(toolId, [...type.inputs, ...type.outputs].map(port => port.id));
-    const ports = toolId === 'input' ? type.inputs : type.outputs;
-    ports.push({ id, event: 'Event' });
-    return selectNode(`${toolId}:${id}`);
-  }
+  if (toolId === 'input' || toolId === 'output') return addBehaviorPort(type, toolId, selection, wireBehavior);
   if (!Object.hasOwn(actions, toolId)) throw new Error('Choose a behavior element from the palette.');
   return actions[toolId]();
 }
 
-const adders = { topology: addTopology, deployment: addDeployment, workload: addWorkload, library: addLibrary, behavior: addBehavior };
+/** Add an optional element (`element:{slot}`) to the open connector type. */
+function addConnector(model, view, toolId) {
+  const [kind, slot] = toolId.split(':');
+  if (kind !== 'element') throw new Error('Choose Join, Shared buffer, Receiver buffer or Reply.');
+  addConnectorElement(model, view.typeId, slot);
+  return selectNode(elementNodeId(slot));
+}
 
-/** Place a palette tool into the authored view, leaving the input document untouched. */
-export function diagramAdd(model, view, toolId, selection) {
+const adders = {
+  topology: addTopology, deployment: addDeployment, workload: addWorkload, library: addLibrary, behavior: addBehavior, connector: addConnector,
+};
+
+/**
+ * Place a palette tool into the authored view, leaving the input document untouched. Pass wireBehavior
+ * false for a behavior port whose relationship the caller draws itself.
+ */
+export function diagramAdd(model, view, toolId, selection, options = {}) {
   const next = structuredClone(model);
-  return { model: next, ...adders[view.kind](next, view, toolId, selection) };
+  return { model: next, ...adders[view.kind](next, view, toolId, selection, options) };
 }
 
 export function diagramHandle(nodes, endpoint) {
@@ -213,7 +250,20 @@ function outputRoute(model, definition, port) {
   return outputRoute(model, memberDefinition(model, bound), boundPort);
 }
 
-function topologyWrite(model, view, from, to) {
+/** The connector instance an output already feeds, with the output role that takes further receivers. */
+function fedConnector(model, scope, address) {
+  for (const instance of scope.connectorInstances ?? []) {
+    const roles = connectorType(model, instance.type).roles;
+    const arm = instance.attachments.find(item => item.endpoint === address
+      && roles.find(role => role.id === item.role).direction === 'input');
+    if (!arm) continue;
+    const phase = roles.find(role => role.id === arm.role).phase;
+    return { instance, role: roles.find(role => role.direction === 'output' && role.phase === phase) };
+  }
+  return null;
+}
+
+function topologyWrite(model, view, from, to, { connector = 'direct:queue' } = {}) {
   const scope = diagramScope(model, view);
   if (from.item.kind === 'connector-instance' || to.item.kind === 'connector-instance') return attachConnector(model, scope, from, to);
   if (from.port.event !== to.port.event) throw new Error(`Event types must match. ${from.address} carries ${from.port.event}. ${to.address} accepts ${to.port.event}. Choose a port with a matching event type.`);
@@ -228,10 +278,14 @@ function topologyWrite(model, view, from, to) {
     scope.outputs.find(item => item.id === to.item.record.id).from = from.address;
     return selectEdge(`binding:${to.item.id}`);
   }
+  // An output attaches to one connector: a new receiver joins the connector the output already feeds.
+  const fed = fedConnector(model, scope, from.address);
+  if (fed) return attachConnector(model, scope, { item: { kind: 'connector-instance', record: fed.instance }, port: fed.role }, to);
   requireFreeNamedOutput(model, scope, from.address);
   const id = unusedId('connection', connectorScopeIds(scope));
   const routed = outputRoute(model, memberDefinition(model, from.item.record), from.port.id);
-  const link = { id, from: from.address, to: to.address, mode: routed ? 'dispatch' : 'queue', delayMs: 0 };
+  const { mode: chosen = 'queue' } = parseConnectorChoice(connector);
+  const link = { id, from: from.address, to: to.address, mode: routed && chosen === 'queue' ? 'dispatch' : chosen, delayMs: 0 };
   scope.connections.push(link);
   const siblings = connectorSiblings(model, scope, link);
   if (scope.connections.some(item => item !== link && item.from === link.from && item.to === link.to)) {
@@ -242,11 +296,25 @@ function topologyWrite(model, view, from, to) {
     link.mode = siblings[0].mode;
     if (link.mode === 'dispatch') link.delayMs = siblings[0].delayMs;
   }
-  return selectEdge(`connection:${id}`);
+  return { ...selectEdge(`connection:${id}`), ...(!siblings.length && !connector.startsWith('direct:') && { typed: connector }) };
+}
+
+/**
+ * A line drawn with a typed choice becomes a connector instance named after its type, as one placed from the
+ * palette is ({type}1, {type}2, …).
+ */
+function drawTyped(model, view, line, choice) {
+  const id = line.select.id.slice('connection:'.length);
+  const converted = convertConnector(model, view, { kind: 'connection', record: { id } }, choice);
+  const scope = diagramScope(converted.model, view);
+  const instance = scope.connectorInstances.find(item => item.id === id);
+  instance.id = unusedId(lowerInitial(instance.type), connectorScopeIds(scope).filter(taken => taken !== id));
+  return { model: converted.model, ...selectNode(`connector-instance:${instance.id}`) };
 }
 
 function deploymentWrite(model, view, from, to) {
   if (isNetworkPort(from.port.id) || isNetworkPort(to.port.id)) return addNetworkLink(model, from, to);
+  if (isSitePort(from.port.id) || isSitePort(to.port.id)) return addSiteLink(model, from, to);
   if (to.port.id !== 'allocation') throw new Error('Connect an instance or role to an allocation handle.');
   const scope = diagramScope(model, view);
   const host = to.item.record.id;
@@ -276,7 +344,7 @@ function workloadWrite(model, view, from, to) {
     assertions.push({ output: from.address, count: 1 });
     return selectEdge(`workload-assertion:${stream.id}:${assertions.length - 1}`);
   }
-  throw new Error('Connect an arrival stream to a member input, or a member output to an observation handle.');
+  throw new Error('Connect a workload’s Arrives at handle to a member input, or a member output to its Completes at or Also check handle.');
 }
 
 function behaviorOutcomes(type, handlerIndex, itemIndex) {
@@ -344,8 +412,11 @@ function behaviorWrite(model, view, from, to) {
 
 const writers = { topology: topologyWrite, deployment: deploymentWrite, workload: workloadWrite, behavior: behaviorWrite };
 
-/** Connect two visible handles. A direction or compatibility failure leaves the document untouched. */
-export function diagramConnect(model, view, from, to) {
+/**
+ * Connect two visible handles. A direction or compatibility failure leaves the document untouched. In Architecture,
+ * `connector` is the New connectors choice (`direct:queue` by default) that a line between two free ports is drawn with.
+ */
+export function diagramConnect(model, view, from, to, options = {}) {
   const next = structuredClone(model);
   const { nodes } = diagramSnapshot(next, view);
   const source = diagramHandle(nodes, from);
@@ -353,13 +424,14 @@ export function diagramConnect(model, view, from, to) {
   if (source.port.direction !== 'output' || target.port.direction !== 'input') throw new Error('Connect an output to an input.');
   const write = writers[view.kind];
   if (!write) throw new Error('Connections are unavailable in this view.');
-  return { model: next, ...write(next, view, source, target) };
+  const { typed, ...written } = write(next, view, source, target, options);
+  return typed ? drawTyped(next, view, written, typed) : { model: next, ...written };
 }
 
 /** Explain whether handles can connect without changing the supplied design. */
-export function diagramConnectionIssue(model, view, from, to) {
+export function diagramConnectionIssue(model, view, from, to, options) {
   try {
-    diagramConnect(model, view, from, to);
+    diagramConnect(model, view, from, to, options);
     return null;
   } catch (error) {
     return error.message;

@@ -1,4 +1,5 @@
 const { expect, test } = require('@playwright/test');
+const { showAllMeasurements } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 
 const path = '/SEBook/tools/architecture-studio';
@@ -47,6 +48,7 @@ test('right-click duplication saves one independent instance on the same host an
   await page.reload();
   await expect(navigation(canvas(studio), 'decoder1-copy1')).toBeVisible();
   await navigation(studio, 'Run simulation').click();
+  await showAllMeasurements(studio);
   await expect(studio.getByRole('table', { name: 'Observed workload latency', exact: true })).toBeVisible();
 });
 

@@ -10,6 +10,7 @@ import { diagramProblems, recordedConnection, runAdvisories } from './diagram-is
 import { mountStudioProblems, mountStudioReadiness } from './editor-problems.mjs';
 import { mountArchitectureReview } from './editor-review.mjs';
 import { mountStudioFind } from './editor-find.mjs';
+import { mountStudioGuide } from './editor-guide.mjs';
 
 const storageKey = 'architecture-studio-draft';
 const maximumFileBytes = 512 * 1024;
@@ -81,8 +82,12 @@ function mountStudio(root) {
   let revision = 0;
   let incomingFile = 0;
   let hasDraft = Boolean(draft.stored && !draft.notice);
-  let hasResults = false;
+  // 'none' before the first run of this design, 'current' while results describe it, 'stale' after an edit.
+  let runState = 'none';
+  // Outcomes kept by Keep as baseline, for this design and this page only; replacing the design drops them.
+  let baseline;
   let worker;
+  let readinessIssues = [];
   let runProblems = [];
   let showEmptyWorkload = false;
   let waitingForRepair = false;
@@ -98,6 +103,24 @@ function mountStudio(root) {
       returnButton.hidden = false;
     }
     diagram.revealProblem(target);
+    refreshGuide();
+  }
+
+  function refreshGuide() {
+    guide.update({ model, issues: readinessIssues, run: runState, emptyCanvas: diagram.showsEmptyArchitecture() });
+  }
+
+  function performGuideAction(action) {
+    if (action.kind === 'run') runSimulation();
+    else if (action.kind === 'add') diagram.addTool(action.view, action.tool);
+    else if (action.kind === 'locate') showDiagramLocation(action.target);
+    else if (diagramViews.has(action.view)) showDiagramLocation({ view: diagramViews.get(action.view), tool: action.tool });
+    else openView(action.view, { focus: true });
+  }
+
+  function openProject() {
+    find('project').open = true;
+    example.focus();
   }
 
   function clearRequestLink() {
@@ -147,6 +170,7 @@ function mountStudio(root) {
     else diagram.exitCanvasMode();
     for (const menu of root.querySelectorAll('.studio-primary-bar details[open], [data-studio-readiness][open]')) menu.open = false;
     if (focus && !visual) active?.querySelector('h2')?.focus();
+    refreshGuide();
   }
 
   const tools = mountStudioTools(root, {
@@ -155,10 +179,20 @@ function mountStudio(root) {
       if (!replaceLayout && model.diagramLayout !== undefined) next = { ...next, diagramLayout: model.diagramLayout };
       return commit(next, { notice });
     },
-    openView, report, runAux: startJob,
+    openView, report, runAux: startJob, openProperty, showDiagramLocation, selection: () => diagram.selection(),
   });
 
-  const diagram = mountDiagramEditor(root, { commit, report, openView, showDiagramLocation, confirm, openDefinition: tools.openDefinition });
+  const diagram = mountDiagramEditor(root, {
+    commit, report, openView, showDiagramLocation, confirm, openDefinition: tools.openDefinition,
+    getInspection: () => inspection, useTactic: tools.useTactic, editTactic: tools.editTactic, openStyles: tools.openStyles,
+  });
+
+  /** Open the element at `target` with its property `field` focused; a `value` is set there first, as one edit. */
+  function openProperty(target, property, options) {
+    showDiagramLocation(target, options);
+    diagram.changeProperty(property);
+  }
+  const guide = mountStudioGuide(root, { act: performGuideAction, openProject });
   const review = mountArchitectureReview(root, { commit });
   mountStudioFind(root, {
     readModel: () => model,
@@ -197,6 +231,7 @@ function mountStudio(root) {
     review.update(model, resetProject);
     if (resetProject) showEmptyWorkload = false;
     const issues = validateArchitecture(model, { forRun: true });
+    readinessIssues = issues;
     const allProblems = diagramProblems(model, issues);
     const shouldShowWorkload = showEmptyWorkload || model.workloads.length;
     runProblems = allProblems.filter((_, index) => shouldShowWorkload || issues[index].path !== 'workloads');
@@ -207,6 +242,7 @@ function mountStudio(root) {
     }
     showProblems(runProblems);
     diagram.update(model, { reset: resetProject, problems: runProblems });
+    refreshGuide();
     if (focus) {
       const restored = [...root.querySelectorAll('[data-studio-focus]')]
         .find(element => element.dataset.studioFocus === focus);
@@ -216,8 +252,9 @@ function mountStudio(root) {
 
   function clearResults(stale = false) {
     clearRequestLink();
-    hasResults = false;
+    runState = stale ? 'stale' : 'none';
     review.evidence(undefined);
+    diagram.clearResults();
     const message = document.createElement('p');
     message.textContent = stale ? 'Results are stale. Run the current design again.' : 'Run a simulation to see results here.';
     results.replaceChildren(message);
@@ -260,7 +297,7 @@ function mountStudio(root) {
       return true;
     }
     const affectsRun = resetProject || simulationInputs(model) !== simulationInputs(next);
-    const wasRun = affectsRun && (hasResults || Boolean(worker));
+    const wasRun = affectsRun && (runState === 'current' || Boolean(worker));
     if (affectsRun) {
       stopJob();
       revision += 1;
@@ -272,6 +309,10 @@ function mountStudio(root) {
     if (wasRun) {
       runStatus.textContent = 'Design changed. Run the current design for fresh results.';
       clearResults(true);
+    }
+    if (resetProject) {
+      runState = 'none';
+      baseline = undefined;
     }
     renderModel(focus, resetProject);
     saveDraft(notice);
@@ -441,27 +482,52 @@ function mountStudio(root) {
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
-  runButton.addEventListener('click', () => {
+  function runSimulation() {
     if (worker) return;
     const started = startJob('simulate', null, result => {
       clearRequestLink();
-      hasResults = true;
+      runState = 'current';
       review.evidence(result.simulated.workloads);
       results.setAttribute('data-studio-result-ready', '');
+      diagram.showResults({ result, inspection });
+      const ran = model;
       renderStudioResults(results, result, {
+        model, inspection, baseline,
         workloadDefinitions: model.workloads,
         definitionIds: entry => traceDefinitionIds(entry, inspection.nodes),
         openDefinition: tools.openDefinition,
         advisories: runAdvisories(model, inspection, result),
         messageLocation: message => recordedConnection(model, inspection, message),
         showDiagramLocation,
+        keepBaseline(outcomes) {
+          baseline = { title: ran.title, outcomes };
+          tools.captureDesign(ran);
+        },
+        clearBaseline() {
+          baseline = undefined;
+        },
+        showOnDiagram(target, trigger) {
+          diagram.showOverlay('results');
+          showDiagramLocation(target, { returnTo: trigger });
+        },
+        applyRemedy(remedy, trigger) {
+          if (remedy.kind === 'tactic') tools.useTactic(remedy.tactic, { kind: 'instance', record: { id: remedy.instanceId } });
+          else if (remedy.field) openProperty(remedy.target, remedy, { returnTo: trigger });
+          else showDiagramLocation(remedy.target, { returnTo: trigger });
+        },
+        testSensitivity(variant, onResult) {
+          return startJob('analyze-variant', { model: variant }, onResult);
+        },
       });
+      refreshGuide();
     });
     if (started) {
       clearRequestLink();
       openView('results');
     }
-  });
+  }
+
+  runButton.addEventListener('click', runSimulation);
   cancelButton.addEventListener('click', () => {
     stopJob();
     runStatus.textContent = 'Analysis cancelled.';

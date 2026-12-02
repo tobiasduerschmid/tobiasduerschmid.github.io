@@ -1,4 +1,5 @@
 const { expect, test } = require('@playwright/test');
+const { showAllMeasurements } = require('./helpers/architecture-studio');
 
 const studioPath = '/SEBook/tools/architecture-studio';
 const button = (root, name) => root.getByRole('button', { name, exact: true });
@@ -173,6 +174,7 @@ test('layout reset and its history preserve the architecture, simulation, and ot
   const movedHosts = await distance(antenna, compute);
   const { diagramLayout: originalLayouts, ...architecture } = await inspectExport(studio);
   await button(studio, 'Run simulation').click();
+  await showAllMeasurements(studio);
   const latency = studio.getByRole('table', { name: 'Observed workload latency', exact: true });
   await expect(latency).toBeVisible();
 
@@ -240,6 +242,10 @@ test.describe('phone history', () => {
     const studio = await openStudio(page);
     await button(studio, 'Add elements').tap();
     await button(studio, 'Add AlertReceiver').tap();
+    // A palette click leaves an unarranged diagram to the automatic layout; a move button places the element by hand.
+    const properties = studio.getByRole('region', { name: 'Properties', exact: true });
+    await properties.getByText('Layout', { exact: true }).tap();
+    await button(properties, 'Move down').tap();
     const tools = studio.getByText('Tools', { exact: true });
     await tools.tap();
     const reset = button(studio, 'Reset layout');

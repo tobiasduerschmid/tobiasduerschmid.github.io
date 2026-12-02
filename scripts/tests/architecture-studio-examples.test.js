@@ -64,6 +64,7 @@ test('remote approvals travel to the joining receiver and cannot release on a mi
   const model = await design('museum-workflow');
   model.hosts.push({ ...model.hosts[0], id: 'ExhibitHall' });
   model.instances.find(item => item.id === 'catalog').host = 'ExhibitHall';
+  model.networkLinks = [];
   const { analyzeArchitecture, validateArchitecture } = await api;
   assert.ok(validateArchitecture(model, { forRun: true }).some(issue => /Studio to ExhibitHall/.test(issue.message)));
   model.networkLinks = [{ id: 'review-mail', from: 'Studio', to: 'ExhibitHall', latencyMs: 2, bandwidthMbps: 1 }];
@@ -88,7 +89,8 @@ test('repair between remote branch receipts clears the volatile partial approval
   model.networkLinks = [{ id: 'review', from: 'Studio', to: 'Receiver', latencyMs: 0.025, bandwidthMbps: 100 }];
   model.eventSizes = { Approval: 125 };
   const { analyzeArchitecture } = await api;
-  const options = { seed: 2, horizonMs: 12 };
+  // A seed whose receiver failure stream puts a whole outage between the two branch receipts (asserted below).
+  const options = { seed: 1, horizonMs: 12 };
   assert.equal(analyzeArchitecture(model, options).simulated.workloads[0].observed, 1);
 
   Object.assign(venue, { mttfMs: 6, mttrMs: 0.5 });

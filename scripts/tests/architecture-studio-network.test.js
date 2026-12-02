@@ -39,8 +39,9 @@ test('deployed traffic pays serialization, propagation and contention on one FIF
   assert.equal(wire.latencyMs.mean, 16.5); // Hop times 13 and 20 ms.
 });
 
-for (const supplied of ['omitted', 'empty', 'partial']) {
-  test(`cross-device drafts stay editable but cannot run when the network is ${supplied}`, async () => {
+// An omitted networkLinks key selects the site-based network (architecture-studio-network-sites.test.js).
+for (const supplied of ['empty', 'partial']) {
+  test(`cross-device drafts stay editable but cannot run when the explicit network is ${supplied}`, async () => {
     const { analyzeArchitecture, validateArchitecture, parseArchitecture } = await analysis;
     const model = architecture();
     if (supplied === 'empty') model.networkLinks = [];
@@ -172,7 +173,7 @@ test('a named call validates and charges its typed reply on the independently di
   assert.equal(result.simulated.network.links.find(row => row.id === 'returned').deliveredBytes, 250);
 });
 
-test('a remote rejection releases a blocked named caller only after a control frame arrives back', async () => {
+test('a remote rejection fails a blocked named caller only after a control frame arrives back', async () => {
   const { analyzeArchitecture } = await analysis;
   const model = remoteCall();
   model.networkLinks.push(link('returned', 'Receive', 'Send', 3));
@@ -184,8 +185,9 @@ test('a remote rejection releases a blocked named caller only after a control fr
   model.workloads[0].completion = 'sender.continued';
   model.workloads.push({ ...model.workloads[0], id: 'hold', target: 'receiver.occupy', completion: 'receiver.done' });
   const result = analyzeArchitecture(model);
-  // Request reaches a busy callee at 13 ms, terminal notification reaches the caller at 16 ms.
-  assert.equal(result.simulated.workloads.find(row => row.id === 'frames').latency.meanMs, 16);
+  // Request reaches a busy callee at 13 ms, terminal notification reaches the caller at 16 ms and stops it there.
+  assert.deepEqual(result.trace.filter(event => event.event === 'Call failed').map(event => event.timeMs), [16]);
+  assert.equal(result.simulated.workloads.find(row => row.id === 'frames').observed, 0);
   assert.ok(!result.trace.some(event => event.event === 'Connector return'));
   const reverse = result.simulated.network.links.find(row => row.id === 'returned');
   assert.deepEqual([reverse.deliveredFrames, reverse.deliveredBytes], [1, 0]);
@@ -210,6 +212,7 @@ test('every subscriber binding needs a route to its own device, including one in
   model.connections = [];
   model.connectorTypes = [{ id: 'Pub', kind: 'publish-subscribe', roles: [role('publish', 'input'), role('subscribe', 'output')] }];
   Object.assign(model.workloads[0], { target: 'concert.start', completion: 'concert.complete' });
+  model.networkLinks = [];
   const [issue] = validateArchitecture(model, { forRun: true });
   assert.equal(issue?.path, 'assemblyLibrary[0].connectorInstances[0].attachments[2].endpoint');
   assert.deepEqual(issue.networkRoute, { fromHost: 'Send', toHost: 'Receive' });
@@ -221,6 +224,7 @@ test('scaling a local worker onto an isolated host diagnoses only that experimen
   const { analyzeArchitecture, analyzeSweep, planTactic } = await analysis;
   const model = oneRequest();
   model.instances[1].host = 'Send';
+  model.networkLinks = [];
   const grid = { workloadId: 'frames', replicaCounts: [1, 2], offeredRates: [100], schedule: 'periodic',
     scale: { instanceId: 'receiver', ingressConnectionId: 'logical', hosts: ['Router'] } };
   const [local, remote] = analyzeSweep(model, grid).rows;

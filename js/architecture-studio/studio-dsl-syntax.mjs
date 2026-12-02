@@ -53,7 +53,7 @@ export function scanDsl(source, { tolerateEdits = false } = {}) {
       const end = source.indexOf('*/', offset + 2);
       if (end < 0 && !tolerateEdits) throw new ArchitectureDslError('Close this comment with */.', at);
       push('comment', source.slice(offset, end < 0 ? source.length : end + 2));
-    } else if ('{}[]:;=,'.includes(source[offset])) push('symbol', source[offset]);
+    } else if ('{}[]:;=,%'.includes(source[offset])) push('symbol', source[offset]);
     else if (source[offset] === '"') {
       const raw = match(string);
       try { push('string', raw, JSON.parse(raw)); }

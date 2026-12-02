@@ -13,7 +13,8 @@ test('incremental handoff delivers each record but the reusable batch emits only
   const result = await experiment('batch');
   const outputs = subject => result.trace.filter(event => event.event === 'Output' && event.subject === subject)
     .map(event => event.timeMs);
-  assert.deepEqual(outputs('streamArchive.saved'), [2, 4, 6]);
+  // The pipe's 2 ms delay is transfer latency: records written at 0, 1 and 2 ms arrive 2 ms later each.
+  assert.deepEqual(outputs('streamArchive.saved'), [2, 3, 4]);
   assert.deepEqual(outputs('batchArchive.saved'), [3]);
   assert.equal(result.simulated.workloads.find(row => row.id === 'batch-records').observed, 1);
   assert.ok(result.inspect.nodes.some(node => node.id === 'assembly-definition:TwoRecordBatch'));

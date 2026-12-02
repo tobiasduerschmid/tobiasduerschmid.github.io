@@ -1,20 +1,23 @@
 import { diagramScope, diagramType } from './diagram-projection.mjs';
 import { memberConnections } from './diagram-references.mjs';
-import { actions, button, node } from './editor-forms.mjs';
+import { actions, button, node, subgroup } from './editor-forms.mjs';
 import { behaviorProperties, componentTypeProperties } from './diagram-properties-behavior.mjs';
 import { disclosure } from './diagram-properties-controls.mjs';
 import { structureProperties } from './diagram-properties-structure.mjs';
 import { experimentProperties, workloadProperties } from './diagram-properties-workload.mjs';
 import { connectorArmsForMember, connectorDefinitionFor } from './diagram-connectors.mjs';
 import { namedConnectorProperties } from './diagram-properties-connectors.mjs';
+import { connectorElementProperties } from './diagram-properties-connector-elements.mjs';
 import { networkProperties } from './diagram-properties-network.mjs';
 import { mountLiveDiagramProperties } from './diagram-live-properties.mjs';
+import { effectiveValues, tacticsFor } from './tactic-catalog.mjs';
 
 const requiredRelationships = new Set(['allocation', 'binding', 'workload-target', 'workload-completion', 'trigger', 'alternative', 'network-settings']);
+const networkItems = new Set(['network-link', 'network-settings', 'site', 'site-link']);
 const namedConnectorItems = new Set(['connector-type', 'connector-instance', 'connector-attachment']);
 
 export function canRemoveDiagramItem(item) {
-  return Boolean(item && !item.readOnly && item.kind !== 'experiment' && !requiredRelationships.has(item.kind));
+  return Boolean(item && !item.readOnly && item.removable !== false && item.kind !== 'experiment' && !requiredRelationships.has(item.kind));
 }
 
 function selectItem(graph, selection, model) {
@@ -24,25 +27,28 @@ function selectItem(graph, selection, model) {
   return graph.nodes.find(item => item.id === selection.id);
 }
 
-function editSelected(form, item, view, model, activate) {
+function editSelected(form, item, view, model, activate, host) {
   if (item.kind === 'experiment') return experimentProperties(form, item.record);
+  if (item.kind === 'connector-element') return connectorElementProperties(form, item);
   if (namedConnectorItems.has(item.kind)) return namedConnectorProperties(form, item, view, model, activate);
-  if (item.kind === 'network-link' || item.kind === 'network-settings') return networkProperties(form, item, model);
+  if (networkItems.has(item.kind)) return networkProperties(form, item, model);
   if (view.kind === 'behavior') return behaviorProperties(form, item, diagramType(model, view), model);
   if (item.kind === 'type') return componentTypeProperties(form, item.record);
-  return workloadProperties(form, item, model) ?? structureProperties(form, item, view, model);
+  return workloadProperties(form, item, model, host) ?? structureProperties(form, item, view, model);
 }
 
 function headingFor(item) {
   const { from, to } = item.record;
-  if (item.kind === 'connection') return `${from} → ${to}`;
+  if (item.kind === 'connection') return `Connector ${item.record.id}`;
   if (item.kind === 'network-link') return `${from} ${item.record.bidirectional ? '↔' : '→'} ${to}`;
+  if (item.kind === 'site-link') return `${from} ↔ ${to}`;
   if (item.kind === 'connector-attachment') return `${item.connectorId}.${item.record.role} with ${item.record.endpoint}`;
   return item.label;
 }
 
 function removeLabel(item, view, model) {
   if (item.kind === 'network-link') return 'Remove device link';
+  if (item.kind === 'site-link') return 'Remove site link';
   if (item.kind === 'connector-attachment') return 'Remove attachment';
   if (item.kind === 'connector-instance') {
     const count = item.record.attachments.length;
@@ -55,11 +61,14 @@ function removeLabel(item, view, model) {
   return `Remove with ${count} ${count === 1 ? 'connection' : 'connections'}`;
 }
 
-function openActions(item, host) {
+function openActions(item, view, host) {
+  if (item.kind === 'connector-instance') return [button('Customize a copy', host.customizeConnector)];
   const nestedView = item.open;
   if (!nestedView) return [];
+  if (nestedView.kind === 'connector') return [button('Open connector', () => host.open(nestedView))];
   const behavior = nestedView.kind === 'behavior';
   const open = button(behavior ? 'Open behavior' : 'Open assembly', () => host.open(nestedView));
+  if (behavior && view.kind === 'library' && item.kind === 'type') return [open, button('Duplicate type', host.duplicateType)];
   if (behavior) return [open];
   const deployment = button('Open deployment roles', () => host.open({ kind: 'deployment', assembly: nestedView.assembly }));
   return [open, deployment];
@@ -83,7 +92,7 @@ function reconnectActions(item, host) {
 }
 
 function appendOwnership(form, item, view) {
-  if (view.kind === 'library' || view.kind === 'behavior' || view.assembly) {
+  if (view.kind === 'library' || view.kind === 'behavior' || view.assembly || (view.kind === 'connector' && !item.locked)) {
     form.append(node('p', 'Edits here affect every use of this definition.', 'studio-help'));
   } else if (['instance', 'assembly', 'connector-instance'].includes(item.kind)) {
     form.append(node('p', 'These properties apply to this instance.', 'studio-help'));
@@ -106,6 +115,33 @@ function definitionFor(item, view) {
   }
   if (['instance', 'host', 'connection', 'assembly', 'workload'].includes(item.kind)) return item.id;
   return view.kind === 'behavior' ? `component:${view.typeId}` : null;
+}
+
+const fieldControl = (root, field) => root.querySelector(`[data-studio-field="${CSS.escape(field)}"]:not(:disabled)`);
+
+/** Beside each authored field that an applied tactic replaces, say which value runs and which tactic sets it. */
+function appendEffectiveValues(form, values) {
+  for (const { field, text } of values) {
+    const control = fieldControl(form, field);
+    if (!control) continue;
+    const note = node('p', text, 'studio-help studio-effective-value');
+    note.id = `${control.id}-effective`;
+    control.parentElement.append(note);
+    control.setAttribute('aria-describedby', [control.getAttribute('aria-describedby'), note.id].filter(Boolean).join(' '));
+  }
+}
+
+const decouplingNote = 'Changing the connector type edits the design. A tactic records the change as a named decision you can compare and remove.';
+
+/** The recorded tactics that apply to the selected component or blocking call; each opens the tactic form prefilled. */
+function appendTactics(form, item, view, model, host) {
+  const offers = tacticsFor(item, view, model);
+  if (!offers.length || !host.useTactic) return;
+  const group = subgroup('Tactics');
+  group.classList.add('studio-element-tactics');
+  if (item.kind === 'connection') group.append(node('p', decouplingNote, 'studio-help'));
+  group.append(actions(...offers.map(({ tactic, label }) => button(label, () => host.useTactic(tactic, item)))));
+  form.append(group);
 }
 
 function openInvalidDetails(form) {
@@ -135,12 +171,14 @@ export function mountDiagramProperties(root, host) {
     appendOwnership(form, item, view);
     const reconnect = reconnectActions(item, host);
     if (reconnect.length) form.append(actions(...reconnect));
-    const openers = [...openActions(item, host), ...host.revealActions(item).map(({ label, run }) => button(label, run))];
+    const openers = [...openActions(item, view, host), ...host.revealActions(item).map(({ label, run }) => button(label, run))];
     if (openers.length) form.append(actions(...openers));
     const read = editSelected(form, item, view, model, next => {
       host.select(next);
       root.querySelector('h4')?.focus();
-    });
+    }, host);
+    if (host.inspection) appendEffectiveValues(form, effectiveValues(item, view, host.inspection()));
+    appendTactics(form, item, view, model, host);
     const buttons = [];
     if (read) {
       const save = button('Save properties', null, 'submit');
@@ -166,6 +204,19 @@ export function mountDiagramProperties(root, host) {
 
   return {
     flush: live.flush,
+    /** The visible label of the selected element's property `field`, or null when the form has no such field. */
+    fieldLabel(field) {
+      const control = fieldControl(root, field);
+      return control?.labels[0]?.textContent ?? null;
+    },
+    /** Focus the selected element's property `field`, opening any disclosure that holds it. */
+    focusField(field) {
+      const control = fieldControl(root, field);
+      if (!control) return false;
+      for (let details = control.closest('details'); details; details = details.parentElement.closest('details')) details.open = true;
+      control.focus();
+      return true;
+    },
     focusMilestone({ index, field }) {
       const group = root.querySelectorAll('[data-studio-milestone]')[index];
       if (!group) return false;

@@ -6,31 +6,30 @@ export enum EventPriority {
   Timeout,
 }
 
-/** Treat timestamps within one floating-point rounding unit as a declared boundary. */
-export function atOrBefore(value: number, boundary: number): boolean {
-  const rounding = Number.EPSILON * Math.max(Math.abs(value), Math.abs(boundary));
-  return value <= boundary || value - boundary <= rounding;
-}
+import type { Ticks } from './simulation-time.ts';
 
 type Event = {
-  timeMs: number;
+  time: Ticks;
   priority: EventPriority;
   order: number;
   run: () => void;
 };
 
 function earlier(first: Event, second: Event): boolean {
-  const order = first.timeMs - second.timeMs || first.priority - second.priority || first.order - second.order;
+  const order = first.time - second.time || first.priority - second.priority || first.order - second.order;
   return order < 0;
 }
 
-/** Stable calendar for one simulation replication. Each event is processed at most once. */
+/**
+ * Stable calendar for one simulation replication, in whole-nanosecond ticks. Events at the same tick run by priority,
+ * then in scheduling order. Each event is processed at most once.
+ */
 export class EventQueue {
   #heap: Event[] = [];
   #nextOrder = 0;
 
-  add(timeMs: number, priority: EventPriority, run: () => void): void {
-    const event = { timeMs, priority, run, order: this.#nextOrder++ };
+  add(time: Ticks, priority: EventPriority, run: () => void): void {
+    const event = { time, priority, run, order: this.#nextOrder++ };
     const heap = this.#heap;
     let position = heap.length;
     heap.push(event);

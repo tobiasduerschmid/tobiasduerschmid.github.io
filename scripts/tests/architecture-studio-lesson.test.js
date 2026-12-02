@@ -13,8 +13,11 @@ test('the two concert designs trace the same original cue from the desk to the d
     .filter(event => event.request === 'stage-cues:2' && event.event === 'Output')
     .filter(event => /^(display\.displayed|archive\.recorded|desk\.(confirmed|accepted))$/.test(event.subject))
     .map(event => [event.subject, Number(event.timeMs.toFixed(6))]);
+  // Each venue hop takes 0.001 ms plus 64 bytes at 1000 Mbps = 0.001512 ms. A matched reply resumes the desk ahead of
+  // queued cues: stage cue 1 is shown 0–20 ms and archived 20–140; note 1 is archived 140–260; stage cue 2 is shown
+  // 260–280 (hop 7), its reply sends it straight to the archive 280–400 (hop 9), and the archive reply confirms it (hop 10).
   assert.deepEqual(stageCueOutputs(call), [
-    ['display.displayed', 280.010584], ['archive.recorded', 660.022680], ['desk.confirmed', 780.027216],
+    ['display.displayed', 280.010584], ['archive.recorded', 400.013608], ['desk.confirmed', 400.01512],
   ]);
   assert.deepEqual(stageCueOutputs(bus), [
     ['desk.accepted', 60], ['display.displayed', 80.001512], ['archive.recorded', 360.001512],
@@ -36,8 +39,11 @@ test('the concert comparison uses the same display and archive denominators and 
       archivesOnTime: archives.reduce((sum, result) => sum + result.onTime, 0),
     };
   });
+  // Calls: stage cues are displayed after 20.001512, 220.010584 and 420.019656 ms (cue 3 waits for note 2's archive
+  // round trip, 400.01512–520.018144 ms, then is shown 520.019656–540.019656), so only the first meets 80 ms and the
+  // mean is 660.031752 / 3 = 220.010584 ms.
   assert.deepEqual(comparison, [
-    { stage: [3, 3, 3, 1, 2, 180.009576], operator: [3, 0, 0], archivesOnTime: 6 },
+    { stage: [3, 3, 3, 1, 2, 220.010584], operator: [3, 0, 0], archivesOnTime: 6 },
     { stage: [3, 3, 3, 3, 0, 20.001512], operator: [3, 0, 0], archivesOnTime: 6 },
   ]);
   assert.equal(row(call, 'stage-cues', 'confirmed').output, 'desk.confirmed');

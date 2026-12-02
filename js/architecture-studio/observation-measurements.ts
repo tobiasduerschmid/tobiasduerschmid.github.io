@@ -1,12 +1,14 @@
 import type { SimulatedObservation, TraceEntry, Workload, WorkloadObservation } from './contracts.ts';
-import { atOrBefore } from './event-queue.ts';
+import { milliseconds, ticks } from './simulation-time.ts';
+import type { Ticks } from './simulation-time.ts';
 import { probabilityBounds, ReplicationRatio, Samples } from './statistics.ts';
+import type { Sampling } from './statistics.ts';
 
 const histogramBins = 8;
 const tally = () => ({ eligible: 0, onTime: 0, late: 0, duplicates: 0, earlyObservations: 0 });
 
 type Tally = ReturnType<typeof tally>;
-type RequestEvidence = { arrival: number; observedMilestones?: Set<string> };
+type RequestEvidence = { arrival: Ticks; observedMilestones?: Set<string> };
 type ActiveObservation = { measure: ObservationMeasurements; count: Tally };
 
 /** Accumulate first-observation latency and the eligible demand ratio across replications. */
@@ -30,7 +32,7 @@ export class ObservationMeasurements {
     this.proportion.add(count.onTime, count.eligible);
   }
 
-  summary(): SimulatedObservation {
+  summary(sampling: Sampling): SimulatedObservation {
     const { id, output, requestClasses } = this.definition;
     const { eligible, onTime, late, earlyObservations } = this.count;
     return {
@@ -38,7 +40,7 @@ export class ObservationMeasurements {
       offered: this.offered, applicable: this.applicable, ...this.count,
       observed: onTime + late + earlyObservations, missing: eligible - onTime - late,
       censored: this.applicable - eligible - earlyObservations,
-      deadlineProbability: this.proportion.interval(probabilityBounds), latency: this.latency.durations(),
+      deadlineProbability: this.proportion.interval(sampling, probabilityBounds), latency: this.latency.durations(),
       latencyDistribution: this.latency.histogram(histogramBins),
     };
   }
@@ -50,7 +52,8 @@ export class ObservationRun {
   private readonly outputs = new Map<string, ActiveObservation[]>();
   private offered = 0;
 
-  constructor(private readonly measures: ObservationMeasurements[], requestClass: Workload['requestClass'], private readonly horizon: number) {
+  /** Times are simulation ticks. */
+  constructor(private readonly measures: ObservationMeasurements[], requestClass: Workload['requestClass'], private readonly horizon: Ticks) {
     for (const measure of measures) {
       const { requestClasses, output } = measure.definition;
       if (requestClasses !== undefined && (requestClass === undefined || !requestClasses.includes(requestClass))) continue;
@@ -62,14 +65,14 @@ export class ObservationRun {
     }
   }
 
-  offer(time: number): void {
+  offer(time: Ticks): void {
     this.offered += 1;
     for (const [measure, count] of this.active) {
-      if (atOrBefore(time + measure.deadline, this.horizon)) count.eligible += 1;
+      if (time + ticks(measure.deadline) <= this.horizon) count.eligible += 1;
     }
   }
 
-  observe(output: string, request: RequestEvidence, time: number): TraceEntry['observations'] {
+  observe(output: string, request: RequestEvidence, time: Ticks): TraceEntry['observations'] {
     const watched = this.outputs.get(output);
     if (!watched) return undefined;
     const seen = request.observedMilestones ??= new Set();
@@ -79,11 +82,11 @@ export class ObservationRun {
       if (duplicate) count.duplicates += 1;
       else {
         seen.add(id);
-        const deadline = request.arrival + measure.deadline;
-        if (!atOrBefore(deadline, this.horizon)) count.earlyObservations += 1;
-        else if (atOrBefore(time, deadline)) count.onTime += 1;
+        const deadline = request.arrival + ticks(measure.deadline);
+        if (deadline > this.horizon) count.earlyObservations += 1;
+        else if (time <= deadline) count.onTime += 1;
         else count.late += 1;
-        measure.latency.add(time - request.arrival);
+        measure.latency.add(milliseconds(time - request.arrival));
       }
       return { id, duplicate };
     });

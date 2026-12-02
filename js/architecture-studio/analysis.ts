@@ -21,15 +21,19 @@ export type * from './architecture-review.ts';
 
 export type * from './contracts.ts';
 export { capacityBounds } from './capacity.ts';
+export { randomStream } from './random-stream.ts';
 export type { CapacityDemand } from './capacity.ts';
 export type { SweepSpecification, SweepRow } from './sweep.ts';
 export { evaluateStyleClaim, styleProfiles, tacticDefinitions, evaluateTacticConsequences, TacticApplicationError } from './design-rules.ts';
 export type { AppliedTactic, ArchitectureTacticPlan, TacticApplication } from './tactic-applications.ts';
 export { createLoadBalancerType, routingLibrary } from './router.ts';
 export { connectorProtocols } from './simulator.ts';
-export { connectorLegs, namedConnectorProtocols } from './named-connectors.ts';
+export { connectorLabel, connectorLegs, namedConnectorProtocols } from './named-connectors.ts';
 export type * from './named-connectors.ts';
-export type { NetworkDirectionResult, NetworkLink, SimulatedNetwork } from './network.ts';
+export { admitsSeveralReceivers, applySettings, classifyElements, connectorElements, elementIssues, elementPipeline, elementRules, presetElements, settingTargets } from './connector-elements.ts';
+export type * from './connector-elements.ts';
+export type { NetworkDirectionResult, NetworkLink, SimulatedNetwork, Site, SiteLink } from './network.ts';
+export { messageTransit, siteOf, siteTable, usesSites } from './network.ts';
 export { AssemblyModelError, elaborateAssemblies } from './assembly.ts';
 export type * from './assembly.ts';
 export { traceDefinitionIds } from './definitions.ts';
@@ -78,7 +82,7 @@ function requireModel(model: unknown, forRun = false) {
   rules.push(...connectorIssues);
   if (rules.length) throw new ArchitectureModelError(rules);
   const executable = expansion.model;
-  const network = new PhysicalNetwork(executable.networkLinks, executable.eventSizes);
+  const network = PhysicalNetwork.forModel(executable);
   if (forRun) {
     const paths = networkPathIssues(network, executable, namedConnectors, expansion.sourceMap.connections);
     if (paths.length) throw new ArchitectureModelError(paths);

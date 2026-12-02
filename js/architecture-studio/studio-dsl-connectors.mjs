@@ -1,5 +1,5 @@
 import { namedConnectorProtocols } from './analysis.mjs';
-import { alternatives, fail, fieldPath, id, listOf, mapped, milliseconds, number, property, record, reference, slot } from './studio-dsl-schema.mjs';
+import { alternatives, fail, fieldPath, id, keyword, listOf, mapped, milliseconds, number, property, record, reference, slot } from './studio-dsl-schema.mjs';
 
 const many = { required: true, repeat: true };
 const required = { required: true };
@@ -27,10 +27,42 @@ const role = withTail([
   id(), ['direction', alternatives('input', 'output')], id('event', 'event'),
 ], ['Phase', ['phase', alternatives('request', 'reply')]]);
 
+/** One block per element, `Element buffer shared { Capacity 8; WhenFull block; }`, its name and scope in the header. */
+const elementBlocks = {
+  join: record(['join'], [property('Timeout', 'timeoutMs', milliseconds, required)]),
+  buffer: record(['buffer', ['scope', alternatives('shared', 'receiver')]], [
+    property('Capacity', 'capacity', number, required),
+    property('WhenFull', 'whenFull', alternatives('block', 'drop-newest', 'drop-oldest'), required),
+  ]),
+  distribute: record(['distribute'], [property('To', 'to', alternatives('all', 'matching', 'one-ready'), required)]),
+  transfer: record(['transfer'], [property('Delay', 'delayMs', milliseconds, required)]),
+  deliver: record(['deliver'], [
+    property('WhenBusy', 'whenBusy', alternatives('reject', 'wait', 'poll'), required),
+    property('Retry', 'retryMs', milliseconds),
+  ]),
+  reply: record(['reply'], [
+    property('Timeout', 'timeoutMs', milliseconds, required),
+    property('ReplyDelay', 'replyDelayMs', milliseconds, required),
+    property('CallerWaits', 'callerWaits', alternatives(true, false), required),
+  ]),
+};
+
+const connectorElement = {
+  forms: Object.values(elementBlocks).flatMap(block => block.forms),
+  read(note, context, path) {
+    const [name] = note.args;
+    const element = Object.keys(elementBlocks).find(candidate => name?.kind === 'word' && keyword(name.value, candidate));
+    if (!element) fail(`Name an element: ${Object.keys(elementBlocks).join(', ')}.`, name?.at ?? note.end, path);
+    return { element, ...elementBlocks[element].read(note, context, path) };
+  },
+  write: (name, { element, ...value }) => elementBlocks[element].write(name, value),
+};
+
 export const connectorDefinition = record([id()], [
   property('Protocol', 'kind', alternatives(...Object.keys(namedConnectorProtocols)), required),
   slot('Role', 'roles', role, many),
   slot('Settings', 'settings', settings),
+  slot('Element', 'elements', connectorElement, { repeat: true }),
 ]);
 
 export const connectorAttachment = withTail([

@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { showAllMeasurements } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 
 const audit = { feature: 'architecture-studio', include: '[data-architecture-studio]' };
@@ -50,6 +51,7 @@ test('a typed host prefix completes from Deployment and keeps native source undo
   const deployment = named(studio, 'region', 'Diagram canvas');
   await expect(named(deployment, 'button', 'Compute')).toBeVisible();
   await named(studio, 'button', 'Run simulation').click();
+  await showAllMeasurements(studio);
   await expect(named(studio, 'table', 'Observed workload latency')).toBeVisible();
   await named(studio, 'button', 'Deployment').click();
   await named(studio, 'tab', 'DSL').click();

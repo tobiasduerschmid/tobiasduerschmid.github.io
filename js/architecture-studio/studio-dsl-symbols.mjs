@@ -1,4 +1,5 @@
 import { routingLibrary, styleProfiles } from './analysis.mjs';
+import { implicitSiteId } from './network-profiles.mjs';
 import { keyword } from './studio-dsl-schema.mjs';
 
 const value = (note, index = 0) => {
@@ -84,6 +85,8 @@ function modelSymbols(model, root) {
   return {
     types, definitions, connectorTypes, rootScope,
     hosts: deployment && value(deployment) === undefined ? ids(deployment, 'Host') : model.hosts.map(host => host.id),
+    sites: [...new Set([implicitSiteId, ...(deployment && value(deployment) === undefined ? ids(deployment, 'Site')
+      : (model.sites ?? []).map(site => site.id))])],
     workloads: workloads ? children(workloads, 'Workload').map(entry => ({
       id: value(entry), requestClass: value(child(entry, 'RequestClass')),
     })) : model.workloads,
@@ -176,7 +179,7 @@ export function visibleDslSymbols({ model, view, root, parent, node }) {
   let paths;
   return domain => {
     catalog ??= modelSymbols(model, root);
-    const { types, definitions, connectorTypes, hosts, workloads, rootScope } = catalog;
+    const { types, definitions, connectorTypes, hosts, sites, workloads, rootScope } = catalog;
     const representation = enclosing(parent, 'Representation');
     const assembly = value(representation) ?? view.assembly;
     const scope = definitions.get(assembly) ?? rootScope;
@@ -194,6 +197,8 @@ export function visibleDslSymbols({ model, view, root, parent, node }) {
       case 'representation': return options([...definitions.keys()], 'Representation');
       case 'physicalHost': return options(hosts, 'Host');
       case 'networkDestination': return options(hosts.filter(host => host !== value(child(parent, 'From'))), 'Host');
+      case 'site': return options(sites, 'Site');
+      case 'siteDestination': return options(sites.filter(site => site !== value(child(parent, 'From'))), 'Site');
       case 'host': {
         const deployment = enclosing(parent, 'Deployment');
         const roles = deployment && value(deployment) !== undefined ? ids(deployment, 'HostRole') : scope.hostRoles;

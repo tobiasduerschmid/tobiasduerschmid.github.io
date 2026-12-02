@@ -1,4 +1,5 @@
 const { expect, test } = require('@playwright/test');
+const { showAllMeasurements } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 
 const studioPath = '/SEBook/tools/architecture-studio';
@@ -41,7 +42,6 @@ async function buildEcho(studio) {
   await saveFields(studio, { 'Port ID': 'receive', 'Event type': 'Ping' });
   await add(studio, 'Output port');
   await saveFields(studio, { 'Port ID': 'send', 'Event type': 'Ping' });
-  await add(studio, 'Handler');
   await button(canvas, 'Outcome 1').press('Enter');
   await saveFields(studio, { 'Service time (ms)': 2 });
   await connect(canvas, /^Emit event output on Outcome 1$/, /^Emit event input on send$/);
@@ -83,15 +83,16 @@ async function configurePair(studio) {
 async function configureExperiment(studio) {
   const canvas = canvasFor(studio);
   await button(studio, 'Workloads').press('Enter');
-  await add(studio, 'Arrival stream');
-  await expect(propertiesFor(studio).getByLabel('Inject at input', { exact: true })).toHaveValue('first.in');
-  await expect(propertiesFor(studio).getByLabel('Observe output', { exact: true })).toHaveValue('second.out');
+  await add(studio, 'Workload');
+  await expect(propertiesFor(studio).getByLabel('Arrives at', { exact: true })).toHaveValue('first.in');
+  await expect(propertiesFor(studio).getByLabel('Completes at', { exact: true })).toHaveValue('second.out');
   await saveFields(studio, { 'Workload ID': 'request', 'Completion deadline (ms)': 7 });
   await button(canvas, 'Experiment').press('Enter');
   await saveFields(studio, { 'Horizon (ms)': 8, Replications: 1 });
 }
 
 async function checkResult(studio, tableName, columnName, expected) {
+  await showAllMeasurements(studio);
   const table = studio.getByRole('table', { name: tableName, exact: true });
   await expect(table).toBeVisible();
   const headers = await table.getByRole('columnheader').allTextContents();

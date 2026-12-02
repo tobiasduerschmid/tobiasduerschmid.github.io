@@ -1,0 +1,201 @@
+// Overlays relate the views without merging them. The Architecture and Deployment diagrams stay pure
+// views; on request, a card gains rows from another view: where a component runs (Allocation), where a
+// workload arrives or completes (Workloads), and what the last run measured (Results). overlayRows is
+// pure (a diagram projection and its sources in, rows per node out); mountStudioOverlays renders the
+// toolbar control and keeps the choices for the page session only.
+import { connectorInstanceNode } from './diagram-connectors.mjs';
+import { connectorCrossings } from './diagram-network.mjs';
+import { hostRows, timeRows } from './result-findings.mjs';
+
+const workloadView = { kind: 'workload' };
+const deploymentView = { kind: 'deployment' };
+// Counts and times read as they do in the Results time table, so a row and its table cell agree.
+const grouped = new Intl.NumberFormat('en', { maximumFractionDigits: 1 });
+const isNumber = value => typeof value === 'number' && Number.isFinite(value);
+const ms = value => `${grouped.format(value)} ms`;
+
+/** The overlays, in the order their rows appear on a card. */
+export const overlayKinds = ['allocation', 'workloads', 'results'];
+
+const memberNodeId = (graph, memberId) => graph.nodes.find(node =>
+  (node.kind === 'instance' || node.kind === 'assembly') && node.record.id === memberId)?.id;
+
+/** One result row on a component: completed services (over all runs), mean waiting and processing. */
+export function componentResultText(row) {
+  const parts = [`${grouped.format(row.completed)} served`];
+  if (isNumber(row.waitingMs)) parts.push(`wait ${ms(row.waitingMs)}`);
+  if (isNumber(row.processingMs)) parts.push(`work ${ms(row.processingMs)}`);
+  if (row.rejected > 0) parts.push(`${grouped.format(row.rejected)} rejected`);
+  if (row.replicas > 1) parts.push(`${grouped.format(row.replicas)} replicas`);
+  return parts.join(' · ');
+}
+
+function connectorResultText(row) {
+  const parts = [`${grouped.format(row.completed)} delivered`, isNumber(row.waitingMs) ? `wait ${ms(row.waitingMs)}` : 'not buffered'];
+  if (row.rejected > 0) parts.push(`${grouped.format(row.rejected)} dropped`);
+  return parts.join(' · ');
+}
+
+/** A host's share of busy lanes, rounded as the Host utilization table rounds it. */
+export function hostResultText(host) {
+  return isNumber(host.utilization) ? `${Math.round(host.utilization * 100)}% busy` : 'Utilization unavailable';
+}
+
+/**
+ * A tagged value on each connector node whose ends run on different hosts. A plain connection is a line, which carries
+ * no rows; its properties name the crossing instead.
+ */
+function crossingRows(graph, model) {
+  return graph.nodes.filter(node => node.kind === 'connector-instance').flatMap(node =>
+    connectorCrossings(model, node.record).map(crossing => ({
+      node: node.id, row: { kind: 'allocation', text: `{crosses ${crossing.fromHost} to ${crossing.toHost}}` },
+    })));
+}
+
+function allocationRows(graph, view, { model }) {
+  if (view.kind !== 'topology') return [];
+  return [...graph.nodes.flatMap(node => {
+    const target = { view: deploymentView, kind: 'node', id: node.id };
+    const action = `Open ${node.label} in Deployment`;
+    if (node.kind === 'instance') return [{ node: node.id, row: { kind: 'allocation', text: `{host = ${node.record.host}}`, target, action } }];
+    if (node.kind === 'assembly') {
+      return Object.entries(node.record.hosts ?? {}).map(([role, host]) => ({ node: node.id, row: { kind: 'allocation', text: `{${role} = ${host}}`, target, action } }));
+    }
+    return [];
+  }), ...(model ? crossingRows(graph, model) : [])];
+}
+
+function workloadRows(graph, view, { model }) {
+  return model.workloads.flatMap(workload => {
+    const target = { view: workloadView, kind: 'node', id: `workload:${workload.id}` };
+    const action = `Open workload ${workload.id}`;
+    return [['arrives at', workload.target], ['completes at', workload.completion]].flatMap(([verb, address]) => {
+      if (!address) return [];
+      const [member, port] = address.split('.');
+      const node = memberNodeId(graph, member);
+      return node ? [{ node, row: { kind: 'workloads', text: `${workload.id} ${verb} ${port}`, target, action } }] : [];
+    });
+  });
+}
+
+/** A measured element shows on its own card; a nested one on the top-level assembly that holds it. */
+function placeMeasured(graph, reference, ownNode) {
+  const [top, ...rest] = reference.split('/');
+  if (!rest.length) return graph.nodes.some(node => node.id === ownNode(top)) ? { node: ownNode(top), prefix: '' } : null;
+  const node = memberNodeId(graph, top);
+  return node ? { node, prefix: `${rest.join('/')}: ` } : null;
+}
+
+function resultRows(graph, view, { inspection, result }) {
+  if (!result || !inspection) return [];
+  if (view.kind === 'deployment') {
+    return hostRows(result).filter(host => graph.nodes.some(node => node.id === `host:${host.id}`))
+      .map(host => ({ node: `host:${host.id}`, row: { kind: 'results', text: hostResultText(host) } }));
+  }
+  if (view.kind !== 'topology') return [];
+  const own = { component: id => memberNodeId(graph, id), connector: connectorInstanceNode };
+  // Time-table order puts the longest waits first; on a card, rows follow the authored order of the members.
+  const rows = timeRows(result, inspection).filter(row => own[row.kind])
+    .sort((left, right) => left.id.localeCompare(right.id));
+  return rows.flatMap(row => {
+    const place = placeMeasured(graph, row.id, own[row.kind]);
+    if (!place) return [];
+    const text = row.kind === 'component' ? componentResultText(row) : connectorResultText(row);
+    return [{ node: place.node, row: { kind: 'results', text: `${place.prefix}${text}` } }];
+  });
+}
+
+const overlaySources = { allocation: allocationRows, workloads: workloadRows, results: resultRows };
+
+function rowsByNode(entries) {
+  const rows = new Map();
+  for (const { node, row } of entries) {
+    if (!rows.has(node)) rows.set(node, []);
+    rows.get(node).push(row);
+  }
+  return rows;
+}
+
+/**
+ * Rows per node for the active overlays: `{ kind, text, target?, action? }`, where `target` is a diagram
+ * location that `action` names. Only the top-level Architecture and Deployment diagrams carry rows.
+ * `sources` holds `model`, plus `inspection` and `result` of a current run for the Results overlay.
+ */
+export function overlayRows(graph, view, { active = new Set(), ...sources } = {}) {
+  if (view.assembly !== undefined || !['topology', 'deployment'].includes(view.kind)) return new Map();
+  return rowsByNode(overlayKinds.filter(kind => active.has(kind)).flatMap(kind => overlaySources[kind](graph, view, sources)));
+}
+
+/** Merge row maps from several sources; a node keeps the rows of each source in the order given. */
+export function combineRows(...maps) {
+  const rows = new Map();
+  for (const map of maps) for (const [node, list] of map) rows.set(node, [...(rows.get(node) ?? []), ...list]);
+  return rows;
+}
+
+const unavailableReasons = {
+  results: 'Run the design to see results here.',
+  allocation: 'Deployment shows allocation itself.',
+};
+
+/**
+ * The Overlays control in the diagram toolbar. `host.change(active)` receives the checked overlays.
+ * update({ view, resultsCurrent }) shows the control for the top-level Architecture and Deployment views
+ * and enables the overlays that apply there; show(kind) checks one; clearResults() unchecks Results.
+ */
+export function mountStudioOverlays(root, host) {
+  const control = root.querySelector('[data-studio-overlays]');
+  const boxes = new Map([...control.querySelectorAll('input[type="checkbox"]')].map(box => [box.value, box]));
+  const reasons = new Map([...boxes.keys()].map(kind => [kind, control.querySelector(`[data-studio-overlay-reason="${kind}"]`)]));
+  let resultsCurrent = false;
+  let view = { kind: 'topology' };
+
+  const active = () => new Set([...boxes].filter(([, box]) => box.checked && !box.disabled).map(([kind]) => kind));
+  const notify = () => host.change(active());
+
+  function render() {
+    control.hidden = view.assembly !== undefined || !['topology', 'deployment'].includes(view.kind);
+    const unavailable = { results: !resultsCurrent, allocation: view.kind === 'deployment' };
+    for (const [kind, box] of boxes) {
+      box.disabled = Boolean(unavailable[kind]);
+      if (kind === 'results' && !resultsCurrent) box.checked = false;
+      const reason = reasons.get(kind);
+      if (reason) {
+        reason.hidden = !unavailable[kind];
+        reason.textContent = unavailable[kind] ? unavailableReasons[kind] : '';
+      }
+    }
+  }
+
+  for (const box of boxes.values()) box.addEventListener('change', notify);
+  // The open list covers part of the canvas: Escape or a press elsewhere closes it.
+  control.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || !control.open) return;
+    event.preventDefault();
+    control.open = false;
+    control.querySelector('summary').focus();
+  });
+  control.ownerDocument.addEventListener('pointerdown', event => {
+    if (control.open && !control.contains(event.target)) control.open = false;
+  });
+  render();
+  return {
+    update(state) {
+      ({ view, resultsCurrent } = { view, resultsCurrent, ...state });
+      render();
+    },
+    show(kind) {
+      const box = boxes.get(kind);
+      if (!box || box.checked) return;
+      box.checked = true;
+      render();
+      notify();
+    },
+    clearResults() {
+      resultsCurrent = false;
+      render();
+      notify();
+    },
+    active,
+  };
+}

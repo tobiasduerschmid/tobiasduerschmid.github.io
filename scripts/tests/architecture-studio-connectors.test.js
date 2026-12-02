@@ -40,21 +40,26 @@ test('one broadcast visits every receiver; the same publish-subscribe bindings d
   assert.equal(filtered.exact.services[0].availability, 0, 'a mismatched topic cannot make its subscriber structurally reachable');
 });
 
-test('a pipe has one transfer lane, FIFO waiting places and explicit overflow policy', async () => {
+test('a full pipe blocks its writer while a full message queue drops, both counting the item in transfer', async () => {
   const { analyzeArchitecture } = await engine;
   const model = fixtures([component('Filter')], [instance('source', 'Filter'), instance('sink', 'Filter')],
     [workload('chunks', 'source.take', 'sink.send', { schedule: 'periodic', intervalMs: 1, untilMs: 3 })],
-    [{ id: 'Pipe', kind: 'pipe', roles, settings: { delayMs: 4, capacity: 1, overflow: 'drop' } }],
-    [{ id: 'path', type: 'Pipe', attachments: [bind('send', 'source.send'), bind('receive', 'sink.take')] }]);
+    [{ id: 'Mailbox', kind: 'message-queue', roles, settings: { delayMs: 4, capacity: 1, overflow: 'drop' } }],
+    [{ id: 'path', type: 'Mailbox', attachments: [bind('send', 'source.send'), bind('receive', 'sink.take')] }]);
+  // Capacity 1 is the item in transfer from 0 to 4 ms, so the writes at 1 and 2 ms find the queue full.
   const dropped = analyzeArchitecture(model);
-  assert.deepEqual(outputTimes(dropped, 'sink.send'), [['chunks:1', 'sink.send', 4], ['chunks:2', 'sink.send', 8]]);
-  assert.ok(dropped.trace.some(event => event.request === 'chunks:3' && event.event === 'Connector rejected' && event.subject === 'path'));
-  model.connectorInstances[0].settings = { overflow: 'block' };
+  assert.deepEqual(outputTimes(dropped, 'sink.send'), [['chunks:1', 'sink.send', 4]]);
+  assert.deepEqual(dropped.trace.filter(event => event.event === 'Connector rejected' && event.subject === 'path').map(event => event.request),
+    ['chunks:2', 'chunks:3']);
+  model.connectorTypes[0] = { id: 'Mailbox', kind: 'pipe', roles, settings: { delayMs: 4, capacity: 1 } };
+  // Each blocked write enters when the previous item is delivered and arrives 4 ms later.
   const blocked = analyzeArchitecture(model);
   assert.deepEqual(outputTimes(blocked, 'sink.send'), [
     ['chunks:1', 'sink.send', 4], ['chunks:2', 'sink.send', 8], ['chunks:3', 'sink.send', 12],
   ]);
-  assert.ok(blocked.trace.some(event => event.request === 'chunks:3' && event.event === 'Connector blocked' && event.timeMs === 2));
+  // The blocked writer holds its instance, so its third write leaves only when the second is accepted at 4 ms.
+  assert.deepEqual(blocked.trace.filter(event => event.event === 'Connector blocked').map(event => [event.request, event.timeMs]),
+    [['chunks:2', 1], ['chunks:3', 4]]);
 });
 
 test('the message queue retains messages until a later poll while the pipe wakes on receiver readiness', async () => {
@@ -146,15 +151,18 @@ test('request/reply correlation returns to the initiating caller and the blockin
   assert.equal(analyzeArchitecture(model).exact.services[0].availability, 0);
 });
 
-test('a missing reply settles once at the timeout and never manufactures a response', async () => {
+test('a missing reply settles once at the timeout, stops the blocked caller and never manufactures a response', async () => {
   const { analyzeArchitecture } = await engine;
   const model = callFixture();
   model.workloads.length = 1;
   model.types[1].handlers[0].outcomes[0].emit = [];
   model.connectorInstances[0].settings = { timeoutMs: 8 };
   const result = analyzeArchitecture(model);
-  assert.deepEqual(outputTimes(result, 'first.continued', 'first.done'), [['alpha:1', 'first.continued', 9]]);
+  // The call leaves at 1 ms and times out at 1 + 8 = 9 ms; the timeout is an exception at the caller, so nothing follows.
+  assert.deepEqual(outputTimes(result, 'first.continued', 'first.done'), []);
   assert.equal(result.trace.filter(event => event.event === 'Connector timeout' && event.subject === 'serviceCalls').length, 1);
+  assert.deepEqual(result.trace.filter(event => event.event === 'Call failed').map(event => [event.subject, event.timeMs, event.status]),
+    [['first.start', 9, 'failed']]);
 });
 
 test('a return that reaches the caller exactly at the timeout is delivered', async () => {
@@ -169,13 +177,15 @@ test('a return that reaches the caller exactly at the timeout is delivered', asy
   assert.ok(!result.trace.some(event => event.event === 'Connector timeout'));
 });
 
-test('callee admission rejection resumes the caller and counts the failed handoff once', async () => {
+test('callee admission rejection stops the blocked caller and counts the failed handoff once', async () => {
   const { analyzeArchitecture } = await engine;
   const model = callFixture();
   model.workloads.splice(1, 1, workload('occupy', 'server.query', 'server.answer'));
   model.instances[2].queue = 0;
   const result = analyzeArchitecture(model);
-  assert.deepEqual(outputTimes(result, 'first.continued', 'first.done'), [['alpha:1', 'first.continued', 3]]);
+  // The request reaches the full server at 1 + 2 = 3 ms; the failure stops the caller there, before it continues.
+  assert.deepEqual(outputTimes(result, 'first.continued', 'first.done'), []);
+  assert.equal(result.trace.find(event => event.event === 'Call failed').timeMs, 3);
   assert.equal(result.simulated.workloads.find(item => item.id === 'alpha').rejected, 1);
   assert.ok(result.trace.some(event => event.event === 'Connector call failed' && event.request === 'alpha:1'));
 });

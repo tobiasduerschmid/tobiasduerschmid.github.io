@@ -1,6 +1,7 @@
 import { createLoadBalancerType } from './analysis.mjs';
 import { connectorMemberEndpoints } from './diagram-connectors.mjs';
 import { renameNetworkHost } from './diagram-network.mjs';
+import { arrivalPatternLabels, defaultIntervalMs } from './workload-summary.mjs';
 
 const connectorModes = [
   { value: 'queue', label: 'Queue and fan out' },
@@ -8,11 +9,7 @@ const connectorModes = [
   { value: 'dispatch', label: 'Dispatch to one available instance' },
 ];
 
-const schedules = [
-  { value: 'once', label: 'Once' },
-  { value: 'periodic', label: 'Periodic' },
-  { value: 'poisson', label: 'Poisson' },
-];
+const schedules = Object.entries(arrivalPatternLabels).map(([value, label]) => ({ value, label }));
 
 const routingPolicies = [
   { value: 'capacity-aware', label: 'Capacity aware' },
@@ -90,8 +87,10 @@ function selectField(label, options, value, placeholder = 'Choose an option') {
   return wrapField(label, control);
 }
 
+/** Lay out fields side by side. Keyed fields mark each control with the property it edits, so a link can focus it. */
 function fieldGrid(fields) {
   const grid = node('div', null, 'studio-field-grid');
+  if (!Array.isArray(fields)) for (const [key, field] of Object.entries(fields)) field.control.dataset.studioField = key;
   grid.append(...Object.values(fields).map(field => field.wrapper));
   return grid;
 }
@@ -408,7 +407,7 @@ function connectionFields(form, record, model, inspection) {
     id: textField('Connection ID', record.id),
     from: selectField('From output', outputs, record.from, 'Choose output'),
     to: selectField('To input', compatible(record.from), record.to, 'Choose compatible input'),
-    mode: selectField('Connection mode', connectorModes, record.mode),
+    mode: selectField('Connector type', connectorModes, record.mode),
     delayMs: numberField('Transfer delay (ms)', record.delayMs),
   };
   fields.from.control.addEventListener('change', () => {
@@ -422,9 +421,9 @@ function workloadFields(form, record, model, inspection) {
   const outputs = endpoints(model, 'outputs', inspection);
   const fields = {
     id: textField('Workload ID', record.id),
-    target: selectField('Inject at input', endpoints(model, 'inputs', inspection), record.target, 'Choose input'),
-    completion: selectField('Observe output', outputs, record.completion, 'Choose output'),
-    schedule: selectField('Arrival schedule', schedules, record.schedule),
+    target: selectField('Arrives at', endpoints(model, 'inputs', inspection), record.target, 'Choose input'),
+    completion: selectField('Completes at', outputs, record.completion, 'Choose output'),
+    schedule: selectField('Arrival pattern', schedules, record.schedule),
     requestClass: textField('Request class', record.requestClass, { optional: true }),
     startMs: numberField('Start time (ms)', record.startMs),
     intervalMs: numberField('Interval (ms)', record.intervalMs),
@@ -436,9 +435,13 @@ function workloadFields(form, record, model, inspection) {
     fields.intervalMs.wrapper.hidden = once;
     fields.intervalMs.control.disabled = once;
   };
-  fields.schedule.control.addEventListener('change', refresh);
+  fields.schedule.control.addEventListener('change', () => {
+    // A repeating pattern needs a rate: with none set, it starts at one request per second.
+    if (fields.schedule.read() !== 'once' && !(fields.intervalMs.read() > 0)) fields.intervalMs.control.value = defaultIntervalMs;
+    refresh();
+  });
   refresh();
-  form.append(fieldGrid(fields), node('p', 'For a Poisson schedule, the interval is the mean time between arrivals. Leave the stop time empty to generate arrivals through the run horizon.', 'studio-help'));
+  form.append(fieldGrid(fields), node('p', 'For stochastic arrivals, the interval is the mean time between arrivals. Leave the stop time empty to generate arrivals through the run horizon.', 'studio-help'));
   const assertionGroup = subgroup('Output assertions');
   assertionGroup.append(node('p', 'Check how often this request emits an output. Use a count of zero to check that it stays absent. Leave the deadline empty to check through the run horizon.', 'studio-help'));
   const assertions = editRows(assertionGroup, {
@@ -482,7 +485,7 @@ const collections = [
     initial: id => ({ id, slots: 1, mttfMs: null, mttrMs: null, idleW: 0, activeW: 0, downW: 0 }) },
   { key: 'instances', title: 'Instances', item: 'instance', prefix: 'Instance', fields: instanceFields,
     initial: (id, model) => ({ id, type: model.types[0]?.id ?? '', host: model.hosts[0]?.id ?? '', queue: 8 }) },
-  { key: 'workloads', title: 'Arrival streams', item: 'workload', prefix: 'Workload', fields: workloadFields,
+  { key: 'workloads', title: 'Workloads', item: 'workload', prefix: 'Workload', fields: workloadFields,
     initial: id => ({ id, target: '', schedule: 'once', startMs: 0, intervalMs: null, untilMs: null, completion: '', deadlineMs: 1000 }) },
 ];
 

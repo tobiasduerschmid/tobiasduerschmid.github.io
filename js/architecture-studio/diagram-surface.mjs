@@ -2,21 +2,70 @@ import { createDiagramPointerDriver } from './diagram-surface-gestures.mjs';
 import { portMismatch } from './diagram-port-contract.mjs';
 import { showAttachmentChooser } from './diagram-surface-chooser.mjs';
 import { containDeploymentItems, deploymentDropHost, hostLocalPlacement } from './diagram-surface-containment.mjs';
-import { diagramBounds, diagramBoxes, diagramGripPosition, diagramLabelBox, diagramPlacement, diagramPlacementOutline, diagramPosition, diagramRoute, diagramRouteLabel } from './diagram-surface-layout.mjs';
-import { diagramEdge, diagramEndpointKey, diagramLayers, diagramNode, diagramTool } from './diagram-surface-markup.mjs';
+import { diagramBounds, diagramBoxes, diagramGripPosition, diagramLabelBox, diagramPlacement, diagramPlacementOutline, diagramPosition, diagramRoute, diagramRouteLabel, sharedArea } from './diagram-surface-layout.mjs';
+import {
+  diagramEdge, diagramEndpointKey, diagramLayers, diagramNode, diagramOverlay, diagramTool, diagramToolChoice, diagramToolGroup, diagramToolMenu,
+} from './diagram-surface-markup.mjs';
 
 const viewMargin = 24;
 const minimumZoom = .2;
 const maximumZoom = 2.5;
 const paletteNotations = new Map([
   ['assembly', 'component'], ['connector', 'component'], ['connector-type', 'named-connector'],
-  ['handler', 'action'], ['host', 'device'], ['host-role', 'host-role'],
+  ['handler', 'action'], ['host', 'device'], ['host-role', 'host-role'], ['site', 'site'],
   ['outcome', 'action'], ['route', 'action'], ['state', 'state'], ['workload', 'action'],
 ]);
+
+const sameMenu = (tool, previous) => Boolean(tool.menu) && tool.menu === previous?.menu;
+
+/**
+ * Split palette tools into runs: consecutive tools of one group share a run, and so do consecutive ungrouped
+ * tools of one menu; any other ungrouped tool is a run of its own.
+ */
+function paletteRuns(tools) {
+  const runs = [];
+  for (const tool of tools) {
+    const last = runs.at(-1);
+    const joins = last && tool.group === last.group && (tool.group !== undefined || sameMenu(tool, last.tools.at(-1)));
+    if (joins) last.tools.push(tool);
+    else runs.push({ group: tool.group, tools: [tool] });
+  }
+  return runs;
+}
+
+/**
+ * Palette controls for one run: a button per tool, with consecutive tools of one menu behind its disclosure, and a
+ * select for a choice (`choices`), showing the value `chosen(id)` returns.
+ */
+function paletteControls(document, tools, chosen) {
+  const items = [];
+  for (const tool of tools) {
+    if (sameMenu(tool, items.at(-1)?.tools?.at(-1))) items.at(-1).tools.push(tool);
+    else items.push(tool.menu ? { menu: tool.menu, tools: [tool] } : { tool });
+  }
+  const control = tool => (tool.choices ? diagramToolChoice(document, tool, chosen(tool.id)) : diagramTool(document, tool));
+  return items.map(item => (item.menu
+    ? diagramToolMenu(document, item.menu, item.tools.map(tool => ({ button: control(tool), note: tool.note })))
+    : control(item.tool)));
+}
 
 function setPosition(element, { x, y }) {
   element.style.setProperty('--diagram-x', `${x}px`);
   element.style.setProperty('--diagram-y', `${y}px`);
+}
+
+/** The least zoom at which a connector's elements stay legible when its pipeline is fitted to the canvas width. */
+const legibleZoom = .7;
+
+/**
+ * The camera that shows a connector's pipeline across the canvas width, top-aligned: centered when it fits at
+ * 100%, shrunk to fit when that keeps legibleZoom, else at legibleZoom and scrolled to its first role (left).
+ */
+function widthFitCamera(bounds, width) {
+  const fitted = Math.min(1, (width - 2 * viewMargin) / bounds.width);
+  const zoom = Math.max(legibleZoom, fitted);
+  const x = zoom === fitted ? (width - bounds.width * zoom) / 2 - bounds.x * zoom : viewMargin - bounds.x * zoom;
+  return { zoom, pan: { x, y: viewMargin - bounds.y * zoom } };
 }
 
 function zoomToFit(bounds, width, height) {
@@ -80,6 +129,9 @@ function wireLanes(routes) {
  * positions by graph key, selection, and navigation. This surface only owns viewport and gesture state.
  * Endpoints passed to connect(from, to) are always ordered output to input. connectionIssue returns
  * a diagnostic or a falsy value. add(toolId, point) may return a newly added node ID to reveal.
+ * update(graph, { rows }) shows overlay rows (a Map from node ID to `{ kind, text, target?, action? }[]`)
+ * at the end of each card; activating a row with a target calls follow(target). A palette choice shows
+ * paletteChoice(id) and reports a change with choosePalette(id, value).
  */
 export function mountDiagramSurface(viewport, callbacks) {
   const document = viewport.ownerDocument;
@@ -104,8 +156,12 @@ export function mountDiagramSurface(viewport, callbacks) {
   let hoverPort;
   let reportedZoom;
   let alignEntry = false;
+  // A connector view opens fitted to the canvas width, once; afterwards the student's zoom and pan stay.
+  let fitEntryWidth = false;
   let boxes = new Map();
   let drawingBounds;
+  let overlayRows = new Map();
+  let overlaySignature;
   let camera = { pan: { x: 0, y: 0 }, zoom: 1 };
   const cameras = new Map();
   const cards = new Map();
@@ -267,10 +323,47 @@ export function mountDiagramSurface(viewport, callbacks) {
     return frame;
   }
 
+  /** The port handles (+) that stand out of their cards, in drawing coordinates: captions keep clear of them as of cards. */
+  function handleBoxes() {
+    return [...layers.nodes.querySelectorAll('.studio-uml-extend')].filter(handle => handle.offsetParent).map(handle => {
+      const frame = handle.getBoundingClientRect();
+      return { ...toStage(frame.left, frame.top), width: frame.width / camera.zoom, height: frame.height / camera.zoom };
+    });
+  }
+
+  /**
+   * Put each selected line's "source" and "destination" words on a free side of their grip: below, else above, each
+   * centered or shifted to one side of the grip, else beside it. The second word avoids the first, so on a short line
+   * they land on opposite sides. With no free place, the place that covers the least wins. The chosen boxes join
+   * `occupied`, so captions placed afterwards keep clear of them.
+   */
+  function placeGripRoles(grips, occupied) {
+    for (const { grip, position } of grips) {
+      const role = grip.querySelector('.studio-diagram-grip-role');
+      if (!role) continue;
+      grip.hidden = false; // A selected line shows its grips (markSelection); measure them as shown.
+      const half = grip.offsetWidth / 2;
+      const size = { width: role.offsetWidth + 4, height: role.offsetHeight + 4 };
+      const slide = Math.max(0, size.width / 2 - half);
+      const candidates = [['below', 1], ['above', -1]].flatMap(([side, sign]) => [0, slide, -slide].map(shift => ({
+        side, shift, center: { x: position.x + shift, y: position.y + sign * (half + size.height / 2) },
+      }))).concat([['right', 1], ['left', -1]].map(([side, sign]) => ({
+        side, shift: 0, center: { x: position.x + sign * (half + size.width / 2), y: position.y },
+      })));
+      const covered = candidate => occupied.reduce((sum, other) => sum + sharedArea(diagramLabelBox(candidate.center, size), other), 0);
+      const chosen = candidates.find(candidate => covered(candidate) === 0)
+        ?? candidates.reduce((best, candidate) => (covered(candidate) < covered(best) ? candidate : best));
+      grip.dataset.roleSide = chosen.side;
+      grip.style.setProperty('--grip-role-shift', `${chosen.shift}px`);
+      occupied.push(diagramLabelBox(chosen.center, size));
+    }
+  }
+
   function drawPositions() {
     for (const [id, box] of boxes) setPosition(cards.get(id).card, box.local ?? box);
     const bounds = diagramBounds(geometry, boxes.values());
-    const occupied = [...boxes.values()];
+    const occupied = [...boxes.values(), ...handleBoxes()];
+    const selectedGrips = [];
     const routes = [];
     const structureFrame = drawStructureFrame(bounds);
     if (structureFrame) {
@@ -280,8 +373,10 @@ export function mountDiagramSurface(viewport, callbacks) {
     for (const item of edges.values()) {
       const { edge, control } = item;
       if (['containment', 'internal'].includes(edge.presentation)) continue;
-      const from = anchor(edge.from, 'output');
-      const to = anchor(edge.to, 'input');
+      // A return row runs right to left: it leaves its source's left side and enters its target's right side.
+      const returning = edge.layout === 'return';
+      const from = anchor(edge.from, returning ? 'input' : 'output');
+      const to = anchor(edge.to, returning ? 'output' : 'input');
       control.hidden = !from || !to || (edge.readOnly && !edge.label);
       if (from && to) routes.push({ ...item, from, to });
     }
@@ -305,10 +400,12 @@ export function mountDiagramSurface(viewport, callbacks) {
           if (!position) continue;
           setPosition(grip, position);
           occupied.push(diagramLabelBox(position, { width: 30, height: 30 }));
+          selectedGrips.push({ grip, position });
         }
       }
       drawn.push({ edge, shape, control, nearDestination });
     }
+    placeGripRoles(selectedGrips, occupied);
     const lines = drawn.flatMap(({ shape }) => shape.segments);
     for (const { shape, control, nearDestination } of drawn) {
       if (control.hidden) continue;
@@ -335,19 +432,28 @@ export function mountDiagramSurface(viewport, callbacks) {
     }
     drawCamera();
     drawPositions();
+    if (fitEntryWidth && viewport.clientWidth && drawingBounds) {
+      fitEntryWidth = false;
+      camera = widthFitCamera(drawingBounds, viewport.clientWidth);
+      drawCamera();
+    }
   }
 
   function arrange(saved) {
     const baseGap = graph?.notation === 'state'
       ? Math.max(112, ...[...edges.values()].filter(({ edge }) => !edge.readOnly && edge.presentation !== 'internal')
         .map(({ control }) => control.offsetWidth + 30))
-      : graph?.internalStructure ? 136 : undefined;
+      : graph?.internalStructure ? 136
+        // A connector's pipeline has up to seven columns and no captions between them.
+        : graph?.notation === 'connector' ? 56 : undefined;
     const filtered = [...edges.values()].filter(({ edge }) => hasSubscriberFilter(edge));
     // Keep enough of the inbound leg free for the subscriber's own caption and its port handle.
     const gap = filtered.length ? Math.max(baseGap ?? 112, ...filtered.map(({ control }) => control.offsetWidth + 100)) : baseGap;
     const balance = ['component', 'activity'].includes(graph?.notation) && graph.edges.length > 0;
-    const links = [...edges.values()].filter(item => item.edge.kind === 'network-link');
-    const deviceGap = links.length ? Math.max(112, ...links.map(({ control }) => control.offsetWidth + 40)) : undefined;
+    const links = [...edges.values()].filter(item => ['network-link', 'site-link'].includes(item.edge.kind));
+    // Site frames keep room for a site link caption before the first link exists, so a frame placed now stays usable.
+    const linkRoom = graph?.nodes.some(node => node.notation === 'site') ? 180 : 112;
+    const deviceGap = links.length || linkRoom > 112 ? Math.max(linkRoom, ...links.map(({ control }) => control.offsetWidth + 40)) : undefined;
     return diagramBoxes([...cards.values()], saved, { gap, deviceGap, balance, topInset: graph?.internalStructure ? 32 : 0 });
   }
 
@@ -771,6 +877,11 @@ export function mountDiagramSurface(viewport, callbacks) {
 
   function placeTool(id) {
     clearPlacement();
+    // While a diagram has no hand-placed elements, the automatic layout places the new one too.
+    if (!Object.keys(positions).length) {
+      add(id);
+      return;
+    }
     const frame = viewport.getBoundingClientRect();
     const visible = { ...toStage(frame.left + 12, frame.top + 12), width: (frame.width - 24) / camera.zoom,
       height: (frame.height - 24) / camera.zoom };
@@ -840,6 +951,7 @@ export function mountDiagramSurface(viewport, callbacks) {
     pointer.start(event, {
       begin: () => {
         clearPlacement();
+        closeToolMenu();
         draggingTool = true;
         viewport.classList.add('is-placing');
       },
@@ -860,36 +972,78 @@ export function mountDiagramSurface(viewport, callbacks) {
     if (!palette || !graph) return;
     const signature = JSON.stringify(graph.palette);
     if (signature === paletteSignature) return;
-    const focused = palette.contains(document.activeElement) && document.activeElement.dataset.diagramTool;
-    const tools = (graph.palette ?? []).map(item => diagramTool(document, item));
-    palette.replaceChildren(...tools);
-    tools.find(button => button.dataset.diagramTool === focused)?.focus({ preventScroll: true });
+    const focused = palette.contains(document.activeElement) && document.activeElement.dataset;
+    const chosen = id => callbacks.paletteChoice?.(id);
+    palette.replaceChildren(...paletteRuns(graph.palette ?? []).flatMap(({ group, tools }) => {
+      const controls = paletteControls(document, tools, chosen);
+      return group === undefined ? controls : [diagramToolGroup(document, group, controls)];
+    }));
+    const restored = focused?.diagramTool ? `[data-diagram-tool="${CSS.escape(focused.diagramTool)}"]`
+      : focused?.diagramChoice && `[data-diagram-choice="${CSS.escape(focused.diagramChoice)}"]`;
+    if (restored) palette.querySelector(restored)?.focus({ preventScroll: true });
     paletteSignature = signature;
+  }
+
+  function setToolMenu(toggle, open) {
+    toggle.setAttribute('aria-expanded', String(open));
+    document.getElementById(toggle.getAttribute('aria-controls')).hidden = !open;
+  }
+
+  /** Close the open tool menu panel, if any; with `focus`, return focus to its button. Answers whether one was open. */
+  function closeToolMenu({ focus = false } = {}) {
+    const toggle = palette?.querySelector('[data-studio-kinds][aria-expanded="true"]');
+    if (!toggle) return false;
+    setToolMenu(toggle, false);
+    if (focus) toggle.focus();
+    return true;
   }
 
   function attachPalette(container) {
     palette = container;
     paletteSignature = null;
     const toolId = event => event.target.closest('[data-diagram-tool]:not(:disabled)')?.dataset.diagramTool;
+    const inToolMenu = target => target instanceof Element && Boolean(target.closest('.studio-palette-more'));
     container.addEventListener('click', event => {
+      const menu = event.target.closest('[data-studio-kinds]');
+      if (menu) {
+        const open = menu.getAttribute('aria-expanded') !== 'true';
+        closeToolMenu();
+        setToolMenu(menu, open);
+        return;
+      }
       const id = toolId(event);
-      if (id) placeTool(id);
+      if (!id) return;
+      // A tool placed from a panel over the canvas closes the panel, so the new element is not hidden behind it.
+      if (inToolMenu(event.target)) closeToolMenu();
+      placeTool(id);
     });
     container.addEventListener('pointerdown', event => {
       const id = toolId(event);
       if (id) dragTool(event, id);
     });
+    container.addEventListener('change', event => {
+      const choice = event.target.closest('[data-diagram-choice]');
+      if (choice) callbacks.choosePalette?.(choice.dataset.diagramChoice, choice.value);
+    });
     container.addEventListener('keydown', event => {
-      if (event.key !== 'Escape' || !draggingTool || event.defaultPrevented) return;
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      if (draggingTool) cancel();
+      else if (!closeToolMenu({ focus: true })) return;
       event.preventDefault();
-      cancel();
+    });
+    // The panel covers part of the canvas: a press outside it, or focus moving out of it, closes it.
+    document.addEventListener('pointerdown', event => {
+      if (!inToolMenu(event.target)) closeToolMenu();
+    });
+    container.addEventListener('focusout', event => {
+      if (event.relatedTarget && !inToolMenu(event.relatedTarget)) closeToolMenu();
     });
     renderPalette();
   }
 
   function restoreFocus(previous) {
     if (!previous) return;
-    for (const key of ['diagramSelectNode', 'diagramPort', 'diagramEdge', 'diagramOpen', 'diagramGrip']) {
+    for (const key of ['diagramSelectNode', 'diagramPort', 'diagramEdge', 'diagramOpen', 'diagramGrip', 'diagramLink']) {
       if (!previous[key]) continue;
       const button = [...viewport.querySelectorAll('button')].find(item => item.dataset[key] === previous[key]);
       if (button) button.focus({ preventScroll: true });
@@ -956,6 +1110,24 @@ export function mountDiagramSurface(viewport, callbacks) {
     return focused;
   }
 
+  /** Put each card's overlay rows at its end; a device keeps them in its header, above its contents. */
+  function renderOverlays(rows = new Map(), rebuilt = false) {
+    const signature = JSON.stringify([...rows]);
+    if (!rebuilt && signature === overlaySignature) return;
+    overlaySignature = signature;
+    overlayRows = rows;
+    for (const [id, item] of cards) {
+      item.overlay?.remove();
+      item.overlay = diagramOverlay(document, item.node, rows.get(id));
+      if (item.overlay) (item.header ?? item.card).append(item.overlay);
+    }
+  }
+
+  function overlayTarget(link) {
+    const separator = link.lastIndexOf('#');
+    return overlayRows.get(link.slice(0, separator))?.[Number(link.slice(separator + 1))]?.target;
+  }
+
   function update(next, options = {}) {
     const contextChanged = next.key !== graph?.key;
     if (activeRewire && graph !== next) cancel();
@@ -967,6 +1139,7 @@ export function mountDiagramSurface(viewport, callbacks) {
       const previous = cameras.get(next.key);
       camera = previous ?? { pan: { x: 0, y: 0 }, zoom: 1 };
       alignEntry = !previous && next.key === 'topology';
+      fitEntryWidth = !previous && next.notation === 'connector';
     }
     graph = next;
     viewport.dataset.notation = graph.notation ?? '';
@@ -978,6 +1151,7 @@ export function mountDiagramSurface(viewport, callbacks) {
     if (movingNode && !cards.has(movingNode)) clearPlacement();
     if (!changed && activePort) markPorts();
     structure = signature;
+    renderOverlays(options.rows, changed);
     markProblems(options.marks);
     reflow();
     markSelection();
@@ -1008,6 +1182,12 @@ export function mountDiagramSurface(viewport, callbacks) {
       clearPlacement();
       if (bindings.length) allocateAt(card, bindings, deploymentDropHost(document, event, cards, card), toStage(event.clientX - 16, event.clientY - 16));
       else commitMove(id, point);
+      return;
+    }
+    const link = event.target.closest('[data-diagram-link]');
+    if (link && !activeRewire && !activePort) {
+      const target = overlayTarget(link.dataset.diagramLink);
+      if (target) callbacks.follow?.(target);
       return;
     }
     const grip = event.target.closest('[data-diagram-rewire]');
@@ -1048,7 +1228,7 @@ export function mountDiagramSurface(viewport, callbacks) {
     else if (movingNode) dragPan(event);
     else if (port) dragConnection(event, ports.get(port.dataset.diagramPort));
     else if (allocation && card) dragNode(event, card.dataset.diagramNode, edges.get(allocation.dataset.diagramEdge).edge);
-    else if (event.target.closest('[data-diagram-open], [data-diagram-edge]')) return;
+    else if (event.target.closest('[data-diagram-open], [data-diagram-edge], [data-diagram-link]')) return;
     else if (card && !cards.get(card.dataset.diagramNode).node.readOnly) dragNode(event, card.dataset.diagramNode);
     else dragPan(event);
   });
@@ -1086,7 +1266,7 @@ export function mountDiagramSurface(viewport, callbacks) {
     callbacks.remove(target);
   });
 
-  return { update, fit, zoom, panBy, positionOf, place, attachPalette, moveBy, reveal, cancel,
+  return { update, fit, zoom, panBy, positionOf, place, placeTool, attachPalette, moveBy, reveal, cancel,
     beginAt(endpoint) {
       const origin = ports.get(diagramEndpointKey(endpoint));
       if (origin) startConnection(origin);

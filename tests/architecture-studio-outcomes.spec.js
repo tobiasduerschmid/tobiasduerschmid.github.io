@@ -1,4 +1,5 @@
 const { expect, test } = require('@playwright/test');
+const { showAllMeasurements } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 
 const button = (area, name) => area.getByRole('button', { name, exact: typeof name === 'string' });
@@ -57,6 +58,7 @@ test('an authored milestone measures its own deadline and respects its request c
   await a11yCheckpoint(page, 'Architecture Studio milestone authoring', feature);
 
   await button(studio, 'Run simulation').click();
+  await showAllMeasurements(studio);
   const outcomes = studio.getByRole('table', { name: 'Observed output milestones', exact: true });
   const latency = studio.getByRole('table', { name: 'Output milestone latency', exact: true });
   await expect(await tableValue(outcomes, 'cues · display', 'Applicable')).toHaveText('1');
@@ -72,6 +74,7 @@ test('an authored milestone measures its own deadline and respects its request c
   await expect(field(properties, 'Milestone ID')).toHaveValue('display');
   await field(properties, 'Request classes').fill('operator');
   await button(studio, 'Run simulation').click();
+  await showAllMeasurements(studio);
   await expect(await tableValue(outcomes, 'cues · display', 'Offered')).toHaveText('1');
   await expect(await tableValue(outcomes, 'cues · display', 'Applicable')).toHaveText('0');
 
@@ -128,9 +131,10 @@ test('the two concert examples compare their common display and archive outcomes
   const display = comparison.getByRole('table', { name: 'stage-cues · display', exact: true });
   await expect(display.getByRole('row', { name: 'Applicable 3 3', exact: true })).toBeVisible();
   await expect(display.getByRole('row', { name: 'On time 1 3', exact: true })).toBeVisible();
-  // One 64-byte message on either 1 Gbps link takes .001512 ms. The public cues'
-  // critical paths incur 19 such delays in total for calls, one each for publication.
-  await expect(display.getByRole('row', { name: 'Mean observed latency (ms) 180.0096 20.0015', exact: true })).toBeVisible();
+  // One 64-byte message on either 1 Gbps link takes .001512 ms. With calls, the stage cues are displayed after
+  // 20, 220 and 420 ms of service and waiting (a matched reply resumes the desk ahead of queued cues) and 1 + 7 + 13 = 21
+  // such delays, so the mean is 220 + 21 × .001512 / 3 = 220.010584; publication adds one delay to 20 ms each.
+  await expect(display.getByRole('row', { name: 'Mean observed latency (ms) 220.0106 20.0015', exact: true })).toBeVisible();
   for (const workload of ['stage-cues', 'operator-notes']) {
     const archive = comparison.getByRole('table', { name: `${workload} · archive`, exact: true });
     await expect(archive.getByRole('row', { name: 'On time 3 3', exact: true })).toBeVisible();

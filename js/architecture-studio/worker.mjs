@@ -11,6 +11,8 @@ function outcomes(model, side) {
 
 function execute({ action, model, payload }) {
   if (action === 'sweep') return analyzeSweep(model, payload.specification);
+  // A variant of the open design, such as Test sensitivity's copy with more arrivals; the document is unchanged.
+  if (action === 'analyze-variant') return analyzeArchitecture(payload.model);
   if (action === 'compare-designs') {
     return { baseline: outcomes(payload.baseline, 'baseline'), candidate: outcomes(payload.candidate, 'candidate') };
   }

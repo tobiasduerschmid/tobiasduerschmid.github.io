@@ -17,11 +17,27 @@ function criticalValue(degrees: number): number {
 type Bounds = { minimum: number; maximum?: number };
 export const probabilityBounds: Bounds = { minimum: 0, maximum: 1 };
 
+/** Whether any replication drew a random number. Without draws every replication repeats the first exactly. */
+export type Sampling = { stochastic: boolean };
+
 function withBounds(mean: number, halfWidth: number, bounds?: Bounds) {
   return {
     low: Math.max(bounds?.minimum ?? -Infinity, mean - halfWidth),
     high: Math.min(bounds?.maximum ?? Infinity, mean + halfWidth),
   };
+}
+
+/**
+ * Bounds for an estimate whose replications all agree. A deterministic analysis is exact. In a stochastic analysis a
+ * probability that all `runs` replications observed as 1 (or 0) gets the one-sided 95% bound 0.05 ** (1 / runs)
+ * (Hanley and Lippman-Hand 1983); any other constant has no interval.
+ */
+function agreedBounds(mean: number, runs: number, sampling: Sampling, bounds?: Bounds): { low: number | null; high: number | null } {
+  if (!sampling.stochastic) return { low: mean, high: mean };
+  const unseen = 0.05 ** (1 / runs);
+  if (bounds === probabilityBounds && mean === 1) return { low: unseen, high: 1 };
+  if (bounds === probabilityBounds && mean === 0) return { low: 0, high: 1 - unseen };
+  return { low: null, high: null };
 }
 
 /** Online observations, using centered sums so nearby long durations retain their variance. */
@@ -76,10 +92,12 @@ export class Samples {
     return bins;
   }
 
-  interval(bounds?: Bounds): MeanEstimate {
+  /** One sample per replication: the Student interval of the mean, or `agreedBounds` when every sample is equal. */
+  interval(sampling: Sampling, bounds?: Bounds): MeanEstimate {
     const n = this.#count;
-    const mean = n ? this.#mean : null;
-    if (n < 2 || this.#squareSum <= 0) return { n, mean, low: null, high: null };
+    if (!n) return { n, mean: null, low: null, high: null };
+    const mean = this.#mean;
+    if (!sampling.stochastic || n < 2 || this.#squareSum <= 0) return { n, mean, ...agreedBounds(mean, n, sampling, bounds) };
     const standardError = Math.sqrt(this.#squareSum / (n - 1) / n);
     const halfWidth = criticalValue(n - 1) * standardError;
     return { n, mean, ...withBounds(this.#mean, halfWidth, bounds) };
@@ -94,7 +112,8 @@ export class ReplicationRatio {
     this.#observations.push({ numerator, denominator });
   }
 
-  interval(bounds?: Bounds): MeanEstimate {
+  /** The ratio of sums with a linearized replication interval, or `agreedBounds` when every replication has the same ratio. */
+  interval(sampling: Sampling, bounds?: Bounds): MeanEstimate {
     const n = this.#observations.length;
     const denominator = this.#observations.reduce((total, observation) => total + observation.denominator, 0);
     if (!denominator) return { n: 0, mean: null, low: null, high: null };
@@ -103,9 +122,8 @@ export class ReplicationRatio {
     const residuals = this.#observations.map(observation => observation.numerator - mean * observation.denominator);
     const availableRuns = this.#observations.filter(observation => observation.denominator > 0).length;
     const residualSquares = residuals.reduce((total, residual) => total + residual ** 2, 0);
-    if (availableRuns < 2 || residualSquares <= (Number.EPSILON * denominator) ** 2) {
-      return { n, mean, low: null, high: null };
-    }
+    const agreed = residualSquares <= (Number.EPSILON * denominator) ** 2;
+    if (!sampling.stochastic || availableRuns < 2 || agreed) return { n, mean, ...agreedBounds(mean, availableRuns, sampling, bounds) };
 
     // Linearize sum(Y)/sum(X) around the sample ratio to keep correlated events within a run together.
     const standardError = Math.sqrt(residualSquares * n / (n - 1)) / denominator;

@@ -219,3 +219,85 @@ html.dark-mode .architecture-studio .studio-dsl-editor {
 @media (max-width: 680px) {
   .architecture-studio .studio-dsl-editor > textarea { block-size: clamp(12em, 34vh, 18em); }
 }
+
+/* Tactic catalog: cards grouped by quality and category, each category a disclosure; each card has its approach,
+   costs, and one action. It spans the panel, above the style and tactic forms, so the cards use the full width. */
+.architecture-studio .studio-tactic-catalog {
+  margin-block: .6em 1em;
+  border: 1px solid var(--studio-divider);
+  border-radius: .35em;
+  padding: .5em .75em;
+  background: var(--studio-bg);
+}
+
+/* list-item restores the open/closed marker that the site's summary { display: block } removes. */
+.architecture-studio :is(.studio-tactic-catalog, .studio-tactic-category) > summary {
+  display: list-item;
+  min-block-size: 24px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.architecture-studio .studio-tactic-quality h3 { margin-block: 1em .3em; font-size: 1.2em; }
+.architecture-studio .studio-tactic-category { margin-block: .35em; }
+.architecture-studio .studio-tactic-category > summary { padding-block: .2em; color: var(--studio-text); }
+.architecture-studio .studio-tactic-category[open] > summary { margin-block-end: .5em; }
+.architecture-studio .studio-tactic-count { color: var(--studio-muted); font-weight: 400; }
+
+.architecture-studio .studio-tactic-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17em), 1fr));
+  gap: .7em;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.architecture-studio .studio-tactic-card {
+  display: flex;
+  flex-direction: column;
+  gap: .4em;
+  min-inline-size: 0;
+  padding: .6em .75em;
+  border: 1px solid var(--studio-border);
+  border-radius: .35em;
+  background: var(--studio-surface);
+  color: var(--studio-text);
+}
+
+.architecture-studio .studio-tactic-card h4 { margin: 0; font-size: 1.05em; font-weight: 700; line-height: 1.3; }
+.architecture-studio .studio-tactic-card dl { margin: 0; }
+.architecture-studio .studio-tactic-card dt { font-weight: 700; }
+.architecture-studio .studio-tactic-card dd { margin: 0 0 .3em; overflow-wrap: anywhere; }
+.architecture-studio .studio-tactic-card button { align-self: flex-start; margin-block-start: auto; }
+
+/* An element's own tactics and the values tactics make effective, in its properties. */
+.architecture-studio .studio-effective-value { margin-block: .25em 0; }
+
+/* An applied tactic on the canvas: a link row that reads "tactic {id}" and opens it for editing. */
+.architecture-studio button.studio-diagram-overlay-row[data-overlay="tactic"] {
+  border-inline-start: .2em solid var(--studio-accent);
+  font-weight: 700;
+}
+
+@media print {
+  .architecture-studio .studio-tactic-card { break-inside: avoid; }
+  .architecture-studio :is(.studio-tactic-card button, .studio-element-tactics) { display: none; }
+}
+
+/* A declared style: what its profile requires and its quality tradeoffs, beside the profile choice. */
+.architecture-studio .studio-style-guide { margin-block: .6em; }
+.architecture-studio .studio-style-guide h4 { margin-block: .7em .3em; font-size: 1.05em; }
+.architecture-studio .studio-style-requirements { margin-block: 0 .5em; padding-inline-start: 1.25em; }
+.architecture-studio .studio-style-requirements li { margin-block-end: .25em; overflow-wrap: anywhere; }
+.architecture-studio .studio-style-qualities { margin-block: .5em 0; overflow-wrap: anywhere; }
+.architecture-studio .studio-style-qualities cite { display: block; margin-block-start: .3em; color: var(--studio-muted); font-size: .9em; }
+
+/* The Architecture toolbar's Style control: the declared style and whether the design conforms, in words. */
+.architecture-studio .studio-style-status:has(> button[hidden]) { display: none; }
+.architecture-studio .studio-style-status > button {
+  max-inline-size: 100%;
+  min-block-size: 24px;
+  white-space: normal;
+  text-align: start;
+}

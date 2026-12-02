@@ -276,17 +276,47 @@ export function mountTacticExperiment(root, host, openDefinition) {
     }
   });
 
-  return current => {
-    const draft = fields?.read();
-    inspection = current;
-    showAppliedTactics(applied, inspection, openDefinition, edit, remove);
-    clearPlan();
-    if (originalId && !inspection.applications.some(item => item.id === originalId)) {
+  function announceForm(message) {
+    status.textContent = message;
+    tactic.focus();
+  }
+
+  return {
+    refresh(current) {
+      const draft = fields?.read();
+      inspection = current;
+      showAppliedTactics(applied, inspection, openDefinition, edit, remove);
+      clearPlan();
+      if (originalId && !inspection.applications.some(item => item.id === originalId)) {
+        originalId = undefined;
+        fields = undefined;
+      }
+      if (draft && fields) render(draft, choicesForCurrent());
+      else useExample({ keepId: false });
+    },
+    /** Start a new application from a prefilled `{ id, request }` and move focus to the form. */
+    prefill(application) {
       originalId = undefined;
-      fields = undefined;
-    }
-    if (draft && fields) render(draft, choicesForCurrent());
-    else useExample({ keepId: false });
+      tactic.value = application.request.id;
+      clearPlan();
+      render(application, inspection);
+      announceForm(`${tacticDefinitions[application.request.id].label} is ready to preview.`);
+    },
+    /** Start a new application of `tacticId` from example parameters. */
+    start(tacticId) {
+      originalId = undefined;
+      tactic.value = tacticId;
+      useExample({ keepId: false });
+      announceForm(`${tacticDefinitions[tacticId].label} is ready to preview with example parameters.`);
+    },
+    /** Open a saved application for editing; false when the design no longer holds it. */
+    edit(applicationId) {
+      const application = inspection.applications.find(item => item.id === applicationId);
+      if (!application) return false;
+      edit(application);
+      status.textContent = `Editing tactic ${applicationId}.`;
+      return true;
+    },
   };
 }
 

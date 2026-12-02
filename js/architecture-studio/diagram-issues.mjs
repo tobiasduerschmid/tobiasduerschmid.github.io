@@ -1,5 +1,8 @@
 import { connectorAttachmentEdge, connectorInstanceNode } from './diagram-connectors.mjs';
-import { networkIn, networkLinkId, networkOut } from './diagram-network.mjs';
+import { connectorView, elementNodeId } from './diagram-connector-view.mjs';
+import { elementSlots, slotOf } from './connector-composition.mjs';
+import { elementRules } from './analysis.mjs';
+import { networkIn, networkLinkId, networkOut, siteLinkEdgeId, siteLinkOut, siteNodeId } from './diagram-network.mjs';
 
 const topology = { kind: 'topology' };
 const deployment = { kind: 'deployment' };
@@ -12,6 +15,22 @@ function member(scope, view, address) {
   const kind = scope.instances?.some(item => item.id === id) ? 'instance'
     : scope.assemblies?.some(item => item.id === id) ? 'assembly' : null;
   return kind ? node(view, `${kind}:${id}`, port) : undefined;
+}
+
+// A rule about the element list as a whole concerns one element: the one that waits, distributes, or must go.
+const listRuleSlots = new Map([
+  [elementRules.bufferForWaiting, () => 'deliver'],
+  [elementRules.readyForSharedWaiting, () => 'distribute'],
+  [elementRules.directOnly, slots => (slots.includes('join') ? 'join' : 'reply')],
+  [elementRules.joinOrReply, () => 'reply'],
+  [elementRules.replyNeedsCallRoles, () => 'reply'],
+]);
+
+/** The element slot (`elementSlots` entry) a connector type's element issue concerns, or undefined for a missing one. */
+function concernedSlot(issue, elements, index) {
+  const present = elements.map(element => element && slotOf(element));
+  const slot = index !== undefined ? present[Number(index)] : listRuleSlots.get(issue.message)?.(present);
+  return present.includes(slot) ? elementSlots.find(candidate => candidate.slot === slot) : undefined;
 }
 
 /** Resolve a validator's authored path against the document that caused it, before the index can move. */
@@ -57,6 +76,8 @@ function sourceLocation(model, issue) {
     }
     case 'hosts': return target(`Device ${item.id}`, node(deployment, `host:${item.id}`), 'Show device');
     case 'networkLinks': return target(`${item.from} → ${item.to}`, edge(deployment, networkLinkId(item.id)), 'Show device link');
+    case 'sites': return target(`Site ${item.id}`, node(deployment, siteNodeId(item.id)), 'Show site');
+    case 'siteLinks': return target(`${item.from} ↔ ${item.to}`, edge(deployment, siteLinkEdgeId(item.id)), 'Show site link');
     case 'instances':
     case 'assemblies': return target(`Component ${item.id}`, member(scope, view, item.id), 'Show component');
     case 'types': {
@@ -67,7 +88,16 @@ function sourceLocation(model, issue) {
       if (part && field === 'handlers') return target(`${item.id} behavior for ${part.input}`, node(behavior, `handler:${child}`), 'Show handler');
       return target(`Component type ${item.id}`, node({ kind: 'library' }, `type:${item.id}`), 'Show type');
     }
-    case 'connectorTypes': return target(`Connector type ${item.id}`, node({ kind: 'library' }, `connector-type:${item.id}`), 'Show connector type');
+    case 'connectorTypes': {
+      if (field !== 'elements' || !Array.isArray(item.elements)) {
+        return target(`Connector type ${item.id}`, node({ kind: 'library' }, `connector-type:${item.id}`), 'Show connector type');
+      }
+      // A problem in the element list points to the card of the element it concerns in the type's connector view.
+      const slot = concernedSlot(issue, item.elements, child);
+      const view = connectorView(item.id);
+      return slot ? target(`Connector type ${item.id} · ${slot.label}`, node(view, elementNodeId(slot.slot)), 'Show element')
+        : target(`Connector type ${item.id}`, { view }, 'Open connector');
+    }
     default: return { title: item.id };
   }
 }
@@ -106,7 +136,14 @@ export function diagramProblems(model, issues, idPrefix = 'studio-problem') {
       targets.push(from, node(deployment, `host:${toHost}`, networkIn));
       actions.unshift({ label: 'Show in Deployment', target: from });
     }
-    return { id: `${idPrefix}-${index + 1}`, title: origin.title, message: issue.message,
+    if (issue.networkSites) {
+      const { from, to } = issue.networkSites;
+      const source = node(deployment, siteNodeId(from), siteLinkOut);
+      targets.push(source, node(deployment, siteNodeId(to)));
+      actions.unshift({ label: 'Show in Deployment', target: source });
+    }
+    const title = origin.title ?? (issue.networkSites && `Sites ${issue.networkSites.from} and ${issue.networkSites.to}`);
+    return { id: `${idPrefix}-${index + 1}`, title, message: issue.message,
       actions, targets: targets.filter(Boolean) };
   });
 }
@@ -173,7 +210,7 @@ export function runAdvisories(model, inspection, { unreachableOutputs = [], exec
     const milestoneIndex = milestones.findIndex(milestone => milestone.id === milestoneId);
     const output = milestones[milestoneIndex]?.output ?? workload.completion;
     const field = milestoneIndex < 0 ? 'completion' : `observations[${milestoneIndex}].output`;
-    const controls = milestoneIndex < 0 ? 'Inject at input and Observe output' : 'the observed output in this milestone';
+    const controls = milestoneIndex < 0 ? 'the Arrives at and Completes at fields' : 'the observed output in this milestone';
     const arrivals = samples.filter(sample => sample.workloadId === workloadId);
     const evidence = arrivals.reduce((found, sample) => found ?? handoff(sample), undefined);
     observations.push({

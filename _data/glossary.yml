@@ -451,6 +451,11 @@
   description: A compact, signed token format used for authentication and information exchange. A JWT is three Base64url-encoded segments — header, payload, and signature — separated by dots.
   related: [OAuth, JSON, API]
 
+- term: LAN
+  definition: Local Area Network
+  description: A network that joins the computers of one building or campus. In Architecture Studio, LAN is the default site profile, with 0.2 ms of delay and 1000 Mbps of bandwidth.
+  related: [Mbps, ms]
+
 - term: LBYL
   definition: Look Before You Leap
   description: A programming style that checks whether an operation appears valid before attempting it. External state can change between a check and the operation, so failure handling may still be needed.
@@ -503,7 +508,7 @@
 
 - term: Mbps
   definition: Megabits per second
-  description: A decimal data rate of one million bits per second. In Architecture Studio, it is the serialization capacity of one physical link direction.
+  description: A decimal data rate of one million bits per second. In Architecture Studio, it is the serialization capacity of a site's outgoing lane or of one direction of a site link or physical link.
   related: [MB, ms]
 
 - term: ms

@@ -1,4 +1,5 @@
-import { idOptions, node, numberField, selectField, wrapField } from './editor-forms.mjs';
+import { fieldGrid, idOptions, node, numberField, readFields, selectField, wrapField } from './editor-forms.mjs';
+import { defaultSizeClass, sizeClasses, sizeClassFor } from './network-profiles.mjs';
 import {
   disclosure, editableSequence, fieldValues, identifierField, optionalSelect,
 } from './diagram-properties-controls.mjs';
@@ -14,10 +15,26 @@ export function componentTypeProperties(form, record) {
   return fieldValues(form, fields);
 }
 
-function portProperties(form, record) {
-  return fieldValues(form, {
-    id: identifierField('Port ID', record.id), event: identifierField('Event type', record.event),
+/** Payload size of the port's event type: a size class fills Bytes, and Bytes that match no class read Custom. */
+function payloadFields(bytes) {
+  const options = [...sizeClasses.map(size => ({ value: size.id, label: `${size.label} (${size.bytes.toLocaleString('en')} B)` })),
+    { value: 'custom', label: 'Custom' }];
+  const sizeClass = selectField('Payload size', options, sizeClassFor(bytes));
+  const exact = numberField('Bytes', bytes, { integer: true, max: 1e9 });
+  sizeClass.control.addEventListener('change', () => {
+    const chosen = sizeClasses.find(size => size.id === sizeClass.control.value);
+    if (chosen) exact.control.value = String(chosen.bytes);
   });
+  exact.control.addEventListener('input', () => { sizeClass.control.value = sizeClassFor(exact.read()); });
+  return { sizeClass, exact };
+}
+
+function portProperties(form, record, type, model) {
+  const fields = { id: identifierField('Port ID', record.id), event: identifierField('Event type', record.event) };
+  const { sizeClass, exact } = payloadFields(model.eventSizes?.[record.event] ?? defaultSizeClass.bytes);
+  form.append(fieldGrid({ ...fields, sizeClass, exact }),
+    node('p', 'The payload size belongs to the event type, so every port that carries it sends this many bytes between devices.', 'studio-help'));
+  return () => ({ ...readFields(fields), payloadBytes: exact.read() });
 }
 
 function stateProperties(form, record) {

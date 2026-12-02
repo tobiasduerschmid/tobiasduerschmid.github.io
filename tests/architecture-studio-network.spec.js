@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { showAllMeasurements } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 
 const button = (area, name) => area.getByRole('button', { name, exact: typeof name === 'string' });
@@ -19,6 +20,8 @@ function design() {
     workloads: [{ id: 'pulse', target: 'sender.in', completion: 'receiver.out', schedule: 'once', startMs: 0,
       intervalMs: null, untilMs: null, deadlineMs: 17 }],
     experiment: { horizonMs: 20, replications: 1, seed: 1 },
+    // An empty link list selects explicit device links; without the key the design would use sites.
+    networkLinks: [],
   };
 }
 
@@ -42,7 +45,7 @@ async function openDeployment(page, model) {
 test('deployment port wiring exposes link settings that determine application latency', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   const { studio, canvas, properties } = await openDeployment(page, design());
-  // An imported design may omit networkLinks. Opening it preserves the draft so its missing route can be repaired.
+  // An imported design may declare no explicit links yet. Opening it preserves the draft so its missing route can be repaired.
   await button(studio, 'Run simulation').click();
   await expect(studio.getByRole('alert').filter({ hasText: /Edge.*Core/ })).toBeVisible();
   await expect(studio.getByRole('table', { name: 'Observed workload latency' })).toHaveCount(0);
@@ -62,12 +65,14 @@ test('deployment port wiring exposes link settings that determine application la
   await field(properties, 'Pulse size (bytes)').fill('250');
   await button(properties, 'Save properties').click();
   await button(studio, 'Run simulation').click();
+  await showAllMeasurements(studio);
   const timing = studio.getByRole('table', { name: 'Observed workload latency', exact: true });
   await expect(timing).toBeVisible();
   const headings = await timing.getByRole('columnheader').allTextContents();
   const row = timing.getByRole('row').filter({ has: page.getByRole('rowheader', { name: 'pulse', exact: true }) });
   // 2 ms sender + 4 ms logical delay + 7 ms propagation + 1 ms transferring 250 B at 2 Mbps + 3 ms receiver.
   await expect(row.getByRole('cell').nth(headings.indexOf('Mean (ms)') - 1)).toHaveText('17');
+  await showAllMeasurements(studio);
   const links = studio.getByRole('table', { name: 'Physical network links', exact: true });
   const linkColumns = await links.getByRole('columnheader').allTextContents();
   const direction = links.getByRole('row').filter({ has: page.getByRole('rowheader', { name: /Edge → Core/ }) });
@@ -89,6 +94,7 @@ test('Relay traffic stops when its antenna link is removed and resumes when the 
 
   async function expectTraffic() {
     await button(studio, 'Run simulation').click();
+    await showAllMeasurements(studio);
     const links = studio.getByRole('table', { name: 'Physical network links', exact: true });
     await expect(links).toBeVisible();
     const headings = await links.getByRole('columnheader').allTextContents();
@@ -145,10 +151,10 @@ test('reconnecting a device link preserves its bandwidth and can be undone', asy
   await expect(link).toBeVisible();
 });
 
-test('an unwired saved Relay reloads intact with its own route diagnosis', async ({ page }) => {
+test('a saved Relay without links reloads intact and runs on the site network', async ({ page }) => {
   const { studioExamples } = await import('../js/architecture-studio/examples.mjs');
   const archived = structuredClone(studioExamples.find(example => example.id === 'relay').model);
-  // Earlier saved projects predate explicit physical links and payload sizes.
+  // Earlier saved projects predate explicit physical links and payload sizes; they now use the implicit Local site.
   delete archived.networkLinks;
   delete archived.eventSizes;
   archived.title = 'Relay with my tuned receiver';
@@ -157,7 +163,10 @@ test('an unwired saved Relay reloads intact with its own route diagnosis', async
   await page.reload();
   await expect(studio.getByRole('heading', { name: archived.title, exact: true })).toBeVisible();
   await button(studio, 'Run simulation').click();
-  await expect(studio.getByRole('alert').filter({ hasText: /Antenna.*Compute/ })).toBeVisible();
+  await showAllMeasurements(studio);
+  await expect(studio.getByRole('table', { name: 'Physical network links', exact: true })
+    .getByRole('rowheader', { name: /egress:Antenna · Antenna → Local/ })).toBeVisible();
+  await expect(studio.getByRole('alert').filter({ hasText: /Antenna.*Compute/ })).toHaveCount(0);
   await studio.getByText('Model forms', { exact: true }).click();
   await button(studio, 'Model JSON').click();
   expect(JSON.parse(await field(studio, 'Model JSON source').inputValue())).toEqual(archived);

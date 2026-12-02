@@ -1,63 +1,10 @@
-import { namedConnectorProtocols } from './analysis.mjs';
+import { connectorLabel } from './analysis.mjs';
 import { wrapField } from './editor-forms.mjs';
-import { mountStudioProblems } from './editor-problems.mjs';
 import { renderExecutionSequences } from './editor-sequences.mjs';
+import { element, interval, number, percent, table } from './editor-result-format.mjs';
+import { renderResultSummary } from './editor-results-summary.mjs';
 
-const decimal = new Intl.NumberFormat('en', { maximumFractionDigits: 4 });
-const percentage = new Intl.NumberFormat('en', { style: 'percent', maximumFractionDigits: 2 });
-
-function element(tag, text, className) {
-  const node = document.createElement(tag);
-  if (text != null) node.textContent = text;
-  if (className) node.className = className;
-  return node;
-}
-
-export function number(value) {
-  if (!Number.isFinite(value)) return 'Unavailable';
-  if (value !== 0 && Math.abs(value) < 0.0001) return value.toExponential(3);
-  return decimal.format(value);
-}
-
-export function percent(value) {
-  return Number.isFinite(value) ? percentage.format(value) : 'Unavailable';
-}
-
-function interval(stats, format = number) {
-  if (!stats?.n) return 'Unavailable';
-  const bounds = stats.low == null || stats.high == null ? '' : ` (${format(stats.low)} to ${format(stats.high)})`;
-  return `${format(stats.mean)}${bounds}`;
-}
-
-export function table(caption, columns, rows) {
-  const region = element('div', null, 'studio-table-scroll');
-  region.setAttribute('role', 'region');
-  region.setAttribute('aria-label', `${caption} table`);
-  region.tabIndex = 0;
-  const tableNode = element('table');
-  tableNode.append(element('caption', caption));
-  const heading = tableNode.createTHead().insertRow();
-  for (const name of columns) {
-    const cell = element('th', name);
-    cell.scope = 'col';
-    heading.append(cell);
-  }
-  const body = tableNode.createTBody();
-  for (const values of rows) {
-    const row = body.insertRow();
-    const rowHeading = element('th', values[0]);
-    rowHeading.scope = 'row';
-    row.append(rowHeading);
-    for (const value of values.slice(1)) {
-      const cell = element('td');
-      if (value instanceof HTMLElement) cell.append(value);
-      else cell.textContent = value;
-      row.append(cell);
-    }
-  }
-  region.append(tableNode);
-  return region;
-}
+export { number, percent, table };
 
 const durationColumns = ['Minimum (ms)', 'Maximum (ms)', 'Mean (ms)', 'Range (ms)', 'Standard deviation (ms)'];
 
@@ -145,67 +92,6 @@ function overview(result) {
   return list;
 }
 
-function workloadOutcomes(workloads, workloadExecutions, workloadDefinitions = []) {
-  const section = element('section', null, 'studio-workload-outcomes');
-  const heading = element('h3', 'Workload outcomes');
-  heading.id = 'architecture-studio-workload-outcomes';
-  section.setAttribute('aria-labelledby', heading.id);
-  const cards = element('div', null, 'studio-outcome-cards');
-  const definitions = new Map(workloadDefinitions.map(workload => [workload.id, workload]));
-  section.append(heading, cards);
-
-  for (const [index, workload] of workloads.entries()) {
-    const card = element('article', null, 'studio-outcome-card');
-    const label = element('h4', workload.id);
-    label.id = `architecture-studio-outcome-${index}`;
-    card.setAttribute('aria-labelledby', label.id);
-    const observed = element('p', `${number(workload.observed)} of ${number(workload.arrivals)} observed`, 'studio-outcome-count');
-    const definition = definitions.get(workload.id);
-    if (definition) observed.append(` at ${definition.completion}`);
-    const stats = element('dl', null, 'studio-outcome-metrics');
-    const failed = (workload.assertions ?? []).reduce((count, check) => count + check.failed, 0);
-    const deadline = definition ? ` · ${number(definition.deadlineMs)} ms deadline` : '';
-    const metrics = [
-      ['On time', workload.eligible ? `${number(workload.onTime)} of ${number(workload.eligible)} eligible${deadline}` : 'No eligible arrivals'],
-      ['95th-percentile observed latency', Number.isFinite(workload.latency.p95Ms) ? `${number(workload.latency.p95Ms)} ms` : 'Unavailable'],
-      ['Failed output checks', workload.assertions?.length ? number(failed) : 'None configured'],
-    ];
-    if (workload.unobserved) metrics.push(['Unobserved at run end', number(workload.unobserved)]);
-    if (workload.rightCensored) metrics.push(['Arrivals without their full deadline window', number(workload.rightCensored)]);
-    for (const [name, value] of metrics) {
-      const metric = element('div');
-      metric.append(element('dt', name), element('dd', value));
-      stats.append(metric);
-    }
-    card.append(label, observed, stats);
-    if (workload.observations?.length) {
-      const milestones = element('ul', null, 'studio-outcome-milestones');
-      milestones.setAttribute('aria-label', 'Output milestones');
-      for (const observation of workload.observations) {
-        const outcome = !observation.applicable ? 'Not applicable' : observation.eligible
-          ? `${number(observation.onTime)} of ${number(observation.eligible)} on time (${number(observation.deadlineMs)} ms deadline)`
-          : 'No eligible arrivals';
-        const item = element('li');
-        item.append(element('strong', observation.id), ` · ${outcome}`);
-        milestones.append(item);
-      }
-      card.append(milestones);
-    }
-    const open = workloadExecutions?.get(workload.id);
-    if (open) {
-      const action = element('button', 'View execution', 'studio-view-execution');
-      action.type = 'button';
-      action.setAttribute('aria-label', `View execution for ${workload.id}`);
-      action.addEventListener('click', open);
-      card.append(action);
-    } else if (workload.arrivals) {
-      card.append(element('p', 'No retained executions for this workload.', 'studio-help'));
-    }
-    cards.append(card);
-  }
-  return section;
-}
-
 function exactAnalysis(exact) {
   const contents = [element('h3', 'Exact model calculations')];
   if (exact.handlers.length) {
@@ -265,9 +151,21 @@ function simulatedAnalysis(simulated) {
       simulated.hosts.map(host => [host.id, interval(host.availability, percent), interval(host.utilization, percent), interval(host.energyJ), interval(host.observedWindowEnergyJ)])),
     table('Simulated instance execution', ['Instance', 'Completed services', ...observedDurationColumns],
       simulated.instances.map(instance => [instance.id, number(instance.execution.n), ...observedDurations(instance.execution)])),
+    table('Simulated instance waiting', ['Instance', 'Jobs started', ...observedDurationColumns],
+      simulated.instances.map(instance => [instance.id, number(instance.waiting.n), ...observedDurations(instance.waiting)])),
     table('Simulated admission and interruptions', ['Instance', 'Rejected arrivals', 'Aborted jobs'],
       simulated.instances.map(instance => [instance.id, number(instance.rejected), number(instance.aborted)])),
+    table('Rejected arrivals by cause', ['Instance', 'Queue full', 'Host down', 'No matching handler'],
+      simulated.instances.map(({ id, rejectedBy }) => [id, number(rejectedBy.queueFull), number(rejectedBy.hostDown), number(rejectedBy.noHandler)])),
+    ...connectorTable(simulated.connectors),
   ];
+}
+
+function connectorTable(connectors) {
+  if (!connectors.length) return [];
+  return [table('Simulated connectors', ['Connector', 'Delivered', 'Dropped', 'Mean time in connector (ms)'],
+    connectors.map(connector => [connector.id, number(connector.delivered), number(connector.dropped),
+      connector.transit ? number(connector.transit.meanMs) : 'Not buffered']))];
 }
 
 function traceValue(value) {
@@ -425,6 +323,18 @@ function traceView(result, context) {
   return details;
 }
 
+// Whether "All measurements" is open, per Results container: it survives a rerun within the page.
+const measurementsOpen = new WeakMap();
+
+function allMeasurements(container, contents) {
+  const details = element('details', null, 'studio-all-measurements');
+  details.dataset.studioAllMeasurements = '';
+  details.open = measurementsOpen.get(container) ?? false;
+  details.append(element('summary', 'All measurements'), ...contents);
+  details.addEventListener('toggle', () => measurementsOpen.set(container, details.open));
+  return details;
+}
+
 export function renderStudioResults(container, result, context = {}) {
   if (!result) {
     container.replaceChildren(element('p', 'Run the current design to see exact calculations, simulation estimates, and the event trace.'));
@@ -437,27 +347,24 @@ export function renderStudioResults(container, result, context = {}) {
   } else {
     styles.push(element('p', 'No style diagnostics were reported.'));
   }
-  const notes = [];
-  if (context.advisories?.length) {
-    const findings = element('div');
-    mountStudioProblems(findings, context.showDiagramLocation)(context.advisories);
-    notes.push(element('h3', 'Run checks'), findings);
-  }
   const sequences = result.executionSequences && renderExecutionSequences(result.executionSequences, result.experiment.seed, context);
-  const outcomes = workloadOutcomes(result.simulated.workloads, sequences?.workloadExecutions, context.workloadDefinitions);
-  container.replaceChildren(outcomes, ...notes, overview(result),
-    ...(sequences ? [sequences.section] : []), ...milestoneAnalysis(result.simulated.workloads),
-    ...exactAnalysis(result.exact), ...simulatedAnalysis(result.simulated), ...styles, traceView(result, context));
+  const summary = renderResultSummary(result, { ...context, workloadExecutions: sequences?.workloadExecutions });
+  const measurements = allMeasurements(container, [overview(result), ...milestoneAnalysis(result.simulated.workloads),
+    ...exactAnalysis(result.exact), ...simulatedAnalysis(result.simulated), ...styles]);
+  container.replaceChildren(...summary, ...(sequences ? [sequences.section] : []), measurements, traceView(result, context));
 }
 
-function connectorSummary({ reference, type, kind, attachments, settings }) {
+function connectorSummary({ reference, type, kind, attachments, elements }) {
   const arms = attachments.map(arm => {
     const path = arm.direction === 'input' ? `${arm.authoredEndpoint} to ${arm.role}` : `${arm.role} to ${arm.authoredEndpoint}`;
     return arm.match === undefined ? path : `${path} (match ${arm.match})`;
   });
-  const label = namedConnectorProtocols[kind].label;
-  const timing = settings.replyDelayMs === undefined ? `${number(settings.delayMs)} ms`
-    : `${number(settings.delayMs)} ms request, ${number(settings.replyDelayMs)} ms reply`;
+  const label = connectorLabel({ kind, elements });
+  // Every connector has a Transfer element; only call–return has Reply, with its own delay for the way back.
+  const transfer = elements.find(part => part.element === 'transfer');
+  const reply = elements.find(part => part.element === 'reply');
+  const timing = reply ? `${number(transfer.delayMs)} ms request, ${number(reply.replyDelayMs)} ms reply`
+    : `${number(transfer.delayMs)} ms`;
   return [`${reference} : ${type} (${label}, ${timing})`, ...arms].join(' · ');
 }
 

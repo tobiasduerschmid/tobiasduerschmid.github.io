@@ -1,7 +1,16 @@
 import { diagramScope, diagramSnapshot, diagramType } from './diagram-projection.mjs';
 import { normalizeOutcomeMass } from './diagram-edit-utils.mjs';
+import { defaultSizeClass } from './network-profiles.mjs';
 import { diagramConnectorUpdate, removeDiagramConnector, removeMemberConnectorArms } from './diagram-connectors.mjs';
-import { networkLinkId, updateNetworkSettings } from './diagram-network.mjs';
+import { connectorChoiceOf } from './connector-catalog.mjs';
+import { convertConnector } from './connector-conversion.mjs';
+import {
+  customizeConnectorCopy, customizeConnectorType, removeConnectorElement, setConnectorElement, slotOf,
+} from './connector-composition.mjs';
+import { connectorView } from './diagram-connector-view.mjs';
+import {
+  networkLinkId, placeHostInSite, removeSite, removeSiteLink, siteLinkEdgeId, updateNetworkSettings, updateSite,
+} from './diagram-network.mjs';
 import {
   amendHostRoles, authoredScopes, changeHostId, connectorSiblings, memberConnections, renameConnection, renameDefinitionPort, renameMember,
   requireUnusedConnection, requireUnusedMember, requireUnusedPort,
@@ -49,10 +58,22 @@ function updateConnection(model, scope, entry, patch) {
   return selected(entry, `connection:${link.id}`);
 }
 
+/** Set the service time of single-outcome handlers, by handler index. The change applies to every instance of the type. */
+function setProcessingTimes(type, processing) {
+  for (const [index, durationMs] of Object.entries(processing)) {
+    const outcomes = type.handlers[index]?.outcomes;
+    if (outcomes?.length !== 1) throw new Error('Edit a handler with several outcomes in its behavior view.');
+    if (!Number.isFinite(durationMs) || durationMs < 0) throw new Error('Enter a processing time of 0 ms or more.');
+    outcomes[0].durationMs = durationMs;
+  }
+}
+
 function updateMember(model, scope, entry, patch) {
   const member = entry.record;
-  if (patch.id !== undefined) renameMember(model, scope, member.id, patch.id);
-  replace(member, patch);
+  const { processing, ...fields } = patch;
+  if (processing) setProcessingTimes(record(model.types, member.type), processing);
+  if (fields.id !== undefined) renameMember(model, scope, member.id, fields.id);
+  replace(member, fields);
   return selected(entry, `${entry.kind}:${member.id}`);
 }
 
@@ -66,9 +87,11 @@ function updateAllocation(model, scope, entry, patch) {
 
 function updateHost(model, scope, entry, patch) {
   const host = entry.record;
-  if (patch.id !== undefined) changeHostId(model, scope, host.id, patch.id);
-  if (entry.kind === 'host-role') return selected(entry, `host-role:${patch.id ?? host.id}`);
-  replace(host, patch);
+  const { site, ...fields } = patch;
+  if (fields.id !== undefined) changeHostId(model, scope, host.id, fields.id);
+  if (entry.kind === 'host-role') return selected(entry, `host-role:${fields.id ?? host.id}`);
+  replace(host, fields);
+  if (site !== undefined) placeHostInSite(host, site);
   return selected(entry, `host:${host.id}`);
 }
 
@@ -119,16 +142,24 @@ function typePortReferences(type, direction, before, after) {
   if (!source) for (const route of type.routes ?? []) if (route.output === before) route.output = after;
 }
 
+/** A size is recorded only when it differs from what the event type already sends, so unchanged documents keep their shape. */
+function setPayloadSize(model, event, bytes) {
+  if (bytes === (model.eventSizes?.[event] ?? defaultSizeClass.bytes)) return;
+  model.eventSizes = { ...model.eventSizes, [event]: bytes };
+}
+
 function updatePort(model, view, scope, entry, patch) {
   const inBehavior = view.kind === 'behavior';
   const direction = `${entry.kind}s`;
   const definition = inBehavior ? diagramType(model, view) : scope;
   const port = entry.record;
-  if (patch.id !== undefined && patch.id !== port.id) {
-    renameDefinitionPort(model, definition, direction, port.id, patch.id, !inBehavior);
-    if (inBehavior) typePortReferences(definition, direction, port.id, patch.id);
+  const { payloadBytes, ...fields } = patch;
+  if (fields.id !== undefined && fields.id !== port.id) {
+    renameDefinitionPort(model, definition, direction, port.id, fields.id, !inBehavior);
+    if (inBehavior) typePortReferences(definition, direction, port.id, fields.id);
   }
-  replace(port, patch);
+  replace(port, fields);
+  if (payloadBytes != null) setPayloadSize(model, port.event, payloadBytes);
   return selected(entry, `${entry.kind}:${port.id}`);
 }
 
@@ -146,8 +177,19 @@ function updateState(type, entry, patch) {
   return selected(entry, `state:${id}`);
 }
 
+/** Add a copy of a type's ports and behavior under the name {id}Copy, numbered when that name is taken. */
+function duplicateType(model, type) {
+  const taken = new Set(model.types.map(item => item.id));
+  const base = `${type.id.slice(0, 34)}Copy`;
+  let id = base;
+  for (let suffix = 2; taken.has(id); suffix += 1) id = `${base}${suffix}`;
+  model.types.splice(model.types.indexOf(type) + 1, 0, { ...structuredClone(type), id });
+  return { select: { kind: 'node', id: `type:${id}` } };
+}
+
 function updateType(model, view, entry, patch) {
   const type = entry.record;
+  if (patch.duplicate) return duplicateType(model, type);
   const before = type.id;
   const { portRenames, ...fields } = patch;
   for (const direction of ['inputs', 'outputs']) {
@@ -165,6 +207,28 @@ function updateType(model, view, entry, patch) {
   return {
     ...selected(entry, `type:${type.id}`),
     ...(view.kind === 'behavior' && type.id !== before && { open: { ...view, typeId: type.id } }),
+  };
+}
+
+/** Customize a type in place, or patch it; a type renamed in its own connector view reopens under its new name. */
+function updateConnectorDefinition(model, view, entry, patch) {
+  if (patch.customize) {
+    customizeConnectorType(entry.record);
+    return { ...selected(entry), notice: `${entry.record.id} now has its own elements. Add, remove or change them here.` };
+  }
+  const before = entry.record.id;
+  const result = diagramConnectorUpdate(model, entry, patch);
+  const renamed = view.kind === 'connector' && entry.record.id !== before;
+  return { ...result, ...(renamed && { open: connectorView(entry.record.id) }) };
+}
+
+/** Give a placed connector a customized copy of its type, and open the copy. */
+function customizeCopy(model, entry) {
+  const shared = entry.record.type;
+  const copy = customizeConnectorCopy(model, entry.record);
+  return {
+    ...selected(entry), open: connectorView(copy.id),
+    notice: `${entry.record.id} now uses ${copy.id}, a copy of ${shared} with its own elements. Add, remove or change them here.`,
   };
 }
 
@@ -196,11 +260,19 @@ function updateNode({ model, view, scope, entry, patch }) {
     case 'network-settings':
       updateNetworkSettings(model, patch);
       return selected(entry);
-    case 'connector-type':
+    case 'site': return { select: { kind: 'node', id: updateSite(model, entry.record.id, patch) } };
+    case 'site-link':
+      replace(entry.record, patch);
+      return selected(entry, siteLinkEdgeId(entry.record.id));
+    case 'connector-type': return updateConnectorDefinition(model, view, entry, patch);
     case 'connector-attachment': return diagramConnectorUpdate(model, entry, patch);
     case 'connector-instance':
+      if (patch.customize) return customizeCopy(model, entry);
       if (patch.id !== undefined) renameMember(model, scope, entry.record.id, patch.id);
       return diagramConnectorUpdate(model, entry, patch);
+    case 'connector-element':
+      setConnectorElement(model, view.typeId, slotOf(entry.record), patch);
+      return selected(entry);
     case 'connection': return updateConnection(model, scope, entry, patch);
     case 'allocation': return updateAllocation(model, scope, entry, patch);
     case 'instance': return updateMember(model, scope, entry, patch);
@@ -298,6 +370,8 @@ function removeEntry({ model, view, scope, entry }) {
   const type = view.kind === 'behavior' ? diagramType(model, view) : null;
   switch (entry.kind) {
     case 'network-link': model.networkLinks = collectionWithout(model.networkLinks, item); break;
+    case 'site': removeSite(model, item.id); break;
+    case 'site-link': removeSiteLink(model, item); break;
     case 'connector-type':
     case 'connector-attachment': removeDiagramConnector(model, scope, entry); break;
     case 'connector-instance':
@@ -305,6 +379,7 @@ function removeEntry({ model, view, scope, entry }) {
       removeDiagramConnector(model, scope, entry);
       break;
     case 'type': removeType(model, item); break;
+    case 'connector-element': removeConnectorElement(model, view.typeId, slotOf(item)); break;
     case 'assembly': {
       if (view.kind === 'library') removeAssembly(model, item);
       else removeMember(model, scope, 'assemblies', item);
@@ -354,10 +429,18 @@ function editableDraft(model, view, selection) {
   return { model: next, view, scope: diagramScope(next, view), entry };
 }
 
-/** Patch the selected authored record, preserving fields and relevant model references. */
+/**
+ * Patch the selected authored record, preserving fields and relevant model references. A changed `connectorType`
+ * (a Connector type choice) converts the selected connector instead, in one edit.
+ */
 export function diagramUpdate(model, view, selection, patch) {
+  const { connectorType: choice, ...fields } = patch;
+  if (choice !== undefined) {
+    const item = findEntry(diagramSnapshot(model, view), selection);
+    if (item && choice !== connectorChoiceOf(item)) return convertConnector(model, view, item, choice);
+  }
   const draft = editableDraft(model, view, selection);
-  return { model: draft.model, ...updateNode({ ...draft, patch: structuredClone(patch) }) };
+  return { model: draft.model, ...updateNode({ ...draft, patch: structuredClone(fields) }) };
 }
 
 /** Remove the selected authored record only when its remaining references will still be valid. */

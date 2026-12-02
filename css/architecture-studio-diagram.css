@@ -156,7 +156,7 @@ html.dark-mode .architecture-studio {
 
 .architecture-studio .studio-popover > summary::-webkit-details-marker { display: none; }
 
-.architecture-studio :is(.studio-popover > summary, .studio-palette-toggle)::after {
+.architecture-studio :is(.studio-popover > summary, .studio-guide summary, .studio-palette-toggle)::after {
   content: "";
   inline-size: .36em;
   block-size: .36em;
@@ -166,7 +166,7 @@ html.dark-mode .architecture-studio {
   transform: rotate(45deg);
 }
 
-.architecture-studio :is(.studio-popover[open] > summary, .studio-palette-toggle[aria-expanded="true"])::after {
+.architecture-studio :is(.studio-popover[open] > summary, .studio-guide details[open] > summary, .studio-palette-toggle[aria-expanded="true"])::after {
   transform: rotate(225deg);
 }
 
@@ -218,9 +218,13 @@ html.dark-mode .architecture-studio {
   margin-block-end: .55em;
 }
 
+/* The frame anchors the palette's disclosure panels over the canvas board (isolated below), under the visual
+   header's popovers; Add stays on the first row of tools (baseline). */
 .architecture-studio .studio-palette-frame {
+  position: relative;
+  z-index: 1;
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: .5em;
   min-inline-size: 0;
   max-inline-size: 100%;
@@ -385,7 +389,8 @@ html.dark-mode .architecture-studio {
 .architecture-studio .studio-diagram-description:empty { display: none; }
 .architecture-studio .studio-diagram-prerequisite { margin-block-end: .55em; }
 
-.architecture-studio .studio-diagram-board { position: relative; min-inline-size: 0; }
+/* Isolated, so the canvas overlays inside it (start card, gesture status) stay below the palette's panels. */
+.architecture-studio .studio-diagram-board { position: relative; isolation: isolate; min-inline-size: 0; }
 
 .architecture-studio .studio-gesture-hud {
   position: absolute;
@@ -505,6 +510,8 @@ html.dark-mode .architecture-studio {
 
 .architecture-studio .studio-diagram-node:is([data-kind="host"], [data-kind="assembly"]) { border-width: 2px; }
 .architecture-studio .studio-diagram-node:is([data-kind="outcome"], [data-kind="workload"]) { background: var(--studio-surface); }
+/* Wide enough for the arrival and response line in two lines and for the Completes at / Arrives at handles side by side. */
+.architecture-studio .studio-diagram-node[data-kind="workload"] { inline-size: 19em; }
 .architecture-studio .studio-diagram-node.is-selected { border-color: var(--studio-accent); box-shadow: 0 0 0 2px var(--studio-accent); }
 .architecture-studio .studio-diagram-node.is-selected .studio-diagram-node-label { color: var(--studio-emphasis-text); }
 
@@ -796,7 +803,7 @@ html.dark-mode .architecture-studio {
   .architecture-studio .studio-palette-frame:has(.studio-palette-toggle[aria-expanded="true"]) { flex-wrap: wrap; }
   .architecture-studio .studio-palette-toggle[aria-expanded="true"] ~ .studio-palette {
     flex: 1 0 100%;
-    max-block-size: 13em;
+    max-block-size: 15em;
     padding: .45em;
     border: 1px solid var(--studio-divider);
     border-radius: .4em;

@@ -1,4 +1,5 @@
 const { expect, test } = require('@playwright/test');
+const { showAllMeasurements } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 
 const button = (root, name) => root.getByRole('button', { name, exact: typeof name === 'string' });
@@ -48,8 +49,8 @@ async function authorComponent(studio, type, inputs, outputs) {
 
 async function authorHandler(studio, input, duration, output) {
   const panel = properties(studio);
-  await button(canvas(studio), input).press('Enter');
-  await add(studio, 'Handler');
+  // A new input port comes with its handler; edit that handler.
+  await button(canvas(studio), `Handle ${input}`).press('Enter');
   await expect(field(panel, 'Trigger input')).toHaveValue(input);
   await panel.getByText('Edit outcomes together', { exact: true }).click();
   const outcome = panel.getByRole('group', { name: 'Outcome 1', exact: true });
@@ -68,8 +69,16 @@ async function placeComponent(studio, type, id, host) {
   await setText(studio, { 'Instance ID': id });
 }
 
+/** A new design uses sites; these scenarios draw their own device links, so they choose explicit links first. */
+async function explicitLinks(studio) {
+  await button(studio, 'Network settings').press('Enter');
+  await field(properties(studio), 'Network model').selectOption('explicit');
+  await save(studio);
+}
+
 async function devices(studio, ...hosts) {
   await view(studio, 'Deployment');
+  await explicitLinks(studio);
   for (const host of hosts) {
     await add(studio, 'Host');
     await setText(studio, { 'Host ID': host, 'Processing lanes': 1 });
@@ -87,11 +96,11 @@ async function physicalLink(studio, from, to, delay, eventSizes, bidirectional =
 
 async function once(studio, id, target, completion, deadline, assertion) {
   await view(studio, 'Workloads');
-  await add(studio, 'Arrival stream');
+  await add(studio, 'Workload');
   const panel = properties(studio);
-  await field(panel, 'Inject at input').selectOption(target);
-  await field(panel, 'Observe output').selectOption(completion);
-  await field(panel, 'Arrival schedule').selectOption('once');
+  await field(panel, 'Arrives at').selectOption(target);
+  await field(panel, 'Completes at').selectOption(completion);
+  await field(panel, 'Arrival pattern').selectOption('once');
   await setText(studio, { 'Workload ID': id, 'Completion deadline (ms)': deadline });
   if (assertion) {
     await panel.getByText('Output assertions', { exact: true }).click();
@@ -121,21 +130,21 @@ async function createPorts(studio, type, input, output) {
   await setText(studio, { 'Port ID': output, 'Event type': 'Cue' });
 }
 
+/** Give the type's only handler its service time and emission. */
 async function handler(studio, output, time) {
-  await add(studio, 'Handler');
   await button(canvas(studio), 'Outcome 1').press('Enter');
   await setText(studio, { 'Service time (ms)': time });
   await connect(button(canvas(studio), 'Emit event output on Outcome 1'), button(canvas(studio), `Emit event input on ${output}`));
 }
 
 async function arrival(studio, name, startMs, alarmCount) {
-  await add(studio, 'Arrival stream');
+  await add(studio, 'Workload');
   const panel = properties(studio);
   await field(panel, 'Workload ID').fill(name);
-  await field(panel, 'Inject at input').selectOption('publisher.offer');
-  await field(panel, 'Observe output').selectOption('display.shown');
+  await field(panel, 'Arrives at').selectOption('publisher.offer');
+  await field(panel, 'Completes at').selectOption('display.shown');
   await field(panel, 'Completion deadline (ms)').fill('20');
-  await panel.getByText('Arrival timing and request class', { exact: true }).click();
+  await panel.getByText('Arrival window and request class', { exact: true }).click();
   await field(panel, 'Request class').fill(name);
   await field(panel, 'Start time (ms)').fill(String(startMs));
   await panel.getByText('Output assertions', { exact: true }).click();
@@ -146,6 +155,7 @@ async function arrival(studio, name, startMs, alarmCount) {
 }
 
 async function resultCell(studio, tableName, rowHeader, column) {
+  await showAllMeasurements(studio);
   const table = studio.getByRole('table', { name: tableName, exact: true });
   await expect(table).toBeVisible();
   const index = (await table.getByRole('columnheader').allTextContents()).indexOf(column);
@@ -159,7 +169,7 @@ test('the blank-design run error leads to an actionable Workloads prerequisite',
   await run(studio);
   const error = button(studio.getByRole('alert'), /Add (?:at least one|an) (?:workload|arrival stream)/i);
   await error.press('Enter');
-  await expect(button(studio, 'Add Arrival stream')).toBeDisabled();
+  await expect(button(studio, 'Add Workload')).toBeDisabled();
   const architecture = button(studio, 'Open Architecture');
   await expect(architecture).toBeFocused();
   await architecture.press('Enter');
@@ -171,7 +181,7 @@ test('selecting a duplicate milestone error opens its exact draft field', async 
   const studio = await blankDesign(page);
   await add(studio, 'New component');
   await view(studio, 'Workloads');
-  await add(studio, 'Arrival stream');
+  await add(studio, 'Workload');
   const panel = properties(studio);
   await panel.getByText('Output milestones', { exact: true }).click();
   await button(panel, 'Add milestone').click();
@@ -204,6 +214,7 @@ test('a new graphical publish–subscribe design can be repaired, deployed and r
   const trace = studio.getByRole('table', { name: 'First replication trace', exact: true });
 
   await view(studio, 'Deployment');
+  await explicitLinks(studio);
   await add(studio, 'Host');
   await setText(studio, { 'Host ID': 'Desk', 'Processing lanes': 1 });
   await add(studio, 'Host');
@@ -214,6 +225,11 @@ test('a new graphical publish–subscribe design can be repaired, deployed and r
   await createPorts(studio, 'Listener', 'receive', 'shown');
   await add(studio, 'Input port');
   await setText(studio, { 'Port ID': 'control', 'Event type': 'Control' });
+  // Leave both inputs without a handler, so that the run reports the missing one on the wired input.
+  for (const input of ['receive', 'control']) {
+    await button(canvas(studio), `Handle ${input}`).press('Enter');
+    await button(properties(studio), 'Remove').press('Enter');
+  }
 
   await view(studio, 'Library');
   await add(studio, 'Connector type');
@@ -252,10 +268,10 @@ test('a new graphical publish–subscribe design can be repaired, deployed and r
   await wrongAttachment.press('Enter');
   await expect(wrongPort).toBeFocused();
   await expect(deliver).toHaveAttribute('aria-pressed', 'false');
+  // An output attaches to one connector: drawing from the publisher again subscribes the new receiver to bus.
   await connect(port(studio, 'publisher', 'sent', 'output'), port(studio, 'display', 'receive', 'input'));
-  await expect(button(problems, /publisher\.sent is already attached to bus\.publish/i)).toBeVisible();
+  await expect(button(drawing, /bus\.deliver to display\.receive/)).toBeVisible();
   await expect(port(studio, 'publisher', 'sent', 'output')).toHaveAttribute('aria-pressed', 'false');
-  await connect(deliver, port(studio, 'display', 'receive', 'input'));
   await connect(deliver, port(studio, 'alarm', 'receive', 'input'));
 
   await run(studio);
@@ -266,6 +282,7 @@ test('a new graphical publish–subscribe design can be repaired, deployed and r
   const receive = button(drawing, 'receive');
   await expect(receive).toBeFocused();
   await expect(receive).toHaveAttribute('aria-pressed', 'true');
+  await add(studio, 'Handler');
   await handler(studio, 'shown', 3);
 
   await receive.press('Enter');
@@ -290,20 +307,20 @@ test('a new graphical publish–subscribe design can be repaired, deployed and r
   await expect(problems).toBeEmpty();
 
   await view(studio, 'Workloads');
-  await add(studio, 'Arrival stream');
-  await expect(field(panel, 'Inject at input')).toHaveValue('publisher.offer');
-  await expect(field(panel, 'Observe output')).toHaveValue('display.shown');
+  await add(studio, 'Workload');
+  await expect(field(panel, 'Arrives at')).toHaveValue('publisher.offer');
+  await expect(field(panel, 'Completes at')).toHaveValue('display.shown');
   await button(studio, 'Undo').press('Enter');
 
   await button(drawing, 'routine').press('Enter');
-  await field(panel, 'Inject at input').selectOption('display.receive');
-  await field(panel, 'Observe output').selectOption('publisher.sent');
+  await field(panel, 'Arrives at').selectOption('display.receive');
+  await field(panel, 'Completes at').selectOption('publisher.sent');
   await run(studio);
   await expect(await resultCell(studio, 'Simulated workloads', 'routine', 'Unobserved')).toHaveText('1');
   await button(studio, /no modeled path.*display\.receive to publisher\.sent/i).click();
   await expect(button(drawing, 'routine')).toBeFocused();
-  await field(panel, 'Inject at input').selectOption('publisher.offer');
-  await field(panel, 'Observe output').selectOption('display.shown');
+  await field(panel, 'Arrives at').selectOption('publisher.offer');
+  await field(panel, 'Completes at').selectOption('display.shown');
 
   await button(drawing, 'Experiment').press('Enter');
   await setText(studio, { 'Horizon (ms)': 10 });
@@ -346,6 +363,7 @@ test('a new graphical publish–subscribe design can be repaired, deployed and r
   await view(studio, 'Deployment');
   await expect(button(drawing, /4 ms · 1 Mbps.*Desk.*to Stage/)).toBeVisible();
   await run(studio);
+  await showAllMeasurements(studio);
   await expect(assertions.getByRole('row', { name: /^urgent alarm\.shown 1 Through horizon 1 1 0 0$/ })).toBeVisible();
   await studio.getByText('Project', { exact: true }).click();
   const downloading = page.waitForEvent('download');

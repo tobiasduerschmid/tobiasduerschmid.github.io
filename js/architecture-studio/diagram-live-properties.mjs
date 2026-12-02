@@ -38,6 +38,20 @@ function usesChangeEvent(control) {
   return control.tagName === 'SELECT' || ['checkbox', 'radio'].includes(control.type);
 }
 
+/**
+ * A refused change to a choice marked `data-studio-revert` (such as a connector's type) shows the saved choice again,
+ * since the draft is not a state the document can be in. The control hears `studio-revert` to update what it explains.
+ */
+function revertChoices(form) {
+  const changed = [...form.querySelectorAll('select[data-studio-revert]')]
+    .filter(control => !control.selectedOptions[0]?.defaultSelected);
+  for (const control of changed) {
+    control.value = [...control.options].find(option => option.defaultSelected)?.value ?? '';
+    control.dispatchEvent(new Event('studio-revert'));
+  }
+  return changed.length > 0;
+}
+
 /** Translate a valid, settled form value into a normal diagram transaction. */
 export function mountLiveDiagramProperties(root, host) {
   const win = root.ownerDocument.defaultView;
@@ -73,7 +87,8 @@ export function mountLiveDiagramProperties(root, host) {
       applying = false;
     }
     if (!committed) {
-      status.textContent = 'Edit rejected. The field still shows your draft.';
+      const reverted = revertChoices(form);
+      status.textContent = reverted ? 'Edit refused. The field shows the saved value again.' : 'Edit rejected. The field still shows your draft.';
       return;
     }
     const fresh = root.querySelector('form');

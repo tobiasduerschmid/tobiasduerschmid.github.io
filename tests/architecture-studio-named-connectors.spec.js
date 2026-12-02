@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { showAllMeasurements } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 
 const studioPath = '/SEBook/tools/architecture-studio';
@@ -36,7 +37,7 @@ test('a learner can inspect the museum join and change its transfer timing in th
   await button(studio, 'Load example').click();
   await button(diagram(studio), 'both-clearances').click();
   await button(properties(studio), 'Inspect executable definition').click();
-  for (const step of ['AllApprovals · Correlated AND join', 'Correlated AND join protocol', 'collect branch', 'Request-keyed set insertion']) {
+  for (const step of ['AllApprovals · Join', 'Join protocol', 'join', 'Request-keyed set insertion']) {
     await button(studio, step).click();
   }
   await expect(studio.getByRole('region', { name: 'Definition data' })).toContainText('original request');
@@ -49,6 +50,7 @@ test('a learner can inspect the museum join and change its transfer timing in th
   await button(studio, 'Apply text').click();
   await expect(studio.getByText('Text applied.', { exact: true })).toBeVisible();
   await button(studio, 'Run simulation').click();
+  await showAllMeasurements(studio);
   const latency = studio.getByRole('table', { name: 'Observed workload latency', exact: true });
   // The poster arrived at 1 ms and its final approval at 5 ms. Adding 2 ms delivery gives 6 ms offer-relative.
   await expect(await resultCell(latency, 'poster', 'Mean (ms)')).toHaveText('6');
@@ -111,6 +113,7 @@ test('a named publish–subscribe connector delivers one event to each matching 
   await a11yCheckpoint(page, 'named connector attachment properties', featureAudit);
 
   await button(studio, 'Run simulation').click();
+  await showAllMeasurements(studio);
   const latency = studio.getByRole('table', { name: 'Observed workload latency', exact: true });
   await expect(latency).toBeVisible();
   await expect(await resultCell(latency, 'notice', 'Mean (ms)')).toHaveText('6');

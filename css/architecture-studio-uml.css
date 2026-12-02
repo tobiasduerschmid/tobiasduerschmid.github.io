@@ -35,12 +35,50 @@ html.dark-mode .post-content .architecture-studio svg { filter: none; }
   box-shadow: 0 0 0 1px var(--studio-accent);
 }
 
-.architecture-studio .studio-uml-connector-kind {
+.architecture-studio :is(.studio-uml-connector-kind, .studio-uml-stereotype) {
   display: block;
   padding-inline: .3em;
   color: var(--studio-muted);
   font-size: .9em;
 }
+
+/*
+ * A line is a connector drawn as a stereotyped line (Documenting Software Architectures): its caption is the type as a
+ * stereotype, «queued», then its non-default properties as tagged values, {delay = 10 ms}. The guillemets and braces
+ * are drawn here, so the accessible name stays the type's plain name. A call–return box carries {caller = waits}.
+ */
+/* The guillemets take the place of the caption's side padding, so a caption still fits between two adjacent columns. */
+.architecture-studio .studio-diagram-edge[data-kind="connection"]:not([data-branch]) { padding-inline: .15em; }
+.architecture-studio .studio-diagram-edge[data-kind="connection"] > .studio-diagram-edge-caption { text-transform: lowercase; }
+.architecture-studio .studio-diagram-edge[data-kind="connection"] > .studio-diagram-edge-caption::before { content: "«" / ""; }
+.architecture-studio .studio-diagram-edge[data-kind="connection"] > .studio-diagram-edge-caption::after { content: "»" / ""; }
+
+.architecture-studio :is(.studio-diagram-edge-tags, .studio-uml-tags) { font-size: .9em; font-style: normal; }
+.architecture-studio .studio-diagram-edge-tags { display: block; }
+.architecture-studio .studio-diagram-edge[data-branch] > .studio-diagram-edge-tags { display: none; }
+.architecture-studio :is(.studio-diagram-edge-tags, .studio-uml-tags)::before { content: "{" / ""; }
+.architecture-studio :is(.studio-diagram-edge-tags, .studio-uml-tags)::after { content: "}" / ""; }
+
+/* A selected line names its two roles beside the grips that move them. */
+.architecture-studio .studio-diagram-grip-role {
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline-start: 50%;
+  transform: translateX(calc(-50% + var(--grip-role-shift, 0px)));
+  padding: 0 .3em;
+  border-radius: .25em;
+  background: var(--studio-surface);
+  color: var(--studio-text);
+  font-size: .9em;
+  font-style: italic;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+}
+/* The surface chooses the free side (data-role-side) so a short line's two words never overlap. */
+.architecture-studio [data-role-side="above"] > .studio-diagram-grip-role { inset-block: auto 100%; }
+.architecture-studio [data-role-side="right"] > .studio-diagram-grip-role { inset: 50% auto auto 100%; transform: translateY(-50%); }
+.architecture-studio [data-role-side="left"] > .studio-diagram-grip-role { inset: 50% 100% auto auto; transform: translateY(-50%); }
 
 .architecture-studio .studio-diagram-route[data-notation="connector-arm"] {
   stroke-dasharray: 5 3;
@@ -225,7 +263,7 @@ html.dark-mode .post-content .architecture-studio svg { filter: none; }
 .architecture-studio .studio-diagram-port[data-direction="input"] .studio-diagram-port-state { inset-inline-end: .15em; }
 .architecture-studio .studio-diagram-port[data-direction="output"] .studio-diagram-port-state { inset-inline-start: .15em; }
 
-.architecture-studio .studio-diagram-node:is([data-notation="device"], [data-notation="host-role"]) {
+.architecture-studio .studio-diagram-node:is([data-notation="device"], [data-notation="host-role"], [data-notation="site"]) {
   --uml-depth: .7em;
   --uml-outline: var(--diagram-wire);
   inline-size: var(--diagram-host-width, 12.4em);
@@ -236,13 +274,13 @@ html.dark-mode .post-content .architecture-studio svg { filter: none; }
   background: var(--studio-surface);
 }
 
-.architecture-studio .studio-diagram-node:is([data-notation="device"], [data-notation="host-role"]).is-selected {
+.architecture-studio .studio-diagram-node:is([data-notation="device"], [data-notation="host-role"], [data-notation="site"]).is-selected {
   --uml-outline: var(--studio-accent);
   box-shadow: 0 0 0 1px var(--studio-accent);
 }
 
-.architecture-studio :is([data-notation="device"], [data-notation="host-role"])::before,
-.architecture-studio :is([data-notation="device"], [data-notation="host-role"])::after {
+.architecture-studio :is([data-notation="device"], [data-notation="host-role"], [data-notation="site"])::before,
+.architecture-studio :is([data-notation="device"], [data-notation="host-role"], [data-notation="site"])::after {
   content: "";
   position: absolute;
   box-sizing: border-box;
@@ -250,7 +288,7 @@ html.dark-mode .post-content .architecture-studio svg { filter: none; }
   pointer-events: none;
 }
 
-.architecture-studio :is([data-notation="device"], [data-notation="host-role"])::before {
+.architecture-studio :is([data-notation="device"], [data-notation="host-role"], [data-notation="site"])::before {
   inline-size: calc(100% + 2px);
   block-size: var(--uml-depth);
   inset: auto auto calc(100% + 1px) -1px;
@@ -260,7 +298,7 @@ html.dark-mode .post-content .architecture-studio svg { filter: none; }
   transform-origin: left bottom;
 }
 
-.architecture-studio :is([data-notation="device"], [data-notation="host-role"])::after {
+.architecture-studio :is([data-notation="device"], [data-notation="host-role"], [data-notation="site"])::after {
   inline-size: var(--uml-depth);
   block-size: calc(100% + 2px);
   inset: -1px auto auto calc(100% + 1px);
@@ -271,9 +309,16 @@ html.dark-mode .post-content .architecture-studio svg { filter: none; }
   transform-origin: left top;
 }
 
-.architecture-studio [data-notation="device"] .studio-diagram-ports {
+.architecture-studio :is([data-notation="device"], [data-notation="site"]) .studio-diagram-ports {
   position: relative;
   z-index: 1;
+}
+
+/* A site is a UML node frame around its devices: the page color inside, so the devices stand out on it. */
+.architecture-studio .studio-diagram-node[data-notation="site"] {
+  --uml-depth: .9em;
+  inline-size: var(--diagram-host-width, 16em);
+  background: var(--studio-bg);
 }
 
 .architecture-studio .studio-uml-device-kind {
@@ -372,6 +417,21 @@ html.dark-mode .post-content .architecture-studio svg { filter: none; }
 
 .architecture-studio .studio-diagram-node[data-notation="note"] { border-radius: .15em 1em .15em .15em; }
 .architecture-studio .studio-diagram-route[data-presentation="observation"] { stroke-dasharray: 4 4; }
+/* The workload's scenario, restated above its form. Theme tokens follow dark mode and print. */
+.architecture-studio .studio-scenario-sentence {
+  margin: .5em 0;
+  padding: .45em .7em;
+  border-inline-start: 4px solid var(--studio-accent);
+  background: var(--studio-surface);
+  color: var(--studio-text);
+  overflow-wrap: anywhere;
+}
+.architecture-studio .studio-scenario-sentence:empty { display: none; }
+/* Architecture wiring shown for context in Workloads: thinner than the workload's own flows and not editable there. */
+.architecture-studio .studio-diagram-route[data-presentation="context"] {
+  stroke: var(--studio-muted);
+  stroke-width: 1.25;
+}
 .architecture-studio .studio-diagram-edge[data-notation="transition"] {
   max-inline-size: 16em;
   white-space: normal;
@@ -412,7 +472,7 @@ html.dark-mode .post-content .architecture-studio svg { filter: none; }
   box-shadow: 0 0 0 2px var(--studio-error);
 }
 .architecture-studio .studio-diagram-node.has-model-error > .studio-diagram-node-header::before,
-.architecture-studio .studio-diagram-node.has-model-error:is([data-notation="device"], [data-notation="host-role"]) > div > .studio-diagram-node-header::before {
+.architecture-studio .studio-diagram-node.has-model-error:is([data-notation="device"], [data-notation="host-role"], [data-notation="site"]) > div > .studio-diagram-node-header::before {
   content: "!" / "";
   display: inline-grid;
   place-items: center;
@@ -447,4 +507,54 @@ html.dark-mode .post-content .architecture-studio svg { filter: none; }
     forced-color-adjust: none;
     background: CanvasText;
   }
+}
+
+/*
+ * A connector type opened as its elements: role cards at the ends, element cards between them in pipeline order. Both
+ * share one height so a row's flow arrows run straight. Theme tokens carry dark mode and print.
+ */
+.architecture-studio .studio-diagram-node:is([data-notation="connector-role"], [data-notation="connector-element"]) {
+  inline-size: 9.5em;
+  min-block-size: 6.6em;
+  border: 1.5px solid var(--diagram-wire);
+  box-shadow: none;
+}
+.architecture-studio .studio-diagram-node[data-notation="connector-role"] {
+  border-radius: 0;
+  background: var(--studio-surface);
+}
+.architecture-studio .studio-diagram-node[data-notation="connector-element"] {
+  border-radius: .85em;
+  background: var(--uml-element);
+}
+.architecture-studio .studio-diagram-node[data-notation="connector-element"].is-selected {
+  border-color: var(--studio-accent);
+  box-shadow: 0 0 0 2px var(--studio-accent);
+}
+
+/* The contract the elements compose, stated under the view's title, and a preset's offer to customize it. */
+.architecture-studio .studio-connector-contract {
+  margin-block: .3em .55em;
+  padding: .45em .7em;
+  border-inline-start: 3px solid var(--studio-accent);
+  background: var(--studio-surface);
+  color: var(--studio-text);
+}
+.architecture-studio .studio-connector-preset {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .3em .75em;
+  margin-block-end: .55em;
+}
+.architecture-studio .studio-connector-preset > p { margin: 0; color: var(--studio-muted); }
+.architecture-studio :is(.studio-connector-contract, .studio-connector-preset)[hidden] { display: none; }
+
+/* A preset element's parameters, read-only: each value with what it does. */
+.architecture-studio .studio-element-parameters { margin: 0 0 .55em; }
+.architecture-studio .studio-element-parameters > dt { font-weight: 700; margin-block-start: .45em; }
+.architecture-studio .studio-element-parameters > dd { margin: 0; }
+
+@media print {
+  .architecture-studio .studio-connector-preset > button { display: none; }
 }

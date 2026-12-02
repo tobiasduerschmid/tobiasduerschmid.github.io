@@ -1,7 +1,9 @@
 import type { ArchitectureModel } from './contracts.ts';
-import { connectorCall, connectorLegs } from './named-connectors.ts';
+import { connectorCall, connectorLegs, correlatesReplies } from './named-connectors.ts';
+import { elementPipeline } from './connector-elements.ts';
 import type { ResolvedConnector } from './named-connectors.ts';
 import { physicalPorts, physicalRoute } from './network-bindings.ts';
+import { hopHosts } from './network.ts';
 import type { PhysicalNetwork } from './network.ts';
 
 type Edge = { next: string; topic?: string; via?: string[] };
@@ -22,14 +24,14 @@ export function compileReachability(model: ArchitectureModel, connectors: readon
   const ports = physicalPorts(model);
   const route = (from: string, to: string) => physicalRoute(network, ports, from, to);
   const calls = connectors.flatMap(connector => {
-    if (!connector.operations.includes('open-call')) return [];
+    if (!correlatesReplies(connector)) return [];
     const call = connectorCall(connector);
     return call ? [call] : [];
   });
   const connect = (from: string, to: string, topic?: string) => join(edges, from, to, topic);
   const transfer = (from: string, to: string, topic?: string) => {
     const path = route(from, to);
-    if (path) join(edges, from, to, topic, path.map(hop => hop.from));
+    if (path) join(edges, from, to, topic, path.flatMap(hop => hop.device ?? []));
   };
 
   for (const instance of model.instances) {
@@ -46,13 +48,13 @@ export function compileReachability(model: ArchitectureModel, connectors: readon
   }
   for (const link of model.connections) transfer(link.from, link.to);
   for (const connector of connectors) {
-    if (connector.operations.includes('open-call')) continue;
+    if (correlatesReplies(connector)) continue;
     const legs = connectorLegs(connector);
-    if (connector.operations.includes('collect-branch')) {
+    if (elementPipeline(connector.elements).join) {
       const paths = legs.map(({ from, to }) => route(from.endpoint, to.endpoint));
       if (legs.length < 2 || paths.some(path => path === null)) continue;
       const gate = { branches: legs.map(leg => leg.from.endpoint), next: legs[0].to.endpoint,
-        via: paths.flatMap(path => path!.flatMap(hop => [hop.from, hop.to])) };
+        via: paths.flatMap(path => path!.flatMap(hopHosts)) };
       for (const branch of gate.branches) joins.set(branch, [...joins.get(branch) ?? [], gate]);
     } else {
       for (const { from, to } of legs) transfer(from.endpoint, to.endpoint, to.match);
@@ -99,7 +101,7 @@ export function compileReachability(model: ArchitectureModel, connectors: readon
         pending.delete(call);
         changed = true;
         for (const { request, returning } of call.callers) {
-          const canCarry = (from: string, to: string) => route(from, to)?.every(hop => isHostUp(hop.from) && isHostUp(hop.to));
+          const canCarry = (from: string, to: string) => route(from, to)?.every(hop => hopHosts(hop).every(isHostUp));
           if (canCarry(request.endpoint, call.callee.endpoint) && canCarry(call.response.endpoint, returning.endpoint)) {
             join(replies, request.endpoint, returning.endpoint);
           }

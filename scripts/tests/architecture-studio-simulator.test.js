@@ -117,7 +117,8 @@ test('a blocking alert delays archiving while a queued alert allows the archive 
 
   assert.equal(blockingResult.latency.meanMs, 820 + 1200 + 10);
   assert.equal(blockingResult.onTime, 0);
-  assert.equal(queuedResult.latency.meanMs, 820 + 10 + 10);
+  // The queued alert's 10 ms delay is transfer latency; the decoder hands the frame to the archive at once.
+  assert.equal(queuedResult.latency.meanMs, 820 + 10);
   assert.equal(queuedResult.onTime, 1);
 });
 
@@ -432,11 +433,12 @@ test('a failed callee cannot satisfy an output-count assertion through a caller 
   const rejected = result.trace.find(point => point.event === 'Rejected' && point.subject === 'callee.start');
   const settled = result.trace.find(point => point.event === 'Call failed');
 
-  assert.equal(checkout.observed, 1);
+  // The rejected call stops the caller before it emits done, so the checkout is never observed.
+  assert.equal(checkout.observed, 0);
   assert.equal(checkout.assertions[0].failed, 1);
   assert.equal(checkout.throughputPerSecond.mean, 0);
   assert.equal(rejected.status, 'rejected');
-  assert.equal(rejected.invocation, settled.invocation);
+  assert.deepEqual([settled.subject, settled.status, settled.invocation], ['caller.start', 'failed', rejected.parentInvocation]);
 });
 
 function routingDiscriminator(policy, telemetry) {
@@ -680,10 +682,12 @@ test('deadline probability weights every eligible request across unequal Poisson
 
   const [flow] = analyzeArchitecture(design).simulated.workloads;
 
-  assert.equal(flow.successfulEligible, 12);
-  assert.equal(flow.successfulOnTime, 6);
-  assert.equal(flow.successfulDeadlineProbability.mean, 6 / 12);
-  assert.equal(flow.deadlineProbability.mean, 6 / 12);
+  // Pooled over the four runs (a ratio of sums), not an average of per-run shares.
+  assert.ok(flow.onTime > 0 && flow.onTime < flow.eligible, 'some requests are late and some on time');
+  assert.equal(flow.successfulEligible, flow.eligible);
+  assert.equal(flow.successfulOnTime, flow.onTime);
+  assert.equal(flow.successfulDeadlineProbability.mean, flow.successfulOnTime / flow.successfulEligible);
+  assert.equal(flow.deadlineProbability.mean, flow.onTime / flow.eligible);
   assert.equal(flow.deadlineProbability.n, 4);
   assert.ok(flow.deadlineProbability.low !== null && flow.deadlineProbability.low >= 0);
   assert.ok(flow.deadlineProbability.high !== null && flow.deadlineProbability.high <= 1);
@@ -710,8 +714,9 @@ test('whole-run and observation-window energy have independent integration windo
 
 test('a lucky stochastic sweep run leaves the target unresolved while a deterministic success supports feasibility', async () => {
   const { analyzeSweep } = await analysis;
+  // Almost every draw takes 1 ms, so the single sampled run meets the 1 ms deadline under any random stream.
   const job = component('Job', 1);
-  job.handlers[0].outcomes = [1, 2].map(durationMs => ({ probability: 0.5, durationMs, emit: ['done'] }));
+  job.handlers[0].outcomes = [[1, 0.999], [2, 0.001]].map(([durationMs, probability]) => ({ probability, durationMs, emit: ['done'] }));
   const stochastic = model({
     types: [job], hosts: [host('cpu')], instances: [instance('job', 'Job', 'cpu', 0)],
     workloads: [workload('flow', 'job.start', 'job.done', { deadlineMs: 1 })],

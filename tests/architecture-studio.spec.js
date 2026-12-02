@@ -1,4 +1,5 @@
 const { expect, test } = require('@playwright/test');
+const { showAllMeasurements } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 
 const studioPath = '/SEBook/tools/architecture-studio';
@@ -108,6 +109,7 @@ async function expectMetric(table, rowLabel, metricLabel, expected) {
 async function runSimulation(studio) {
   await studio.getByRole('button', { name: 'Run simulation', exact: true }).click();
   await view(studio, 'Results').click();
+  await showAllMeasurements(studio);
   await expect(latencyTable(studio)).toBeVisible();
 }
 
@@ -416,7 +418,7 @@ test('the Checkout sweep estimates periodic throughput and latency for each depl
   await showView(studio, 'Scalability');
   const panel = studio.getByRole('region', { name: 'Scalability', exact: true });
   await panel.getByLabel('Workload to vary', { exact: true }).selectOption('customers');
-  await panel.getByLabel('Arrival schedule', { exact: true }).selectOption({ label: 'Periodic arrivals' });
+  await panel.getByLabel('Arrival pattern', { exact: true }).selectOption({ label: 'Periodic (steady rate)' });
   await panel.getByLabel('Replica counts', { exact: true }).fill('1, 2');
   await panel.getByLabel('Offered rates (requests/s)', { exact: true }).fill('10');
   await panel.getByLabel('Replica template', { exact: true }).selectOption('checkout');

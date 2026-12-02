@@ -1,4 +1,5 @@
 const { expect, test } = require('@playwright/test');
+const { showAllMeasurements } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 
 const studioPath = '/SEBook/tools/architecture-studio';
@@ -210,6 +211,7 @@ test('dragging a queued source changes the next simulation in one undoable edit'
   await expect(studio.getByText(/Design changed.*fresh results/)).toBeVisible();
   await button(studio, 'Run simulation').click();
   await expect(studio.getByText('Simulation complete.', { exact: true })).toBeVisible();
+  await showAllMeasurements(studio);
   const latency = studio.getByRole('table', { name: 'Observed workload latency', exact: true });
   const result = latency.getByRole('row').filter({ has: page.getByRole('rowheader', { name: 'items', exact: true }) });
   const headers = await latency.getByRole('columnheader').allTextContents();

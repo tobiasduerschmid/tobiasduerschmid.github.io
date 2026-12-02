@@ -1,4 +1,5 @@
 import { componentTypeChoices } from './diagram-component-actions.mjs';
+import { tacticsFor } from './tactic-catalog.mjs';
 
 function menuButton(document, { label, issue }) {
   const option = document.createElement('button');
@@ -82,15 +83,21 @@ export function mountDiagramContextMenu({ menu, toggle, viewport }, host) {
     open(`Component types for ${item.label}`, choices.length ? choices : [{ label: 'No other component types', issue: 'Create a type in the library first.' }]);
   }
 
+  function chooseTactic(item, offers) {
+    open(`Tactics for ${item.label}`, offers.map(({ tactic, label }) => ({ label, run: () => host.useTactic(tactic, item) })));
+  }
+
   function openComponent(item, point, returnTo) {
     host.cancel();
     host.select({ kind: 'node', id: item.id });
     opener = returnTo;
     anchor = point ?? below(returnTo());
     if (returnTo() === toggle) toggle.setAttribute('aria-expanded', 'true');
+    const offers = tacticsFor(item, scene.view, scene.model);
     open(`Actions for ${item.label}`, [
       { label: 'Duplicate', run: () => host.duplicate(item) },
       { label: 'Change component type', more: true, run: () => chooseType(item) },
+      ...(offers.length ? [{ label: 'Apply tactic', more: true, run: () => chooseTactic(item, offers) }] : []),
       { label: 'Delete', run: host.remove },
     ]);
   }

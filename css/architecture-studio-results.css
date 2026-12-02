@@ -1,0 +1,231 @@
+/* The result summary: outcome headlines with a latency bar, the baseline controls, where the time goes,
+   ranked findings, the limits of the evidence, and the All measurements disclosure.
+   Colors come from --studio-* tokens. Every colored state also carries a word. */
+
+.architecture-studio {
+  --studio-risk: #8b2822;
+  --studio-risk-bg: #fff1ee;
+  --studio-sensitivity: #74480a;
+  --studio-sensitivity-bg: #fff5e0;
+  --studio-nonrisk: #1d5e2c;
+  --studio-nonrisk-bg: #eaf6ed;
+  --studio-bar: #175a92;
+  --studio-bar-track: #dbe5ef;
+}
+
+html.dark-mode .architecture-studio {
+  --studio-risk: #ffc0b7;
+  --studio-risk-bg: #432e34;
+  --studio-sensitivity: #ffd78f;
+  --studio-sensitivity-bg: #42361f;
+  --studio-nonrisk: #a9e5b5;
+  --studio-nonrisk-bg: #1e3b2a;
+  --studio-bar: #a2cefa;
+  --studio-bar-track: #31475e;
+}
+
+.architecture-studio .studio-result-section {
+  margin-block-start: 1.25em;
+  padding-block-start: .85em;
+  border-block-start: 1px solid var(--studio-divider);
+}
+
+/* Outcome cards: the level word, the headline, and the latency bar. */
+.architecture-studio .studio-outcome-card { border-inline-start-width: .3em; }
+.architecture-studio .studio-outcome-card:is(.is-met, .is-no-miss) { border-inline-start-color: var(--studio-nonrisk); }
+.architecture-studio .studio-outcome-card.is-missed { border-inline-start-color: var(--studio-risk); }
+
+.architecture-studio .studio-outcome-level {
+  display: inline-block;
+  margin: .3em 0 0;
+  padding: .05em .5em;
+  border: 1px solid currentColor;
+  border-radius: 1em;
+  font-size: .9em;
+  font-weight: 700;
+  color: var(--studio-muted);
+  background: var(--studio-bg);
+}
+.architecture-studio :is(.is-met, .is-no-miss) > .studio-outcome-level { color: var(--studio-nonrisk); background: var(--studio-nonrisk-bg); }
+.architecture-studio .is-missed > .studio-outcome-level { color: var(--studio-risk); background: var(--studio-risk-bg); }
+
+.architecture-studio .studio-outcome-headline {
+  margin: .35em 0 .15em;
+  font-weight: 700;
+  font-size: 1.08em;
+}
+
+/* The bound that qualifies an observation without a miss. */
+.architecture-studio .studio-outcome-note { margin: 0 0 .3em; color: var(--studio-muted); }
+
+.architecture-studio .studio-outcome-card .studio-outcome-count { font-size: 1em; margin-block-end: .4em; }
+
+.architecture-studio .studio-latency {
+  position: relative;
+  block-size: 1.1em;
+  margin-block: .45em .2em;
+  background: var(--studio-bar-track);
+  border: 1px solid var(--studio-border);
+  border-radius: .25em;
+}
+
+/* The mean fills the bar; the 95% and worst marks are ticks; the deadline is a dashed line. */
+.architecture-studio .studio-latency > span { position: absolute; inset-block: 0; }
+.architecture-studio .studio-latency-typical {
+  inset-inline-start: 0;
+  inline-size: var(--studio-position);
+  background: var(--studio-bar);
+}
+.architecture-studio :is(.studio-latency-within, .studio-latency-worst, .studio-latency-deadline) {
+  inset-inline-start: min(var(--studio-position), calc(100% - .2em));
+  inline-size: .2em;
+  background: var(--studio-text);
+}
+.architecture-studio .studio-latency-within { inset-block: .25em; }
+.architecture-studio .studio-latency-deadline {
+  inset-block: -.25em;
+  inline-size: 0;
+  background: none;
+  border-inline-start: .15em dashed var(--studio-risk);
+}
+
+.architecture-studio .studio-latency-label {
+  margin: 0 0 .55em;
+  color: var(--studio-muted);
+  font-size: .9em;
+  font-variant-numeric: tabular-nums;
+}
+
+.architecture-studio .studio-baseline-block {
+  margin-block-start: .65em;
+  padding-block-start: .55em;
+  border-block-start: 1px solid var(--studio-divider);
+}
+.architecture-studio .studio-baseline-heading { margin: 0; font-weight: 700; }
+.architecture-studio .studio-baseline-comparison {
+  margin: .2em 0 0;
+  padding-inline-start: 1.2em;
+  font-variant-numeric: tabular-nums;
+}
+
+.architecture-studio .studio-baseline { align-items: center; margin-block: .2em .6em; }
+.architecture-studio .studio-baseline-status { margin: 0; flex-basis: 100%; }
+.architecture-studio .studio-baseline-status:empty { display: none; }
+
+/* Host utilization: a bar with its percentage as text beside it. */
+.architecture-studio .studio-utilization {
+  display: inline-flex;
+  align-items: center;
+  gap: .5em;
+  white-space: nowrap;
+}
+.architecture-studio .studio-meter {
+  display: inline-block;
+  inline-size: 5em;
+  block-size: .75em;
+  background: var(--studio-bar-track);
+  border: 1px solid var(--studio-border);
+  border-radius: .2em;
+  overflow: hidden;
+}
+.architecture-studio .studio-meter > span {
+  display: block;
+  block-size: 100%;
+  inline-size: var(--studio-share);
+  background: var(--studio-bar);
+}
+
+/* Findings: the kind is the first word of each item. */
+.architecture-studio .studio-findings {
+  display: grid;
+  gap: .55em;
+  margin: .55em 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.architecture-studio .studio-finding {
+  padding: .6em .8em;
+  background: var(--studio-surface);
+  border: 1px solid var(--studio-divider);
+  border-inline-start: .3em solid var(--studio-border);
+  border-radius: .42em;
+  min-inline-size: 0;
+}
+.architecture-studio .studio-finding.is-risk { border-inline-start-color: var(--studio-risk); }
+.architecture-studio .studio-finding:is(.is-sensitivity, .is-tradeoff) { border-inline-start-color: var(--studio-sensitivity); }
+.architecture-studio .studio-finding.is-nonrisk { border-inline-start-color: var(--studio-nonrisk); }
+
+.architecture-studio .studio-finding-text { margin: 0; }
+.architecture-studio .studio-finding-kind {
+  display: inline-block;
+  margin-inline-end: .2em;
+  padding: 0 .45em;
+  border: 1px solid currentColor;
+  border-radius: 1em;
+  font-size: .9em;
+  color: var(--studio-muted);
+  background: var(--studio-bg);
+}
+.architecture-studio .is-risk .studio-finding-kind { color: var(--studio-risk); background: var(--studio-risk-bg); }
+.architecture-studio :is(.is-sensitivity, .is-tradeoff) .studio-finding-kind { color: var(--studio-sensitivity); background: var(--studio-sensitivity-bg); }
+.architecture-studio .is-nonrisk .studio-finding-kind { color: var(--studio-nonrisk); background: var(--studio-nonrisk-bg); }
+
+.architecture-studio .studio-finding-why {
+  margin: .3em 0 0;
+  color: var(--studio-muted);
+  font-size: .9em;
+}
+.architecture-studio .studio-finding .studio-actions { margin-block-start: .45em; }
+/* A loss that is also a tradeoff point names the response that moves the other way. */
+.architecture-studio .studio-finding-tradeoff { margin: .3em 0 0; font-weight: 600; }
+
+/* Test sensitivity: the rerun with more arrivals and its comparison with the tested outcomes. */
+.architecture-studio .studio-sensitivity {
+  margin-block-start: .9em;
+  padding-block-start: .7em;
+  border-block-start: 1px solid var(--studio-divider);
+}
+.architecture-studio .studio-sensitivity > .studio-help { margin-block: 0 .35em; }
+.architecture-studio .studio-sensitivity-status { margin: .35em 0 0; }
+.architecture-studio .studio-sensitivity-status:empty { display: none; }
+.architecture-studio .studio-sensitivity-result > h4 { margin: .6em 0 .2em; font-size: 1.2em; }
+.architecture-studio .studio-sensitivity-result > .studio-baseline-heading { margin-block-start: .45em; }
+
+.architecture-studio .studio-all-measurements {
+  margin-block: 1.25em .6em;
+  padding-block-start: .85em;
+  border-block-start: 1px solid var(--studio-divider);
+}
+.architecture-studio .studio-all-measurements > summary {
+  font-weight: 700;
+  font-size: 1.15em;
+  cursor: pointer;
+  inline-size: fit-content;
+}
+
+@media print {
+  .architecture-studio,
+  html.dark-mode .architecture-studio {
+    --studio-risk: #742522;
+    --studio-risk-bg: #fff;
+    --studio-sensitivity: #5c3905;
+    --studio-sensitivity-bg: #fff;
+    --studio-nonrisk: #18502a;
+    --studio-nonrisk-bg: #fff;
+    --studio-bar: #175a92;
+    --studio-bar-track: #fff;
+  }
+
+  /* Paper cannot open a disclosure: print every measurement table. */
+  .architecture-studio .studio-all-measurements::details-content {
+    content-visibility: visible;
+    display: block;
+  }
+  .architecture-studio .studio-all-measurements > summary { list-style: none; }
+  .architecture-studio :is(.studio-baseline, .studio-finding .studio-actions, .studio-sensitivity > :is(.studio-help, .studio-actions, .studio-sensitivity-status)) { display: none !important; }
+  .architecture-studio :is(.studio-finding, .studio-latency, .studio-meter) { break-inside: avoid; print-color-adjust: exact; }
+  /* The print reset clears every background; the bars are data, so they keep their fill. */
+  .architecture-studio :is(.studio-latency-typical, .studio-meter > span) { background: var(--studio-bar) !important; }
+  .architecture-studio :is(.studio-latency-within, .studio-latency-worst) { background: var(--studio-text) !important; }
+}
