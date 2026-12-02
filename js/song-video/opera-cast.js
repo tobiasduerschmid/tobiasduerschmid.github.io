@@ -1577,8 +1577,13 @@
    *   bands(parent)     a part's band groups; set(...d) gives each the
    *                     silhouette's paths, run on past any cut
    *   aim(direction)    turns the light, a unit vector in the part's frame
+   * A `mirrored` part (the picture's left arm, a hand seen from the other
+   * side) is never filtered in its mirrored frame: browsers disagree, even
+   * frame to frame, about whether an feOffset follows a mirroring transform,
+   * and the light would jump sides. Each band group mirrors back to the
+   * picture's orientation, holding its paths mirrored again inside.
    */
-  function formLight(defs, id, material, depths) {
+  function formLight(defs, id, material, depths, { mirrored = false } = {}) {
     const bands = [['shadow', depths[0], 1], ['light', depths[1], -1]].map(([band, depth, toward], i) => {
       const filter = svg('filter', { id: `${id}-${i}`, x: '-15%', y: '-15%', width: '130%', height: '130%', 'color-interpolation-filters': 'sRGB' }, defs);
       svg('feGaussianBlur', { in: 'SourceAlpha', stdDeviation: +(depth * 0.42).toFixed(2), result: 'soft' }, filter);
@@ -1589,7 +1594,11 @@
     let aimed = '';
     return {
       bands(parent) {
-        const groups = bands.map(({ band, url }) => svg('g', { class: `oc-form oc-form-${band}--${material}`, filter: url }, parent));
+        const flip = mirrored ? { transform: 'scale(-1 1)' } : {};
+        const groups = bands.map(({ band, url }) => {
+          const group = svg('g', { class: `oc-form oc-form-${band}--${material}`, filter: url, ...flip }, parent);
+          return mirrored ? svg('g', flip, group) : group;
+        });
         const paths = [];
         return {
           set(...ds) {
@@ -1605,7 +1614,7 @@
         if (key === aimed) return;
         aimed = key;
         for (const { offset, reach } of bands) {
-          offset.setAttribute('dx', (x * reach).toFixed(3));
+          offset.setAttribute('dx', ((mirrored ? -x : x) * reach).toFixed(3));
           offset.setAttribute('dy', (y * reach).toFixed(3));
         }
       },
@@ -2014,9 +2023,10 @@
      */
     function closeUpArm(side, { foldWindow, folds, volume }) {
       const light = side < 0 ? [-KEY_LIGHT[0], KEY_LIGHT[1]] : KEY_LIGHT;
-      const sleeveLight = formLight(defs, id('sleeve-form'), costume.undershirt ? 'under' : 'cloth', [4.6, 3.2]);
+      const mirrored = side < 0;
+      const sleeveLight = formLight(defs, id('sleeve-form'), costume.undershirt ? 'under' : 'cloth', [4.6, 3.2], { mirrored });
       // A bare forearm's light meets the hand's at the wrist without a step.
-      const forearmLight = costume.sleeve === 'long' ? sleeveLight : formLight(defs, id('forearm-form'), 'skin', [2.6, 1.8]);
+      const forearmLight = costume.sleeve === 'long' ? sleeveLight : formLight(defs, id('forearm-form'), 'skin', [2.6, 1.8], { mirrored });
       // A cuff is a short cylinder: a gradient lights it across, from the
       // side the light falls on, fading as the light runs along the arm.
       let cuffLight = null;
@@ -2026,7 +2036,8 @@
         for (const [i, offset] of ['0', '0.45', '1'].entries()) svg('stop', { offset, class: `oc-cuff-light-stop-${i}` }, cuffLight);
       }
       // Back views draw a hand's silhouette mirrored in its own frame.
-      const handLight = [0, 1].map(() => formLight(defs, id('hand-form'), 'skin', [2.1, 1.4]));
+      // A back view's parts are mirrored once more within the hand.
+      const handLight = [false, true].map((back) => formLight(defs, id('hand-form'), 'skin', [2.1, 1.4], { mirrored: mirrored !== back }));
       sleeveLight.aim(light);
       forearmLight.aim(light);
       // The sleeve shows only beside the torso: where its root lies on the

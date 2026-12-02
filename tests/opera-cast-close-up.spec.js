@@ -370,6 +370,35 @@ for (const [move, side] of [['reassure', 'right'], ['chest', 'left']]) {
   });
 }
 
+// The left arm is the right arm mirrored. A light filter shifts a blurred
+// copy of a part towards the light (feOffset), and browsers disagree, even
+// frame to frame on one GPU, about whether that shift follows a mirroring
+// transform: the mirrored arm's light then jumps from one side to the
+// other. Software rendering cannot show the jump, so the rule itself is
+// the oracle: no light filter is ever applied in a mirrored frame.
+test('a portrait never shifts its form light in a mirrored frame, in any pose of either arm', async ({ page }) => {
+  await openPortrait(page);
+  const index = await figure(page, { costume: 'flight-crew', move: 'chest', side: 'left', portrait: true });
+  const mirrored = [];
+  for (const [move, side] of [['chest', 'left'], ['chest', 'right'], ['reassure', 'left'], ['reassure', 'right'], ['finger', 'left'], ['shrug', undefined]]) {
+    mirrored.push(...await page.evaluate(({ index, move, side }) => {
+      const C = window.OperaCast;
+      const svg = document.querySelectorAll('.oc-art')[index];
+      const keys = C.MOVES[move]({ side, pats: 0, taps: 1 });
+      window.actors[index].pose({ ...C.REST, ...C.poseAt(keys, keys[0][0] + keys[0][1], false) }, 0, 0, 0);
+      const found = [];
+      for (const group of svg.querySelectorAll('[filter]')) {
+        const filter = svg.querySelector(group.getAttribute('filter').slice(4, -1));
+        if (!filter?.querySelector('feOffset') || group.getClientRects().length === 0) continue;
+        const m = svg.getScreenCTM().inverse().multiply(group.getScreenCTM());
+        if (m.a * m.d - m.b * m.c < 0) found.push(`${move} ${side || 'both'}: ${group.getAttribute('class')} in ${group.closest('[data-testid]')?.dataset.testid}`);
+      }
+      return found;
+    }, { index, move, side }));
+  }
+  expect([...new Set(mirrored)]).toEqual([]);
+});
+
 test('on deep skin a portrait edges the hands with the head\'s dark edge ink, not its pale contrast line', async ({ page }) => {
   await openPortrait(page);
   // A worn head's tokens for deep skin: its contrast line turns pale.
