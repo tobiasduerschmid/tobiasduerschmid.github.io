@@ -148,10 +148,12 @@
   const fistContour = 'M4.4 0 C4.6 2.8 6.6 4.8 6.9 7.4 C7.2 9.3 6.7 11.4 5.5 12.6 L5.4 14.4 C5.4 16.1 4 16.8 2.9 15.8 C2.4 17.4 0.5 17.6 -0.5 16 C-1.3 17 -2.9 16.4 -3.4 14.9 C-4.5 15.4 -5.6 14.3 -5.7 12.8 C-6.1 8.3 -5.3 3.8 -4.4 0';
   const fist = handSilhouette(fistContour, [foldedFingers, foldedThumb, palmCreases]);
 
+  // A raised index finger, the others curled into the palm (the palm's side).
+  const POINT_OUTLINE = 'M4.4 0 C4.8 2.8 6.7 4.7 6.9 7.2 C7.1 9 6.1 10.7 5.6 12.2 C5.3 15.8 5.6 20.7 5.3 24.5 C5.2 26.3 2.7 26.3 2.6 24.4 L2.5 15.1 C2.1 16.9 0.3 17.1 -0.6 15.2 C-1.2 16.3 -2.8 15.9 -3.3 14.3 C-4.5 15 -5.6 13.9 -5.7 12.4 C-6 8 -5.3 3.6 -4.4 0';
   const HANDS = {
     point: {
       behind: [], front: [handSilhouette(
-        'M4.4 0 C4.8 2.8 6.7 4.7 6.9 7.2 C7.1 9 6.1 10.7 5.6 12.2 C5.3 15.8 5.6 20.7 5.3 24.5 C5.2 26.3 2.7 26.3 2.6 24.4 L2.5 15.1 C2.1 16.9 0.3 17.1 -0.6 15.2 C-1.2 16.3 -2.8 15.9 -3.3 14.3 C-4.5 15 -5.6 13.9 -5.7 12.4 C-6 8 -5.3 3.6 -4.4 0',
+        POINT_OUTLINE,
         [palmCreases, foldedThumb,
           ['oc-crease', 'M3.2 18.1 Q4 17.8 4.8 18.1 M3.2 22 Q4 21.7 4.7 22 M-3.1 13.6 L-3.2 11.8 M-0.6 14.7 L-0.8 12.8']],
       )], tip: [4, 25.8],
@@ -216,12 +218,12 @@
     )],
   };
 
-  /** Draws a hand's parts; `volume`, a gradient, rounds each silhouette's light. */
-  function drawHandParts(parent, parts, volume) {
+  /** Draws a hand's parts; a close-up's form(layer, fill, mirrored) lays its form light on the skin. */
+  function drawHandParts(parent, parts, form) {
     for (const { fill, ink, details, transform } of parts) {
       const layer = transform ? svg('g', { transform }, parent) : parent;
       svg('path', { class: 'oc-skin', d: fill }, layer);
-      if (volume) svg('path', { class: 'oc-hand-volume', d: fill, fill: volume }, layer);
+      form?.(layer, fill, Boolean(transform));
       svg('path', { class: 'oc-hand-outline', d: ink }, layer);
       for (const [cls, d] of details || []) svg('path', { class: cls, d }, layer);
     }
@@ -531,7 +533,12 @@
     svg('path', { class: 'oc-ink oc-ink--cool', d }, outline);
     const cloth = fill === paint.top && parent.getAttribute('transform') === MIRROR ? paint.topLeft : fill;
     const surface = svg('path', { class: cls, d, ...(cloth ? { fill: cloth } : {}) }, parent);
-    shadeCloth(parent, d, paint);
+    // The cloth light is the outer garment's colour. Seen close, a shirt
+    // beneath it keeps its own (its form comes from the light on the torso).
+    if (!(paint.closeUp && cls === 'oc-under')) shadeCloth(parent, d, paint);
+    // Whatever is laid on the torso shades this first garment and all above it.
+    const contacts = paint.contacts?.parentNode;
+    if (contacts && !contacts.parentNode) parent.appendChild(contacts);
     return surface;
   }
 
@@ -792,6 +799,10 @@
   // Costumes: each draws its top (and what goes over the collar) on the
   // body; the arms, legs, and shoes take its sleeve, trouser, and shoe
   // kinds. Colours live in the stylesheet, under the costume's class.
+  // A torso not cut to TOP names its `silhouette`, and a garment worn over
+  // a shirt names its `outerwear` outline: a close-up keeps its shadows on
+  // the one and models the cloth of the other. A collar or hood band right
+  // under the chin names its outline (`underChin`) to take the chin's shade.
   // ------------------------------------------------------------------
 
   // A zip-front jacket, longer than the hoodie, and its stand collar: the
@@ -806,6 +817,7 @@
   // The hood lying behind the neck and on the shoulders, and the kangaroo pocket.
   const HOOD = 'M64 86 C62 76 66 66.6 73 63.4 C78 61.4 82 61.4 87 63.4 C94 66.6 98 76 96 86 C91 82.6 86 81 80 81 C74 81 69 82.6 64 86 Z';
   const KANGAROO_POCKET = 'M64 128.4 C72 127.4 88 127.4 96 128.4 C97.4 134 99 140 100.6 146.6 C88 148.4 72 148.4 59.4 146.6 C61 140 62.6 134 64 128.4 Z';
+  const HOOD_EDGE = 'M66 86.6 C70 82 75 80.4 80 80.4 C85 80.4 90 82 94 86.6';
   function hoodie(print) {
     return {
       sleeve: 'long', head: TEAMMATE_HEAD, shoes: 'sneaker',
@@ -816,15 +828,19 @@
         garment(layer, TOP, 'oc-top', paint, paint.top);
         inked(layer, RIB_HEM, 'oc-rib-band', 'oc-ink oc-ink--cool');
         svg('path', { class: 'oc-rib', d: Array.from({ length: 21 }, (_, i) => `M${59.6 + i * 2.05} 152.4 V157.6`).join(' ') }, layer);
+        contactShadow(paint, KANGAROO_POCKET);
         inked(layer, KANGAROO_POCKET, 'oc-pocket-patch', 'oc-ink oc-ink--cool');
         svg('path', { class: 'oc-fold', d: 'M64.4 130 C63 135.4 61.6 140.6 60.4 145.4 M95.6 130 C97 135.4 98.4 140.6 99.6 145.4' }, layer);
         if (!paint.roleSticker) print?.(layer);
       },
-      collar(layer) {
+      collar(layer, paint) {
         // The hood's front edges framing the neck, and its drawstrings.
         svg('path', { class: 'oc-under-neck oc-hood-inside', d: 'M72.4 79 C75 83.6 85 83.6 87.6 79 C85.6 80.2 74.4 80.2 72.4 79 Z' }, layer);
-        svg('path', { class: 'oc-hood-edge', d: 'M66 86.6 C70 82 75 80.4 80 80.4 C85 80.4 90 82 94 86.6' }, layer);
-        svg('path', { class: 'oc-drawstring', d: 'M75.4 82.6 C75 92 75.6 102 76.4 110 M84.6 82.6 C85 92 84.4 102 83.6 110' }, layer);
+        contactShadow(paint, HOOD_EDGE, 'oc-contact-shadow--hood-edge');
+        svg('path', { class: 'oc-hood-edge', d: HOOD_EDGE }, layer);
+        const cords = 'M75.4 82.6 C75 92 75.6 102 76.4 110 M84.6 82.6 C85 92 84.4 102 83.6 110';
+        contactShadow(paint, cords, 'oc-contact-shadow--cord');
+        svg('path', { class: 'oc-drawstring', d: cords }, layer);
         svg('path', { class: 'oc-aglet', d: 'M75.6 109.4 L77.2 109.4 L77.4 113.4 L75.8 113.4 Z M82.8 109.4 L84.4 109.4 L84.2 113.4 L82.6 113.4 Z' }, layer);
       },
     };
@@ -833,10 +849,11 @@
   // ------------------------------------------------------------------
   // The stakeholder interviews show one figure from the hips up, large,
   // in front of richly painted sets, so their costumes model the cloth:
-  // form light, seams and topstitching, folds, and hardware. Every mark is
-  // static, drawn once into the part that carries it (sleeve marks inside
-  // the arm's own clipped groups), so a pose costs no more per frame. No
-  // filters or masks: gradients on copies of each garment's own outline.
+  // seams and topstitching, folds, and hardware. Every mark is static,
+  // drawn once into the part that carries it (sleeve marks inside the
+  // arm's own clipped groups), so a pose costs no more per frame. Every
+  // close-up (buildFigure) adds the torso's form light (shapeTorso) and
+  // the soft shadows that parts laid on a garment cast (contactShadow).
   // ------------------------------------------------------------------
 
   /** Path data in absolute M/L/C/Q/Z commands, with its mirror image across the figure's centre line. */
@@ -913,7 +930,15 @@
     fore: ['M103 142 C105.2 143 107.6 143.2 109.8 142.6 M107.6 164.6 C109.8 165.4 112.4 165.2 114.8 164.2',
       'M103.2 140.8 C105.4 141.8 107.8 142 110 141.4 M107.9 163.6 C110 164.3 112.5 164.1 114.8 163.2'],
   };
-  function foldSleeve(upper, fore) {
+  // The fold above the cuff, which a close-up keeps: there the elbow's
+  // folds gather in the crook of the actual bend (creaseFolds), as these
+  // drawn for the rest pose cannot once the forearm turns from the body.
+  const CUFF_FOLD = [['oc-fold', 'M107.6 164.6 C109.8 165.4 112.4 165.2 114.8 164.2'], ['oc-fold-light', 'M107.9 163.6 C110 164.3 112.5 164.1 114.8 163.2']];
+  function foldSleeve(upper, fore, side, paint) {
+    if (paint?.closeUp) {
+      drawParts(fore, CUFF_FOLD);
+      return;
+    }
     for (const [layer, [shade, light]] of [[upper, ELBOW_FOLDS.upper], [fore, ELBOW_FOLDS.fore]]) {
       drawParts(layer, [['oc-fold', shade], ['oc-fold-light', light]]);
     }
@@ -966,8 +991,9 @@
 
   function detailedHoodie() {
     const user = { gradientUnits: 'userSpaceOnUse' };
+    const torso = BROADER(TOP);
     return {
-      ...hoodie(), palette: 'engineer', detailedHands: true,
+      ...hoodie(), palette: 'engineer', silhouette: torso, underChin: HOODIE.band,
       back(layer, paint) {
         inked(layer, HOOD, 'oc-hood', 'oc-ink oc-ink--cool');
         svg('path', { class: 'oc-form-shade', d: HOOD, fill: paint.gradient('linearGradient', 'hood-volume', { ...user, x1: 0, y1: 62, x2: 0, y2: 87 }, ['0', '0.5', '1']) }, layer);
@@ -976,20 +1002,20 @@
         svg('path', { class: 'oc-hood-rim', d: HOODIE.rim }, layer);
       },
       top(layer, paint) {
-        const torso = BROADER(TOP);
         garment(layer, torso, 'oc-top', paint, paint.top);
         drawParts(layer, [['oc-seam-line', HOODIE.seams], ['oc-topstitch', HOODIE.seamStitch], ['oc-fold', HOODIE.folds], ['oc-fold-light', HOODIE.foldLight], ['oc-topstitch', HOODIE.hemStitch]].map(([cls, d]) => [cls, BROADER(d)]));
         inked(layer, BROADER(RIB_HEM), 'oc-rib-band', 'oc-ink oc-ink--cool');
         svg('path', { class: 'oc-rib', d: BROADER(Array.from({ length: 21 }, (_, i) => `M${59.6 + i * 2.05} 152.4 L${59.6 + i * 2.05} 157.6`).join(' ')) }, layer);
+        contactShadow(paint, BROADER(KANGAROO_POCKET));
         svg('path', { class: 'oc-pocket-gap', d: BROADER(HOODIE.pocketGap) }, layer);
         inked(layer, BROADER(KANGAROO_POCKET), 'oc-pocket-patch', 'oc-ink oc-ink--cool');
         svg('path', { class: 'oc-form-shade', d: BROADER(KANGAROO_POCKET), fill: paint.gradient('linearGradient', 'pocket-volume', { ...user, x1: 0, y1: 127.4, x2: 0, y2: 148.4 }, ['0', '0.45', '1']) }, layer);
         drawParts(layer, [['oc-fold-light', BROADER(HOODIE.pocketLip)], ['oc-topstitch', BROADER(HOODIE.pocketStitch)]]);
-        shapeTorso(layer, torso, paint);
       },
-      collar(layer) {
+      collar(layer, paint) {
         svg('path', { class: 'oc-under-neck oc-hood-inside', d: 'M72.4 79 C75 83.6 85 83.6 87.6 79 C85.6 80.2 74.4 80.2 72.4 79 Z' }, layer);
         svg('path', { class: 'oc-cord-shadow', d: HOODIE.cordShadow }, layer);
+        contactShadow(paint, HOODIE.band);
         inked(layer, HOODIE.band, 'oc-hood-band', 'oc-ink oc-ink--cool');
         drawParts(layer, [
           ['oc-fold-light', HOODIE.bandLight], ['oc-topstitch', HOODIE.bandStitch],
@@ -1062,11 +1088,12 @@
     ],
   };
 
+  const FLIGHT_JACKET_SHAPE = TAPERED(ZIP_JACKET);
   const flightCrew = {
-    sleeve: 'long', head: TEAMMATE_HEAD, cargo: true, shoes: 'boot', palette: 'security', detailedHands: true,
+    sleeve: 'long', head: TEAMMATE_HEAD, cargo: true, shoes: 'boot', palette: 'security', silhouette: FLIGHT_JACKET_SHAPE, underChin: STAND_COLLAR,
     top(layer, paint) {
       const J = FLIGHT_JACKET;
-      const jacket = TAPERED(ZIP_JACKET);
+      const jacket = FLIGHT_JACKET_SHAPE;
       // The jacket's hem shades the trousers beneath it.
       svg('path', { class: 'oc-hem-shadow', d: TAPERED(J.hemShadow) }, layer);
       garment(layer, jacket, 'oc-top', paint, paint.top);
@@ -1085,15 +1112,15 @@
       svg('path', { class: 'oc-flight-orbit', d: 'M-3.8 1.6 Q0 2.4 3.8 -2 M-2.2 .5 A2.2 2.2 0 1 1 2.1 -.6' }, patch);
       svg('circle', { class: 'oc-patch-star', cx: -2.3, cy: -2.4, r: 0.42 }, patch);
       svg('path', { class: 'oc-patch-satin', d: J.satin }, patch);
-      shapeTorso(layer, jacket, paint);
     },
     collar(layer, paint) {
+      contactShadow(paint, STAND_COLLAR);
       inked(layer, STAND_COLLAR, 'oc-collar', 'oc-ink oc-ink--cool');
       svg('path', { class: 'oc-form-shade', d: STAND_COLLAR, fill: paint.gradient('linearGradient', 'collar-volume', { gradientUnits: 'userSpaceOnUse', x1: 0, y1: 70.4, x2: 0, y2: 83.4 }, ['0', '0.4', '1']) }, layer);
       drawParts(layer, [['oc-fold-light', FLIGHT_JACKET.collarLight], ['oc-topstitch', FLIGHT_JACKET.collarStitch], ...FLIGHT_JACKET.collarZip]);
     },
-    sleeveTrim(upper, fore, side) {
-      foldSleeve(upper, fore);
+    sleeveTrim(upper, fore, side, paint) {
+      foldSleeve(upper, fore, side, paint);
       if (side > 0) drawParts(upper, FLIGHT_JACKET.sleevePocket);
     },
     cuffTrim(fore) {
@@ -1104,11 +1131,56 @@
     },
   };
 
-  // The backs of the hands' knuckles, for costumes with detailed hands, in
-  // each dorsal view's own frame (HANDS: the view mirrors its silhouette).
-  const KNUCKLES = {
-    flat: 'M3 12.4 Q3.9 11.4 4.8 12.2 M0.3 12.6 Q1.2 11.6 2.1 12.5 M-2.8 12.4 Q-1.9 11.5 -1 12.4 M-5.4 11.8 Q-4.6 11 -3.8 11.7',
-    rest: 'M2.6 12.6 Q3.5 11.7 4.4 12.4 M-0.3 13 Q0.6 12.1 1.5 12.9 M-3.2 12.8 Q-2.3 11.9 -1.4 12.7 M-5.8 11.9 Q-5 11.1 -4.2 11.8',
+  // A hi-vis safety vest, open at the neck in a V over the shirt beneath.
+  const HI_VIS_VEST = 'M74 79.2 C68 81 60 84.4 55.4 87 C56.6 92 58 98 59 104 C59.6 108 58.6 111 57.6 113.6 C58.2 124 58.4 136 58.4 146 C58.4 151 58 156 57.6 160.4 C66 162 94 162 102.4 160.4 C102 156 101.6 151 101.6 146 C101.6 136 101.8 124 102.4 113.6 C101.4 111 100.4 108 101 104 C102 98 103.4 92 104.6 87 C100 84.4 92 81 86 79.2 C84.6 92 82.4 104 80 116 C77.6 104 75.4 92 74 79.2 Z';
+
+  // A close-up's hands, in each view's own frame (HANDS: a dorsal view
+  // mirrors its silhouette). `marks` are drawn over a view; `details`
+  // replace the stage's few marks on it; `front` replaces its parts.
+  // The back of a hand: the knuckles' light, and the relaxed hand's nails,
+  // the thumb's seen from its side (the flat hand draws its own).
+  // The palm: its three main lines in place of the stage's two creases (the
+  // life line round the ball of the thumb is what tells a palm from a back
+  // at portrait scale), and a flexion crease at each finger's middle and
+  // end joints. A fist seen from its palm side faces the viewer with the
+  // nails of its curled fingers and of the thumb laid across them.
+  const PALM_LINES = 'M5 10.3 C2.6 9.6 1.1 7.4 0.9 4.6 C0.8 3.1 0.9 2 1.2 1 M4.6 10.4 C2.4 10.1 -0.6 9.4 -3.6 8.2 M-5.4 11 C-3.2 11.4 -0.6 11.7 1.4 12.2 C1.9 12.4 2.2 12.6 2.4 12.9';
+  // The close-up's index-up hand, seen from the palm: the curled fingers
+  // fold down over the top of the palm, showing the backs of their middle
+  // segments, ridged by their knuckles above and ending in nails where the
+  // tips tuck in; the thumb is its own digit, laid across the middle finger
+  // with its nail out; below, the palm with its life and head lines.
+  const POINT_PALM_SIDE = [
+    handSilhouette(POINT_OUTLINE, [
+      ['oc-palm-crease', 'M3.9 7.9 C2.5 7 1.7 5 1.5 2.9 C1.4 2 1.45 1.4 1.6 0.8 M2.2 8.7 C0.4 8.7 -2.1 8.1 -4.7 7.1'],
+      ['oc-crease', 'M2.5 15.1 C2.6 13.6 2.5 12 2.3 10.5 M-0.6 15.2 C-0.45 13.5 -0.5 11.7 -0.65 10.4 M-3.3 14.3 C-3.2 12.9 -3.3 11.7 -3.45 10.9'
+        + ' M-5.75 11.4 C-5.45 10.2 -3.95 9.95 -3.5 10.9 C-3.15 9.7 -1.05 9.45 -0.6 10.4 C-0.25 9.3 1.95 9.1 2.3 10.5'
+        + ' M2.9 14.5 Q4.2 14.8 5.4 14.4 M3.1 18.3 Q4.1 18.6 5.2 18.2 M3.1 22.1 Q4.1 22.4 5.1 22'],
+      ['oc-knuckle-light', 'M1.75 15.7 Q0.95 16.35 0.15 15.75 M-1.15 15.25 Q-1.9 15.75 -2.65 15.1 M-3.9 14 Q-4.55 14.35 -5.2 13.7'],
+      ['oc-nail', 'M-2.6 11.5 Q-2.05 11.85 -1.5 11.5 L-1.5 10.6 Q-2.05 10.15 -2.6 10.6 Z M-5.1 11.85 Q-4.6 12.15 -4.1 11.85 L-4.1 11 Q-4.6 10.6 -5.1 11 Z'],
+    ]),
+    handPart(
+      'M6.6 9.5 C4.9 10.5 2.7 11.5 0.6 12.3 C-0.5 12.7 -1.5 12.2 -1.3 11.2 C-1.1 10.4 -0.1 10.1 0.9 9.9 C2.5 9.4 4.2 7.9 5.4 6.6 C6.4 7.3 6.8 8.4 6.6 9.5 Z',
+      'M6.6 9.5 C4.9 10.5 2.7 11.5 0.6 12.3 C-0.5 12.7 -1.5 12.2 -1.3 11.2 C-1.1 10.4 -0.1 10.1 0.9 9.9 C2.5 9.4 4.2 7.9 5.4 6.6',
+      [['oc-crease', 'M2.2 9.6 Q2.75 10.5 2.65 11.4'],
+        ['oc-nail', 'M1.17 11.33 L-0.43 12.14 Q-1.08 11.8 -0.97 11.07 L0.63 10.26 Q1.13 10.68 1.17 11.33 Z']],
+    ),
+  ];
+  const CLOSE_UP_HANDS = {
+    flat: { marks: [['oc-knuckle-light', 'M3 12.4 Q3.9 11.4 4.8 12.2 M0.3 12.6 Q1.2 11.6 2.1 12.5 M-2.8 12.4 Q-1.9 11.5 -1 12.4 M-5.4 11.8 Q-4.6 11 -3.8 11.7']] },
+    rest: {
+      marks: [
+        ['oc-knuckle-light', 'M2.6 12.6 Q3.5 11.7 4.4 12.4 M-0.3 13 Q0.6 12.1 1.5 12.9 M-3.2 12.8 Q-2.3 11.9 -1.4 12.7 M-5.8 11.9 Q-5 11.1 -4.2 11.8'],
+        ['oc-nail', 'M3.5 19.9 Q4.1 19.4 4.7 19.8 L4.8 20.9 Q4.2 21.5 3.6 21 Z M0 22.5 Q0.65 22 1.3 22.5 L1.3 23.6 Q0.65 24.1 0 23.6 Z M-3 21.6 Q-2.4 21.1 -1.75 21.6 L-1.8 22.7 Q-2.4 23.2 -2.95 22.7 Z M-5.8 19.2 Q-5.25 18.8 -4.7 19.2 L-4.75 20.2 Q-5.3 20.6 -5.8 20.2 Z M5.7 13.1 Q6.2 12.8 6.7 13.2 L6.75 14.2 Q6.3 14.6 5.8 14.2 Z'],
+      ],
+    },
+    open: {
+      details: [
+        ['oc-palm-crease', PALM_LINES],
+        ['oc-crease', 'M3.35 18.45 Q4.4 18.75 5.45 18.35 M3.7 21.65 Q4.7 21.95 5.65 21.55 M0.15 19.65 Q1.2 19.95 2.2 19.65 M0.2 23.25 Q1.2 23.55 2.2 23.25 M-2.95 18.95 Q-1.9 19.25 -0.9 18.95 M-3.05 22.25 Q-2.05 22.55 -1.05 22.25 M-5.85 17.25 Q-4.85 17.55 -3.9 17.15 M-6.05 19.95 Q-5.1 20.25 -4.2 19.85 M7.8 9.7 L8.8 9.1'],
+      ],
+    },
+    point: { front: POINT_PALM_SIDE },
   };
 
   const COSTUMES = {
@@ -1162,9 +1234,12 @@
       sleeve: 'long', head: TEAMMATE_HEAD, shoes: 'sneaker',
       top(layer, paint) {
         garment(layer, TOP, 'oc-under', paint);
+        const front = 'M86.4 78.6 C90 79.6 98 82.4 103.4 85.2 C107.4 87.4 108.6 92.6 106.6 98 C104.6 103.6 102.4 108.4 101.6 114 C101 124 101.4 134 101.2 142 C101.1 150 101.6 156 102.4 162.4 C96.6 163.6 88.6 163.8 82.6 163 C81.6 154 81 142 80.8 128.4 C82.6 116 85.2 100 86.4 78.6 Z';
+        // The blazer's open fronts shade the tee between them.
+        contactShadow(paint, bothSides(front));
         for (const side of [1, -1]) {
           const panel = svg('g', { transform: side < 0 ? MIRROR : '' }, layer);
-          garment(panel, 'M86.4 78.6 C90 79.6 98 82.4 103.4 85.2 C107.4 87.4 108.6 92.6 106.6 98 C104.6 103.6 102.4 108.4 101.6 114 C101 124 101.4 134 101.2 142 C101.1 150 101.6 156 102.4 162.4 C96.6 163.6 88.6 163.8 82.6 163 C81.6 154 81 142 80.8 128.4 C82.6 116 85.2 100 86.4 78.6 Z', 'oc-top', paint, paint.top);
+          garment(panel, front, 'oc-top', paint, paint.top);
           drawParts(panel, [
             ['oc-lapel', 'M85.8 79.6 C88 86 90.6 90 94.4 92.4 L91.6 95.4 C88 104 84 116 80.6 127.6 C83 116 84.4 100 85.8 79.6 Z'],
             ['oc-lapel-edge', 'M94.4 92.4 L91.6 95.4 M85.8 79.6 C88 86 90.6 90 94.4 92.4'],
@@ -1177,10 +1252,14 @@
       collar(layer) {
         svg('path', { class: 'oc-under-neck', d: 'M74.8 79.2 C77.2 82.4 82.8 82.4 85.2 79.2' }, layer);
       },
-      neckwear(layer) {
+      neckwear(layer, paint) {
         // The lanyard round the neck, and its badge clipped on the tee.
-        svg('path', { class: 'oc-lanyard', d: 'M75.6 80 C76.6 94 78.2 106 79.2 114.4 M84.4 80 C83.4 94 81.8 106 80.8 114.4' }, layer);
-        inked(layer, 'M75.6 114.6 H84.4 V126.4 H75.6 Z', 'oc-badge', 'oc-ink oc-ink--cool');
+        const lanyard = 'M75.6 80 C76.6 94 78.2 106 79.2 114.4 M84.4 80 C83.4 94 81.8 106 80.8 114.4';
+        const badge = 'M75.6 114.6 H84.4 V126.4 H75.6 Z';
+        contactShadow(paint, lanyard, 'oc-contact-shadow--cord');
+        contactShadow(paint, badge);
+        svg('path', { class: 'oc-lanyard', d: lanyard }, layer);
+        inked(layer, badge, 'oc-badge', 'oc-ink oc-ink--cool');
         svg('path', { class: 'oc-badge-photo', d: 'M77.2 116.6 H82.8 V121.6 H77.2 Z' }, layer);
         svg('path', { class: 'oc-badge-line', d: 'M77 123.6 H83 M77.6 125.2 H82.4' }, layer);
       },
@@ -1188,10 +1267,11 @@
     // The Build Engineer: a hi-vis safety vest with reflective bands over a
     // navy tee, olive cargo trousers, and work boots.
     build: {
-      sleeve: 'short', undershirt: true, head: TEAMMATE_HEAD, shoes: 'boot', cargo: true,
+      sleeve: 'short', undershirt: true, head: TEAMMATE_HEAD, shoes: 'boot', cargo: true, outerwear: HI_VIS_VEST,
       top(layer, paint) {
         garment(layer, TOP, 'oc-under', paint);
-        const vest = 'M74 79.2 C68 81 60 84.4 55.4 87 C56.6 92 58 98 59 104 C59.6 108 58.6 111 57.6 113.6 C58.2 124 58.4 136 58.4 146 C58.4 151 58 156 57.6 160.4 C66 162 94 162 102.4 160.4 C102 156 101.6 151 101.6 146 C101.6 136 101.8 124 102.4 113.6 C101.4 111 100.4 108 101 104 C102 98 103.4 92 104.6 87 C100 84.4 92 81 86 79.2 C84.6 92 82.4 104 80 116 C77.6 104 75.4 92 74 79.2 Z';
+        const vest = HI_VIS_VEST;
+        contactShadow(paint, vest);
         inked(layer, vest, 'oc-top', 'oc-ink oc-ink--cool', paint.top);
         shadeCloth(layer, vest, paint);
         const clip = svg('clipPath', { id: `oc-vest-${++uid}` }, paint.defs);
@@ -1214,7 +1294,8 @@
       top(layer, paint) {
         garment(layer, TOP, 'oc-under', paint);
         svg('path', { class: 'oc-placket', d: 'M80 82 V160' }, layer);
-        const vest = 'M74 79.2 C68 81 60 84.4 55.4 87 C56.6 92 58 98 59 104 C59.6 108 58.6 111 57.6 113.6 C58.2 124 58.4 136 58.4 146 C58.4 151 58 156 57.6 160.4 C66 162 94 162 102.4 160.4 C102 156 101.6 151 101.6 146 C101.6 136 101.8 124 102.4 113.6 C101.4 111 100.4 108 101 104 C102 98 103.4 92 104.6 87 C100 84.4 92 81 86 79.2 C84.6 92 82.4 104 80 116 C77.6 104 75.4 92 74 79.2 Z';
+        const vest = HI_VIS_VEST;
+        contactShadow(paint, vest);
         inked(layer, vest, 'oc-top', 'oc-ink oc-ink--cool', paint.top);
         shadeCloth(layer, vest, paint);
         const clip = svg('clipPath', { id: `oc-vest-${++uid}` }, paint.defs);
@@ -1468,6 +1549,103 @@
   const mixPoint = (a, b, u) => a.map((v, i) => v + (b[i] - v) * u);
   const unitPoint = (a) => scalePoint(a, 1 / (Math.hypot(...a) || 1));
   const xy = (point) => point.map((v) => v.toFixed(2)).join(' ');
+  /** Eases from 0 to 1 as x runs from a to b (either way round). */
+  const smoothStep = (a, b, x) => {
+    const t = clamp((x - a) / (b - a), 0, 1);
+    return t * t * (3 - 2 * t);
+  };
+
+  // ------------------------------------------------------------------
+  // Close-up modelling: a portrait shows one figure large, so its arms
+  // and hands take form light and its parts cast contact shadows.
+  // ------------------------------------------------------------------
+
+  // Towards the key light, in figure units: the upper left, as on the worn
+  // heads' faces and the torso's cloth light.
+  const KEY_LIGHT = unitPoint([-0.5, -0.87]);
+
+  /**
+   * Form light for a part, in its own frame: a core shadow along the edges
+   * turned away from the light, and light along those turned towards it,
+   * `depths` [shadow, light] deep in the part's units. Each band is a copy
+   * of the part's silhouette, filled in its colour by the stylesheet
+   * (.oc-form-shadow--<material>, .oc-form-light--<material>) and filtered
+   * to the edges it lights. A filter's cost grows with its steps, rebuilt
+   * whenever a moving part repaints, so each takes only three: the
+   * silhouette's blurred alpha, moved towards (or away from) the light,
+   * uncovers the far (or near) edges of the copy.
+   *   bands(parent)     a part's band groups; set(...d) gives each the
+   *                     silhouette's paths, run on past any cut
+   *   aim(direction)    turns the light, a unit vector in the part's frame
+   */
+  function formLight(defs, id, material, depths) {
+    const bands = [['shadow', depths[0], 1], ['light', depths[1], -1]].map(([band, depth, toward], i) => {
+      const filter = svg('filter', { id: `${id}-${i}`, x: '-15%', y: '-15%', width: '130%', height: '130%', 'color-interpolation-filters': 'sRGB' }, defs);
+      svg('feGaussianBlur', { in: 'SourceAlpha', stdDeviation: +(depth * 0.42).toFixed(2), result: 'soft' }, filter);
+      const offset = svg('feOffset', { in: 'soft', result: 'moved' }, filter);
+      svg('feComposite', { in: 'SourceGraphic', in2: 'moved', operator: 'out' }, filter);
+      return { band, url: `url(#${filter.id})`, offset, reach: depth * toward };
+    });
+    let aimed = '';
+    return {
+      bands(parent) {
+        const groups = bands.map(({ band, url }) => svg('g', { class: `oc-form oc-form-${band}--${material}`, filter: url }, parent));
+        const paths = [];
+        return {
+          set(...ds) {
+            groups.forEach((group, g) => ds.forEach((d, i) => {
+              paths[g] ??= [];
+              (paths[g][i] ??= svg('path', {}, group)).setAttribute('d', d);
+            }));
+          },
+        };
+      },
+      aim([x, y]) {
+        const key = `${x.toFixed(3)} ${y.toFixed(3)}`;
+        if (key === aimed) return;
+        aimed = key;
+        for (const { offset, reach } of bands) {
+          offset.setAttribute('dx', (x * reach).toFixed(3));
+          offset.setAttribute('dy', (y * reach).toFixed(3));
+        }
+      },
+    };
+  }
+
+  /** Path data (absolute coordinate pairs only, as the hands are drawn) mapped point by point. */
+  const mapPath = (d, map) => d.replace(/(-?\d*\.?\d+)\s+(-?\d*\.?\d+)/g, (_, x, y) => xy(map([+x, +y])));
+
+  // Soft shadows fall this far from what casts them, away from the key
+  // light: a forearm or hand held against the torso (a dark, sharply
+  // blurred core inside a wider, fainter fall-off), and smaller parts laid
+  // on a garment (CONTACT).
+  const CAST = 2.6;
+  const CONTACT = 1.1;
+  // In a hand's frame: a band on past its wrist, so the hand's open end is
+  // never lit as an edge, and the shade a cuff throws on the hand below it.
+  const WRIST_STUB = 'M-4.4 -6 H4.4 V0.6 H-4.4 Z';
+  const CUFF_SHADE = 'M-6.5 -1 H6.5 V5 H-6.5 Z';
+  // A long sleeve's cuff (CUFF) runs across between these, in the forearm's frame.
+  const CUFF_SIDES = [105.4, 115.6];
+
+  /**
+   * Soft edges without a filter: a filter is rasterised afresh on every
+   * frame the body sways, at a cost that grows with its area, so a shadow
+   * that never moves on the body is a ladder of five faint strokes along
+   * its edge, each wider than the last (.oc-shadow-step-N).
+   */
+  function softEdge(parent, d, cls = '') {
+    for (let step = 1; step <= 5; step++) svg('path', { class: `oc-shadow-step-${step} ${cls}`.trim(), d }, parent);
+  }
+
+  /**
+   * In a close-up, the soft shadow that a part laid on the torso (`d`, in
+   * the figure's frame) casts on the garment beneath it, away from the key
+   * light: in one layer over the first garment (buildFigure: paint.contacts).
+   */
+  function contactShadow(paint, d, cls = '') {
+    if (paint.contacts) softEdge(paint.contacts, d, cls);
+  }
 
   /** One skeletal frame drives both sides of each limb and its lighting. */
   function armFrame(up, fore, length, hand) {
@@ -1479,6 +1657,7 @@
     const normal = ([x, y]) => [y, -x];
     return { elbow, wrist, u, v, nu: normal(u), nv: normal(v),
       hand: rotate([0, 1], hand - fore), handNormal: rotate([1, 0], hand - fore),
+      foreDown: rotate([0, 1], -fore), foreAcross: rotate([1, 0], -fore),
       point: (along, across) => addPoint(SHOULDER, addPoint(scalePoint(u, along * length), scalePoint(normal(u), across))),
     };
   }
@@ -1531,6 +1710,40 @@
     return { inner, inset, start, end, curve: [addPoint(start, scalePoint(u, tangent)), addPoint(end, scalePoint(v, -tangent)), end] };
   }
 
+  /**
+   * The folds a long sleeve gathers in the crook of a bent elbow, in the
+   * arm's frame: arcs from the inner crease (elbowContour, at the limb's
+   * `radius`) round the upper arm and the forearm, towards the elbow's
+   * point, as [shade, light] path data for each, and how strongly they
+   * show (0 straight, 1 well bent).
+   */
+  function creaseFolds(frame, radius) {
+    const { elbow, u, v, nu, nv } = frame;
+    // The side of the bend's crook: the inner contour's side.
+    const side = u[0] * v[1] - u[1] * v[0] < 0 ? 1 : -1;
+    const { start, end } = elbowContour(frame, side, radius);
+    const bend = degrees(Math.acos(clamp(u[0] * v[0] + u[1] * v[1], -1, 1)));
+    // From the crease's end on one segment, `away` along it from the crook,
+    // `inward` from its inner edge towards the elbow's point.
+    const arcs = (edge, away, inward) => [0, 1].map((k) => {
+      const from = addPoint(edge, addPoint(scalePoint(away, 1.2 + 2.8 * k), scalePoint(inward, 0.7)));
+      const bow = addPoint(from, addPoint(scalePoint(inward, radius * 0.75), scalePoint(away, 1.4)));
+      const to = addPoint(from, addPoint(scalePoint(inward, radius * (1.5 - 0.35 * k)), scalePoint(away, -1.6)));
+      return [from, bow, to];
+    });
+    const path = (curves, shift) => curves.map((curve) => {
+      const [a, b, c] = curve.map((p) => addPoint(p, shift));
+      return `M${xy(a)} Q${xy(b)} ${xy(c)}`;
+    }).join(' ');
+    const upper = arcs(start, scalePoint(u, -1), scalePoint(nu, -side));
+    const fore = arcs(end, v, scalePoint(nv, -side));
+    return {
+      strength: smoothStep(25, 80, bend),
+      upper: [path(upper, [0, 0]), path(upper, scalePoint(u, -0.8))],
+      fore: [path(fore, [0, 0]), path(fore, scalePoint(v, 0.8))],
+    };
+  }
+
   /** Reversible cubic contours let skin and shading use the identical
    * elbow and wrist boundary, without overlapping capsule caps or seams. */
   function traceContour({ start, curves }, reverse = false) {
@@ -1539,17 +1752,30 @@
       .map(([a, b, end]) => `C${xy(a)} ${xy(b)} ${xy(end)}`).join('');
   }
 
-  function limbSurface(frame, sleeve) {
-    const { elbow, wrist, u, v, nu, nv, hand, handNormal, point } = frame;
+  /**
+   * The forearm's two contours, from round the elbow to the wrist. A bare
+   * forearm runs on into the hand, turning with it; a `cuffed` sleeve (a
+   * close-up's long sleeve) keeps to the forearm and ends inside its cuff,
+   * a little fuller than the cuff where they meet, as gathered cloth.
+   */
+  function limbSurface(frame, sleeve, cuffed = false) {
+    const { elbow, wrist, u, v, nu, nv, hand, handNormal, foreDown, foreAcross, point } = frame;
     const bare = sleeve !== 'long';
     const radius = bare ? 6.5 : 7.2;
     const contour = (side, fraction = 1) => {
       const edge = (center, normal, width) => addPoint(center, scalePoint(normal, side * width * fraction));
       const joint = elbowContour(frame, side, radius * fraction);
-      const wristEdge = addPoint(edge(wrist, handNormal, 4.4), scalePoint(hand, 0.25));
       const exposed = sleeve === 'short' ? 20 : UPPER - 8;
       const remaining = Math.max(2, FORE - joint.inset);
-      const distal = [addPoint(joint.end, scalePoint(v, remaining * 0.32)), addPoint(wristEdge, scalePoint(hand, -Math.min(7, remaining * 0.3))), wristEdge];
+      const toWrist = Math.min(7, remaining * 0.3);
+      let distal;
+      if (cuffed) {
+        const end = addPoint(edge(wrist, foreAcross, 4.9), scalePoint(foreDown, -1.6));
+        distal = [addPoint(joint.end, scalePoint(v, remaining * 0.32)), addPoint(edge(wrist, foreAcross, 5.8), scalePoint(foreDown, -1.6 - toWrist)), end];
+      } else {
+        const wristEdge = addPoint(edge(wrist, handNormal, 4.4), scalePoint(hand, 0.25));
+        distal = [addPoint(joint.end, scalePoint(v, remaining * 0.32)), addPoint(wristEdge, scalePoint(hand, -toWrist)), wristEdge];
+      }
       const opening = point(exposed, side * radius * fraction);
       if (sleeve === 'pushed' && joint.inner) {
         // One inner contour runs from the cloth opening to the wrist.
@@ -1567,7 +1793,7 @@
     const outside = contour(1), inside = contour(-1);
     const join = (a, b) => traceContour(a) + traceContour(b, true).replace(/^M/, 'L') + ' Z';
     const distal = (edge, side) => ({ start: elbowContour(frame, side, radius).start, curves: edge.curves.slice(-2) });
-    return { outside, inside, fill: join(outside, inside), edge: traceContour(outside) + traceContour(inside),
+    return { radius, outside, inside, fill: join(outside, inside), edge: traceContour(outside) + traceContour(inside),
       forearm: sleeve === 'short' ? join(distal(outside, 1), distal(inside, -1)) : '',
       shade: join(outside, contour(1, 0.55)), light: join(contour(-1, 0.6), contour(-1, 0.1)) };
   }
@@ -1588,6 +1814,13 @@
   function buildFigure(fig, sway, costumeName, gender, identity) {
     const costume = COSTUMES[costumeName];
     if (costume.palette) fig.classList.add(`oc-figure--${costume.palette}`, `oc-figure--${costumeName}`);
+    // A portrait shows one figure large: the stakeholder interviews mark
+    // theirs [data-stage-portrait], as the worn heads read it. Its body is
+    // modelled for close viewing (form light on the arms and hands, contact
+    // shadows, finer edges); a song's stage of small figures is not.
+    const closeUp = Boolean(fig.closest('[data-stage-portrait]'));
+    fig.classList.toggle('oc-art--close-up', closeUp);
+    const silhouette = costume.silhouette || TOP;
     const defs = svg('defs', {}, fig);
     const id = (name) => `oc-${name}-${++uid}`;
     const gradient = (kind, name, attrs, stops) => {
@@ -1616,10 +1849,11 @@
       clothGlow: gradient('radialGradient', 'cloth-glow', { ...user, cx: 71, cy: 106, r: 26, gradientTransform: 'translate(0 -74.2) scale(1 1.7)' }, ['0', '0.5', '1']),
       // Costumes define their own gradients with it, coloured by stop class.
       gradient,
+      closeUp,
     };
-    // A costume that renders its hands closely gives each one a rounded light.
-    const handVolume = costume.detailedHands
-      ? gradient('radialGradient', 'hand-volume', { cx: 0.44, cy: 0.34, r: 0.72 }, ['0', '0.45', '0.82', '1']) : null;
+    // A close-up hand takes the shade of the cuff above it.
+    const cuffShade = closeUp
+      ? gradient('linearGradient', 'cuff-shade', { ...user, x1: 0, y1: 0.4, x2: 0, y2: 4.6 }, ['0', '1']) : null;
 
     for (const [name, transform] of [['clothDepth', 'translate(0 -77.7) scale(1 1.7)'], ['clothGlow', 'translate(0 -74.2) scale(1 1.7)']]) {
       const gid = id(name);
@@ -1629,6 +1863,19 @@
     const softVolumeId = id('soft-volume');
     const softVolume = svg('filter', { id: softVolumeId, x: '-50%', y: '-50%', width: '200%', height: '200%', 'color-interpolation-filters': 'sRGB' }, defs);
     svg('feGaussianBlur', { stdDeviation: 1.3 }, softVolume);
+    paint.soften = `url(#${softVolumeId})`;
+    if (closeUp) {
+      // The moving forearms' shadows have a sharply blurred core.
+      const blurNear = svg('filter', { id: id('blur-near'), x: '-20%', y: '-20%', width: '140%', height: '140%', 'color-interpolation-filters': 'sRGB' }, defs);
+      svg('feGaussianBlur', { stdDeviation: 0.5 }, blurNear);
+      paint.blurNear = `url(#${blurNear.id})`;
+      const torso = svg('clipPath', { id: id('torso') }, defs);
+      svg('path', { d: silhouette }, torso);
+      paint.torsoClip = `url(#${torso.id})`;
+      // Shadows of what is laid on the torso (contactShadow), kept on it.
+      const contacts = svg('g', { 'clip-path': paint.torsoClip });
+      paint.contacts = svg('g', { class: 'oc-contact-shadow', transform: `translate(${xy(scalePoint(KEY_LIGHT, -CONTACT))})` }, contacts);
+    }
 
     const topLeftId = id('top-left');
     svg('linearGradient', { id: topLeftId, href: paint.top.slice(4, -1), gradientTransform: MIRROR }, defs);
@@ -1663,6 +1910,7 @@
     const upperArms = svg('g', {}, trunk);
     const topLayer = svg('g', { class: 'oc-top-layer' }, trunk);
     costume.top(topLayer, paint);
+    if (closeUp) shapeTorso(topLayer, costume.outerwear || silhouette, paint);
     // Sleeves crossing a garment still sit beneath hair, scarves and the
     // collar. Forearms have their own foreground pass for facial gestures.
     const forwardSleeves = svg('g', {}, trunk);
@@ -1684,7 +1932,18 @@
     inked(drawnNeck, NECK, 'oc-skin-neck', 'oc-ink oc-ink--face', paint.skin);
     svg('path', { class: 'oc-neck-shade', d: NECK_SHADE }, drawnNeck);
     costume.collar(svg('g', { 'data-testid': 'oc-collar' }, trunk), paint);
-    if (costume.neckwear) costume.neckwear(svg('g', {}, trunk));
+    if (costume.neckwear) costume.neckwear(svg('g', {}, trunk), paint);
+    // A close-up's forearms and hands shade the torso, its collar and what
+    // hangs on it, never the scenery or the head.
+    const castShadows = closeUp ? svg('g', { 'clip-path': paint.torsoClip }, trunk) : null;
+    // The chin shades a collar or hood band right under it, turning with the head.
+    let chinShade = null;
+    if (closeUp && costume.underChin) {
+      const collar = svg('clipPath', { id: id('under-chin') }, defs);
+      svg('path', { d: costume.underChin }, collar);
+      chinShade = svg('g', {}, svg('g', { 'clip-path': `url(#${collar.id})` }, trunk));
+      svg('ellipse', { class: 'oc-chin-shadow', cx: HEAD.x + 1, cy: HEAD.chin + 5, rx: 10, ry: 5, fill: gradient('radialGradient', 'chin-shadow', {}, ['0', '1']) }, chinShade);
+    }
     const headGroup = svg('g', {}, trunk);
     const drawnFace = svg('g', { 'data-testid': 'oc-drawn-face' }, headGroup);
     const setFace = drawnHead(drawnFace, gender === 'woman' ? WOMAN_HEAD : costume.head, paint);
@@ -1697,6 +1956,177 @@
     // The separate forearm ink still owns real crossings over the torso.
     const sleeveOutlineClip = svg('clipPath', { id: id('sleeve-outline') }, defs);
     svg('path', { d: `M-500 -500 H500 V500 H-500 Z ${TOP}`, 'clip-rule': 'evenodd' }, sleeveOutlineClip);
+
+    /** A song stage's soft volume: light down the sleeve's inner side, and the forearm's shaded outer and lit inner sides. */
+    function stageArm({ shoulder, sleeveClip, foldWindow, volume }) {
+      const sleeveLight = svg('path', { class: 'oc-sleeve-volume-light', filter: paint.soften, 'clip-path': `url(#${sleeveClip.id})` });
+      shoulder.insertBefore(sleeveLight, foldWindow);
+      const limbShade = svg('path', { class: costume.sleeve === 'long' ? 'oc-cloth-volume-shade' : 'oc-limb-shade', filter: paint.soften }, volume);
+      const limbLight = svg('path', { class: 'oc-surface-volume-light', filter: paint.soften }, volume);
+      const sleeveEnd = costume.sleeve === 'short' ? UPPER * 0.52 : costume.sleeve === 'pushed' ? UPPER - 8 : UPPER;
+      return {
+        pose({ frame, surface }) {
+          limbShade.setAttribute('d', surface.shade);
+          limbLight.setAttribute('d', surface.light);
+          sleeveLight.setAttribute('d', `M${xy(frame.point(-3, -2.5))} C${xy(frame.point(6, -3.5))} ${xy(frame.point(sleeveEnd - 8, -2.8))} ${xy(frame.point(sleeveEnd, -2))}`);
+        },
+      };
+    }
+
+    /**
+     * The parts a hand view draws in front of what it holds: a close-up's own
+     * parts for the view, or the stage's with a close-up's marks in place of
+     * the main silhouette's few (CLOSE_UP_HANDS).
+     */
+    function handFront(name) {
+      const near = closeUp ? CLOSE_UP_HANDS[name] : null;
+      if (near?.front) return near.front;
+      return HANDS[name].front.map((part, i) => (i === 0 && near?.details ? { ...part, details: near.details } : part));
+    }
+
+    // One clip per hand part's own surface, in the hand's frame: both arms share it.
+    const handSurfaces = new Map();
+    function handSurface(fill) {
+      if (!handSurfaces.has(fill)) {
+        const clip = svg('clipPath', { id: id('hand-surface') }, defs);
+        svg('path', { d: fill }, clip);
+        handSurfaces.set(fill, `url(#${clip.id})`);
+      }
+      return handSurfaces.get(fill);
+    }
+
+    /**
+     * A close-up arm's light, each part lit in its own frame (the picture's
+     * left arm is mirrored), so the key light stays put however the limb
+     * turns: form light on the upper sleeve beside the torso, on the
+     * forearm, its cuff and the hand; and the soft shadow the forearm and
+     * hand cast on the torso in front of it. All of it follows the one key
+     * light: where the upper sleeve meets the torso, no contact shade lies
+     * on it, as one would darken the right arm's lit side and turn the
+     * light on its upper half against its forearm's.
+     *
+     * A long sleeve is one surface drawn in two passes: the upper sleeve
+     * behind the torso, and the forearm in front of everything, whose
+     * outline reaches back over the upper arm up to the inner crease.
+     * Wherever the front pass covers the upper arm it draws what the upper
+     * sleeve draws there, its light and its details, so the passes meet
+     * without a visible cut, however far the elbow bends.
+     */
+    function closeUpArm(side, { foldWindow, folds, volume }) {
+      const light = side < 0 ? [-KEY_LIGHT[0], KEY_LIGHT[1]] : KEY_LIGHT;
+      const sleeveLight = formLight(defs, id('sleeve-form'), costume.undershirt ? 'under' : 'cloth', [4.6, 3.2]);
+      // A bare forearm's light meets the hand's at the wrist without a step.
+      const forearmLight = costume.sleeve === 'long' ? sleeveLight : formLight(defs, id('forearm-form'), 'skin', [2.6, 1.8]);
+      // A cuff is a short cylinder: a gradient lights it across, from the
+      // side the light falls on, fading as the light runs along the arm.
+      let cuffLight = null;
+      let cuffForm = null;
+      if (costume.sleeve === 'long') {
+        cuffLight = svg('linearGradient', { id: id('cuff-light'), gradientUnits: 'userSpaceOnUse', y1: 170, y2: 170 }, defs);
+        for (const [i, offset] of ['0', '0.45', '1'].entries()) svg('stop', { offset, class: `oc-cuff-light-stop-${i}` }, cuffLight);
+      }
+      // Back views draw a hand's silhouette mirrored in its own frame.
+      const handLight = [0, 1].map(() => formLight(defs, id('hand-form'), 'skin', [2.1, 1.4]));
+      sleeveLight.aim(light);
+      forearmLight.aim(light);
+      // The sleeve shows only beside the torso: where its root lies on the
+      // torso it is cloth joined to cloth, unlit as an edge, as it is uninked.
+      const besideTorso = svg('g', { 'clip-path': `url(#${sleeveOutlineClip.id})` });
+      foldWindow.insertBefore(besideTorso, folds);
+      // A cut is never lit as an edge. A long sleeve is one surface drawn in
+      // two passes, the upper sleeve and the forearm in front: both take
+      // their light from the whole sleeve's outline, so their light is the
+      // same where they meet, however the elbow bends. A bare forearm is its
+      // own surface, lit as a silhouette running on back up the upper arm
+      // past its cut, and on into the hand.
+      const upperArm = sleeveLight.bands(besideTorso);
+      const forearm = forearmLight.bands(volume);
+      const long = costume.sleeve === 'long';
+      // The front pass's part on the upper arm: the shoulder's side of the
+      // line through the elbow that halves its bend (aimed in pose()).
+      let upperInFront = null;
+      let upperInFrontSide = null;
+      if (long) {
+        const clip = svg('clipPath', { id: id('upper-in-front') }, defs);
+        upperInFrontSide = svg('path', {}, clip);
+        upperInFront = svg('g', { 'clip-path': `url(#${clip.id})` });
+      }
+      // The crook's folds, on the upper sleeve and over the forearm's light.
+      const foldLayer = (parent) => {
+        const group = svg('g', { class: 'oc-crook-folds' }, parent);
+        return { group, shade: svg('path', { class: 'oc-fold' }, group), light: svg('path', { class: 'oc-fold-light' }, group) };
+      };
+      const crook = long ? { upper: [foldLayer(foldWindow), foldLayer(upperInFront)], fore: [foldLayer(volume)] } : null;
+      if (upperInFront) volume.appendChild(upperInFront);
+      // The upper sleeve's details, copied once the costume has drawn them (upperDetails).
+      let frontDetails = null;
+      // The forearm and hand's shadow on the torso: its core and its spread.
+      const casts = [['spread', CAST, paint.soften], ['core', CAST * 0.35, paint.blurNear]].map(([part, reach, blur]) => ({
+        layer: svg('g', { class: `oc-cast-shadow oc-shadow-${part}`, filter: blur, transform: `translate(${xy(scalePoint(KEY_LIGHT, -reach))})${side < 0 ? ` ${MIRROR}` : ''}` }, castShadows),
+        paths: [],
+      }));
+      return {
+        cuff(fore) {
+          cuffForm = svg('path', { class: 'oc-cuff-form', d: CUFF, fill: `url(#${cuffLight.id})` }, fore);
+        },
+        /** Copies the upper sleeve's finished details (folds, pocket, trim) into the front pass. */
+        upperDetails() {
+          if (upperInFront) frontDetails = upperInFront.insertBefore(folds.cloneNode(true), upperInFront.firstChild);
+        },
+        hand(layer, fill, mirrored) {
+          const surface = svg('g', { 'clip-path': handSurface(fill) }, layer);
+          handLight[mirrored ? 1 : 0].bands(surface).set(fill, WRIST_STUB);
+          if (costume.sleeve === 'long') svg('path', { class: 'oc-cuff-shade', d: CUFF_SHADE, fill: cuffShade }, surface);
+        },
+        pose({ frame, surface, sleeve, fo, wrist, shape }) {
+          // A band along the upper arm from the forearm's cut, `from` and `to` its lengths each way.
+          const alongUpperArm = (from, to) => {
+            const [a, b] = [surface.outside.start, surface.inside.start];
+            const at = (p, k) => xy(addPoint(p, scalePoint(frame.u, k)));
+            return `M${at(a, from)} L${at(a, to)} L${at(b, to)} L${at(b, from)} Z`;
+          };
+          const onHand = (across, along) => addPoint(frame.wrist, addPoint(scalePoint(frame.handNormal, across), scalePoint(frame.hand, along)));
+          upperArm.set(sleeve.fill);
+          if (crook) {
+            const creases = creaseFolds(frame, surface.radius);
+            for (const part of ['upper', 'fore']) {
+              for (const { group, shade, light } of crook[part]) {
+                group.setAttribute('opacity', creases.strength.toFixed(3));
+                shade.setAttribute('d', creases[part][0]);
+                light.setAttribute('d', creases[part][1]);
+              }
+            }
+          }
+          if (upperInFront) {
+            // The half plane behind the elbow along the arm's mean direction there.
+            const along = unitPoint(addPoint(frame.u, frame.v));
+            const across = [-along[1], along[0]];
+            const [a, b] = [400, -400].map((k) => addPoint(frame.elbow, scalePoint(across, k)));
+            const back = scalePoint(along, -400);
+            upperInFrontSide.setAttribute('d', `M${xy(a)} L${xy(b)} L${xy(addPoint(b, back))} L${xy(addPoint(a, back))} Z`);
+            frontDetails?.setAttribute('transform', folds.getAttribute('transform'));
+          }
+          forearm.set(long ? sleeve.fill : surface.fill, long ? '' : alongUpperArm(1, -8),
+            `M${xy(onHand(-5, -1))} L${xy(onHand(5, -1))} L${xy(onHand(5, 10))} L${xy(onHand(-5, 10))} Z`);
+          const inHand = rotate(light, fo - wrist);
+          handLight[0].aim(inHand);
+          handLight[1].aim([-inHand[0], inHand[1]]);
+          if (cuffForm) {
+            const across = rotate(light, fo)[0];
+            const [lit, far] = across < 0 ? [CUFF_SIDES[0], CUFF_SIDES[1]] : [CUFF_SIDES[1], CUFF_SIDES[0]];
+            cuffLight.setAttribute('x1', lit);
+            cuffLight.setAttribute('x2', far);
+            cuffForm.setAttribute('opacity', Math.min(1, 1.6 * Math.abs(across)).toFixed(3));
+          }
+          const parts = [...HANDS[shape].behind, ...handFront(shape)];
+          const casting = [surface.fill, ...parts.map(({ fill, transform }) => mapPath(fill, ([x, y]) => onHand(transform ? -x : x, y)))];
+          for (const { layer, paths } of casts) {
+            casting.forEach((d, i) => (paths[i] ??= svg('path', {}, layer)).setAttribute('d', d));
+            for (const unused of paths.slice(casting.length)) unused.setAttribute('d', '');
+          }
+        },
+      };
+    }
 
     // The arms: the sleeve deforms from its attached root; the forearm turns with it,
     // then at the elbow; the hand at the wrist, holding what it holds
@@ -1714,7 +2144,6 @@
       const sleeveFill = svg('path', { class: 'oc-sleeve', fill: `url(#${sleevePaintId})`, 'data-testid': 'oc-upper-sleeve' }, shoulder);
       const sleeveClip = svg('clipPath', { id: id('sleeve-volume') }, defs);
       const sleeveBoundary = svg('path', {}, sleeveClip);
-      const sleeveLight = svg('path', { class: 'oc-sleeve-volume-light', filter: `url(#${softVolumeId})`, 'clip-path': `url(#${sleeveClip.id})` }, shoulder);
       const foldWindow = svg('g', { 'clip-path': `url(#${sleeveClip.id})` }, shoulder);
       const folds = svg('g', {}, foldWindow);
       const rollDetail = svg('path', { class: 'oc-sleeve-fold' }, foldWindow);
@@ -1736,15 +2165,18 @@
       const limbClip = svg('clipPath', { id: id('limb-volume') }, defs);
       const limbBoundary = svg('path', {}, limbClip);
       const volume = svg('g', { 'clip-path': `url(#${limbClip.id})` }, limb);
-      const limbShade = svg('path', { class: costume.sleeve === 'long' ? 'oc-cloth-volume-shade' : 'oc-limb-shade', filter: `url(#${softVolumeId})` }, volume);
-      const limbLight = svg('path', { class: 'oc-surface-volume-light', filter: `url(#${softVolumeId})` }, volume);
+      // On a song's stage, soft bands down each arm; in a close-up, form
+      // light from the key light, and the shadows the arm casts.
+      const model = closeUp ? closeUpArm(side, { foldWindow, folds, volume }) : stageArm({ shoulder, sleeveClip, foldWindow, volume });
       if (costume.sleeve !== 'long') limb.appendChild(limbInk);
       const wristFade = svg('linearGradient', { id: id('wrist-fade'), gradientUnits: 'userSpaceOnUse' }, defs);
       svg('stop', { offset: 0, 'stop-color': 'white' }, wristFade);
       svg('stop', { offset: 1, 'stop-color': 'black' }, wristFade);
       const wristMask = svg('mask', { id: id('wrist-light'), maskUnits: 'userSpaceOnUse', x: -500, y: -500, width: 1000, height: 1000 }, defs);
       svg('rect', { x: -500, y: -500, width: 1000, height: 1000, fill: `url(#${wristFade.id})` }, wristMask);
-      if (costume.sleeve !== 'long') volume.setAttribute('mask', `url(#${wristMask.id})`);
+      // The stage's bands fade out before a bare wrist; a close-up hand takes
+      // the forearm's light on.
+      if (costume.sleeve !== 'long' && !closeUp) volume.setAttribute('mask', `url(#${wristMask.id})`);
       const foreDetailWindow = svg('g', { 'clip-path': `url(#${limbClip.id})` }, root);
       const foreDetails = svg('g', {}, foreDetailWindow);
       const reachGroup = svg('g', {}, root);
@@ -1752,19 +2184,25 @@
       if (costume.sleeve === 'long') svg('path', { class: 'oc-sleeve-fold', d: FORE_SLEEVE_FOLDS }, foreDetails);
       // The cuff ends behind the wrist assembly. Raised, upright props can
       // overlap it; only the gripping fingers belong in front of the prop.
+      // A close-up's hand comes out of the cuff: the cuff lies over the
+      // hand's root, as a sleeve's opening does (a portrait holds no prop).
+      const cuff = closeUp && costume.sleeve === 'long' ? svg('g', {}, fore) : fore;
       if (costume.sleeve === 'long') {
-        inked(fore, CUFF, 'oc-cuff', 'oc-ink oc-ink--cool');
-        costume.cuffTrim?.(fore, paint);
+        inked(cuff, CUFF, 'oc-cuff', 'oc-ink oc-ink--cool');
+        model.cuff?.(cuff);
+        costume.cuffTrim?.(cuff, paint);
       }
       const wrist = svg('g', {}, fore);
       const heldBehind = svg('g', {}, wrist);
       const hand = svg('g', { class: 'oc-hand', 'data-testid': 'oc-hand', transform: `translate(${WRIST[0]} ${WRIST[1]})` }, wrist);
-      if (costume.sleeveTrim) costume.sleeveTrim(folds, foreDetails, side);
+      if (cuff !== fore) fore.appendChild(cuff);
+      if (costume.sleeveTrim) costume.sleeveTrim(folds, foreDetails, side, paint);
+      model.upperDetails?.();
       const shapes = new Map();
       let shown = null;
       const held = { name: null, node: null };
       return {
-        side, root, shoulder, sleeveInk, sleeveFill, sleeveLight, sleeveBoundary, folds, rollDetail, foreDetails, limb, limbInk, limbFill, limbShade, limbLight, limbBoundary, wristFade, contourWindow, forearmWindow, reach: reachGroup, fore, wrist, heldBehind, hand, held,
+        side, root, shoulder, sleeveInk, sleeveFill, sleeveBoundary, folds, rollDetail, foreDetails, limb, limbInk, limbFill, limbBoundary, model, wristFade, contourWindow, forearmWindow, reach: reachGroup, fore, wrist, heldBehind, hand, held,
         get shown() { return shown; },
         shape(asked, force = false) {
           const grip = held.node ? HOLDING[held.name] : null;
@@ -1775,14 +2213,12 @@
           if (!shapes.has(name)) {
             const g = svg('g', {}, hand);
             const behind = svg('g', {}, g);
-            drawHandParts(behind, HANDS[name].behind, handVolume);
+            drawHandParts(behind, HANDS[name].behind, model.hand);
             const between = svg('g', {}, g);
-            drawHandParts(g, HANDS[name].front, handVolume);
-            if (handVolume && KNUCKLES[name]) {
-              // The back of the hand: its knuckles, in the view's own frame.
-              const { transform } = HANDS[name].front[0];
-              svg('path', { class: 'oc-knuckle-light', d: KNUCKLES[name], ...(transform ? { transform } : {}) }, g);
-            }
+            const parts = handFront(name);
+            drawHandParts(g, parts, model.hand);
+            const { transform } = parts[0];
+            for (const [cls, d] of (closeUp && CLOSE_UP_HANDS[name]?.marks) || []) svg('path', { class: cls, d, ...(transform ? { transform } : {}) }, g);
             shapes.set(name, { g, between });
           }
           for (const [key, { g }] of shapes) g.setAttribute('display', key === name ? 'inline' : 'none');
@@ -1827,31 +2263,26 @@
     const armPoses = new WeakMap();
     function poseArm(a, [up, fo], lift, hand, shape) {
       const wrist = clamp(hand, ...WRIST_RANGE);
+      a.shape(shape);
+      // A close-up's cast shadow follows the hand's shape as well as the arm.
       const previous = armPoses.get(a);
-      if (previous && previous.up === up && previous.fo === fo && previous.lift === lift && previous.wrist === wrist) {
-        a.shape(shape);
-        return;
-      }
-      armPoses.set(a, {up, fo, lift, wrist});
+      if (previous && previous.up === up && previous.fo === fo && previous.lift === lift && previous.wrist === wrist && previous.shown === a.shown) return;
+      armPoses.set(a, { up, fo, lift, wrist, shown: a.shown });
       const f = 1 - LIFT * lift;
       const upperTransform = `${turn(-up, SHOULDER)} ${shorten(f)}`;
       a.folds.setAttribute('transform', upperTransform);
       const frame = armFrame(up, fo, f, wrist);
       const fadeStart = addPoint(frame.wrist, scalePoint(frame.hand, -12));
       for (const [key, value] of Object.entries({ x1: fadeStart[0], y1: fadeStart[1], x2: frame.wrist[0], y2: frame.wrist[1] })) a.wristFade.setAttribute(key, value);
-      const surface = limbSurface(frame, costume.sleeve);
+      const surface = limbSurface(frame, costume.sleeve, closeUp && costume.sleeve === 'long');
       const sleeve = attachedSleeve(frame, costume.sleeve, surface);
       a.limbInk.setAttribute('d', surface.edge);
       a.limbFill.setAttribute('d', surface.fill);
-      a.limbShade.setAttribute('d', surface.shade);
-      a.limbLight.setAttribute('d', surface.light);
       a.limbBoundary.setAttribute('d', surface.fill);
       a.sleeveInk.setAttribute('d', sleeve.edge);
       a.sleeveFill.setAttribute('d', sleeve.fill);
       a.sleeveBoundary.setAttribute('d', sleeve.fill);
       a.rollDetail.setAttribute('d', sleeve.roll);
-      const sleeveEnd = costume.sleeve === 'short' ? UPPER * 0.52 : costume.sleeve === 'pushed' ? UPPER - 8 : UPPER;
-      a.sleeveLight.setAttribute('d', `M${xy(frame.point(-3, -2.5))} C${xy(frame.point(6, -3.5))} ${xy(frame.point(sleeveEnd - 8, -2.8))} ${xy(frame.point(sleeveEnd, -2))}`);
       // Ink only the union's silhouette: the sleeve hides the proximal
       // forearm contour, just as the forearm fill hides the sleeve's end.
       a.contourWindow.setAttribute('d', `M-500 -500 H500 V500 H-500 Z ${sleeve.upper}`);
@@ -1859,7 +2290,10 @@
       // If the forearm's proximal boundary crosses the torso, carry the
       // continuous sleeve in front too. Otherwise the overlaid forearm
       // exposes its construction cap against an apron, vest or lapel.
-      const crossesTorso = costume.sleeve === 'long' && [surface.outside.start, surface.inside.start]
+      // A close-up keeps the sleeve behind: moving it redraws the whole
+      // shoulder over the torso in one frame, a pop its large scale shows,
+      // and none of the interviews' costumes has such a garment there.
+      const crossesTorso = !closeUp && costume.sleeve === 'long' && [surface.outside.start, surface.inside.start]
         .some(([x, y]) => x < 104 && y > 80 && y < 164);
       const inFront = up < -18;
       const sleeveParent = inFront ? a.root : crossesTorso ? forwardSleeves : upperArms;
@@ -1873,7 +2307,7 @@
       a.fore.setAttribute('transform', `translate(${dx.toFixed(2)} ${dy.toFixed(2)}) ${turn(up - fo, ELBOW)}`);
       a.foreDetails.setAttribute('transform', `${turn(-up, SHOULDER)} ${a.fore.getAttribute('transform')}`);
       a.wrist.setAttribute('transform', turn(wrist, WRIST));
-      a.shape(shape);
+      a.model.pose({ frame, surface, sleeve, fo, wrist, shape: a.shown });
     }
 
     let worn = null;
@@ -1924,6 +2358,7 @@
       const tilt = `translate(0 ${(1.8 * p.nod).toFixed(2)}) rotate(${p.tilt.toFixed(2)} ${HEAD.x} ${HEAD.chin})`;
       headGroup.setAttribute('transform', tilt);
       wornUnder.setAttribute('transform', tilt);
+      chinShade?.setAttribute('transform', tilt);
       if (worn) worn(time, { turn: p.turn, look: p.look, down: p.down, brow: p.brow, browBias: p.browBias, frown: p.frown,
         smile: p.smile, misery: p.misery, wide: p.wide, happy: p.happy, round: p.round, sing: open }, reducedMotion.matches);
       else setFace(p, blink, open);

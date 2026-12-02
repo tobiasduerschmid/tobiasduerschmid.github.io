@@ -295,6 +295,9 @@
   --oc-under: #23304f;
   --oc-under-shade: #11182b;
   --oc-cargo: #59633c;
+  /* A close-up edges and shades the vest and the navy tee alike. */
+  --oc-edge-tint: #2c3122;
+  --oc-occlusion: #16170c;
 }
 .oc-figure--build .oc-top-stop-0 { stop-color: #e5ff59; }
 .oc-figure--build .oc-top-stop-1 { stop-color: #c9ec24; }
@@ -749,8 +752,7 @@
  * and topstitching, folds, and hardware. Like all stage artwork they keep
  * their palette in both page themes; print hides the stage. */
 .oc-form-shade,
-.oc-hood-lining,
-.oc-hand-volume { stroke: none; }
+.oc-hood-lining { stroke: none; }
 .oc-form-side-stop-0 { stop-color: var(--oc-cloth-shade); stop-opacity: 0.3; }
 .oc-form-side-stop-1 { stop-color: var(--oc-cloth-shade); stop-opacity: 0.12; }
 .oc-form-side-stop-2,
@@ -814,19 +816,70 @@
 .oc-snap { fill: #c7d0d8; stroke: #3b4650; stroke-width: 0.3; }
 .oc-snap-shine { fill: none; stroke: #ffffff; stroke-width: 0.3; stroke-linecap: round; }
 
-/* Close-up hands: a rounded light like the worn face's, knuckles, and the
- * face's warm anatomical edge ink (its contrast line turns light on deep skin). */
-.oc-hand-volume-stop-0 { stop-color: var(--oc-skin-light); stop-opacity: 0.45; }
-.oc-hand-volume-stop-1 { stop-color: var(--oc-skin); stop-opacity: 0; }
-.oc-hand-volume-stop-2 { stop-color: var(--oc-skin-shade); stop-opacity: 0.4; }
-.oc-hand-volume-stop-3 { stop-color: var(--oc-skin-shade); stop-opacity: 0.75; }
+/* Close-up hands: the light on the knuckles of their backs. */
 .oc-knuckle-light { fill: none; stroke: var(--oc-skin-light); stroke-width: 0.45; stroke-linecap: round; opacity: 0.75; }
-.oc-art--hero .oc-hand-volume-stop-0 { stop-color: var(--hero-skin-highlight-soft); }
-.oc-art--hero .oc-hand-volume-stop-1 { stop-color: var(--hero-skin-light); }
-.oc-art--hero .oc-hand-volume-stop-2 { stop-color: var(--hero-skin-mid); }
-.oc-art--hero .oc-hand-volume-stop-3 { stop-color: var(--hero-skin-shadow, var(--hero-skin)); }
 .oc-art--hero .oc-knuckle-light { stroke: var(--hero-hand-highlight, var(--hero-skin-highlight-soft)); }
-:is(.oc-figure--casual-hoodie, .oc-figure--flight-crew).oc-art--hero .oc-hand-outline { stroke: var(--hero-face-edge-ink, var(--hero-face-line)); }
+
+/* Close-ups (.oc-art--close-up: a figure in a stakeholder interview's
+ * portrait). The body's edges sit with the worn head's soft painted ones:
+ * about half a figure unit of a deep shade of the cloth they edge, not a
+ * printed black, and skin keeps the head's warm anatomical edge ink (the
+ * contrast line would turn black on fair skin and pale on deep skin).
+ * Form light (formLight in opera-cast.js) models the arms and hands from
+ * the key light, and soft shadows fall where parts meet. Like all the
+ * stage artwork the palette holds in both page themes; print hides it. */
+.oc-art--close-up { --oc-ink-cool: color-mix(in srgb, var(--oc-edge-tint, var(--oc-cloth-shade, #141a26)) 42%, #0b0d12); }
+:where(.oc-art--close-up) { --oc-occlusion: color-mix(in srgb, var(--oc-cloth-shade, #141a26) 55%, #000); }
+.oc-art--close-up .oc-ink { stroke-width: 1.2; stroke-opacity: 0.8; }
+.oc-art--close-up .oc-hand-outline { stroke-width: 0.5; stroke-opacity: 0.72; }
+.oc-art--close-up.oc-art--hero .oc-hand-outline,
+.oc-art--close-up.oc-art--hero .oc-crease,
+.oc-art--close-up.oc-art--hero .oc-palm-crease { stroke: var(--hero-face-edge-ink, var(--hero-face-line)); }
+.oc-form { stroke: none; }
+.oc-form-shadow--cloth { fill: var(--oc-cloth-shade); opacity: 0.5; }
+.oc-form-light--cloth { fill: var(--oc-cloth-light); opacity: 0.32; }
+.oc-form-shadow--under { fill: var(--oc-under-shade); opacity: 0.55; }
+.oc-form-light--under { fill: color-mix(in srgb, var(--oc-under) 55%, #ffffff); opacity: 0.28; }
+.oc-form-shadow--skin { fill: var(--oc-skin-shade); opacity: 0.6; }
+.oc-form-light--skin { fill: var(--oc-skin-light); opacity: 0.5; }
+.oc-art--hero .oc-form-shadow--skin { fill: var(--hero-face-plane-shadow, var(--hero-skin-shadow)); opacity: 0.62; }
+.oc-art--hero .oc-form-light--skin { fill: var(--hero-skin-highlight, var(--hero-skin-highlight-soft)); }
+/* Shadows: a forearm or hand against the torso, parts laid on a garment,
+ * and a cuff over the hand. */
+.oc-cast-shadow path { fill: var(--oc-occlusion); stroke: none; }
+.oc-cast-shadow.oc-shadow-core { opacity: 0.42; }
+.oc-cast-shadow.oc-shadow-spread { opacity: 0.3; }
+/* Static soft edges are ladders of faint strokes (softEdge), each step
+ * wider than the last: they add up to the shadow's depth at the edge and
+ * fade outwards. A cord or a hood's rolled edge is a line, so its steps
+ * start from its own width. */
+.oc-contact-shadow path {
+  fill: none;
+  stroke: var(--oc-occlusion);
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  stroke-width: calc(var(--shadow-from, 0px) + var(--shadow-step) * var(--shadow-spacing, 0.55px));
+  opacity: 0.085;
+}
+.oc-shadow-step-1 { --shadow-step: 1; }
+.oc-shadow-step-2 { --shadow-step: 2; }
+.oc-shadow-step-3 { --shadow-step: 3; }
+.oc-shadow-step-4 { --shadow-step: 4; }
+.oc-shadow-step-5 { --shadow-step: 5; }
+.oc-contact-shadow--cord { --shadow-from: 1.1px; }
+.oc-contact-shadow--hood-edge { --shadow-from: 3.1px; }
+.oc-chin-shadow { stroke: none; }
+.oc-chin-shadow-stop-0 { stop-color: var(--oc-occlusion); stop-opacity: 0.5; }
+.oc-chin-shadow-stop-1 { stop-color: var(--oc-occlusion); stop-opacity: 0; }
+.oc-cuff-form,
+.oc-cuff-shade { stroke: none; }
+.oc-cuff-light-stop-0 { stop-color: var(--oc-cloth-light); stop-opacity: 0.32; }
+.oc-cuff-light-stop-1 { stop-color: var(--oc-cloth-light); stop-opacity: 0; }
+.oc-cuff-light-stop-2 { stop-color: var(--oc-cloth-shade); stop-opacity: 0.5; }
+.oc-cuff-shade-stop-0 { stop-color: var(--oc-skin-shade); stop-opacity: 0.55; }
+.oc-cuff-shade-stop-1 { stop-color: var(--oc-skin-shade); stop-opacity: 0; }
+.oc-art--hero .oc-cuff-shade-stop-0,
+.oc-art--hero .oc-cuff-shade-stop-1 { stop-color: var(--hero-face-plane-shadow, var(--hero-skin-shadow)); }
 
 /* Ari's rust hoodie over stone chinos. */
 .oc-figure--casual-hoodie {

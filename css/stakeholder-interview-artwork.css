@@ -2,7 +2,11 @@
    canvas in Chrome. Both the motion SVGs and the portrait accept either. */
 :root { color-scheme: light dark; }
 html, .interview-portrait { height: 100%; margin: 0; overflow: hidden; background: transparent; }
-.interview-portrait .oc-figure { display: block; width: 100%; height: 100%; }
+/* The frame is wider than the picture (stakeholder-interview-stage.css):
+   the figure keeps the picture's 140:175 box at its centre, and an arm
+   in a gesture reaches on past that box into the rest of the frame. */
+.interview-portrait { display: flex; justify-content: center; }
+.interview-portrait .oc-figure { display: block; flex: none; width: auto; height: 100%; aspect-ratio: 140 / 175; overflow: visible; }
 .interview-portrait .song-hero-expression-mouth .song-hero-expression-edge { stroke: none; }
 .interview-portrait .song-hero-expression-seam { opacity: .78; }
 @media print { .interview-portrait { display: none; } }

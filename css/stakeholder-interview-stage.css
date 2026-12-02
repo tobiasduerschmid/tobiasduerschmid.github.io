@@ -21,7 +21,15 @@
 /* Negotiate the same transparent canvas as the artwork document, even
    when the browser prefers dark and the interview itself uses light. */
 .interview-scene-motion iframe, .interview-stage__picture iframe { color-scheme: light dark; }
-.interview-stage__picture iframe { display: block; width: 100%; height: 100%; border: 0; pointer-events: none; }
+/* The portrait's frame runs on past the picture on both sides, so an arm
+   swung out in a gesture is cut only by the scene's edge. The document
+   inside keeps the figure at the picture's size and centre
+   (stakeholder-interview-artwork.css); 250/175 holds the widest gesture. */
+.interview-stage__picture iframe {
+  position: absolute; inset-block: 0; left: 50%; transform: translateX(-50%);
+  display: block; width: auto; height: 100%; aspect-ratio: 250 / 175; max-width: none;
+  border: 0; pointer-events: none;
+}
 .interview-stage__picture:not([data-face-state]) { visibility: hidden; }
 /* Fit the SVG document to the same cover crop and focal point as its still. */
 .interview-scene-motion iframe {
