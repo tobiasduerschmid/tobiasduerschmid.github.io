@@ -5,7 +5,8 @@ function reducedMotion() {
 }
 
 async function preparePainting(camera, image) {
-  if (await loadSceneImage(image, image.dataset.openingSrc ?? image.src)) return;
+  // Fetched now, decoded when its turn is near: five decoded 4K paintings would not fit a phone's memory.
+  if (await loadSceneImage(image, image.dataset.openingSrc ?? image.src, {decode:false})) return;
   // The motion is traced on the painting. The separately drawn fallback has its own composition.
   camera.querySelector('template[data-scenery-layer]')?.remove();
   const fallback = image.dataset.openingFallback;
@@ -21,8 +22,9 @@ function soon(painted) {
 export function createOpeningArt(scene, shots, showScenery) {
   let revision = 0;
   let dissolve;
-  // Shots fetched and decoded ahead of their turn, each used once.
+  // Shots fetched ahead of their turn, each used once, and the order they play in.
   const prepared = new Map();
+  let order = [];
   const cameraSize = new ResizeObserver(([entry]) => {
     const image = entry.target;
     const width = entry.contentRect.width * window.devicePixelRatio;
@@ -38,6 +40,8 @@ export function createOpeningArt(scene, shots, showScenery) {
     cameraSize.disconnect();
     dissolve?.cancel();
     scene.replaceChildren();
+    // Paintings that were never shown are released with the briefing.
+    prepared.clear();
   }
 
   async function present(content, camera) {
@@ -83,7 +87,16 @@ export function createOpeningArt(scene, shots, showScenery) {
 
   /** Start loading every shot now, so a change of scene never waits for the network. */
   function preload(beats) {
+    order = beats;
     for (const beat of beats) void prepare(beat);
+  }
+
+  // Decode a painting off screen, so that it appears whole. Only the one showing and the one after
+  // it are ever decoded at once.
+  async function decoded(beat) {
+    const shot = await prepare(beat);
+    await shot.content.querySelector('img.interview-opening__set')?.decode?.()?.catch(() => { /* It decodes when painted. */ });
+    return shot;
   }
 
   async function build(beat) {
@@ -110,11 +123,13 @@ export function createOpeningArt(scene, shots, showScenery) {
       scene.dataset.loading = '';
       showScenery(scene);
     }
-    const {content, camera} = await prepare(beat);
+    const {content, camera} = await decoded(beat);
     if (request !== revision) return;
     prepared.delete(beat.id);
     await present(content, camera);
     delete scene.dataset.loading;
+    const next = order[order.findIndex(({id}) => id === beat.id) + 1];
+    if (next && order.includes(beat)) void decoded(next);
   }
 
   return { show, preload, clear };

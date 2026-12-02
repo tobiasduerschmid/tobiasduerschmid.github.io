@@ -1,12 +1,16 @@
-/** Load and, where supported, decode a scene image before inserting it. */
-export async function loadSceneImage(image, source) {
+/**
+ * Load a scene image before inserting it and, where supported, decode it too. A picture fetched
+ * well ahead of its turn can skip the decoding (`decode: false`): the file is small, and its
+ * decoded pixels are not.
+ */
+export async function loadSceneImage(image, source, { decode = true } = {}) {
   const loaded = await new Promise(resolve => {
     image.onload = () => resolve(true);
     image.onerror = () => resolve(false);
     image.src = source;
   });
   image.onload = image.onerror = null;
-  if (!loaded || !image.decode) return loaded;
+  if (!loaded || !decode || !image.decode) return loaded;
   return image.decode().then(() => true, () => false);
 }
 
