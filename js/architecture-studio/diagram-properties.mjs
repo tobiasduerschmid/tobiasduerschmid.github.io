@@ -78,7 +78,7 @@ function appendLayout(form, item, host) {
   if (!host.nudge) return;
   const controls = disclosure('Layout');
   const directions = [
-    ['Move left', -24, 0], ['Move up', 0, -24], ['Move down', 0, 24], ['Move right', 24, 0],
+    ['Move left', -1, 0], ['Move up', 0, -1], ['Move down', 0, 1], ['Move right', 1, 0],
   ];
   const move = directions.map(([label, x, y]) => button(label, () => host.nudge(item.id, x, y)));
   if (host.place) move.push(button('Place on diagram', () => host.place(item.id)));

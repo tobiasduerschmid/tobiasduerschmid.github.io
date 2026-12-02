@@ -95,6 +95,36 @@ function keepCardsApart(boxes, rowsOf) {
   }
 }
 
+/**
+ * Saved positions sit on the layout grid, but a port's height on its card follows the card's text, so ports on
+ * different kinds of card rarely meet on one grid line. For display only, a card whose wire to a card left of it
+ * misses that card's port by at most `tolerance` (half a grid step, the most the grid can leave) moves by the
+ * difference, so the wire runs straight. Cards are taken left to right, and each moves at most once, toward a card
+ * already taken, so a chain lines up end to end and a cycle cannot move a card twice. A card that already meets one
+ * neighbour stays, and `fixed` cards (those holding other cards) never move.
+ *
+ * `wires` hold each end's card and port height: `{ from: { node, y }, to: { node, y } }`. Returns each moved card's
+ * vertical shift.
+ */
+export function portAlignmentShifts(boxes, wires, { tolerance, fixed = new Set() }) {
+  const shifts = new Map();
+  const taken = new Set();
+  const order = [...boxes].sort(([leftId, left], [rightId, right]) =>
+    left.x - right.x || left.y - right.y || (leftId < rightId ? -1 : leftId > rightId ? 1 : 0));
+  for (const [id] of order) {
+    if (!fixed.has(id)) {
+      const misses = wires.flatMap(({ from, to }) => {
+        const [own, other] = from.node === id ? [from, to] : to.node === id ? [to, from] : [];
+        return own && other.node !== id && taken.has(other.node) ? [other.y + (shifts.get(other.node) ?? 0) - own.y] : [];
+      });
+      const nearest = misses.reduce((best, miss) => (best === undefined || Math.abs(miss) < Math.abs(best) ? miss : best), undefined);
+      if (nearest !== undefined && Math.abs(nearest) > 1e-6 && Math.abs(nearest) <= tolerance) shifts.set(id, nearest);
+    }
+    taken.add(id);
+  }
+  return shifts;
+}
+
 export function diagramBounds(geometry, boxes) {
   const list = [...boxes];
   return list.length ? list.reduce(geometry.unionBox) : { x: 0, y: 0, width: 0, height: 0 };
@@ -187,8 +217,9 @@ export function diagramRoute(source, target, sourceBox, targetBox, {
   // Ends that face each other right to left (leaving a box's left side for another's right side) route like left to right.
   const leftward = Boolean(sourceBox && targetBox) && source.x <= sourceBox.x && target.x >= targetBox.x + targetBox.width;
   if ((leftward ? -span : span) >= 42 && !offset) {
-    if (source.y === target.y) {
-      const route = orthogonalRoute([source, target]);
+    // Measured ports carry sub-pixel noise; ends less than half a unit apart are one row.
+    if (Math.abs(source.y - target.y) < .5) {
+      const route = orthogonalRoute([source, { x: target.x, y: source.y }]);
       if (clear(route)) return route;
     }
     const [low, high] = [Math.min(source.x, target.x) + 16, Math.max(source.x, target.x) - 16];

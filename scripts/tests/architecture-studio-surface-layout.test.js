@@ -79,3 +79,55 @@ test('a right-to-left route between facing card sides is straight or elbowed, ne
   const elbow = diagramRoute({ x: 400, y: 130 }, { x: 220, y: 140 }, right, lower);
   assert.ok(elbow.segments.every(segment => segment.x >= 220 && segment.x + segment.width <= 400), 'stays between the two cards');
 });
+
+// Saved positions sit on the 10-unit layout grid, but a port's height on its card follows the card's text, so a
+// component's port and a connector's port never meet on the same grid line by placement alone.
+const ports = { tolerance: 5 };
+const wire = (fromNode, fromY, toNode, toY) => ({ from: { node: fromNode, y: fromY }, to: { node: toNode, y: toY } });
+
+test('a card whose port is within half a grid step of its partner port moves by the difference, so the wire is straight', async () => {
+  const { portAlignmentShifts } = await layout;
+  const boxes = new Map([['component', { x: 0, y: 200 }], ['connector', { x: 300, y: 150 }]]);
+  // The component's port is 72.83 below its top, the connector's 119.74: 272.83 against 269.74.
+  const shifts = portAlignmentShifts(boxes, [wire('component', 272.83, 'connector', 269.74)], ports);
+  assert.deepEqual([...shifts.keys()], ['connector'], 'the card further right moves; the other keeps its place');
+  assert.ok(Math.abs(269.74 + shifts.get('connector') - 272.83) < 1e-9);
+});
+
+test('ports further apart than half a grid step stay where the student put them', async () => {
+  const { portAlignmentShifts } = await layout;
+  const boxes = new Map([['left', { x: 0, y: 200 }], ['right', { x: 300, y: 200 }]]);
+  assert.equal(portAlignmentShifts(boxes, [wire('left', 270, 'right', 275.01)], ports).size, 0);
+  assert.equal(portAlignmentShifts(boxes, [wire('left', 270, 'right', 280)], ports).size, 0);
+  assert.equal(portAlignmentShifts(boxes, [wire('left', 270, 'right', 275)], ports).get('right'), -5, 'half a step still lines up');
+});
+
+test('a chain lines up from left to right, each card moving to its already placed neighbour', async () => {
+  const { portAlignmentShifts } = await layout;
+  const boxes = new Map([['source', { x: 0, y: 200 }], ['channel', { x: 300, y: 150 }], ['sink', { x: 600, y: 200 }]]);
+  const shifts = portAlignmentShifts(boxes, [
+    wire('channel', 269.74, 'sink', 272.83), wire('source', 272.83, 'channel', 269.74),
+  ], ports);
+  assert.ok(Math.abs(shifts.get('channel') - 3.09) < 1e-9);
+  assert.equal(shifts.has('sink'), false, 'the sink already meets the channel as the channel is shown');
+});
+
+test('a card that already meets one neighbour keeps that wire straight instead of chasing another', async () => {
+  const { portAlignmentShifts } = await layout;
+  const boxes = new Map([['upper', { x: 0, y: 100 }], ['lower', { x: 0, y: 300 }], ['joint', { x: 300, y: 200 }]]);
+  const shifts = portAlignmentShifts(boxes, [wire('upper', 250, 'joint', 250), wire('lower', 253, 'joint', 250)], ports);
+  assert.equal(shifts.size, 0);
+});
+
+test('a card that holds other cards never moves, so what it holds stays inside it', async () => {
+  const { portAlignmentShifts } = await layout;
+  const boxes = new Map([['device', { x: 0, y: 200 }], ['server', { x: 300, y: 200 }]]);
+  const shifts = portAlignmentShifts(boxes, [wire('server', 250, 'device', 253)], { ...ports, fixed: new Set(['device']) });
+  assert.equal(shifts.get('server'), 3, 'the movable card moves to meet it instead');
+});
+
+test('a route whose ends differ by less than half a unit is drawn straight', async () => {
+  const { diagramRoute } = await layout;
+  const route = diagramRoute({ x: 100, y: 272.83 }, { x: 300, y: 272.8300000001 });
+  assert.equal(route.path, 'M100 272.83 H300');
+});

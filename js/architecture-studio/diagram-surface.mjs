@@ -2,7 +2,7 @@ import { createDiagramPointerDriver } from './diagram-surface-gestures.mjs';
 import { portMismatch } from './diagram-port-contract.mjs';
 import { showAttachmentChooser } from './diagram-surface-chooser.mjs';
 import { containDeploymentItems, deploymentDropHost, hostLocalPlacement } from './diagram-surface-containment.mjs';
-import { diagramBounds, diagramBoxes, diagramGripPosition, diagramLabelBox, diagramPlacement, diagramPlacementOutline, diagramPosition, diagramRoute, diagramRouteLabel, sharedArea } from './diagram-surface-layout.mjs';
+import { diagramBounds, diagramBoxes, diagramGripPosition, diagramLabelBox, diagramPlacement, diagramPlacementOutline, diagramPosition, diagramRoute, diagramRouteLabel, portAlignmentShifts, sharedArea } from './diagram-surface-layout.mjs';
 import {
   diagramEdge, diagramEndpointKey, diagramLayers, diagramNode, diagramOverlay, diagramTool, diagramToolChoice, diagramToolGroup, diagramToolMenu,
 } from './diagram-surface-markup.mjs';
@@ -159,6 +159,8 @@ export function mountDiagramSurface(viewport, callbacks) {
   // A connector view opens fitted to the canvas width, once; afterwards the student's zoom and pan stay.
   let fitEntryWidth = false;
   let boxes = new Map();
+  // A box shown shifted to line its ports up with a neighbour's (portAlignmentShifts) → that shift.
+  const portShifts = new WeakMap();
   let drawingBounds;
   let overlayRows = new Map();
   let overlaySignature;
@@ -272,8 +274,16 @@ export function mountDiagramSurface(viewport, callbacks) {
     if (card) ensureVisible(card);
   }
 
+  /** The box where the layout put it, before any shift that lines its ports up. */
+  function unshifted(box) {
+    const shift = portShifts.get(box);
+    if (!shift) return box;
+    return { ...box, y: box.y - shift, ...(box.local && { local: { ...box.local, y: box.local.y - shift } }) };
+  }
+
+  /** Where the element stands as placed; moves start from here, so a shift for wires never adds to a move. */
   function positionOf(id) {
-    const box = boxes.get(id);
+    const box = boxes.get(id) && unshifted(boxes.get(id));
     return box && (box.local ?? { x: box.x, y: box.y });
   }
 
@@ -359,17 +369,34 @@ export function mountDiagramSurface(viewport, callbacks) {
     }
   }
 
-  function drawPositions() {
-    for (const [id, box] of boxes) setPosition(cards.get(id).card, box.local ?? box);
-    const bounds = diagramBounds(geometry, boxes.values());
-    const occupied = [...boxes.values(), ...handleBoxes()];
-    const selectedGrips = [];
-    const routes = [];
-    const structureFrame = drawStructureFrame(bounds);
-    if (structureFrame) {
-      const { x, y, width, height } = structureFrame;
-      occupied.push({ x, y: y + height - 2, width, height: 4 });
+  /**
+   * Cards sit on the layout grid while their ports sit at heights their text decides, so the grid alone can leave a
+   * wire a few units short of straight. Shift those cards for display (portAlignmentShifts), and their wire ends
+   * with them. Only wires between facing card sides count: the others turn corners anyway.
+   */
+  function alignPorts(routes) {
+    const wires = routes.filter(({ edge, from, to }) => edge.from.node !== edge.to.node &&
+      (edge.layout === 'return' ? from.x - to.x : to.x - from.x) >= 42)
+      .map(({ edge, from, to }) => ({ from: { node: edge.from.node, y: from.y }, to: { node: edge.to.node, y: to.y } }));
+    const fixed = new Set([...cards.values()].filter(item => item.contained?.length).map(item => item.node.id));
+    const shifts = portAlignmentShifts(boxes, wires, { tolerance: geometry.SNAP_GRID / 2, fixed });
+    for (const [id, shift] of shifts) {
+      const box = boxes.get(id);
+      const shown = { ...box, y: box.y + shift, ...(box.local && { local: { ...box.local, y: box.local.y + shift } }) };
+      portShifts.set(shown, shift);
+      boxes.set(id, shown);
+      setPosition(cards.get(id).card, shown.local ?? shown);
     }
+    for (const wire of routes) {
+      wire.from = { ...wire.from, y: wire.from.y + (shifts.get(wire.edge.from.node) ?? 0) };
+      wire.to = { ...wire.to, y: wire.to.y + (shifts.get(wire.edge.to.node) ?? 0) };
+    }
+  }
+
+  function drawPositions() {
+    for (const [id, box] of boxes) boxes.set(id, unshifted(box));
+    for (const [id, box] of boxes) setPosition(cards.get(id).card, box.local ?? box);
+    const routes = [];
     for (const item of edges.values()) {
       const { edge, control } = item;
       if (['containment', 'internal'].includes(edge.presentation)) continue;
@@ -379,6 +406,15 @@ export function mountDiagramSurface(viewport, callbacks) {
       const to = anchor(edge.to, returning ? 'output' : 'input');
       control.hidden = !from || !to || (edge.readOnly && !edge.label);
       if (from && to) routes.push({ ...item, from, to });
+    }
+    alignPorts(routes);
+    const bounds = diagramBounds(geometry, boxes.values());
+    const occupied = [...boxes.values(), ...handleBoxes()];
+    const selectedGrips = [];
+    const structureFrame = drawStructureFrame(bounds);
+    if (structureFrame) {
+      const { x, y, width, height } = structureFrame;
+      occupied.push({ x, y: y + height - 2, width, height: 4 });
     }
     const shifts = wireLanes(routes);
     const filteredSources = new Set(routes.filter(({ edge }) => hasSubscriberFilter(edge))
@@ -755,11 +791,13 @@ export function mountDiagramSurface(viewport, callbacks) {
     callbacks.announce?.(`Moved ${cards.get(id).node.label}.`);
   }
 
-  function moveBy(id, dx, dy) {
+  /** Move an element by whole grid steps, so the Move buttons reach every place a drag can. */
+  function moveBy(id, columns, rows) {
     const initial = positionOf(id);
     if (!initial) return;
     clearPlacement();
-    commitMove(id, diagramPosition(geometry, { x: initial.x + dx, y: initial.y + dy }));
+    const step = geometry.SNAP_GRID;
+    commitMove(id, diagramPosition(geometry, { x: initial.x + columns * step, y: initial.y + rows * step }));
     reveal(id);
   }
 
