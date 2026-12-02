@@ -124,8 +124,11 @@ module StakeholderInterviews
       manifest = site.data.dig('stakeholder_interview_audio', id)
       clips = current_clips(site, scenario, manifest)
       interview_data = { 'scenario' => scenario, 'clips' => clips }
-      timings = manifest['sentences'] if manifest.is_a?(Hash)
-      interview_data['sentences'] = timings.slice(*clips.values) if timings.is_a?(Hash)
+      # Sentence starts drive the captions. Word times let a face follow the voice.
+      %w[sentences words].each do |timing|
+        timings = manifest[timing] if manifest.is_a?(Hash)
+        interview_data[timing] = timings.slice(*clips.values) if timings.is_a?(Hash)
+      end
       payload.content = JSON.generate(interview_data)
       site.pages.push(interview, payload)
     end

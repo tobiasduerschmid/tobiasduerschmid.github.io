@@ -120,20 +120,28 @@ stakeholders:
     voice: drama3-jules
     introEmotion: warm
     intro: Hey, I'm Ari. You've caught me in my kitchen in Seattle. I've got coffee, and I've burnt the toast again, so, normal morning. Noor says you're the people building the new messaging thing? I'm so glad that you'll help me keep our breakfasts. Breakfasts with Noor are the best part of my week. Ask me whatever you need to know.
-    introDelivery: friendly, a little scattered, glad to see you
+    introDelivery: warm, bright, a little scattered, glad of the company
+    introPhrasing:
+      "and I've burnt the toast again,": "[amused, sheepish] and I've burnt the toast <emphasis>again</emphasis>,"
+      "I'm so glad that you'll help me keep our breakfasts.": "[earnest, warm] I'm <stress>so glad</stress> that you'll help me keep our breakfasts."
+      "Breakfasts with Noor are the best part of my week.": "[tender, quiet] Breakfasts with Noor are the <slow>best part of my week</slow>."
+      "Ask me whatever you need to know.": "[warm, bright] Ask me whatever you need to know."
     turns:
       # Three ways to begin. Asked what should change, Ari answers with a feature. The need behind it comes out in the follow-ups.
       - id: ari-ritual
         kind: Open
-        label: How did these breakfasts with Noor get started?
+        label: Before we design anything, how did these breakfasts get started?
         asking: warm, curious, unhurried
         keywords: [ritual, story, purpose, why, friendship, how it started]
         emotion: warm
         reply: Oh, okay. So we were roommates for five years. By the time she left for Mars, she was my best friend. One Saturday the last two slices of toast just vanished. It was probably me, honestly. Anyway, we made up this whole story about the woman upstairs stealing them, and we each wrote an ending and hid it under our mug. We've swapped endings at breakfast ever since. And look, I can wait a whole day to hear what Noor thought of mine. I just want it to be over breakfast. Hers and mine.
-        delivery: fond, chatty, smiling as he remembers
+        delivery: warm, fond, smiling as he remembers
         phrasing:
-          "It was probably me, honestly.": "[small laugh] It was probably me, honestly."
-          "I just want it to be over breakfast.": "[earnest, slower] I just want it to be <emphasis>over breakfast</emphasis>."
+          "By the time she left for Mars, she was my best friend.": "[wistful, quieter] By the time she left for Mars, she was my <emphasis>best friend</emphasis>."
+          "It was probably me, honestly.": "[laughs] It was probably me, honestly."
+          "Anyway, we made up this whole story": "[amused, warming to the story] Anyway, we made up this whole story"
+          "And look, I can wait a whole day": "[earnest, slowing down] And look, I can wait a <stress>whole day</stress>"
+          "I just want it to be over breakfast.": "[tender, quiet] I just want it to be <slow>over breakfast</slow>."
         evidence: I can wait a whole day to hear what Noor thought of mine. I just want it to be over breakfast.
       - id: ari-means-breakfast
         kind: Probe
@@ -143,34 +151,45 @@ stakeholders:
         keywords: [hers and mine, what do you mean, clarify, same time, together]
         emotion: warm
         reply: I mean she reads mine at her breakfast, and I read hers at mine. It doesn't have to be the same hour. It used to be one table, and now it's two, a long way apart. As long as each of us is sitting down with a mug when we open it, that's breakfast together to me. If she reads it standing in a corridor, that's just a normal message, not breakfast with me.
-        delivery: explaining warmly, picturing the two tables
+        delivery: warm, earnest, picturing the two tables
         phrasing:
-          "sitting down with a mug": "<emphasis>sitting down with a mug</emphasis>"
+          "It used to be one table,": "[wistful] It used to be <emphasis>one</emphasis> table,"
+          "As long as each of us is sitting down with a mug": "[warm, tender] As long as each of us is <emphasis>sitting down with a mug</emphasis>"
+          "If she reads it standing in a corridor,": "[a little wistful, shaking his head] If she reads it standing in a corridor,"
           "not breakfast with me.": "<emphasis>not</emphasis> breakfast with me."
         evidence: As long as each of us is sitting down with a mug when we open it, that's breakfast together to me.
       - id: ari-breakfast
         kind: Open
-        label: Walk me through last Saturday morning, step by step.
+        label: The cooperative told us last Saturday didn't go to plan. Could you walk me through it?
         asking: curious, calm, inviting the whole story
         keywords: [incident, last time, what happened, saturday, walk me through]
         emotion: concerned
         reply: Ugh. Okay. So this was our third Saturday having breakfast by message. The first one was perfect. I sent mine at eight, and hers came back before my coffee was gone. The second one, hers showed up around lunch, and I figured she'd slept in. So Friday I texted her, “Breakfast tomorrow? I've got an ending.” And she wrote back, “Tomorrow. Yes.” Saturday at eight I put out both mugs, took a picture of her blue one, and sent it. And then, nothing. By lunch I'd written her this whole apology for bothering her. Never sent it.
-        delivery: wincing at the memory, then telling it like a story
+        delivery: sheepish, groaning, bracing himself
         phrasing:
-          "And then, nothing.": "[deflated, quieter] And then, <emphasis>nothing</emphasis>."
+          "The first one was perfect.": "[warm, proud] The first one was <emphasis>perfect</emphasis>."
+          "The second one, hers showed up around lunch,": "[thoughtful, shrugging it off] The second one, hers showed up around lunch,"
+          "So Friday I texted her,": "[excited, bright] So Friday I texted her,"
+          "Saturday at eight I put out both mugs,": "[warm, happy] Saturday at eight I put out <emphasis>both</emphasis> mugs,"
+          "And then, nothing.": "[pause] [sad, quieter] And then, <slow>nothing</slow>."
+          "By lunch I'd written her this whole apology for bothering her.": "[sheepish, quiet] By lunch I'd written her this whole apology for <emphasis>bothering</emphasis> her."
+          "Never sent it.": "[sheepish, quieter still] Never sent it."
         evidence: So Friday I texted her, “Breakfast tomorrow? I've got an ending.” And she wrote back, “Tomorrow. Yes.”
       - id: ari-wishlist
         kind: Open
         unless: [ari-silence, ari-reassurance, ari-read-receipt, ari-respect, ari-status]
-        label: What would need to be different for these breakfasts to work?
+        label: We're here to make these breakfasts work across two planets. From where you sit, what would need to be different?
         asking: curious, open-minded
         keywords: [features, wishlist, want, solution, new service, should do]
         emotion: neutral
         reply: Oh, that's easy. Tell me the moment Noor has read my message. The sending part works fine, it gets there in a couple of minutes like anything else. I just can't see her end. I just want my phone to say “Seen”. If I'd had that last Saturday, I would've saved myself a very long morning and a very dumb apology. Build that, and I'll be your happiest customer on this planet.
-        delivery: upbeat, quick, sure of himself
+        delivery: excited, upbeat, sure of himself
         phrasing:
           "Tell me the moment": "Tell me <emphasis>the moment</emphasis>"
-          "Build that, and I'll be your happiest customer on this planet.": "[grinning] Build that, and I'll be your happiest customer <emphasis>on this planet</emphasis>."
+          "The sending part works fine,": "[confident, breezy] The sending part works <emphasis>fine</emphasis>,"
+          "I just want my phone to say “Seen”.": "[earnest] I just want my phone to say <emphasis>“Seen”</emphasis>."
+          "If I'd had that last Saturday,": "[sheepish, wincing] If I'd had that last Saturday,"
+          "Build that, and I'll be your happiest customer on this planet.": "[excited, grinning] Build that, and I'll be your <emphasis>happiest</emphasis> customer <stress>on this planet</stress>."
         evidence: Tell me the moment Noor has read my message.
       # The Saturday incident from Ari's side
       - id: ari-clock
@@ -182,10 +201,12 @@ stakeholders:
         keywords: [tomorrow, which morning, time, date, seattle, picture]
         emotion: thoughtful
         reply: Same as every Saturday. Eight o'clock, right here, radio on. And I'd worked it out, you know? The first week her morning matched mine, so I figured Mars is basically on Seattle time. Same zone, give or take. I'm looking at the message now, and it just says tomorrow. Nothing about Seattle. Nothing about eight. I figured morning is morning.
-        delivery: confident at first, then slowing down
+        delivery: confident, matter-of-fact, sure of himself
         phrasing:
-          "I'm looking at the message now": "[slower, realizing] I'm looking at the message now"
-          "I figured morning is morning.": "I figured <emphasis>morning is morning</emphasis>."
+          "And I'd worked it out, you know?": "[excited, proud] And I'd <emphasis>worked it out</emphasis>, you know?"
+          "I'm looking at the message now,": "[pause] [thoughtful, slower, doubt creeping in] I'm looking at the message now,"
+          "Nothing about Seattle. Nothing about eight.": "[thoughtful, quiet, it sinks in] <slow>Nothing</slow> about Seattle. <slow>Nothing</slow> about eight."
+          "I figured morning is morning.": "[sheepish] I figured <emphasis>morning is morning</emphasis>."
         evidence: Nothing about Seattle. Nothing about eight.
       - id: ari-silence
         kind: React
@@ -196,22 +217,34 @@ stakeholders:
         keywords: [worry, feeling, afraid, silence, apology, lonely]
         emotion: concerned
         reply: Honestly? That she'd read my ending and hated it. I mean, as far as I knew, it had been sitting on her tablet since eight. Or, I don't know, that breakfast was just my thing now. She's out there growing lettuce on another planet and I'm sending her toast jokes. So I wrote this long apology for bugging her. All I wanted was some sign she'd read it. A thumbs up. Anything.
-        delivery: quiet, honest, a little raw
+        delivery: hurt, voice low and unsteady
         phrasing:
-          "and hated it.": "and <emphasis>hated</emphasis> it."
-          "A thumbs up. Anything.": "A thumbs up. <emphasis>Anything.</emphasis>"
+          "Honestly?": "[shaky breath] Honestly?"
+          "That she'd read my ending and hated it.": "[hurt, slow] That she'd read my ending and <stress>hated</stress> it."
+          "I mean, as far as I knew,": "[concerned, rushing to explain] I mean, as far as I knew,"
+          "Or, I don't know,": "[pause] [sad, voice smaller] Or, I don't know,"
+          "that breakfast was just my thing now.": "that breakfast was just <emphasis>my</emphasis> thing now."
+          "She's out there growing lettuce on another planet": "[heartbroken, voice cracking] She's out there growing lettuce on <stress>another planet</stress>"
+          "and I'm sending her toast jokes.": "and I'm sending her <soft>toast jokes</soft>."
+          "So I wrote this long apology for bugging her.": "[sheepish, quiet] So I wrote this long apology for bugging her."
+          "All I wanted was some sign": "[pause] [earnest, pleading] All I wanted was <emphasis>some sign</emphasis>"
+          "A thumbs up. Anything.": "A thumbs up. [whispering] <slow>Anything.</slow>"
         evidence: That she'd read my ending and hated it.
       - id: ari-checked
         kind: Probe
         requires: [[ari-breakfast, ari-wishlist]]
-        label: Can you show me what your phone said after you sent it last Saturday?
+        label: I'd like to see what you saw. Could you show me what your phone said after you sent it last Saturday?
         asking: curious, practical
         keywords: [phone, status, sent, check, resend, duplicate, twice]
         emotion: surprised
         reply: It just said “Sent.” And it's the internet, right? Sent means it's there, a couple of minutes, tops. So by five past eight I figured it was on her tablet. By nine thirty I'd changed my mind and decided the photo was too big and it had gotten stuck. So I sent the whole thing again to push it through, like you do on a bad connection. Then I had two messages that said “Sent” and still nothing back.
-        delivery: matter-of-fact, sure how the internet works, then exasperated
+        delivery: confident, matter-of-fact, sure how the internet works
         phrasing:
-          "Sent means it's there": "<emphasis>Sent</emphasis> means it's there"
+          "And it's the internet, right?": "[amused, obvious to him] And it's the <emphasis>internet</emphasis>, right?"
+          "Sent means it's there": "<emphasis>Sent</emphasis> means it's <emphasis>there</emphasis>"
+          "By nine thirty I'd changed my mind": "[concerned, restless] By nine thirty I'd changed my mind"
+          "So I sent the whole thing again": "[a little sheepish] So I sent the <emphasis>whole thing</emphasis> again"
+          "Then I had two messages": "[wry, a little exasperated] Then I had <emphasis>two</emphasis> messages"
           "and still nothing back.": "and <emphasis>still</emphasis> nothing back."
         evidence: So I sent the whole thing again
       # The feature Ari asked for and the need behind it
@@ -223,11 +256,16 @@ stakeholders:
         keywords: [need, know, decide, resend, reassurance, outcome, replay]
         emotion: thoughtful
         reply: Whether I needed to do anything. That's really it. If the message is still on its way, just say so. If nobody knows where it is yet, say that. I can wait, I'm actually good at waiting. I waited four months for a couch once. Terrible couch, by the way. Turns out, the couch wasn't worth the wait, but I still waited. What I can't do is guess. Guessing is how I ended up sending it twice.
-        delivery: thinking aloud, honest
+        delivery: thoughtful, honest, working it out as he speaks
         phrasing:
           "Whether I needed to do anything.": "Whether I needed to <emphasis>do</emphasis> anything."
-          "I waited four months for a couch once.": "[amused, rambling] I waited four months for a couch once."
-          "What I can't do is guess.": "[serious again] What I can't do is <emphasis>guess</emphasis>."
+          "If the message is still on its way,": "[earnest] If the message is still on its way,"
+          "just say so.": "<emphasis>just say so</emphasis>."
+          "I can wait, I'm actually good at waiting.": "[amused, a little proud] I can wait, I'm actually <emphasis>good</emphasis> at waiting."
+          "I waited four months for a couch once.": "[laughs] [amused, rambling happily] I waited <stress>four months</stress> for a couch once."
+          "Terrible couch, by the way.": "<emphasis>Terrible</emphasis> couch, by the way."
+          "What I can't do is guess.": "[pause] [earnest, serious again] What I <emphasis>can't</emphasis> do is <emphasis>guess</emphasis>."
+          "Guessing is how I ended up sending it twice.": "[sheepish] Guessing is how I ended up sending it <emphasis>twice</emphasis>."
         evidence: If the message is still on its way, just say so. If nobody knows where it is yet, say that.
       - id: ari-means-anything
         kind: Probe
@@ -237,10 +275,12 @@ stakeholders:
         keywords: [do anything, what do you mean, clarify, options, decide]
         emotion: neutral
         reply: Send it again, basically. Or wait. Or write to the relay people. Those were my three options, and I had no way to pick. Sending again felt free, so that's what I did. Turns out it isn't free, it takes up room somebody else could've used, but nobody told me that either. So yeah. Do anything means, which of those three, and I was choosing blind.
-        delivery: counting off his options, a bit sheepish
+        delivery: matter-of-fact, counting on his fingers
         phrasing:
-          "and I had no way to pick": "and I had <emphasis>no way</emphasis> to pick"
-          "and I was choosing blind.": "and I was choosing <emphasis>blind</emphasis>."
+          "Those were my three options, and I had no way to pick.": "[a little exasperated] Those were my three options, and I had <emphasis>no way</emphasis> to pick."
+          "Sending again felt free,": "[sheepish, shrugging] Sending again felt <emphasis>free</emphasis>,"
+          "but nobody told me that either.": "[wry] but <emphasis>nobody told me</emphasis> that either."
+          "and I was choosing blind.": "[earnest] and I was choosing <emphasis>blind</emphasis>."
         evidence: Those were my three options, and I had no way to pick.
       - id: ari-read-receipt
         kind: Confirm
@@ -252,11 +292,12 @@ stakeholders:
         keywords: [read receipt, seen, notify, write down, requirement, agreed]
         emotion: thoughtful
         reply: No, that's it. Top of the list. Although, hmm, hang on. If it had said “Seen” at nine and she still hadn't answered by lunch, I think I would've felt worse. And it's Noor's inbox, not mine. I'm not sure she'd love me watching it. Maybe ask her before you write that one in ink.
-        delivery: quick agreement, then second thoughts
+        delivery: excited, quick, certain
         phrasing:
-          "Although, hmm, hang on.": "[hesitating, slower] Although, hmm, hang on."
-          "I think I would've felt worse.": "I think I would've felt <emphasis>worse</emphasis>."
-          "And it's Noor's inbox, not mine.": "And it's <emphasis>Noor's</emphasis> inbox, not mine."
+          "Although, hmm, hang on.": "[pause] [thoughtful, hesitating] Although, hmm, hang on."
+          "I think I would've felt worse.": "[a little concerned, wincing] I think I would've felt <emphasis>worse</emphasis>."
+          "And it's Noor's inbox, not mine.": "[earnest, sincere] And it's <emphasis>Noor's</emphasis> inbox, not mine."
+          "Maybe ask her before you write that one in ink.": "[sheepish, amused] Maybe ask her before you write that one in ink."
         evidence: it's Noor's inbox, not mine
       - id: ari-status
         kind: Confirm
@@ -266,12 +307,16 @@ stakeholders:
         asking: even, sharing news, curious how he takes it
         keywords: [status, arrived, habitat, last confirmed, enough, val, second message]
         emotion: neutral
-        reply: Wait, seriously? It was already there? And I'd decided it was stuck. So I had it backwards the whole time. Then there would've been one message and no apology. Okay, so here's what you build. A tracker, like for a parcel. Show me where my message is right now, and what time it'll get to her. One look at that and I'd have put the phone down and eaten my eggs while they were still hot.
-        delivery: startled, then relieved, laughing at himself
+        reply: Wait, seriously? It was already there? And I had decided it was stuck. So I had it backwards the whole time. Then there would've been one message and no apology. Okay, so here's what you build. A tracker, like for a parcel. Show me where my message is right now, and what time it'll get to her. One look at that and I'd have put the phone down and eaten my eggs while they were still hot.
+        delivery: surprised, startled, voice jumping
         phrasing:
-          "It was already there?": "It was <emphasis>already there</emphasis>?"
+          "It was already there?": "It was <stress>already there</stress>?"
+          "And I had decided it was stuck.": "[sheepish, groaning] And I had decided it was <emphasis>stuck</emphasis>."
+          "So I had it backwards the whole time.": "[laughs] [relieved, shaking his head at himself] So I had it <emphasis>backwards</emphasis> the whole time."
+          "Then there would've been one message and no apology.": "[earnest, quiet] Then there would've been <emphasis>one</emphasis> message and <stress>no apology</stress>."
           "Okay, so here's what you build.": "[excited, sure of himself] Okay, so here's what you build."
           "right now,": "<emphasis>right now</emphasis>,"
+          "One look at that": "[relieved, warm] One look at that"
         evidence: Then there would've been one message and no apology.
       - id: ari-means-old
         kind: Probe
@@ -281,11 +326,14 @@ stakeholders:
         keywords: [right now, what do you mean, clarify, live, how old, when]
         emotion: neutral
         reply: Like, where it is this second. Although, okay, if I'm honest, I wouldn't need it up to the second. All I had to know last Saturday was whether it had got somewhere, and when that was true. If it says “at the station”, was that a minute ago or three hours ago? Because those are two very different mornings. One means relax and eat. The other means something's wrong. A place without a time is just a guess with better manners.
-        delivery: lively, then slowing as he thinks it through
+        delivery: excited, lively
         phrasing:
-          "Although, okay, if I'm honest,": "[slower, thinking] Although, okay, if I'm honest,"
+          "Although, okay, if I'm honest,": "[pause] [thoughtful, slower] Although, okay, if I'm honest,"
+          "All I had to know last Saturday": "[earnest] All I had to know last Saturday"
           "and when that was true.": "and <emphasis>when</emphasis> that was true."
-          "A place without a time": "[wry] A place without a time"
+          "One means relax and eat.": "[relieved] One means relax and eat."
+          "The other means something's wrong.": "[concerned] The other means <emphasis>something's wrong</emphasis>."
+          "A place without a time": "[wry, pleased with the line] A place without a time"
         evidence: If it says “at the station”, was that a minute ago or three hours ago?
       - id: ari-respect
         kind: Confirm
@@ -296,10 +344,13 @@ stakeholders:
         keywords: [blue mug, acknowledgment, consent, silence, choice, nothing]
         emotion: thoughtful
         reply: The little blue mug? From the margins? She remembers that? Okay, yeah. That works. More than works. If I know the message got there, the rest is up to her. Some weeks she sends the mug and I grin all day. Some weeks she doesn't, and that's fine. She doesn't owe me a mug. She definitely doesn't owe me an explanation.
-        delivery: surprised and touched, then easy and generous
+        delivery: surprised, touched, voice lifting
         phrasing:
-          "She remembers that?": "She <emphasis>remembers</emphasis> that?"
-          "the rest is up to her.": "the rest is up to <emphasis>her</emphasis>."
+          "She remembers that?": "She <stress>remembers</stress> that?"
+          "Okay, yeah. That works.": "[relieved, warm, breaking into a smile] Okay, yeah. That works."
+          "If I know the message got there,": "[earnest] If I know the message <emphasis>got there</emphasis>,"
+          "Some weeks she sends the mug and I grin all day.": "[laughs] [amused, happy] Some weeks she sends the mug and I grin <emphasis>all day</emphasis>."
+          "She doesn't owe me a mug.": "[tender, sincere] She doesn't <emphasis>owe</emphasis> me a mug."
         evidence: If I know the message got there, the rest is up to her.
       # Two breakfasts, one date
       - id: ari-invite
@@ -312,11 +363,16 @@ stakeholders:
         keywords: [noor, invitation, two breakfasts, agreement, after sleep, both]
         emotion: warm
         reply: Wait. Slid? So the first week was just luck? Okay, give me a second. So last Saturday my morning was her bedtime. She showed up for her breakfast hours later, and nothing told either of us. Oh. I meant eight on Saturday here. She meant when she got up. What time would that have been for me? Okay, so I'll move. Tell me what her eight o'clock is over here, and that's our new time. Breakfast at five? Fine by me.
-        delivery: thrown, working it out aloud
+        delivery: surprised, thrown, working it out aloud
         phrasing:
-          "Oh. I meant eight on Saturday here.": "[quiet, it lands] Oh. I meant eight on Saturday <emphasis>here</emphasis>."
-          "Okay, so I'll move.": "[brightening, problem solved] Okay, so I'll move."
+          "So the first week was just luck?": "So the first week was just <stress>luck</stress>?"
+          "So last Saturday my morning was her bedtime.": "[thoughtful, slow, piecing it together] So last Saturday <emphasis>my</emphasis> morning was <emphasis>her</emphasis> bedtime."
+          "and nothing told either of us.": "[a little sad] and <emphasis>nothing</emphasis> told either of us."
+          "Oh. I meant eight on Saturday here.": "[pause] [thoughtful, quiet, it lands] Oh. I meant eight on Saturday <emphasis>here</emphasis>."
+          "What time would that have been for me?": "[concerned, searching] What time would that have been for <emphasis>me</emphasis>?"
+          "Okay, so I'll move.": "[excited, brightening, problem solved] Okay, so <emphasis>I'll</emphasis> move."
           "that's our new time.": "that's our <emphasis>new time</emphasis>."
+          "Fine by me.": "[warm, generous] Fine by me."
         evidence: I meant eight on Saturday here. She meant when she got up. What time would that have been for me?
       # What keeps, what goes stale, and when a swap counts
       - id: ari-late
@@ -329,8 +385,11 @@ stakeholders:
         reply: Oh, all the time. Noor's not a morning person. If she overslept I'd just eat, and my scrap of paper stayed under my mug until she showed up. So the ending waited. The toast didn't. And that was fine, because an ending keeps for days, as long as nobody sees it. A joke about how badly I burnt the toast is only funny that same morning.
         delivery: amused, fond, easygoing
         phrasing:
-          "So the ending waited.": "So the <emphasis>ending</emphasis> waited."
-          "is only funny that same morning.": "is only funny <emphasis>that same morning</emphasis>."
+          "Oh, all the time.": "[laughs] Oh, <emphasis>all</emphasis> the time."
+          "So the ending waited.": "[warm] So the <emphasis>ending</emphasis> waited."
+          "The toast didn't.": "[wry] The toast <emphasis>didn't</emphasis>."
+          "And that was fine,": "[earnest] And that was <emphasis>fine</emphasis>,"
+          "is only funny that same morning.": "[amused] is only funny <emphasis>that same morning</emphasis>."
         evidence: an ending keeps for days, as long as nobody sees it.
       - id: ari-tin
         kind: Probe
@@ -341,12 +400,13 @@ stakeholders:
         keywords: [sugar tin, unfinished, rule, swap, both, peek]
         emotion: warm
         reply: Mostly the same way. Except I peeked once. It was right there! But the rule was the rule. You put yours down before you lift mine. If only one of us has an ending on the table, it isn't a swap yet. So I wouldn't want the service showing Noor mine before hers is written.
-        delivery: caught out, amused
+        delivery: amused, caught out
         phrasing:
-          "Except I peeked once.": "[laughs] Except I peeked once."
-          "But the rule was the rule.": "[mock solemn] But the rule was the rule."
+          "Except I peeked once.": "[sheepish, amused] Except I peeked <emphasis>once</emphasis>."
+          "It was right there!": "[amused, defending himself] It was <emphasis>right there</emphasis>!"
+          "But the rule was the rule.": "[wry, mock solemn] But the rule was <emphasis>the rule</emphasis>."
           "it isn't a swap yet.": "it isn't a <emphasis>swap</emphasis> yet."
-          "So I wouldn't want the service": "[plain, sincere] So I wouldn't want the service"
+          "So I wouldn't want the service": "[earnest, sincere] So I wouldn't want the service"
         evidence: If only one of us has an ending on the table, it isn't a swap yet.
       - id: ari-moved
         kind: Probe
@@ -356,10 +416,13 @@ stakeholders:
         keywords: [slides, later, every week, need to know, where her morning is]
         emotion: concerned
         reply: Each week? So it keeps moving. Huh. Okay. Where her morning is this week. That's it. If my phone had said, Noor's breakfast is around five tonight, I'd have had my eggs, kept my ending in my pocket, and sent it for when she's up. I don't need her timetable, that's her business. Five in the afternoon would've been fine. I just wish I'd known before I put her mug out.
-        delivery: plain and practical
+        delivery: surprised, taking it in
         phrasing:
-          "Where her morning is this week.": "Where her morning is <emphasis>this week</emphasis>."
-          "I just wish I'd known before I put her mug out.": "[wistful] I just wish I'd <emphasis>known</emphasis> before I put her mug out."
+          "So it keeps moving.": "[thoughtful] So it <emphasis>keeps moving</emphasis>."
+          "Where her morning is this week.": "[confident, decided] Where her morning is <emphasis>this week</emphasis>."
+          "I don't need her timetable,": "[earnest] I don't need her <emphasis>timetable</emphasis>,"
+          "Five in the afternoon would've been fine.": "[warm, generous] Five in the afternoon would've been <emphasis>fine</emphasis>."
+          "I just wish I'd known before I put her mug out.": "[pause] [wistful, quiet] I just wish I'd <emphasis>known</emphasis> before I put her mug out."
         evidence: Where her morning is this week.
       # What Ari is really after, and how Ari would know it worked
       - id: ari-moment
@@ -370,10 +433,14 @@ stakeholders:
         keywords: [miss most, matters, value, important, favorite part, why]
         emotion: thoughtful
         reply: Huh. Not the toast, obviously. It's the swap. Knowing mine is out there and hers is on its way, and neither of us can take it back. I don't even need her to be awake for it. I just need to know we both put something on the table that week. Everything else, the photos, the jokes, that's garnish.
-        delivery: thinking, then lighting up
+        delivery: thoughtful, searching for it
         phrasing:
-          "It's the swap.": "It's the <emphasis>swap</emphasis>."
-          "we both put something on the table that week": "we <emphasis>both</emphasis> put something on the table that week"
+          "Not the toast, obviously.": "[amused] Not the toast, <emphasis>obviously</emphasis>."
+          "It's the swap.": "[excited, lighting up] It's the <emphasis>swap</emphasis>."
+          "and neither of us can take it back.": "[amused, grinning] and neither of us can take it <emphasis>back</emphasis>."
+          "I don't even need her to be awake for it.": "[earnest, tender] I don't even need her to be <emphasis>awake</emphasis> for it."
+          "I just need to know we both put something on the table that week.": "I just need to know we <emphasis>both</emphasis> put something on the table that week."
+          "that's garnish.": "[warm, smiling] that's <emphasis>garnish</emphasis>."
         evidence: I just need to know we both put something on the table that week.
       - id: ari-success
         kind: Probe
@@ -383,9 +450,13 @@ stakeholders:
         keywords: [success, going well, how would you know, better, next saturday, measure]
         emotion: warm
         reply: Okay. I send it once. One time. I look at my phone maybe twice all morning instead of, I don't know, forty times. I eat while the eggs are hot. And at some point that day or the next, her ending shows up and I open it with my coffee. If all that happens, I honestly wouldn't care if the thing took six hours.
-        delivery: picturing it, content
+        delivery: warm, picturing it, counting on his fingers
         phrasing:
           "I send it once.": "I send it <emphasis>once</emphasis>."
+          "forty times.": "[small laugh] <emphasis>forty</emphasis> times."
+          "I eat while the eggs are hot.": "[warm, content] I eat while the eggs are <emphasis>hot</emphasis>."
+          "And at some point that day or the next,": "[tender] And at some point that day or the next,"
+          "If all that happens,": "[earnest, relieved] If all that happens,"
           "six hours": "<emphasis>six hours</emphasis>"
         evidence: I send it once. One time. I look at my phone maybe twice all morning instead of, I don't know, forty times.
       # Closing
@@ -398,11 +469,13 @@ stakeholders:
         keywords: [anything else, missed, closing, last question, wrap up]
         emotion: warm
         reply: Hmm. Maybe one thing. Everybody assumes I want it faster, and I really don't. I'm the one who rushed. I sent a message twice because I was guessing. I'd take slow and sure over quick and guessing any day. I just want it to feel like she's across the table, even if she's a day behind. Oh, and tell her the blue mug's still out.
-        delivery: reflective, sincere
+        delivery: thoughtful, sincere
         phrasing:
-          "and I really don't.": "and I really <emphasis>don't</emphasis>."
-          "slow and sure": "<emphasis>slow and sure</emphasis>"
-          "Oh, and tell her the blue mug's still out.": "[warm, smiling] Oh, and tell her the blue mug's still out."
+          "and I really don't.": "[earnest] and I <emphasis>really don't</emphasis>."
+          "I'm the one who rushed.": "[sheepish] <emphasis>I'm</emphasis> the one who rushed."
+          "I'd take slow and sure over quick and guessing any day.": "[earnest] I'd take <slow>slow and sure</slow> over quick and guessing <emphasis>any day</emphasis>."
+          "I just want it to feel like she's across the table,": "[pause] [tender, wistful] I just want it to feel like she's <slow>across the table</slow>,"
+          "Oh, and tell her the blue mug's still out.": "[warm, smiling] Oh, and tell her the blue mug's <emphasis>still out</emphasis>."
         evidence: I'd take slow and sure over quick and guessing any day.
   - id: noor
     name: Noor
@@ -430,33 +503,42 @@ stakeholders:
     voice: drama3-mira
     introEmotion: warm
     intro: Hello from Mars. Noor here. I'm ready for your questions. I've got some good, warm tea, so I'm in no hurry. Ask about the breakfasts if you like. I expect Ari's told you I owe him one.
-    introDelivery: warm, unhurried, a little teasing
+    introDelivery: warm, unhurried, smiling
+    introPhrasing:
+      "I've got some good, warm tea,": "[warm, content] I've got some <emphasis>good, warm</emphasis> tea,"
+      "I expect Ari's told you I owe him one.": "[small laugh] [wry, teasing] I expect Ari's told you I <emphasis>owe him one</emphasis>."
     turns:
       # Two ways to begin
       - id: noor-breakfast
         kind: Open
-        label: Walk me through the last time you two tried breakfast.
+        label: I've only heard about your last breakfast with Ari second-hand. Could you walk me through it?
         asking: curious, calm, inviting the whole story
         keywords: [incident, last time, what happened, morning, breakfast, tried]
         emotion: neutral
         reply: Well, the first Saturday it worked. Ari's breakfast landed right on mine, and we swapped inside the hour. Last Saturday I went to bed as normal. When I got up, there was Ari's message, a picture of my blue mug, sent in the middle of my night. I'd said tomorrow, and there was Ari's breakfast, been and gone without me. I ate my porridge alone, feeling like a rubbish friend.
-        delivery: level, telling it straight
+        delivery: matter-of-fact, level, telling it straight
         phrasing:
+          "Ari's breakfast landed right on mine,": "[warm] Ari's breakfast landed <emphasis>right</emphasis> on mine,"
+          "Last Saturday I went to bed as normal.": "[matter-of-fact] Last Saturday I went to bed as normal."
+          "When I got up, there was Ari's message,": "[concerned, slowing] When I got up, there was Ari's message,"
+          "I'd said tomorrow,": "[a little sad, quieter] I'd said <emphasis>tomorrow</emphasis>,"
           "been and gone without me.": "been and gone <emphasis>without me</emphasis>."
-          "I ate my porridge alone": "[quiet, guilty] I ate my porridge alone"
+          "I ate my porridge alone, feeling like a rubbish friend.": "[pause] [a little sad, dry] I ate my porridge <emphasis>alone</emphasis>, feeling like a <soft>rubbish friend</soft>."
         evidence: I'd said tomorrow, and there was Ari's breakfast, been and gone without me.
       - id: noor-story
         kind: Open
-        label: What happens at one of these breakfasts with Ari?
+        label: Before I ask about the service, what happens at one of these breakfasts?
         asking: warm, curious
         keywords: [story, ritual, tradition, mugs, endings, why]
         emotion: concerned
         reply: Oh, it's silly, really. Every Saturday we add to this story about the woman upstairs who steals our toast. She's been at it for years. We each write an ending and hide it under our mug, and the rule is you put yours down before you lift mine. Ari's are dreadful. I laugh till my tea goes cold. But out here, it's the one hour of my week that still feels like home.
-        delivery: amused, affectionate
+        delivery: amused, affectionate, making light of it
         phrasing:
-          "Ari's are dreadful.": "[laughs] Ari's are <emphasis>dreadful</emphasis>."
-          "But out here,": "[softer, homesick] But out here,"
-          "still feels like home.": "still feels like <emphasis>home</emphasis>."
+          "She's been at it for years.": "[amused, playful] She's been at it for <emphasis>years</emphasis>."
+          "Ari's are dreadful.": "[laughs] Ari's are <stress>dreadful</stress>."
+          "I laugh till my tea goes cold.": "[warm, fond] I laugh till my tea goes cold."
+          "But out here,": "[pause] [wistful, quieter] But out here,"
+          "still feels like home.": "still feels like <slow>home</slow>."
         evidence: out here, it's the one hour of my week that still feels like home.
       # The incident from Noor's side
       - id: noor-meant
@@ -468,11 +550,13 @@ stakeholders:
         keywords: [tomorrow, meant, which morning, after sleep, in mind]
         emotion: thoughtful
         reply: My first breakfast after I'd slept. My next morning. And that's the whole problem, really. Three Saturdays ago my morning and Ari's happened to line up, so tomorrow meant one thing. But a day here is longer than a day there, so every week my morning lands hours later on his clock. By last Saturday his breakfast time was my bedtime. We both said tomorrow and meant two different breakfasts, and neither of us saw them drift apart. I kept my promise and still felt like I'd broken it.
-        delivery: matter-of-fact, explaining
+        delivery: matter-of-fact, clear, explaining
         phrasing:
           "My first breakfast after I'd slept.": "<emphasis>My</emphasis> first breakfast after I'd slept."
+          "And that's the whole problem, really.": "[wry] And that's the <emphasis>whole</emphasis> problem, really."
+          "By last Saturday his breakfast time was my bedtime.": "[concerned] By last Saturday <emphasis>his</emphasis> breakfast time was <emphasis>my</emphasis> bedtime."
           "meant two different breakfasts": "meant <emphasis>two different</emphasis> breakfasts"
-          "I kept my promise and still felt like I'd broken it.": "[rueful] I kept my promise and still felt like I'd <emphasis>broken</emphasis> it."
+          "I kept my promise and still felt like I'd broken it.": "[pause] [a little sad, quiet] I kept my promise and still felt like I'd <emphasis>broken</emphasis> it."
         evidence: My first breakfast after I'd slept.
       - id: noor-felt
         kind: React
@@ -484,24 +568,30 @@ stakeholders:
         keywords: [feeling, empathy, mug, guilt, hard, picture]
         emotion: warm
         reply: You have to understand about the mug. Back at the apartment, whoever was up first put both mugs out, and a mug on the table meant, I'll be there. So Ari had set a place for me on a planet I'm not even on. And as far as Ari could tell, I just never showed up. Nobody was there to say, she's asleep, she's fine, she hasn't forgotten you.
-        delivery: tender, with a catch in her voice
+        delivery: tender, quiet, taking her time
         phrasing:
-          "I'll be there.": "<emphasis>I'll be there.</emphasis>"
+          "I'll be there.": "<slow>I'll be there.</slow>"
+          "So Ari had set a place for me": "[sad, slow] So Ari had set a place for me"
+          "on a planet I'm not even on.": "on a planet I'm <emphasis>not even on</emphasis>."
+          "And as far as Ari could tell,": "[a little guilty] And as far as Ari could tell,"
           "I just never showed up.": "I just <emphasis>never showed up</emphasis>."
-          "Nobody was there to say,": "[softer] Nobody was there to say,"
+          "Nobody was there to say,": "[earnest, soft] Nobody was there to say,"
+          "she hasn't forgotten you.": "she <slow>hasn't forgotten you</slow>."
         evidence: as far as Ari could tell, I just never showed up
       - id: noor-sol
         kind: Probe
         requires: [[noor-meant, noor-two-breakfasts]]
-        label: How do you work out when your next morning is?
+        label: I don't know much about keeping time on Mars. How do you work out when your next morning is?
         asking: curious, practical
         keywords: [sol, clock, day, morning, schedule, kitchen clock, when]
         emotion: neutral
         reply: From the kitchen clock, like anyone. We count sols here, and a sol runs a bit longer than one of Ari's days. So from where I sit, nothing moves. I get up at eight every sol. It's Seattle that slides past, a bit further every day. Val can give you the proper numbers. I don't keep a Seattle clock, and I'd rather not start. So my morning is whenever I get up. That's all I can tell you.
-        delivery: brisk, practical, a little dry
+        delivery: matter-of-fact, brisk, practical
         phrasing:
-          "nothing moves.": "<emphasis>nothing</emphasis> moves."
-          "It's Seattle that slides past": "It's <emphasis>Seattle</emphasis> that slides past"
+          "So from where I sit, nothing moves.": "[confident] So from where I sit, <emphasis>nothing</emphasis> moves."
+          "It's Seattle that slides past": "[wry] It's <emphasis>Seattle</emphasis> that slides past"
+          "and I'd rather not start.": "[wry, dry] and I'd <emphasis>rather not</emphasis> start."
+          "That's all I can tell you.": "[warm, easygoing] That's all I can tell you."
         evidence: So my morning is whenever I get up.
       - id: noor-night
         kind: Probe
@@ -511,10 +601,14 @@ stakeholders:
         keywords: [night, asleep, buzz, alert, woke, tablet, twice]
         emotion: concerned
         reply: Oh yes. The tablet buzzed on the shelf and lit up the whole curtain. Twice, a good while apart, and it looked like the same message both times. Tess sleeps on the other side of that curtain. She had an early start, and she let me know about it. The second time I just grabbed it in the dark to shut it up.
-        delivery: exasperated, vivid
+        delivery: wry, vivid, a little exasperated
         phrasing:
+          "Oh yes.": "[wry, groaning] Oh <emphasis>yes</emphasis>."
+          "and lit up the whole curtain.": "and lit up the <emphasis>whole curtain</emphasis>."
           "Twice, a good while apart": "<emphasis>Twice</emphasis>, a good while apart"
-          "and she let me know about it.": "[wincing] and she let me know about it."
+          "Tess sleeps on the other side of that curtain.": "[a little guilty] Tess sleeps on the <emphasis>other side</emphasis> of that curtain."
+          "and she let me know about it.": "[sheepish, wincing] and she <emphasis>let me know</emphasis> about it."
+          "The second time I just grabbed it in the dark to shut it up.": "[a little exasperated] The second time I just <emphasis>grabbed</emphasis> it in the dark to shut it up."
         evidence: The tablet buzzed on the shelf and lit up the whole curtain.
       - id: noor-glance
         kind: Probe
@@ -524,11 +618,12 @@ stakeholders:
         keywords: [screen, preview, lock screen, first line, spoiler, saw]
         emotion: concerned
         reply: The first line of Ari's ending. Right there on the lock screen, bright as a torch. I looked away by about the fourth word, but you can't unsee four words, can you? And I hadn't written mine yet. Under the mug, nobody sees anything until we're both sitting down.
-        delivery: dismayed
+        delivery: a little dismayed, dry
         phrasing:
           "Right there on the lock screen": "<emphasis>Right there</emphasis> on the lock screen"
-          "but you can't unsee four words, can you?": "[wry] but you can't unsee four words, can you?"
-          "And I hadn't written mine yet.": "[flat, dismayed] And I hadn't written <emphasis>mine</emphasis> yet."
+          "but you can't unsee four words, can you?": "[wry] but you can't <emphasis>unsee</emphasis> four words, can you?"
+          "And I hadn't written mine yet.": "[a little dismayed, flat] And I hadn't written <emphasis>mine</emphasis> yet."
+          "Under the mug, nobody sees anything": "[earnest] Under the mug, <emphasis>nobody</emphasis> sees anything"
         evidence: The first line of Ari's ending. Right there on the lock screen
       # Quiet until her own morning
       - id: noor-quiet
@@ -539,11 +634,13 @@ stakeholders:
         keywords: [quiet, sleep, silent, alert, notification, do not disturb]
         emotion: neutral
         reply: Nothing. Nothing at all. No buzz, no light, not even a glow under the cover. Just let it pile up quietly. A message from Ari isn't an emergency, it's a treat, and a treat can wait till I'm up. Honestly, I'd rather find three messages at breakfast than have one of them wake Tess. She already puts up with my snoring.
-        delivery: flat certainty, then warming with humour
+        delivery: easygoing, plain, sure of it
         phrasing:
-          "Nothing. Nothing at all.": "<forceful>Nothing.</forceful> Nothing at all."
+          "Nothing. Nothing at all.": "Nothing. Nothing <emphasis>at all</emphasis>."
+          "Just let it pile up quietly.": "[warm, easygoing] Just let it pile up <soft>quietly</soft>."
           "it's a treat,": "it's a <emphasis>treat</emphasis>,"
-          "She already puts up with my snoring.": "[dry, amused] She already puts up with my snoring."
+          "Honestly, I'd rather find three messages at breakfast": "[earnest] Honestly, I'd rather find <emphasis>three</emphasis> messages at breakfast"
+          "She already puts up with my snoring.": "[amused, dry] She already puts up with my <emphasis>snoring</emphasis>."
         evidence: No buzz, no light, not even a glow under the cover.
       - id: noor-means-glow
         kind: Probe
@@ -553,11 +650,13 @@ stakeholders:
         keywords: [glow, what do you mean, clarify, screen, vibration, silent]
         emotion: neutral
         reply: The screen. Even with the sound off it lights up when something lands, and in a dark bunk room that's a lighthouse. And the shelf is metal, so a vibration rattles the whole wall. So silent isn't enough. I mean nothing the person sleeping next to me could see, hear or feel. If Tess can't tell a message arrived, that's quiet.
-        delivery: patient, precise, painting the bunk room
+        delivery: matter-of-fact, patient, precise
         phrasing:
-          "So silent isn't enough.": "So <emphasis>silent</emphasis> isn't enough."
+          "that's a lighthouse.": "[amused] that's a <emphasis>lighthouse</emphasis>."
+          "so a vibration rattles the whole wall.": "[wry] so a vibration rattles the <emphasis>whole wall</emphasis>."
+          "So silent isn't enough.": "[matter-of-fact] So <emphasis>silent</emphasis> isn't enough."
           "could see, hear or feel.": "could <slow>see, hear or feel</slow>."
-          "that's quiet.": "<emphasis>that's</emphasis> quiet."
+          "that's quiet.": "[warm] <emphasis>that's</emphasis> quiet."
         evidence: I mean nothing the person sleeping next to me could see, hear or feel.
       - id: noor-window
         kind: Probe
@@ -567,10 +666,12 @@ stakeholders:
         keywords: [who decides, quiet hours, window, wake time, timetable, set]
         emotion: neutral
         reply: It should be me. It has to be me, really, because my days aren't all the same. Some sols I'm up early for the greenhouse, some I'm not. And there's no single bedtime here, there are four of us on four timetables. So before I lie down, I set the time I mean to get up. Messages should go by that, not by some rule somebody wrote down once.
-        delivery: certain, practical
+        delivery: practical, easygoing, sure of it
         phrasing:
           "It should be me.": "It should be <emphasis>me</emphasis>."
-          "Messages should go by that,": "Messages should go by <emphasis>that</emphasis>,"
+          "And there's no single bedtime here,": "[amused, wry] And there's no <emphasis>single</emphasis> bedtime here,"
+          "So before I lie down, I set the time I mean to get up.": "[matter-of-fact] So before I lie down, <emphasis>I</emphasis> set the time I mean to get up."
+          "Messages should go by that,": "[matter-of-fact] Messages should go by <emphasis>that</emphasis>,"
         evidence: before I lie down, I set the time I mean to get up
       - id: noor-trial
         kind: Probe
@@ -581,10 +682,12 @@ stakeholders:
         keywords: [good morning, outcome, wake time, sealed, look like, already there]
         emotion: neutral
         reply: Well, I sleep right through to the time I set, and nothing buzzes or glows. Then I sit down with my porridge, pick up the tablet, and there's a sealed message from Ari waiting. No first line, no picture, just that it's there. I don't need it the second I open my eyes. I just need it there by the time I've poured my tea.
-        delivery: content, picturing a good morning
+        delivery: warm, content, picturing a good morning
         phrasing:
           "and nothing buzzes or glows.": "and <emphasis>nothing</emphasis> buzzes or glows."
-          "a sealed message from Ari waiting.": "a <emphasis>sealed</emphasis> message from Ari waiting."
+          "and there's a sealed message from Ari waiting.": "[excited, smiling] and there's a <emphasis>sealed</emphasis> message from Ari waiting."
+          "I don't need it the second I open my eyes.": "[matter-of-fact] I don't need it the <emphasis>second</emphasis> I open my eyes."
+          "I just need it there by the time I've poured my tea.": "[warm, content] I just need it there by the time I've <emphasis>poured my tea</emphasis>."
         evidence: I sleep right through to the time I set, and nothing buzzes or glows. Then I sit down with my porridge, pick up the tablet, and there's a sealed message from Ari waiting.
       - id: noor-means-sealed
         kind: Probe
@@ -594,11 +697,11 @@ stakeholders:
         keywords: [sealed, what do you mean, clarify, preview, locked]
         emotion: neutral
         reply: I mean I can see that it exists and that it's from Ari, and nothing else. No first line, no thumbnail, not even how long it is, because a long ending tells me there's a twist. And it stays like that until I open it myself.
-        delivery: precise, a little playful
+        delivery: matter-of-fact, precise
         phrasing:
           "and nothing else.": "and <emphasis>nothing else</emphasis>."
-          "because a long ending tells me there's a twist.": "[amused] because a long ending tells me there's a twist."
-          "And it stays like that until I open it myself.": "[plain, firm] And it stays like that until I open it <emphasis>myself</emphasis>."
+          "because a long ending tells me there's a twist.": "[amused, playful] because a <emphasis>long</emphasis> ending tells me there's a twist."
+          "And it stays like that until I open it myself.": "[a little firm] And it stays like that until I open it <emphasis>myself</emphasis>."
         evidence: I can see that it exists and that it's from Ari, and nothing else.
       - id: noor-tolerance
         kind: Probe
@@ -608,11 +711,13 @@ stakeholders:
         keywords: [late, tolerance, bother, wake tess, how often, threshold, minute]
         emotion: concerned
         reply: Oh, late I can live with. If the message shows up a minute after my wake time, I've barely sat up. Say it runs later than that, one morning in twenty. I'd shrug. But a buzz or a glow before my wake time, I wouldn't forgive even once in twenty. One of those is a slow morning. The other is Tess standing over my bunk.
-        delivery: easygoing about lateness
+        delivery: warm, easygoing
         phrasing:
           "Oh, late I can live with.": "Oh, <emphasis>late</emphasis> I can live with."
-          "But a buzz or a glow before my wake time, I wouldn't forgive even once in twenty.": "[firm] But a buzz or a glow <emphasis>before</emphasis> my wake time, I wouldn't forgive even <emphasis>once</emphasis> in twenty."
-          "The other is Tess standing over my bunk.": "[dry] The other is Tess standing over my bunk."
+          "I'd shrug.": "[amused] I'd <emphasis>shrug</emphasis>."
+          "But a buzz or a glow before my wake time, I wouldn't forgive even once in twenty.": "[pause] [a little firm, plain] But a buzz or a glow <emphasis>before</emphasis> my wake time, I wouldn't forgive even <emphasis>once</emphasis> in twenty."
+          "One of those is a slow morning.": "[matter-of-fact] One of those is a slow morning."
+          "The other is Tess standing over my bunk.": "[wry, dry] The other is Tess standing <emphasis>over my bunk</emphasis>."
         evidence: If the message shows up a minute after my wake time, I've barely sat up. Say it runs later than that, one morning in twenty. I'd shrug. But a buzz or a glow before my wake time, I wouldn't forgive even once in twenty.
       # What Ari may learn. Asking her openly and putting Ari's wish to her are two routes to the same choice.
       - id: noor-signal
@@ -625,11 +730,17 @@ stakeholders:
         keywords: [not knowing, acknowledgment, what to share, consent, signal, reassure]
         emotion: surprised
         reply: All morning? Oh, Ari. Well then, sure, tell him it got here. That can happen while I'm asleep. But that's where it stops. I don't want Ari to know I've opened it. Because once he can see that, every hour I don't answer looks like I didn't like it. I need room to read it and say nothing for a while. If I open it and go back to sleep, I don't want him sitting there waiting for an answer. When I'm ready, he hears it from me. Some mornings that's just the little blue mug we used to doodle in the margins.
-        delivery: sympathetic at first
+        delivery: surprised, sympathetic
         phrasing:
-          "But that's where it stops.": "[firm] But <emphasis>that's</emphasis> where it stops."
-          "I need room to read it": "I need <emphasis>room</emphasis> to read it"
-          "When I'm ready, he hears it from me.": "[warmer] When I'm ready, he hears it from <emphasis>me</emphasis>."
+          "Oh, Ari.": "[tender] Oh, <slow>Ari</slow>."
+          "Well then, sure, tell him it got here.": "[warm, generous] Well then, sure, tell him it <emphasis>got here</emphasis>."
+          "But that's where it stops.": "[pause] [a little firm, kind] But that's where it <emphasis>stops</emphasis>."
+          "I don't want Ari to know I've opened it.": "[calm, gentle, settled, voice level] I don't want Ari to know I've opened it."
+          "Because once he can see that,": "[thoughtful, explaining] Because once he can see that,"
+          "looks like I didn't like it.": "looks like I <emphasis>didn't like it</emphasis>."
+          "I need room to read it": "[earnest] I need <emphasis>room</emphasis> to read it"
+          "When I'm ready, he hears it from me.": "[warm, tender] When I'm ready, he hears it from <emphasis>me</emphasis>."
+          "Some mornings that's just the little blue mug": "[amused, fond] Some mornings that's just the little <emphasis>blue mug</emphasis>"
         evidence: once he can see that, every hour I don't answer looks like I didn't like it. I need room to read it and say nothing for a while.
       - id: noor-watch
         kind: Confirm
@@ -642,12 +753,18 @@ stakeholders:
         keywords: [read receipt, automatic, seen, opened, tell ari, planning]
         emotion: skeptical
         reply: Hold on. No. Nothing on my tablet should ever tell Ari that I've opened something. Here's why. Last week I opened it in the dark just to stop it buzzing. That wasn't reading. I went straight back to sleep, and Ari would've been left waiting for an answer that wasn't on its way. And when I do read an ending, I want a day with it before I answer. The second he can see I've opened it, my quiet read turns into a reply I owe him. I need to read in my own time.
-        delivery: immediate and firm, then explaining carefully
+        delivery: surprised, quick, a little alarmed
         phrasing:
-          "Hold on. No.": "Hold on. <forceful>No.</forceful>"
-          "should ever tell Ari": "should <emphasis>ever</emphasis> tell Ari"
+          "Hold on. No.": "Hold on. <emphasis>No.</emphasis>"
+          "Nothing on my tablet should ever tell Ari": "[a little firm, calm, clear] <slow>Nothing</slow> on my tablet should <emphasis>ever</emphasis> tell Ari"
+          "Here's why.": "[earnest, careful] Here's why."
           "That wasn't reading.": "That <emphasis>wasn't</emphasis> reading."
-          "I need to read in my own time.": "[quieter, sincere] I need to read in <emphasis>my own</emphasis> time."
+          "and Ari would've been left waiting": "[concerned] and Ari would've been left <emphasis>waiting</emphasis>"
+          "And when I do read an ending,": "[warm, tender] And when I do read an ending,"
+          "I want a day with it before I answer.": "I want <emphasis>a day with it</emphasis> before I answer."
+          "The second he can see I've opened it,": "[a little exasperated] The <emphasis>second</emphasis> he can see I've opened it,"
+          "my quiet read turns into a reply I owe him.": "my quiet read turns into a reply I <emphasis>owe</emphasis> him."
+          "I need to read in my own time.": "[pause] [earnest, quiet] I need to read in <emphasis>my own</emphasis> time."
         evidence: The second he can see I've opened it, my quiet read turns into a reply I owe him. I need to read in my own time.
       - id: noor-repair
         kind: Probe
@@ -658,11 +775,14 @@ stakeholders:
         keywords: [repair, consent, choice, what to share, acknowledgment, glad]
         emotion: warm
         reply: Oh, I'd be glad for him to know it got here. That can happen without waking me. But I don't want him to know I've opened it. If he can see that, he starts counting the hours until I answer, and I start reading with one eye on the clock. I need to read it in my own time. When I've got something to say, he hears it from me. Some mornings that's just the little blue mug we used to doodle in the margins.
-        delivery: relaxed and generous
+        delivery: warm, easygoing, generous
         phrasing:
-          "But I don't want him to know I've opened it.": "[firm] But I <emphasis>don't</emphasis> want him to know I've opened it."
-          "I need to read it in my own time.": "I need to read it in <emphasis>my own</emphasis> time."
-          "When I've got something to say, he hears it from me.": "[warmer] When I've got something to say, he hears it from <emphasis>me</emphasis>."
+          "Oh, I'd be glad for him to know it got here.": "Oh, I'd be <emphasis>glad</emphasis> for him to know it got here."
+          "But I don't want him to know I've opened it.": "[pause] [a little firm, kind] But I don't want him to know I've <emphasis>opened</emphasis> it."
+          "If he can see that, he starts counting the hours until I answer,": "[concerned] If he can see that, he starts <emphasis>counting the hours</emphasis> until I answer,"
+          "and I start reading with one eye on the clock.": "[wry] and I start reading with one eye on the <emphasis>clock</emphasis>."
+          "I need to read it in my own time.": "[earnest] I need to read it in <emphasis>my own</emphasis> time."
+          "When I've got something to say, he hears it from me.": "[warm, tender] When I've got something to say, he hears it from <emphasis>me</emphasis>."
         evidence: If he can see that, he starts counting the hours until I answer, and I start reading with one eye on the clock. I need to read it in my own time.
       # Two breakfasts, one date
       - id: noor-two-breakfasts
@@ -674,12 +794,14 @@ stakeholders:
         keywords: [invitation, both, two breakfasts, saturday, needed to see, said yes]
         emotion: surprised
         reply: Both mugs. Oh. So we both showed up, just not to the same breakfast. His morning had slid right into my night. And what did I know? Only that he'd said tomorrow. Honestly, I'd rather we stopped promising a day at all. I'll send mine when I'm up, he sends his when he's up, and then nobody gets stood up.
-        delivery: surprised, piecing it together
+        delivery: surprised, thrown
         phrasing:
+          "Both mugs. Oh.": "Both mugs. [pause] <slow>Oh.</slow>"
+          "So we both showed up,": "[sad, quiet] So we <emphasis>both</emphasis> showed up,"
           "just not to the same breakfast.": "just not to the <emphasis>same</emphasis> breakfast."
-          "Only that he'd said tomorrow.": "Only that he'd said <emphasis>tomorrow</emphasis>."
-          "Honestly, I'd rather we stopped promising a day at all.": "[decided] Honestly, I'd rather we stopped <emphasis>promising</emphasis> a day at all."
-          "nobody gets stood up.": "<emphasis>nobody</emphasis> gets stood up."
+          "And what did I know?": "[wry] And what did I <emphasis>know</emphasis>?"
+          "Honestly, I'd rather we stopped promising a day at all.": "[pause] [a little firm, decided] Honestly, I'd rather we stopped <emphasis>promising</emphasis> a day at all."
+          "and then nobody gets stood up.": "[a little sad] and then <emphasis>nobody</emphasis> gets stood up."
         evidence: So we both showed up, just not to the same breakfast. His morning had slid right into my night.
       - id: noor-convert
         kind: Confirm
@@ -691,11 +813,13 @@ stakeholders:
         keywords: [seattle time, convert, one clock, time zone, translate]
         emotion: skeptical
         reply: Well, that'd be lovely for Ari. Not so much for me. Three weeks ago we were near enough on the same clock, and it worked. Then the days drifted apart, and a clock that only shows Seattle wouldn't have told me where my own morning was. I don't live on Seattle time. I've already got a sol clock to keep straight. Tell me Ari's morning in Ari's words, and let me answer in mine. Don't make me do sums to have breakfast with my friend.
-        delivery: wry, good-humoured, pushing back
+        delivery: skeptical, wry, pushing back
         phrasing:
           "Not so much for me.": "<emphasis>Not</emphasis> so much for me."
-          "I don't live on Seattle time.": "I don't <emphasis>live</emphasis> on Seattle time."
-          "Don't make me do sums to have breakfast with my friend.": "[dry] Don't make me do <emphasis>sums</emphasis> to have breakfast with my friend."
+          "wouldn't have told me where my own morning was.": "wouldn't have told me where <emphasis>my own</emphasis> morning was."
+          "I don't live on Seattle time.": "[wry, plain] I don't <emphasis>live</emphasis> on Seattle time."
+          "Tell me Ari's morning in Ari's words,": "[earnest] Tell me Ari's morning in <emphasis>Ari's</emphasis> words,"
+          "Don't make me do sums to have breakfast with my friend.": "[wry, dry] Don't make me do <emphasis>sums</emphasis> to have breakfast with my friend."
         evidence: Tell me Ari's morning in Ari's words, and let me answer in mine.
       # What stays sealed, and when a swap counts
       - id: noor-sugar-tin
@@ -706,11 +830,13 @@ stakeholders:
         keywords: [unfinished, not ready, exception, sugar tin, wait]
         emotion: warm
         reply: Oh, plenty. Then the finished one went into the sugar tin, folded up, and we did the crossword instead. Nobody peeked. Well, I didn't. We called it a tin week, and a tin week never broke anything. I'd want that out here, because some weeks the greenhouse eats my whole day and I've got nothing. I don't want a missed story to count as a missed breakfast.
-        delivery: fond, amused
+        delivery: amused, fond
         phrasing:
-          "Well, I didn't.": "[amused] Well, <emphasis>I</emphasis> didn't."
-          "I'd want that out here,": "[earnest] I'd want that out here,"
-          "a missed story to count as a missed breakfast.": "a missed <emphasis>story</emphasis> to count as a missed <emphasis>breakfast</emphasis>."
+          "Oh, plenty.": "[laughs] Oh, <emphasis>plenty</emphasis>."
+          "Well, I didn't.": "[amused, teasing] Well, <emphasis>I</emphasis> didn't."
+          "and a tin week never broke anything.": "[warm] and a tin week never <emphasis>broke</emphasis> anything."
+          "I'd want that out here,": "[earnest, sincere] I'd <emphasis>want</emphasis> that out here,"
+          "I don't want a missed story to count as a missed breakfast.": "[earnest] I don't want a missed <emphasis>story</emphasis> to count as a missed <emphasis>breakfast</emphasis>."
         evidence: I don't want a missed story to count as a missed breakfast.
       - id: noor-means-tin
         kind: Probe
@@ -720,10 +846,12 @@ stakeholders:
         keywords: [tin week, what do you mean, clarify, skip, no ending]
         emotion: neutral
         reply: A week where one of us has no ending. The other one's goes in the tin and waits, no hard feelings, and we still have breakfast. We just do the crossword instead. The point is it's a normal thing with a name. Not a failure, not something you apologise for. You say tin week, and we both know what happens next.
-        delivery: plain, affectionate
+        delivery: warm, matter-of-fact, affectionate
         phrasing:
+          "no hard feelings,": "<emphasis>no hard feelings</emphasis>,"
           "and we still have breakfast.": "and we <emphasis>still</emphasis> have breakfast."
-          "Not a failure,": "<emphasis>Not</emphasis> a failure,"
+          "Not a failure,": "[warm, sure of it] <emphasis>Not</emphasis> a failure,"
+          "You say tin week,": "[warm, smiling] You say <emphasis>tin week</emphasis>,"
         evidence: it's a normal thing with a name. Not a failure, not something you apologise for.
       - id: noor-late
         kind: Confirm
@@ -734,11 +862,13 @@ stakeholders:
         keywords: [late, sealed, ordinary, toast, ending, after breakfast]
         emotion: thoughtful
         reply: I'd read the toast joke as soon as it arrived. That's just Ari saying good morning, and it goes stale. The ending's different. It stays shut until my next breakfast, and I'm the one who opens it. And never a word of it on the lock screen. If Ari could mark which is which when he sends it, I'd know what I was holding.
-        delivery: practical, sorting two piles
+        delivery: matter-of-fact, practical
         phrasing:
-          "The ending's different.": "The <emphasis>ending's</emphasis> different."
+          "That's just Ari saying good morning,": "[warm, fond] That's just Ari saying <emphasis>good morning</emphasis>,"
+          "The ending's different.": "[matter-of-fact] The <emphasis>ending's</emphasis> different."
           "and I'm the one who opens it.": "and <emphasis>I'm</emphasis> the one who opens it."
-          "And never a word of it on the lock screen.": "And <emphasis>never</emphasis> a word of it on the lock screen."
+          "And never a word of it on the lock screen.": "[a little firm] And <emphasis>never</emphasis> a word of it on the lock screen."
+          "If Ari could mark which is which when he sends it,": "[thoughtful] If Ari could mark which is which when he sends it,"
         evidence: It stays shut until my next breakfast, and I'm the one who opens it.
       - id: noor-both-mugs
         kind: Probe
@@ -750,10 +880,12 @@ stakeholders:
         keywords: [both, swap, hold, lock, release, tin week, one ending]
         emotion: concerned
         reply: I had to do a lap of the greenhouse before answering that one. At the table, yes. But at home I could just tell him, I haven't got one this week, and we'd do the crossword instead. Could either of us still do that? So keep the rule, but let either of us call a tin week.
-        delivery: thoughtful, torn, working it out
+        delivery: thoughtful, torn
         phrasing:
-          "Could either of us still do that?": "[worried] Could either of us still do that?"
-          "So keep the rule, but let either of us call a tin week.": "[decided] So keep the rule, but let <emphasis>either</emphasis> of us call a tin week."
+          "At the table, yes.": "[warm] At the table, <emphasis>yes</emphasis>."
+          "I haven't got one this week,": "[sheepish] I haven't got one this week,"
+          "Could either of us still do that?": "[a little worried] Could either of us still <emphasis>do</emphasis> that?"
+          "So keep the rule, but let either of us call a tin week.": "[confident, decided] So keep the rule, but let <emphasis>either</emphasis> of us call a tin week."
         evidence: keep the rule, but let either of us call a tin week.
       - id: noor-noticed
         kind: Probe
@@ -763,25 +895,29 @@ stakeholders:
         keywords: [noticed, three saturdays, arrived, drift, sliding, when]
         emotion: thoughtful
         reply: Nothing, and that's what gets me. From in here, nothing moved. The first week his message came at breakfast. The second week it buzzed before dawn, and I read it when I got up. The third week it came at bedtime. Each one on its own looked fine. Nothing ever put his eight o'clock next to my clock. If it had, I'd have seen it land on bedtime and said so.
-        delivery: puzzled, a little haunted
+        delivery: thoughtful, puzzled, a little haunted
         phrasing:
-          "Nothing, and that's what gets me.": "<emphasis>Nothing</emphasis>, and that's what gets me."
-          "Each one on its own looked fine.": "Each one <emphasis>on its own</emphasis> looked fine."
+          "Nothing, and that's what gets me.": "<emphasis>Nothing</emphasis>, and that's what <emphasis>gets</emphasis> me."
+          "From in here, nothing moved.": "[concerned] From in here, nothing <emphasis>moved</emphasis>."
+          "Each one on its own looked fine.": "[thoughtful] Each one <emphasis>on its own</emphasis> looked fine."
           "next to my clock.": "next to <emphasis>my</emphasis> clock."
+          "If it had, I'd have seen it land on bedtime and said so.": "[a little frustrated] If it had, I'd have <emphasis>seen</emphasis> it land on bedtime and said so."
         evidence: Nothing ever put his eight o'clock next to my clock. If it had, I'd have seen it land on bedtime and said so.
       # How much room this has in Noor's week, and how she would know it worked
       - id: noor-effort
         kind: Probe
         requires: [noor-story]
-        label: Walk me through when and where you actually write your ending.
+        label: So I can picture your week, when and where do you actually write your ending?
         asking: curious, practical
         keywords: [time, effort, how much, realistically, when do you write, constraints]
         emotion: neutral
         reply: Ten minutes, with breakfast. That's it. I write my ending in my head on rounds, because there's no tablet in the greenhouse, and then I type it out with my porridge. So if I have to set anything up each week, I'll skip it. I want to type the ending, say this is the ending, and be done before the tea's cold.
-        delivery: brisk, no-nonsense
+        delivery: matter-of-fact, brisk, no-nonsense
         phrasing:
           "Ten minutes, with breakfast.": "<emphasis>Ten minutes</emphasis>, with breakfast."
-          "I'll skip it.": "I'll <emphasis>skip</emphasis> it."
+          "I write my ending in my head on rounds,": "[warm, fond] I write my ending in my <emphasis>head</emphasis> on rounds,"
+          "I'll skip it.": "[wry, blunt] I'll <emphasis>skip</emphasis> it."
+          "and be done before the tea's cold.": "[warm] and be <emphasis>done</emphasis> before the tea's cold."
         evidence: if I have to set anything up each week, I'll skip it
       - id: noor-success
         kind: Probe
@@ -791,11 +927,14 @@ stakeholders:
         keywords: [success, goes right, how would you know, better, next breakfast, look like]
         emotion: warm
         reply: I get up when I meant to, and nobody's been woken. Mine goes in first. Then I open Ari's, and it's still a surprise, and I laugh into my tea. And Ari knows I turned up because my ending arrives, not because I filed a report. If I get that three weeks out of four, I'd call it working. The fourth is a tin week.
-        delivery: content, picturing it, smiling
+        delivery: warm, content, smiling
         phrasing:
           "and nobody's been woken.": "and <emphasis>nobody's</emphasis> been woken."
-          "and it's still a surprise,": "and it's <emphasis>still a surprise</emphasis>,"
-          "not because I filed a report.": "<emphasis>not</emphasis> because I filed a report."
+          "Mine goes in first.": "[confident] <emphasis>Mine</emphasis> goes in first."
+          "and it's still a surprise,": "[excited] and it's <emphasis>still a surprise</emphasis>,"
+          "and I laugh into my tea.": "[amused, happy] and I laugh into my tea."
+          "not because I filed a report.": "[wry] <emphasis>not</emphasis> because I filed a report."
+          "The fourth is a tin week.": "[amused, warm] The fourth is a <emphasis>tin week</emphasis>."
         evidence: Ari knows I turned up because my ending arrives, not because I filed a report
       - id: noor-workaround
         kind: Probe
@@ -805,11 +944,13 @@ stakeholders:
         keywords: [workaround, today, get around, what do you do, cope, silence]
         emotion: concerned
         reply: Oh, I've tried things. I put the tablet under my pillow, face down, wrapped in a jumper. That works until I roll over. And twice I just switched it off. Then I slept through a work order and got an earful from the shift lead. So the fix for my friend's messages breaks my actual job. I shouldn't have to choose between Ari and the greenhouse.
-        delivery: wry about her own workarounds
+        delivery: amused, wry about her own workarounds
         phrasing:
-          "That works until I roll over.": "[wry] That works until I roll over."
-          "So the fix for my friend's messages breaks my actual job.": "[frustrated] So the fix for my friend's messages breaks my <emphasis>actual job</emphasis>."
-          "I shouldn't have to choose": "I shouldn't have to <emphasis>choose</emphasis>"
+          "That works until I roll over.": "[laughs] That works until I <emphasis>roll over</emphasis>."
+          "And twice I just switched it off.": "[sheepish] And <emphasis>twice</emphasis> I just switched it off."
+          "Then I slept through a work order": "[sheepish, wincing] Then I slept through a <emphasis>work order</emphasis>"
+          "So the fix for my friend's messages breaks my actual job.": "[a little exasperated, dry] So the fix for my friend's messages breaks my <emphasis>actual job</emphasis>."
+          "I shouldn't have to choose between Ari and the greenhouse.": "[pause] [earnest] I shouldn't have to <emphasis>choose</emphasis> between Ari and the greenhouse."
         evidence: twice I just switched it off. Then I slept through a work order
       # Closing
       - id: noor-close
@@ -820,11 +961,14 @@ stakeholders:
         keywords: [anything else, missed, closing, who else, last question]
         emotion: concerned
         reply: Tess. You've heard what the buzzing did to me, and those messages were for me. Tess has never sent one through this thing, and she had to get up for an early start on half a night's sleep. Nobody's asked her anything. You should hear her side. Oh, and tell Ari I've still got his old yellow mug. It came all the way to Mars in a sock.
-        delivery: prompt, serious on Tess's behalf
+        delivery: prompt, serious, earnest
         phrasing:
+          "Tess. You've heard": "<emphasis>Tess.</emphasis> You've heard"
           "and those messages were for me.": "and those messages were <emphasis>for me</emphasis>."
-          "Nobody's asked her anything.": "<emphasis>Nobody's</emphasis> asked her anything."
-          "Oh, and tell Ari I've still got his old yellow mug.": "[warm, smiling] Oh, and tell Ari I've still got his old yellow mug."
+          "Tess has never sent one through this thing,": "[concerned, earnest] Tess has <emphasis>never</emphasis> sent one through this thing,"
+          "Nobody's asked her anything.": "[a little exasperated] Nobody's asked her <emphasis>anything</emphasis>."
+          "Oh, and tell Ari I've still got his old yellow mug.": "[pause] [warm, tender, smiling] Oh, and tell Ari I've still got his old <emphasis>yellow</emphasis> mug."
+          "It came all the way to Mars in a sock.": "[laughs] It came <slow>all the way to Mars</slow> in a sock."
         evidence: Tess has never sent one through this thing, and she had to get up for an early start on half a night's sleep.
   - id: val
     name: Val
@@ -853,34 +997,43 @@ stakeholders:
     introEmotion: neutral
     intro: Hi, Val here, on the relay station. I look after the relay that carries people's messages. I should say up front, it carries them by itself. Nobody up here reads messages or passes them along.
     introDelivery: calm, measured, plainspoken
+    introPhrasing:
+      "it carries them by itself.": "[matter-of-fact] it carries them <emphasis>by itself</emphasis>."
+      "Nobody up here reads messages or passes them along.": "[earnest] <emphasis>Nobody</emphasis> up here reads messages or passes them along."
     turns:
       # Two ways to begin
       - id: val-shift
         kind: Open
-        label: When do you get involved with someone's personal message?
+        label: As the relay's steward, when do you get involved with a personal message?
         asking: curious, respectful
         keywords: [role, job, questions, where is my message, usual, work]
         emotion: neutral
         reply: Pretty much only when somebody asks one question. Where's my message? The relay runs itself, so I only hear about personal messages when somebody on Earth gets worried. Then they send me a message ID and I look up its trip by hand. I only ever see the header, who it's from, who it's for, how big it is. But even so, each lookup shows me who writes to whom, and I'd rather not know.
-        delivery: dry, matter-of-fact, a little weary
+        delivery: wry, weary, matter-of-fact
         phrasing:
-          "Where's my message?": "<emphasis>Where's my message?</emphasis>"
+          "Where's my message?": "[wry, quoting them] <emphasis>Where's my message?</emphasis>"
+          "The relay runs itself,": "[matter-of-fact] The relay runs <emphasis>itself</emphasis>,"
           "by hand.": "<emphasis>by hand</emphasis>."
+          "I only ever see the header,": "[earnest] I only ever see the <emphasis>header</emphasis>,"
+          "But even so, each lookup shows me who writes to whom,": "[a little uneasy, quieter] But even so, each lookup shows me <emphasis>who writes to whom</emphasis>,"
           "and I'd rather not know.": "and I'd <emphasis>rather not</emphasis> know."
         evidence: each lookup shows me who writes to whom, and I'd rather not know
       - id: val-travel
         kind: Probe
         requires: [[val-shift, val-trace]]
         unless: [val-how-long]
-        label: Walk me through a message's trip from Seattle to the habitat.
+        label: I've never seen how the relay works. Could you walk me through a message's trip from Seattle to the habitat?
         asking: curious, ready to follow along
         keywords: [trip, journey, route, how it works, process, path, relay]
         emotion: neutral
         reply: Sure. It's three steps. First it crosses from Earth to the station by radio. That takes minutes, because radio only goes at the speed of light and Mars is a long way off. Then it waits here until the habitat comes around underneath us. We call that a pass, and on it the message lands in the habitat's inbox, which marks it delivered. The last hop is from that inbox to Noor's tablet.
-        delivery: patient, teacherly, step by step
+        delivery: matter-of-fact, patient, teacherly
         phrasing:
+          "It's three steps.": "It's <emphasis>three</emphasis> steps."
+          "That takes minutes,": "[earnest] That takes <emphasis>minutes</emphasis>,"
           "Then it waits here": "Then it <emphasis>waits</emphasis> here"
-          "We call that a pass,": "We call that a <emphasis>pass</emphasis>,"
+          "We call that a pass,": "[warm] We call that a <emphasis>pass</emphasis>,"
+          "The last hop is from that inbox to Noor's tablet.": "[matter-of-fact] The <emphasis>last hop</emphasis> is from that inbox to Noor's tablet."
         evidence: Then it waits here until the habitat comes around underneath us.
       - id: val-means-pass
         kind: Probe
@@ -890,22 +1043,24 @@ stakeholders:
         keywords: [pass, what do you mean, clarify, orbit, window]
         emotion: neutral
         reply: The station goes around Mars. The habitat is only in view for a few minutes each time we come over, and that's the only time we can talk to it. That's a pass. We get a handful every sol, every Mars day. Miss one and you wait for the next. And each one only carries so much, so on a busy pass a message can get bumped to the one after.
-        delivery: patient, picturing the orbit
+        delivery: matter-of-fact, patient
         phrasing:
           "that's the only time we can talk to it.": "that's the <emphasis>only</emphasis> time we can talk to it."
-          "Miss one and you wait for the next.": "<emphasis>Miss</emphasis> one and you wait for the next."
+          "Miss one and you wait for the next.": "[wry] <emphasis>Miss</emphasis> one and you <emphasis>wait</emphasis> for the next."
+          "a message can get bumped to the one after.": "[concerned] a message can get <emphasis>bumped</emphasis> to the one after."
         evidence: The habitat is only in view for a few minutes each time we come over, and that's the only time we can talk to it.
       - id: val-trace
         kind: Open
-        label: What did you see of last Saturday's breakfast?
+        label: Last Saturday's breakfast went through your relay. What did you see of it?
         asking: curious, open
         keywords: [saturday, incident, saw, trace, log, message id]
         emotion: thoughtful
         reply: At the time? Nothing. I don't watch the traffic go by. I only know because Ari wrote to me afterward asking where a message had gone, and gave me the message ID. The log shows it reached the station, waited for a pass, and got marked delivered at the habitat. Then the delivery receipt sat here, waiting its turn on the link back to Earth, behind the operations traffic.
-        delivery: candid, then reading from the log
+        delivery: matter-of-fact, candid
         phrasing:
           "At the time? Nothing.": "At the time? <emphasis>Nothing.</emphasis>"
-          "Then the delivery receipt sat here,": "Then the delivery receipt <emphasis>sat here</emphasis>,"
+          "I only know because Ari wrote to me afterward": "[wry] I only know because Ari <emphasis>wrote to me</emphasis> afterward"
+          "Then the delivery receipt sat here,": "[exasperated, dry] Then the delivery receipt <emphasis>sat here</emphasis>,"
         evidence: Then the delivery receipt sat here, waiting its turn on the link back to Earth, behind the operations traffic.
       # What distance and time allow. These facts set the conditions in an acceptance criterion.
       - id: val-how-long
@@ -918,10 +1073,12 @@ stakeholders:
         keywords: [how long, time, duration, delay, speed, take]
         emotion: thoughtful
         reply: Honestly, that's three answers, one for each step. The radio crossing, the wait up here for a pass, and the last hop from the habitat's inbox to Noor's tablet. The crossing I can look up. The wait I can't promise. The last hop never leaves the habitat, so that one you could time with a stopwatch.
-        delivery: measured, sorting it into parts
+        delivery: wry, measured
         phrasing:
           "that's three answers": "that's <emphasis>three</emphasis> answers"
-          "The wait I can't promise.": "The wait I <emphasis>can't</emphasis> promise."
+          "The crossing I can look up.": "[matter-of-fact] The crossing I can <emphasis>look up</emphasis>."
+          "The wait I can't promise.": "[matter-of-fact] The wait I <emphasis>can't</emphasis> promise."
+          "so that one you could time with a stopwatch.": "[warm, amused] so that one you could time with a <emphasis>stopwatch</emphasis>."
         evidence: The last hop never leaves the habitat, so that one you could time with a stopwatch.
       - id: val-light
         kind: Probe
@@ -931,11 +1088,12 @@ stakeholders:
         keywords: [light, speed, distance, delay, minutes, science, crossing, radio]
         emotion: neutral
         reply: Depends where the planets are. When Earth and Mars are on the same side of the Sun, about four minutes. On opposite sides, about twenty-four. Last week it was ten. And news of an arrival has to cross back again, so the soonest Ari could have heard anything was twenty minutes after sending. Whatever Earth knows about Mars is already old. There's no right now between planets.
-        delivery: factual, unhurried
+        delivery: matter-of-fact, unhurried
         phrasing:
+          "about twenty-four.": "about <emphasis>twenty-four</emphasis>."
           "has to cross back again": "has to cross <emphasis>back</emphasis> again"
-          "is already old.": "is <emphasis>already old</emphasis>."
-          "There's no right now between planets.": "[slower] There's no <emphasis>right now</emphasis> between planets."
+          "Whatever Earth knows about Mars is already old.": "[serious] Whatever Earth knows about Mars is <emphasis>already old</emphasis>."
+          "There's no right now between planets.": "[pause] [earnest, slow] There's no <slow>right now</slow> between planets."
         evidence: news of an arrival has to cross back again, so the soonest Ari could have heard anything was twenty minutes after sending
       - id: val-clock
         kind: Probe
@@ -946,10 +1104,13 @@ stakeholders:
         keywords: [promise, guarantee, within the hour, deadline, whole trip]
         emotion: skeptical
         reply: Not the whole trip. I couldn't sign off on that. Some months the crossing alone is twenty-four minutes each way, and then there's the wait for a pass, which nobody can promise. There's only one stretch anybody actually runs. Once a message is in the habitat's inbox, the last hop is ours to get right. Noor's the one who lives with that one.
-        delivery: firm but kind, drawing a line
+        delivery: kind, clear, drawing a line
         phrasing:
+          "Not the whole trip.": "<emphasis>Not</emphasis> the whole trip."
           "which nobody can promise.": "which <emphasis>nobody</emphasis> can promise."
-          "the last hop is ours to get right.": "the last hop is <emphasis>ours</emphasis> to get right."
+          "There's only one stretch anybody actually runs.": "[matter-of-fact] There's only <emphasis>one</emphasis> stretch anybody actually runs."
+          "the last hop is ours to get right.": "[earnest] the last hop is <emphasis>ours</emphasis> to get right."
+          "Noor's the one who lives with that one.": "[warm] <emphasis>Noor's</emphasis> the one who lives with that one."
         evidence: Once a message is in the habitat's inbox, the last hop is ours to get right.
       - id: val-unknown
         kind: Probe
@@ -960,11 +1121,13 @@ stakeholders:
         keywords: [unknown, stuck, held up, honest, status, estimate, lost]
         emotion: neutral
         reply: Where it was last confirmed, and when. So, “Reached the station at ten past eight. Nothing newer.” That's true, and it stays true. What I won't give is an arrival time I can't know. And I'd never call a message lost just because the next report hasn't crossed back yet. Funny thing is, that one line is all I ever send back, and it's been sitting in the log the whole time.
-        delivery: careful, exact
+        delivery: thoughtful, careful, exact
         phrasing:
           "Where it was last confirmed, and when.": "Where it was last <emphasis>confirmed</emphasis>, and <emphasis>when</emphasis>."
-          "and it stays true.": "and it <emphasis>stays</emphasis> true."
-          "Funny thing is,": "[dry, amused] Funny thing is,"
+          "That's true, and it stays true.": "[earnest] That's true, and it <emphasis>stays</emphasis> true."
+          "What I won't give is an arrival time I can't know.": "[a little firm] What I <emphasis>won't</emphasis> give is an arrival time I <emphasis>can't know</emphasis>."
+          "And I'd never call a message lost": "[serious] And I'd <emphasis>never</emphasis> call a message <emphasis>lost</emphasis>"
+          "Funny thing is,": "[small laugh] [wry, amused] Funny thing is,"
         evidence: Where it was last confirmed, and when.
       - id: val-means-confirmed
         kind: Probe
@@ -974,11 +1137,12 @@ stakeholders:
         keywords: [confirmed, what do you mean, clarify, last stop, log]
         emotion: neutral
         reply: Something on the path said, I have it. The dish on Earth, this station, the habitat's inbox. Each one logs the time a message reaches it, and that's a confirmation. In between, nobody knows anything. The message is just radio. So last confirmed means the last place that said so. It doesn't mean where the message is now.
-        delivery: precise, teacherly
+        delivery: matter-of-fact, teacherly, precise
         phrasing:
           "I have it.": "<emphasis>I have it.</emphasis>"
-          "In between, nobody knows anything.": "In between, <emphasis>nobody</emphasis> knows anything."
-          "It doesn't mean where the message is now.": "It <emphasis>doesn't</emphasis> mean where the message is <emphasis>now</emphasis>."
+          "In between, nobody knows anything.": "[matter-of-fact] In between, nobody knows <emphasis>anything</emphasis>."
+          "The message is just radio.": "[wry] The message is just <emphasis>radio</emphasis>."
+          "It doesn't mean where the message is now.": "[earnest] It <emphasis>doesn't</emphasis> mean where the message is <emphasis>now</emphasis>."
         evidence: So last confirmed means the last place that said so. It doesn't mean where the message is now.
       - id: val-conjunction
         kind: Probe
@@ -988,10 +1152,12 @@ stakeholders:
         keywords: [longest, worst case, blackout, sun, conjunction, outage]
         emotion: concerned
         reply: That'd be the Sun. Every couple of years it gets between us and Earth, and for about two weeks nothing reliable crosses. We know the dates years ahead, and people are still surprised every time. If a message is still waiting on Earth, we can say so. If it had already left, all I have is its last confirmed stop and when we heard. I've seen delivery promises that forgot those two weeks. They didn't age well.
-        delivery: sober, experienced
+        delivery: earnest, serious, sober
         phrasing:
-          "for about two weeks nothing reliable crosses.": "for about <emphasis>two weeks</emphasis> nothing reliable crosses."
-          "They didn't age well.": "[dry] They didn't age well."
+          "for about two weeks nothing reliable crosses.": "for about <emphasis>two weeks</emphasis> <emphasis>nothing</emphasis> reliable crosses."
+          "and people are still surprised every time.": "[wry] and people are <emphasis>still</emphasis> surprised <emphasis>every time</emphasis>."
+          "all I have is its last confirmed stop and when we heard.": "[concerned] all I have is its <emphasis>last confirmed stop</emphasis> and when we heard."
+          "They didn't age well.": "[pause] [wry, dry] They didn't age <emphasis>well</emphasis>."
         evidence: If a message is still waiting on Earth, we can say so. If it had already left, all I have is its last confirmed stop and when we heard.
       - id: val-sol
         kind: Probe
@@ -1003,11 +1169,14 @@ stakeholders:
         keywords: [sol, day length, calendar, drift, clock, forty minutes, time zone]
         emotion: neutral
         reply: They don't, and that's the problem. A day on Mars, a sol, is twenty-four hours and about forty minutes. So each morning here arrives forty minutes later by Seattle's clock. Over a week, that's more than four and a half hours. A breakfast that lines up one Saturday is at lunchtime the next, and in the evening the one after. A time zone is a fixed gap, you can memorize it. This one moves every day. Even our wall clocks stretch their minutes to fit the sol.
-        delivery: clear, teacherly, enjoying the oddity
+        delivery: amused, teacherly, enjoying the oddity
         phrasing:
           "They don't, and that's the problem.": "They <emphasis>don't</emphasis>, and that's the problem."
           "forty minutes later": "<emphasis>forty minutes later</emphasis>"
-          "This one moves every day.": "<emphasis>This</emphasis> one moves every day."
+          "A breakfast that lines up one Saturday": "[earnest] A breakfast that lines up <emphasis>one</emphasis> Saturday"
+          "A time zone is a fixed gap, you can memorize it.": "[matter-of-fact] A time zone is a <emphasis>fixed</emphasis> gap, you can memorize it."
+          "This one moves every day.": "[amused] <emphasis>This</emphasis> one moves <emphasis>every day</emphasis>."
+          "Even our wall clocks stretch their minutes to fit the sol.": "[amused, warm] Even our wall clocks <emphasis>stretch</emphasis> their minutes to fit the sol."
         evidence: So each morning here arrives forty minutes later by Seattle's clock
       # What the relay saw, and what it cannot see
       - id: val-two
@@ -1021,7 +1190,10 @@ stakeholders:
         reply: Yeah, I found two messages from Ari, same size, about an hour and a half apart. The first was already marked delivered at the habitat before Ari sent the second. The receipt just hadn't made it back to Seattle yet. On Ari's phone, a message that has arrived and a message that's still crossing looked exactly the same.
         delivery: matter-of-fact, reading the log
         phrasing:
+          "The first was already marked delivered at the habitat": "[matter-of-fact] The first was <emphasis>already</emphasis> marked delivered at the habitat"
           "before Ari sent the second.": "<emphasis>before</emphasis> Ari sent the second."
+          "The receipt just hadn't made it back to Seattle yet.": "[wry] The receipt just hadn't made it <emphasis>back</emphasis> to Seattle yet."
+          "On Ari's phone,": "[concerned, sympathetic] On Ari's phone,"
           "looked exactly the same.": "looked <emphasis>exactly the same</emphasis>."
         evidence: The first was already marked delivered at the habitat before Ari sent the second.
       - id: val-privacy
@@ -1033,11 +1205,13 @@ stakeholders:
         keywords: [delivery receipt, delivered, read, opened, privacy, tell]
         emotion: skeptical
         reply: Less than he'd hope, and I'd keep it that way. The receipt says the habitat's inbox has the message. Nothing more. Whether Noor opens it happens on her own tablet, and the relay can't see her tablet. I don't think it should. If she wants Ari to know she's read it, she sends something back herself, and that travels as its own message, with its own crossing.
-        delivery: plain, firm, protective
+        delivery: plain, kind, a little protective
         phrasing:
+          "Less than he'd hope,": "[wry] <emphasis>Less</emphasis> than he'd hope,"
           "Nothing more.": "<emphasis>Nothing more.</emphasis>"
+          "and the relay can't see her tablet.": "[matter-of-fact] and the relay <emphasis>can't</emphasis> see her tablet."
           "I don't think it should.": "I don't think it <emphasis>should</emphasis>."
-          "she sends something back herself,": "she sends something back <emphasis>herself</emphasis>,"
+          "she sends something back herself,": "[warm] she sends something back <emphasis>herself</emphasis>,"
         evidence: The receipt says the habitat's inbox has the message. Nothing more.
       # Fact checks. Ari is sure of several things about the link that are not so.
       - id: val-check-sent
@@ -1049,11 +1223,12 @@ stakeholders:
         keywords: [sent, delivered, fact check, is that right, couple of minutes, instant]
         emotion: neutral
         reply: I can see why he'd think so. That's how it works on Earth. It isn't how it works here. “Sent” means it left his phone, and that's all it means. Last Saturday it took ten minutes just to reach me. Then it waited for a pass. It was most of an hour before the habitat had it, and her tablet is another hop again. So at five past eight it wasn't in front of anybody.
-        delivery: kind, understanding, then plainly correcting
+        delivery: warm, kind, understanding
         phrasing:
-          "It isn't how it works here.": "It <emphasis>isn't</emphasis> how it works here."
+          "It isn't how it works here.": "[kind, clear] It <emphasis>isn't</emphasis> how it works <emphasis>here</emphasis>."
           "and that's all it means.": "and that's <emphasis>all</emphasis> it means."
-          "it wasn't in front of anybody.": "it wasn't in front of <emphasis>anybody</emphasis>."
+          "It was most of an hour before the habitat had it,": "[matter-of-fact] It was <emphasis>most of an hour</emphasis> before the habitat had it,"
+          "So at five past eight it wasn't in front of anybody.": "[earnest, sympathetic] So at five past eight it wasn't in front of <emphasis>anybody</emphasis>."
         evidence: “Sent” means it left his phone, and that's all it means.
       - id: val-check-resend
         kind: Confirm
@@ -1064,11 +1239,13 @@ stakeholders:
         keywords: [resend, push through, bad connection, fact check, does that help, faster]
         emotion: neutral
         reply: Nothing useful, and hardly anybody on Earth knows that. Nothing was stuck. The first one was already on its way at the speed of light, and you can't hurry that. A second copy just joins the queue behind the first and takes up room on a pass. It can't overtake it and it can't nudge it. All it does is arrive twice.
-        delivery: kind but frank
+        delivery: wry, kind, frank
         phrasing:
-          "Nothing was stuck.": "<emphasis>Nothing</emphasis> was stuck."
+          "Nothing useful,": "<emphasis>Nothing useful</emphasis>,"
+          "Nothing was stuck.": "[matter-of-fact] <emphasis>Nothing</emphasis> was stuck."
           "and you can't hurry that.": "and you <emphasis>can't</emphasis> hurry that."
-          "All it does is arrive twice.": "All it does is arrive <emphasis>twice</emphasis>."
+          "It can't overtake it and it can't nudge it.": "[matter-of-fact] It can't <emphasis>overtake</emphasis> it and it can't <emphasis>nudge</emphasis> it."
+          "All it does is arrive twice.": "[wry, dry] All it does is arrive <emphasis>twice</emphasis>."
         evidence: A second copy just joins the queue behind the first and takes up room on a pass.
       - id: val-check-zone
         kind: Confirm
@@ -1080,10 +1257,11 @@ stakeholders:
         keywords: [time zone, seattle time, fact check, fixed, offset, is that how]
         emotion: thoughtful
         reply: I can see how he got there. It lined up once, so it looked like a time zone. But a time zone is a fixed gap. A day here is about forty minutes longer than his, so the gap grows every single day, four and a half hours a week. Whatever number he worked out that first Saturday was only true that Saturday.
-        delivery: understanding, then precise
+        delivery: warm, understanding
         phrasing:
-          "a time zone is a fixed gap.": "a time zone is a <emphasis>fixed</emphasis> gap."
-          "the gap grows every single day": "the gap <emphasis>grows</emphasis> every single day"
+          "a time zone is a fixed gap.": "[matter-of-fact] a time zone is a <emphasis>fixed</emphasis> gap."
+          "the gap grows every single day": "the gap <emphasis>grows</emphasis> <emphasis>every single day</emphasis>"
+          "Whatever number he worked out that first Saturday": "[earnest, sympathetic] Whatever number he worked out that first Saturday"
           "was only true that Saturday.": "was only true <emphasis>that</emphasis> Saturday."
         evidence: Whatever number he worked out that first Saturday was only true that Saturday.
       # What the steward needs, and how anyone would count an improvement
@@ -1096,12 +1274,15 @@ stakeholders:
         keywords: [your needs, steward, operator, yourself, automation, operations]
         emotion: concerned
         reply: Honestly? A quiet month would do. Last month thirty people asked me where a message was, and every answer was already sitting in the log, where they can't see it. Meanwhile personal traffic steps aside for work orders all by itself, and nobody has ever had to ask me about that. The only notes worth my time were two messages that really were stuck. Nobody's ever said how long stuck is. My day job is antennas. One of them has a bearing that squeaks, which is its own saga.
-        delivery: dry, tired, wry
+        delivery: weary, wry, honest
         phrasing:
-          "A quiet month would do.": "A <emphasis>quiet</emphasis> month would do."
+          "Honestly?": "[sighs] Honestly?"
+          "A quiet month would do.": "[wistful] A <emphasis>quiet</emphasis> month would do."
+          "and every answer was already sitting in the log,": "[wry, weary] and every answer was <emphasis>already</emphasis> sitting in the log,"
           "where they can't see it.": "where <emphasis>they</emphasis> can't see it."
-          "Nobody's ever said how long stuck is.": "Nobody's ever said how long <emphasis>stuck</emphasis> is."
-          "One of them has a bearing that squeaks,": "[dry, amused] One of them has a bearing that squeaks,"
+          "The only notes worth my time": "[earnest, serious] The only notes <emphasis>worth</emphasis> my time"
+          "Nobody's ever said how long stuck is.": "[concerned] Nobody's ever said how long <emphasis>stuck</emphasis> is."
+          "One of them has a bearing that squeaks,": "[small laugh] [amused, dry] One of them has a bearing that <emphasis>squeaks</emphasis>,"
         evidence: every answer was already sitting in the log, where they can't see it
       - id: val-means-stuck
         kind: Probe
@@ -1111,10 +1292,12 @@ stakeholders:
         keywords: [stuck, what do you mean, clarify, how long, threshold]
         emotion: thoughtful
         reply: Good question, and there's no clean answer. Waiting for a pass isn't stuck. That's a normal Tuesday. One of those two had sat in the queue for four passes because work orders kept bumping it. The other had a broken header and was never going anywhere. Both of those felt stuck to me. But where waiting ends and stuck begins, nobody has drawn that line.
-        delivery: thoughtful, admitting there's no clean answer
+        delivery: thoughtful, candid
         phrasing:
-          "Waiting for a pass isn't stuck.": "Waiting for a pass <emphasis>isn't</emphasis> stuck."
-          "nobody has drawn that line.": "<emphasis>nobody</emphasis> has drawn that line."
+          "Waiting for a pass isn't stuck.": "[matter-of-fact] Waiting for a pass <emphasis>isn't</emphasis> stuck."
+          "That's a normal Tuesday.": "[wry, amused] That's a <emphasis>normal Tuesday</emphasis>."
+          "Both of those felt stuck to me.": "[concerned] Both of those <emphasis>felt</emphasis> stuck to me."
+          "nobody has drawn that line.": "[earnest] <emphasis>nobody</emphasis> has drawn that line."
         evidence: where waiting ends and stuck begins, nobody has drawn that line
       - id: val-measure
         kind: Probe
@@ -1124,11 +1307,13 @@ stakeholders:
         keywords: [measure, better, improvement, count, duplicates, success]
         emotion: neutral
         reply: I'd count twins. About one personal message in ten comes through here twice, because somebody on Earth got nervous and hit send again. Every twin takes up room on a pass that another message could have used. If people could see where their message was, I'd expect fewer twins and fewer notes to me. What number counts as good enough, I couldn't tell you. That's for the cooperative.
-        delivery: practical, counting
+        delivery: matter-of-fact, practical
         phrasing:
           "I'd count twins.": "I'd count <emphasis>twins</emphasis>."
           "one personal message in ten": "<emphasis>one</emphasis> personal message <emphasis>in ten</emphasis>"
-          "That's for the cooperative.": "<emphasis>That's</emphasis> for the cooperative."
+          "because somebody on Earth got nervous and hit send again.": "[sympathetic, wry] because somebody on Earth got <emphasis>nervous</emphasis> and hit send again."
+          "If people could see where their message was,": "[earnest] If people could <emphasis>see</emphasis> where their message was,"
+          "That's for the cooperative.": "[matter-of-fact] <emphasis>That's</emphasis> for the cooperative."
         evidence: About one personal message in ten comes through here twice
       - id: val-volume
         kind: Probe
@@ -1138,25 +1323,31 @@ stakeholders:
         keywords: [how often, lookups, cost, time, notes, workload, baseline]
         emotion: neutral
         reply: About five hours. Thirty lookups, and each one's maybe ten minutes, find the message, read the log, write back. A fair few come from one resident, Elon, who has been up here longer than anyone and still thinks his messages should jump the queue. And my answer rides the same link as everything else, so it's a day before they hear from me. By then the message has usually arrived anyway. So that's five hours a month of me telling people things that are already out of date.
-        delivery: matter-of-fact
+        delivery: matter-of-fact, weary
         phrasing:
-          "A fair few come from one resident, Elon,": "[dry, long-suffering] A fair few come from one resident, <emphasis>Elon</emphasis>,"
-          "And my answer rides the same link": "[matter-of-fact] And my answer rides the same link"
+          "About five hours.": "About <emphasis>five hours</emphasis>."
+          "A fair few come from one resident, Elon,": "[sighs] [exasperated, long-suffering, dry] A fair few come from <emphasis>one</emphasis> resident, <stress>Elon</stress>,"
+          "and still thinks his messages should jump the queue.": "and <emphasis>still</emphasis> thinks his messages should <stress>jump the queue</stress>."
+          "And my answer rides the same link": "[matter-of-fact] And my answer rides the <emphasis>same</emphasis> link"
+          "By then the message has usually arrived anyway.": "[wry, amused] By then the message has usually arrived <emphasis>anyway</emphasis>."
+          "So that's five hours a month of me telling people": "[weary, wry] So that's five hours a month of me telling people"
           "things that are already out of date.": "things that are <emphasis>already out of date</emphasis>."
         evidence: Thirty lookups, and each one's maybe ten minutes
       - id: val-limits
         kind: Probe
         requires: [[val-travel, val-light]]
-        label: Is there anything a personal message must never do to the relay?
+        label: The relay was built for operations traffic. Is there anything a personal message must never do to it?
         asking: curious, careful
         keywords: [limits, constraints, never, size, photos, capacity, operations]
         emotion: neutral
         reply: Get in the way of operations traffic. That's the one rule. A pass only carries so much, and work orders go first. One photo of a mug is fine. Somebody's hundred holiday photos will sit here for days, and they'll think it's lost. Nobody told them it was big before they hit send. The first they hear about passes is from me, three days later, which is nobody's idea of good news.
-        delivery: firm, then sympathetic to the sender
+        delivery: clear, plain
         phrasing:
           "That's the one rule.": "That's the <emphasis>one</emphasis> rule."
-          "Nobody told them it was big before they hit send.": "<emphasis>Nobody told them</emphasis> it was big before they hit send."
-          "which is nobody's idea of good news.": "[dry] which is nobody's idea of good news."
+          "One photo of a mug is fine.": "[warm] <emphasis>One</emphasis> photo of a mug is fine."
+          "Somebody's hundred holiday photos": "[wry] Somebody's <emphasis>hundred</emphasis> holiday photos"
+          "Nobody told them it was big before they hit send.": "[concerned, sympathetic] <emphasis>Nobody told them</emphasis> it was big before they hit send."
+          "which is nobody's idea of good news.": "[wry, dry] which is <emphasis>nobody's</emphasis> idea of good news."
         evidence: Nobody told them it was big before they hit send.
       # The morning test and what it leaves out
       - id: val-boundary
@@ -1168,12 +1359,13 @@ stakeholders:
         keywords: [clock, start, stop, measure, test, minute, seconds]
         emotion: neutral
         reply: Start at the wake time she set. Not when the message left Seattle, and not when it reached the habitat. Stop when her tablet shows the sealed message. And write sixty Earth seconds, please, because a minute on our wall clocks runs a little long. The tablet's own log records both moments, so nobody has to sit there and watch her sleep.
-        delivery: exact, dictating a test
+        delivery: exact, methodical, dictating a test
         phrasing:
-          "Start at the wake time she set.": "<emphasis>Start</emphasis> at the wake time she set."
-          "Stop when her tablet shows the sealed message.": "<emphasis>Stop</emphasis> when her tablet shows the sealed message."
-          "sixty Earth seconds": "sixty <emphasis>Earth</emphasis> seconds"
-          "so nobody has to sit there and watch her sleep.": "[lightly amused] so nobody has to sit there and watch her sleep."
+          "Start at the wake time she set.": "<emphasis>Start</emphasis> at the wake time <emphasis>she</emphasis> set."
+          "Not when the message left Seattle,": "<emphasis>Not</emphasis> when the message left Seattle,"
+          "Stop when her tablet shows the sealed message.": "<emphasis>Stop</emphasis> when her tablet <emphasis>shows</emphasis> the sealed message."
+          "And write sixty Earth seconds, please,": "[wry, amused] And write sixty <emphasis>Earth</emphasis> seconds, please,"
+          "so nobody has to sit there and watch her sleep.": "[amused] so nobody has to sit there and <emphasis>watch her sleep</emphasis>."
         evidence: Start at the wake time she set. Not when the message left Seattle, and not when it reached the habitat. Stop when her tablet shows the sealed message. And write sixty Earth seconds, please, because a minute on our wall clocks runs a little long.
       - id: val-count
         kind: Probe
@@ -1184,11 +1376,13 @@ stakeholders:
         keywords: [count, successful mornings, tally, twenty, which mornings, denominator]
         emotion: neutral
         reply: Only count mornings when a message was already in the habitat's inbox and her tablet was online. Collect twenty of those. A morning is good if the tablet stayed dark and silent until her wake time and showed the sealed message within the minute. Of those twenty mornings, nineteen have to be on time. And if the tablet buzzes or lights up early even once, that's a separate failure. The logs can add it up without anyone reading a message.
-        delivery: methodical, counting it out
+        delivery: matter-of-fact, methodical
         phrasing:
           "Only count mornings": "<emphasis>Only</emphasis> count mornings"
           "nineteen have to be on time.": "<emphasis>nineteen</emphasis> have to be on time."
-          "even once, that's a separate failure.": "even <emphasis>once</emphasis>, that's a <emphasis>separate</emphasis> failure."
+          "And if the tablet buzzes or lights up early even once,": "[serious] And if the tablet buzzes or lights up early even <emphasis>once</emphasis>,"
+          "that's a separate failure.": "that's a <emphasis>separate</emphasis> failure."
+          "The logs can add it up without anyone reading a message.": "[warm] The logs can add it up without <emphasis>anyone</emphasis> reading a message."
         evidence: Only count mornings when a message was already in the habitat's inbox and her tablet was online. Collect twenty of those. A morning is good if the tablet stayed dark and silent until her wake time and showed the sealed message within the minute. Of those twenty mornings, nineteen have to be on time. And if the tablet buzzes or lights up early even once, that's a separate failure.
       - id: val-disconnect
         kind: Probe
@@ -1198,11 +1392,13 @@ stakeholders:
         keywords: [offline, exception, disconnected, not counted, catch up]
         emotion: neutral
         reply: Then that morning isn't one of the twenty. Log it as offline and keep it in its own column, so nobody can hide a bad morning in there. Same goes for a message that's still waiting up here for a pass. There's nothing in the inbox to show her yet. What the tablet owes her once it's back online, nobody's agreed. That's a question for Noor, not me.
-        delivery: prompt, exact
+        delivery: matter-of-fact, prompt, exact
         phrasing:
           "isn't one of the twenty.": "<emphasis>isn't</emphasis> one of the twenty."
+          "so nobody can hide a bad morning in there.": "[wry] so nobody can <emphasis>hide</emphasis> a bad morning in there."
+          "What the tablet owes her once it's back online,": "[concerned] What the tablet <emphasis>owes</emphasis> her once it's back online,"
           "nobody's agreed.": "<emphasis>nobody's</emphasis> agreed."
-          "That's a question for Noor, not me.": "That's a question for <emphasis>Noor</emphasis>, not me."
+          "That's a question for Noor, not me.": "[warm] That's a question for <emphasis>Noor</emphasis>, not me."
         evidence: What the tablet owes her once it's back online, nobody's agreed.
       - id: val-handoff
         kind: Confirm
@@ -1214,11 +1410,13 @@ stakeholders:
         keywords: [handoff, cooperative, pilot, review, proposal, final]
         emotion: thoughtful
         reply: Say it's the first Saturday of the pilot, and Ari writes to me again asking where a message is. What will I be able to tell him? What will his phone already have told him by then? And what was Noor's tablet doing while she slept? Answer those for one real morning and the cooperative will listen. With luck, nobody needs to write to me at all. I'd miss them a little.
-        delivery: thoughtful, posing questions
+        delivery: thoughtful, earnest, posing questions
         phrasing:
           "What will I be able to tell him?": "What will <emphasis>I</emphasis> be able to tell him?"
+          "And what was Noor's tablet doing while she slept?": "[earnest] And what was Noor's tablet <emphasis>doing</emphasis> while she slept?"
           "for one real morning": "for <emphasis>one real morning</emphasis>"
-          "I'd miss them a little.": "[soft, wry] I'd miss them a little."
+          "With luck, nobody needs to write to me at all.": "[amused, wry] With luck, <emphasis>nobody</emphasis> needs to write to me at all."
+          "I'd miss them a little.": "[pause] [wistful, soft, tender] I'd <slow>miss them</slow> a little."
         evidence: Say it's the first Saturday of the pilot, and Ari writes to me again asking where a message is. What will I be able to tell him?
 
 # Closing questions for the debrief. Each one points at a lesson of the interviews without naming a person or an answer.

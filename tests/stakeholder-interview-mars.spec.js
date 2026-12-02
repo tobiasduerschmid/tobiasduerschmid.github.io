@@ -9,7 +9,7 @@ test('two accounts of “tomorrow” unlock a follow-up and accompany the learne
   const pin = page.getByRole('button', { name: 'Pin quote to notebook' });
   const invitation = choices.getByRole('button', { name: /What does that change for you/ });
   await expect(choices.getByRole('button')).toHaveCount(3);
-  await choices.getByRole('button', { name: 'Walk me through last Saturday morning, step by step.' }).click();
+  await choices.getByRole('button', { name: /last Saturday didn't go to plan/ }).click();
   await expect(choices.getByRole('button').first()).toHaveAccessibleName('When you wrote “tomorrow”, which morning were you picturing?');
   await expect(choices.getByRole('button').nth(1)).toHaveAccessibleName("You'd written a whole apology by lunch. What did you think had happened?");
   await choices.getByRole('button', { name: 'When you wrote “tomorrow”, which morning were you picturing?' }).click();
@@ -17,8 +17,8 @@ test('two accounts of “tomorrow” unlock a follow-up and accompany the learne
   await pin.click();
   await expect(invitation).toHaveCount(0);
 
-  await page.getByRole('button', { name: /^Noor\b/ }).click();
-  await choices.getByRole('button', { name: 'Walk me through the last time you two tried breakfast.' }).click();
+  await page.getByRole('group', { name: 'Choose a stakeholder' }).getByRole('button', { name: /^Noor\b/ }).click();
+  await choices.getByRole('button', { name: /your last breakfast with Ari second-hand/ }).click();
   await choices.getByRole('button', { name: 'When you said tomorrow, what did you have in mind?' }).click();
   await expect(transcript).toContainText('My first breakfast after I\'d slept');
   await pin.click();
@@ -45,6 +45,94 @@ test('two accounts of “tomorrow” unlock a follow-up and accompany the learne
   await expect(notes.getByRole('button', { name: /^Unpin/ })).toHaveCount(2);
 });
 
+// Ask a question, skip to the end of its recording, and wait for the reply's recording to play.
+async function hearReply(page, stage, question, recording) {
+  const audio = stage.locator('audio');
+  await page.getByRole('group', {name:'Your next turn'}).getByRole('button', {name:question}).click();
+  await expect(stage).toHaveAttribute('data-speaking', 'student');
+  await audio.evaluate(clip => { clip.currentTime = Math.max(0, clip.duration - .12); });
+  await expect.poll(() => audio.evaluate(clip => !clip.paused && clip.currentSrc.split('/').pop())).toBe(recording);
+}
+
+test('Ari’s face follows what his voice is told to feel, sentence by sentence, and he laughs where the recording does', async ({ page }) => {
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await enterInterview(page, '/SEBook/interviews/mars-friends/');
+  const {scenario, clips, sentences, words = {}} = await (await page.request.get('/SEBook/interviews/mars-friends/scenario.json')).json();
+  const turn = scenario.stakeholders[0].turns.find(({id}) => id === 'ari-ritual');
+  const recording = clips['ari/ari-ritual'];
+  const stage = page.getByRole('region', {name:'Stakeholder reply'});
+  const audio = stage.locator('audio');
+  const portrait = stage.locator('[data-stage-portrait]');
+  await hearReply(page, stage, /how did these breakfasts get started/, recording);
+  // The same cues the page uses, placed on this recording's clock.
+  const track = await page.evaluate(async ({turn, marks, starts}) => {
+    const {expressionCues, expressionTrack} = await import('/js/stakeholder-interview/expression-cues.mjs');
+    const clip = document.querySelector('[data-stage-audio]');
+    return expressionTrack(expressionCues(turn.reply, turn), {marks, sentences:starts, duration:clip.duration, length:turn.reply.length});
+  }, {turn, marks:words[recording] ?? [], starts:sentences[recording] ?? []});
+  const feelings = track.faces.map(({face}) => face);
+  expect(feelings).toEqual(['warm', 'wistful', 'amused', 'earnest', 'tender']);
+  const laugh = track.sounds.find(({kind}) => kind === 'laugh');
+  expect(laugh.end).toBeGreaterThan(laugh.start);
+  async function faceAt(time) {
+    await audio.evaluate((clip, at) => { clip.currentTime = at; return clip.play(); }, time);
+    return portrait;
+  }
+  await expect(await faceAt(track.faces[1].time + .6)).toHaveAttribute('data-expression', 'wistful');
+  await expect(await faceAt((laugh.start + laugh.end) / 2)).toHaveAttribute('data-expression', 'laughing');
+  await expect(await faceAt(track.faces[3].time + .6)).toHaveAttribute('data-expression', 'earnest');
+});
+
+test('the feeling a reply ends on lingers after the last word, then Ari settles back to listening', async ({ page }) => {
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await enterInterview(page, '/SEBook/interviews/mars-friends/');
+  const {clips} = await (await page.request.get('/SEBook/interviews/mars-friends/scenario.json')).json();
+  const stage = page.getByRole('region', {name:'Stakeholder reply'});
+  const audio = stage.locator('audio');
+  await hearReply(page, stage, /how did these breakfasts get started/, clips['ari/ari-ritual']);
+  // Note the face at the last word, and how long it stays before the listening face replaces it.
+  const afterLastWord = audio.evaluate(clip => new Promise(resolve => {
+    const portrait = clip.closest('[data-interview-stage]').querySelector('[data-stage-portrait]');
+    clip.addEventListener('ended', () => {
+      const ended = performance.now();
+      const face = portrait.dataset.expression;
+      new MutationObserver((changes, observer) => {
+        if (portrait.dataset.expression !== 'listening') return;
+        observer.disconnect();
+        resolve({face, lingered:performance.now() - ended});
+      }).observe(portrait, {attributes:true, attributeFilter:['data-expression']});
+    }, {once:true});
+    clip.currentTime = clip.duration - .4;
+  }));
+  const {face, lingered} = await afterLastWord;
+  expect(face).toBe('tender');
+  expect(lingered).toBeGreaterThan(800);
+});
+
+test('without sound, Ari’s face follows the caption being read, laugh included', async ({ page }) => {
+  await enterInterview(page, '/SEBook/interviews/mars-friends/');
+  await page.getByLabel('Read dialogue aloud').uncheck();
+  const stage = page.getByRole('region', {name:'Stakeholder reply'});
+  const portrait = stage.locator('[data-stage-portrait]');
+  const caption = stage.locator('[data-stage-subtitle-text]');
+  const next = stage.getByRole('button', {name:'Next caption'});
+  await page.getByRole('group', {name:'Your next turn'}).getByRole('button', {name:/how did these breakfasts get started/}).click();
+  await expect(stage.locator('[data-stage-subtitle-speaker]')).toHaveText('You:');
+  const read = [];
+  for (;;) {
+    read.push([await caption.innerText(), await portrait.getAttribute('data-expression')]);
+    if (await next.getAttribute('aria-disabled') === 'true') break;
+    await next.click();
+  }
+  const faceAt = words => read.find(([text]) => text.includes(words))?.[1];
+  expect(faceAt('Before we design anything'), 'the question is met with the feeling the reply opens on').toBe('warm');
+  expect(faceAt('By the time she left')).toBe('wistful');
+  expect(faceAt('It was probably me')).toBe('laughing');
+  expect(faceAt('Hers and mine.')).toBe('tender');
+  const faces = read.map(([, face]) => face).filter((face, index, all) => face !== all[index - 1]);
+  expect(faces).toEqual(['warm', 'wistful', 'laughing', 'amused', 'earnest', 'tender']);
+});
+
 test('background music starts with the briefing, follows locations and pauses in a hidden tab', async ({ page }) => {
   await muteTestSpeakers(page);
   await page.goto('/SEBook/interviews/mars-friends/');
@@ -64,9 +152,9 @@ test('background music starts with the briefing, follows locations and pauses in
   await expectPlaying('intro');
   await page.getByRole('button', { name: 'Skip to interviews' }).click();
   await expectPlaying('ari');
-  await page.getByRole('button', { name: /^Noor\b/ }).click();
+  await page.getByRole('group', { name: 'Choose a stakeholder' }).getByRole('button', { name: /^Noor\b/ }).click();
   await expectPlaying('noor');
-  await page.getByRole('button', { name: /^Val\b/ }).click();
+  await page.getByRole('group', { name: 'Choose a stakeholder' }).getByRole('button', { name: /^Val\b/ }).click();
   await expectPlaying('val');
   await page.getByRole('button', { name: 'Briefing', exact: true }).click();
   await page.getByRole('button', { name: 'Watch opening again' }).click();
@@ -95,7 +183,7 @@ test('background music starts with the briefing, follows locations and pauses in
   await expect(music).toHaveJSProperty('paused', true);
   await setTabHidden(true);
   await setTabHidden(false);
-  await page.getByRole('button', { name: /^Ari\b/ }).click();
+  await page.getByRole('group', { name: 'Choose a stakeholder' }).getByRole('button', { name: /^Ari\b/ }).click();
   await expect(music).toHaveJSProperty('paused', true);
   await musicSwitch.press('Space');
   await expectPlaying('ari');

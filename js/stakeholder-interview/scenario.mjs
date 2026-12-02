@@ -1,11 +1,36 @@
-// Facial controls shared by the drawn Opera Cast and the wearable Gym heads.
+import { directionProblems } from './expression-cues.mjs';
+
+// Facial controls shared by the drawn Opera Cast and the wearable Gym heads, plus how the head sits:
+// `nod` dips the chin (negative lifts it), `tilt` leans the head in degrees, `gaze` drops the eyes,
+// `glance` turns them aside and `open` parts the lips. A feeling should read at a glance from across
+// a room: a smile may pass 1 on the worn heads, and a laugh shows its teeth. Brows stay moderate,
+// because they move with every sentence, and most feelings lean the head the same way, so a run of
+// them does not rock it from side to side.
+// A turn's `emotion` names one of them, and so does each feeling in a spoken direction
+// (see expression-cues.mjs).
 export const interviewEmotions = Object.freeze({
-  neutral: { smile: .32, brow: .09, browBias: 0, frown: 0, wide: 0, happy: .15, misery: 0, round: 0 },
-  warm: { smile: .94, happy: .78, brow: .16, browBias: .10 },
-  concerned: { smile: -.15, misery: .46, wide: .09, brow: .20 },
-  thoughtful: { smile: .10, frown: .15, brow: .16, browBias: .08, round: .06 },
-  skeptical: { smile: -.09, frown: .27, brow: .14, browBias: .52 },
-  surprised: { smile: .04, brow: .58, wide: .56, round: .38 },
+  neutral: { smile: .32, brow: .09, browBias: 0, frown: 0, wide: 0, happy: .15, misery: 0, round: 0, nod: 0, tilt: 0, gaze: 0, glance: 0, open: 0 },
+  warm: { smile: 1.25, happy: 1, brow: .2, browBias: .06, tilt: 1.5 },
+  amused: { smile: 1.35, happy: 1, brow: .3, browBias: .12, tilt: 2 },
+  laughing: { smile: 1.5, happy: 1, brow: .36, nod: -1.2, tilt: 1.5, open: .5 },
+  wry: { smile: .62, happy: .35, brow: .22, browBias: .45, tilt: 2.5 },
+  confident: { smile: .82, happy: .45, brow: .22, browBias: .12, nod: -.5 },
+  excited: { smile: 1.3, happy: .7, brow: .55, wide: .7, nod: -.6 },
+  relieved: { smile: .88, happy: .72, misery: .2, brow: .3, nod: .5 },
+  tender: { smile: .5, happy: .32, misery: .34, brow: .28, tilt: 2.5, gaze: .15 },
+  wistful: { smile: .26, misery: .5, brow: .24, tilt: 3, gaze: .35, glance: .25 },
+  sheepish: { smile: .46, happy: .25, misery: .36, brow: .3, browBias: .24, nod: 1.2, tilt: -2.5, gaze: .4, glance: -.3 },
+  thoughtful: { smile: .04, frown: .26, brow: .2, browBias: .26, round: .08, tilt: 3, gaze: -.2, glance: .4 },
+  earnest: { smile: .12, misery: .24, brow: .4, wide: .32, nod: .4 },
+  concerned: { smile: -.42, misery: .58, wide: .22, brow: .28, nod: .5 },
+  sad: { smile: -.66, misery: .8, brow: .18, nod: 1.7, gaze: .45 },
+  hurt: { smile: -.8, misery: .88, brow: .32, wide: .12, nod: 2, tilt: 2.5, gaze: .55 },
+  weary: { smile: -.16, misery: .54, brow: -.04, nod: 1.4, gaze: .3 },
+  sighing: { smile: -.18, misery: .76, brow: -.06, nod: 1.7, gaze: .5 },
+  firm: { smile: -.36, frown: .66, brow: -.05, nod: .7 },
+  exasperated: { smile: -.42, frown: .46, brow: .38, wide: .38, nod: -.8, tilt: -2 },
+  skeptical: { smile: -.2, frown: .38, brow: .2, browBias: .55, tilt: 3.5 },
+  surprised: { smile: .02, brow: .7, wide: 1, round: .55, nod: -1 },
 });
 
 function validateEmotion(value, owner) {
@@ -97,6 +122,9 @@ export function indexScenario(scenario) {
     checkFace(person);
     requireText(person, ['name', 'role', 'cast', 'voice', 'intro'], person.id);
     validateEmotion(person.introEmotion, person.id);
+    for (const problem of directionProblems({delivery:person.introDelivery, phrasing:person.introPhrasing}, person.intro)) {
+      throw new Error(person.id + ': ' + problem);
+    }
     if (!Array.isArray(person.turns) || !person.turns.length) throw new Error(person.id + ' needs turns');
     for (const turn of person.turns) {
       uniqueId(turn, ids, person.id);
@@ -108,6 +136,8 @@ export function indexScenario(scenario) {
         throw new Error(turn.id + ': keywords must contain search phrases');
       }
       if (turn.evidence && !turn.reply.includes(turn.evidence)) throw new Error(turn.id + ': evidence must quote the reply');
+      // The portrait wears what the voice is told to feel, so a direction it cannot show is an authoring slip.
+      for (const problem of directionProblems(turn, turn.reply)) throw new Error(turn.id + ': ' + problem);
       turns.set(turn.id, {person, turn});
     }
   }

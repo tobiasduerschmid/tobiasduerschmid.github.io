@@ -5,16 +5,54 @@ import '../song-video/opera-cast.js';
 import '../video-narration-marks.js';
 import { interviewGestures, interviewEmotions } from './scenario.mjs';
 import { createFaceWardrobe } from './faces.mjs';
+import { expressionAt, expressionTrack, faceWhileReading, feelingAt } from './expression-cues.mjs';
 
 const cast = window.OperaCast;
 const poseInterval = 1000 / 30;
 const streamingMouthBeats = [[0, .19], [.22, .42], [.42, .67], [.71, .96]];
 const listeningFace = { smile: .84, happy: .57, brow: .17, browBias: .08 };
+const faceOf = name => (name === 'listening' ? listeningFace : interviewEmotions[name]);
+// How a face turns, in ms: a feeling arrives, a laugh breaks out, a listener leans in to the question,
+// and after their own last word the feeling stays for a moment before the face eases back to listening.
+const turns = { feeling: { lasts: 620 }, laugh: { lasts: 260 }, attentive: { lasts: 450 }, settling: { wait: 1300, lasts: 1100 } };
+// The head and the eyes follow a feeling more slowly than the face shows it.
+const postureKeys = ['nod', 'tilt', 'gaze', 'glance'];
+const postureLag = 1.7;
+// The body eases out of the pose it held when the stakeholder starts or stops speaking.
+const handoverMs = 450;
+
+/**
+ * One part of a face on its way from `from`, moving at `speed` a second, to `to`: `s` of the way
+ * through `lasts` seconds. It leaves at the speed it had and arrives at rest, so a turn that begins
+ * in the middle of another has no hitch. Returns the value and its speed.
+ */
+function along(from, speed, to, s, lasts) {
+  if (s >= 1) return [to, 0];
+  const reach = to - from;
+  return [from + speed * lasts * (s - 2 * s * s + s * s * s) + reach * (3 * s * s - 2 * s * s * s),
+    speed * (1 - 4 * s + 3 * s * s) + reach * (6 * s - 6 * s * s) / lasts];
+}
+
+/** A pose `u` of the way from one to another. Numbers and joint angles move, anything else changes at once. */
+function mixPose(from, to, u) {
+  const part = (a, b) => (typeof a === 'number' && typeof b === 'number' ? a + (b - a) * u : b);
+  const mixed = {};
+  for (const key of new Set([...Object.keys(from), ...Object.keys(to)])) {
+    const a = from[key] ?? cast.REST[key];
+    const b = to[key] ?? cast.REST[key] ?? (typeof a === 'number' ? 0 : a);
+    mixed[key] = Array.isArray(a) && Array.isArray(b) ? b.map((value, index) => part(a[index], value)) : part(a ?? b, b);
+  }
+  return mixed;
+}
+// A song gesture also tips the head and sets a face. Here both belong to the feeling being spoken,
+// so a gesture keeps only the arms, hands and shoulders.
+const headAndFace = ['tilt', 'nod', 'turn', 'look', 'down', 'brow', 'frown', 'smile', 'wide', 'happy', 'round', 'misery'];
 const gestures = new Map(interviewGestures.map(name => {
   const keys = cast.MOVES[name]({ pats: 0, taps: 1 });
   // Song gestures anticipate a lyric. An interview starts from rest at the first word.
   const start = Math.min(...keys.map(([at]) => at));
-  const track = keys.map(([at, span, fields]) => [at - start, span, fields]);
+  const track = keys.map(([at, span, fields]) => [at - start, span,
+    Object.fromEntries(Object.entries(fields).filter(([key]) => !headAndFace.includes(key)))]);
   return [name, { track, length: Math.max(...track.map(([at, span]) => at + span)) }];
 }));
 
@@ -72,7 +110,7 @@ function speechBeats(words, time) {
   const beat = { nod: 0, lift: 0, brow: 0, wrist: 0 };
   for (let j = Math.max(0, i - 6); j <= i; j++) {
     const [start, end] = words[j];
-    if (j === 0 || start - words[j - 1][1] > .3) beat.brow += .2 * smooth((time - start) / 1.5);
+    if (j === 0 || start - words[j - 1][1] > .3) beat.brow += .1 * smooth((time - start) / 1.5);
     const stressed = end - start > .3 || hash(j + start) > .62;
     if (stressed && hash(j * 3.3 + 1) < .42) {
       const b = smooth((time - start) / .8) * (.7 + .3 * hash(j));
@@ -129,16 +167,37 @@ export function createPortrait(host, audio) {
   let phase = 0;
   let reduced = false;
 
-  let emotion = 'neutral';
+  // The feeling at the place the reply has got to, and how strongly it shows: where the reply opens,
+  // the phrase being read, or where the voice is.
+  let feeling = { face: 'neutral', strength: 1 };
+  // The reply's cues at caption offsets, the recording's timings, and both joined once the clock is known.
+  let expression = { cues: [{ at: 0, face: 'neutral' }], marks: [], sentences: [] };
+  let track = null;
+  let acting = false;
 
-  let targetMood = listeningFace;
-  let visibleMood = { ...interviewEmotions.neutral, ...listeningFace };
+  let targetFace = 'listening';
+  let targetStrength = 1;
+  // The face on screen and how fast each part of it is moving, the turn in progress, and the turn
+  // that starts next (at once, or after a feeling has lingered).
+  let shownMood = { ...interviewEmotions.neutral, ...listeningFace };
+  let moodSpeed = {};
+  let turn = null;
+  let queued = null;
   let moodFrame = 0;
   let lastPose = [cast.REST, 0, 0, 0];
+  let handover = null;
 
   function paint() {
     const [fields, time, open, blink] = lastPose;
-    actor.pose({ ...fields, ...visibleMood, brow: visibleMood.brow + (fields.browLift || 0) }, time, open, blink);
+    // A feeling also sits in the head and the eyes, on top of whatever the body is doing, and a laugh
+    // keeps the lips parted. With reduced motion the face still changes, and the head and eyes hold still.
+    const { nod, tilt, gaze, glance, open: parted, ...face } = shownMood;
+    const posture = reduced ? 0 : 1;
+    actor.pose({
+      ...fields, ...face, brow: face.brow + (fields.browLift || 0),
+      nod: (fields.nod || 0) + posture * nod, tilt: (fields.tilt || 0) + posture * tilt,
+      down: (fields.down || 0) + posture * gaze, look: (fields.look || 0) + posture * glance,
+    }, time, Math.max(open, parted), blink);
     // Breathing and weight shift move the whole figure about its feet.
     const transform = fields.sway || fields.shift || fields.rise
       ? `rotate(${(fields.sway || 0).toFixed(3)} 80 300) translate(${(fields.shift || 0).toFixed(2)} ${(-(fields.rise || 0)).toFixed(2)})` : '';
@@ -149,36 +208,106 @@ export function createPortrait(host, audio) {
   }
 
   function pose(body, time, open, blink) {
+    if (handover) {
+      const u = (performance.now() - handover.began) / handoverMs;
+      if (u >= 1) handover = null;
+      else body = mixPose(handover.from, body, u * u * (3 - 2 * u));
+    }
     lastPose = [body, time, open, blink];
     paint();
   }
 
-  function blendMood(target, immediate = false) {
-    if (!actor || (target === targetMood && !immediate)) return;
-    cancelAnimationFrame(moodFrame);
-    moodFrame = 0;
-    targetMood = target;
-    const end = { ...interviewEmotions.neutral, ...target };
+  // Remember the pose on screen, so the next one is eased into. A figure that will hold still changes at once.
+  function handOver(animated) {
+    handover = animated && !reduced && !document.hidden ? { from: lastPose[0], began: performance.now() } : null;
+  }
+
+  /**
+   * Turn the face to `name`, shown at `strength` of the way from a neutral face, over `lasts` ms,
+   * after holding the present one for `wait` ms.
+   */
+  function turnFace(name, { strength = 1, immediate = false, lasts = turns.feeling.lasts, wait = 0 } = {}) {
+    // A face already turning this way carries on, unless it was still waiting and is now wanted at once.
+    const waiting = queued && queued.at > performance.now();
+    const same = name === targetFace && strength === targetStrength;
+    if (!actor || (same && !immediate && !(waiting && !wait))) return;
+    targetFace = name;
+    targetStrength = strength;
+    const { neutral } = interviewEmotions;
+    const goal = { ...neutral };
+    for (const [key, value] of Object.entries(faceOf(name))) goal[key] = neutral[key] + (value - neutral[key]) * strength;
     if (immediate || reduced || document.hidden) {
-      visibleMood = end;
+      cancelAnimationFrame(moodFrame);
+      moodFrame = 0;
+      turn = queued = null;
+      shownMood = goal;
+      moodSpeed = {};
+      host.dataset.expression = name;
       paint();
       return;
     }
-    // Retarget from the expression actually on screen, even mid-transition.
-    const start = { ...visibleMood };
-    const began = performance.now();
-    function blend(now) {
-      const t = Math.max(0, Math.min(1, (now - began) / 320));
-      const eased = t * t * (3 - 2 * t);
-      for (const key of Object.keys(end)) visibleMood[key] = start[key] + (end[key] - start[key]) * eased;
-      paint();
-      moodFrame = t < 1 ? requestAnimationFrame(blend) : 0;
-    }
-    moodFrame = requestAnimationFrame(blend);
+    queued = { name, goal, lasts: lasts / 1000, at: performance.now() + wait };
+    // Name the face when it starts to show, so a lingering feeling is still reported as itself.
+    if (!wait) host.dataset.expression = name;
+    if (!moodFrame) moodFrame = requestAnimationFrame(easeFace);
   }
 
-  function express(enabled) {
-    blendMood(enabled ? interviewEmotions[emotion] : listeningFace);
+  function easeFace(now) {
+    moodFrame = 0;
+    if (queued && now >= queued.at) {
+      // Start from the face on screen and from the way it is moving.
+      turn = { ...queued, from: { ...shownMood }, speed: moodSpeed, began: now };
+      moodSpeed = {};
+      host.dataset.expression = turn.name;
+      queued = null;
+    }
+    if (turn) {
+      let arrived = true;
+      for (const key of Object.keys(turn.goal)) {
+        const lasts = turn.lasts * (postureKeys.includes(key) ? postureLag : 1);
+        const s = (now - turn.began) / 1000 / lasts;
+        [shownMood[key], moodSpeed[key]] = along(turn.from[key], turn.speed[key] || 0, turn.goal[key], s, lasts);
+        arrived &&= s >= 1;
+      }
+      if (arrived) turn = null;
+      paint();
+    }
+    if (turn || queued) moodFrame = requestAnimationFrame(easeFace);
+  }
+
+  /**
+   * Act the reply's feeling, or listen. Listening starts at once for the student's question, and
+   * after a moment (`settle`) when the stakeholder's own reply has just ended.
+   */
+  function express(enabled, { settle = false } = {}) {
+    acting = enabled;
+    // A playing reply already has the face following the recording, and a paused one holds its picture.
+    if (enabled && mode === 'listening') turnFace(feeling.face, feeling);
+    else if (!enabled) {
+      turnFace('listening', settle ? turns.settling : turns.attentive);
+      // A reply heard again starts from the feeling it opens on.
+      feeling = feelingAt(expression.cues, 0);
+    }
+  }
+
+  // Follow the reply's cues on the recording's clock: the feeling of this sentence, or the sound being made.
+  function follow(time) {
+    track ??= expressionTrack(expression.cues, { ...expression, duration, length: text.length });
+    const now = expressionAt(track, time);
+    feeling = now.feeling;
+    turnFace(now.face, { strength: now.strength, ...(now.face === 'laughing' ? turns.laugh : turns.feeling) });
+    return now;
+  }
+
+  /**
+   * Without sound, the face follows the phrase being read. `range` is that phrase's place in the
+   * reply, or null while other words are on screen.
+   */
+  function read(range) {
+    if (mode === 'speaking') return;
+    feeling = range ? faceWhileReading(expression.cues, ...range) : feelingAt(expression.cues, 0);
+    if (range || acting) turnFace(feeling.face, feeling);
+    else turnFace('listening');
   }
 
   function still() {
@@ -187,7 +316,8 @@ export function createPortrait(host, audio) {
     lastPaint = -1;
     lastSpeechFrame = -Infinity;
     idlePaint = null;
-    if (actor && !resting) pose(cast.REST, 0, 0, 0);
+    // A pose being handed over is eased out of by the animation that follows.
+    if (actor && !resting && !handover) pose(cast.REST, 0, 0, 0);
     resting = true;
   }
 
@@ -227,13 +357,22 @@ export function createPortrait(host, audio) {
       const length = audio.duration;
       if (duration !== length && Number.isFinite(length) && length > 0) {
         duration = length;
+        track = null;
         const starts = Object.values(window.VideoNarrationMarks.wordMarks(text, 0, duration)).sort((a, b) => a - b);
-        words = starts.map((start, i) => [start, starts[i + 1] ?? duration]);
+        // Lips follow the words as they were heard. A rough count stands in where too few were recognized.
+        words = expression.marks.length >= .8 * starts.length ? expression.marks.map(([, start, end]) => [start, end])
+          : starts.map((start, i) => [start, starts[i + 1] ?? duration]);
       }
+      const moment = follow(time);
+      const sound = moment.sound ?? { level: 0 };
+      // A laugh opens the mouth in bursts, about five a second, each swelling and fading. A sigh lets the breath out.
+      const burst = .5 - .5 * Math.cos(time * 10 * Math.PI);
+      const voiced = sound.kind === 'laugh' ? sound.level * (.3 + .4 * burst) : sound.kind === 'sigh' ? .22 * sound.level
+        : sound.kind === 'breath' ? .14 * sound.level : 0;
       // A streamed clip can play before it has a finite duration. Follow its
       // clock with gentle syllable motion until word timings can be estimated.
-      const opening = words.length ? cast.mouthAt(words, time, reduced)
-        : .8 * cast.mouthAt(streamingMouthBeats, time % 1, reduced);
+      const opening = Math.max(voiced, words.length ? cast.mouthAt(words, time, reduced)
+        : .8 * cast.mouthAt(streamingMouthBeats, time % 1, reduced));
       if (reduced) {
         // Keep speech readable on the face with the head, eyes and body still.
         pose(cast.REST, 0, opening * .72, 0);
@@ -248,6 +387,17 @@ export function createPortrait(host, audio) {
         const idle = idleBody(time, phase, nods, 0);
         const beat = words.length ? speechBeats(words, time) : { nod: 0, lift: 0, brow: 0, wrist: 0 };
         const fields = { ...authored, sway: idle.sway, shift: idle.shift, rise: idle.rise, browLift: beat.brow };
+        // A stressed word lifts the brows and dips the head. A laugh shakes the shoulders, a sigh drops
+        // them, a shaky breath lifts them, and in a pause the eyes fall.
+        fields.browLift += .16 * moment.stress;
+        fields.nod += .45 * moment.stress;
+        if (sound.kind === 'laugh') {
+          fields.rise += 1.1 * sound.level * burst;
+          fields.rightLift += .04 * sound.level * burst;
+          fields.leftLift += .04 * sound.level * burst;
+        } else if (sound.kind === 'sigh') fields.rise -= 1.1 * sound.level;
+        else if (sound.kind === 'breath') fields.rise += .7 * sound.level;
+        else if (sound.kind === 'pause') fields.down += .3 * sound.level;
         fields.nod += beat.nod * (.4 + .6 * calm) + .5 * idle.nod;
         fields.tilt += .5 * idle.tilt;
         for (const side of ['right', 'left']) {
@@ -265,13 +415,19 @@ export function createPortrait(host, audio) {
   }
 
   function start() {
-    if (mode !== 'speaking') pause();
+    if (mode !== 'speaking') {
+      handOver(true);
+      pause();
+    }
     mode = 'speaking';
     updateMotion();
   }
 
   function rest() {
-    if (mode !== 'listening') still();
+    if (mode !== 'listening') {
+      handOver(ambient);
+      still();
+    }
     mode = 'listening';
     updateMotion();
   }
@@ -283,9 +439,17 @@ export function createPortrait(host, audio) {
     idlePaint = null;
     lastPaint = -1;
     lastSpeechFrame = -Infinity;
+    // A pause holds the whole picture, a turning face included. The next turn carries on from where it stopped.
+    if (moodFrame) {
+      cancelAnimationFrame(moodFrame);
+      moodFrame = 0;
+      turn = queued = null;
+      moodSpeed = {};
+      targetFace = null;
+    }
   }
 
-  function show(stakeholder, reply, move = 'chest', mood = 'neutral', look) {
+  function show(stakeholder, reply, move = 'chest', mood = 'neutral', look, cues) {
     const recast = !actor || costume !== stakeholder.cast || face !== stakeholder.face || appearance !== look;
     if (recast) {
       pause();
@@ -307,12 +471,18 @@ export function createPortrait(host, audio) {
       faces.dress(actor, appearance);
       resting = false;
     }
-    emotion = mood;
+    expression = { cues: [{ at: 0, face: mood }], marks: [], sentences: [], ...cues };
+    track = null;
+    // Before the reply plays, the face shows the feeling it opens on.
+    feeling = feelingAt(expression.cues, 0);
     if (recast) {
       lastPose = [cast.REST, 0, 0, 0];
-      blendMood(listeningFace, true);
+      turnFace('listening', { immediate: true });
     }
     express(true);
+    // A new reply starts from rest. The same person eases there from the pose they are in.
+    if (recast) handover = null;
+    else if (!handover) handOver(ambient);
     pose(cast.REST, 0, 0, 0);
     text = reply;
     gesture = gestures.get(move);
@@ -323,8 +493,11 @@ export function createPortrait(host, audio) {
 
   function updateMotion() {
     if (!actor) return;
-    if (moodFrame && (reduced || document.hidden)) blendMood(targetMood, true);
-    if (document.hidden || (mode === 'listening' && (reduced || !ambient))) still();
+    if (moodFrame && targetFace && (reduced || document.hidden)) turnFace(targetFace, { strength: targetStrength, immediate: true });
+    if (document.hidden || (mode === 'listening' && (reduced || !ambient))) {
+      handover = null;
+      still();
+    }
     else if (!frame && mode === 'listening') listen(performance.now());
     else if (!frame && mode === 'speaking') speak(performance.now());
   }
@@ -362,5 +535,5 @@ export function createPortrait(host, audio) {
     const [, look] = await Promise.all([surfaceReady, faces.prepare(face)]);
     return look;
   }
-  return { show, prepare, ready:face => surface && faces.ready(face), express, start, rest, pause, setAmbientMotion, destroy };
+  return { show, prepare, ready:face => surface && faces.ready(face), express, read, start, rest, pause, setAmbientMotion, destroy };
 }

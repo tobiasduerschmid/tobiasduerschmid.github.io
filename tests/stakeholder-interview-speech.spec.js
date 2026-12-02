@@ -72,9 +72,47 @@ test('first meetings voice Hi and the introduction while the next questions are 
   await expect(transcript.getByText('Hi', {exact:true})).toBeVisible();
   await expectRecording(audio, clips['operator/intro']);
   expect(await page.evaluate(() => window.interviewRecordings.slice(-2))).toEqual([clips['student/drama3-male-a/intro'], clips['operator/intro']]);
+  // Returning before asking anything starts with the greeting once more.
   await page.reload();
   await expect(transcript.getByText('Hi', {exact:true})).toBeVisible();
-  expect(await page.evaluate(() => window.interviewRecordings)).toEqual([]);
+  await expectRecording(audio, clips['operator/intro']);
+  expect(await page.evaluate(() => window.interviewRecordings)).toEqual([clips['student/drama3-male-a/intro'], clips['operator/intro']]);
+});
+
+test('a browser that refuses sound after a reload starts the greeting with the first click, without reporting a failure', async ({page}) => {
+  const {stage, audio, clips} = await openConcert(page);
+  await expectRecording(audio, clips['operator/intro']);
+  // Refuse sound the way a browser does on a page nobody has used yet.
+  await page.addInitScript(() => {
+    let used = false;
+    addEventListener('click', () => { used = true; }, true);
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      if (used) return play.call(this);
+      return Promise.reject(new DOMException('Sound needs a gesture', 'NotAllowedError'));
+    };
+  });
+  await page.reload();
+  await expect(stage.getByLabel('Reply transcript').getByText('Hi', {exact:true})).toBeVisible();
+  await expect(stage.getByRole('button', {name:'Play dialogue', exact:true})).toBeEnabled();
+  await expect(audio).toHaveJSProperty('paused', true);
+  await expect(stage.getByText(/could not play/)).toHaveCount(0);
+  // Any click on the page counts, here one on the speaker's name.
+  await stage.getByText('Cue operator', {exact:true}).click();
+  await expectRecording(audio, clips['operator/intro']);
+});
+
+test('a Play press the browser still refuses is reported, with the captions as the way to read on', async ({page}) => {
+  const {stage, audio, clips} = await openConcert(page);
+  await expectRecording(audio, clips['operator/intro']);
+  await page.addInitScript(() => {
+    HTMLMediaElement.prototype.play = () => Promise.reject(new DOMException('Sound is blocked', 'NotAllowedError'));
+  });
+  await page.reload();
+  await expect(stage.getByText(/could not play/)).toHaveCount(0);
+  await stage.getByRole('button', {name:'Play dialogue', exact:true}).click();
+  await expect(stage.getByText(/could not play/)).toBeVisible();
+  await expect(stage.getByText(/closed captions/)).toBeVisible();
 });
 
 test('on-scene captions follow the active recording across pause, replay and toggling CC', async ({page}) => {
@@ -289,7 +327,7 @@ test('playback speed applies immediately to both voices, replays, and the next v
 
 test('15-second jumps cross exchanges at twice the playback speed without changing the live speaker', async ({page}) => {
   const url = '/SEBook/interviews/mars-friends/';
-  const {scenario, clips} = await (await page.request.get(url + 'scenario.json')).json();
+  const {scenario, clips, sentences} = await (await page.request.get(url + 'scenario.json')).json();
   const [ari, noor] = scenario.stakeholders;
   const first = ari.turns.find(turn => turn.id === 'ari-ritual');
   const second = noor.turns.find(turn => turn.id === 'noor-story');
@@ -326,10 +364,13 @@ test('15-second jumps cross exchanges at twice the playback speed without changi
   const captionSpeaker = stage.locator('[data-stage-subtitle-speaker]');
   const phrase = stage.locator('[data-stage-subtitle-text]');
   await expect(captionSpeaker).toHaveText('Ari:');
-  const recalledSentence = first.reply.match(/Anyway,[^.]+\./)[0];
+  // The caption shows words from the sentence being spoken at the time the jump lands on.
+  const band = sentences[clips['ari/ari-ritual']];
+  const landed = band.findLastIndex(([, start]) => start <= firstReplyLength - 14.5);
+  const recalledSentence = first.reply.slice(landed ? band[landed - 1][0] : 0, band[landed][0]);
   await expect.poll(async () => {
     const words = await phrase.innerText();
-    return words.length > 0 && words.length < recalledSentence.length && recalledSentence.includes(words);
+    return words.length > 0 && recalledSentence.includes(words);
   }).toBe(true);
   await expect(audio).toHaveJSProperty('paused', true);
   await expect(nextSpeaker).toHaveAttribute('aria-pressed', 'true');

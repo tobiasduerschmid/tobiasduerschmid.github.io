@@ -203,10 +203,12 @@ test('Ari reads the first greeting in order after entering or resetting the Mars
   await opening.getByRole('button', {name:'Skip to interviews'}).click();
   await expectGreeting();
 
-  // A separate visit keeps a previously met Ari quiet. Reset is a fresh meeting.
+  // Nothing has been asked of Ari yet, so a separate visit greets again. So does a reset.
+  await page.evaluate(() => { window.greetingRecordings.length = 0; });
   await page.reload();
   await expect(cast(page).getByRole('button', {name:'Ari Friend on Earth'})).toHaveAttribute('aria-pressed', 'true');
-  await expect(audio).toHaveJSProperty('paused', true);
+  await expectGreeting();
+  await page.evaluate(() => { window.greetingRecordings.length = 0; });
   await page.getByRole('button', {name:'Reset Interview',exact:true}).click();
   await page.getByRole('dialog', {name:'Reset this interview?'}).getByRole('button', {name:'Reset Interview'}).click();
   await expectGreeting();
@@ -313,10 +315,10 @@ test('silent reading and skipping restore directly to the interview, with the op
   await opening.getByRole('button', { name: 'Skip to interviews' }).click();
   await expect(cast(page)).toBeVisible();
   await playing(page.locator('audio[data-stage-audio]'), clips['operator/intro']);
-  requests.length = 0;
   await page.reload();
   await expect(cast(page)).toBeVisible();
-  expect(requests).toEqual([]);
+  // Nothing has been asked yet, so the return starts with the greeting again.
+  await playing(page.locator('audio[data-stage-audio]'), clips['operator/intro']);
   await page.getByRole('button', { name: 'Briefing', exact: true }).click();
   await page.getByRole('button', { name: 'Watch opening again' }).click();
   await playing(audio, clips['opening/' + beats[0].id]);

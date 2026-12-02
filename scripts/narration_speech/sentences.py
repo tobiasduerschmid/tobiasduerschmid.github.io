@@ -5,6 +5,7 @@ from difflib import SequenceMatcher
 from narration_speech.transcript import WHISPER, words
 
 SENTENCE_END = re.compile(r"""[.!?]+[”’"')\]]*(?=\s|$)""")
+WRITTEN_WORD = re.compile(r"[^\W_]+(?:['’][^\W_]+)*")
 
 
 def sentences(text):
@@ -46,7 +47,33 @@ def match_sentences(parts, heard):
     return timing
 
 
-def align_file(path, parts):
+def match_words(text, heard):
+    """[text offset, audio start, audio end] for each written word the recording also has, in order.
+
+    A face can then follow the voice word by word. Words the transcript spells differently are left out.
+    """
+    expected, offsets = [], []
+    for written in WRITTEN_WORD.finditer(text):
+        for word in words(written.group()):
+            expected.append(word)
+            offsets.append(written.start())
+    actual, spans = [], []
+    for token in heard:
+        for word in words(token["word"]):
+            actual.append(word)
+            spans.append((token["start"], token["end"]))
+    marks = []
+    for i, j, length in SequenceMatcher(None, expected, actual, autojunk=False).get_matching_blocks():
+        for step in range(length):
+            offset, (start, end) = offsets[i + step], spans[j + step]
+            # One mark per written word, and never back in time.
+            if marks and (offset == marks[-1][0] or start < marks[-1][1]):
+                continue
+            marks.append([offset, round(start, 2), round(end, 2)])
+    return marks
+
+
+def heard_words(path):
     """Transcribe the final MP3, so edits to delivery or silence need no rescaling."""
     import mlx_whisper
     import soundfile as sf
@@ -58,4 +85,4 @@ def align_file(path, parts):
     audio = resample_poly(samples, 16000 // divisor, rate // divisor).astype("float32")
     transcript = mlx_whisper.transcribe(audio, path_or_hf_repo=WHISPER, language="en",
                                        temperature=0.0, condition_on_previous_text=False, word_timestamps=True)
-    return match_sentences(parts, [word for segment in transcript["segments"] for word in segment.get("words", [])])
+    return [word for segment in transcript["segments"] for word in segment.get("words", [])]

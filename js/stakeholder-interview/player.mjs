@@ -16,7 +16,7 @@ import {element, button} from './controls.mjs';
 import {bindNotebook} from './notebook.mjs';
 import {bindDebrief} from './debrief.mjs';
 
-export function mountInterview(root, {scenario, clips = {}, sentences = {}}) {
+export function mountInterview(root, {scenario, clips = {}, sentences = {}, words = {}}) {
   const part = key => root.querySelector('[data-' + key + ']');
   bindControlHelp(root);
   bindInterviewFullscreen(root);
@@ -27,7 +27,7 @@ export function mountInterview(root, {scenario, clips = {}, sentences = {}}) {
   const storage = interviewProgress(scenario.id);
   const saved = storage.read();
   const session = new Interview(scenario, saved);
-  const media = {baseUrl:root.dataset.speechBase, clips, sentences};
+  const media = {baseUrl:root.dataset.speechBase, clips, sentences, words};
   const stage = createInterviewStage(part('interview-stage'), media, advanceReview, () => {
     if (!workspace.hidden) showScenery(part('interview-stage'));
   });
@@ -122,7 +122,8 @@ export function mountInterview(root, {scenario, clips = {}, sentences = {}}) {
     const {person, turn} = exchange;
     displayed = exchange;
     current = turn;
-    stage.show(person, turn?.id ?? 'intro', turn?.reply ?? person.intro, {play, student:studentPrompt(exchange), gesture:turn?.gesture, emotion:turn ? turn.emotion : person.introEmotion});
+    stage.show(person, turn?.id ?? 'intro', turn?.reply ?? person.intro, {play, student:studentPrompt(exchange), gesture:turn?.gesture, emotion:turn ? turn.emotion : person.introEmotion,
+      delivery:turn ? turn.delivery : person.introDelivery, phrasing:turn ? turn.phrasing : person.introPhrasing});
     paintPin();
     updateSeekButtons();
   }
@@ -405,7 +406,8 @@ export function mountInterview(root, {scenario, clips = {}, sentences = {}}) {
       const person = people.get(session.speaker);
       entered = true;
       if (fromOpening) meetPerson(person);
-      else changePerson(person);
+      // A learner who returns before asking anything hears the greeting again.
+      else greetPerson(person);
       renderLeads();
     } else {
       selectMusic(session.speaker);

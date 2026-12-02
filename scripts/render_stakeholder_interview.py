@@ -109,7 +109,7 @@ def load_script(scenario):
 
     for person in config["stakeholders"]:
         actor, voice = person["id"], person["voice"]
-        add((actor, "intro"), voice, person["intro"], person.get("introDelivery"))
+        add((actor, "intro"), voice, person["intro"], person.get("introDelivery"), person.get("introPhrasing"))
         for turn in person["turns"]:
             turn_id = turn["id"]
             add((actor, turn_id), voice, turn["reply"], turn.get("delivery"), turn.get("phrasing"))
@@ -226,28 +226,36 @@ def publish(lines, voices, directory, manifest, encode, retakes=(), spoken=None)
     directed = {key: take for key, take in takes.items() if take != sources[key]}
     if directed:
         index["takes"] = directed
-    if "sentences" in previous:
-        index["sentences"] = {name: previous["sentences"][name] for name in set(clips.values()) & previous["sentences"].keys()}
+    # Timings belong to a recording and stay with it for as long as it is published.
+    for timing in ("sentences", "words"):
+        if timing in previous:
+            index[timing] = {name: previous[timing][name] for name in set(clips.values()) & previous[timing].keys()}
     if index != previous:
         replace_bytes(manifest, (json.dumps(index, indent=2, sort_keys=True) + "\n").encode())
 
 
-def align_published_sentences(lines, directory, manifest, pronunciations):
-    from narration_speech.sentences import align_file, sentences
+def align_published(lines, directory, manifest, pronunciations):
+    """Time each new recording against its caption: where sentences begin, and each word of a cast line."""
+    from narration_speech.sentences import heard_words, match_sentences, match_words, sentences
 
     index = read_index(manifest)
-    timings = index.setdefault("sentences", {})
-    original_count = len(timings)
+    timings, marks = index.setdefault("sentences", {}), index.setdefault("words", {})
+    known = len(timings) + len(marks)
     for key, _, text in lines:
         name = index["clips"][key]
-        if name in timings:
-            continue
         parts = [(spoken_form(line, pronunciations), end) for line, end in sentences(text)]
-        if len(parts) < 2:
+        wants_sentences = name not in timings and len(parts) >= 2
+        # Faces follow the cast word by word. A student's question and the briefing have no face.
+        wants_words = name not in marks and not key.startswith(("student/", "opening/"))
+        if not (wants_sentences or wants_words):
             continue
-        timings[name] = align_file(directory / name, parts)
-        print(f"{key}: {len(timings[name])}/{len(parts)} sentences aligned", flush=True)
-    if len(timings) != original_count:
+        heard = heard_words(directory / name)
+        if wants_sentences:
+            timings[name] = match_sentences(parts, heard)
+            print(f"{key}: {len(timings[name])}/{len(parts)} sentences aligned", flush=True)
+        if wants_words:
+            marks[name] = match_words(text, heard)
+    if len(timings) + len(marks) != known:
         replace_bytes(manifest, (json.dumps(index, indent=2, sort_keys=True) + "\n").encode())
 
 
@@ -304,7 +312,7 @@ def main():
         publish(lines, identities, media, manifest, encode, args.retake, spoken)
     validate_publication(lines, identities, media, manifest, spoken)
     if not args.check:
-        align_published_sentences(lines, media, manifest, pronunciations)
+        align_published(lines, media, manifest, pronunciations)
     print(f"{args.scenario}: verified {len(lines)} spoken entries")
 
 

@@ -42,8 +42,9 @@ export function captionTrack(speaker, text, timings) {
     let within = 0;
     const words = sentence.text.trim();
     for (const phrase of splitPhrases(words)) {
-      cues.push({speaker, text:phrase, start:sentence.time, end:sentences[index + 1]?.time,
-        sentenceFraction:within / words.length, trackFraction:(offset + within) / text.length});
+      const from = offset + within;
+      cues.push({speaker, text:phrase, start:sentence.time, end:sentences[index + 1]?.time, from, to:from + phrase.length,
+        sentenceFraction:within / words.length, trackFraction:from / text.length});
       within += phrase.length + 1;
     }
     offset += sentence.text.length;
@@ -57,8 +58,12 @@ function cueTime(cue, duration) {
   return cue.start + cue.sentenceFraction * ((cue.end ?? duration) - cue.start);
 }
 
-/** Show one phrase, using the media clock for speech and buttons for silent reading. */
-export function createStageCaptions(root, audio, signal) {
+/**
+ * Show one phrase, using the media clock for speech and buttons for silent reading.
+ * `reading` hears which part of the reply a silent reader has on screen: its [from, to) place in the
+ * reply's text, or null while the question is shown.
+ */
+export function createStageCaptions(root, audio, signal, reading = () => {}) {
   const part = name => root.querySelector(`[data-stage-${name}]`);
   const cc = part('cc');
   const overlay = part('subtitles');
@@ -95,6 +100,7 @@ export function createStageCaptions(root, audio, signal) {
     if (shownCue === cue && manualMode === manual) return;
     shownCue = cue;
     manualMode = manual;
+    if (cue && manual) reading(cue.speaker === 'stakeholder' ? [cue.from, cue.to] : null);
     if ((!cue || !manual) && overlay.contains(document.activeElement)) cc.focus({preventScroll:true});
     overlay.hidden = !cue;
     nav.hidden = !cue || !manual || cues.length <= 1;

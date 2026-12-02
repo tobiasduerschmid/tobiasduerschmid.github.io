@@ -165,12 +165,16 @@ test('a silent listener blinks, shifts slightly and settles when scenery is paus
       observer.observe(closed, {attributes:true, attributeFilter:['fill-opacity']});
       frame.finishObservation = () => {
         observer.disconnect();
-        return {blink:samples.blink, travel:Math.max(0, ...samples.angles) - Math.min(0, ...samples.angles)};
+        // How far the head moved, whatever pose its expression holds it in.
+        const travel = samples.angles.length ? Math.max(...samples.angles) - Math.min(...samples.angles) : 0;
+        return {blink:samples.blink, travel};
       };
     });
     await page.clock.runFor(6100);
     return frame.evaluate(frame => frame.finishObservation());
   }
+  // Let the greeting's expression arrive first. The head pose it brings is not idle motion.
+  await page.clock.runFor(1500);
   const listening = await watchListener();
   expect(listening.blink).toBeGreaterThan(.8);
   expect(listening.travel).toBeGreaterThan(.002);
@@ -190,22 +194,31 @@ test('pausing midway through a reply holds the speaker’s gesture', async ({ pa
   await stage.getByLabel('Read dialogue aloud').uncheck();
   const head = portraitArtwork(stage).getByTestId('song-hero-head');
   await expect(head).toBeVisible();
-  const angle = () => head.evaluate(svg => {
+  // Where the painted hands are, and how the head leans.
+  const picture = svg => {
     const m = svg.getScreenCTM();
-    return Math.atan2(m.b, m.a);
-  });
-  const rest = await angle();
+    const hands = Array.from(svg.ownerDocument.querySelectorAll('[data-testid="oc-hand"]'), hand => {
+      const { x, y } = hand.getBoundingClientRect();
+      return [x, y];
+    });
+    return { hands, lean: Math.atan2(m.b, m.a) };
+  };
+  const farthest = (from, to) => Math.max(...from.hands.map(([x, y], i) => Math.hypot(x - to.hands[i][0], y - to.hands[i][1])));
+  const rest = await head.evaluate(picture);
   await stage.getByRole('button', { name: 'Play dialogue', exact: true }).click();
   await expect(stage.locator('[data-stage-reply-line]')).toHaveAttribute('aria-current', 'true');
-  await expect.poll(angle).not.toBeCloseTo(rest, 2);
+  // A hand has left its resting place for the gesture.
+  await expect.poll(async () => farthest(rest, await head.evaluate(picture))).toBeGreaterThan(12);
   // Sample and pause together so a delayed test click cannot miss the gesture.
-  const held = await head.evaluate(svg => {
-    const m = svg.getScreenCTM();
+  const held = await head.evaluate((svg, read) => {
+    const now = new Function('svg', 'return (' + read + ')(svg)')(svg);
     svg.ownerDocument.defaultView.frameElement.closest('.interview-stage').querySelector('audio').pause();
-    return Math.atan2(m.b, m.a);
-  });
+    return now;
+  }, picture.toString());
   await expect(stage.getByRole('button', { name: 'Resume dialogue' })).toBeVisible();
-  expect(await angle()).toBeCloseTo(held, 4);
+  const paused = await head.evaluate(picture);
+  expect(farthest(held, paused)).toBeLessThan(.05);
+  expect(paused.lean).toBeCloseTo(held.lean, 4);
 });
 
 for (const [scenarioId, first, second] of [
@@ -213,6 +226,8 @@ for (const [scenarioId, first, second] of [
 ]) {
   test(scenarioId + ' acts the reply while reading and restores it after the student speaks', async ({page}, testInfo) => {
     const reduced = scenarioId === 'concert-cues';
+    // Concert Cues gives each reply one face. Mars directs the face sentence by sentence.
+    const oneFace = scenarioId === 'concert-cues';
     await page.emulateMedia({reducedMotion:reduced ? 'reduce' : 'no-preference'});
     const url = '/SEBook/interviews/' + scenarioId + '/';
     const {scenario} = await (await page.request.get(url + 'scenario.json')).json();
@@ -262,9 +277,12 @@ for (const [scenarioId, first, second] of [
     await stage.locator('audio').evaluate(a=>{a.currentTime=a.duration-.08;});
     await expect(stage).toHaveAttribute('data-speaking','stakeholder');
     if (!reduced) await expect(portraitArtwork(portrait).locator('.song-hero-singing-mouth')).toHaveAttribute('display','inline');
-    await expect(seam).toHaveAttribute('d',reply);
+    // Speaking, the stakeholder acts the reply again: its one face, or the face of the sentence being said.
+    const acting = () => (oneFace ? expect(seam).toHaveAttribute('d',reply)
+      : expect(portrait).not.toHaveAttribute('data-expression','listening'));
+    await acting();
     await page.getByRole('button',{name:'Pause dialogue',exact:true}).click();
-    await expect(seam).toHaveAttribute('d',reply);
+    await acting();
     await page.getByRole('button',{name:'Replay dialogue',exact:true}).click();
     await expect(stage).toHaveAttribute('data-speaking','student');
     await expect(seam).not.toHaveAttribute('d',reply);

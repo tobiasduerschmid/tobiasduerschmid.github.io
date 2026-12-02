@@ -39,6 +39,19 @@ def test_sentence_boundaries_follow_the_recording_and_keep_the_written_punctuati
     assert match_sentences(list(sentences(text)), heard[:3]) == []
 
 
+def test_word_marks_follow_the_recording_and_skip_words_it_spells_differently():
+    pytest.importorskip("num2words")
+    from narration_speech.sentences import match_words
+
+    text = "Ugh. Okay. I would've waited, honestly."
+    said = [("Ugh", 0.2, 0.5), ("Okay", 0.9, 1.3), ("I", 2.0, 2.1), ("would", 2.1, 2.3), ("have", 2.3, 2.4),
+            ("waited", 2.4, 2.9), ("honestly", 3.6, 4.2)]
+    heard = [{"word": word, "start": start, "end": end} for word, start, end in said]
+    assert match_words(text, heard) == [
+        [0, 0.2, 0.5], [5, 0.9, 1.3], [11, 2.0, 2.1], [22, 2.4, 2.9], [30, 3.6, 4.2]]
+    assert match_words(text, []) == []
+
+
 def test_same_spoken_line_shares_one_clip_but_keeps_each_choice_and_voice(tmp_path):
     directory, manifest = tmp_path / "media", tmp_path / "scenario.json"
     calls = []

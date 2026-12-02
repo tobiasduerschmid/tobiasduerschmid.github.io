@@ -7,6 +7,7 @@ export function createSpeechPlayback(audio, changed) {
   let request = 0;
   let phase = 'idle';
   let currentSrc;
+  let waitingForGesture;
   const failed = new Set();
 
   function publish(next) {
@@ -21,6 +22,7 @@ export function createSpeechPlayback(audio, changed) {
 
   function stop() {
     request++;
+    waitingForGesture?.abort();
     index = 0;
     currentSrc = undefined;
     failed.clear();
@@ -37,13 +39,32 @@ export function createSpeechPlayback(audio, changed) {
     stop();
   }
 
+  // A browser refuses sound that no click or key press asked for, as after a reload. That is not
+  // a failed recording: the line stays ready and starts with the learner's next click or key press.
+  function startWithNextGesture(start) {
+    const attempt = request;
+    publish('idle');
+    waitingForGesture = new AbortController();
+    const {signal} = waitingForGesture;
+    const begin = () => {
+      // A key that cannot unlock sound, such as Shift or Escape, leaves the line waiting.
+      if (navigator.userActivation?.isActive === false) return;
+      waitingForGesture?.abort();
+      if (request === attempt) void start();
+    };
+    // A control that plays or changes the exchange handles its own click first, and this one stands down.
+    for (const type of ['click', 'keydown']) document.addEventListener(type, begin, {signal});
+  }
+
   function skipFailedCue() {
     failed.add(cues[index]);
     playFrom(index + 1);
   }
 
-  async function playFrom(start, {resume = false, time = 0, paused = false, source} = {}) {
+  // `pressed` marks sound the learner asked for with a control, as opposed to sound the page starts by itself.
+  async function playFrom(start, {resume = false, time = 0, paused = false, source, pressed = false} = {}) {
     const attempt = ++request;
+    waitingForGesture?.abort();
     index = cues.findIndex((cue, i) => i >= start && cue.src);
     if (index < 0) {
       publish(cues.every(cue => !cue.src || failed.has(cue)) ? 'failed' : 'ended');
@@ -64,10 +85,15 @@ export function createSpeechPlayback(audio, changed) {
     }
     try {
       await audio.play();
-    } catch {
+    } catch (error) {
       // Changing speakers, pausing and replaying all cancel a pending play().
       // The old promise must never advance the replacement conversation.
-      if (request === attempt) skipFailedCue();
+      if (request !== attempt) return;
+      // A press that the browser still refuses is a failure the learner needs to hear about.
+      // Sound the page started by itself, or a key that does not unlock sound, only needs another gesture.
+      if (error?.name === 'NotAllowedError' && !pressed) {
+        startWithNextGesture(() => playFrom(start, {resume, time, source}));
+      } else skipFailedCue();
     }
   }
 
@@ -75,18 +101,19 @@ export function createSpeechPlayback(audio, changed) {
     return cues[index]?.src && audio.currentSrc === currentSrc;
   }
 
-  function replay() {
+  function replay({pressed = false} = {}) {
     failed.clear();
-    playFrom(0);
+    playFrom(0, {pressed});
   }
 
+  /** The Play, Pause and Resume control. */
   function toggle() {
     if (phase === 'playing' || phase === 'loading') {
       request++;
       audio.pause();
       publish('paused');
-    } else if (phase === 'paused') playFrom(index, {resume:true, source:currentSrc});
-    else replay();
+    } else if (phase === 'paused') playFrom(index, {resume:true, source:currentSrc, pressed:true});
+    else replay({pressed:true});
   }
 
   function changeStudentSource(src) {

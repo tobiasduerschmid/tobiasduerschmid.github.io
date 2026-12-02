@@ -1,3 +1,4 @@
+import { expressionCues } from './expression-cues.mjs';
 import { createPortrait } from './portrait.mjs';
 import { bindSpeechSpeed, exchangeRecordings, speechCue } from './speech-media.mjs';
 import { createSpeechPlayback } from './speech-playback.mjs';
@@ -66,7 +67,7 @@ export function createInterviewStage(root, media, ended, sceneChanged) {
   let playbackState;
   const listeners = new AbortController();
   const options = { signal: listeners.signal };
-  const captions = createStageCaptions(root, audio, listeners.signal);
+  const captions = createStageCaptions(root, audio, listeners.signal, portrait.read);
   bindSpeechSpeed(root, audio, listeners.signal);
   let stakeholderId;
   let replyId;
@@ -115,7 +116,11 @@ export function createInterviewStage(root, media, ended, sceneChanged) {
   const playback = createSpeechPlayback(audio, reflectPlayback);
 
   function updatePortrait(state) {
-    portrait.express(state.speaker === 'stakeholder' || ['idle','failed'].includes(state.phase) || (state.phase === 'ended' && state.missing.includes('stakeholder')));
+    // The face acts the reply while it is heard, and while it is read without sound. It listens to the
+    // student's question, and settles back to listening once a spoken reply is over.
+    const acting = state.speaker === 'stakeholder' || ['idle', 'failed'].includes(state.phase)
+      || (state.phase === 'ended' && state.missing.includes('stakeholder'));
+    portrait.express(acting, { settle: state.phase === 'ended' });
     if (state.speaker !== 'stakeholder') portrait.rest();
     else if (state.phase === 'playing') portrait.start();
     else if (['paused', 'loading'].includes(state.phase)) portrait.pause();
@@ -137,7 +142,11 @@ export function createInterviewStage(root, media, ended, sceneChanged) {
     for (const person of people) void prepare(person, person.id === first ? 'auto' : 'low');
   }
 
-  function show(person, turnId, text, { play: autoplay = false, student, gesture, emotion } = {}) {
+  function show(person, turnId, text, { play: autoplay = false, student, gesture, emotion, delivery, phrasing } = {}) {
+    // The face follows the same directions as the voice, on the clock of this reply's recording.
+    const recording = media.clips?.[person.id + '/' + turnId];
+    const expression = { cues: expressionCues(text, { emotion, delivery, phrasing }),
+      marks: media.words?.[recording] ?? [], sentences: media.sentences?.[recording] ?? [] };
     const ready = visibleScene?.person === person
       ? visibleScene
       : {person, nodes:settings.ready(person), look:portrait.ready(person.face)};
@@ -152,7 +161,7 @@ export function createInterviewStage(root, media, ended, sceneChanged) {
       pendingScene = undefined;
       visibleScene = {person, nodes, look};
       const changed = settings.show(nodes);
-      portrait.show(person, text, gesture, emotion, look);
+      portrait.show(person, text, gesture, emotion, look, expression);
       part('name').textContent = person.name;
       part('role').textContent = person.role;
       captions.reflect(playbackState, true);
@@ -185,7 +194,7 @@ export function createInterviewStage(root, media, ended, sceneChanged) {
   }
 
   play.addEventListener('click', playback.toggle, options);
-  replay.addEventListener('click', playback.replay, options);
+  replay.addEventListener('click', () => playback.replay({pressed:true}), options);
   window.addEventListener('pagehide', stop, options);
 
   function stop() {
