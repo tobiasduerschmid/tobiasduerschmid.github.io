@@ -189,7 +189,7 @@ class TutorialModelAddon {
         let progress = 'Reading your review comment locally…';
         const generate = (messages,options)=>this.runtime.generate(messages,{...options,
           onProgress:value=>this.generationProgress(value,signal,progress)});
-        const judgement = await judgeReview({key:spec.key,review,signals:spec.signals,anchors:spec.anchors,signal,onCriterion,generate});
+        const judgement = await judgeReview({key:spec.key,review,anchors:spec.anchors,signal,onCriterion,generate});
         const coaching = await coachReview({review,given:spec.given,judgement,hints,signal,generate,onCoaching:()=>{
           progress = 'Preparing a question for your next revision…';
           this.view.status(progress);

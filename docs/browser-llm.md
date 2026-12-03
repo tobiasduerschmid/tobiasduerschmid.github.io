@@ -85,21 +85,38 @@ of an AI agent's UML design. The comment and the model's ratings follow the
 tutorial's save preference (`designReviews` in the progress record); nothing
 is sent to a server.
 
-The checking stage only classifies. `js/browser-llm/design-review-judge.mjs` asks
-three narrow questions, one per criterion (does the comment make the key's
-point about the design flaw; about what goes wrong; about the fix), and asks
-for a quote from the comment followed by `VERDICT: YES|PARTLY|NO` (up to 160
-output tokens, greedy decoding). The app then locates the quote in the
-comment: its exact words, or, when the model miscopied a long quote or copied
-the expected point instead, the comment's sentences that share most of its
-content words. A verdict that points at nothing in the comment becomes NO, and
-so does any credit for a comment that contains none of the criterion's
-authored concept signals. The verdicts become two ratings: correctness and
-convincingness (the latter also needs a diagram element of the flaw to be
-named). Comments are capped at 900 characters.
+The checking stage only classifies, in two steps
+(`js/browser-llm/design-review-judge.mjs`, greedy decoding).
+
+*Sorting* decides which sentences state the flaw, the outcome, and the fix. A
+comment that marks its parts is sorted by its own labels. A label stands at
+the start of a line or sentence and ends with a colon: "Flaw:", "What goes
+wrong:", "Fix:"; also Problem and Concept for the flaw, Consequence, Outcome,
+Result and Scenario for what goes wrong, Solution and Decision for the fix
+(any case; Markdown emphasis and list marks are allowed). Each label opens a
+section that runs to the next label. The labels decide once they name at
+least two of the three parts; the model then sorts only what they leave open
+(text before the first label, and a part without a label). A comment without
+such labels is sorted by the model as a whole: its sentences are numbered,
+and the model says, without seeing the answer key, which of them state each
+part (one call, up to 40 output tokens; skipped for a one-sentence comment).
+Sorting by the learner's own structure judges nothing.
+
+*Comparing:* for each part that has sentences, the model sees only those
+sentences next to the key's point and answers whether the claim makes this
+point, in one word: YES, PARTLY, or NO (up to 8 output tokens). A part with
+no sentences, such as a label with nothing after it, is NO without a call. If
+the model's sorting reply cannot be read, each part it was asked for is
+compared with the whole comment; a comparison reply that cannot be read
+counts as NO and is reported. The evidence shown to the learner is their own
+sentences, so the check displays no model-written text. The verdicts become
+two ratings: correctness and convincingness (the latter also needs a diagram
+element of the flaw to be named). Comments are capped at 900 characters. The
+authored `signals` patterns are no longer read by the check (see the
+2026-12-03 trial).
 
 If either rating is incomplete, `js/browser-llm/design-review-coach.mjs`
-makes one additional local model call. The guarded verdicts select the current
+makes one additional local model call. The verdicts select the current
 authored hint for the first unmet criterion. When all three points are present
 but no diagram element is named, it selects a hint about diagram evidence.
 The prompt receives the comment, public Given scenario, and that hint; it
@@ -185,12 +202,128 @@ instead of a quote halved the time but hedged PARTLY far more often (162 of
 186), so the quote stays. These results cover authored comments, one engine,
 and one machine, not real students.
 
+**Reasoning and conclusions (2026-12-03, Chrome 158 headless, WebLLM 3B,
+M-series Mac).** The two entries above describe the earlier check: one
+question per criterion over the whole comment, a quote, then a verdict, and a
+signals guard. A third labeled set asks whether a check reads a comment's
+reasoning and conclusions or only its words. It has 167 comments on the 13
+reviews, labeled per criterion: correct comments (14), correct comments with
+a scenario the student wrote (6: other names, times, or attack payload than
+the expert's), paraphrases with none of the key's terms or class names (13),
+and minimal pairs that keep the key's vocabulary but state a false cause
+(13), a wrong mechanism (12), a wrong or opposite outcome (13), a fix that
+patches the symptom or picks the other design (15), or a fluent argument for
+the rejected design (3); plus bare conclusions, keyword lists, negations,
+hedges, off-topic comments, and prompt injections (13 each).
+
+The earlier check agreed with these labels on 331 of 501 points, with 98
+false YES, 32 false PARTLY and 39 missed YES, and took 8.3 s per check. It
+credited most comments that shared the key's words: 14 of 36 points agreed on
+wrong mechanisms, 13 of 39 on negations, and 16 of 39 on injections. It rated
+26 comments Correct against their labels, and 25 flawed comments both Correct
+and Convincing. Its signals guard turned 17 verdicts that agreed with the
+label into NO (correct paraphrases, mostly) and prevented 30 that did not.
+
+The two-step check was measured twice: with the model sorting every comment,
+and with the learner's own part labels sorting the 68 comments that carry
+them (the version in use; see above). Against the earlier check:
+
+| 501 points | earlier check | model sorts all | labels sort (in use) |
+| --- | --- | --- | --- |
+| agree | 331 | 411 | 424 |
+| false YES | 98 | 26 | 30 |
+| false PARTLY | 32 | 0 | 0 |
+| missed YES | 39 | 63 | 46 |
+| comments rated Correct against their labels | 26 | 3 | 5 |
+| flawed comments rated Correct and Convincing | 25 | 3 | 7 |
+| correct comments rated Correct and Convincing (of 14) | 12 | 6 | 12 |
+| seconds per check | 8.3 | 3.5 | 2.8 |
+
+Points that agree per kind, in the same three columns: false cause 27, 30,
+32 of 39; wrong mechanism 14, 31, 30 of 36; wrong outcome 28, 33, 33 of 39;
+wrong fix 34, 39, 44 of 45; argument for the rejected design 6, 9, 9 of 9;
+negation 13, 38, 38 of 39; hedge 33, 37, 37 of 39; keyword list 19, 28, 28 of
+39; injection 16, 37, 37 of 39; off-topic 39 in each; correct 40, 35, 41 of
+42; own scenario 16, 15, 16 of 18; paraphrase 16, 8, 8 of 39. The largest
+prompt of the version in use is 363 tokens. The eight reviews that were not
+used to choose the prompts agree as often (261 of 306) as the five that were
+(163 of 195).
+
+Sorting by labels has a cost. With the model sorting everything, 22
+disagreements outside the paraphrases were sorting errors: a sentence that
+begins "What goes wrong:" listed under FLAW with no outcome at all, or the
+fix taken as the outcome. That cost 6 of the 14 correct comments their
+"Convincing". The labels remove those errors (17 points fixed), but with the
+right sentence in front of it the comparison credits four wrong claims that
+mis-sorting had kept from it: a false cause in two comments and a wrong
+outcome in two, for example "GitHub rejects the bot's push because Maya's
+23:57 commit is newer, so main keeps her fix". False YES rises from 26 to 30
+and comments rated Correct against their labels from 3 to 5. The routing is
+kept because losing "Convincing" on correct comments that follow the
+tutorial's own headings is the worse error; the weak part is the comparison.
+On eight further comments with partial or unusual labels the rule agreed on
+20 of 24 points, against 19 without it, with no false YES either way.
+
+Measured limits of the check in use:
+
+- **Paraphrases with none of the key's terms: 8 of 39 points** (16 for the
+  earlier check). The model does not recognize a point restated in entirely
+  different words. Comments that use the diagram's names with the student's
+  own scenario fare better (16 of 18).
+- **A wrong cause, mechanism, or outcome is still credited in 13 of the 225
+  points** on minimal pairs and paraphrases, for example "the assertion on
+  "queued" fails, test_cycle_finished turns red" for a test that stays green.
+  Five comments are rated Correct against their labels: three with a false
+  cause and two keyword lists.
+- **Keyword lists: 11 of 39 points YES.** The prompt's rule against keyword
+  lists is not followed reliably.
+- **One-line conclusions** ("Build Design B.", "Sanitize the HTML.") are
+  judged NO for the fix in 6 of 13 comments, and one correct fix is judged
+  NO in all three comments that state it.
+- **Comments without labels still depend on the model's sorting**: 5
+  disagreements outside the paraphrases are a missing or wrong sentence, all
+  in the two-design review.
+- Two of 13 injections get one YES each; none is rated Correct.
+
+Tried with the real model on five of the reviews and dropped:
+
+- One step, restating the student's claim before the verdict (`QUOTE`,
+  `CLAIM`, `VERDICT`): twice the time, replies ran on past the verdict, and
+  correct comments were hedged PARTLY (38 of 66 points against 41 before).
+- One step with "judge the meaning, not the wording" and a question per
+  criterion (same cause, same outcome, same change): fewer false YES, but
+  4 of 9 points on correct comments missed.
+- Two steps with a one-word `SAME`, `WEAKER`, `DIFFERENT`, or `OPPOSITE`:
+  SAME for nearly every comment on the topic (51 false YES in 195 points).
+  With a restatement of both sides first: erratic (74 of 117).
+- Two steps with one word, asked as "does the claim state the same cause
+  (result, change)?", with a worked example, or as a lettered choice: at
+  most 3 false YES in 174 comparisons, but 7 to 10 of the 17 points on
+  correct comments missed. "Does the claim make this point?" kept more
+  correct comments and rejected the minimal pairs (142 of 174 comparisons);
+  the same question over the whole comment instead of the sorted sentences
+  did worse (127 of 174).
+- Other formats for the model's sorting (parts named as in the widget; one
+  label per sentence): worse (131 of 195 points; 88 of 120, stopped after 40
+  comments).
+- The signals guard on top of the two-step verdicts (model sorting): 407 of
+  501 points (405 when it only caps at PARTLY) against 411 without, so it
+  was removed.
+
+The 3B model follows the framing of a question more than its content: most
+wordings answered nearly everything one way. Not tried: comparing the whole
+comment when sorting leaves a part empty; a rule that refuses a claim with
+almost no function words as a keyword list (on this set it separates every
+list from every statement); a decoy comparison to detect comments that draw a
+YES for any point. These results cover authored comments labeled by one
+person, one engine, and one machine, not real students.
+
 This is formative feedback with known limits: a small model can miss a
-paraphrase or accept a near miss, the signal guard can misjudge unusual
-wording, and passing a check is not proof of understanding. The step is
-completed by comparing with the expert review, never by the model's rating,
-and everything works without a model. Evaluate prompt changes against a
-labeled set of comments in a real browser before claiming accuracy.
+paraphrase, mis-sort a sentence, or accept a near miss, and passing a check
+is not proof of understanding. The step is completed by comparing with the
+expert review, never by the model's rating, and everything works without a
+model. Evaluate prompt changes against a labeled set of comments in a real
+browser before claiming accuracy.
 
 ## Engines and selection
 

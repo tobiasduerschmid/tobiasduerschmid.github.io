@@ -228,12 +228,14 @@ chapter.
 - `tdd.yml` uses themed step-title prefixes
   `Cycle N — RED: <…>` / `Cycle N — GREEN: <…>` / `Cycle N — REFACTOR: <…>`.
   The RED/GREEN/REFACTOR rhythm is the pedagogy — keep as-is.
-- `agent-design-reviews.yml` titles name the CS 35L concept, then the
-  reviewed system (`Review N: <Concept> — <System>`). Each review practices
-  one named concept: the opener motivates it, the 🎯 line applies it to the
-  diagram, a `**Review question:**` line gives the lecture's question, and
-  the task asks for the comment in the concept's terms. Telling concepts
-  apart is practiced in the mixed knowledge checks.
+- `agent-design-reviews.yml` is a difficulty ladder of four levels
+  (`design_review.level`; see "Design reviews" in §3.2). Only its level 1
+  steps name the CS 35L concept in the title (`Review N: <Concept> —
+  <System>`) and give a `**Review question:**` line. From level 2 on the
+  title names only the reviewed system (`Review N: Your Agent's <System>`),
+  because finding the concept is the exercise: the opener motivates the
+  reviewing skill without naming the concept, and no review question is
+  given. Every step states its level in a `**Level N of 4:**` line.
 
 **2. Pedagogy comment above the step.** Every step gets a
 `# Pedagogy:` YAML comment immediately above the `- title:` line naming
@@ -710,10 +712,12 @@ students are confused" reports.
 ### YAML & content
 
 - [ ] Design review steps (`design_review`) use `backend: none` (no files) and
-      optional `llm: true`. Each has one objective, concept-backed flaw with a
-      Given that breaks the story, a `key` within the length caps, `signals`,
-      `anchors`, three-rung `coach` ladders, a `lesson`, and render-checked
-      diagrams; run `scripts/tests/agent-design-reviews-content.test.js`.
+      optional `llm: true`. Each has a `level`, one objective, lecture-backed
+      flaw, a scenario that breaks the story (given at levels 1 and 2, written
+      by the learner at levels 3 and 4), a `key` within the length caps,
+      `anchors`, `coach` ladders, a `lesson`, and render-checked
+      diagrams. Levels never go down from one step to the next; run
+      `scripts/tests/agent-design-reviews-content.test.js`.
 - [ ] Optional local specification assistants use top-level `llm: true` only with a single `backend: pyodide`. Each participating step has `llm.file`, public `llm.interface`, starting `llm.specification`, and conceptual `llm.checks`. Keep hidden commands out of ordinary `tests`, prompts, and printed content. Verify manual checking, generation/apply, cancellation, and model deletion; see `docs/browser-llm.md`.
 
 
@@ -1511,28 +1515,40 @@ steps:
 
     design_review:                           # Optional review of an AI agent's
                                              # design. See "Design reviews" below.
+      level: 2                               # Authoring metadata, 1 to 4: how much
+                                             # support the step gives (see "Design
+                                             # reviews"). The widget ignores it; the
+                                             # content test enforces the ladder.
       min_words: 25                          # Own words before Compare (default 20);
                                              # a scaffold's words do not count.
       request: "..."                         # Markdown: the prompt to the agent.
       story: "..."                           # Markdown user story (L01 format).
       acceptance_criteria: ["Given …, when …, then …"]
       reply: "..."                           # Markdown: the agent's own summary.
-      given: "..."                           # Markdown: the scenario to trace.
+      given: "..."                           # Markdown: the scenario to trace. At
+                                             # levels 3 and 4 it starts "**You write
+                                             # it.**" (or holds "**You write the
+                                             # scenario:**") and gives no scenario.
       task: "..."                            # Optional Markdown prompt above the
                                              # comment box (default: find the flaw,
                                              # trace the Given, propose a fix).
-      scaffold: "..."                        # Optional text prefilled into an empty
-                                             # comment (worked example with fading).
+      scaffold: "..."                        # Text prefilled into an empty comment:
+                                             # the headings of the parts the task
+                                             # asks for, one per line ("Flaw:",
+                                             # "What goes wrong:", "Fix:"), which
+                                             # the check sorts the comment by. Only
+                                             # level 1 also prefills words (worked
+                                             # example with fading).
       diagrams: [{id, type, label, source}]  # The agent's ArchUML diagrams; tabs.
       key:                                   # Sent to the local model; plain text.
+                                             # One plain statement each: one cause,
+                                             # one outcome, one change. The model
+                                             # compares the learner's sentences
+                                             # with it directly.
         flaw: "..."                          # Each ≤ 320 characters.
         consequence: "..."
         fix: "..."
         accept_fixes: ["..."]                # Optional; joined with "; " ≤ 220 chars.
-      signals:                               # Per criterion: case-insensitive JS
-        flaw: ["regex", ...]                 # regexes; a comment with none of them
-        consequence: [...]                   # gets NO for that criterion, whatever
-        fix: [...]                           # the model says. Keep them broad.
       anchors: [{label, pattern}]            # Diagram elements tied to the flaw;
                                              # naming one is needed for "Convincing".
       coach:                                 # Authored coaching per criterion, one
@@ -2089,19 +2105,49 @@ model's ratings never gate.
   `css/tutorial-design-review.css` both themes and print;
   `_includes/tutorial-design-review-print.html` the print block (case,
   diagrams, writing area; expert review and key in the instructor block).
-- **The checking stage only classifies.** For the flaw, its consequence, and the fix
-  it is shown the key's point and answers with a quote from the comment and
-  `VERDICT: YES|PARTLY|NO` (evidence first; paraphrases count). The prompt
-  wording comes from trials with the real model (docs/browser-llm.md): do not
-  change it without re-running a labeled comment set. The quote is located in
-  the comment (`locateQuote`: exact words, or the comment's sentences that
-  share most of a miscopied quote's content words); a verdict that points at
-  nothing in the comment becomes NO, and so does any credit for a comment
-  that matches none of the criterion's `signals`. Correctness: correct (flaw
-  and fix YES), close, not yet. Convincingness: convincing (consequence YES
-  and an `anchors` element named), partly, not yet. Rating explanations,
-  `coach` hints, and `wrong_claims` notes remain authored. Comments are capped
-  at 900 characters; judge prompts fit the ONNX 768-token input budget.
+- **The checking stage only classifies, in two steps.** *Sorting* decides
+  which sentences state the flaw, the outcome, and the fix. A label at the
+  start of a line or sentence that ends with a colon ("Flaw:", "What goes
+  wrong:", "Fix:"; also Problem and Concept for the flaw; Consequence,
+  Outcome, Result and Scenario for what goes wrong; Solution and Decision for
+  the fix; any case, Markdown emphasis and list marks allowed) opens a section
+  that runs to the next label. Once a comment labels at least two of the
+  three parts, its labels decide, and the model sorts only what they leave
+  open: text before the first label, and a part without a label. A comment
+  with fewer labels is sorted by the model as a whole (numbered sentences,
+  `FLAW:` / `OUTCOME:` / `FIX:` lines, no key in the prompt; skipped for a
+  one-sentence comment).
+  *Comparing:* for each part that has sentences, the model sees only those
+  sentences next to the key's point and answers "Does the claim make this
+  point?" with one word: YES, PARTLY, or NO. A part with no sentences,
+  including a label with nothing after it, is NO without a call. An unreadable
+  sorting reply compares the open parts with the whole comment; an unreadable
+  comparison counts as NO and is listed in `unread`. The evidence shown to the
+  learner is their own sentences, so the check displays no model-written
+  text. No keyword patterns are involved: the former `signals` field is
+  retired, and the content test rejects it. Correctness: correct (flaw and fix
+  YES), close, not yet. Convincingness: convincing (consequence YES and an
+  `anchors` element named), partly, not yet. Rating explanations, `coach`
+  hints, and `wrong_claims` notes remain authored. Comments are capped at 900
+  characters; both prompts fit the ONNX 768-token input budget.
+- **Author for the check.** Prefill every comment box with the headings of
+  the parts its task asks for (`scaffold`), each on its own line, and name the
+  same headings in the `task`: a heading left empty counts as an empty part,
+  and a heading outside the label list ("Views:") belongs before the first
+  label. Keep each `key` point one plain statement of one cause, one outcome,
+  or one change, because the model compares the learner's sentences with it
+  directly.
+- **Measured limits of the check (2026-12-03, real 3B model, 167 labeled
+  comments; docs/browser-llm.md).** Against the earlier quote-and-signals
+  check it agrees with the labels on 424 of 501 points instead of 331, with
+  30 false YES instead of 98, and it rejects every comment that argues for
+  the rejected design. It still misses correct points more often than it
+  invents them: a paraphrase with none of the key's terms is usually not
+  recognized (8 of 39 points), a keyword list is sometimes credited, and a
+  wrong cause or outcome written under the right heading is credited in about
+  1 point in 17. The 3B model follows the framing of a question more than its
+  content, so do not change a prompt or the label list without re-running the
+  labeled comment set. The ratings stay formative and never gate a step.
 - **Incomplete checks get a separate Socratic coaching call.** The widget
   supplies the current `coach` rung for each criterion (the existing attempt
   ladder); the coach selects the first unmet criterion. If every criterion is
@@ -2134,16 +2180,46 @@ model's ratings never gate.
   tutorial root (`reviewState()`: usable, busy, unavailable) and exposes
   `reviewDesign({spec, review, hints, onCriterion, onCoaching})`, returning the
   guarded judgement with optional `coaching: {status, text, hint, reason}`.
-- **Authoring:** one objective flaw per design, tied to a course concept and
-  a Given scenario that breaks a stated story or acceptance criterion; the
-  rest of the design is sound and realistic. Name the concept up front (title,
-  opener, review question, task), and keep the case short: the agent's reply
-  lists only the claims that bear on the concept (the one hiding the flaw and
-  a plausible protection that does not help), at most 190 words of case text.
-  Coach rungs orient, diagnose, then scaffold, and must not add up to the
-  answer. Validate keys, signals, and anchors with
+- **Authoring:** one objective flaw per design, tied to a lecture concept and
+  a scenario that breaks a stated story or acceptance criterion; the rest of
+  the design is sound and realistic. Check each design for a second
+  defensible flaw (a public attribute, two writes without a transaction) and
+  remove it, or give it a `wrong_claims` note that calls it real but
+  secondary. Keep the case short: the agent's reply lists only the claims
+  that bear on the flaw (the one hiding it and a plausible protection that
+  does not help), at most 190 words of case text. Draw the deciding fact in
+  notation where UML has it (a visibility, a type, a message on the time
+  axis, a guard, a boundary); keep notes for the agent's rationale. Coach
+  rungs orient, diagnose, then scaffold, and must not add up to the answer.
+  End `lesson.more` with a `**When the agent's choice is right:**` line where
+  a real condition exists. Validate with
   `scripts/tests/agent-design-reviews-content.test.js`; render-check every
   diagram (straight arrows, no crossings).
+- **Levels (`design_review.level`):** the steps of a review tutorial form a
+  ladder that removes support, and levels never go down.
+  1. *Guided:* the title names the concept, the instructions give its
+     `**Review question:**`, the Given is a concrete scenario, and the comment
+     starts from a `scaffold` or sentence starters.
+  2. *Find the concept:* the title names only the system and no review
+     question is given. The Given is still concrete; the task asks for the
+     concept, the flaw, what goes wrong, and the fix.
+  3. *Write the scenario:* the `given` starts "**You write it.**" and the
+     learner writes a scenario that breaks a criterion. Write `key.consequence`
+     and the consequence rungs of `coach` without the names and times of one
+     particular scenario; put the expert's own scenario into `lesson.flaw` as
+     "**A scenario that breaks it:**". The first steps of this level may keep
+     a scenario in a `<details markdown="1">` block of the `task`.
+  4. *Decide:* two diagrams (two views of one design, or two sound designs).
+     The task asks for the decision first. For two designs, `key.flaw` is the
+     flaw of the rejected design for this story, `key.fix` names the design to
+     build, `annotated` and `fixed` annotate the two designs, and the task
+     asks when the rejected design would be right.
+  The `instructions_footer_include` of `agent-design-reviews.yml`
+  (`_includes/agent-design-review-questions.html`) lists the review questions
+  of all lectures in a collapsed block under every step; add a line when a
+  review uses a concept it does not list. A knowledge check must not explain
+  the concept of a later review, and a spaced item points back to an earlier
+  one.
 
 ### 3.3 Hint conditions
 

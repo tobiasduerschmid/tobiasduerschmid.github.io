@@ -1,8 +1,8 @@
 // Content checks for the design reviews in _data/tutorials/agent-design-reviews.yml.
 // They pin what the review widget and the local model's prompts rely on:
 // every field the code reads exists, the key fits the prompt limits, every
-// pattern compiles, the anchors name elements that the diagrams draw, and the
-// signals accept the key's own wording but not an unrelated comment.
+// pattern compiles, and the anchors name elements that the diagrams draw and
+// that the key itself names.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -13,29 +13,67 @@ const tutorial = YAML.parse(fs.readFileSync(path.join(__dirname, '../../_data/tu
 const reviews = tutorial.steps.map((step, index) => ({ step, index, review: step.design_review })).filter(entry => entry.review);
 const judge = () => import('../../js/browser-llm/design-review-judge.mjs');
 const DIAGRAM_TYPES = new Set(['class', 'sequence', 'component', 'state']);
-const OFF_TOPIC = 'The diagram is neat and the class names are clear. I would add more colors and a legend so it is easier to read.';
 const label = entry => 'step ' + (entry.index + 1) + ' (' + entry.step.key + ')';
 
 function patterns(list) {
   return (list || []).map(source => new RegExp(source, 'i'));
 }
 
-test('every step is a design review with a stable key, a concept-first title, and a knowledge check', () => {
+// The difficulty ladder (design_review.level). Each level removes support:
+// 1 names the concept and gives its review question, 2 gives only the
+// scenario, 3 and 4 have the learner write the scenario, and 4 shows two
+// diagrams to decide between.
+const MIN_WORDS = { 1: 25, 2: 35, 3: 40, 4: 45 };
+const WRITES_SCENARIO = /\*\*You write (it\.|the scenario:)\*\*/;
+
+test('every step is a design review with a stable key, a level, and a knowledge check', () => {
   assert.equal(tutorial.backend, 'none');
   assert.equal(reviews.length, tutorial.steps.length);
+  assert.ok(fs.existsSync(path.join(__dirname, '../../_includes', tutorial.instructions_footer_include)), 'the review-question reference exists');
   const keys = new Set();
   tutorial.steps.forEach((step, index) => {
-    assert.match(step.title, new RegExp('^Review ' + (index + 1) + ': [A-Z][^—]+ — [A-Z]'), 'title names the concept, then the system');
+    assert.match(step.title, new RegExp('^Review ' + (index + 1) + ': [A-Z]'), 'title is numbered');
     assert.ok(step.key && !keys.has(step.key), 'unique step key');
     keys.add(step.key);
     assert.match(step.instructions, /^### Why this matters\n/);
     assert.match(step.instructions, /### 🎯 You will learn to\n/);
-    // The concept's review question comes before the attempt, not only in the lesson.
-    assert.match(step.instructions, /\*\*Review question:\*\* [^\n]+\?/, 'step ' + (index + 1) + ' asks its concept\'s review question');
+    const level = step.design_review.level;
+    assert.ok(Object.hasOwn(MIN_WORDS, level), 'step ' + (index + 1) + ' has a level from 1 to 4');
+    assert.match(step.instructions, new RegExp('\\*\\*Level ' + level + ' of 4:\\*\\*'), 'step ' + (index + 1) + ' tells the learner its level');
     assert.equal(step.quiz.title, 'Step ' + (index + 1) + ' — Knowledge Check');
     assert.equal(step.quiz.min_score, 0.8);
     assert.ok(step.quiz.questions.length >= 3, 'at least three knowledge-check questions');
   });
+});
+
+test('the reviews get harder: levels never go down, and each level removes support', () => {
+  let previous = 1;
+  for (const entry of reviews) {
+    const { step, review } = entry;
+    const level = review.level;
+    assert.ok(level >= previous, label(entry) + ' is not easier than the review before it');
+    previous = level;
+    const asksReviewQuestion = /\*\*Review question:\*\* [^\n]+\?/.test(step.instructions);
+    if (level === 1) {
+      assert.match(step.title, /^Review \d+: [A-Z][^—]+ — [A-Z]/, label(entry) + ' names its concept, then the system');
+      assert.ok(asksReviewQuestion, label(entry) + ' gives its concept\'s review question');
+    } else {
+      // From level 2 on, finding the concept is the exercise.
+      assert.match(step.title, /^Review \d+: Your Agent's [A-Z]/, label(entry) + ' names only the system');
+      assert.ok(!asksReviewQuestion, label(entry) + ' does not give a review question');
+    }
+    assert.equal(WRITES_SCENARIO.test(review.given), level >= 3, label(entry) + (level >= 3 ? ' has the learner write the scenario' : ' gives the scenario'));
+    if (level === 4) assert.ok(review.diagrams.length >= 2, label(entry) + ' shows two diagrams to decide between');
+    assert.ok(review.min_words >= MIN_WORDS[level], label(entry) + ' asks for at least ' + MIN_WORDS[level] + ' words');
+    // Every comment box starts with the headings of its parts: the local
+    // model's check sorts a comment by them. Only level 1 also prefills words.
+    const prefilled = String(review.scaffold || '').split('\n').filter(line => line.trim());
+    assert.ok(prefilled.length >= 3, label(entry) + ' prefills the headings of its parts');
+    if (level > 1) {
+      for (const line of prefilled) assert.match(line, /^[A-Z][A-Za-z ]*:$/, label(entry) + ' prefills headings only, not "' + line + '"');
+    }
+  }
+  assert.deepEqual([...new Set(reviews.map(entry => entry.review.level))], [1, 2, 3, 4], 'every level is used');
 });
 
 test('every review has the case, the diagrams, the key, and the lesson the widget shows', () => {
@@ -68,12 +106,12 @@ test('every case stays short enough to read before writing', () => {
   }
 });
 
-test('every key fits the model prompt limits for all three questions', async () => {
-  const { reviewMessages, REVIEW_CRITERIA } = await judge();
+test('every key fits the model prompt limits for all three comparisons', async () => {
+  const { comparisonMessages, REVIEW_CRITERIA } = await judge();
   for (const entry of reviews) {
-    const comment = [entry.review.key.flaw, entry.review.key.consequence].join(' ').slice(0, 880);
+    const claim = [entry.review.key.flaw, entry.review.key.consequence].join(' ').slice(0, 880);
     for (const criterion of REVIEW_CRITERIA) {
-      assert.doesNotThrow(() => reviewMessages({ criterion, key: entry.review.key, review: comment }), label(entry) + ' ' + criterion);
+      assert.doesNotThrow(() => comparisonMessages({ criterion, key: entry.review.key, claim }), label(entry) + ' ' + criterion);
     }
   }
 });
@@ -82,7 +120,6 @@ test('every pattern compiles, and the anchors name elements the diagrams draw', 
   for (const entry of reviews) {
     const r = entry.review;
     const drawn = r.diagrams.map(diagram => diagram.source).join('\n');
-    for (const list of Object.values(r.signals)) patterns(list);
     for (const claim of r.wrong_claims || []) {
       assert.ok(claim.note, label(entry) + ' wrong claim has a note');
       patterns(claim.patterns);
@@ -95,16 +132,13 @@ test('every pattern compiles, and the anchors name elements the diagrams draw', 
   }
 });
 
-test('the key\'s own wording satisfies each criterion\'s signals, and an unrelated comment satisfies none', () => {
+test('the key names a diagram element, and no review carries the retired signal patterns', () => {
   for (const entry of reviews) {
     const r = entry.review;
-    const keyText = { flaw: r.key.flaw, consequence: r.key.consequence, fix: [r.key.fix, ...(r.key.accept_fixes || [])].join(' ') };
-    for (const [criterion, list] of Object.entries(r.signals)) {
-      if (!list || !list.length) continue;
-      assert.ok(patterns(list).some(pattern => pattern.test(keyText[criterion])), label(entry) + ' key matches its ' + criterion + ' signals');
-    }
-    assert.ok(!patterns(r.signals.flaw).some(pattern => pattern.test(OFF_TOPIC)), label(entry) + ' flaw signals reject an unrelated comment');
+    // A comment is "Convincing" only if it names an anchored element, so the key must be able to.
     assert.ok(r.anchors.some(anchor => new RegExp(anchor.pattern, 'i').test(r.key.flaw)), label(entry) + ' key names an anchored element');
+    // The check compares meaning with the model and no longer reads keyword patterns.
+    assert.equal(r.signals, undefined, label(entry) + ' has no signals');
   }
 });
 

@@ -1,8 +1,9 @@
 // @ts-check
 // The design-review exercise (design_review steps) in the agent design
 // reviews tutorial. The local model is replaced only at its inference
-// boundary (runtime.generate), so prompts, parsing, the quote and signal
-// guards, ratings, and the separate coaching turn all run as in production.
+// boundary (runtime.generate), so prompts, parsing, the sorting of the comment
+// into its parts, ratings, and the separate coaching turn all run as in
+// production.
 const fs = require('fs');
 const path = require('path');
 const YAML = require('yaml');
@@ -11,10 +12,15 @@ const { auditInteractiveState } = require('./a11y-helpers');
 
 const URL = '/SEBook/development_practices/agent-design-reviews-tutorial';
 const STEPS = YAML.parse(fs.readFileSync(path.join(__dirname, '../_data/tutorials/agent-design-reviews.yml'), 'utf8')).steps;
-const OWN_WORDS = 'Adding BruinPay changes the PaymentGateway interface plus OrderService, RewardsService and Order, ' +
-  'because each names StripeCard or StripeCharge. Fix: declare charge with our own PaymentMethod and Receipt ' +
-  'types and translate inside StripeGateway.';
+const WHAT_GOES_WRONG = 'Adding BruinPay changes the PaymentGateway interface plus OrderService, RewardsService and Order, ' +
+  'because each names StripeCard or StripeCharge.';
+const FIX = 'declare charge with our own PaymentMethod and Receipt types and translate inside StripeGateway.';
+const OWN_WORDS = WHAT_GOES_WRONG + ' Fix: ' + FIX;
 const COACHING = 'Which classes need editing before BruinPay works?';
+// A comment without the part labels (Flaw:, What goes wrong:, Fix:) that the
+// prefilled comment has, so the assistant has to sort its sentences itself.
+const UNLABELED = 'PaymentGateway takes a StripeCard and returns a StripeCharge, so Stripe leaks into the classes that use it. ' +
+  'Nothing much goes wrong. No change is needed.';
 
 async function open(page) {
   await page.goto(URL);
@@ -32,8 +38,10 @@ async function appendToComment(page, text) {
 }
 
 /**
- * Pretend the model is downloaded and answer each criterion from a script:
- * replies[criterion] is the model's raw text for that question.
+ * Pretend the model is downloaded and answer from a script:
+ * replies[criterion] is the model's raw text when it compares that part of
+ * the comment with the key, and replies.sorting when it is asked to sort the
+ * numbered sentences of a comment without part labels.
  */
 async function stubModel(page, replies) {
   await page.waitForFunction(() => window._tutorial && window._tutorial.llmAddon);
@@ -44,6 +52,7 @@ async function stubModel(page, replies) {
     addon.runtime.generate = async (messages, {signal}) => {
       const user = messages.at(-1).content;
       window.__reviewPrompts.push(user);
+      if (user.startsWith('Student comment:\n[1] ')) return { text: scripted.sorting, finishReason: 'stop' };
       const question = Object.entries(questions).find(([text]) => user.endsWith(text));
       if (question) return { text: scripted[question[1]], finishReason: 'stop' };
       if (scripted.coachingPending) return new Promise((resolve, reject) => {
@@ -93,11 +102,7 @@ test.describe('design review steps', () => {
   test('a model check reports both ratings and coaches the missing parts without revealing the expert review', async ({ page }) => {
     await open(page);
     await appendToComment(page, 'What goes wrong: it will be bad for students. Fix: maybe refactor it.');
-    await stubModel(page, {
-      flaw: 'VERDICT: YES\nQUOTE: its operations take a StripeCard and return a StripeCharge',
-      consequence: 'VERDICT: NO\nQUOTE: NONE',
-      fix: 'VERDICT: PARTLY\nQUOTE: maybe refactor it',
-    });
+    await stubModel(page, { flaw: 'YES', consequence: 'NO', fix: 'PARTLY' });
     const check = page.getByRole('button', { name: 'Check my review' });
     await expect(check).toBeEnabled();
     await check.click();
@@ -118,28 +123,34 @@ test.describe('design review steps', () => {
     await check.click();
     await expect(check).toBeEnabled();
 
+    // The comment labels its parts, so each check asks three comparisons and one coaching question.
     const prompts = await page.evaluate(() => window.__reviewPrompts);
     expect(prompts).toHaveLength(8);
-    expect(prompts.every(prompt => prompt.includes('What goes wrong: it will be bad for students.'))).toBe(true);
+    const [flaw, consequence, fix, coaching] = prompts;
+    for (const prompt of [consequence, coaching]) expect(prompt).toContain('What goes wrong: it will be bad for students.');
+    // A comparison carries the key's point and only the learner's sentences for that part.
+    expect(flaw).toContain(STEPS[0].design_review.key.flaw);
+    expect(flaw).toContain('its operations take a StripeCard and return a StripeCharge');
+    expect(flaw).not.toContain('maybe refactor it');
+    expect(fix).toContain('maybe refactor it');
     expect(prompts.some(prompt => prompt.includes('Lesson learned'))).toBe(false);
-    expect(prompts[3]).toContain(STEPS[0].design_review.coach.consequence[0]);
+    expect(coaching).toContain(STEPS[0].design_review.coach.consequence[0]);
     expect(prompts[7]).toContain(STEPS[0].design_review.coach.consequence[1]);
-    expect(prompts[3]).not.toContain(STEPS[0].design_review.key.fix);
+    expect(coaching).not.toContain(STEPS[0].design_review.key.fix);
   });
 
   test('a correct and convincing check finishes without a follow-up model call', async ({ page }) => {
     await open(page);
-    await appendToComment(page, OWN_WORDS);
-    await stubModel(page, {
-      flaw: 'VERDICT: YES\nQUOTE: its operations take a StripeCard and return a StripeCharge',
-      consequence: 'VERDICT: YES\nQUOTE: Adding BruinPay changes the PaymentGateway interface plus OrderService, RewardsService and Order',
-      fix: 'VERDICT: YES\nQUOTE: declare charge with our own PaymentMethod and Receipt types and translate inside StripeGateway',
-    });
+    // Each part goes under its own heading, after the prefilled flaw sentence.
+    const flaw = (await comment(page).inputValue()).split('\n')[0];
+    await comment(page).fill(flaw + '\nWhat goes wrong: ' + WHAT_GOES_WRONG + '\nFix: ' + FIX);
+    await stubModel(page, { flaw: 'YES', consequence: 'YES', fix: 'YES' });
     await page.getByRole('button', { name: 'Check my review' }).click();
     const reading = page.getByRole('region', { name: 'The review assistant’s reading' });
     await expect(reading.getByText('Correct', { exact: true })).toBeVisible();
     await expect(reading.getByText('Convincing', { exact: true })).toBeVisible();
     await expect(reading).not.toContainText('Feedback for your next revision');
+    // Three comparisons; no sorting question for a labeled comment, and no coaching question.
     expect(await page.evaluate(() => window.__reviewPrompts.length)).toBe(3);
     await expect(page.getByRole('heading', { name: /Lesson learned/ })).toBeHidden();
   });
@@ -149,9 +160,9 @@ test.describe('design review steps', () => {
       await open(page);
       await appendToComment(page, 'What goes wrong: bad for students. Fix: refactor it.');
       await stubModel(page, {
-        flaw: 'VERDICT: YES\nQUOTE: its operations take a StripeCard and return a StripeCharge',
-        consequence: 'VERDICT: NO\nQUOTE: NONE',
-        fix: 'VERDICT: NO\nQUOTE: NONE',
+        flaw: 'YES',
+        consequence: 'NO',
+        fix: 'NO',
         [failure]: failure === 'coachingError' ? true : failure === 'coachingFinishReason' ? 'length' :
           'Consequence: If the BruinPayGateway does not return a BruinPayCharge, it will not be compatible with the classes that expect a StripeCharge.',
       });
@@ -193,18 +204,20 @@ test.describe('design review steps', () => {
     await expect(reading.getByRole('img')).toHaveCount(0);
   });
 
-  test('a quote the comment does not contain earns no credit', async ({ page }) => {
+  test('a comment without part labels is sorted first, and a part with no sentence earns no credit', async ({ page }) => {
     await open(page);
-    await appendToComment(page, 'What goes wrong: nothing much. Fix: none needed.');
-    await stubModel(page, {
-      flaw: 'VERDICT: YES\nQUOTE: its operations take a StripeCard and return a StripeCharge',
-      consequence: 'VERDICT: YES\nQUOTE: BruinPay forces four classes to change',
-      fix: 'VERDICT: YES\nQUOTE: use provider-neutral types',
-    });
+    await comment(page).fill(UNLABELED);
+    // Only the flaw is found; a model that would answer YES to anything is not asked about the rest.
+    await stubModel(page, { sorting: 'FLAW: 1\nOUTCOME: NONE\nFIX: NONE', flaw: 'YES', consequence: 'YES', fix: 'YES' });
     await page.getByRole('button', { name: 'Check my review' }).click();
     const reading = page.getByRole('region', { name: 'The review assistant’s reading' });
     await expect(reading.getByText('Not yet convincing', { exact: true })).toBeVisible();
     await expect(reading.getByText('Close', { exact: true })).toBeVisible();
+    // One sorting question, one comparison (the flaw), and one coaching question.
+    const prompts = await page.evaluate(() => window.__reviewPrompts);
+    expect(prompts).toHaveLength(3);
+    expect(prompts[0]).toContain('[3] No change is needed.');
+    expect(prompts[1]).not.toContain('No change is needed.');
   });
 
   test('without a downloaded model, Check explains why it is unavailable and comparing still works', async ({ page }) => {
@@ -266,7 +279,9 @@ test.describe('design review steps', () => {
         await expect(name).toBeVisible();
       }
       const first = diagrams[0];
-      await expect(pane.getByRole('region', { name: new RegExp('UML ' + first.type + ' diagram') })).toBeVisible();
+      // The describer names a state diagram "UML state machine diagram".
+      const kind = first.type === 'state' ? 'state machine' : first.type;
+      await expect(pane.getByRole('region', { name: new RegExp('UML ' + kind + ' diagram') })).toBeVisible();
       await expect(pane.getByText(step.design_review.fixed.label, { exact: true })).toHaveCount(0);
       await auditInteractiveState(page, step.title, { include: '.tutorial-design-review' });
     }
