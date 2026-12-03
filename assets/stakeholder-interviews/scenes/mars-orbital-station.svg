@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="740" viewBox="0 0 1200 740" preserveAspectRatio="xMidYMid slice" id="in-motion">
-<style>/* While scenery plays, the motion layer draws the moving orrery. */ @media screen and (prefers-reduced-motion: no-preference) { svg:target .orrery-still { display: none; } }</style>
+<style>/* While scenery plays, the motion layer draws the moving orrery and relay. */ @media screen and (prefers-reduced-motion: no-preference) { svg:target .orrery-still, svg:target #relay-satellite, svg:target #relay-glint { display: none; } }</style>
 <title>Val’s personal mail station in orbit above Mars</title>
 <desc>Beyond the station window, low sunlight picks out the broad shield of Olympus Mons, its summit caldera and the cliffs at its base. Two fictional ground stations sit on the plains, with green glass growing domes, pressure tunnels and radio dishes. A projector on the left console casts a large glowing hologram of how a message travels. Labels name Earth, the relay, where the message waits for a pass, the habitat mailbox and Noor’s tablet. Solid arrows carry the message along that route, and a dashed line labelled delivery receipt returns from the mailbox through the relay to Earth. Above the right console a second hologram shows the Sun with the orbits of Earth and Mars drawn to scale: Mars’ orbit is half again as wide and slightly off-centre, and a line joins the two planets as they move. Its legend gives a transmission time of 3 to 22 minutes. When the Sun sits between the planets, a warning shows that contact is lost for about two weeks. The right console screen shows a message being delivered. Beyond the observation window the sunlit face of Mars curves away under a thin blue haze, with a polar cap, craters and a long canyon, and darkens toward the night side. Relay satellites and the small moon Phobos hang against the stars.</desc>
 <defs>
@@ -764,7 +764,7 @@
 <path d="M21 2h6M21 8h5M-5 17l-1 6M-12 13l-3 5" stroke="#9fa7ae" stroke-width="1.6" stroke-linecap="round"/>
 <path d="M12 13 16 34" stroke="#d6cdb9" stroke-width=".8"/>
 </g>
-<use href="#spark" transform="translate(931 106) scale(.7)"/>
+<use id="relay-glint" href="#spark" transform="translate(931 106) scale(.7)"/>
 <rect x="50" y="40" width="460" height="320" fill="url(#sun-glare)"/>
 <rect x="40" y="200" width="520" height="340" fill="url(#holo-reflection)"/>
 <ellipse cx="930" cy="400" rx="170" ry="30" fill="url(#teal-spill)" opacity=".55" transform="rotate(-8 930 400)"/>
