@@ -117,7 +117,7 @@
     var task = el('div', 'tutorial-design-review__task');
     task.id = this.prefix + '-task';
     task.append(template(this.host, 'task') || el('p', null, DEFAULT_TASK));
-    section.append(task, this.buildHints());
+    section.append(task);
 
     var label = el('label', 'tutorial-design-review__label', 'Review comment');
     label.htmlFor = this.prefix + '-comment';
@@ -161,21 +161,6 @@
     this.checkButton.addEventListener('click', function () { self.check(); }, { signal: signal });
     this.compareButton.addEventListener('click', function () { self.compare(); }, { signal: signal });
     return section;
-  };
-
-  Review.prototype.buildHints = function () {
-    var hints = el('details', 'tutorial-design-review__hints');
-    hints.append(el('summary', null, 'Hints for this review'));
-    Core.CRITERIA.forEach(function (criterion) {
-      var group = hints;
-      Core.ladderFor(this.spec, criterion).forEach(function (text, index) {
-        var rung = el('details');
-        rung.append(el('summary', null, index === 0 ? this.partLabels[criterion] : 'Next hint'), el('p', null, text));
-        group.append(rung);
-        group = rung;
-      }, this);
-    }, this);
-    return hints;
   };
 
   Review.prototype.buildFeedback = function () {
@@ -341,10 +326,10 @@
     if (this.checking) return { enabled: false, note: '' };
     var state = this.modelState;
     if (!state) return { enabled: false, note: 'Preparing the review assistant…' };
-    if (state.unavailable) return { enabled: false, note: state.unavailable + ' You can still open course hints or compare with the expert review.' };
+    if (state.unavailable) return { enabled: false, note: state.unavailable + ' You can still compare with the expert review.' };
     if (state.busy) return { enabled: false, note: 'The review assistant is busy. Wait for it to finish, or cancel it below.' };
     if (!state.usable) {
-      return { enabled: false, note: 'Checking needs the local model. You can use the course hints and expert comparison now, or download the model in the Review assistant panel.' };
+      return { enabled: false, note: 'To check your comment, download the model in the Review assistant panel. You can also compare with the expert review.' };
     }
     return { enabled: true, note: 'Runs on this device. Checking and follow-up feedback can take about a minute.' };
   };
@@ -403,7 +388,7 @@
     var addon = this.runtime && this.runtime.llmAddon;
     if (!addon || this.checking || !this.checkAvailability().enabled) return;
     var review = this.textarea.value;
-    if (Core.wordCount(review) < 3) {
+    if (Core.ownWordCount(this.spec, review) < 3) {
       this.setStatus('Write your review comment first.');
       return;
     }
@@ -413,9 +398,10 @@
     var self = this;
     this.setStatus('Reading your comment with the local model…');
     try {
+      var submitted = Core.reviewForCheck(this.spec, review);
       var result = await addon.reviewDesign({
         spec: this.spec,
-        review: review,
+        review: submitted,
         hints: Core.coaching(this.spec, {}, this.record.checks.length + 1),
         onCriterion: function (criterion) {
           if (!self.destroyed) self.setStatus('Reading your comment: ' + self.partLabels[criterion] + '…');
@@ -429,7 +415,7 @@
       }
       this.record = Core.addCheck(this.record, result);
       this.lastCheck = { result: result, review: review };
-      this.renderFeedback(result, review);
+      this.renderFeedback(result, submitted);
       this.emit();
       this.setStatus('Check finished. Review the passages the assistant compared.');
       this.feedbackHeading.focus();
@@ -448,38 +434,31 @@
     this.evidence.replaceChildren();
     Core.CRITERIA.forEach(function (criterion) {
       var unread = (result.unread || []).includes(criterion);
+      var label = unread ? 'Unable to compare' : MATCH_LABELS[result.verdicts[criterion]];
+      if (criterion === 'flaw' && result.acceptedFlaw === true) label = 'Flaw identified';
       var quote = result.quotes[criterion];
       var row = el('dd');
-      row.append(el('strong', null, unread ? 'Unable to compare' : MATCH_LABELS[result.verdicts[criterion]]),
+      row.append(el('strong', null, label),
         document.createTextNode(quote ? ' — “' + quote + '”' : '. The assistant did not select a passage.'));
       this.evidence.append(el('dt', null, this.partLabels[criterion]), row);
     }, this);
     this.coachingList.replaceChildren();
-    var attempt = this.record.checks.length;
-    var lines = Core.coaching(this.spec, result.verdicts, attempt);
     if (result.coaching) {
       const coaching = result.coaching;
       const item = el('li');
-      item.append(el('strong', null, coaching.status === 'generated' ? 'Feedback for your next revision: ' : 'Course hints: '),
-        document.createTextNode(coaching.status === 'generated' ? coaching.text :
-          (COACHING_PROBLEMS[coaching.reason] || COACHING_PROBLEMS.unavailable) +
-          ' Use the hints below, revise your comment, and check again.'));
+      if (coaching.status === 'generated') {
+        item.append(el('strong', null, 'Feedback for your next revision: '), document.createTextNode(coaching.text));
+      } else {
+        item.textContent = [COACHING_PROBLEMS[coaching.reason] || COACHING_PROBLEMS.unavailable,
+          coaching.text, 'You can check again or compare with the expert review.'].filter(Boolean).join(' ');
+      }
       this.coachingList.append(item);
-      // The small model can ask a less precise question than the course hint.
-      // Keep that authored guidance available even after a usable generation.
-      if (!lines.length) lines.push(coaching.hint);
     }
-    var self = this;
-    lines.forEach(function (line) {
-      var item = el('li');
-      item.append(el('strong', null, (self.partLabels[line.criterion] || 'Diagram evidence') + ': '), document.createTextNode(line.text));
-      self.coachingList.append(item);
-    });
     Core.wrongClaimNotes(this.spec, review, result.verdicts).forEach(function (note) {
       var item = el('li', 'tutorial-design-review__claim');
       item.append(el('strong', null, 'About your claim: '), document.createTextNode(note));
-      self.coachingList.append(item);
-    });
+      this.coachingList.append(item);
+    }, this);
     this.coachingList.hidden = !this.coachingList.childElementCount;
     this.feedback.hidden = false;
     this.stale.hidden = true;

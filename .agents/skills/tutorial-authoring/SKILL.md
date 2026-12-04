@@ -1521,7 +1521,8 @@ steps:
                                              # reviews"). The widget ignores it; the
                                              # content test enforces the ladder.
       min_words: 25                          # Own words before Compare (default 20);
-                                             # a scaffold's words do not count.
+                                             # intact starters do not count. Size it
+                                             # for the shortest invited response.
       request: "..."                         # Markdown: the prompt to the agent.
       story: "..."                           # Markdown user story (L01 format).
       acceptance_criteria: ["Given …, when …, then …"]
@@ -1538,10 +1539,12 @@ steps:
                                              # asks for, one per line ("Flaw:",
                                              # "What goes wrong:", "Fix:"), which
                                              # the check sorts the comment by. Only
-                                             # level 1 also prefills words (worked
-                                             # example with fading).
+                                             # level 1 may supply sentence starters.
+      previous_scaffold: "..."               # Former scaffold with a supplied answer.
+                                             # Keep its labels and student additions
+                                             # when checking restored drafts.
       diagrams: [{id, type, label, source}]  # The agent's ArchUML diagrams; tabs.
-      key:                                   # Sent to the local model; plain text.
+      key:                                   # The answer key. Model comparisons use plain text.
                                              # One plain statement each: one cause,
                                              # one outcome, one change. The model
                                              # compares the learner's sentences
@@ -1549,7 +1552,14 @@ steps:
         flaw: "..."                          # Each ≤ 320 characters.
         consequence: "..."
         fix: "..."
+        accept_flaws: ["..."]                # Optional complete, equivalent diagnoses.
+                                             # See the comparison rules below.
         accept_fixes: ["..."]                # Optional; joined with "; " ≤ 220 chars.
+        evidence:                            # Optional, one entry per authored criterion.
+          flaw:
+            required: [["pattern", "alternative"]]  # Every group needs a match.
+            contrary: ["opposing claim"]     # A recognizable incompatible assertion.
+                                             # consequence and fix have the same shape.
       anchors: [{label, pattern}]            # Diagram evidence the coach can ask for.
       part_labels:                           # Optional visible names by criterion.
         flaw: "Concept"
@@ -1559,8 +1569,8 @@ steps:
         flaw: "linked the choice to a diagram element"
         consequence: "compared the measurements with both deadlines"
         fix: "identified a requirement that would change my decision"
-      coach:                                 # Authored hints available before
-        flaw: ["orient", "diagnose", "scaffold"]  # comparison, including offline.
+      coach:                                 # Guidance for the local assistant.
+        flaw: ["orient", "diagnose", "scaffold"]  # One rung per review attempt.
         consequence: [...]
         fix: [...]
       wrong_claims: [{patterns: [regex], note}]  # Shown while the flaw is unmet.
@@ -2099,9 +2109,9 @@ beside diagram"), writes a review comment, may **Check my review** with the
 local model, and **Compare with the expert review** once the comment has
 `min_words` words of its own. Comparing completes the step (the gate under
 `require_tests`, like a passed diagram challenge), reveals the lesson, adds
-the `annotated` and `fixed` diagrams as tabs, and offers a self-check. A
-learner can request progressively more specific authored hints before the
-comparison, including when no model is installed. The model check is optional.
+the `annotated` and `fixed` diagrams as tabs, and offers a self-check.
+The optional local assistant uses the authored `coach` hints to give feedback
+on a learner's draft. Students can compare with the expert without a model.
 
 - **Files:** `_includes/tutorial-design-review.html` renders the case
   (request, story, criteria, reply, Given) as HTML, the lesson into inert
@@ -2109,7 +2119,7 @@ comparison, including when no model is installed. The model check is optional.
   (`DesignReview.initFrom/destroyWithin/showExpertReviewsWithin`) owns the DOM;
   `js/tutorial-design-review-core.js` (`DesignReviewCore`) the rules (word
   counts, records, coaching ladders, wrong-claim notes);
-  `js/browser-llm/design-review-judge.mjs` the model reading and
+  `js/browser-llm/design-review-judge.mjs` and `design-review-evidence.mjs` the criterion readings and
   `js/browser-llm/design-review-coach.mjs` the separate follow-up coaching;
   `css/tutorial-design-review.css` both themes and print;
   `_includes/tutorial-design-review-print.html` the print block (case,
@@ -2126,15 +2136,31 @@ comparison, including when no model is installed. The model check is optional.
   with fewer labels is sorted by the model as a whole (numbered sentences,
   `FLAW:` / `OUTCOME:` / `FIX:` lines, no key in the prompt; skipped for a
   one-sentence comment).
-  *Comparing:* for each part that has sentences, the model sees only those
+  *Comparing:* a key may list complete diagnoses in `accept_flaws`. A
+  whole claim matching one of these examples or that key's `flaw` earns
+  credit for the flaw. The examples do not establish the outcome or fix.
+  A key can also recognize a reasoning step through `evidence.flaw`,
+  `evidence.consequence`, or `evidence.fix`. Each array inside `required`
+  holds alternative regular expressions for one observation. Every observation
+  needs support. Write patterns for a relationship the learner asserts, such
+  as who received a message or who owns a resource. List explicit opposing
+  claims under `contrary`. The reader normalizes case, splits camel case and
+  hyphens, and preserves the original passage for display. Labelled passages
+  belong to their own criterion. In unlabelled prose, proposals and rejected
+  alternatives need special care. An incompatible claim excludes its passage
+  as support, and conflicting passages can yield PARTLY. A list of terms
+  alone earns no credit. All three determinations can be made before sorting.
+  In unlabelled prose with a clear proposal and multiple observations, a
+  model selection consisting entirely of the other kind of passage is
+  reconsidered. The replacement passages still need to satisfy the course point.
+  For unresolved claims, including new phrasings, the model sees only those
   sentences next to the key's point and answers "Does the claim make this
   point?" with one word: YES, PARTLY, or NO. A part with no sentences,
   including a label with nothing after it, is NO without a call. An unreadable
   sorting reply compares the open parts with the whole comment; an unreadable
   comparison counts as NO and is listed in `unread`. The evidence shown to the
   learner is their own sentences, so the check displays no model-written
-  text. No keyword patterns are involved: the former `signals` field is
-  retired, and the content test rejects it. Display each tentative match with
+  text. The old `signals` vocabulary counts are retired. Display each tentative match with
   the learner's own evidence and distinguish an unreadable reply from an
   unmatched passage. Internal ratings still select coaching and use
   `anchors` to check for diagram evidence. Comments are capped at 900
@@ -2145,23 +2171,24 @@ comparison, including when no model is installed. The model check is optional.
   and a heading outside the label list ("Views:") belongs before the first
   label. Keep each `key` point one plain statement of one cause, one outcome,
   or one change, because the model compares the learner's sentences with it
-  directly. For a decision task those same three slots can cover a design
+  directly. A flaw key should state the minimum idea that answers the
+  question. Put illustrative class names and change-impact traces in the
+  expert lesson when they go beyond the diagnosis. For a decision task
+  those same three slots can cover a design
   mechanism, the evidence against the criteria, and a decision with a
   condition for reconsidering it. `part_labels` supplies the displayed names
   and `self_check` supplies a tailored reflection for each part. Both use
   the stable `flaw`, `consequence`, and `fix` keys. Keep the comment's
   headings within the supported sorting labels listed above.
-- **Measured limits of the check (2026-12-03, real 3B model, 167 labeled
-  comments using the original exercise keys; docs/browser-llm.md).** Against the earlier quote-and-signals
-  check it agrees with the labels on 424 of 501 points instead of 331, with
-  30 false YES instead of 98, and it rejects every comment that argues for
-  the rejected design. It still misses correct points more often than it
-  invents them: a paraphrase with none of the key's terms is usually not
-  recognized (8 of 39 points), a keyword list is sometimes credited, and a
-  wrong cause or outcome written under the right heading is credited in about
-  1 point in 17. The 3B model follows the framing of a question more than its
-  content, so do not change a prompt or the label list without re-running the
-  labeled comment set. The ratings stay formative and never gate a step.
+- **Evaluate changes to the check.** Run the real Chrome benchmark in
+  `scripts/tools/design-review/evaluate.mjs` against a served build.
+  `cases.json` provides separate correct and incorrect claims for all 13
+  exercises. It generates free-form reviews, lists, and pairs that change
+  one part at a time. A second set uses independently written correct and
+  incorrect reviews. Inspect false credit, missed credit, and partial matches
+  separately and use fresh prose when testing further changes. The procedure, baseline, and measured limitations are
+  recorded in `docs/browser-llm.md`. The ratings are formative. Completing
+  a step requires comparison with the expert review.
 - **Incomplete checks get a separate Socratic coaching call.** The widget
   supplies the current `coach` rung for each criterion (the existing attempt
   ladder); the coach selects the first unmet criterion. If every criterion is
@@ -2178,14 +2205,13 @@ comparison, including when no model is installed. The model check is optional.
   Accept only completed, single-line questions of at most 500 characters that
   end in a question mark, with one or two questions (some course hints use a
   short pair). Reject code fences, answer continuations, and CamelCase names
-  absent from the prompt context. Other output falls back to course hints.
-  The fallback reason distinguishes unusable completed text, interrupted output,
-  and unavailable generation; the model panel reports that checking finished.
-  Accepted advice renders as plain text. Keep all authored hints visible because
-  a generated question can be less precise; validation does not prove its
-  accuracy or prevent every answer leak. Generation errors
-  preserve the completed check. Editing, cancellation, or navigation aborts
-  pending feedback; generated text is transient and never affects ratings,
+  absent from the prompt context. Reject questions that repeat a sentence
+  from the selected hint. Keep the authored hint ladder in the coaching
+  input. The student sees the generated question and revision instruction.
+  If generation fails or the question is unusable, keep the completed check
+  visible and show the general revision instruction for the missing criterion.
+  Offer retry or expert comparison. Render feedback as plain text.
+  Editing, cancellation, or navigation aborts pending feedback; generated text is transient and never affects ratings,
   the comparison gate, or saved progress. Cover the two-stage flow and its
   fallback/cancellation paths in `tests/agent-design-reviews.spec.js` and
   `scripts/tests/design-review-coach.test.js`.
@@ -2193,7 +2219,7 @@ comparison, including when no model is installed. The model check is optional.
   "Review assistant" on review steps). It dispatches `tvm:llm-state` on the
   tutorial root (`reviewState()`: usable, busy, unavailable) and exposes
   `reviewDesign({spec, review, hints, onCriterion, onCoaching})`, returning the
-  guarded judgement with optional `coaching: {status, text, hint, reason}`.
+  guarded judgement with optional `coaching: {status, text, reason}`.
 - **Authoring:** tie each review to a decision the learner can defend from
   the story and diagram. Guided fault-finding cases can isolate one defect.
   If a second observation genuinely violates a criterion, acknowledge it in
@@ -3699,7 +3725,7 @@ channel.
   and mounts the widget with the step (`_mountDesignReviews`, part of the
   readiness barrier); `destroyWithin` saves a pending draft and hides the
   Diagram pane. The judge is pure and unit tested
-  (`scripts/tests/design-review-judge.test.js`); so are the rules
+  (`scripts/tests/design-review-judge.test.js` and `design-review-evidence.test.js`); so are the rules
   (`scripts/tests/design-review-core.test.js`) and the gate
   (`scripts/tests/tutorial-design-review-gate.test.js`). The browser flow is
   `tests/agent-design-reviews.spec.js`, with the model stubbed at

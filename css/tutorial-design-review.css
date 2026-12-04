@@ -249,25 +249,6 @@ html:not(.dark-mode) .tutorial-design-review .tutorial-design-review__label {
   margin: 0.4em 0 0.8em;
 }
 
-.tutorial-design-review__hints {
-  margin: 0.6em 0;
-}
-
-.tutorial-design-review__hints details {
-  margin-inline-start: 0.65em;
-}
-
-.tutorial-design-review__hints summary {
-  min-height: 1.8em;
-  cursor: pointer;
-  font-weight: 600;
-}
-
-.tutorial-design-review__hints summary:focus-visible {
-  outline: 3px solid var(--tdr-focus);
-  outline-offset: 2px;
-}
-
 /* ----- The expert review -------------------------------------------------------- */
 
 .tutorial-design-review__lesson {

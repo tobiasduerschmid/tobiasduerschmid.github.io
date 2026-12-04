@@ -1,0 +1,236 @@
+[
+  {
+    "step": "food-truck-payments",
+    "correct": {
+      "flaw": "Every caller of the payment abstraction must speak Stripe when asking it to charge a card.",
+      "consequence": "A campus-card rollout means changing that shared signature and the orders and loyalty code that handle the vendor's result.",
+      "fix": "I would put our payment request and receipt on the boundary and translate to each processor's representation in its concrete gateway."
+    },
+    "incorrect": {
+      "flaw": "Only the concrete gateway knows Stripe here because any interface automatically shields clients from its parameter types.",
+      "consequence": "When campus cards arrive, one gateway implementation will suffice and none of the other classes need editing.",
+      "fix": "Keep the Stripe objects in the public interface and teach the ordering service to convert each campus transaction to look like a Stripe transaction."
+    },
+    "terms": "PaymentGateway, StripeCard, receipt, BruinPay, abstraction.",
+    "independent": {
+      "correct": "A customer of the supposedly generic charging port has to construct an object from Stripe's library. Moving our till to a second network would mean revisiting every bit of checkout code written against that library. Give the till its own tender and receipt vocabulary and let a driver for each payment network do the conversion.",
+      "incorrect": "Having a type called StripeCard in the port is sufficient encapsulation because clients see an interface. Supporting a campus card will therefore need no changes to consumers. Keep returning StripeCharge and convert the campus receipt to StripeCharge in the ordering code."
+    }
+  },
+  {
+    "step": "midterm-scores-login",
+    "correct": {
+      "flaw": "There is one currentStudent cell shared by all browsers, and no identity accompanies the next scores request.",
+      "consequence": "After Ben signs in, Ana's browser gets Ben's results; even a visitor without a login can receive them.",
+      "fix": "Create a separate expiring session for each login, resolve each request's cookie to its owner, and send requests with no valid session back to login."
+    },
+    "incorrect": {
+      "flaw": "The encrypted connection automatically supplies a separate currentStudent to every scores request.",
+      "consequence": "Ana therefore continues to get her own grade after Ben signs in, and a guest is automatically redirected.",
+      "fix": "Leave the shared currentStudent and use HTTPS on both pages to separate users."
+    },
+    "terms": "ScoresServer, cookie, session ID, Ana, Ben, identity.",
+    "independent": {
+      "correct": "All visitors borrow the same notion of who just signed in. If my roommate signs in after me, reloading my results can show their marks, and opening the link from a fresh browser can do the same. Issue a separate session per login and resolve the identity on each request, redirecting visitors without one.",
+      "incorrect": "There is already a private student slot per browser because the connection is encrypted. Two simultaneous logins will each keep seeing the correct scores. Keeping one currentStudent and moving the scores route to a different URL fixes identification."
+    }
+  },
+  {
+    "step": "laundry-alert-test",
+    "correct": {
+      "flaw": "An acknowledgement from PushStub contains no evidence of which student AlertService contacted or what the notification said.",
+      "consequence": "A D7 completion can go to Ben from the D6 roster instead of Ana, and the test will still see the expected queued result.",
+      "fix": "Make the notification double retain its calls and assert a single delivery of the D7 completion text to Ana."
+    },
+    "incorrect": {
+      "flaw": "Receiving the value queued proves both the recipient and the content because the stub checks its inputs.",
+      "consequence": "If the service looks up D6 for a D7 completion, the stub returns an error and the test fails before release.",
+      "fix": "I would keep the status assertion and have the test repeat it twice."
+    },
+    "terms": "D7, recipient, CI, PushStub, queued, spy.",
+    "independent": {
+      "correct": "The double gives the same reply whether Ana or anyone else is named and whether the text is right or not. The class could tell Ben that Ana's tumble dryer is ready and the build would still pass. Save the send arguments in the double and verify there was exactly one D7 completion message addressed to Ana.",
+      "incorrect": "The real weakness is that the runner never reads the return value. Selecting the wrong student would make the queued check go red. I would fix it by checking the same queued status again for another dryer and omitting the addressee and body."
+    }
+  },
+  {
+    "step": "radio-top10-pipeline",
+    "correct": {
+      "flaw": "The extractor feeds its error messages to the play counter through the same stream as real song records.",
+      "consequence": "Three hundred identical messages outrank the track with 41 plays and occupy one of the ten song slots.",
+      "fix": "Send diagnostic output to a separate error log while keeping only parsed plays on the pipe."
+    },
+    "incorrect": {
+      "flaw": "The warning is already on the standard error stream, and the counting stages receive only songs.",
+      "consequence": "All ten top tracks therefore still appear despite three hundred identical diagnostics.",
+      "fix": "Keep writing warnings to the stream being counted and hide the warning row when the final top ten is displayed."
+    },
+    "terms": "stdout, warnings, sort, count, chart, stderr.",
+    "independent": {
+      "correct": "Our warning and a valid play come out of the extractor on the very same channel. Enough identical complaints will beat the most-played track and push a real song out of the list. Keep just the artist and title on standard output and report bad input to an error log.",
+      "incorrect": "The extractor already puts diagnostic output in a separate file. Repeated warnings therefore cannot occupy any of the ten positions. I would leave diagnostic lines in the play stream and remove the spurious top-ten row after ranking."
+    }
+  },
+  {
+    "step": "library-loan-renewal",
+    "correct": {
+      "flaw": "A client of Loan expects a new due date from renew, but substituting a reserve gives it an exception instead.",
+      "consequence": "The reserve is third, so the error ends the run and the 37 later loans miss their renewal.",
+      "fix": "Give the renewal job a collection of loans implementing a renewable capability; leave reserves out of that capability."
+    },
+    "incorrect": {
+      "flaw": "ReserveLoan satisfies the original Loan promise even when renew raises an exception instead of returning a date.",
+      "consequence": "The job will automatically skip that exception, so the 37 later loans still receive their new due dates.",
+      "fix": "Add a better explanation to the exception, and continue passing every Loan to the unchanged job."
+    },
+    "terms": "Loan, ReserveLoan, renew, exception, job, subtype.",
+    "independent": {
+      "correct": "A borrower of the base type is entitled to another due date, yet a reserve item can refuse that operation. Encountering that item halts the batch with the remaining students' renewals still outstanding. Give renewal its own capability and let the job visit only items that implement it.",
+      "incorrect": "A reserve item is substitutable solely because it inherits Loan, even when it raises instead of returning a due date. The later books are renewed automatically after the exception. Keep calling renew on everything and change only the exception message."
+    }
+  },
+  {
+    "step": "rose-bowl-counter",
+    "correct": {
+      "flaw": "The signed sixteen-bit numbering assumption was adequate for the old theater but cannot cover a stadium of 89,000.",
+      "consequence": "The number needed by buyer 40,000 exceeds 32,767, so issuance can fail or yield an invalid ticket before the stadium sells out.",
+      "fix": "Widen the stored counter and its returned number together and simulate selling all stadium seats with the inventory connected."
+    },
+    "incorrect": {
+      "flaw": "The theater's successful history establishes that a sixteen-bit TicketCounter can count tickets for any size venue.",
+      "consequence": "Buyer 40,000 still gets the correct positive ticket because the counter is incremented only one at a time.",
+      "fix": "Increase the number of rows in SeatInventory and keep the existing sixteen-bit numbering throughout."
+    },
+    "terms": "int16, stadium, counter, boundary, inventory, performance.",
+    "independent": {
+      "correct": "The theater’s ticket number runs out of representable positive values long before an 89,000-seat sellout. Selling ticket 40,000 could fail or produce a wrapped number. Increase the numeric width and exercise an entire stadium sellout.",
+      "incorrect": "A signed 16-bit integer can represent all 89,000 ticket numbers because it has a sign bit. Ticket 40,000 is consequently guaranteed a valid positive number. Keep the same 16-bit counter and test only the first few hundred admissions."
+    }
+  },
+  {
+    "step": "karaoke-lyrics-display",
+    "correct": {
+      "flaw": "The parser disposes of the very allocation the cache retains for the view, so ownership and lifetime disagree.",
+      "consequence": "A later read or a second disposal is undefined; normal playback today does not guarantee readable words or a working next song.",
+      "fix": "Transfer the allocation to the cache on a successful insertion and have it release the text once the last user is finished."
+    },
+    "incorrect": {
+      "flaw": "Keeping a pointer in LyricsCache automatically makes an independent copy of every lyric line.",
+      "consequence": "The parser and cache can each release their copy and the view is guaranteed valid text throughout playback.",
+      "fix": "Leave both release sites in place and refresh the displayed line more frequently."
+    },
+    "terms": "LrcParser, buffer, cache, lifetime, lyrics, playback.",
+    "independent": {
+      "correct": "The player saves an address whose allocation the parser has already released. Reading that address or freeing it a second time is undefined behavior, so the audience might see garbage. Let the cache take ownership and be the only component that releases the buffer once playback is done.",
+      "incorrect": "Copying the pointer gives the cache an independent copy of all the lyrics. Playback will therefore always show the original text. Leave both frees in place and repaint the screen twice to keep it fresh."
+    }
+  },
+  {
+    "step": "study-room-booking",
+    "correct": {
+      "flaw": "BookingAPI's earlier availability check does not protect the separate insertion, and the database allows duplicate room-and-slot pairs.",
+      "consequence": "Two students can both see the same room as free and receive confirmations for the same hour.",
+      "fix": "Make the room and time unique in the database and translate the losing insert into a conflict response."
+    },
+    "incorrect": {
+      "flaw": "A commit after the count automatically reserves that slot until the later insert completes.",
+      "consequence": "The two students therefore cannot both receive a booking confirmation for the same room and time.",
+      "fix": "Keep the two independent actions as they are and record a more precise request timestamp."
+    },
+    "terms": "BookingAPI, room, slot, count, uniqueness, transaction.",
+    "independent": {
+      "correct": "Looking for a vacancy and occupying it are separate database actions without any exclusion between them. Two groups can both find room 204 vacant at noon and walk away believing they have it. Use a unique constraint on room and time and report the conflict to the second group.",
+      "incorrect": "A successful count automatically reserves that time until the next database call. Two groups cannot both see a confirmation. Keep the two actions independent and collect a more accurate timestamp at the front desk."
+    }
+  },
+  {
+    "step": "dining-hall-reviews",
+    "correct": {
+      "flaw": "The server keeps the submitted markup as is and the display treats it as page content with no trusted formatting check.",
+      "consequence": "Opening someone's saved review can execute unwanted content in the reader's account context instead of just displaying their words.",
+      "fix": "Use a maintained allow-list sanitizer for the permitted emphasis and safe links before handing the body to the HTML renderer."
+    },
+    "incorrect": {
+      "flaw": "The formatting controls make all reviews trusted by the time ReviewList gets their stored HTML.",
+      "consequence": "A reader can see only harmless text, because saving a review removes active markup automatically.",
+      "fix": "Hide a few more editor controls and keep rendering all stored HTML unchanged."
+    },
+    "terms": "ReviewList, text, formatting, sanitation, editor, safe links.",
+    "independent": {
+      "correct": "The display trusts stored markup even though the formatting editor cannot vouch for everything the server accepted. A student who opens the review could have active content act with their account's privileges. Allow just the intended formatting with a trusted sanitizer before rendering the review.",
+      "incorrect": "The formatting toolbar guarantees that whatever the server stores is safe to render. A reader can therefore only see harmless content in another student's comment. Keep rendering the stored markup unchanged and remove a button from the toolbar."
+    }
+  },
+  {
+    "step": "game-jam-release-bot",
+    "correct": {
+      "flaw": "ReleaseBot replaces the team's branch with a squash based on its earlier fetch, overwriting intervening history.",
+      "consequence": "A fix merged during tonight's build can vanish from main, so tomorrow's build can omit a change it was required to include.",
+      "fix": "Squash the pull request at merge time and let the nightly job tag and publish the revision it built without replacing main."
+    },
+    "incorrect": {
+      "flaw": "Squashing and force-updating main changes the appearance of the log while preserving all later commits on that branch.",
+      "consequence": "Tomorrow's build will therefore contain a teammate's fix pushed during tonight's build.",
+      "fix": "Keep replacing shared main with the nightly squash and put the missing commit titles in the release notes."
+    },
+    "terms": "ReleaseBot, squash, shared main, fetch, changelog, history.",
+    "independent": {
+      "correct": "The nightly job replaces shared history using the version it checked out before the build. A fix merged after checkout can be absent from the following night's build even though it was on main first. Let the job tag the exact revision it shipped and squash pull requests when they are merged.",
+      "incorrect": "A force update only changes the display of history and preserves later commits. Tomorrow's build is guaranteed to contain the late fix. Continue replacing main with the earlier nightly snapshot and note the missing titles separately."
+    }
+  },
+  {
+    "step": "dorm-keypad-lockout",
+    "correct": {
+      "flaw": "Ready's two wrongCode conditions omit the exact comparison value two.",
+      "consequence": "In the model the first two invalid entries leave the count at two, then the third starts no lockout timer because neither transition applies.",
+      "fix": "Make the locking side inclusive at two prior failures, retaining the five-minute transition that resets the count."
+    },
+    "incorrect": {
+      "flaw": "The two guards both match at two, so the machine can execute two transitions for a single event.",
+      "consequence": "That overlap locks the machine twice rather than leaving it in Ready at the specified boundary.",
+      "fix": "Keep the existing guards and halve the timeout to offset the two locks."
+    },
+    "terms": "Ready, timer, state, third event, guard, counter.",
+    "independent": {
+      "correct": "The comparison on neither outgoing edge accepts a previous count of two. On the third incorrect code the machine remains Ready and its lock timer never starts. Include two in the locking guard while leaving counts zero and one on the incrementing path.",
+      "incorrect": "Both guards fire when the count is two. The controller locks twice on the same third failure. Keep the existing guards and just shorten the timeout so the duplicate lock clears sooner."
+    }
+  },
+  {
+    "step": "bruin-monopoly-views",
+    "correct": {
+      "flaw": "The class view puts concrete phone and TV fields on Game; the payRent message order in the sequence view has no clock attached.",
+      "consequence": "A wall display would require another field and update path in Game, violating the promise that adding screens leaves the rules alone.",
+      "fix": "Publish balance changes to subscribed displays and time from the rent tap to the final visible repaint across the TV and all three phones."
+    },
+    "incorrect": {
+      "flaw": "The class view uses only an abstract screen, and the order of payRent messages proves a numeric upper bound on response time.",
+      "consequence": "A wall display can register in the current proposal without touching Game.",
+      "fix": "Approve both claims unchanged, using the arrow order as sufficient proof of the one-second deadline."
+    },
+    "terms": "class diagram, sequence, Game, screens, rent, timing.",
+    "independent": {
+      "correct": "Game owns concrete screen references, and the arrows put calls in order without giving their durations. Adding a fourth type of display requires another edit to Game. Make each display subscribe to balance events and measure tap-to-visible latency on the last of four screens.",
+      "incorrect": "The game depends only on an abstract screen and the order of calls proves the time limit. A new projector can be installed without touching Game. Approve the design unchanged because a sequence of four calls proves it is fast."
+    }
+  },
+  {
+    "step": "study-group-chat",
+    "correct": {
+      "flaw": "A shows the new message only when the POST brings a rendered page back, whereas B draws a pending copy on the sender's screen before posting.",
+      "consequence": "Both open in under 5 s at 0.5 s and 4 s; B's 50 ms local display beats 200 ms while A's 500 ms reply misses it.",
+      "fix": "I would approve B while pending counts and revisit the choice if seeing confirmed delivery became the condition."
+    },
+    "incorrect": {
+      "flaw": "B waits for a confirmed server page before showing the message, while A displays its own local pending copy immediately.",
+      "consequence": "The campus measurements show that A meets the 0.2-second send budget and that B exceeds the 5-second opening budget.",
+      "fix": "Choose A for the current requirements because B fails both measured deadlines."
+    },
+    "terms": "browser, POST, local, response, deadline, approval.",
+    "independent": {
+      "correct": "A waits for the rendered page to come back while B immediately shows a local pending message. Both open within five seconds; only B displays the send inside 200 milliseconds. I would choose B while pending counts and reconsider if the user must see server confirmation.",
+      "incorrect": "B waits for the page response, whereas A draws a local pending message immediately. A alone meets the send deadline and B exceeds five seconds on opening. Approve A for today's requirements because the measurements rule out B."
+    }
+  }
+]

@@ -23,7 +23,7 @@ function patterns(list) {
 // 1 names the concept and gives its review question, 2 gives only the
 // scenario, 3 and 4 have the learner write the scenario, and 4 shows two
 // diagrams to decide between.
-const MIN_WORDS = { 1: 25, 2: 35, 3: 40, 4: 45 };
+const MIN_WORDS = { 1: 3, 2: 35, 3: 40, 4: 45 };
 const WRITES_SCENARIO = /\*\*You write (it\.|the scenario:)\*\*/;
 
 test('every step is a design review with a stable key, a level, and a knowledge check', () => {
@@ -71,7 +71,7 @@ test('the reviews get harder: levels never go down, and each level removes suppo
     }
     assert.ok(review.min_words >= MIN_WORDS[level], label(entry) + ' asks for at least ' + MIN_WORDS[level] + ' words');
     // Every comment box starts with the headings of its parts: the local
-    // model's check sorts a comment by them. Only level 1 also prefills words.
+    // model's check sorts a comment by them. Only level 1 may prefill prose.
     const prefilled = String(review.scaffold || '').split('\n').filter(line => line.trim());
     assert.ok(prefilled.length >= 3, label(entry) + ' prefills the headings of its parts');
     if (level > 1) {
@@ -137,12 +137,30 @@ test('every pattern compiles, and the anchors name elements the diagrams draw', 
   }
 });
 
+test('every evidence rule has nonempty alternatives for each required observation', () => {
+  for (const entry of reviews) {
+    const evidence = entry.review.key.evidence;
+    assert.deepEqual(Object.keys(evidence).sort(), ['consequence', 'fix', 'flaw'], label(entry));
+    for (const [name, rule] of Object.entries(evidence)) {
+      const context = label(entry) + ' ' + name;
+      assert.ok(Array.isArray(rule.required) && rule.required.length, context);
+      for (const group of [...rule.required, rule.contrary]) {
+        assert.ok(Array.isArray(group) && group.length, context);
+        for (const pattern of group) {
+          assert.equal(typeof pattern, 'string', context);
+          assert.doesNotMatch('', new RegExp(pattern), context + ' cannot match empty text');
+        }
+      }
+    }
+  }
+});
+
 test('the key names a diagram element, and no review carries the retired signal patterns', () => {
   for (const entry of reviews) {
     const r = entry.review;
     // A comment is "Convincing" only if it names an anchored element, so the key must be able to.
     assert.ok(r.anchors.some(anchor => new RegExp(anchor.pattern, 'i').test(r.key.flaw)), label(entry) + ' key names an anchored element');
-    // The check compares meaning with the model and no longer reads keyword patterns.
+    // The retired signal count used to veto a correct paraphrase missing those terms.
     assert.equal(r.signals, undefined, label(entry) + ' has no signals');
   }
 });
@@ -153,4 +171,14 @@ test('a scaffold leaves the learner\'s minimum word count to write', () => {
     assert.equal(Core.ownWordCount(entry.review, entry.review.scaffold), 0, label(entry));
     assert.equal(Core.canCompare(entry.review, entry.review.scaffold), false, label(entry));
   }
+});
+
+test('a one-sentence diagnosis opens the first comparison, with or without the scaffold', () => {
+  const Core = require('../../js/tutorial-design-review-core.js');
+  const first = reviews[0].review;
+  for (const answer of first.key.accept_flaws) {
+    assert.ok(Core.canCompare(first, answer), answer);
+    assert.ok(Core.canCompare(first, first.scaffold.replace('Flaw:', 'Flaw: ' + answer)), answer);
+  }
+  assert.equal(Core.canCompare(first, first.previous_scaffold), false);
 });

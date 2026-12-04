@@ -178,6 +178,62 @@ function scriptedGenerate(replies) {
   };
 }
 
+const paymentKey = {
+  flaw: 'PaymentGateway exposes Stripe-specific details that belong inside StripeGateway.',
+  accept_flaws: [
+    'The PaymentGateway interface still has Stripe in the interface, even though that should be abstracted away in the StripeGateway.',
+    'PaymentGateway exposes Stripe-specific types to its callers.',
+  ],
+  consequence: 'Another payment provider requires changes to the clients.',
+  fix: 'Use provider-neutral types in the interface and translate them inside each gateway.',
+};
+
+test('a complete accepted diagnosis on its own earns only flaw credit, even with empty scaffold fields', async () => {
+  const { judgeReview } = await judgeModule();
+  const diagnosis = paymentKey.accept_flaws[0];
+  for (const review of [diagnosis, '**Flaw:** ' + diagnosis + '\nWhat goes wrong:\nFix:',
+    'Flaw:\nWhat goes wrong:\nFix: ' + diagnosis,
+    diagnosis.toLowerCase().replace(',', '').replace('interface still', 'interface\n still'),
+    paymentKey.accept_flaws[1].replace('PaymentGateway', '`PaymentGateway`'), paymentKey.flaw]) {
+    const result = await judgeReview({ key: paymentKey, review });
+    assert.deepEqual(result.verdicts, { flaw: 'yes', consequence: 'no', fix: 'no' });
+    assert.equal(result.acceptedFlaw, true);
+    assert.deepEqual(result.ratings, { correctness: 'close', convincingness: 'not-yet' });
+    assert.equal(result.quotes.consequence, '');
+    assert.equal(result.quotes.fix, '');
+  }
+});
+
+test('a labeled accepted diagnosis leaves the model to assess the other two claims on their evidence', async () => {
+  const { judgeReview } = await judgeModule();
+  const flaw = 'Flaw: ' + paymentKey.accept_flaws[1];
+  const consequence = 'What goes wrong: A new payment option takes edits throughout checkout.';
+  const fix = 'Fix: Leave the interface as it is.';
+  const model = scriptedGenerate(['YES', 'NO']);
+  const result = await judgeReview({ key: paymentKey, review: [flaw, consequence, fix].join('\n'), generate: model.generate });
+  assert.deepEqual(result.verdicts, { flaw: 'yes', consequence: 'yes', fix: 'no' });
+  assert.equal(result.acceptedFlaw, true);
+  assert.deepEqual(result.quotes, { flaw, consequence, fix });
+  assert.equal(model.calls.length, 2);
+});
+
+test('novel wordings and reversed or disputed claims go to the semantic judge intact', async () => {
+  const { judgeReview } = await judgeModule();
+  for (const [claim, reply] of [
+    ['The payment contract gives away the vendor it wraps.', 'YES'],
+    ['PaymentGateway never exposes Stripe-specific types to its callers.', 'NO'],
+    [paymentKey.accept_flaws[1] + ' I disagree with that claim.', 'NO'],
+  ]) {
+    const model = scriptedGenerate([reply]);
+    const review = 'Flaw: ' + claim + '\nWhat goes wrong:\nFix:';
+    const result = await judgeReview({ key: paymentKey, review, generate: model.generate });
+    assert.equal(result.acceptedFlaw, false);
+    assert.equal(model.calls.length, 1);
+    assert.ok(model.calls[0].user.includes(paymentKey.flaw) && model.calls[0].user.includes(claim));
+    assert.deepEqual(result.verdicts, { flaw: reply.toLowerCase(), consequence: 'no', fix: 'no' });
+  }
+});
+
 test('a comment that labels its three parts is compared part by part without a sorting call', async () => {
   const { judgeReview } = await judgeModule();
   const model = scriptedGenerate(['YES', 'NO', 'YES']);

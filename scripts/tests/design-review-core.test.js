@@ -36,6 +36,23 @@ test('words prefilled by a scaffold do not count toward the minimum, kept or del
   assert.equal(Core.canCompare(scaffolded, scaffolded.scaffold + ' PayPal needs new types'), true);
   assert.equal(Core.canCompare(scaffolded, scaffolded.scaffold + ' PayPal needs types'), false);
   assert.equal(Core.ownWordCount(scaffolded, 'Every caller changes for PayPal'), 5, 'a rewritten comment counts in full');
+  assert.equal(Core.ownWordCount(scaffolded, 'Stripe types permeate the interface'), 5, 'using the same vocabulary in a new sentence counts');
+});
+
+test('saved drafts keep student additions while the previous supplied answer earns no credit', () => {
+  const current = {
+    min_words: 6,
+    scaffold: 'Flaw:\nWhat goes wrong:\nFix:',
+    previous_scaffold: 'Flaw: The provider is exposed in the interface.\nWhat goes wrong:\nFix:',
+  };
+  const answer = 'The PaymentGateway interface still has Stripe in the interface, even though that should be abstracted away in the StripeGateway.';
+  const saved = current.previous_scaffold.replace('interface.', 'interface. ' + answer);
+  assert.equal(Core.ownWordCount(current, current.previous_scaffold), 0);
+  assert.equal(Core.ownWordCount(current, saved), Core.wordCount(answer));
+  assert.equal(Core.canCompare(current, answer), true);
+  assert.equal(Core.reviewForCheck(current, saved), 'Flaw: ' + answer + '\nWhat goes wrong:\nFix:');
+  const revision = 'Flaw: ' + answer + '\nWhat goes wrong: Clients change with each provider.\nFix: Use payment types owned by our app.';
+  assert.equal(Core.reviewForCheck(current, revision), revision);
 });
 
 test('comparing too early is refused; comparing in time passes the step and keeps the compared comment', () => {

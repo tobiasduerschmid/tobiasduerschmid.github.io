@@ -65,26 +65,30 @@
     return words(text).length;
   }
 
-  /**
-   * Words the learner wrote. A worked example's `scaffold` prefills part of
-   * the comment; each scaffold word is discounted once, wherever it appears,
-   * so neither keeping nor deleting the scaffold changes what the learner
-   * must add.
-   */
+  /** Remove an intact starter at the beginning of a line, preserving the learner's additions. */
+  function stripScaffold(draft, scaffold, keepLabels) {
+    if (!scaffold) return draft;
+    var starters = scaffold.trim().split(/\r?\n/).map(function (line) { return line.trim(); }).filter(Boolean);
+    return String(draft == null ? '' : draft).split('\n').map(function (line) {
+      var content = line.trimStart();
+      var starter = starters.find(function (prefix) {
+        return content.startsWith(prefix) &&
+          (prefix.endsWith(':') || content.length === prefix.length || /\s/.test(content.charAt(prefix.length)));
+      });
+      if (!starter) return line;
+      var label = keepLabels ? starter.match(/^[^:]+:/) : null;
+      return (label ? label[0] : '') + content.slice(starter.length);
+    }).join('\n');
+  }
+
+  /** Previous versions may have supplied an answer. Keep the section labels for the judge. */
+  function reviewForCheck(spec, draft) {
+    return stripScaffold(draft, spec && spec.previous_scaffold, true);
+  }
+
+  /** Independently written prose counts in full, even when it uses the starter's vocabulary. */
   function ownWordCount(spec, draft) {
-    var remaining = {};
-    words(spec && spec.scaffold).forEach(function (word) {
-      var key = word.toLowerCase();
-      remaining[key] = (remaining[key] || 0) + 1;
-    });
-    return words(draft).filter(function (word) {
-      var key = word.toLowerCase();
-      if (remaining[key] > 0) {
-        remaining[key] -= 1;
-        return false;
-      }
-      return true;
-    }).length;
+    return wordCount(stripScaffold(reviewForCheck(spec, draft), spec && spec.scaffold, false));
   }
 
   function minWords(spec) {
@@ -176,10 +180,8 @@
   }
 
   /**
-   * Coaching after a check: one line for every criterion that is not YES,
-   * from its ladder. `attempt` is 1 for the first check; later checks climb
-   * the ladder (orient, then diagnose, then scaffold) and stay on its last
-   * rung.
+   * Select private guidance for the model. Later checks progress from
+   * orientation to diagnosis to scaffolding, then stay on the last rung.
    */
   function coaching(spec, verdicts, attempt) {
     var rung = Math.max(0, Math.floor(Number(attempt) || 1) - 1);
@@ -208,6 +210,7 @@
     MAX_DRAFT_CHARS: MAX_DRAFT_CHARS,
     CRITERIA: CRITERIA,
     wordCount: wordCount,
+    reviewForCheck: reviewForCheck,
     ownWordCount: ownWordCount,
     minWords: minWords,
     canCompare: canCompare,
@@ -216,7 +219,6 @@
     isPassed: isPassed,
     addCheck: addCheck,
     reveal: reveal,
-    ladderFor: ladderFor,
     coaching: coaching,
     wrongClaimNotes: wrongClaimNotes,
   };

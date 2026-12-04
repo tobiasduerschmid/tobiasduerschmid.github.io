@@ -8,8 +8,9 @@
  *    sorted by those labels. Otherwise, and for whatever the labels leave
  *    open, the sentences are numbered and the model sorts them (one call,
  *    without the key).
- * 2. Comparing (one call for each part that has sentences). The model reads
- *    those sentences next to the key's point and answers YES, PARTLY, or NO.
+ * 2. Comparing. Authored examples and evidence rules recognize concrete
+ *    assertions and counterclaims. For an unfamiliar phrasing, the model
+ *    compares the learner's selected sentences with the course answer.
  * Judging one claim against one point is what tells a comment's reasoning and
  * conclusions from its vocabulary. Shown the whole comment, the model credited
  * most comments that shared the key's words, whatever cause, outcome, or fix
@@ -22,6 +23,8 @@
  * Every prompt fits the ONNX engine's 768-token input limit: the comment is
  * capped at REVIEW_LIMITS.maxReviewChars and each key text at maxKeyChars.
  */
+
+import { isProposedAction, readReviewEvidence } from './design-review-evidence.mjs';
 
 export const REVIEW_CRITERIA = Object.freeze(['flaw', 'consequence', 'fix']);
 
@@ -129,8 +132,7 @@ export function passagesOf(review) {
 
 /**
  * The sorting the learner wrote: a label at the start of a passage opens a
- * section that runs to the next label. Routing by the learner's own structure
- * judges nothing; every claim is still compared by the model.
+ * section that runs to the next label.
  * @returns {{parts: {flaw: number[], consequence: number[], fix: number[]}, labeled: string[], unlabeled: number[]}}
  *   parts: passage indexes per criterion (a passage that is only a label is in none);
  *   labeled: the criteria the comment has a label for;
@@ -245,9 +247,8 @@ export function rateReview(verdicts, { anchors = [] } = {}) {
  * one-sentence comment, and any part the model's reply cannot be read for,
  * is the whole comment.
  */
-async function sortPassages(passages, { generate, signal }) {
+async function sortPassages(passages, sections, { generate, signal, evidence }) {
   const everyPassage = passages.map((_, index) => index);
-  const sections = labeledSections(passages);
   const byLabels = sections.labeled.length >= REVIEW_LIMITS.minLabeledParts;
   const leftOpen = !byLabels || sections.unlabeled.length > 0 || sections.labeled.length < REVIEW_CRITERIA.length;
   let sorted = null;
@@ -266,32 +267,96 @@ async function sortPassages(passages, { generate, signal }) {
       parts[criterion] = sorted ? sorted[criterion] : everyPassage;
     }
   }
+  if (evidence && !sections.labeled.length && passages.length >= 3) recoverMisplacedProse(parts, passages);
   return parts;
+}
+
+// The model sometimes assigns the proposed change to the outcome, or a
+// scenario to the fix. Correct an exclusively misplaced selection before
+// comparing it. The new passages still have to earn credit on their meaning.
+function recoverMisplacedProse(parts, passages) {
+  const actions = [];
+  const observations = [];
+  passages.forEach((text, index) => {
+    if (isProposedAction(text)) actions.push(index);
+    else observations.push(index);
+  });
+  if (!actions.length || observations.length < 2) return;
+  for (const name of REVIEW_CRITERIA) {
+    const candidates = name === 'fix' ? actions : observations;
+    if (!parts[name].some(index => candidates.includes(index))) parts[name] = candidates;
+  }
+}
+
+// Keep the words in order, including negation. A keyword list or a longer
+// claim that quotes and then disputes an example needs a semantic comparison.
+function flawWording(text) {
+  return text.toLowerCase()
+    .replace(/[‘’]/g, "'").replace(/[‐‑]/g, '-').replace(/[`“”"]/g, '')
+    .replace(/,/g, ' ').replace(/[.!]+\s*$/, '').replace(/\s+/g, ' ').trim();
+}
+
+function acceptedFlaw(passages, sections, key) {
+  if (!Array.isArray(key.accept_flaws) || !key.accept_flaws.length) return null;
+  const examples = new Set([key.flaw, ...key.accept_flaws].map(flawWording));
+  const matches = indexes => indexes.length > 0 &&
+    examples.has(flawWording(indexes.map(at => passages[at].replace(LEADING_LABEL, '')).join(' ')));
+  const flaw = [...sections.unlabeled, ...sections.parts.flaw];
+  const all = [...flaw, ...sections.parts.consequence, ...sections.parts.fix].sort((a, b) => a - b);
+  // Typing at the end of an empty starter can put the sole diagnosis under
+  // "Fix:". Its meaning is already known, regardless of that label.
+  if (matches(all)) return { indexes: all, standalone: true };
+  if (matches(flaw)) return { indexes: flaw, standalone: false };
+  return null;
 }
 
 /**
  * Judge one comment. `generate(messages, {maxTokens, signal})` resolves to
- * {text, finishReason}; it is the runtime's generate. The comment is sorted
- * into its parts (see sortPassages; at most one generation), then one
- * comparison per criterion follows in REVIEW_CRITERIA order;
- * `onCriterion(name, index)` reports progress before each. A part with no
- * sentences is NO without a generation.
- * @returns {Promise<{verdicts, quotes, unread: string[], anchors: string[], ratings}>}
+ * {text, finishReason}; it is the runtime's generate. Authored evidence can
+ * resolve each part directly. The remaining points use at most one sorting
+ * call and one semantic comparison per point. `onCriterion(name, index)`
+ * reports progress before each result. Empty parts are NO. A listed
+ * standalone diagnosis earns only flaw credit.
+ * @returns {Promise<{verdicts, quotes, acceptedFlaw: boolean, unread: string[], anchors: string[], ratings}>}
  *   quotes: per criterion, the learner's own sentences the verdict rests on.
+ *   acceptedFlaw: the author explicitly accepts the learner's complete diagnosis.
  *   unread: the criteria whose comparison reply could not be read (they count as NO).
  */
 export async function judgeReview({ key, review, anchors = [], generate, signal, onCriterion = () => {} }) {
+  signal?.throwIfAborted();
   const passages = passagesOf(review);
-  const parts = await sortPassages(passages, { generate, signal });
+  const sections = labeledSections(passages);
+  const knownFlaw = acceptedFlaw(passages, sections, key);
+  // Prose before any heading is available for every criterion. Once the
+  // learner labels a passage, use it only for the point they assigned it to.
+  const readings = {};
+  if (key.evidence && !knownFlaw?.standalone) {
+    for (const criterion of REVIEW_CRITERIA) {
+      const indexes = [...sections.unlabeled, ...sections.parts[criterion]];
+      const candidates = indexes.map(at => ({
+        quote: passages[at], text: passages[at].replace(LEADING_LABEL, ''), labeled: sections.parts[criterion].includes(at),
+      }));
+      readings[criterion] = readReviewEvidence(key.evidence[criterion], criterion, candidates);
+    }
+  }
+  const allRead = REVIEW_CRITERIA.every(criterion => readings[criterion]);
+  const parts = knownFlaw?.standalone || allRead ? { flaw: [], consequence: [], fix: [] }
+    : await sortPassages(passages, sections, { generate, signal, evidence: key.evidence });
+  if (knownFlaw) parts.flaw = knownFlaw.indexes;
   const verdicts = {};
   const quotes = {};
   const unread = [];
   for (const [index, criterion] of REVIEW_CRITERIA.entries()) {
     signal?.throwIfAborted();
     onCriterion(criterion, index);
-    const claim = parts[criterion].map(at => passages[at]).join(' ');
+    let claim = parts[criterion].map(at => passages[at]).join(' ');
     let verdict = 'no';
-    if (claim) {
+    if (knownFlaw && criterion === 'flaw') {
+      verdict = 'yes';
+    } else if (readings[criterion]) {
+      verdict = readings[criterion].verdict;
+      claim = readings[criterion].quote;
+    } else if (claim) {
       const result = await generate(comparisonMessages({ criterion, key, claim }), { maxTokens: REVIEW_LIMITS.comparisonOutputTokens, signal });
       signal?.throwIfAborted();
       const read = parseComparison(result?.text);
@@ -302,5 +367,5 @@ export async function judgeReview({ key, review, anchors = [], generate, signal,
     quotes[criterion] = claim;
   }
   const named = anchorsNamed(review, anchors);
-  return { verdicts, quotes, unread, anchors: named, ratings: rateReview(verdicts, { anchors: named }) };
+  return { verdicts, quotes, acceptedFlaw: Boolean(knownFlaw), unread, anchors: named, ratings: rateReview(verdicts, { anchors: named }) };
 }

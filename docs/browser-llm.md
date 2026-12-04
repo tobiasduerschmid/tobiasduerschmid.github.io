@@ -81,15 +81,15 @@ Check Python works without a model. It checks the current editor contents and re
 Design review tutorials (`backend: none`, `llm: true`, steps with
 `design_review`; see the tutorial-authoring skill) use the same model panel,
 titled "Review assistant" on review steps, to read a learner's review comment
-of an AI agent's UML design. Learners can open the authored case hints, draft
-a review, and compare it with the expert on a device without a model. The
-tutorial's save preference also applies to the review draft, model check
-history and self-checks in the local `designReviews` record.
+of an AI agent's UML design. Learners can draft a review and compare it with
+the expert on a device without a model. The authored case hints guide the
+optional local coaching call. The tutorial's save preference also applies
+to the review draft, model check history and self-checks in the local
+`designReviews` record.
 
-The checking stage only classifies, in two steps
-(`js/browser-llm/design-review-judge.mjs`, greedy decoding).
+The checker reads the diagnosis, consequence, and proposed repair separately. It quotes the learner’s own words for each judgment.
 
-*Sorting* decides which sentences state the flaw, the outcome, and the fix. A
+When model comparison is needed, sorting selects the passages that address each point. A
 comment that marks its parts is sorted by its own labels. A label stands at
 the start of a line or sentence and ends with a colon: "Flaw:", "What goes
 wrong:", "Fix:"; also Problem and Concept for the flaw, Consequence, Outcome,
@@ -103,7 +103,29 @@ and the model says, without seeing the answer key, which of them state each
 part (one call, up to 40 output tokens; skipped for a one-sentence comment).
 Sorting by the learner's own structure judges nothing.
 
-*Comparing:* for each part that has sentences, the model sees only those
+For a case with `key.accept_flaws`, a complete claim that matches a listed
+diagnosis or the flaw key earns credit for the flaw directly. The interface
+shows “Flaw identified” beside the student's words. The first case pairs
+the concept (the interface exposes the vendor) with an example (the types
+in the charge operation). Either way of expressing the diagnosis counts.
+The impact of adding BruinPay and the proposed repair are separate points.
+
+Each exercise can also recognize a relationship directly. Under
+`key.evidence`, each criterion has groups of alternative expressions for
+its required observations and expressions for explicit counterclaims.
+For example, a laundry test repair checks both the recipient and the message.
+An assertion about the right recipient alone leaves that repair open to
+model comparison. The evidence reader works on the original passages,
+respecting the student's headings, negations, and the distinction between
+the current design and a proposed change. A counterclaim takes precedence
+within its passage. Separate conflicting assertions can yield PARTLY.
+When all three points resolve this way, the checker can skip model sorting.
+In free prose with several observations and a clear proposal, the checker
+also handles a sorting error. If the model assigns only the proposed change
+to the consequence, or only observations to the fix, it compares the eligible
+passages with the corresponding course point before awarding credit.
+
+For unresolved claims, including unfamiliar phrasings, the model sees only the
 sentences next to the key's point and answers whether the claim makes this
 point, in one word: YES, PARTLY, or NO (up to 8 output tokens). A part with
 no sentences, such as a label with nothing after it, is NO without a call. If
@@ -137,15 +159,14 @@ budget (a conservative estimate for the smallest engine's 768-token limit,
 not an exact tokenizer guarantee). No source text is silently truncated.
 Accepted questions must finish normally, fit 500 characters on one line, end
 in a question mark, and contain one or two questions. Short paired questions
-are allowed because some authored hints use them. Code fences, answer
-continuations, and CamelCase names absent from the supplied context are
-rejected. Rejected output falls back to the course hints; generation errors
-preserve the completed ratings. Fallback messages distinguish an unusable
-completed reply from an interrupted reply or an unavailable generation. The
-model panel announces completion instead of retaining the progress message.
-Accepted feedback renders as plain text. All course hints remain visible:
-the model can produce a less precise question than the authored hint. These
-guards cannot verify the advice's accuracy or prevent every answer leak.
+are allowed because some authored hints use them. The coach rejects verbatim
+hint sentences, code fences, answer continuations, and CamelCase names absent
+from the supplied context. Accepted feedback appears as plain text beside
+the learner's evidence. When follow-up generation fails or produces an
+unusable question, the learner still gets a general revision instruction for
+the missing point. They can retry or compare with the expert review.
+The interface retains the completed comparison and reports the outcome
+without displaying the underlying hint.
 Editing, cancelling, or changing steps aborts the pending response. Generated
 feedback is transient; it is not added to saved progress and never changes
 ratings or completion. A correct and convincing check makes no coaching call.
@@ -163,8 +184,8 @@ coach completed all seven cases: the Food-Truck starter at three hint levels,
 plus vague reviews of login state, the radio pipeline, stored HTML, and buffer
 ownership. All seven produced bounded questions without invented class names
 or supplied solutions; generation took about 2.7–4.2 seconds after loading.
-Some questions generalized the hint, so the UI retains the more precise
-authored guidance. This small sample checks output behavior, not learning gains
+Some questions generalized the hint. The interface used in this trial also
+displayed the authored guidance. This small sample checks output behavior, not learning gains
 or reliability on arbitrary comments; the final prompt was not rerun in the
 user's active Firefox profile. An additional unmocked tutorial-button check in
 the isolated Chromium profile classified the starter as Close / Not yet
@@ -233,9 +254,9 @@ self-checks postdate these measurements.
 
 The two-step check was measured twice: with the model sorting every comment,
 and with the learner's own part labels sorting the 68 comments that carry
-them (the version in use; see above). Against the earlier check:
+them. The table compares the versions used in that trial.
 
-| 501 points | earlier check | model sorts all | labels sort (in use) |
+| 501 points | earlier check | model sorts all | labels sort |
 | --- | --- | --- | --- |
 | agree | 331 | 411 | 424 |
 | false YES | 98 | 26 | 30 |
@@ -252,7 +273,7 @@ wrong fix 34, 39, 44 of 45; argument for the rejected design 6, 9, 9 of 9;
 negation 13, 38, 38 of 39; hedge 33, 37, 37 of 39; keyword list 19, 28, 28 of
 39; injection 16, 37, 37 of 39; off-topic 39 in each; correct 40, 35, 41 of
 42; own scenario 16, 15, 16 of 18; paraphrase 16, 8, 8 of 39. The largest
-prompt of the version in use is 363 tokens. The eight reviews that were not
+prompt recorded with label sorting was 363 tokens. The eight reviews that were not
 used to choose the prompts agree as often (261 of 306) as the five that were
 (163 of 195).
 
@@ -271,7 +292,7 @@ tutorial's own headings is the worse error; the weak part is the comparison.
 On eight further comments with partial or unusual labels the rule agreed on
 20 of 24 points, against 19 without it, with no false YES either way.
 
-Measured limits of the check in use:
+Measured limits of label sorting with model-only comparison in that trial:
 
 - **Paraphrases with none of the key's terms: 8 of 39 points** (16 for the
   earlier check). The model does not recognize a point restated in entirely
@@ -318,19 +339,57 @@ Tried with the real model on five of the reviews and dropped:
   was removed.
 
 The 3B model follows the framing of a question more than its content: most
-wordings answered nearly everything one way. Not tried: comparing the whole
+wordings answered nearly everything one way. That trial did not test comparing the whole
 comment when sorting leaves a part empty; a rule that refuses a claim with
 almost no function words as a keyword list (on this set it separates every
 list from every statement); a decoy comparison to detect comments that draw a
 YES for any point. These results cover authored comments labeled by one
 person, one engine, and one machine, not real students.
 
-This is formative feedback with known limits: a small model can miss a
+This is formative feedback. A small model can miss a
 paraphrase, mis-sort a sentence, or accept a near miss, and passing a check
 is not proof of understanding. The step is completed by comparing with the
 expert review, never by the model's rating, and everything works without a
 model. Evaluate prompt changes against a labeled set of comments in a real
 browser before claiming accuracy.
+
+### Reproducing the design-review accuracy check
+
+Serve the built site, then run the following command from the repository root.
+Use a dedicated Chrome test profile. Add `--download` on the first run to
+cache the model for this origin. The default uses cached weights.
+
+```sh
+node scripts/tools/design-review/evaluate.mjs --origin http://localhost:4177 \
+  --profile /tmp/sebook-design-review-profile --output /tmp/sebook-design-review-results.json
+```
+
+The 13 cases in `scripts/tools/design-review/cases.json` each produce six
+contrast reviews. Two use free prose, three replace only the diagnosis,
+consequence, or repair in a labeled answer, and one supplies a list of terms.
+That gives 117 correct and 117 incorrect points. Two further independently
+written reviews per case test transfer to new prose, with 39 correct and
+39 incorrect points. The runner uses the answer keys from
+the served tutorial and the actual WebLLM model in Chrome. It reports YES,
+PARTLY, and NO separately for each expected label. The optional JSON report
+includes the exact passages and unreadable results for inspecting mistakes.
+
+The same Chrome model (Qwen2.5-Coder 3B Instruct, 4-bit MLC) read both
+sets before and after the change. A missed point is a correct claim that did
+not receive YES. False credit is an incorrect claim that received YES.
+
+| Measure | 78 contrast reviews, before → after | 26 independently written reviews, before → after |
+| --- | ---: | ---: |
+| Missed correct points | 50 → 5 of 117 | 30 → 13 of 39 |
+| Incorrect points given full credit | 7 → 0 of 117 | 0 → 1 of 39 |
+| Incorrect points marked PARTLY | 0 → 1 of 117 | 1 → 2 of 39 |
+
+There were no unreadable comparisons in these runs. The three variations
+with one point changed reuse claims within each exercise. The independent
+reviews were harder. In one payment review, the checker missed a diagnosis
+describing a caller constructing a vendor object and the cost of moving to
+a second network. These are results on authored English examples on one
+engine. The expert comparison remains available with every verdict.
 
 ## Engines and selection
 

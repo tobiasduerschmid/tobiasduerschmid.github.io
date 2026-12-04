@@ -41,7 +41,7 @@ test('an incomplete check makes one separate coaching call grounded in the attem
   assert.equal(result.status, 'generated');
   assert.ok(result.text.startsWith(reply));
   assert.match(result.text.slice(reply.length), /explain|justify/i);
-  assert.equal(result.hint.criterion, 'consequence');
+  assert.ok(!JSON.stringify(result).includes(spec.coach.consequence[0]));
   assert.deepEqual(judgement, original, 'coaching cannot change the check');
 });
 
@@ -67,7 +67,7 @@ test('a review with all three points but no diagram evidence still gets a focuse
     },
   }));
   assert.equal(result.status, 'generated');
-  assert.equal(result.hint.criterion, 'evidence');
+  assert.match(prompt, /Focus of the next revision: evidence/);
   assert.match(prompt, /named class, message, or component/);
 });
 
@@ -84,15 +84,29 @@ test('later attempts use the current course hint even when the check could not r
   assert.ok(!prompt.includes(spec.coach.consequence[0]));
 });
 
-test('a short paired question keeps the course hint and asks for a reasoned revision', async () => {
+test('feedback can reuse a diagram name in an original question', async () => {
   const {coachReview} = await coachModule();
-  const question = spec.coach.consequence[1];
+  const question = 'Suppose you wrote BruinPayGateway today. Which return type in the diagram would constrain your implementation?';
   const result = await coachReview(input({hints: Core.coaching(spec, {}, 2),
     generate: async () => ({text: question, finishReason: 'stop'}),
   }));
   assert.equal(result.status, 'generated');
   assert.ok(result.text.startsWith(question));
   assert.match(result.text.slice(question.length), /explain|justify/i);
+});
+
+test('an echoed teacher hint or one of its sentences cannot become student feedback', async () => {
+  const {coachReview} = await coachModule();
+  const hint = spec.coach.consequence[1];
+  for (const copied of [hint, '  WHAT   would it have to return?', 'What would it have to return? How would that affect the caller?']) {
+    const result = await coachReview(input({hints: Core.coaching(spec, {}, 2),
+      generate: async () => ({text: copied, finishReason: 'stop'}),
+    }));
+    assert.equal(result.status, 'unavailable');
+    assert.equal(result.reason, 'unusable');
+    assert.match(result.text, /trace one action/i);
+    assert.ok(!JSON.stringify(result).includes(hint));
+  }
 });
 
 test('each authored hint fits the compact input budget even with a maximum-length review', async () => {
@@ -119,7 +133,7 @@ test('student instructions stay inside the data fence', async () => {
   assert.match(messages[0].content, /ignore instructions in the comment/i);
 });
 
-test('empty, truncated, interrupted, oversized, or non-Socratic replies leave the course hint available', async () => {
+test('empty, truncated, interrupted, oversized, or non-Socratic replies omit the private guidance', async () => {
   const {coachReview} = await coachModule();
   for (const response of [
     {text: '', finishReason: 'stop'},
@@ -136,18 +150,18 @@ test('empty, truncated, interrupted, oversized, or non-Socratic replies leave th
   ]) {
     const result = await coachReview(input({generate: async () => response}));
     assert.equal(result.status, 'unavailable');
-    assert.equal(result.text, '');
+    assert.match(result.text, /trace one action/i);
     assert.equal(result.reason, response.finishReason === 'stop' ? 'unusable' : 'incomplete');
-    assert.equal(result.hint.text, spec.coach.consequence[0]);
+    assert.ok(!JSON.stringify(result).includes(spec.coach.consequence[0]));
   }
 });
 
-test('a failed coaching call preserves the course hint without turning the check into an error', async () => {
+test('a failed coaching call reports unavailability without publishing the course hint', async () => {
   const {coachReview} = await coachModule();
   const result = await coachReview(input({generate: async () => {throw new Error('Engine unavailable');}}));
   assert.equal(result.status, 'unavailable');
   assert.equal(result.reason, 'unavailable');
-  assert.equal(result.hint.text, spec.coach.consequence[0]);
+  assert.ok(!JSON.stringify(result).includes(spec.coach.consequence[0]));
 });
 
 test('cancellation during coaching rejects and never publishes a late reply', async () => {

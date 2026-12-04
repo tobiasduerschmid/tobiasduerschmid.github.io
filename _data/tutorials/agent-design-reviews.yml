@@ -24,8 +24,7 @@ learning_objectives:
 # a defensible recommendation so the reviewer must choose a disposition.
 # Every comment box starts with the headings of its parts (`scaffold`): the
 # local model's check sorts a comment by those headings and then compares each
-# part with the key (js/browser-llm/design-review-judge.mjs). Only level 1
-# also prefills words.
+# part with the key (js/browser-llm/design-review-judge.mjs).
 
 # The review questions of all lectures, collapsed, under every step.
 instructions_footer_include: agent-design-review-questions.html
@@ -50,10 +49,10 @@ steps:
   # ==========================================================================
   # Pedagogy: level 1, worked example with fading. A model review of the
   # lecture's Schedule design (L14 slides 66-68) shows the three parts of a
-  # comment; the learner's comment starts with the flaw already named and adds
-  # the consequence and the fix. Change impact analysis (L16 slide 28) supplies
-  # the Given. The design extends L16's PayPal example (slides 8-10): the
-  # gateway interface exists but leaks the provider's types (slide 23,
+  # comment. The learner can start with a one-sentence diagnosis and then
+  # trace the consequence and propose a fix. Change impact analysis (L16
+  # slide 28) supplies the Given. The design extends L16's PayPal example
+  # (slides 8-10): the gateway interface leaks the provider's types (slide 23,
   # "information hiding is not just public / private"). Only the two level 1
   # steps name their concept and give its review question; from level 2 on
   # the learner finds the concept. The case keeps only the claims that bear
@@ -64,7 +63,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      Information hiding keeps each design decision that is likely to change inside one class, so changing it later touches one class instead of many.
+      Information hiding lets a module keep a design decision behind its interface. If the payment provider changes, the classes that use that interface should still work.
 
       ### 🎯 You will learn to
 
@@ -84,7 +83,7 @@ steps:
       It names diagram elements, traces one change to its effect, and its fix removes the cause.
     design_review:
       level: 1
-      min_words: 25
+      min_words: 3
       request: |
         "Design the backend for pre-ordering from the food trucks on the Hill. Show me a class diagram first."
       story: |
@@ -98,8 +97,12 @@ steps:
       given: |
         Next quarter, every truck must also accept **BruinCard** through UCLA's own payment service, **BruinPay**. Which classes change to add it?
       task: |
-        The comment names the flaw. Add **what goes wrong** when BruinPay is added, and **the fix**.
+        What detail has the design failed to hide? Describe **the flaw** in your own words. One sentence is enough to start. To develop your review, explain **what goes wrong** when BruinPay is added and propose **a fix**.
       scaffold: |
+        Flaw:
+        What goes wrong:
+        Fix:
+      previous_scaffold: |
         Flaw: PaymentGateway is meant to hide which payment provider we use, but its operations take a StripeCard and return a StripeCharge, so Stripe's types leak into the classes that use it.
         What goes wrong:
         Fix:
@@ -134,14 +137,50 @@ steps:
             StripeGateway ..|> PaymentGateway
             @enduml
       key:
-        flaw: "PaymentGateway is meant to hide the payment provider, but its operations take a StripeCard and return a StripeCharge, so Stripe's SDK types leak into the classes that use it: OrderService, RewardsService, and Order."
+        flaw: "The payment interface exposes the vendor (Stripe) instead of hiding its identity inside the adapter. For example, PaymentGateway takes a StripeCard and returns a StripeCharge."
+        accept_flaws:
+          - "The PaymentGateway interface still has Stripe in the interface, even though that should be abstracted away in the StripeGateway."
+          - "PaymentGateway exposes Stripe-specific types to its callers."
+          - "Stripe details belong inside StripeGateway, but they leak through PaymentGateway."
+          - "PaymentGateway leaks Stripe types."
+          - "The gateway advertises Stripe in its public API."
         consequence: "Adding BruinPay changes the PaymentGateway interface and every class that names a Stripe type (OrderService, RewardsService, Order); a BruinPay gateway cannot even return a StripeCharge. One new class should have been enough."
         fix: "Declare PaymentGateway with provider-neutral types of our own (for example PaymentMethod and Receipt) and keep Stripe's types inside StripeGateway, so a new provider is one new class implementing the interface."
         accept_fixes:
           - "map Stripe objects to our own types inside StripeGateway"
           - "an adapter per provider behind domain types"
+        evidence:
+          flaw:
+            required:
+              - ['(interface|gateway|contract|signature|abstraction).*(expos|leak|depend|mention|nam(e|es)|take|accept|return).*(provider|vendor|stripe)',
+                 '(?:stripe|vendor|provider).*?(expos|leak|escap|part of the .*contract)',
+                 '(caller|client).*(must|has to|have to|needs? to).*(use|know|speak|pass|return).*stripe',
+                 'knowledge of stripe escapes',
+                 'interchangeable gateway exposes the choice']
+            contrary:
+              - '(already|successfully|completely|automatically) (hid|abstract|shield|isolat)'
+              - 'only (the )?(concrete|stripe) gateway (knows|uses|depends)'
+              - 'copied twice.*slow'
+          consequence:
+            required:
+              - ['(chang|edit|modif|rework|rewrit).*(interface|contract|service|caller|order|rewards)',
+                 '(caller|contract|interface|service|order|rewards).* (chang|edit|modif|rework|won.t fit)']
+            contrary:
+              - 'no (existing )?(class|caller|service|interface)s? (has|have|needs?) to change'
+              - 'no .*edits? (are|would be) (needed|required)'
+              - 'nothing .*chang'
+          fix:
+            required:
+              - ['(our|own|application|domain|neutral|common|independent|internal).*(type|receipt|credential|payment method|payment request)',
+                 '(type|receipt|credential).* (our own|of our own|in the .*domain)']
+              - ['(convert|translat|map|adapt).*(gateway|provider|stripe|processor)',
+                 '(adapter|gateway).*(convert|translat|map)',
+                 '(keep|hide|confine).*(stripe|vendor|provider).*(inside|within|behind).*(gateway|adapter)']
+            contrary:
+              - '(add|expose).*(bruin pay.specific|charge bruin pay).*(interface|gateway)'
+              - '(order service|each caller).*(pick|choose|switch).*provider'
       anchors:
-        - { label: "PaymentGateway", pattern: "payment ?gateway" }
+        - { label: "PaymentGateway", pattern: "\\bpayment ?gateway\\b|\\bpayment interface\\b" }
         - { label: "StripeCard or StripeCharge", pattern: "stripe ?(card|charge)" }
         - { label: "OrderService", pattern: "order ?service" }
         - { label: "RewardsService", pattern: "rewards? ?service" }
@@ -168,7 +207,7 @@ steps:
       lesson:
         principle: "Hide What Is Likely to Change"
         definition: |
-          **Information hiding:** keep each likely change inside one class. The payment provider is a design decision that is likely to change, like any "dependency on libraries & frameworks & technology", so its types belong inside one class.
+          **Information hiding:** keep a design decision behind an interface that can stay stable when the decision changes. Here, the choice of payment provider belongs in its gateway implementation.
         ask: |
           **Ask:** if this changes, how many classes change with it?
         flaw: |
@@ -421,6 +460,26 @@ steps:
         accept_fixes:
           - "a signed JWT that the browser sends with every request"
           - "identify the student per request from a cookie or token"
+        evidence:
+          flaw:
+            required:
+              - ['(global|shared|single|one|same) (server.wide |current |logged.in )?(student|user|variable|identity|name|field|slot|current student)',
+                 'one.*current student.*every',
+                 'identity.*(last|latest) .*login']
+            contrary:
+              - '(https|encrypt|connection).*(suppl|guarantee|identify|provid).*(identity|separate|student)'
+          consequence:
+            required:
+              - ['(ana|first student|earlier student).*(ben.s|other student.s|last student.s|his (score|data|grade))',
+                 '(ben.s|last student.s) (score|result|grade).*ana']
+            contrary:
+              - 'ana.*(still|correctly|continue).* (her own|ana.s) (score|grade|result)'
+          fix:
+            required:
+              - ['(cookie|session|token).*(on (each|every|later)|request|subsequent|student|user)',
+                 '(each|every|identify|look up|resolve|verify).*(session|cookie|token)']
+            contrary:
+              - '(keep|retain|continue using|leave).*(shared|single|global).* (field|student|identity|variable)'
       anchors:
         - { label: "currentStudent", pattern: "current ?student" }
         - { label: "remember(uid)", pattern: "remember" }
@@ -710,6 +769,31 @@ steps:
         accept_fixes:
           - "a Mock Object that expects send(\"ana\", \"Dryer D7 is done\")"
           - "record the sent notifications and assert recipient and text"
+        evidence:
+          flaw:
+            required:
+              - ['(always|same|only).*(queued|acknowledg|return value|reply|queue status)',
+                 '(queued|acknowledg|return value|same reply).*(regardless|cannot|does not|never|nothing|hides|could pass|only|no evidence)',
+                 'cannot observe.*(recipient|text|whom)']
+            contrary:
+              - '(queued|return value|acknowledg).*(prove|guarantee|verif|confirm).*(recipient|destination|message|content)'
+          consequence:
+            required:
+              - ['(ben|wrong student|wrong person|wrong recipient).*(get|receiv|instead|d7|alert)',
+                 '((send|rout|go(es)?|went|deliver).*(ben|wrong student|wrong person))']
+              - ['(pass|green|report(s)? success|still (see|return|look)|assertion succeeds|bug ships|acknowledg(e)?ment is (identical|unchanged))']
+            contrary:
+              - '(test|assertion|ci).*(fail|red|catch).*(before|when|because|wrong)'
+              - 'stub returns an error'
+              - '(assertion|test|ci) .*(fails|turns red|catches the bug)'
+          fix:
+            required:
+              - ['(spy|mock|record|expect|assert|check|verify|capture|list).*(recipient|to ana|for ana|to .?ana|student|who|whom)',
+                 '(recipient|to ana).*(check|assert|expect)']
+              - ['(message|text|dryer d7 is done|d7.*completion)']
+            contrary:
+              - '(only|just|solely) (the )?(count|status|queued)'
+              - '(count|single send|acknowledg).*(enough|sufficient|suffices)'
       anchors:
         - { label: "PushStub", pattern: "push ?stub" }
         - { label: "assert result == \"queued\"", pattern: "assert|queued" }
@@ -965,6 +1049,33 @@ steps:
         accept_fixes:
           - "log warnings to a separate file instead of stdout"
           - "Python's logging module, which writes to stderr"
+        evidence:
+          flaw:
+            required:
+              - ['(warn|diagnos|complaint|error|malformed|bad line).*(stdout|pipe|same (port|stream)|stream.*(count|play|song)|where .*expect)',
+                 '(mix|interleav).*(warn|diagnos).*(song|plays|records)',
+                 '(stdout|pipe|data stream).*(carries|contains|includes).*warn']
+            contrary:
+              - '(warn|diagnos).*(already|only|always).* (stderr|standard error|error stream)'
+              - 'warn.*stdout.*(is correct|is fine|harmless)'
+              - 'pipeline.*sort.*mixes.*warn'
+          consequence:
+            required:
+              - ['(warn|complaint|diagnos|300).*(outrank|above|ahead|beats|push|displac|takes|nine|chart entry|top ten|top 10)',
+                 '(chart|count).*warn.*(song|plays|hit)']
+            contrary:
+              - '(all ten|all 10|every real song).* (still|remain|appear)'
+              - 'warnings .* (never|cannot|do not) .*rank'
+              - '(counter|uniq|sort).*(drop|discard|ignore).*(warn|diagnos)'
+              - 'still (lists?|shows?) (the )?ten real songs'
+          fix:
+            required:
+              - ['(send|write|route|redirect|emit|log|put|give|report|print|capture).*(stderr|standard error|error stream|separate (file|log|stream)|own (error )?log)',
+                 '(file logger|logging module|log each bad|log file for (warning|diagnostic|parse))']
+              - ['warn|diagnos|error message|malformed|bad (input|line|record)|parse (error|failure)']
+            contrary:
+              - '(keep|continue|leave).*(warn|diagnos).*(same stream|stream .*count|stdout)'
+              - '(hide|filter|remove).*(warning|diagnostic).*(final|after.*top|displayed)'
       anchors:
         - { label: "extract_plays.py", pattern: "extract[_ ]?plays" }
         - { label: "stdout", pattern: "stdout|standard out" }
@@ -1220,6 +1331,31 @@ steps:
         accept_fixes:
           - "a Renewable interface that only renewable loans implement"
           - "Loan.canRenew() that every subclass answers, checked before renew()"
+        evidence:
+          flaw:
+            required:
+              - ['(reserve|subtype|subclass|renew).*(break|refus|throw|rais|cannot|can.t|violat|exception|not renewable).*(renew|promise|contract|date|loan|error|exception|substitut)',
+                 'reserve.*(cannot|can.t|fail).*promise',
+                 'renew.*(promis|expect).*reserve']
+            contrary:
+              - 'reserve.*(satisf|honor|fulfil|preserv|keeps).*(promise|contract).*exception'
+              - 'loan.*(allows|permits).*refus'
+          consequence:
+            required:
+              - ['(stop|interrupt|end|abort|never reach|unprocessed|miss|prevent|overdue|fine).*(later|subsequent|37|loans? 4|remaining|rest|regular loans)',
+                 '(later|remaining|other 37|loans? 4|subsequent).*(never|unprocessed|fine|overdue|miss|not .*renew)']
+            contrary:
+              - '(later|remaining|subsequent|37).* (still|automatically|all) (renew|get|receive)'
+              - 'job .*automatically skip'
+          fix:
+            required:
+              - ['(restrict|only|just|collection|limit|takes|process|interface|subclass).*renewable',
+                 'renewable (interface|capability|loan|subclass).*(only|job|implement)',
+                 '((check|ask|test|require|if|before).* (can renew|eligib|whether .*renew))',
+                 '(can renew|eligibil).*(checked|check|first|before|require|then)']
+            contrary:
+              - '(only|simply|just|better).*(error message|exception message)'
+              - 'keep (calling|trying).*renew.*every loan'
       anchors:
         - { label: "ReserveLoan", pattern: "reserve ?loan" }
         - { label: "renew()", pattern: "renew ?\\(" }
@@ -1470,6 +1606,26 @@ steps:
         accept_fixes:
           - "store the count in an INTEGER or BIGINT column with a matching counter type"
           - "a new counter designed and tested for stadium sizes"
+        evidence:
+          flaw:
+            required:
+              - ['(16.bit|int16|sixteen.bit|32,?767).*(limit|ceiling|too small|cannot|too few|insufficient|out of range|too narrow|does not fit)',
+                 '(stadium|89,?000|rose bowl).*(exceed|too (big|large)|outgrow|cross|does not fit).*16']
+            contrary:
+              - '(16.bit|int16|sixteen.bit).*(big enough|sufficient|safely (count|hold|cover)|any size|fits every|more than enough|holds far more)'
+              - 'int16.*slow on'
+          consequence:
+            required:
+              - ['(32,?768|32,?767|40,?000|fan|buyer|sale|ticket number).*(overflow|wrap|out of range|outside the range|does not fit|cannot|can.t|fail|invalid|negative|no room|too large)',
+                 'overflow.*(fail|negative|invalid|stadium)']
+            contrary:
+              - '(40,?000|every fan|all buyers).*(still|correctly|always|guaranteed).*(valid|correct|positive) (ticket|number)'
+          fix:
+            required:
+              - ['(32.bit|64.bit|32 bits|64 bits|bigint|widen|wide(r)? type|larger (integer|type)|stadium counter)']
+              - ['(test|simulat|exercise|verify|trial|run).*(stadium|89,?000|sellout|full (sale|capacity|season)|scale)']
+            contrary:
+              - '(keep|retain|leave).*(16.bit|int16|sixteen.bit)'
       anchors:
         - { label: "TicketCounter", pattern: "ticket ?counter" }
         - { label: "sold: int16", pattern: "\\bsold\\b|int ?16" }
@@ -1733,6 +1889,26 @@ steps:
         accept_fixes:
           - "the cache copies the lines and frees only its copy"
           - "one module keeps ownership and frees the buffer once after the song, and the other never frees it"
+        evidence:
+          flaw:
+            required:
+              - ['(parser|lrc parser|releas|free).*(same (pointer|buffer|allocation)|cache.*(retain|keep|stor|reference|save|own)|before.*(view|read|play))',
+                 '(cache|pointer).*(dangling|without copy|without copying|already freed|no longer (valid|live))']
+            contrary:
+              - '(cache|pointer|cache put).*(automatically|already|always) (owns a |makes? (an? )?|deep.)?(independent |deep.)?cop'
+          consequence:
+            required:
+              - ['(undefined behavio|either operation is undefined|dangling (data|pointer)|wrong words|corrupt(ed)? lyrics|player (could|might|may) (quit|crash|stop)|display.*garbage)']
+            contrary:
+              - '(guarantee|always|certainly).*(safe|valid text|correct lyrics|normal playback)'
+              - 'safe .*both .*free'
+          fix:
+            required:
+              - ['(cache.*(takes?|assum|given|keep|sole|only|own).*ownership|transfer.*(cache|ownership)|cache.*own.*(lines|buffer|text)|deep.copy|independent cop(y|ies)|cache cop(y|ies|ying))']
+              - ['(free|releas|borrow|after playback|last (use|reader)|gives up|end of the song)']
+            contrary:
+              - '(keep|leave|retain).*(both release|both free|two frees|both owners)'
+              - 'free.*twice on purpose'
       anchors:
         - { label: "free(lines)", pattern: "free\\s*\\(\\s*lines|frees? (the )?lines" }
         - { label: "cache_put", pattern: "cache_?put" }
@@ -2014,6 +2190,32 @@ steps:
         accept_fixes:
           - "a unique index on (room, slot), with the duplicate error mapped to 409"
           - "lock the slot (for example a per-slot row with SELECT ... FOR UPDATE) inside one transaction"
+        evidence:
+          flaw:
+            required:
+              - ['(count|check|read|availability).*(separate|later insert|independent|before.*insert|not .*atomic)',
+                 '(separate|independent).*(commit|insert|database action|transaction)',
+                 'no .*uniqueness']
+            contrary:
+              - '(count|commit).*automatically (reserve|protect|lock)'
+              - 'separate.*already atomic'
+          consequence:
+            required:
+              - ['(both|two (groups|requests|students)).*(get|make|receive|succeed|reserve|can book|are booked|obtain|success)',
+                 '(both inserts|both bookings).*succeed',
+                 '(double book|duplicate booking).*(slot|room|succeed|possible)']
+            contrary:
+              - 'cannot both'
+              - 'can.t both'
+              - 'second .* (already|automatically|necessarily|always) .*reject'
+              - 'nobody is double booked'
+              - 'only one (group|student|request) (succeeds|can book)'
+          fix:
+            required:
+              - ['(unique(ness)? (constraint|index|key|booking|room)|unique.*(room|slot)|(room|slot).* unique|serializable|lock.*(slot|row).*transaction|transaction.*lock.*(row|slot))']
+            contrary:
+              - '(keep|retain|leave).*(two|both) (separate|independent)'
+              - 'timestamp.*suffices'
       anchors:
         - { label: "countBookings", pattern: "count ?bookings" }
         - { label: "insertBooking", pattern: "insert ?booking" }
@@ -2295,12 +2497,35 @@ steps:
             end note
             @enduml
       key:
-        flaw: "ReviewAPI stores each review's HTML exactly as sent and ReviewList renders it with dangerouslySetInnerHTML, so nothing sanitizes or escapes it. ReviewEditor's limits do not help, because a request sent by hand skips the editor. Any user's HTML, scripts included, runs in readers' browsers."
-        consequence: "When another student opens the page, ReviewList inserts the attacker's HTML and the reader's browser runs its script as part of the site (for example an img onerror handler). The script can read localStorage.jwt and send it away, so the attacker can act as that student; every reader is hit."
+        flaw: "ReviewAPI accepts user-authored markup as submitted, and ReviewList renders it as trusted HTML. The server and display provide no sanitization. Restricting formatting in ReviewEditor leaves this trust boundary unchecked."
+        consequence: "When another student opens a stored review, active content in it can run with the dining site’s privileges in that reader’s browser. A signed-in reader’s account and session can be exposed."
         fix: "Sanitize every review body against an allow-list (bold, italics, https links), for example with DOMPurify in ReviewAPI before storing it, so ReviewList only ever renders safe markup; or store Markdown or plain text and let React escape it."
         accept_fixes:
           - "escape the body on output instead of rendering it as HTML"
           - "sanitize in ReviewList right before rendering, for example with DOMPurify"
+        evidence:
+          flaw:
+            required:
+              - ['(stored|raw|user|student|submitted).*(html|markup).*(trust|render|no |without|unsanitiz)',
+                 '(render|treat|insert|pass).*(raw|stored|untrusted|student|trusted html|dangerously set inner html)',
+                 '(saves?|stores?).*(whatever|unchanged|as is).*html.*(page|render)',
+                 '(nothing|nobody|never|no .*component).*(saniti|escap)']
+            contrary:
+              - '(editor|toolbar|formatting (controls|buttons)).*(guarantee|ensure|already).*safe'
+              - 'saving (the |a )?review removes active'
+          consequence:
+            required:
+              - ['(active|script|unwanted|untrusted|content).*(execut|run|act on).*(reader|site|account|session|browser)',
+                 '(account|session).*(misus|at risk|expos|compromis)']
+            contrary:
+              - '(reader|browser).*only (ever )?(get|see|render)s? (safe|harmless|inert)'
+              - 'all readers are protected'
+          fix:
+            required:
+              - ['(sanitiz|sanitis|allow.?list|dom ?purify|escape.*(body|text|html|output)|render.*escaped|safe structured|structured format.*(validat|escap))']
+            contrary:
+              - '(keep|continue|leave).*(raw|unsanitized|unmodified|unchanged).*(html|render)'
+              - 'hide.*(toolbar|editor).*keep'
       anchors:
         - { label: "ReviewList", pattern: "review ?list" }
         - { label: "dangerouslySetInnerHTML", pattern: "dangerously|inner ?html" }
@@ -2338,7 +2563,7 @@ steps:
         flaw: |
           `ReviewAPI` stores each body exactly as sent, and `ReviewList` renders it with `dangerouslySetInnerHTML`, so a review's HTML becomes part of every reader's page. The editor's limits protect nothing, because a request sent by hand never passes through the editor.
 
-          **A scenario that breaks it:** Ben skips the editor and sends `POST /reviews` with `curl`. The body holds `<img src="x" onerror="…">`, and the `onerror` code sends `localStorage.jwt` to his server. When Ana opens Epicuria's page, the broken image fires `onerror`, her browser runs Ben's code as if the site had written it, and Ben can act as Ana.
+          **A scenario that breaks it:** Ana opens a stored review on Epicuria's page. ReviewList treats the reviewer's markup as part of the site. Active content in that review can act with Ana's signed-in privileges.
         fix: |
           Sanitize every body on the server against an allow-list, for example with DOMPurify in `ReviewAPI`: keep `b`, `i`, and links with `https` URLs, and drop every other tag and attribute, `onerror` included. `ReviewList` then renders only safe markup. Storing Markdown and letting React escape everything else works too. As defense in depth, keep the login token in an `HttpOnly` cookie, out of reach of scripts.
         more: |
@@ -2382,7 +2607,7 @@ steps:
             dangerouslySetInnerHTML.
           end note
           callout bottom of element ReviewAPI : Nothing removes scripts here, and a request sent by hand never passes through ReviewEditor.
-          callout left of element ReviewList : A script in one student's review runs in every reader's browser.
+          callout left of element ReviewList : Stored active content can run with the reader's site privileges.
           @enduml
       fixed:
         label: "The fixed design"
@@ -2582,6 +2807,28 @@ steps:
           - "squash-merge pull requests instead of squashing main"
           - "tag each nightly build and write the changelog without rewriting main"
           - "fetch, merge, and push without --force"
+        evidence:
+          flaw:
+            required:
+              - ['(replac|rewrit|overwrite).*(shared|main|team.s|snapshot|histor)',
+                 'force push.*(old|stale|fetched|overwrit|remov|loses)',
+                 'main.*(older|stale|rewritten|replaced)']
+            contrary:
+              - '(only|just|merely).*(appearance|formatting|display|log (view|presentation))'
+              - 'preserv.*all (later|intervening|newer) commits'
+              - 'force.push.*?is safe'
+              - 'force.push.*?cannot delete'
+          consequence:
+            required:
+              - ['(next|tomorrow|following|first.*after).*(miss|omit|without|can.t|cannot|not includ|disappear|los[et])',
+                 '(change|fix).* (miss|omit|absent|disappear|lost).*?(from|in) .*(next|tomorrow|first build)']
+            contrary:
+              - '(tomorrow|next build).*?(include|contain|pick up).*?(fix|commit|change|it\b)'
+          fix:
+            required:
+              - ['(squash.*(pull request|before (the )?merg|at merge|private branch|when .*merg)|tag.*(without|only|rather than).* (rewrit|replac|push)|bot.*(only|just).*(tag|release)|changelog.*without.*rewrit)']
+            contrary:
+              - '(keep|continue|still).*(force push|replac|rewrit).*main'
       anchors:
         - { label: "push --force main", pattern: "push\\s+(--force|-f)\\b|--force\\b|force[- ]?push" }
         - { label: "squashDay()", pattern: "squash ?day" }
@@ -2827,6 +3074,31 @@ steps:
         accept_fixes:
           - "the guard [tries == 2] on the transition into LockedOut"
           - "count first, then lock when tries reaches 3"
+        evidence:
+          flaw:
+            required:
+              - ['(guard|condition|transition|comparison).*(gap|skip|omit|miss|leave.*(gap|uncovered|unhandled|value|equality)|neither|no .*transition)',
+                 '(two|2|equality).*(neither|uncovered|unhandled|no transition|belongs to neither)']
+            contrary:
+              - '(both|two) (guards|transitions|conditions).* (match|enabled|true|fire)'
+              - 'guards overlap'
+          consequence:
+            required:
+              - ['(stay|stuck|remain|ignored|still|ends) .*(ready|at (two|2)|count .*2)',
+                 '(third|timer|lockout).*(never|no |not |doesn.t|cannot|is ignored|should already)',
+                 'never (reaches|enters|starts) .*lock',
+                 'no (enabled )?transition to locked out|lock never starts']
+            contrary:
+              - 'locks? twice'
+              - 'double lock'
+              - ' locks? (on|after) the second'
+              - 'locks prematurely'
+          fix:
+            required:
+              - ['(>=\s*2|==\s*2|include.*(two|2).*(guard|lock)|inclusive.*(two|2)|lock.*inclusive|increment.*(first|before).*(three|3)|reach(ing|es)? (three|3).*lock|count first.*lock)']
+            contrary:
+              - '(keep|retain|leave).*(original|existing|current|unchanged).*guards'
+              - 'only (change|adjust).*timeout'
       anchors:
         - { label: "[tries < 2]", pattern: "tries ?< ?2" }
         - { label: "[tries > 2]", pattern: "tries ?> ?2" }
@@ -2956,7 +3228,7 @@ steps:
           explanation: "Bugs in conditions sit at the boundaries between equivalence classes. Testing both sides of each boundary (0 and 1, 14 and 15) shows whether every `<` and `<=` is right."
         - type: single
           difficulty: intermediate
-          question: "An AI agent's UML component diagram for a club's event page shows `CommentForm` (a React component) sending comments to `CommentAPI` (an Express server), which stores each comment's `body` as written; `CommentList` renders it with `dangerouslySetInnerHTML`. Which change stops a commenter's `<script>` from running in readers' browsers?"
+          question: "On a club event page, `CommentForm` sends submissions to `CommentAPI`, which stores them as submitted. A React component renders the stored body with `dangerouslySetInnerHTML`. Which change prevents a comment's active content from running with the site's privileges?"
           options:
             - "Sanitize `body` on the server, or escape it when rendering"
             - "Use prepared statements for the `INSERT` that stores each comment"
@@ -2964,10 +3236,10 @@ steps:
             - "Serve the event page over HTTPS instead of HTTP"
           correct_index: 0
           option_feedback:
-            1: "Prepared statements stop SQL injection in the database; the script here is stored as harmless text and runs only when a browser renders it as HTML."
-            2: "Anyone can send a request to `CommentAPI` by hand, skipping `CommentForm`, so a check that runs only in the browser does not protect other readers."
-            3: "HTTPS protects the comment in transit, but it delivers the attacker's script to every reader just as faithfully."
-          explanation: "Cross-site scripting happens when another user's text becomes HTML in a reader's browser. Sanitizing to an allow-list of tags, or storing plain text and escaping it, keeps that text from ever running as code."
+            1: "Prepared statements protect a database query. The trust boundary in this example is where the page renders the stored comment."
+            2: "A browser-side form check covers only submissions from that form. The server still needs to handle untrusted content from other clients."
+            3: "HTTPS protects the comment in transit. The receiving page still has to handle its content safely."
+          explanation: "Sanitize rich text with a maintained allow-list of permitted tags, attributes, and link schemes. When formatting is unnecessary, render the comment as escaped text."
 
   # ==========================================================================
   # STEP 12: Bruin Monopoly on the lounge TV (separate the domain
@@ -3091,6 +3363,30 @@ steps:
         flaw: "The class diagram shows Game depending on TvBoardView and PhoneView. The sequence diagram shows when payRent calls redraw and showBalance relative to each other. The call order leaves elapsed time unknown."
         consequence: "Adding a new kind of screen requires editing Game, for example adding another field and a call in payRent. That breaks the criterion that game rules stay unchanged."
         fix: "Have Game notify registered observers or publish events so a new screen can subscribe. Request elapsed time from tapping Pay rent until the updated balance is visible on the last of the four screens."
+        evidence:
+          flaw:
+            required:
+              - ['(game|class (diagram|view)).*(depend|knows|reference|field|concrete|ties|own|coupl).*(screen|tv|phone|view)']
+              - ['(order|sequence|clock|arrow).*(no (clock|duration|time)|without|unknown|no .*bound|does not (show|prove|measure)|no evidence|gives no elapsed)',
+                 'no clock on the sequence']
+            contrary:
+              - 'order.*(proves|establishes|guarantees).*(time|bound|latency|deadline)'
+              - 'game.*only (an? )?abstract'
+          consequence:
+            required:
+              - ['(add|new|projector|tablet|watch|display|screen).*(edit|chang|modif|new field|another field|update in game).*',
+                 '(edit|chang|modif).*game.*(screen|projector|display|watch|tablet)']
+            contrary:
+              - '(without|no need (for|to)).*(touch|edit|chang).*game'
+              - 'current proposal.*already (meets|supports)'
+          fix:
+            required:
+              - ['(listener|subscrib|observ|publish|event)']
+              - ['(measur|time|timing|latency).*(last|slowest|visible|four|final).*']
+            contrary:
+              - 'approve.*(unchanged|as is)'
+              - 'order.*sufficient proof'
+              - 'no (measurement|timing evidence) .*needed'
       anchors:
         - { label: "payRent()", pattern: "pay ?rent" }
         - { label: "TvBoardView", pattern: "tv ?board ?view" }
@@ -3349,6 +3645,27 @@ steps:
         flaw: "In A the browser waits for POST /messages to return the finished page. B calls showMessage locally before it posts to the server, so the sender can see a pending message before confirmation."
         consequence: "Both designs meet the 5 s opening deadline (A 0.5 s, B 4.0 s). Only B meets the 0.2 s display deadline: 0.05 s for its pending message, versus 0.5 s for A."
         fix: "Approve B on the measured conditions because it meets both criteria. Reconsider if the requirements or evidence change, for example if the first screen must open in 1 s, or if a pending message no longer counts."
+        evidence:
+          flaw:
+            required:
+              - ['\b(a|server rendered)\b.*(wait|return|response|reply|finished page|new page)']
+              - ['\b(b|browser)\b.*(pending|locally|before (the )?(post|server|confirm|send))']
+            contrary:
+              - 'b (waits|blocks) .*confirm'
+              - 'a (shows|renders|draws).*locally'
+          consequence:
+            required:
+              - ['\b(both|a and b)\b.*(fit|meet|pass|within|under|satisf|in time).*(open|five|5 ?s|5000|limit|budget|deadline)']
+              - ['\bonly (b|the second)\b.*(send|pending|display|message|second|ms)', '\ba\b.*(miss|over|exceed).*(send|response|display|limit|budget|it\b)', '\bb\b.*(meet|within).*(0\.2|200 ms)']
+            contrary:
+              - 'a (alone |only )?(meets|passes).*send'
+              - 'b (misses|exceeds|fails).*open'
+          fix:
+            required:
+              - ['(approve|choose|ship|select|accept|recommend) (design |proposal )?b\b']
+              - ['(if|unless|reconsider|revisit|reopen).*(confirm|first (open|screen)|start.?up|requirement|measurement|deadline|representative|device|pending|opening)']
+            contrary:
+              - '(approv|choose|ship|select|recommend)e? (design |proposal )?a\b'
       anchors:
         - { label: "POST /messages (form)", pattern: "post /messages" }
         - { label: "finished chat page", pattern: "finished (chat )?page" }
