@@ -86,7 +86,7 @@ const distributePhrases = {
 
 /**
  * The phrase one element contributes to a connector's meaning sentence. With Reply the item is a request to the callee;
- * with Join, Transfer carries each branch to the join and Distribute addresses the complete set.
+ * with Join, Transfer carries each branch to the join and Distribute addresses the one item released per request.
  */
 function elementPhrase(element, { join, reply }) {
   const item = reply ? 'request' : 'item';
@@ -99,7 +99,10 @@ function elementPhrase(element, { join, reply }) {
         : `Each receiver has its own buffer of ${formatCount(element.capacity)} items, which ${whenFullPhrases[element.whenFull]} when full.`;
     case 'distribute':
       if (reply) return 'Each request goes to the callee.';
-      if (join) return element.to === 'matching' ? 'The complete set goes to the receiver when its subscription matches.' : 'The complete set goes to the receiver as one item.';
+      if (join) {
+        const released = 'Once every branch has arrived, the receiver gets one item for the request';
+        return element.to === 'matching' ? `${released} when its subscription matches.` : `${released}.`;
+      }
       return distributePhrases[element.to];
     case 'transfer': {
       const subject = join ? 'Each branch' : `The ${item}`;

@@ -317,8 +317,14 @@ test('describeElements writes durations and counts with a thousands separator, a
   assert.equal(describeElements([E.join(2500), E.shared(12000, 'drop-oldest'), E.distribute('all'), E.transfer(1500), E.deliver('poll', 1250)]),
     'Each request is released once, when every branch has arrived; an incomplete set is dropped after 2,500 ms. '
     + 'A shared buffer holds up to 12,000 items, first in, first out, and drops its oldest item when full. '
-    + 'The complete set goes to the receiver as one item. Each branch arrives after 1,500 ms. '
+    + 'Once every branch has arrived, the receiver gets one item for the request. Each branch arrives after 1,500 ms. '
     + 'A busy receiver is asked again every 1,250 ms until it admits the item. The sender continues at once.');
+});
+
+test('a join hands its receiver one item per request, as the engine releases one continuation per request', async () => {
+  const { describeElements } = await import('../../js/architecture-studio/connector-contracts.mjs');
+  assert.match(describeElements([E.join(1000), E.distribute('matching'), E.transfer(0), E.deliver('reject')]),
+    / Once every branch has arrived, the receiver gets one item for the request when its subscription matches\. /);
 });
 
 test('the per-kind contract rows and the element table are derived from the elements, and the documentation prints both', async () => {

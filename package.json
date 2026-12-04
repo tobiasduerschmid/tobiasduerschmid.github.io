@@ -14,7 +14,8 @@
     "pdf": "node scripts/generate_pdfs.js",
     "build:shell-lab": "node scripts/build-shell-pipeline-runtime.js",
     "build:architecture-studio": "node scripts/build-architecture-studio.mjs",
-    "check:architecture-studio": "node scripts/build-architecture-studio.mjs --check && tsc -p js/architecture-studio/tsconfig.json"
+    "check:architecture-studio": "node scripts/build-architecture-studio.mjs --check && tsc -p js/architecture-studio/tsconfig.json",
+    "check:architecture-studio-code": "node scripts/check-architecture-studio-code-frameworks.mjs"
   },
   "dependencies": {
     "js-yaml": "^4.3.2",

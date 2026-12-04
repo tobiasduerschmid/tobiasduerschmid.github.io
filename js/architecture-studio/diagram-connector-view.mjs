@@ -11,7 +11,7 @@ import { replyTimeoutLine } from './watch-summary.mjs';
 
 export const connectorView = typeId => ({ kind: 'connector', typeId });
 export const elementNodeId = slot => `element:${slot}`;
-const roleNodeId = role => `role:${role.id}`;
+export const roleNodeId = roleId => `role:${roleId}`;
 
 export function diagramConnectorType(model, view) {
   const type = model.connectorTypes?.find(item => item.id === view.typeId);
@@ -39,7 +39,7 @@ export function elementLabel(element) {
 function roleNode(role, column) {
   const direction = role.phase === 'reply' ? `Reply ${role.direction}` : `${role.direction[0].toUpperCase()}${role.direction.slice(1)}`;
   return {
-    id: roleNodeId(role), kind: 'connector-role', record: role, label: role.id, readOnly: true, notation: 'connector-role',
+    id: roleNodeId(role.id), kind: 'connector-role', record: role, label: role.id, readOnly: true, notation: 'connector-role',
     stereotype: '«role»', detail: `${direction} · ${role.event}`, ports: [], column,
   };
 }

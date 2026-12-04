@@ -1,12 +1,14 @@
 import { componentTypeChoices } from './diagram-component-actions.mjs';
 import { tacticsFor, watchOfferFor } from './tactic-catalog.mjs';
+import { codeTargetLabel } from './code-targets.mjs';
 
-function menuButton(document, { label, issue }) {
+function menuButton(document, { label, name, issue }) {
   const option = document.createElement('button');
   option.type = 'button';
   option.tabIndex = -1;
   option.setAttribute('role', 'menuitem');
   option.textContent = label;
+  if (name) option.setAttribute('aria-label', name);
   if (issue) {
     option.setAttribute('aria-disabled', 'true');
     const reason = document.createElement('span');
@@ -95,11 +97,13 @@ export function mountDiagramContextMenu({ menu, toggle, viewport }, host) {
     if (returnTo() === toggle) toggle.setAttribute('aria-expanded', 'true');
     const offers = tacticsFor(item, scene.view, scene.model);
     const watch = watchOfferFor(item, scene.view);
+    const code = host.codeTarget(item);
     open(`Actions for ${item.label}`, [
       { label: 'Duplicate', run: () => host.duplicate(item) },
       { label: 'Change component type', more: true, run: () => chooseType(item) },
       ...(offers.length ? [{ label: 'Apply tactic', more: true, run: () => chooseTactic(item, offers) }] : []),
       ...(watch ? [{ label: watch.label, run: () => host.watchWithWatchdog(item) }] : []),
+      ...(code ? [{ label: 'Code', name: `Show ${codeTargetLabel(code, scene.model)} as code`, run: () => host.showCode(code) }] : []),
       { label: 'Delete', run: host.remove },
     ]);
   }

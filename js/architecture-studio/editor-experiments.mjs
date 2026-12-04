@@ -1,4 +1,5 @@
 import { elaborateArchitecture, planTactic, routingLibrary, tacticDefinitions } from './analysis.mjs';
+import { codeTargetLabel } from './code-targets.mjs';
 import { number, percent, table } from './editor-results.mjs';
 import { renderTacticFields } from './tactic-controls.mjs';
 
@@ -81,7 +82,7 @@ function showTacticPreview(target, plan) {
   target.hidden = false;
 }
 
-function showAppliedTactics(target, inspection, openDefinition, edit, remove) {
+function showAppliedTactics(target, inspection, openDefinition, edit, remove, showCode) {
   target.hidden = inspection.applications.length === 0;
   if (!inspection.applications.length) {
     target.replaceChildren();
@@ -100,6 +101,14 @@ function showAppliedTactics(target, inspection, openDefinition, edit, remove) {
       button.addEventListener('click', action);
       item.append(button);
     }
+    // The design's code before and after the tactic, in the Code view.
+    const code = element('button', 'Code');
+    code.type = 'button';
+    const target = { kind: 'tactic', id };
+    // Named as the Code view's heading names it.
+    code.setAttribute('aria-label', `Show ${codeTargetLabel(target)} as code`);
+    code.addEventListener('click', () => showCode(target));
+    item.append(code);
     list.append(item);
   }
   target.replaceChildren(element('h3', 'Applied tactics'), list);
@@ -285,7 +294,7 @@ export function mountTacticExperiment(root, host, openDefinition) {
     refresh(current) {
       const draft = fields?.read();
       inspection = current;
-      showAppliedTactics(applied, inspection, openDefinition, edit, remove);
+      showAppliedTactics(applied, inspection, openDefinition, edit, remove, host.showCode);
       clearPlan();
       if (originalId && !inspection.applications.some(item => item.id === originalId)) {
         originalId = undefined;

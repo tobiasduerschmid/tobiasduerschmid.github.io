@@ -1,0 +1,160 @@
+/* The Code view: a model element as a code skeleton, shown in place of the diagram. Colors come from the Studio's
+   tokens, which css/architecture-studio.css defines for light mode, html.dark-mode and print. */
+
+/* While the Code view is open it takes the canvas area: the diagram, the DSL and the diagram's own controls step
+   aside, and the panel keeps only its title. */
+.architecture-studio .studio-visual-panel:has(> .studio-code:not([hidden])) > :not(.studio-visual-header, .studio-code),
+.architecture-studio .studio-visual-panel:has(> .studio-code:not([hidden])) .studio-visual-header > :not(.studio-visual-heading),
+.architecture-studio .studio-visual-panel:has(> .studio-code:not([hidden])) [data-studio-diagram-back] {
+  display: none;
+}
+
+.architecture-studio .studio-code { min-inline-size: 0; }
+
+.architecture-studio .studio-code-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: .55em 1em;
+}
+
+.architecture-studio .studio-code-header h3 {
+  margin: 0;
+  font-size: 1.2em;
+  overflow-wrap: anywhere;
+}
+
+.architecture-studio .studio-code-language { grid-template-columns: auto auto; align-items: center; gap: .45em; }
+
+.architecture-studio .studio-code-block { margin-block-start: .85em; }
+
+.architecture-studio .studio-code-block-title {
+  margin: 0 0 .35em;
+  font-size: 1.1em;
+}
+
+.architecture-studio :is(.studio-code-skip, .studio-code-link),
+.architecture-studio :is(.studio-code-skip, .studio-code-link):visited {
+  color: var(--studio-accent);
+  text-decoration: underline;
+  text-underline-offset: .15em;
+}
+
+.architecture-studio .studio-code-skip { display: inline-block; margin-block-end: .35em; }
+
+/* Lines never wrap on screen: the block scrolls sideways inside itself, never the page. */
+.architecture-studio .studio-code-scroll {
+  /* Positioned, so the visually hidden start and end marks stay inside the scrolling block instead of widening
+     the page from the end of a long line. */
+  position: relative;
+  max-inline-size: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--studio-divider);
+  border-radius: .4em;
+  background: var(--studio-surface);
+}
+
+.architecture-studio .studio-code-text {
+  margin: 0;
+  padding: .6em 0;
+  border: 0;
+  background: transparent;
+  color: var(--studio-text);
+  font: inherit;
+  font-family: ui-monospace, Consolas, monospace;
+  font-variant-ligatures: none;
+  line-height: 1.55;
+  overflow: visible;
+  inline-size: max-content;
+  min-inline-size: 100%;
+}
+
+/* The site's own pre and code rules wrap (with !important) and scroll inside themselves (with an id selector).
+   On screen the code must not wrap, and only the labeled block around it scrolls, so it is reachable by keyboard. */
+@media screen {
+  .architecture-studio .studio-code-text,
+  .architecture-studio .studio-code-text :is(code, .studio-code-line, .studio-code-link) {
+    white-space: pre !important;
+    overflow-wrap: normal !important;
+    word-break: normal !important;
+  }
+
+  .architecture-studio .studio-code-text,
+  .architecture-studio .studio-code-text > code {
+    max-inline-size: none !important;
+    overflow: visible !important;
+  }
+}
+
+.architecture-studio .studio-code-text > code {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  white-space: inherit;
+}
+
+.architecture-studio .studio-code-line {
+  display: block;
+  padding-inline: .85em;
+  border-inline-start: .3em solid transparent;
+}
+
+/* An empty line keeps its height. */
+.architecture-studio .studio-code-line:empty::before { content: "\200b"; }
+
+/* The element's own lines: a bar beside them and a tint; the start and end are also said in hidden text. */
+.architecture-studio .studio-code-line.is-focus {
+  border-inline-start-color: var(--studio-accent);
+  background: var(--studio-emphasis);
+}
+
+.architecture-studio .studio-code-gone {
+  margin-block: .85em 0;
+  font-weight: 600;
+}
+
+html.dark-mode .architecture-studio .studio-code-scroll { border-color: var(--studio-border); }
+
+@media print {
+  /* With the Code view open, the page prints the code: heading, sentence, language and blocks, in the light tokens. */
+  .architecture-studio:has(.studio-code:not([hidden])) [data-studio-panel="diagram"] {
+    display: block !important;
+    padding: 0;
+  }
+
+  .architecture-studio:has(.studio-code:not([hidden])) :is([data-studio-panel="results"], .studio-print-summary),
+  .architecture-studio .studio-code :is(button, .studio-code-skip, .studio-code-end) {
+    display: none !important;
+  }
+
+  /* On paper nothing can scroll, so long lines wrap. */
+  .architecture-studio .studio-code-scroll { overflow: visible; }
+  /* The site keeps every pre on one page; a code block may run over several, breaking only between lines, so
+     the first page is not left with the header alone. */
+  .architecture-studio .studio-code-text {
+    inline-size: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    break-inside: auto !important;
+  }
+
+  .architecture-studio .studio-code-block-title { break-after: avoid; }
+  .architecture-studio .studio-code-header h3:focus { outline: 0; }
+  .architecture-studio .studio-code-line { break-inside: avoid; }
+
+  .architecture-studio .studio-code-line.is-focus,
+  html.dark-mode .architecture-studio .studio-code-line.is-focus {
+    border-inline-start-color: #111;
+    print-color-adjust: exact;
+  }
+
+  /* The site prints every link in its heading blue and every code block on #eef, which together reach only
+     4.36:1. A name that leads to another element prints in the Studio's darker accent, still underlined. */
+  .architecture-studio .studio-code-text a.studio-code-link {
+    color: #175a92 !important;
+    text-decoration: underline !important;
+  }
+}

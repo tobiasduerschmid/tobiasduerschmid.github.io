@@ -9,6 +9,8 @@ import { prepareDiagramReconnection } from './diagram-reconnect.mjs';
 import { mountDiagramSurface } from './diagram-surface.mjs';
 import { diagramCoordinateLimit } from './diagram-surface-layout.mjs';
 import { mountStudioCanvasMode } from './editor-canvas-mode.mjs';
+import { mountCodeView } from './editor-code-view.mjs';
+import { codeTargetOf } from './code-targets.mjs';
 import { mountStudioDsl } from './editor-dsl.mjs';
 import { marksForView } from './diagram-issues.mjs';
 import { combineRows, mountStudioOverlays, overlayRows } from './diagram-overlays.mjs';
@@ -117,6 +119,10 @@ export function mountDiagramEditor(root, host) {
   // What a port-to-port drag in Architecture draws (New connectors), for this page session only.
   let drawConnector = 'direct:queue';
   const ancestors = [];
+  // The control that opened the Code view, where Back from its first step returns focus, and the panel it is in when
+  // that is not the diagram (Styles and tactics opens the code of a style claim or an applied tactic).
+  let codeOpener;
+  let codeReturnView;
 
   const announce = message => { status.textContent = message ?? ''; };
   const dsl = mountStudioDsl(root, next => host.commit(next, { notice: 'Text applied.' }), () => properties.flush());
@@ -203,6 +209,20 @@ export function mountDiagramEditor(root, host) {
     },
     useTactic: host.useTactic,
     watchWithWatchdog: item => watchWithWatchdog({ view, kind: 'node', id: item.id }),
+    codeTarget,
+    showCode,
+  });
+  const code = mountCodeView(get('code'), {
+    getModel: () => model,
+    getInspection: host.getInspection,
+    showInDiagram: location => host.showDiagramLocation(location),
+    restoreFocus() {
+      if (codeReturnView) host.openView(codeReturnView);
+      const opener = codeOpener?.isConnected ? codeOpener : get('properties').querySelector('[data-studio-show-code]');
+      (opener ?? title).focus();
+      codeOpener = undefined;
+      codeReturnView = undefined;
+    },
   });
   const properties = mountDiagramProperties(get('properties'), {
     update: (patch, options) => change(() => diagramUpdate(model, view, selection, patch), 'Properties saved.', undefined, options),
@@ -231,6 +251,8 @@ export function mountDiagramEditor(root, host) {
     confirm: host.confirm,
     openDefinition: host.openDefinition,
     openReview: () => host.openView('review', { focus: true }),
+    codeTarget,
+    showCode,
     revealActions(item) {
       // A watchdog selected in Deployment is revealed in Availability, since the Architecture does not show it.
       const architecture = view.kind === 'topology' || counterpart('topology', item) ? 'topology' : 'availability';
@@ -261,6 +283,27 @@ export function mountDiagramEditor(root, host) {
     if (destination.kind === 'topology' && !isAvailabilityView(destination)
       && isMonitoringElement(model, diagramScope(model, destination), target)) return null;
     return target;
+  }
+
+  /** The Code view target of a diagram item in the current view, or null when it would show no code. */
+  function codeTarget(item) {
+    const target = codeTargetOf(item, view);
+    return target && code.canShow(target) ? target : null;
+  }
+
+  function showCode(target) {
+    properties.flush();
+    surface.cancel();
+    codeOpener = root.ownerDocument.activeElement;
+    code.open(target);
+  }
+
+  /** Leave the Code view for a diagram; focus goes wherever the caller moves it next. */
+  function closeCode() {
+    if (!code.isOpen()) return;
+    code.close();
+    codeOpener = undefined;
+    codeReturnView = undefined;
   }
 
   function renderSurface() {
@@ -361,6 +404,7 @@ export function mountDiagramEditor(root, host) {
 
   function openScope(next) {
     properties.flush();
+    closeCode();
     if (!graphFor(next)) return;
     ancestors.push({ view, selection, title: graph.title });
     view = next;
@@ -468,6 +512,7 @@ export function mountDiagramEditor(root, host) {
   }
 
   function revealProblem(target) {
+    closeCode();
     if (!sameDiagram(view, target.view)) openScope(target.view);
     dsl.showDiagram();
     if (target.tool && focusPaletteTool(target.tool)) return;
@@ -563,6 +608,17 @@ export function mountDiagramEditor(root, host) {
       currentRun = undefined;
       overlays.clearResults();
     },
+    /**
+     * Open the Code view from another panel (`returnView`, such as `design`): it takes the canvas area, and Back from
+     * its first step returns to that panel and the control that opened it.
+     */
+    showCodeFrom(target, returnView) {
+      const opener = root.ownerDocument.activeElement;
+      host.openView('topology');
+      showCode(target);
+      codeOpener = opener;
+      codeReturnView = returnView;
+    },
     /** The selected element and its view, or null. */
     selection: () => {
       const item = graph && selectedItem(graph, selection);
@@ -592,15 +648,18 @@ export function mountDiagramEditor(root, host) {
         ancestors.splice(0);
         announce();
       }
+      if (reset) closeCode();
       if (layoutOnly && graph) {
         renderSurface();
       } else {
         draw({ resetText: reset });
       }
+      code.refresh();
     },
     show(key) {
       const next = diagramViews.get(key);
       if (!next) return;
+      closeCode();
       if (!sameDiagram(view, next) || ancestors.length) {
         view = next;
         selection = null;

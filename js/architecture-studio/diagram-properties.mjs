@@ -14,6 +14,7 @@ import { mountLiveDiagramProperties } from './diagram-live-properties.mjs';
 import { effectiveValues, tacticsFor, watchOfferFor } from './tactic-catalog.mjs';
 import { watchWithFields } from './diagram-properties-watch.mjs';
 import { isAvailabilityView } from './monitoring-filter.mjs';
+import { codeTargetLabel } from './code-targets.mjs';
 
 const requiredRelationships = new Set(['allocation', 'binding', 'workload-target', 'workload-completion', 'trigger', 'alternative', 'network-settings']);
 const networkItems = new Set(['network-link', 'network-settings', 'site', 'site-link']);
@@ -64,7 +65,7 @@ function removeLabel(item, view, model) {
   return `Remove with ${count} ${count === 1 ? 'connection' : 'connections'}`;
 }
 
-function openActions(item, view, model, host) {
+function nestedActions(item, view, model, host) {
   if (item.kind === 'connector-instance') {
     // A monitoring connector's elements are fixed (spec section 3), so it has no copy to customize.
     return isMonitoringType(connectorType(model, item.record.type)) ? [] : [button('Customize a copy', host.customizeConnector)];
@@ -78,6 +79,20 @@ function openActions(item, view, model, host) {
   if (behavior) return [open];
   const deployment = button('Open deployment roles', () => host.open({ kind: 'deployment', assembly: nestedView.assembly }));
   return [open, deployment];
+}
+
+/** The Code button, offered for every item whose Code view would show code. */
+function codeAction(item, model, host) {
+  const target = host.codeTarget?.(item);
+  if (!target) return [];
+  const code = button('Code', () => host.showCode(target));
+  code.setAttribute('aria-label', `Show ${codeTargetLabel(target, model)} as code`);
+  code.dataset.studioShowCode = '';
+  return [code];
+}
+
+function openActions(item, view, model, host) {
+  return [...nestedActions(item, view, model, host), ...codeAction(item, model, host)];
 }
 
 function appendLayout(form, item, host) {

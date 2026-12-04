@@ -97,8 +97,10 @@ function mountStudio(root) {
   const showReadiness = mountStudioReadiness(root, showDiagramLocation);
 
   function showDiagramLocation(location, { returnTo } = {}) {
+    // A monitoring element shown in the Architecture moves to Availability, which shows it.
     const target = shownLocation(model, location);
-    const section = target.view.kind === 'behavior' ? 'library' : diagramViewKey(target.view);
+    // Views nested in Library (a component's behavior, a connector type's elements) open under the Library section.
+    const section = ['behavior', 'connector'].includes(target.view.kind) ? 'library' : diagramViewKey(target.view);
     openView(section ?? target.view.kind);
     if (returnTo && results.contains(returnTo)) {
       requestLink = returnTo;
@@ -183,6 +185,7 @@ function mountStudio(root) {
     },
     openView, report, runAux: startJob, openProperty, showDiagramLocation, selection: () => diagram.selection(),
     addWatchdog: method => diagram.addWatchdog(method),
+    showCode: target => diagram.showCodeFrom(target, 'design'),
   });
 
   const diagram = mountDiagramEditor(root, {

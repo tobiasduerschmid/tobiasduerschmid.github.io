@@ -244,6 +244,23 @@
         </details>
       </form>
     </div>
+    <section class="studio-code" id="architecture-studio-code" aria-labelledby="architecture-studio-code-title" data-studio-code hidden>
+      <div class="studio-code-header">
+        <h3 id="architecture-studio-code-title" tabindex="-1" data-studio-code-title>Code</h3>
+        <div class="studio-actions studio-code-controls">
+          <div class="studio-field studio-code-language">
+            <label for="architecture-studio-code-language">Language</label>
+            <select id="architecture-studio-code-language" data-studio-code-language></select>
+          </div>
+          <button type="button" data-studio-code-copy>Copy</button>
+          <button type="button" data-studio-code-show>Show in diagram</button>
+          <button type="button" data-studio-code-back>Back</button>
+        </div>
+      </div>
+      <p class="studio-help studio-code-note">This code is a sketch for reading. It leaves out what handlers compute and everything the simulator assumes (times, probabilities, failures, the network), and it is not a complete program.</p>
+      <p class="studio-notice" role="status" data-studio-code-status></p>
+      <div class="studio-code-blocks" data-studio-code-blocks></div>
+    </section>
   </section>
 
   <section class="studio-panel" data-studio-panel="components" id="architecture-studio-components" aria-labelledby="architecture-studio-components-title" hidden>
@@ -390,6 +407,7 @@
           <button type="button" data-studio-style-inspect>Inspect style definition</button>
           <button type="button" data-studio-style-save>Save style claim</button>
           <button type="button" data-studio-style-remove disabled>Remove selected claim</button>
+          <button type="button" data-studio-style-code hidden>Code</button>
         </div>
         <p class="studio-notice" data-studio-style-status role="status"></p>
         <div data-studio-style-results></div>

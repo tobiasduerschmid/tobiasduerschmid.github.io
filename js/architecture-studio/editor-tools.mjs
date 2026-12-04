@@ -68,6 +68,7 @@ function mountStyleClaims(root, host, openDefinition) {
   const status = form.querySelector('[data-studio-style-status]');
   const results = form.querySelector('[data-studio-style-results]');
   const remove = form.querySelector('[data-studio-style-remove]');
+  const showCode = form.querySelector('[data-studio-style-code]');
   const requirements = form.querySelector('[data-studio-style-requirements]');
   const qualities = form.querySelector('[data-studio-style-qualities]');
   const suggest = form.querySelector('[data-studio-style-suggest]');
@@ -171,6 +172,15 @@ function mountStyleClaims(root, host, openDefinition) {
     }
   }
 
+  /** The saved claim's Code button: its roles, base classes and rules in the Code view. */
+  function offerCode(claim) {
+    showCode.hidden = !claim;
+    if (claim) showCode.setAttribute('aria-label', `Show style claim ${claim.id} as code`);
+  }
+  showCode.addEventListener('click', () => {
+    if (saved.value) host.showCode({ kind: 'style-claim', id: saved.value });
+  });
+
   function useClaim(claim) {
     let newName = 'style-1';
     for (let suffix = 2; claims.some(item => item.id === newName); suffix += 1) newName = `style-${suffix}`;
@@ -184,6 +194,7 @@ function mountStyleClaims(root, host, openDefinition) {
     refreshMembership();
     buildRoles(claim?.roles);
     remove.disabled = !claim;
+    offerCode(claim);
     status.textContent = '';
     results.replaceChildren();
   }
