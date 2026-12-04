@@ -5,6 +5,19 @@ const { a11yCheckpoint } = require('./a11y-helpers');
 const { loadLesson } = require('../scripts/narration/source');
 
 const observer = loadLesson('observer');
+
+async function expectPlayClearOfStudyTools(play, study) {
+  await expect.poll(async () => {
+    const [playBox, studyBox] = await Promise.all([play.boundingBox(), study.boundingBox()]);
+    if (!playBox || !studyBox) return 'missing';
+    const overlaps = playBox.x < studyBox.x + studyBox.width - 1
+      && playBox.x + playBox.width > studyBox.x + 1
+      && playBox.y < studyBox.y + studyBox.height - 1
+      && playBox.y + playBox.height > studyBox.y + 1;
+    return overlaps ? 'overlap' : 'clear';
+  }).toBe('clear');
+}
+
 async function openStudy(page, topic = 'observer') {
   const lesson = loadLesson(topic);
   await page.goto(lesson.lesson.chapter);
@@ -13,6 +26,19 @@ async function openStudy(page, topic = 'observer') {
   await expect(player.getByRole('heading', { name: 'Explore this lesson' })).toBeVisible();
   return player;
 }
+
+test('the play control does not cover Study tools', async ({ page }) => {
+  const lesson = loadLesson('uml_class_diagram');
+  await page.goto(lesson.lesson.chapter);
+  const player = page.getByRole('region', { name: lesson.story.title, exact: true });
+  const study = player.getByText('Study tools', { exact: true });
+  const play = player.getByRole('button', { name: 'Play lesson', exact: true });
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport);
+    await expect(study).toHaveText('Study tools');
+    await expectPlayClearOfStudyTools(play, study);
+  }
+});
 
 test('a summary question reviews its original teaching cue and returns with its answer retained', async ({ page }) => {
   await page.goto(observer.lesson.chapter);

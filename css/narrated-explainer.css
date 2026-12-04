@@ -246,7 +246,8 @@ html.dark-mode:not(.print-light-mode) .narrated-explainer .vn-settings { box-sha
 .narrated-explainer .vn-frame > .nja-stage:not(.vn-screen) { background: var(--nja-bg); }
 .narrated-explainer .vn-check-exit { display: none; }
 /* Inline playback stays at the upper left, with space reserved in the scene
-   heading. The full transport follows the frame in document order. */
+   heading. When Study tools is that first bar, the control sits beside it
+   instead of covering the label. The full transport follows the frame. */
 .narrated-explainer .vn-inline-play { position: absolute; z-index: 3; top: 1.4em; left: 1.4em; display: grid; place-items: center; width: 2.2em; height: 2.2em; min-width: 44px; min-height: 44px; padding: 0.4em; font: inherit; color: var(--nja-ink); background: var(--nja-accent-fill); border: 2px solid var(--nja-ink); border-radius: 50%; cursor: pointer; }
 .narrated-explainer .vn-inline-play:hover { background: #ffdf55; }
 .narrated-explainer .vn-inline-play:focus-visible { outline: 3px solid var(--nja-cyan); outline-offset: 3px; }
@@ -256,6 +257,25 @@ html.dark-mode .narrated-explainer .vn-inline-play svg { filter: none; }
 .narrated-explainer .vn-inline-play.is-playing .song-player-play-icon { display: none; }
 .narrated-explainer .vn-inline-play.is-playing .song-player-pause-icon { display: initial; }
 .narrated-explainer.is-enhanced .vn-video:not(.is-fullscreen):has(.vn-inline-play) .nja-scene-meta { margin-inline-start: max(3.1em, 56px); }
+/* Study tools occupies the corner the shortcut would otherwise cover, so the
+   scene heading keeps its normal inset and the two controls sit side by side. */
+.narrated-explainer.is-enhanced .vn-video:not(.is-fullscreen):has(> .vn-surface > .vn-inline-play + .narration-study) .nja-scene-meta { margin-inline-start: 0; }
+.narrated-explainer .vn-video:not(.is-fullscreen):not(:has(:is(.narration-check, .narration-closer-look, .narration-prediction):not([hidden]))) > .vn-surface:has(> .vn-inline-play:not([hidden]) + .narration-study) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 0.85em;
+  align-items: start;
+}
+.narrated-explainer .vn-video:not(.is-fullscreen):not(:has(:is(.narration-check, .narration-closer-look, .narration-prediction):not([hidden]))) > .vn-surface > .vn-inline-play:not([hidden]):has(+ .narration-study) {
+  position: relative;
+  top: auto;
+  left: auto;
+  justify-self: start;
+  align-self: start;
+  margin: 0.6em 0 0.6em 0.75em;
+}
+.narrated-explainer .vn-video:not(.is-fullscreen):not(:has(:is(.narration-check, .narration-closer-look, .narration-prediction):not([hidden]))) > .vn-surface > .vn-inline-play:not([hidden]) + .narration-study { margin: 0.6em 0.75em 0.6em 0; }
+.narrated-explainer .vn-video:not(.is-fullscreen):not(:has(:is(.narration-check, .narration-closer-look, .narration-prediction):not([hidden]))) > .vn-surface:has(> .vn-inline-play:not([hidden]) + .narration-study) > :not(.vn-inline-play, .narration-study) { grid-column: 1 / -1; }
 .narrated-explainer .vn-video.is-fullscreen .vn-inline-play,
 .narrated-explainer .vn-video:has(:is(.narration-check, .narration-closer-look, .narration-prediction):not([hidden])) .vn-inline-play { display: none; }
 /* Captions sit under the picture, at a size the viewer chooses. */
@@ -436,6 +456,8 @@ html.dark-mode:not(.print-light-mode) .narrated-explainer .narration-note-action
 @media (max-width: 520px) {
   .narrated-explainer .nja-stage, .narrated-explainer .nja-narration { padding: 0.85em; }
   .narrated-explainer .vn-inline-play { top: 0.85em; left: 0.85em; }
+  .narrated-explainer .vn-video:not(.is-fullscreen):not(:has(:is(.narration-check, .narration-closer-look, .narration-prediction):not([hidden]))) > .vn-surface > .vn-inline-play:not([hidden]):has(+ .narration-study) { margin: 0.4em 0 0.4em 0.4em; }
+  .narrated-explainer .vn-video:not(.is-fullscreen):not(:has(:is(.narration-check, .narration-closer-look, .narration-prediction):not([hidden]))) > .vn-surface > .vn-inline-play:not([hidden]) + .narration-study { margin: 0.4em 0.4em 0.4em 0; }
   .narrated-explainer .nja-controls { padding-inline: 0.5em; }
   .narrated-explainer .narration-check { padding: 0.85em; }
   .narrated-explainer .narration-check .quiz-container { padding: 0.65em; }
