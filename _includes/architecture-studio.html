@@ -42,6 +42,11 @@
           <button type="button" data-studio-view="comparison" aria-controls="architecture-studio-comparison" aria-pressed="false">Compare versions</button>
         </div>
       </details>
+      <button type="button" class="studio-full-screen-toggle" data-studio-full-screen>
+        <svg class="studio-full-screen-icon studio-full-screen-enter" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg>
+        <svg class="studio-full-screen-icon studio-full-screen-exit" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M6 2v4H2M10 2v4h4M14 10h-4v4M2 10h4v4"/></svg>
+        <span class="studio-full-screen-label" data-studio-full-screen-label>Full screen</span>
+      </button>
       <div class="studio-actions">
         <button type="button" data-studio-find aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K">Find</button>
         <button type="button" class="studio-primary studio-run" aria-label="Run simulation" data-studio-run>Run<span class="studio-run-long-label"> simulation</span></button>
@@ -68,7 +73,6 @@
       </div>
       <div class="studio-actions studio-canvas-controls" data-studio-canvas-controls>
         <button type="button" data-studio-diagram-fit aria-label="Fit diagram">Fit</button>
-        <button type="button" data-studio-canvas-mode aria-label="Canvas mode">Canvas</button>
       </div>
       <div class="studio-actions studio-secondary-bar">
         <details class="studio-popover" data-studio-project>

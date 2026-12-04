@@ -54,8 +54,9 @@ export function mountStudioGuide(root, host) {
   const start = root.querySelector('[data-studio-start]');
   const steps = new Map();
   let path;
-  // Below the Studio's 680 px breakpoint the step overview starts closed, like Tools; the next action stays visible.
-  if (document.defaultView.matchMedia('(max-width: 680px)').matches) guide.querySelector('[data-studio-guide-overview]').open = false;
+  // On phones and tablets the step overview starts closed, so the canvas begins on the first screen; the next action
+  // stays visible. Opened at 768 px, its seven steps take two rows and push the canvas below the fold.
+  if (document.defaultView.matchMedia('(max-width: 1023px)').matches) guide.querySelector('[data-studio-guide-overview]').open = false;
 
   const currentStep = id => path.steps.find(step => step.id === id);
 

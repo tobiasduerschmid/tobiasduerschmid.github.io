@@ -93,46 +93,6 @@ test('Results leads with workload outcomes and opens the intended recorded execu
   await expect(sequences.getByRole('status')).toContainText('Workload operator-notes');
 });
 
-test('narrow canvas mode keeps editing controls visible and opens Properties on demand', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 720 });
-  const studio = await openStudio(page);
-  const book = page.getByText('Book contents', { exact: true });
-  await expect(book).toBeVisible();
-  const initialTop = (await canvas(studio).boundingBox()).y;
-  await button(studio, 'Canvas mode').click();
-  await expect(book).toBeHidden();
-  await expect.poll(async () => (await canvas(studio).boundingBox()).y).toBeLessThan(initialTop);
-  await expect(button(studio, 'Find')).toBeInViewport();
-  await expect(button(studio, 'Fit diagram')).toBeInViewport();
-  await expect(button(studio, 'Add New component')).toBeInViewport();
-
-  await button(studio, 'Find').click();
-  const query = studio.getByRole('searchbox', { name: 'Search design', exact: true });
-  await query.fill('decoder1');
-  await query.press('Enter');
-  const drawer = button(studio, 'Properties');
-  await expect(drawer).toHaveAttribute('aria-expanded', 'false');
-  await expect(properties(studio)).toBeHidden();
-  await drawer.click();
-  const instanceId = properties(studio).getByLabel('Instance ID');
-  await expect(instanceId).toHaveValue('decoder1');
-  await expect(instanceId).toBeInViewport({ ratio: 1 });
-  await a11yCheckpoint(page, 'Architecture Studio canvas mode properties', audit);
-  await button(properties(studio), 'Close properties').click();
-  await expect(drawer).toBeFocused();
-  await expect(properties(studio)).toBeHidden();
-  await page.setViewportSize({ width: 320, height: 760 });
-  await button(studio, 'Exit canvas mode').click();
-  await expect(book).toBeVisible();
-  await expect(properties(studio)).toBeVisible();
-  await book.scrollIntoViewIfNeeded();
-  const navigation = page.getByRole('navigation', { name: 'Main navigation' });
-  await expect.poll(async () => {
-    const bar = await navigation.boundingBox();
-    return (await book.boundingBox()).y - (bar.y + bar.height);
-  }).toBeGreaterThanOrEqual(0);
-});
-
 test('Run readiness guides a blank design to the editors that unblock its first run', async ({ page }) => {
   const studio = await openStudio(page);
   await studio.getByText('Project', { exact: true }).click();

@@ -8,7 +8,7 @@ import { duplicateDiagramComponent } from './diagram-component-actions.mjs';
 import { prepareDiagramReconnection } from './diagram-reconnect.mjs';
 import { mountDiagramSurface } from './diagram-surface.mjs';
 import { diagramCoordinateLimit } from './diagram-surface-layout.mjs';
-import { mountStudioCanvasMode } from './editor-canvas-mode.mjs';
+import { mountStudioPropertiesDrawer } from './editor-properties-drawer.mjs';
 import { mountCodeView } from './editor-code-view.mjs';
 import { codeTargetOf } from './code-targets.mjs';
 import { mountStudioDsl } from './editor-dsl.mjs';
@@ -107,7 +107,7 @@ export function mountDiagramEditor(root, host) {
   const notationDescription = get('notation-description');
   const heading = title.parentElement;
   const propertiesPanel = get('properties-panel');
-  const canvasMode = mountStudioCanvasMode(root);
+  const propertiesDrawer = mountStudioPropertiesDrawer(root);
   let view = diagramViews.get('topology');
   let model;
   let graph;
@@ -320,7 +320,7 @@ export function mountDiagramEditor(root, host) {
     settings.setAttribute('aria-pressed', String(Boolean(graph.settings && selection?.id === graph.settings)));
     renderSurface();
     properties.update(graph, selection, view, model);
-    canvasMode.update(Boolean(selection));
+    propertiesDrawer.update(Boolean(selection));
     contextMenu.update(graph, selection, view, model);
   }
 
@@ -351,7 +351,7 @@ export function mountDiagramEditor(root, host) {
       view = diagramViews.get('topology');
       graph = graphFor(view);
     }
-    if (graph.key !== previousKey || resetText) canvasMode.closeProperties();
+    if (graph.key !== previousKey || resetText) propertiesDrawer.close();
     if (!selectedItem(graph, selection)) selection = null;
     title.textContent = graph.title;
     description.textContent = graph.description ?? '';
@@ -569,7 +569,7 @@ export function mountDiagramEditor(root, host) {
   }
   return {
     counterpart,
-    exitCanvasMode: canvasMode.exit,
+    closePropertiesDrawer: propertiesDrawer.close,
     hasUnappliedText: dsl.hasDraft,
     flushProperties: properties.flush,
     cancelGesture: surface.cancel,

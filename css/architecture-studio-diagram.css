@@ -732,20 +732,6 @@ html.dark-mode .architecture-studio {
   }
 }
 
-@media screen {
-  body.architecture-studio-page:has(.studio-canvas-mode) #navnav { visibility: hidden; }
-  body.architecture-studio-page:has(.studio-canvas-mode) :is(.studio-book-menu, #togglesContainer) { display: none; }
-  body.architecture-studio-page:has(.studio-canvas-mode) #sebook-content-wrapper { margin-top: 0 !important; }
-  body.architecture-studio-page:has(.studio-canvas-mode) .studio-page-header {
-    position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
-    margin: 0;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-}
-
 @media (max-width: 680px) {
   body.sebook-layout.architecture-studio-page #main-content { padding: .65em !important; }
   .architecture-studio-page .studio-page-header {
@@ -765,7 +751,8 @@ html.dark-mode .architecture-studio {
   .architecture-studio { --diagram-height: clamp(21em, 52vh, 29em); }
   .architecture-studio .studio-controls { padding: .45em .6em .2em; }
   .architecture-studio .studio-toolbar { position: relative; margin-block-end: .2em; }
-  .architecture-studio .studio-toolbar h2 { flex: 1 1 12em; overflow-wrap: anywhere; }
+  /* 9em of the heading's own size leaves the Full screen icon room on the name's row at 320 px. */
+  .architecture-studio .studio-toolbar h2 { flex: 1 1 9em; overflow-wrap: anywhere; }
   .architecture-studio .studio-run-readiness { position: static; }
   .architecture-studio .studio-run-readiness .studio-popover-body { inset-inline: 0; inline-size: auto; }
   .architecture-studio .studio-run-long-label { display: none; }
@@ -774,9 +761,18 @@ html.dark-mode .architecture-studio {
   .architecture-studio .studio-visual-panel { padding: .4em .5em .5em; }
   .architecture-studio .studio-visual-header { column-gap: .22em; margin-block-end: .4em; }
   .architecture-studio .studio-primary-bar { gap: .15em; }
-  .architecture-studio .studio-view-switch { flex-basis: 100%; row-gap: 0; }
-  /* Six views take three rows of tabs at 320 px; low rows keep the canvas in view (targets stay above 24 px). */
-  .architecture-studio .studio-view-switch button { min-block-size: 1.5em; padding: .05em .47em; line-height: 1.2; }
+  /* The six views share one row that scrolls sideways, so they cost one row of the screen with full touch targets. */
+  .architecture-studio .studio-view-switch {
+    flex-basis: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: thin;
+    /* Room for the focus outline, which the scrolling row would otherwise clip. */
+    padding: 3px;
+    margin: -3px;
+  }
+  .architecture-studio .studio-view-switch button { flex: none; min-block-size: 2.4em; padding-inline: .6em; }
   .architecture-studio .studio-history { margin-inline-start: 0; }
   .architecture-studio .studio-palette-frame { inline-size: 100%; margin-block-end: .36em; }
   .architecture-studio .studio-palette-frame:has(.studio-palette-toggle:not([hidden])) {
@@ -845,17 +841,6 @@ html.dark-mode .architecture-studio {
   }
   .architecture-studio .studio-secondary-bar .studio-popover-body { inset-inline: 0; inline-size: auto; }
   .architecture-studio .studio-diagram-properties { max-block-size: none; overflow: visible; }
-}
-
-@media screen and (max-width: 680px) {
-  .architecture-studio.studio-canvas-mode { --diagram-height: clamp(20em, calc(100dvh - 15em), 38em); }
-  .architecture-studio.studio-canvas-mode.studio-properties-open { --diagram-height: clamp(13em, 39dvh, 22em); }
-  .architecture-studio.studio-canvas-mode :is([data-studio-properties-toggle], [data-studio-properties-close]) { display: inline-block; }
-  .architecture-studio.studio-canvas-mode:not(.studio-properties-open) .studio-diagram-properties { display: none; }
-  .architecture-studio.studio-canvas-mode.studio-properties-open .studio-diagram-properties {
-    max-block-size: min(60dvh, 26em);
-    overflow: auto;
-  }
 }
 
 @media print {

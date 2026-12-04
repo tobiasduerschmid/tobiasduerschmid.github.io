@@ -15,6 +15,7 @@ import { diagramProblems, recordedConnection, runAdvisories } from './diagram-is
 import { mountStudioProblems, mountStudioReadiness } from './editor-problems.mjs';
 import { mountArchitectureReview } from './editor-review.mjs';
 import { mountStudioFind } from './editor-find.mjs';
+import { mountStudioFullScreen } from './editor-full-screen.mjs';
 import { mountStudioGuide } from './editor-guide.mjs';
 import { mountVersionPanel } from './editor-versions.mjs';
 import { mountVersionComparison } from './editor-version-comparison.mjs';
@@ -61,6 +62,16 @@ function historyShortcut(event) {
   if (key === 'y' && event.ctrlKey && !event.shiftKey) return 'redo';
 }
 
+/** On a phone the view tabs scroll sideways in one row: keep the pressed tab in that row's visible part. */
+function revealPressedTab(strip) {
+  const tab = strip.querySelector('[aria-pressed="true"]');
+  if (!tab) return;
+  const visible = strip.getBoundingClientRect();
+  const bounds = tab.getBoundingClientRect();
+  if (bounds.left < visible.left) strip.scrollLeft -= visible.left - bounds.left;
+  else if (bounds.right > visible.right) strip.scrollLeft += bounds.right - visible.right;
+}
+
 function mountStudio(root) {
   mountStudioHints(root);
   const find = name => root.querySelector(`[data-studio-${name}]`);
@@ -80,6 +91,7 @@ function mountStudio(root) {
   const returnButton = find('return-to-request');
   const canvasControls = find('canvas-controls');
   const views = [...root.querySelectorAll('[data-studio-view]')];
+  const viewTabs = root.querySelector('.studio-view-switch');
   const panels = [...root.querySelectorAll('[data-studio-panel]')];
   const draft = readDraft();
   const selections = new Map();
@@ -189,8 +201,8 @@ function mountStudio(root) {
     for (const button of views) {
       button.setAttribute('aria-pressed', String(button.dataset.studioView === view));
     }
+    revealPressedTab(viewTabs);
     if (visual) diagram.show(view);
-    else diagram.exitCanvasMode();
     for (const menu of root.querySelectorAll('.studio-primary-bar details[open], [data-studio-readiness][open], [data-studio-version][open]')) menu.open = false;
     if (focus && !visual) active?.querySelector('h2')?.focus();
     refreshGuide();
@@ -238,6 +250,7 @@ function mountStudio(root) {
       report(message);
     },
   });
+  mountStudioFullScreen(root, { onChange: active => { if (!active) diagram.closePropertiesDrawer(); } });
   mountStudioFind(root, {
     readModel: () => model,
     reveal: showDiagramLocation,

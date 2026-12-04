@@ -1,13 +1,10 @@
 /* Architecture Studio: the Version control in the workspace header's title row, and the Compare versions view.
    The control shows only in a project of two or more versions, right after the design name; the free space of the row
-   stays between it and the run actions. Colors come from the --studio-* properties, which carry their own dark
+   stays between it and the Full screen toggle that leads the run actions (css/architecture-studio-full-screen.css). Colors come from the --studio-* properties, which carry their own dark
    and print values. The control lives in the workspace controls, which do not print; the comparison prints without
    its form (css/architecture-studio.css, the data-studio-comparison-* hooks). */
 
-.architecture-studio .studio-toolbar > .studio-version {
-  align-self: center;
-  margin-inline-end: auto;
-}
+.architecture-studio .studio-toolbar > .studio-version { align-self: center; }
 
 /* A version name of up to 40 characters wraps inside the summary instead of widening the row. */
 .architecture-studio .studio-version > summary {
