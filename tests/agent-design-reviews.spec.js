@@ -22,9 +22,9 @@ const COACHING = 'Which classes need editing before BruinPay works?';
 const UNLABELED = 'PaymentGateway takes a StripeCard and returns a StripeCharge, so Stripe leaks into the classes that use it. ' +
   'Nothing much goes wrong. No change is needed.';
 
-async function open(page) {
-  await page.goto(URL);
-  await expect(page.getByRole('heading', { name: STEPS[0].title, exact: true })).toBeVisible({ timeout: 60000 });
+async function open(page, step = STEPS[0]) {
+  await page.goto(step === STEPS[0] ? URL : URL + '#' + step.key);
+  await expect(page.getByRole('heading', { name: step.title, exact: true })).toBeVisible({ timeout: 60000 });
   await expect(page.getByRole('textbox', { name: 'Review comment' })).toBeVisible();
 }
 
@@ -99,7 +99,7 @@ test.describe('design review steps', () => {
     await expect(page.getByRole('button', { name: /^Next/ })).toBeEnabled();
   });
 
-  test('a model check reports both ratings and coaches the missing parts without revealing the expert review', async ({ page }) => {
+  test('a model check shows the passages it compared and offers coaching before the expert review', async ({ page }) => {
     await open(page);
     await appendToComment(page, 'What goes wrong: it will be bad for students. Fix: maybe refactor it.');
     await stubModel(page, { flaw: 'YES', consequence: 'NO', fix: 'PARTLY' });
@@ -107,13 +107,15 @@ test.describe('design review steps', () => {
     await expect(check).toBeEnabled();
     await check.click();
     const reading = page.getByRole('region', { name: 'The review assistant’s reading' });
-    await expect(reading.getByRole('heading')).toBeFocused();
-    await expect(reading.getByText('Close', { exact: true })).toBeVisible();
-    await expect(reading.getByText('Not yet convincing', { exact: true })).toBeVisible();
+    await expect(reading.getByRole('heading', { name: 'The review assistant’s reading' })).toBeFocused();
+    for (const match of ['Possible match', 'Possible partial match', 'No match identified']) {
+      await expect(reading.getByText(match, { exact: true })).toBeVisible();
+    }
+    await expect(reading.getByText(/What goes wrong: it will be bad for students\./)).toBeVisible();
+    await expect(reading.getByText(/Fix: maybe refactor it\./)).toBeVisible();
     await expect(reading).toContainText(STEPS[0].design_review.coach.consequence[0]);
     await expect(reading).toContainText('Propose a change to the interface itself');
     await expect(reading).toContainText(COACHING);
-    await expect(reading).toContainText('Add your answer to “What goes wrong” and explain the dependency');
     await expect(page.getByRole('region', {name: 'Review assistant', exact: true}))
       .toContainText('Review check finished. Read the feedback above.');
     await expect(page.getByRole('heading', { name: /Lesson learned/ })).toBeHidden();
@@ -139,7 +141,7 @@ test.describe('design review steps', () => {
     expect(coaching).not.toContain(STEPS[0].design_review.key.fix);
   });
 
-  test('a correct and convincing check finishes without a follow-up model call', async ({ page }) => {
+  test('a check that matches all three parts shows the learner’s evidence without a follow-up model call', async ({ page }) => {
     await open(page);
     // Each part goes under its own heading, after the prefilled flaw sentence.
     const flaw = (await comment(page).inputValue()).split('\n')[0];
@@ -147,8 +149,8 @@ test.describe('design review steps', () => {
     await stubModel(page, { flaw: 'YES', consequence: 'YES', fix: 'YES' });
     await page.getByRole('button', { name: 'Check my review' }).click();
     const reading = page.getByRole('region', { name: 'The review assistant’s reading' });
-    await expect(reading.getByText('Correct', { exact: true })).toBeVisible();
-    await expect(reading.getByText('Convincing', { exact: true })).toBeVisible();
+    await expect(reading.getByText('Possible match', { exact: true })).toHaveCount(3);
+    await expect(reading.getByText(/Fix: declare charge with our own PaymentMethod/)).toBeVisible();
     await expect(reading).not.toContainText('Feedback for your next revision');
     // Three comparisons; no sorting question for a labeled comment, and no coaching question.
     expect(await page.evaluate(() => window.__reviewPrompts.length)).toBe(3);
@@ -156,7 +158,7 @@ test.describe('design review steps', () => {
   });
 
   for (const failure of ['coachingError', 'coachingFinishReason', 'coaching']) {
-    test(`an incomplete check keeps its ratings and course hints when coaching fails (${failure})`, async ({ page }) => {
+    test(`an incomplete check keeps its evidence and course hints when coaching fails (${failure})`, async ({ page }) => {
       await open(page);
       await appendToComment(page, 'What goes wrong: bad for students. Fix: refactor it.');
       await stubModel(page, {
@@ -168,7 +170,8 @@ test.describe('design review steps', () => {
       });
       await page.getByRole('button', { name: 'Check my review' }).click();
       const reading = page.getByRole('region', { name: 'The review assistant’s reading' });
-      await expect(reading.getByText('Close', { exact: true })).toBeVisible();
+      await expect(reading.getByText('Possible match', { exact: true })).toBeVisible();
+      await expect(reading.getByText(/Fix: refactor it\./)).toBeVisible();
       const explanation = {coachingError: 'The follow-up feedback is unavailable',
         coachingFinishReason: 'The follow-up feedback stopped before it finished',
         coaching: 'The assistant’s follow-up was not usable'};
@@ -204,15 +207,15 @@ test.describe('design review steps', () => {
     await expect(reading.getByRole('img')).toHaveCount(0);
   });
 
-  test('a comment without part labels is sorted first, and a part with no sentence earns no credit', async ({ page }) => {
+  test('an unlabeled comment shows which parts have no matching passage', async ({ page }) => {
     await open(page);
     await comment(page).fill(UNLABELED);
     // Only the flaw is found; a model that would answer YES to anything is not asked about the rest.
     await stubModel(page, { sorting: 'FLAW: 1\nOUTCOME: NONE\nFIX: NONE', flaw: 'YES', consequence: 'YES', fix: 'YES' });
     await page.getByRole('button', { name: 'Check my review' }).click();
     const reading = page.getByRole('region', { name: 'The review assistant’s reading' });
-    await expect(reading.getByText('Not yet convincing', { exact: true })).toBeVisible();
-    await expect(reading.getByText('Close', { exact: true })).toBeVisible();
+    await expect(reading.getByText('No match identified', { exact: true })).toHaveCount(2);
+    await expect(reading.getByText('Possible match', { exact: true })).toBeVisible();
     // One sorting question, one comparison (the flaw), and one coaching question.
     const prompts = await page.evaluate(() => window.__reviewPrompts);
     expect(prompts).toHaveLength(3);
@@ -220,13 +223,90 @@ test.describe('design review steps', () => {
     expect(prompts[1]).not.toContain('No change is needed.');
   });
 
-  test('without a downloaded model, Check explains why it is unavailable and comparing still works', async ({ page }) => {
+  test('an unreadable model reply leaves its attempted comparison open to the learner', async ({ page }) => {
+    await open(page);
+    const flaw = (await comment(page).inputValue()).split('\n')[0];
+    const draft = flaw + '\nWhat goes wrong: ' + WHAT_GOES_WRONG + '\nFix: ' + FIX;
+    await comment(page).fill(draft);
+    await stubModel(page, { flaw: 'YES', consequence: 'I cannot tell.', fix: 'YES' });
+    await page.getByRole('button', { name: 'Check my review' }).click();
+    const reading = page.getByRole('region', { name: 'The review assistant’s reading' });
+    await expect(reading.getByText('Unable to compare', { exact: true })).toBeVisible();
+    await expect(reading.getByText(/What goes wrong: Adding BruinPay changes/)).toBeVisible();
+    await expect(reading.getByText('No match identified', { exact: true })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Compare with the expert review' }).click();
+    await expect(page.getByRole('heading', { name: /Lesson learned/ })).toBeVisible();
+    await page.getByRole('button', { name: 'Revisit my comment' }).click();
+    await expect(comment(page)).toBeFocused();
+    await expect(comment(page)).toHaveValue(draft);
+  });
+
+  test('without a downloaded model, a learner can take one hint at a time before opening the expert review', async ({ page }) => {
     await open(page);
     await expect(page.getByRole('button', { name: 'Check my review' })).toBeDisabled();
-    await expect(page.getByText(/Checking needs the local model|Preparing the review assistant|You can still compare/)).toBeVisible();
+    const [firstHint, secondHint] = STEPS[0].design_review.coach.flaw;
+    await page.getByText('Hints for this review', { exact: true }).click();
+    await page.getByText('The flaw', { exact: true }).click();
+    await expect(page.getByText(firstHint, { exact: true })).toBeVisible();
+    await expect(page.getByText(secondHint, { exact: true })).toBeHidden();
+    await page.getByText('Next hint', { exact: true }).filter({ visible: true }).click();
+    await expect(page.getByText(secondHint, { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Lesson learned/ })).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Compare with the expert review' })).toBeDisabled();
     await appendToComment(page, OWN_WORDS);
     await page.getByRole('button', { name: 'Compare with the expert review' }).click();
     await expect(page.getByRole('heading', { name: /Lesson learned/ })).toBeVisible();
+  });
+
+  test('the Monopoly review separates evidence about screen dependencies from evidence about elapsed time', async ({ page }) => {
+    const step = STEPS.find(step => step.key === 'bruin-monopoly-views');
+    await open(page, step);
+    await comment(page).fill(
+      'The sequence shows each redraw, but it cannot tell us when the last phone actually displays the balance. ' +
+      'Measure from the tap to the last visible update. The class diagram shows that Game names its screens. ' +
+      'Adding a spectator view would change Game. Let each screen subscribe so the rules can stay independent.'
+    );
+    await page.getByRole('button', { name: 'Compare with the expert review' }).click();
+    const lesson = page.getByRole('region', { name: /Lesson learned/ });
+    await expect(lesson).toContainText(/deadline is unverified/i);
+    const checks = step.design_review.self_check;
+    for (const label of Object.values(checks)) {
+      await expect(lesson.getByRole('checkbox', { name: label, exact: true })).toBeVisible();
+    }
+    const timingCheck = lesson.getByRole('checkbox', { name: checks.flaw, exact: true });
+    await timingCheck.check();
+    await page.reload();
+    await expect(timingCheck).toBeChecked({ timeout: 60000 });
+  });
+
+  test('the chat reviewer can approve the proposal and revisit it when delivery must be confirmed', async ({ page }) => {
+    const step = STEPS.find(step => step.key === 'study-group-chat');
+    await open(page, step);
+    await expect(comment(page)).not.toHaveValue(/^Flaw:/m);
+    await expect(page.getByRole('region', { name: "The agent's reply" })).toContainText('I recommend Design B');
+    await comment(page).fill(
+      'I would approve Design B for the study group. Both first loads (0.5 and 4 seconds) fit the five-second limit. ' +
+      'Design A waits 0.5 seconds for a response on each send. Design B calls showMessage locally and takes only 0.05 seconds. ' +
+      'If a pending message stopped counting, I would ask for measured confirmation times.'
+    );
+    await page.getByRole('button', { name: 'Compare with the expert review' }).click();
+    const lesson = page.getByRole('region', { name: /Lesson learned/ });
+    await expect(lesson).toContainText(/approve the recommendation/i);
+    for (const label of Object.values(step.design_review.self_check)) {
+      await expect(lesson.getByRole('checkbox', { name: label, exact: true })).toBeVisible();
+    }
+    await page.getByRole('button', { name: /^Next →$/ }).click();
+    await expect(page.getByRole('heading', { name: step.quiz.title })).toBeVisible();
+    const answer = page.getByRole('radio', { name: /Neither design meets the confirmed-send deadline/i });
+    // Other questions can precede the changed requirement in the shuffled quiz.
+    for (let question = 1; question < step.quiz.questions.length; question++) {
+      if (await answer.isVisible()) break;
+      await page.getByRole('radio').first().click();
+      await page.getByRole('button', { name: 'Next Question', exact: true }).click();
+    }
+    const answerLetter = await answer.getByText(/^[A-Z]$/).innerText();
+    await answer.click();
+    await expect(page.getByText('Correct Answer: ' + answerLetter, { exact: true }).filter({ visible: true })).toBeVisible();
   });
 
   test('the comment and the comparison survive a reload, and Reset Step clears them after confirming', async ({ page }) => {
@@ -247,6 +327,52 @@ test.describe('design review steps', () => {
     await expect(comment(page)).toHaveValue(/^Flaw: PaymentGateway is meant to hide/);
     await expect(page.getByRole('heading', { name: /Lesson learned/ })).toBeHidden();
     await expect(page.getByText('Write your review and compare it with the expert review to continue')).toBeVisible();
+  });
+
+  test('older reviews keep their work and only retain self-checks for statements the learner saw', async ({ page }) => {
+    const storageKey = 'tutorial-progress-agent-design-reviews';
+    const chat = STEPS.find(step => step.key === 'study-group-chat');
+    const saved = {
+      v: 1,
+      passed: true,
+      draft: 'My revised review of the original proposals.',
+      revealedDraft: 'The comment I originally compared with the expert.',
+      selfCheck: { flaw: true, consequence: true, fix: true },
+      checks: [{
+        verdicts: { flaw: 'yes', consequence: 'partly', fix: 'no' },
+        ratings: { correctness: 'close', convincingness: 'partly' },
+        anchors: ['showMessage(text)'],
+      }],
+    };
+    // Seed the previous published save format, with one ordinary case and one revised capstone.
+    const progress = {
+      progressVersion: 1, stepKeys: STEPS.map(step => step.key), step: STEPS.indexOf(chat),
+      files: {}, designReviews: { ['key:' + chat.key]: saved, ['key:' + STEPS[0].key]: saved },
+    };
+    await page.goto('/');
+    await page.evaluate(({key, value}) => localStorage.setItem(key, JSON.stringify(value)), {key: storageKey, value: progress});
+    await open(page, chat);
+    await expect(comment(page)).toHaveValue(saved.draft);
+    const lesson = page.getByRole('region', { name: /Lesson learned/ });
+    await expect(lesson).toBeVisible();
+    const checks = Object.values(chat.design_review.self_check);
+    for (const label of checks) {
+      await expect(lesson.getByRole('checkbox', { name: label, exact: true })).not.toBeChecked();
+    }
+    const decision = lesson.getByRole('checkbox', { name: chat.design_review.self_check.fix, exact: true });
+    await decision.check();
+    await page.reload();
+    await expect(decision).toBeChecked({ timeout: 60000 });
+    await expect(lesson.getByRole('checkbox', { checked: true })).toHaveCount(1);
+    const persisted = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), storageKey);
+    expect(persisted.designReviews['key:' + chat.key]).toMatchObject({
+      passed: true, draft: saved.draft, revealedDraft: saved.revealedDraft, checks: saved.checks,
+    });
+
+    await page.goto('about:blank');
+    await page.goto(URL + '#' + STEPS[0].key);
+    await expect(page.getByRole('heading', { name: STEPS[0].title, exact: true })).toBeVisible();
+    await expect(lesson.getByRole('checkbox', { checked: true })).toHaveCount(3);
   });
 
   test('the review meets WCAG 2.2 AA in light and dark mode, before and after the comparison', async ({ page }) => {

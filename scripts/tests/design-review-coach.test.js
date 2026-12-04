@@ -40,7 +40,7 @@ test('an incomplete check makes one separate coaching call grounded in the attem
   assert.equal(calls[0].options.maxTokens, COACHING_LIMITS.maxOutputTokens);
   assert.equal(result.status, 'generated');
   assert.ok(result.text.startsWith(reply));
-  assert.match(result.text, /Add your answer to “What goes wrong” and explain/);
+  assert.match(result.text.slice(reply.length), /explain|justify/i);
   assert.equal(result.hint.criterion, 'consequence');
   assert.deepEqual(judgement, original, 'coaching cannot change the check');
 });
@@ -92,7 +92,7 @@ test('a short paired question keeps the course hint and asks for a reasoned revi
   }));
   assert.equal(result.status, 'generated');
   assert.ok(result.text.startsWith(question));
-  assert.match(result.text, /explain the dependency/);
+  assert.match(result.text.slice(question.length), /explain|justify/i);
 });
 
 test('each authored hint fits the compact input budget even with a maximum-length review', async () => {

@@ -62,6 +62,14 @@ test('a saved record survives sanitizing, and anything malformed is dropped', ()
   assert.equal(Core.sanitizeRecord({ v: 1, draft: 'x'.repeat(5000) }).draft.length, Core.MAX_DRAFT_CHARS);
 });
 
+test('a later model check keeps the statement the learner confirmed at comparison', () => {
+  const record = Core.reveal(Core.newRecord(), spec, words(12));
+  record.selfCheck.fix = { statement: 'gave a verdict and explained a condition that would change it' };
+  const checked = Core.addCheck(record, check('yes', 'yes', 'yes', 'correct', 'convincing'));
+  assert.deepEqual(checked.selfCheck.fix, record.selfCheck.fix);
+  assert.equal(checked.revealedDraft, words(12));
+});
+
 test('checks accumulate and only the latest twelve are kept', () => {
   let record = Core.newRecord();
   for (let i = 0; i < 14; i++) record = Core.addCheck(record, check(i === 13 ? 'yes' : 'no', 'no', 'no'));
@@ -88,13 +96,4 @@ test('notes for known wrong claims appear only while the flaw is not found', () 
   assert.deepEqual(Core.wrongClaimNotes(spec, review, { flaw: 'no' }), ['The server is not the cause here.']);
   assert.deepEqual(Core.wrongClaimNotes(spec, review, { flaw: 'yes' }), []);
   assert.deepEqual(Core.wrongClaimNotes(spec, 'TCP retransmits lost packets.', { flaw: 'partly' }), []);
-});
-
-test('rating labels and marks follow the rating order', () => {
-  assert.equal(Core.ratingLabel('correctness', 'close'), 'Close');
-  assert.equal(Core.ratingLabel('convincingness', 'not-yet'), 'Not yet convincing');
-  assert.equal(Core.ratingMarks('correctness', 'correct'), 2);
-  assert.equal(Core.ratingMarks('correctness', 'close'), 1);
-  assert.equal(Core.ratingMarks('convincingness', 'not-yet'), 0);
-  assert.match(Core.ratingExplanation('convincingness', 'partly'), /scenario/);
 });

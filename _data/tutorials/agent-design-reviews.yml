@@ -1,5 +1,5 @@
 title: "Reviewing an AI Agent's Design with UML"
-description: "Review thirteen designs an AI coding agent drew as UML diagrams, and fix them. The reviews get harder in four levels: first the concept and the scenario are given, then you find the concept, then you write the scenario yourself, and finally you decide between views and between designs. Assumes the CS 35L lectures and UML class, sequence, state machine, and component diagrams."
+description: "Review thirteen proposals an AI coding agent drew as UML diagrams. First trace a given scenario, then find the relevant concept, write your own scenario, and decide what the evidence supports. Practice requesting changes, asking for evidence, and approving a recommendation. Assumes the CS 35L lectures and UML class, sequence, state machine, and component diagrams."
 
 # Authoring metadata; the runtime ignores it.
 learning_objectives:
@@ -8,8 +8,8 @@ learning_objectives:
   - "Create a scenario that breaks an acceptance criterion: who acts, when, and with which values."
   - "Explain a design flaw convincingly: name the element, trace cause to effect, and show which part of the story fails."
   - "Propose a design change that removes the cause of the flaw rather than hiding its symptom."
-  - "Select the view (class, sequence, state machine, or component) that answers a design question."
-  - "Decide between two sound designs by what the user story requires, and say when the other design would be right."
+  - "Select a UML view that bears on a design question and identify evidence still needed to answer it."
+  - "Decide whether to approve an agent's recommendation using the user story and measured evidence, and explain what would change the decision."
 
 # Difficulty ladder (design_review.level, checked by
 # scripts/tests/agent-design-reviews-content.test.js):
@@ -20,8 +20,8 @@ learning_objectives:
 #   3 Write the scenario: no scenario is given. The learner writes one that
 #     breaks an acceptance criterion.
 #   4 Decide: two views or two designs. The learner decides first.
-# Levels never go down from one step to the next. Every flaw is one objective
-# flaw tied to a lecture, so the expert review is checkable.
+# Levels never go down. The final level includes a missing measurement and
+# a defensible recommendation so the reviewer must choose a disposition.
 # Every comment box starts with the headings of its parts (`scaffold`): the
 # local model's check sorts a comment by those headings and then compares each
 # part with the key (js/browser-llm/design-review-judge.mjs). Only level 1
@@ -1683,7 +1683,7 @@ steps:
         - **No copying:** `cache_put` stores the parser's pointer, so a 300-line song costs no extra memory.
         - **Tidy memory:** the parser frees what it allocates, and `cache_clear()` frees every cached song between songs, so nothing leaks.
       given: |
-        Someone starts *Mr. Brightside*. Before each line, `LyricsView` asks the cache for the lyrics; when the song ends, the next one starts. What does the singer see, and what happens before the next song?
+        Someone starts *Mr. Brightside*. Before each line, `LyricsView` reads the lyrics from the cache. At the end of the song, the cache is cleared. What can the program guarantee about playback and the next song?
       task: |
         Write four parts in your own words, each after its heading:
 
@@ -1728,7 +1728,7 @@ steps:
             @enduml
       key:
         flaw: "LrcParser frees lines right after cache_put stored the same pointer without copying it, so LyricsCache keeps a dangling pointer and later frees it again in cache_clear(): one buffer has two owners, and each of them frees it."
-        consequence: "During Mr. Brightside, every cache_get returns the freed lines, so LyricsView reads memory the program no longer owns: garbage lyrics or a segfault mid-song. When the song ends, cache_clear() frees the same buffer a second time, a double free that crashes before the next song."
+        consequence: "Reading the freed lines has undefined behavior in C. If execution reaches cache_clear(), freeing the same buffer again also has undefined behavior. The program may appear to work, display corrupted lyrics, or terminate, so neither playback criterion is guaranteed."
         fix: "Give the buffer exactly one owner: cache_put takes ownership (documented), the parser no longer frees lines, and cache_clear() frees it once after its last use. Or the cache copies the lines and frees only its copy, while the parser frees its own."
         accept_fixes:
           - "the cache copies the lines and frees only its copy"
@@ -1762,15 +1762,15 @@ steps:
       lesson:
         principle: "Give Every Allocation Exactly One Owner"
         definition: |
-          **Manual memory in C:** every `malloc` is a contract that someone will eventually call `free`, exactly once, after the last use. "If you don't free the memory, you will have a memory leak", and "accessing memory that is not currently allowed by your program results in a segmentation fault". Static analysis looks for the same mistakes: "missing free", "double free", and "null pointer dereferences".
+          **Manual memory in C.** An allocation stays usable until its owner frees it. Reading through a pointer after that, or freeing the allocation a second time, has undefined behavior. C gives no guarantee about the result.
         ask: |
           **Ask:** who frees this memory, and does anyone still use it after that?
         flaw: |
-          `LrcParser` frees `lines` right after `cache_put` stored the same pointer, so `LyricsCache` holds a dangling pointer. Every `cache_get` during *Mr. Brightside* returns freed memory (garbage lyrics or a segfault), and `cache_clear()` frees the buffer a second time: a double free that crashes the machine before the next song.
+          `LrcParser` frees `lines` after `cache_put` stores the same pointer. When `LyricsView` reads a lyric, it uses that dangling pointer. If playback reaches `cache_clear()`, the cache frees the same allocation again. The singer might see the right words, corrupted lyrics, or the application might stop. The diagram establishes a lifetime error even on a run that sounds perfect.
         fix: |
           Make `LyricsCache` the one owner: `cache_put` documents that it takes ownership, the parser stops freeing `lines`, and `cache_clear()` frees each buffer exactly once. If the parser must keep its own buffer, the cache copies the lines and frees only its copy.
         more: |
-          Each module followed a sensible rule on its own: the parser frees what it allocates, and the cache frees what it stores. Together they free one buffer twice, and because freed memory often keeps its old bytes for a moment, a quick test can pass while the lounge crashes.
+          A successful rehearsal shows what happened on one run. Following the pointer across the parser and cache explains why correct playback on the next run is still uncertain.
 
           **When the agent's choice is right:** freeing in the function that allocated is right when nothing keeps the pointer after that function returns.
       annotated:
@@ -2497,7 +2497,7 @@ steps:
   # push --force; revert is not; the safe zone). The knowledge check reaches
   # L10 (revert), transfers to another bot, spaces the study-room review (a
   # bike-share race),
-  # and covers L19 (the Sprint Backlog does not change during a sprint).
+  # and distinguishes a new product request from changes needed for the Sprint Goal.
   - title: "Review 10: Your Agent's Nightly Release Bot"
     key: game-jam-release-bot
     estimated_minutes: 10
@@ -2520,11 +2520,11 @@ steps:
       story: |
         **As a** game-jam teammate, **I want** a playable build on itch.io every night, **so that** our playtesters can try the newest version each morning.
       acceptance_criteria:
-        - "**Given** a teammate pushed a fix to `main`, **when** the next nightly release runs, **then** the build includes the fix."
+        - "**Given** a teammate pushed a fix to `main`, **when** the first nightly build that starts after that push fetches `main`, **then** the build includes the fix."
         - "**Given** a day of “wip” and “asdf” commits, **when** we read the log of `main`, **then** each entry says what changed."
       reply: |
         - **Builds before it releases:** a build that fails never reaches itch.io.
-        - **One commit per day:** `squashDay()` turns the day's commits into "Nightly 13", so the log of `main` reads like a changelog.
+        - **One commit per day:** `squashDay()` summarizes the changes. Today's commits become "Add ice level and fix jump controls".
         - **Uploads with butler**, itch.io's command-line uploader, right after the push.
       given: |
         **You write it.** The diagram shows one run with nobody else working. Add one message from a teammate, at a time you choose, so that the first acceptance criterion fails.
@@ -2563,7 +2563,7 @@ steps:
             bot -> bot: squashDay()
             note right of bot
             git reset --soft nightly-12
-            git commit -m "Nightly 13"
+            git commit -m "Add ice level and fix jump controls"
             end note
             bot -> bot: buildWeb()
             bot -> origin: push --force main
@@ -2576,7 +2576,7 @@ steps:
             @enduml
       key:
         flaw: "ReleaseBot rewrites main, the branch the whole team pushes to: squashDay() replaces the day's commits with one new commit, and push --force main overwrites main on GitHub with the bot's copy, deleting every commit pushed after the bot's fetch."
-        consequence: "A fix that a teammate pushes after the bot's fetch is on GitHub only until push --force main replaces main with the bot's older copy: the commit is deleted from main. Tonight's build lacks the fix and so does tomorrow's, which breaks the first criterion, and teammates who pulled now diverge from main."
+        consequence: "A teammate pushes a fix while tonight's build runs. The force push removes it from main. Tomorrow's build is the first to start after the teammate's push, yet it fetches a history missing the fix and fails the first criterion."
         fix: "Never rewrite or force-push main: keep the log readable by squash-merging each change's pull request when it is merged, and let the bot only fetch, build, tag, and upload; if it must commit to main, it fetches, merges first, and pushes without --force."
         accept_fixes:
           - "squash-merge pull requests instead of squashing main"
@@ -2604,7 +2604,7 @@ steps:
         - patterns: ["(run|schedul|mov)\\w* (it |the bot |the release )?(at|to|in|during) (the )?(morning|daytime|noon|9|nine|another time)", "(a )?different time", "when nobody (is online|pushes)"]
           note: "Changing the time moves the window but does not close it: a push can still land between the bot's fetch and its push."
         - patterns: ["commit message", "vague", "descriptive"]
-          note: "A clearer commit message would be nice, but tonight's run goes the same way with a perfect message."
+          note: "Today's summary names both changes. Follow a teammate's new commit through the bot's push and the following nightly build."
         - patterns: ["cherry[- ]?pick"]
           note: "Cherry-picking copies commits between branches; it does not change what each nightly run does to `main`."
         - patterns: ["bisect", "squash\\w* (loses|hides|destroys)", "lose (the )?(detailed )?history"]
@@ -2618,11 +2618,11 @@ steps:
         flaw: |
           `ReleaseBot` squashes the day's commits on `main`, the branch every teammate pushes to, and then runs `push --force main`.
 
-          **A scenario that breaks it:** the bot fetches `main` at 23:55. At 23:57, while it is still building, Maya pushes her fix for the boss-fight crash. At about 23:58 the force push replaces `main` on GitHub with the bot's copy from 23:55, so Maya's fix is deleted: neither tonight's nor tomorrow's build has it, and everyone who pulled today now holds commits that `main` no longer has.
+          **A scenario that breaks it:** the bot fetches `main` at 23:55. At 23:57, while it is building, Maya pushes her boss-fight fix. At 23:58 the force push removes her commit from `main`. Tonight's build had already taken its snapshot. Tomorrow's build is the first one required to include the fix, and it misses it because the bot rewrote the shared branch.
         fix: |
           Leave the history of `main` alone. Squash each change when it is merged (squash-merge its pull request), and let the bot only fetch, build, tag `nightly-13`, and upload. If the bot ever has to commit to `main`, it fetches, merges, and pushes without `--force`, so a push that is missing a teammate's commit is rejected instead of erasing it.
         more: |
-          The squash met the second acceptance criterion, and on most nights nobody pushes during the three-minute build, so the design looked fine. `--force-with-lease` would refuse tonight's push, but the bot would still rewrite commits that teammates had already pulled.
+          “Add ice level and fix jump controls” tells a reader what changed. A useful log entry can still replace history that teammates rely on. A lease would reject the bot's push after Maya's update. On a night with no intervening push the rewrite could still replace commits that teammates already pulled.
 
           **When the agent's choice is right:** squashing and `--force` are right for commits that exist only on your machine, or on a branch that only you work on.
       annotated:
@@ -2645,7 +2645,7 @@ steps:
           bot -> bot: squashDay()
           note right of bot
           git reset --soft nightly-12
-          git commit -m "Nightly 13"
+          git commit -m "Add ice level and fix jump controls"
           end note
           bot -> bot: buildWeb()
           bot -> origin: push --force main
@@ -2735,18 +2735,18 @@ steps:
           explanation: "The database has to decide in one step: the conditional `UPDATE` checks and writes together, so the second request changes no row and can answer “just taken”. A normal `git push` protects `main` the same way, by rejecting a push that is missing commits, and `--force` switches that check off."
         - type: single
           difficulty: basic
-          question: "In Scrum, a stakeholder asks a student team building a campus events app for a new photo-sharing feature in the middle of a two-week sprint. Where does the new user story go?"
+          question: "A Scrum Team's Sprint Goal is to make ticket checkout reliable. Mid-Sprint, a stakeholder suggests adding photo sharing to event pages. How should the team handle this unrelated request?"
           options:
-            - "Into the Product Backlog, for a later Sprint Planning"
-            - "Into the current Sprint Backlog, since agile teams respond to change"
-            - "Straight to the developer who is least busy this sprint"
-            - "Into a separate one-day sprint that starts tomorrow"
+            - "Ask the Product Owner to consider it for the Product Backlog."
+            - "Add it to the Sprint Backlog as soon as the stakeholder asks."
+            - "Give it to whichever developer finishes checkout work first."
+            - "Start a separate one-day Sprint for photo sharing tomorrow."
           correct_index: 0
           option_feedback:
-            1: "Agile teams respond to change between sprints: during a sprint the Sprint Backlog stays fixed, so the team can finish what it planned."
-            2: "Handing work to one developer skips the Product Backlog and Sprint Planning, where the team decides together what fits the next sprint."
-            3: "Starting another sprint interrupts the current one; a sprint runs uninterrupted, and new work is planned at the next Sprint Planning."
-          explanation: "A sprint is uninterrupted, and its Sprint Backlog does not change. New stories enter the Product Backlog, and the next Sprint Planning decides whether they go into a sprint."
+            1: "Developers adapt their Sprint Backlog as they learn. A stakeholder request alone gives them no reason to divert work from reliable checkout."
+            2: "One developer finishing a task creates an opportunity to help achieve the Sprint Goal. The Product Owner can consider photo sharing alongside other product needs."
+            3: "The team can consider the request for its Product Backlog during the current Sprint."
+          explanation: "The Product Owner can order photo sharing against other product needs. During the Sprint, Developers adapt their plan and can renegotiate scope with the Product Owner as they learn, while protecting the Sprint Goal."
 
   # ==========================================================================
   # STEP 11: Hedrick Hall room keypad (state machine: two guards leave a gap at
@@ -2977,9 +2977,9 @@ steps:
   # two-rung coach ladders, and two views of one design. The learner first
   # matches each acceptance criterion with the view that answers it (L14
   # slides 57-58: the module view is for change impact analysis; behavioral
-  # views for order and timing). The sequence view meets the 1 s criterion,
-  # so the design looks right there; the class view shows the dependency of
-  # the rules on the UI. Player's balance is private with a getter, so the
+  # views for event order). The sequence shows calls without timing data.
+  # The class view shows the dependency of the rules on the UI.
+  # Player's balance is private with a getter, so the
   # design has no second flaw of lecture review 3's kind. Lectures: L6 slides 5-9 (separation of concerns, the
   # application layer that "doesn't have a clue that there even is a UI",
   # Observer). The knowledge check spaces step 3 (a spy observer as the test
@@ -2991,14 +2991,14 @@ steps:
     instructions: |
       ### Why this matters
 
-      Different questions about one design need different views. A design can look right in the view the agent used to explain it, and wrong in the view that answers what the story asks.
+      An agent can draw a convincing diagram and still make a claim that needs more evidence. A review tells the team what the diagrams establish and what to check next.
 
       ### 🎯 You will learn to
 
-      - Select the view that answers each acceptance criterion, and justify the choice.
-      - Evaluate a design shown in two views against both criteria.
+      - Select the view that bears on each acceptance criterion and cite the diagram detail that supports your reasoning.
+      - Distinguish a demonstrated design problem from a claim that needs further evidence.
 
-      **Level 4 of 4:** no scenario and no concept are given, and there are two views. Decide first which view answers which acceptance criterion.
+      **Level 4 of 4:** use the two views to review the agent's claims. You choose a scenario and judge the evidence for each criterion.
 
     design_review:
       level: 4
@@ -3015,23 +3015,23 @@ steps:
         - **Sequence diagram:** `payRent()` updates the balances, then redraws the TV and every phone in the same call, well within 1 s.
         - **React on every screen**, so the club needs only one UI framework.
       given: |
-        **You write it.** For each acceptance criterion, decide which of the two diagrams answers it. Then write a scenario for the criterion that the design fails.
+        **You write it.** Trace a rent payment and introduce a new kind of screen. What can you conclude about each criterion from the two diagrams?
       task: |
-        Write six parts in your own words, each after its heading:
-
-        - **Views:** which view answers which acceptance criterion
-        - **Scenario:** a situation in which the design fails a criterion
-        - **Concept:** the course concept that this design violates
-        - **Flaw:** what is wrong, and the diagram element where it sits
-        - **What goes wrong:** what happens in your scenario
-        - **Fix:** a change that removes the cause
+        - **Concept:** choose a view for each criterion. Cite a dependency and a message, and explain what each shows.
+        - **Scenario:** choose a new kind of screen. Trace which existing class would need to change and why.
+        - **Decision:** tell the agent what to change and what evidence, if any, you still need to judge the one-second claim.
       scaffold: |
-        Views:
-        Scenario:
         Concept:
-        Flaw:
-        What goes wrong:
-        Fix:
+        Scenario:
+        Decision:
+      part_labels:
+        flaw: "What the views show"
+        consequence: "Change scenario"
+        fix: "Change request and timing evidence"
+      self_check:
+        flaw: "used both views to distinguish update order from elapsed time"
+        consequence: "traced how a new screen would require an edit to Game"
+        fix: "proposed a way to decouple Game and requested evidence of when the last screen displays the new balance"
       diagrams:
         - id: monopoly-classes
           type: class
@@ -3086,18 +3086,11 @@ steps:
             game -> phone[i]: showBalance(players)
             end
             deactivate game
-            note right of game
-            All four screens update in
-            one call, well within 1 s.
-            end note
             @enduml
       key:
-        flaw: "The class diagram answers the change criterion: Game, the class with the game rules, holds the concrete UI classes (tv: TvBoardView, phones: PhoneView[]), and payRent() calls redraw() and showBalance() itself, so the rules depend on the UI instead of the UI depending on the rules."
-        consequence: "Adding a new kind of screen, such as a spectator TV or a text UI for tests, means editing Game: a new field and new calls in payRent(), endTurn(), and every rule that changes a balance. The rules cannot run in a test without the React screens, so the second criterion fails."
-        fix: "Make Game a Subject: screens implement an observer interface such as GameObserver.onBalanceChanged() and register with Game; payRent() only calls notify(), and screens read balances through getters, so a new screen only registers and Game never names a UI class."
-        accept_fixes:
-          - "Game publishes events or callbacks (such as onBalanceChanged) that screens subscribe to"
-          - "screens register listeners with Game and pull state through getters"
+        flaw: "The class diagram shows Game depending on TvBoardView and PhoneView. The sequence diagram shows when payRent calls redraw and showBalance relative to each other. The call order leaves elapsed time unknown."
+        consequence: "Adding a new kind of screen requires editing Game, for example adding another field and a call in payRent. That breaks the criterion that game rules stay unchanged."
+        fix: "Have Game notify registered observers or publish events so a new screen can subscribe. Request elapsed time from tapping Pay rent until the updated balance is visible on the last of the four screens."
       anchors:
         - { label: "payRent()", pattern: "pay ?rent" }
         - { label: "TvBoardView", pattern: "tv ?board ?view" }
@@ -3106,25 +3099,21 @@ steps:
         - { label: "the tv and phones fields of Game", pattern: "\\b(tv|phones)\\s*(:|field|attribute)" }
       coach:
         flaw:
-          - "Match each acceptance criterion with a view: which diagram shows the timing of one run, and which shows what depends on what? Then look at what `Game`, the class with the rules, knows about."
-          - "Find the fields of `Game` in the class diagram and the calls of `payRent()` in the sequence diagram. Which of them name React components, and which way should that dependency point?"
+          - "Where can you see what Game depends on? Where can you see the order in which a rent payment reaches the screens?"
+          - "Locate a concrete screen type in Game and the last screen call in payRent(). What evidence does each provide about the corresponding criterion?"
         consequence:
           - "Think of one new kind of screen, such as a spectator view on a second TV. Which existing class has to change before it can show a balance?"
           - "List what changes inside `Game` for that screen (fields, and calls in `payRent()` and `endTurn()`), then ask whether the rules could run in a test with no React component at all."
         fix:
-          - "Propose who should know about whom: should the rules know the screens, or the screens know the rules?"
-          - "What could a screen hand to `Game` when it opens, so that `Game` can tell it about a change without knowing its class?"
+          - "How could a new screen receive updates without editing a game rule? What information would settle the deadline question?"
+          - "What could a screen register with Game? Which two user-visible events would you time with the TV and three phones connected?"
       wrong_claims:
         - patterns: ["too many (methods|operations|responsibilit)", "god class", "single responsibility", "too big", "split game"]
           note: "Every operation of `Game` is a game rule, so its size is not the issue. Ask which classes those rules depend on."
-        - patterns: ["websocket", "socket", "network", "latency", "real[- ]?time"]
-          note: "How updates travel to the phones is a detail below this design, and the sequence diagram already meets the 1 s criterion. Look at what `Game` must know about each screen."
         - patterns: ["(should be|use) a set", "set instead of (a )?(list|array)"]
           note: "Whether `phones` is a list or a set changes nothing when a new kind of screen arrives."
         - patterns: ["(don'?t|not|without|instead of) (use )?react", "angular", "\\bvue\\b", "svelte"]
           note: "React is a fine choice for the screens. The question is whether the game rules depend on the screens, whatever framework draws them."
-        - patterns: ["(longer|more) than (1|one) ?s", "too slow", "takes too long", "sequence diagram (shows|has|reveals) the (problem|flaw)"]
-          note: "The sequence diagram answers the 1 s criterion, and the design meets it: one call updates all four screens. Look at the other criterion, and at the view that answers it."
       lesson:
         principle: "Separate the Domain Logic From the UI"
         definition: |
@@ -3132,14 +3121,14 @@ steps:
         ask: |
           **Ask:** could this rule run with no UI at all?
         flaw: |
-          **Which view answers what:** the sequence diagram answers the 1 s criterion, and the design meets it. The class diagram answers the change criterion, and there the design fails: `Game` holds `tv: TvBoardView` and `phones: PhoneView[]`, and `payRent()` calls `redraw()` and `showBalance()` itself, so the rules depend on two React components.
+          The sequence diagram puts `redraw()` before the loop of `showBalance()` calls. It provides no elapsed times, and the last call being issued tells us little about when the last phone actually displays its balance. The one-second deadline is **unverified**.
 
-          **A scenario that breaks it:** the club adds a spectator view on a second TV, and a text UI that runs the rules in automated tests. Each one means editing `Game`, and no test of the rules can run without the screens.
+          **A scenario that breaks the change criterion:** the club adds a spectator dashboard. The class diagram shows that `Game` holds the concrete `TvBoardView` and `PhoneView` types. With this design the dashboard needs another field and another call inside `payRent()`. Adding a display forces an edit to the game rule.
         fix: |
-          Make `Game` a Subject: each screen implements `GameObserver` with `onBalanceChanged()`, calls `game.register(this)` when it opens, and reads balances with `getBalance()`. `payRent()` updates the balances and calls `notify()`. A spectator TV or a test's text UI is one more observer, and `Game` does not change.
-        more: |
-          The sequence diagram looked right: one `payRent()` call updates all four screens, well within 1 s. The problem is a dependency, and a change question, like the second criterion's, is answered by the view made for change impact analysis: the class diagram.
+          Have each screen register a `GameObserver`. After changing a balance, `Game` notifies its observers, which read the current balances. The new dashboard can register without editing `payRent()`.
 
+          Ask for a trace from the tap on **Pay rent** until the new balances are visible on the TV and all three phones. Compare the last display time with one second. Repeat under the network and device conditions the club expects.
+        more: |
           **When the agent's choice is right:** a direct call is right in the other direction. A screen may call `Game`, because the UI is allowed to depend on the rules.
       annotated:
         label: "The flaw, annotated"
@@ -3173,7 +3162,7 @@ steps:
           so no screen misses a change.
           end note
           callout left of text "-tv: TvBoardView" : The game rules hold two React components, so each new kind of screen changes Game.
-          callout bottom of text "+payRent(from, to, amount)" : payRent() calls the screens itself: the rules cannot run without a UI.
+          callout bottom of text "+payRent(from, to, amount)" : payRent() calls each screen type directly.
           @enduml
       fixed:
         label: "The fixed design"
@@ -3245,7 +3234,7 @@ steps:
             - "A component diagram, because it shows the processes at run time"
           correct_index: 0
           option_feedback:
-            1: "A sequence diagram shows one run in order, which suits timing questions like the 1 s criterion; a change can touch calls that this one run never shows."
+            1: "A sequence shows the calls in one run. It can identify events to time, while code dependencies show which classes need editing."
             2: "States and transitions describe how the game behaves over time, not which classes have to be edited."
             3: "A component-and-connector view shows runtime units and how they communicate; the question asks which code, here classes, must change."
           explanation: "Change impact analysis is what the module view (here, the class diagram) is for: follow the dependencies of the changed part and count the classes that change with it, the same question that tells whether a design hides what is likely to change."
@@ -3268,33 +3257,25 @@ steps:
   # STEP 13 (capstone): study-group chat, two proposals (single-page app or
   # server-side rendering: the user story decides)
   # ==========================================================================
-  # Pedagogy: level 4, decide between two sound designs. L14's review 2 met
-  # the same two designs with a dining menu that had to open within 1 s, and
-  # server-side rendering won (slides 63-65). Here the story is a two-hour
-  # chat, so the lecture's own table gives the opposite answer ("Pick SPA
-  # when users stay and click a lot, like a chat app"). A learner who
-  # memorized "SPA is the flaw" follows the agent's recommendation and
-  # approves the wrong design. Nothing is broken in either design: the
-  # decision needs both acceptance criteria and the measured times. The
-  # learner also says when the rejected design would be right. The knowledge
-  # check repeats the move with TCP and UDP (L5; L14's review 1), where one
-  # pair of designs meets two stories, transfers the rendering decision to a
-  # read-once page, and has the learner pick the review question for an
-  # unlabeled check-then-write design (study rooms).
+  # Level 4 samples approval as well as criticism. An independent timing
+  # report and two interaction traces support one decision for this brief.
+  # The learner chooses a disposition and a condition that would change it.
+  # One quiz item changes the definition of a visible send to require
+  # acknowledgement; the measured interaction then yields a different verdict.
   - title: "Review 13: Your Agent's Two Chat Proposals"
     key: study-group-chat
     estimated_minutes: 11
     instructions: |
       ### Why this matters
 
-      An agent often offers two designs and recommends one. Both can be sound, and then the user story decides between them, not the agent's favorite number.
+      A team needs to know whether it can act on an agent's recommendation. A review explains how the evidence supports that decision and what would change it.
 
       ### 🎯 You will learn to
 
       - Evaluate two designs against every acceptance criterion with measured times.
-      - Decide which design to build, and say when the other one would be the right choice.
+      - Decide whether to approve the recommendation, request a change, or ask for more evidence. Identify a condition that would change your decision.
 
-      **Level 4 of 4:** two designs in two tabs, and neither is broken. Decide which one this story needs.
+      **Level 4 of 4:** compare the proposals in the two diagram tabs and write your decision for the team.
     design_review:
       level: 4
       min_words: 45
@@ -3303,28 +3284,32 @@ steps:
       story: |
         **As a** member of a study group, **I want** my messages to show up as soon as I send them, **so that** a two-hour session feels like a conversation.
       acceptance_criteria:
-        - "**Given** the chat is open, **when** I send a message, **then** it appears in the conversation within 0.2 s."
+        - "**Given** the chat is open, **when** I send a message, **then** I see it in my conversation within 0.2 s. A pending message counts."
         - "**Given** I open the chat for the first time today, **when** the page loads, **then** I can read and type within 5 s."
       reply: |
-        - **Design A, server-side rendering:** the server sends the finished page. Each sent message posts a form and gets the finished page back.
-        - **Design B, single-page app:** the browser loads `app.js` once, then shows each message itself and sends it in the background.
-        - **I recommend Design A:** its first page shows eight times sooner.
+        - **Design A:** the server returns a finished page when the chat opens and after each form submission.
+        - **Design B:** the browser loads the chat, displays a pending message locally, and posts it in the background.
+        - **I recommend Design B.**
       given: |
-        Measured on campus Wi-Fi: **0.5 s** per round trip, and `app.js` adds **2.5 s** to load and start. **You write the scenario:** follow one student through a session in each design.
+        The team's campus Wi-Fi acceptance test measured first open to ready and Send to first visible message. Design A took **0.5 s** and **0.5 s** respectively. Design B took **4.0 s** and **0.05 s**. **You write the scenario:** follow one student through a session in each design.
       task: |
-        Write five parts in your own words, each after its heading:
+        Approve the recommendation, request changes, or request evidence. Write a review the team can act on.
 
-        - **Scenario:** one student's session, followed through both designs
-        - **Concept:** the course concept that decides between the two designs
-        - **Flaw:** what is wrong, for this story, with the design you reject, and the diagram element where it sits
-        - **What goes wrong:** what the student experiences, measured against the criteria
-        - **Decision:** which design to build, and when the other one would be the right choice
+        - **Concept:** cite the messages in each diagram that determine when the sender sees their text.
+        - **Scenario:** trace your student's first visit and one send. Compare both measured times for each design with the two deadlines.
+        - **Decision:** give your verdict and one change to the brief or evidence that would change it. Explain why.
       scaffold: |
-        Scenario:
         Concept:
-        Flaw:
-        What goes wrong:
+        Scenario:
         Decision:
+      part_labels:
+        flaw: "Interaction design"
+        consequence: "Timing evidence"
+        fix: "Review decision"
+      self_check:
+        flaw: "cited the message order that determines when the sender sees their text"
+        consequence: "tested both designs against both deadlines using the measured times"
+        fix: "gave a verdict and explained a condition that would change it"
       diagrams:
         - id: chat-server-rendered
           type: sequence
@@ -3356,60 +3341,47 @@ steps:
             browser -> server: GET /api/messages
             server --> browser: messages JSON
             loop [for each message I send]
-            browser -> browser: showMessage(text)
+            browser -> browser: showMessage(text, pending)
             browser ->> server: POST /api/messages
             end
             @enduml
       key:
-        flaw: "Design A renders on the server: each message I send is a POST /messages form answered with the finished chat page again, one full round trip per send, in a chat where students send messages for two hours."
-        consequence: "In Design A a sent message appears only after the round trip, about 0.5 s, on every send, so the 0.2 s criterion fails all session long. Design B shows it at once, and its one-time load of about 4 s still meets the 5 s criterion."
-        fix: "Build Design B, the single-page app: it pays about 4 s once and then updates the page in the browser with no round trip per send. Server-side rendering is the right choice for pages that are read once."
-        accept_fixes:
-          - "approve Design B because users stay and send many messages"
-          - "reject the agent's recommendation of Design A"
+        flaw: "In A the browser waits for POST /messages to return the finished page. B calls showMessage locally before it posts to the server, so the sender can see a pending message before confirmation."
+        consequence: "Both designs meet the 5 s opening deadline (A 0.5 s, B 4.0 s). Only B meets the 0.2 s display deadline: 0.05 s for its pending message, versus 0.5 s for A."
+        fix: "Approve B on the measured conditions because it meets both criteria. Reconsider if the requirements or evidence change, for example if the first screen must open in 1 s, or if a pending message no longer counts."
       anchors:
         - { label: "POST /messages (form)", pattern: "post /messages" }
         - { label: "finished chat page", pattern: "finished (chat )?page" }
         - { label: "app.js", pattern: "app\\.js" }
-        - { label: "showMessage(text)", pattern: "show ?message" }
+        - { label: "showMessage(text, pending)", pattern: "show ?message" }
         - { label: "the loop", pattern: "for each message" }
       coach:
         flaw:
-          - "Take each acceptance criterion in turn and trace it through both diagrams with the measured times. Which design meets which criterion?"
-          - "Count the round trips inside each loop. What does one sent message cost in Design A, and what in Design B?"
+          - "Find the first point in each send loop where the sender can see the new text. What happened just before it?"
+          - "Which display depends on receiving a page from the server? Which display can happen entirely inside the browser?"
         consequence:
-          - "Follow one student who sends a message every minute for two hours. How long does each message take to appear in each design?"
-          - "Compare each design's time per send with 0.2 s, and each design's first load with 5 s. Which criterion does the design you reject fail, and how often?"
+          - "Follow one student from opening the chat to sending a message. Which times in the team's test correspond to those events?"
+          - "For each proposal, compare the opening time with 5 s and the first visible message with 0.2 s. Which comparison determines your recommendation?"
         fix:
-          - "State which design you would build, then say what the other one is good at."
-          - "The agent recommends the design with the faster first page. For which kind of page does the first page matter most, and is a two-hour chat that kind of page?"
+          - "What would you tell the team to do on the strength of those comparisons? What would make you reconsider?"
+          - "Try changing one deadline or what counts as a visible message. Which part of your justification would you have to revisit?"
       wrong_claims:
-        - patterns: ["(approve|build|choose|pick|recommend|go with|prefer|take) (design )?a\\b", "design a is (better|right|the right|fine)", "agree with the (agent|recommendation)"]
-          note: "Design A does show its first page sooner, but this story is about two hours of sending. Trace one send through each loop and compare it with 0.2 s."
-        - patterns: ["4 ?s(econds)? (is|are) too (slow|long)", "(first|initial) load (is )?too (slow|long)", "shows nothing for"]
-          note: "Four seconds would break a page that has to open within 1 s, but this story allows 5 s for the first load. Check the criterion that applies to every send."
-        - patterns: ["websocket", "\\budp\\b", "\\btcp\\b"]
-          note: "The transport is a detail below these two designs. The choice here is where the page is built: on the server for every send, or once in the browser."
-        - patterns: ["both (designs )?(work|meet|are fine|pass)", "either (design|one)"]
-          note: "Only one design meets both criteria. Put the measured times next to each criterion, for each design."
-        - patterns: ["optimistic", "before (the server|it is|it's) (confirm|saved|sent|stored)", "not (yet )?(sent|saved|delivered)"]
-          note: "True: Design B shows a message before the server has it, and a real app would mark a send that failed. Neither criterion asks about that, so compare the designs on the criteria the story has."
+        - patterns: ["(all|every) (later )?(click|send|interaction).{0,20}instant", "single[- ]page apps are always faster"]
+          note: "Trace the send loop. An implementation that waits for the server before drawing the message would have a different display time."
       lesson:
         principle: "Let the User Story Choose Between Sound Designs"
         definition: |
-          **Single-page app:** the browser builds the page from `app.js`. **Server-side rendering:** the first reply holds the finished page. From lecture: the first page takes about 4 s as a single-page app and about 0.5 s rendered on the server; each later click is instant in a single-page app and costs a round trip on the server. "Pick SPA when users stay and click a lot, like a chat app."
+          A server can return a finished page when a chat opens. A single-page app can update its current page in the browser. In either architecture, each interaction can display a local update immediately or wait for a server response. Check the order in the proposed design.
         ask: |
-          **Ask:** will users read once, or interact for a long time?
+          **Ask:** what event does the user need to see, and what has to finish before it appears?
         flaw: |
-          Design A answers every sent message with a full round trip and the finished page.
+          A student opens the chat and sends “Meet at Powell?” Under the tested conditions, A is ready in 0.5 s and B in 4.0 s. Both fit the five-second budget. In A, the browser displays the page returned by `POST /messages`. The message appears after 0.5 s, beyond the 0.2 s deadline.
 
-          **A scenario that decides it:** a student sends a message every minute for two hours. In Design A each of those 120 messages appears after about 0.5 s, so the 0.2 s criterion fails every time. In Design B, `showMessage(text)` shows each message at once, and the single load of about 4 s (three round trips, plus 2.5 s for `app.js`) still meets the 5 s criterion.
+          B calls `showMessage(text, pending)` before posting in the background. Its measured 0.05 s to first display meets the deadline. The diagram explains the difference and the test supplies the elapsed times.
         fix: |
-          Build Design B: it pays for the first load once and then updates the page in the browser, which is what a two-hour session needs. Turn down the agent's recommendation and say why: a faster first page is the wrong measure for this story.
+          **Approve the recommendation** for this brief and these test conditions. B meets both criteria, and the brief explicitly counts a pending message. If the team required server confirmation before display, I would request a send-to-confirmation measurement before approving. The 0.05 s figure measures only the local display.
         more: |
-          Both designs are sound, and the agent's numbers were right. In lecture the same two designs met a dining menu that had to open within 1 s, and there server-side rendering won.
-
-          **When the rejected design is right:** server-side rendering fits pages that are read once, such as a menu or a syllabus.
+          A different brief could favor A. Suppose a read-only chat archive must open within one second. A's measured 0.5 s meets that target, B's 4.0 s misses it, and the archive has no send deadline.
       annotated:
         label: "Design A, annotated"
         type: sequence
@@ -3441,11 +3413,11 @@ steps:
           browser -> server: GET /api/messages
           server --> browser: messages JSON
           loop [for each message I send]
-          browser -> browser: showMessage(text)
+          browser -> browser: showMessage(text, pending)
           browser ->> server: POST /api/messages
           end
-          callout right of text "app.js (1.5 MB)" : Paid once per visit: about 4 s in total, inside the 5 s criterion.
-          callout right of text "showMessage(text)" : The message shows at once; no round trip comes first.
+          callout right of text "app.js (1.5 MB)" : The complete first load took 4.0 s in the team's test.
+          callout right of text "showMessage(text, pending)" : Local display took 0.05 s. Confirmation needs a separate measurement.
           @enduml
     quiz:
       title: "Step 13 — Knowledge Check"
@@ -3481,18 +3453,18 @@ steps:
           explanation: "A payment is still useful when it arrives late, and it must not get lost, so the reliable, ordered transport fits. For live bus positions the same question gives the opposite answer: the user story decides between two sound designs."
         - type: single
           difficulty: advanced
-          question: "An AI agent recommends a single-page app for the CS 35L syllabus page, which students open once at the start of the quarter and read. Its argument: \"After the first load, every click is instant.\" What should a reviewer answer?"
+          question: "A chat team changes its 0.2 s send deadline. A message may appear as sent only once the server confirms it. Design A redraws the page after confirmation. Design B shows a pending message locally in 0.05 s. The team measures 0.5 s from Send to confirmation in both prototypes. Which conclusion follows?"
           options:
-            - "Render it on the server: the page is read once."
-            - "Agree: instant clicks matter most on every kind of web page."
-            - "Agree, but ask the agent to make `app.js` smaller first."
-            - "Reject it: single-page apps are always slower than server pages."
+            - "Neither design meets the confirmed-send deadline."
+            - "Design B meets it when the pending message appears."
+            - "Design A meets it because its reply confirms the send."
+            - "The team must time the first page load to decide."
           correct_index: 0
           option_feedback:
-            1: "Instant clicks pay off when users stay and click a lot. A reader of the syllabus clicks almost nothing after the first load."
-            2: "A smaller bundle shortens the wait but keeps the extra round trips, for a benefit this page never uses."
-            3: "A single-page app is slower on the first page and faster on every click after it, which is why it wins for long sessions."
-          explanation: "Ask whether users read once or interact for a long time. A page that is read once should show its content in the first reply; the strength of a single-page app, instant later clicks, goes unused here."
+            1: "A pending message establishes that the browser accepted the input. The revised deadline runs until the server confirms the send."
+            2: "The response contains confirmation, but it arrives 0.5 s after Send. The deadline is 0.2 s."
+            3: "This deadline begins at Send, after the chat is open. The measured confirmation times already answer the question."
+          explanation: "Confirmation takes 0.5 s in both traces, longer than the 0.2 s allowed. B's earlier local display can still reassure the sender that work is pending."
         - type: single
           difficulty: advanced
           question: "An AI agent's UML sequence diagram for a club's dues app shows `DuesAPI` calling `getBalance(member)` and then, if the balance covers the dues, `withdraw(member, 20)`. Each call commits on its own. Which review question exposes the flaw in this design?"

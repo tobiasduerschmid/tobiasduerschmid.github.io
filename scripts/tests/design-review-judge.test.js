@@ -188,7 +188,8 @@ test('a comment that labels its three parts is compared part by part without a s
   assert.ok(consequence.user.includes(key.consequence) && consequence.user.includes(labeledSentences[1]) && !consequence.user.includes(sentences[2]));
   assert.ok(fix.user.includes(key.fix) && fix.user.includes(labeledSentences[2]) && !fix.user.includes(sentences[0]));
   assert.deepEqual(result.verdicts, { flaw: 'yes', consequence: 'no', fix: 'yes' });
-  assert.deepEqual(result.quotes, { flaw: labeledSentences[0], consequence: '', fix: labeledSentences[2] });
+  assert.deepEqual(result.quotes, { flaw: labeledSentences[0], consequence: labeledSentences[1], fix: labeledSentences[2] },
+    'learners can inspect the passage the model disagreed with');
 });
 
 test('a labeled part the learner left empty is NO without asking the model', async () => {
@@ -197,6 +198,7 @@ test('a labeled part the learner left empty is NO without asking the model', asy
   const result = await judgeReview({ key, review: labeledSentences[0] + '\n' + labeledSentences[1] + '\nFix:', anchors, generate: model.generate });
   assert.equal(model.calls.length, 2);
   assert.deepEqual(result.verdicts, { flaw: 'yes', consequence: 'yes', fix: 'no' });
+  assert.equal(result.quotes.fix, '', 'no passage was compared for an empty part');
 });
 
 test('the model sorts only what the labels leave open: text before the first label', async () => {
@@ -251,7 +253,7 @@ test('without labels, judging sorts the comment once, then compares each part\'s
   assert.ok([flaw, consequence, fix].every(call => call.options.maxTokens === REVIEW_LIMITS.comparisonOutputTokens));
   assert.deepEqual(seen, ['flaw', 'consequence', 'fix']);
   assert.deepEqual(result.verdicts, { flaw: 'yes', consequence: 'no', fix: 'yes' });
-  assert.deepEqual(result.quotes, { flaw: sentences[0], consequence: '', fix: sentences[2] }, 'the evidence is the learner\'s own sentences');
+  assert.deepEqual(result.quotes, { flaw: sentences[0], consequence: sentences[1], fix: sentences[2] }, 'the evidence is the learner\'s own sentences');
   assert.deepEqual(result.anchors, ['POST /audio']);
   assert.deepEqual(result.ratings, { correctness: 'correct', convincingness: 'not-yet' });
   assert.deepEqual(result.unread, []);
@@ -275,7 +277,7 @@ test('a one-sentence comment is compared whole for every part, without a sorting
   assert.equal(model.calls.length, 3);
   assert.ok(model.calls.every(call => call.user.includes(comment) && /about (the design flaw|what goes wrong|the fix)\?$/.test(call.user)));
   assert.deepEqual(result.verdicts, { flaw: 'no', consequence: 'no', fix: 'partly' });
-  assert.deepEqual(result.quotes, { flaw: '', consequence: '', fix: comment });
+  assert.deepEqual(result.quotes, { flaw: comment, consequence: comment, fix: comment });
 });
 
 test('when the sorting reply cannot be read, every part is compared with the whole comment', async () => {
@@ -294,6 +296,7 @@ test('an unreadable comparison reply is reported and counts as NO', async () => 
   const result = await judgeReview({ key, review: strongReview, anchors, generate: model.generate });
   assert.deepEqual(result.unread, ['flaw']);
   assert.deepEqual(result.verdicts, { flaw: 'no', consequence: 'partly', fix: 'no' });
+  assert.equal(result.quotes.flaw, sentences[0], 'an unreadable reply still identifies the passage compared');
 });
 
 test('cancelling stops before the next generation is sent', async () => {

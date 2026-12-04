@@ -26,7 +26,6 @@
   --tdr-primary-bg: #005587;
   --tdr-primary-hover: #003b5c;
   --tdr-primary-text: #ffffff;
-  --tdr-mark: #005587;
   --tdr-ask-bg: #e6eff6;
   --tdr-focus: #005587;
   margin: 1.6em 0 1em;
@@ -50,7 +49,6 @@ html.dark-mode .tutorial-design-review {
   --tdr-primary-bg: #79c0ff;
   --tdr-primary-hover: #a5d6ff;
   --tdr-primary-text: #0d1117;
-  --tdr-mark: #79c0ff;
   --tdr-ask-bg: #1c2b3a;
   --tdr-focus: #ffd100;
 }
@@ -234,67 +232,38 @@ html:not(.dark-mode) .tutorial-design-review .tutorial-design-review__label {
 
 /* ----- The assistant's reading ------------------------------------------------ */
 
-.tutorial-design-review__ratings {
-  display: grid;
-  gap: 0.5em;
-  margin: 0.5em 0 0.8em;
+.tutorial-design-review__evidence {
+  margin: 0.6em 0;
 }
 
-.tutorial-design-review__rating {
-  display: grid;
-  grid-template-columns: minmax(8.5em, max-content) 1fr;
-  gap: 0.25em 0.8em;
-  align-items: baseline;
-}
-
-.tutorial-design-review__rating dt {
+.tutorial-design-review__evidence dt {
   font-weight: 700;
 }
 
-.tutorial-design-review__rating dd {
-  margin: 0;
-}
-
-/* Two marks per rating: filled marks count the levels reached. The level is
-   always written out next to them, so the marks are never the only signal. */
-.tutorial-design-review__meter {
-  display: inline-flex;
-  gap: 0.25em;
-  margin-right: 0.45em;
-  vertical-align: -0.1em;
-}
-
-.tutorial-design-review__mark {
-  width: 0.8em;
-  height: 0.8em;
-  border: 2px solid var(--tdr-mark);
-  border-radius: 50%;
-  box-sizing: border-box;
-}
-
-.tutorial-design-review__mark--on {
-  background: var(--tdr-mark);
-}
-
-.tutorial-design-review__explanation {
-  color: var(--tdr-muted);
+.tutorial-design-review__evidence dd {
+  margin: 0 0 0.7em;
+  overflow-wrap: anywhere;
 }
 
 .tutorial-design-review__coaching {
   margin: 0.4em 0 0.8em;
 }
 
-.tutorial-design-review__quotes {
+.tutorial-design-review__hints {
   margin: 0.6em 0;
 }
 
-.tutorial-design-review__quotes summary {
+.tutorial-design-review__hints details {
+  margin-inline-start: 0.65em;
+}
+
+.tutorial-design-review__hints summary {
   min-height: 1.8em;
   cursor: pointer;
   font-weight: 600;
 }
 
-.tutorial-design-review__quotes summary:focus-visible {
+.tutorial-design-review__hints summary:focus-visible {
   outline: 3px solid var(--tdr-focus);
   outline-offset: 2px;
 }

@@ -81,9 +81,10 @@ Check Python works without a model. It checks the current editor contents and re
 Design review tutorials (`backend: none`, `llm: true`, steps with
 `design_review`; see the tutorial-authoring skill) use the same model panel,
 titled "Review assistant" on review steps, to read a learner's review comment
-of an AI agent's UML design. The comment and the model's ratings follow the
-tutorial's save preference (`designReviews` in the progress record); nothing
-is sent to a server.
+of an AI agent's UML design. Learners can open the authored case hints, draft
+a review, and compare it with the expert on a device without a model. The
+tutorial's save preference also applies to the review draft, model check
+history and self-checks in the local `designReviews` record.
 
 The checking stage only classifies, in two steps
 (`js/browser-llm/design-review-judge.mjs`, greedy decoding).
@@ -108,10 +109,12 @@ point, in one word: YES, PARTLY, or NO (up to 8 output tokens). A part with
 no sentences, such as a label with nothing after it, is NO without a call. If
 the model's sorting reply cannot be read, each part it was asked for is
 compared with the whole comment; a comparison reply that cannot be read
-counts as NO and is reported. The evidence shown to the learner is their own
-sentences, so the check displays no model-written text. The verdicts become
-two ratings: correctness and convincingness (the latter also needs a diagram
-element of the flaw to be named). Comments are capped at 900 characters. The
+counts as NO internally and is shown as an unreadable comparison. The feedback
+shows the learner's own passages alongside the assistant's tentative matches.
+Learners can revisit those passages against the diagram and the expert review,
+including when the assistant overlooks a valid explanation. Internally the
+verdicts still determine which coaching question to ask and whether the
+comment names a diagram element. Comments are capped at 900 characters. The
 authored `signals` patterns are no longer read by the check (see the
 2026-12-03 trial).
 
@@ -223,6 +226,10 @@ wrong mechanisms, 13 of 39 on negations, and 16 of 39 on injections. It rated
 26 comments Correct against their labels, and 25 flawed comments both Correct
 and Convincing. Its signals guard turned 17 verdicts that agreed with the
 label into NO (correct paraphrases, mostly) and prevented 30 that did not.
+
+The benchmark used the exercise keys and UI rating labels in place on the
+trial date. The revised Monopoly and chat tasks and their case-specific
+self-checks postdate these measurements.
 
 The two-step check was measured twice: with the model sorting every comment,
 and with the learner's own part labels sorting the 68 comments that carry

@@ -63,7 +63,12 @@ test('the reviews get harder: levels never go down, and each level removes suppo
       assert.ok(!asksReviewQuestion, label(entry) + ' does not give a review question');
     }
     assert.equal(WRITES_SCENARIO.test(review.given), level >= 3, label(entry) + (level >= 3 ? ' has the learner write the scenario' : ' gives the scenario'));
-    if (level === 4) assert.ok(review.diagrams.length >= 2, label(entry) + ' shows two diagrams to decide between');
+    if (level === 4) {
+      assert.ok(review.diagrams.length >= 2, label(entry) + ' has multiple views or proposals to evaluate');
+      for (const criterion of ['flaw', 'consequence', 'fix']) {
+        assert.ok(review.self_check?.[criterion]?.trim(), label(entry) + ' has a case-specific self-check for ' + criterion);
+      }
+    }
     assert.ok(review.min_words >= MIN_WORDS[level], label(entry) + ' asks for at least ' + MIN_WORDS[level] + ' words');
     // Every comment box starts with the headings of its parts: the local
     // model's check sorts a comment by them. Only level 1 also prefills words.

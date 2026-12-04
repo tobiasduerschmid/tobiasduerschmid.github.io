@@ -23,11 +23,7 @@
 
   var DRAFT_SAVE_DELAY_MS = 600;
   var CRITERION_NAMES = { flaw: 'The flaw', consequence: 'What goes wrong', fix: 'The fix' };
-  var CRITERION_PROGRESS = {
-    flaw: 'Reading your comment: the flaw (1 of 3)…',
-    consequence: 'Reading your comment: what goes wrong (2 of 3)…',
-    fix: 'Reading your comment: the fix (3 of 3)…',
-  };
+  var MATCH_LABELS = { yes: 'Possible match', partly: 'Possible partial match', no: 'No match identified' };
   var COACHING_PROBLEMS = {
     unusable: 'The assistant’s follow-up was not usable.',
     incomplete: 'The follow-up feedback stopped before it finished.',
@@ -84,6 +80,7 @@
     this.readOnly = options.readOnly === true;
     this.key = host.getAttribute('data-design-review-key');
     this.spec = parseSpec(host);
+    this.partLabels = Object.assign({}, CRITERION_NAMES, this.spec.part_labels);
     this.record = Core.sanitizeRecord(options.records && options.records[this.key]);
     this.prefix = idPrefix(host);
     this.events = new AbortController();
@@ -120,7 +117,7 @@
     var task = el('div', 'tutorial-design-review__task');
     task.id = this.prefix + '-task';
     task.append(template(this.host, 'task') || el('p', null, DEFAULT_TASK));
-    section.append(task);
+    section.append(task, this.buildHints());
 
     var label = el('label', 'tutorial-design-review__label', 'Review comment');
     label.htmlFor = this.prefix + '-comment';
@@ -166,6 +163,21 @@
     return section;
   };
 
+  Review.prototype.buildHints = function () {
+    var hints = el('details', 'tutorial-design-review__hints');
+    hints.append(el('summary', null, 'Hints for this review'));
+    Core.CRITERIA.forEach(function (criterion) {
+      var group = hints;
+      Core.ladderFor(this.spec, criterion).forEach(function (text, index) {
+        var rung = el('details');
+        rung.append(el('summary', null, index === 0 ? this.partLabels[criterion] : 'Next hint'), el('p', null, text));
+        group.append(rung);
+        group = rung;
+      }, this);
+    }, this);
+    return hints;
+  };
+
   Review.prototype.buildFeedback = function () {
     var section = el('section', 'tutorial-design-review__feedback');
     section.hidden = true;
@@ -177,15 +189,11 @@
     this.stale = el('p', 'tutorial-design-review__hint tutorial-design-review__stale',
       'You have edited your comment since this check.');
     this.stale.hidden = true;
-    this.ratings = el('dl', 'tutorial-design-review__ratings');
+    this.evidence = el('dl', 'tutorial-design-review__evidence');
     this.coachingList = el('ul', 'tutorial-design-review__coaching');
-    this.quotes = el('details', 'tutorial-design-review__quotes');
-    this.quotes.append(el('summary', null, 'What the assistant found in your comment'));
-    this.quoteList = el('ul');
-    this.quotes.append(this.quoteList);
-    var caveat = el('p', 'tutorial-design-review__hint',
-      'A small model on your device reads your comment and can misread it. When you are done, compare with the expert review.');
-    section.append(heading, this.stale, this.ratings, this.coachingList, this.quotes, caveat);
+    var guidance = el('p', null,
+      'The assistant compared these passages with the course answer. It can miss an idea expressed in different words or match a passage for the wrong reason. If you disagree, check your claim against the diagram and the expert review.');
+    section.append(heading, this.stale, guidance, this.evidence, this.coachingList);
     return section;
   };
 
@@ -213,10 +221,10 @@
         askBox.append(ask);
         section.append(askBox);
       }
-      [['lesson:flaw', 'The flaw'], ['lesson:fix', 'The fix']].forEach(function (part) {
-        var content = template(this.host, part[0]);
+      ['flaw', 'fix'].forEach(function (part) {
+        var content = template(this.host, 'lesson:' + part);
         if (!content) return;
-        section.append(el('h5', 'tutorial-design-review__subtitle', part[1]), content);
+        section.append(el('h5', 'tutorial-design-review__subtitle', this.partLabels[part]), content);
       }, this);
       var more = template(this.host, 'lesson:more');
       if (more) section.append(more);
@@ -236,7 +244,7 @@
     [['annotated', 'Show the flaw on the diagram'], ['fixed', 'Show the fixed design']].forEach(function (entry) {
       var diagram = self.spec[entry[0]];
       if (!diagram || !diagram.source) return;
-      var control = button('tutorial-design-review__button', entry[1]);
+      var control = button('tutorial-design-review__button', diagram.label ? 'Show diagram: ' + diagram.label : entry[1]);
       control.addEventListener('click', function () { self.showDiagramTab(self.diagramId(entry[0])); }, { signal: signal });
       actions.append(control);
     });
@@ -246,23 +254,29 @@
   Review.prototype.buildSelfCheck = function () {
     var fieldset = el('fieldset', 'tutorial-design-review__self-check');
     fieldset.append(el('legend', null, 'Compare it with your comment. Your comment…'));
+    fieldset.append(el('p', null, 'Check each point your comment supports. If your reasoning differs, use a diagram detail to defend your claim or revise it.'));
     var self = this;
     var signal = this.events.signal;
     SELF_CHECK.forEach(function (item) {
+      var statement = (self.spec.self_check || {})[item.criterion];
+      var saved = self.record.selfCheck[item.criterion];
       var row = el('div', 'tutorial-design-review__self-item');
       var input = el('input');
       input.type = 'checkbox';
       input.id = self.prefix + '-self-' + item.criterion;
-      input.checked = self.record.selfCheck[item.criterion] === true;
+      input.checked = statement ? saved.statement === statement : saved === true;
       input.addEventListener('change', function () {
-        self.record.selfCheck[item.criterion] = input.checked;
+        self.record.selfCheck[item.criterion] = input.checked && (statement ? { statement: statement } : true);
         self.emit();
       }, { signal: signal });
-      var label = el('label', null, item.label);
+      var label = el('label', null, statement || item.label);
       label.htmlFor = input.id;
       row.append(input, label);
       fieldset.append(row);
     });
+    var revise = button('tutorial-design-review__button', 'Revisit my comment');
+    revise.addEventListener('click', function () { self.textarea.focus(); }, { signal: signal });
+    fieldset.append(revise);
     return fieldset;
   };
 
@@ -327,10 +341,10 @@
     if (this.checking) return { enabled: false, note: '' };
     var state = this.modelState;
     if (!state) return { enabled: false, note: 'Preparing the review assistant…' };
-    if (state.unavailable) return { enabled: false, note: state.unavailable + ' You can still compare with the expert review.' };
+    if (state.unavailable) return { enabled: false, note: state.unavailable + ' You can still open course hints or compare with the expert review.' };
     if (state.busy) return { enabled: false, note: 'The review assistant is busy. Wait for it to finish, or cancel it below.' };
     if (!state.usable) {
-      return { enabled: false, note: 'Checking needs the local model. Download it once in the Review assistant below, or compare with the expert review instead.' };
+      return { enabled: false, note: 'Checking needs the local model. You can use the course hints and expert comparison now, or download the model in the Review assistant panel.' };
     }
     return { enabled: true, note: 'Runs on this device. Checking and follow-up feedback can take about a minute.' };
   };
@@ -403,7 +417,9 @@
         spec: this.spec,
         review: review,
         hints: Core.coaching(this.spec, {}, this.record.checks.length + 1),
-        onCriterion: function (criterion) { if (!self.destroyed) self.setStatus(CRITERION_PROGRESS[criterion]); },
+        onCriterion: function (criterion) {
+          if (!self.destroyed) self.setStatus('Reading your comment: ' + self.partLabels[criterion] + '…');
+        },
         onCoaching: function () { if (!self.destroyed) self.setStatus('Preparing a question for your next revision…'); },
       });
       if (this.destroyed || !result) return;
@@ -415,8 +431,7 @@
       this.lastCheck = { result: result, review: review };
       this.renderFeedback(result, review);
       this.emit();
-      this.setStatus('Check finished. Correctness: ' + Core.ratingLabel('correctness', result.ratings.correctness) +
-        '. Convincingness: ' + Core.ratingLabel('convincingness', result.ratings.convincingness) + '.');
+      this.setStatus('Check finished. Review the passages the assistant compared.');
       this.feedbackHeading.focus();
     } catch (error) {
       if (this.destroyed) return;
@@ -429,23 +444,16 @@
     }
   };
 
-  function ratingRow(axis, level) {
-    var row = el('div', 'tutorial-design-review__rating tutorial-design-review__rating--' + level);
-    row.append(el('dt', null, axis === 'correctness' ? 'Correctness' : 'Convincingness'));
-    var value = el('dd');
-    var meter = el('span', 'tutorial-design-review__meter');
-    meter.setAttribute('aria-hidden', 'true');
-    var marks = Core.ratingMarks(axis, level);
-    for (var i = 0; i < 2; i++) meter.append(el('span', 'tutorial-design-review__mark' + (i < marks ? ' tutorial-design-review__mark--on' : '')));
-    value.append(meter, el('strong', null, Core.ratingLabel(axis, level)), document.createTextNode(' '),
-      el('span', 'tutorial-design-review__explanation', Core.ratingExplanation(axis, level)));
-    row.append(value);
-    return row;
-  }
-
   Review.prototype.renderFeedback = function (result, review) {
-    this.ratings.replaceChildren(ratingRow('correctness', result.ratings.correctness),
-      ratingRow('convincingness', result.ratings.convincingness));
+    this.evidence.replaceChildren();
+    Core.CRITERIA.forEach(function (criterion) {
+      var unread = (result.unread || []).includes(criterion);
+      var quote = result.quotes[criterion];
+      var row = el('dd');
+      row.append(el('strong', null, unread ? 'Unable to compare' : MATCH_LABELS[result.verdicts[criterion]]),
+        document.createTextNode(quote ? ' — “' + quote + '”' : '. The assistant did not select a passage.'));
+      this.evidence.append(el('dt', null, this.partLabels[criterion]), row);
+    }, this);
     this.coachingList.replaceChildren();
     var attempt = this.record.checks.length;
     var lines = Core.coaching(this.spec, result.verdicts, attempt);
@@ -464,7 +472,7 @@
     var self = this;
     lines.forEach(function (line) {
       var item = el('li');
-      item.append(el('strong', null, (CRITERION_NAMES[line.criterion] || 'Diagram evidence') + ': '), document.createTextNode(line.text));
+      item.append(el('strong', null, (self.partLabels[line.criterion] || 'Diagram evidence') + ': '), document.createTextNode(line.text));
       self.coachingList.append(item);
     });
     Core.wrongClaimNotes(this.spec, review, result.verdicts).forEach(function (note) {
@@ -472,22 +480,7 @@
       item.append(el('strong', null, 'About your claim: '), document.createTextNode(note));
       self.coachingList.append(item);
     });
-    if (result.unread && result.unread.length) {
-      this.coachingList.append(el('li', null, 'The assistant’s answer about ' +
-        result.unread.map(function (name) { return CRITERION_NAMES[name].toLowerCase(); }).join(' and ') +
-        ' could not be read, so it counts as not found. Check again, or compare with the expert review.'));
-    }
-    if (!lines.length && !result.coaching) {
-      this.coachingList.append(el('li', null, 'Your comment names the flaw, traces what goes wrong, and fixes the cause. Compare it with the expert review to check the details.'));
-    }
-    this.quoteList.replaceChildren();
-    Object.keys(CRITERION_NAMES).forEach(function (criterion) {
-      var quote = result.quotes && result.quotes[criterion];
-      var item = el('li');
-      item.append(el('strong', null, CRITERION_NAMES[criterion] + ': '),
-        document.createTextNode(quote ? '“' + quote + '”' : 'not found'));
-      self.quoteList.append(item);
-    });
+    this.coachingList.hidden = !this.coachingList.childElementCount;
     this.feedback.hidden = false;
     this.stale.hidden = true;
   };

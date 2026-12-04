@@ -712,9 +712,10 @@ students are confused" reports.
 ### YAML & content
 
 - [ ] Design review steps (`design_review`) use `backend: none` (no files) and
-      optional `llm: true`. Each has a `level`, one objective, lecture-backed
-      flaw, a scenario that breaks the story (given at levels 1 and 2, written
-      by the learner at levels 3 and 4), a `key` within the length caps,
+      optional `llm: true`. Each has a `level`, a lecture-backed design
+      question and a scenario (given at levels 1 and 2, written by the learner
+      at levels 3 and 4). Level 4 can support approval or a request for
+      evidence. Each needs a `key` within the length caps,
       `anchors`, `coach` ladders, a `lesson`, and render-checked
       diagrams. Levels never go down from one step to the next; run
       `scripts/tests/agent-design-reviews-content.test.js`.
@@ -1549,10 +1550,17 @@ steps:
         consequence: "..."
         fix: "..."
         accept_fixes: ["..."]                # Optional; joined with "; " ≤ 220 chars.
-      anchors: [{label, pattern}]            # Diagram elements tied to the flaw;
-                                             # naming one is needed for "Convincing".
-      coach:                                 # Authored coaching per criterion, one
-        flaw: ["orient", "diagnose", "scaffold"]  # rung per check (last repeats).
+      anchors: [{label, pattern}]            # Diagram evidence the coach can ask for.
+      part_labels:                           # Optional visible names by criterion.
+        flaw: "Concept"
+        consequence: "Scenario"
+        fix: "Decision"
+      self_check:                            # Optional post-comparison checklist.
+        flaw: "linked the choice to a diagram element"
+        consequence: "compared the measurements with both deadlines"
+        fix: "identified a requirement that would change my decision"
+      coach:                                 # Authored hints available before
+        flaw: ["orient", "diagnose", "scaffold"]  # comparison, including offline.
         consequence: [...]
         fix: [...]
       wrong_claims: [{patterns: [regex], note}]  # Shown while the flaw is unmet.
@@ -2091,15 +2099,16 @@ beside diagram"), writes a review comment, may **Check my review** with the
 local model, and **Compare with the expert review** once the comment has
 `min_words` words of its own. Comparing completes the step (the gate under
 `require_tests`, like a passed diagram challenge), reveals the lesson, adds
-the `annotated` and `fixed` diagrams as tabs, and offers a self-check. The
-model's ratings never gate.
+the `annotated` and `fixed` diagrams as tabs, and offers a self-check. A
+learner can request progressively more specific authored hints before the
+comparison, including when no model is installed. The model check is optional.
 
 - **Files:** `_includes/tutorial-design-review.html` renders the case
   (request, story, criteria, reply, Given) as HTML, the lesson into inert
   templates, and the spec as escaped JSON; `js/tutorial-design-review.js`
   (`DesignReview.initFrom/destroyWithin/showExpertReviewsWithin`) owns the DOM;
   `js/tutorial-design-review-core.js` (`DesignReviewCore`) the rules (word
-  counts, records, coaching ladders, wrong-claim notes, rating labels);
+  counts, records, coaching ladders, wrong-claim notes);
   `js/browser-llm/design-review-judge.mjs` the model reading and
   `js/browser-llm/design-review-coach.mjs` the separate follow-up coaching;
   `css/tutorial-design-review.css` both themes and print;
@@ -2125,20 +2134,25 @@ model's ratings never gate.
   comparison counts as NO and is listed in `unread`. The evidence shown to the
   learner is their own sentences, so the check displays no model-written
   text. No keyword patterns are involved: the former `signals` field is
-  retired, and the content test rejects it. Correctness: correct (flaw and fix
-  YES), close, not yet. Convincingness: convincing (consequence YES and an
-  `anchors` element named), partly, not yet. Rating explanations, `coach`
-  hints, and `wrong_claims` notes remain authored. Comments are capped at 900
-  characters; both prompts fit the ONNX 768-token input budget.
+  retired, and the content test rejects it. Display each tentative match with
+  the learner's own evidence and distinguish an unreadable reply from an
+  unmatched passage. Internal ratings still select coaching and use
+  `anchors` to check for diagram evidence. Comments are capped at 900
+  characters. Both prompts fit the ONNX 768-token input budget.
 - **Author for the check.** Prefill every comment box with the headings of
   the parts its task asks for (`scaffold`), each on its own line, and name the
   same headings in the `task`: a heading left empty counts as an empty part,
   and a heading outside the label list ("Views:") belongs before the first
   label. Keep each `key` point one plain statement of one cause, one outcome,
   or one change, because the model compares the learner's sentences with it
-  directly.
+  directly. For a decision task those same three slots can cover a design
+  mechanism, the evidence against the criteria, and a decision with a
+  condition for reconsidering it. `part_labels` supplies the displayed names
+  and `self_check` supplies a tailored reflection for each part. Both use
+  the stable `flaw`, `consequence`, and `fix` keys. Keep the comment's
+  headings within the supported sorting labels listed above.
 - **Measured limits of the check (2026-12-03, real 3B model, 167 labeled
-  comments; docs/browser-llm.md).** Against the earlier quote-and-signals
+  comments using the original exercise keys; docs/browser-llm.md).** Against the earlier quote-and-signals
   check it agrees with the labels on 424 of 501 points instead of 331, with
   30 false YES instead of 98, and it rejects every comment that argues for
   the rejected design. It still misses correct points more often than it
@@ -2180,14 +2194,13 @@ model's ratings never gate.
   tutorial root (`reviewState()`: usable, busy, unavailable) and exposes
   `reviewDesign({spec, review, hints, onCriterion, onCoaching})`, returning the
   guarded judgement with optional `coaching: {status, text, hint, reason}`.
-- **Authoring:** one objective flaw per design, tied to a lecture concept and
-  a scenario that breaks a stated story or acceptance criterion; the rest of
-  the design is sound and realistic. Check each design for a second
-  defensible flaw (a public attribute, two writes without a transaction) and
-  remove it, or give it a `wrong_claims` note that calls it real but
-  secondary. Keep the case short: the agent's reply lists only the claims
-  that bear on the flaw (the one hiding it and a plausible protection that
-  does not help), at most 190 words of case text. Draw the deciding fact in
+- **Authoring:** tie each review to a decision the learner can defend from
+  the story and diagram. Guided fault-finding cases can isolate one defect.
+  If a second observation genuinely violates a criterion, acknowledge it in
+  the expert review or revise the example. Distinguish an agent's assertion
+  from independent evidence, especially for timing or delivery guarantees.
+  Limit the request, story, criteria, reply and Given to 190 words in total.
+  Keep claims that help the learner evaluate the decision. Draw the deciding fact in
   notation where UML has it (a visibility, a type, a message on the time
   axis, a guard, a boundary); keep notes for the agent's rationale. Coach
   rungs orient, diagnose, then scaffold, and must not add up to the answer.
@@ -2210,10 +2223,11 @@ model's ratings never gate.
      "**A scenario that breaks it:**". The first steps of this level may keep
      a scenario in a `<details markdown="1">` block of the `task`.
   4. *Decide:* two diagrams (two views of one design, or two sound designs).
-     The task asks for the decision first. For two designs, `key.flaw` is the
-     flaw of the rejected design for this story, `key.fix` names the design to
-     build, `annotated` and `fixed` annotate the two designs, and the task
-     asks when the rejected design would be right.
+     Ask which view answers each question and what evidence it supplies.
+     For two designs, have the learner approve the recommendation, request
+     changes, or request evidence, and state what would change that decision.
+     The expert diagrams can annotate both proposals. Use case-specific
+     labels and self-checks when diagnosis and repair would presume the outcome.
   The `instructions_footer_include` of `agent-design-reviews.yml`
   (`_includes/agent-design-review-questions.html`) lists the review questions
   of all lectures in a collapsed block under every step; add a line when a
@@ -5383,8 +5397,12 @@ record, keyed like diagram challenge records (`key:<step.key>` or
 `index:<n>`), omitted while empty:
 `{v: 1, draft, checks: [{verdicts: {flaw, consequence, fix}, ratings:
 {correctness, convincingness}, anchors}], passed, revealedDraft,
-selfCheck: {flaw, consequence, fix}}`. At most the latest 12 checks are kept;
-no model text except the authored-anchor labels is stored. Reset Current
+selfCheck: {flaw, consequence, fix}}`. For a default self-check, each value
+is a Boolean. A checked custom criterion stores `{statement: <authored text>}`
+and reopens checked only when that text matches the current case. This keeps
+old reviews and completion records available when the criteria change.
+At most the latest 12 model checks are kept. The model's generated coaching
+and the displayed learner passages are transient. Reset Current
 Step (after its confirmation) and deleting saved progress clear them; they
 travel in instructions snapshots and nav-state as `reviewRecords`.
 

@@ -55,9 +55,9 @@
     <p><strong>Lesson learned: {{ tdrp_lesson.principle | escape }}</strong></p>
     {{ tdrp_lesson.definition | markdownify }}
     {%- if tdrp_lesson.ask %}{{ tdrp_lesson.ask | markdownify }}{% endif %}
-    <h5>The flaw</h5>
+    <h5>{{ tdrp.part_labels.flaw | default: 'The flaw' | escape }}</h5>
     {{ tdrp_lesson.flaw | markdownify }}
-    <h5>The fix</h5>
+    <h5>{{ tdrp.part_labels.fix | default: 'The fix' | escape }}</h5>
     {{ tdrp_lesson.fix | markdownify }}
     {%- if tdrp_lesson.more %}{{ tdrp_lesson.more | markdownify }}{% endif %}
     {%- if tdrp.annotated %}
@@ -70,9 +70,18 @@
     {%- endif %}
     <h5>Answer key the local model compares with</h5>
     <ul>
-      <li><strong>Flaw:</strong> {{ tdrp.key.flaw | escape }}</li>
-      <li><strong>What goes wrong:</strong> {{ tdrp.key.consequence | escape }}</li>
-      <li><strong>Fix:</strong> {{ tdrp.key.fix | escape }}</li>
+      <li><strong>{{ tdrp.part_labels.flaw | default: 'Flaw' | escape }}:</strong> {{ tdrp.key.flaw | escape }}</li>
+      <li><strong>{{ tdrp.part_labels.consequence | default: 'What goes wrong' | escape }}:</strong> {{ tdrp.key.consequence | escape }}</li>
+      <li><strong>{{ tdrp.part_labels.fix | default: 'Fix' | escape }}:</strong> {{ tdrp.key.fix | escape }}</li>
     </ul>
+    {%- if tdrp.self_check %}
+    <h5>Check your review</h5>
+    <p>Use a diagram detail to defend or revise any claim that differs from the expert review. Check whether your comment</p>
+    <ul>
+      {%- for part in tdrp.self_check %}
+      <li>{{ part[1] | escape }}</li>
+      {%- endfor %}
+    </ul>
+    {%- endif %}
   </div>
 </section>

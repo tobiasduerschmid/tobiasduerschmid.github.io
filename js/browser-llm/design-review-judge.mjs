@@ -299,7 +299,7 @@ export async function judgeReview({ key, review, anchors = [], generate, signal,
       verdict = read || 'no';
     }
     verdicts[criterion] = verdict;
-    quotes[criterion] = verdict === 'no' ? '' : claim;
+    quotes[criterion] = claim;
   }
   const named = anchorsNamed(review, anchors);
   return { verdicts, quotes, unread, anchors: named, ratings: rateReview(verdicts, { anchors: named }) };

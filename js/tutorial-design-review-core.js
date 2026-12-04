@@ -10,6 +10,8 @@
  * Record (saved as `designReviews[stepKey]` in the tutorial progress):
  *   {v: 1, draft, checks: [{verdicts, ratings, anchors}], passed,
  *    revealedDraft, selfCheck: {flaw, consequence, fix}}
+ * Each self-check is a boolean for a default statement or {statement: text}
+ * for a checked, case-specific statement.
  *
  * Loaded in the browser as window.DesignReviewCore and in Node with require.
  */
@@ -29,24 +31,6 @@
   var VERDICTS = ['yes', 'partly', 'no'];
   var CORRECTNESS = ['correct', 'close', 'not-yet'];
   var CONVINCINGNESS = ['convincing', 'partly', 'not-yet'];
-
-  var RATING_LABELS = {
-    correctness: { correct: 'Correct', close: 'Close', 'not-yet': 'Not yet' },
-    convincingness: { convincing: 'Convincing', partly: 'Partly convincing', 'not-yet': 'Not yet convincing' },
-  };
-
-  var RATING_EXPLANATIONS = {
-    correctness: {
-      correct: 'The assistant found the flaw and a fix that removes its cause in your comment.',
-      close: 'The assistant found part of the answer: the flaw or the fix is missing or vague.',
-      'not-yet': 'The assistant did not find the flaw in your comment.',
-    },
-    convincingness: {
-      convincing: 'You trace what goes wrong in the Given scenario and point at the diagram.',
-      partly: 'Your argument is there in part: trace the scenario to its effect on the story, and name the diagram element.',
-      'not-yet': 'The assistant did not find an explanation of what goes wrong in the Given scenario.',
-    },
-  };
 
   var GENERIC_COACHING = {
     flaw: [
@@ -152,7 +136,11 @@
     clean.passed = record.passed === true;
     if (typeof record.revealedDraft === 'string') clean.revealedDraft = record.revealedDraft.slice(0, MAX_DRAFT_CHARS);
     if (isObject(record.selfCheck)) {
-      CRITERIA.forEach(function (criterion) { clean.selfCheck[criterion] = record.selfCheck[criterion] === true; });
+      CRITERIA.forEach(function (criterion) {
+        var saved = record.selfCheck[criterion];
+        clean.selfCheck[criterion] = isObject(saved) && typeof saved.statement === 'string'
+          ? { statement: saved.statement } : saved === true;
+      });
     }
     return clean;
   }
@@ -214,21 +202,6 @@
     }).map(function (claim) { return claim.note; });
   }
 
-  function ratingLabel(axis, level) {
-    return (RATING_LABELS[axis] || {})[level] || '';
-  }
-
-  function ratingExplanation(axis, level) {
-    return (RATING_EXPLANATIONS[axis] || {})[level] || '';
-  }
-
-  /** 0 to 2 filled marks for a rating, for the visual meter. */
-  function ratingMarks(axis, level) {
-    var order = axis === 'correctness' ? CORRECTNESS : CONVINCINGNESS;
-    var index = order.indexOf(level);
-    return index === -1 ? 0 : order.length - 1 - index;
-  }
-
   return {
     RECORD_VERSION: RECORD_VERSION,
     DEFAULT_MIN_WORDS: DEFAULT_MIN_WORDS,
@@ -243,10 +216,8 @@
     isPassed: isPassed,
     addCheck: addCheck,
     reveal: reveal,
+    ladderFor: ladderFor,
     coaching: coaching,
     wrongClaimNotes: wrongClaimNotes,
-    ratingLabel: ratingLabel,
-    ratingExplanation: ratingExplanation,
-    ratingMarks: ratingMarks,
   };
 });

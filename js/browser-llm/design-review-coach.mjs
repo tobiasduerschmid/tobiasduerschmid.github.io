@@ -10,9 +10,9 @@ const SYSTEM_PROMPT = 'You are a Socratic tutor. Rephrase the teacher hint as ON
 // Real-model trials found that asking 3B to write a revision often elicited
 // a solution. Keep the revision task authored; let the model ask the question.
 const REVISION_REQUESTS = {
-  flaw: 'In your review, name the flawed design element and explain which responsibility or rule it violates.',
-  consequence: 'Add your answer to “What goes wrong” and explain the dependency that causes this consequence.',
-  fix: 'Revise “Fix” to propose a change and explain how it removes the cause.',
+  flaw: 'Name the diagram element behind your claim and explain what it does.',
+  consequence: 'Trace your scenario to the result the user sees and explain how it bears on the criterion.',
+  fix: 'Support your recommendation with a requirement and explain what your choice achieves.',
   evidence: 'Name the diagram element in your review and explain how it causes the consequence.',
 };
 
