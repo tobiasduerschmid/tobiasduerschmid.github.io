@@ -19,7 +19,7 @@
   },
   "dependencies": {
     "js-yaml": "^4.3.2",
-    "just-bash": "3.6.0",
+    "just-bash": "3.6.2",
     "pdf-lib": "^1.17.1"
   },
   "repository": {
