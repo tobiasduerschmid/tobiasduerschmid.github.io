@@ -43,4 +43,68 @@ async function showAllMeasurements(studio) {
   await expect(measurements).toHaveAttribute('open', '');
 }
 
-module.exports = { loadExample, newDesign, openStudio, showAllMeasurements };
+const escapeRegExp = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** The Version control's summary, which names the open version. */
+const versionSummary = (studio, name) => studio.getByText(new RegExp(`^Version: ${escapeRegExp(name)}$`));
+
+/** Open the Version panel, unless it is open, and return its radio group of versions. */
+async function showVersions(studio) {
+  const versions = studio.getByRole('group', { name: 'Versions', exact: true });
+  if (!await versions.isVisible()) await studio.getByText(/^Version: /).click();
+  await expect(versions).toBeVisible();
+  return versions;
+}
+
+/** Close the Version panel, as a student does before working on the design it covers. */
+async function closeVersions(studio) {
+  const versions = studio.getByRole('group', { name: 'Versions', exact: true });
+  if (await versions.isVisible()) await studio.getByText(/^Version: /).click();
+  await expect(versions).toBeHidden();
+}
+
+/**
+ * Make a new version of the open one, with an optional note, and wait until it is open. A design of one version
+ * shows no Version control, so its first new version is made under Project; later ones in the Version panel.
+ */
+async function newVersion(studio, name, { note } = {}) {
+  if (await studio.getByText(/^Version: /).isVisible()) await showVersions(studio);
+  else await studio.getByText('Project', { exact: true }).click();
+  await button(studio, 'New version from this one').click();
+  await studio.getByLabel('Version name', { exact: true }).fill(name);
+  if (note !== undefined) await studio.getByLabel('Note (optional)', { exact: true }).fill(note);
+  await button(studio, 'Create version').click();
+  await expect(versionSummary(studio, name)).toBeVisible();
+  await closeVersions(studio);
+}
+
+/** Open the version `name` from the Version panel, wait until it is open, and close the panel. */
+async function openVersion(studio, name) {
+  const versions = await showVersions(studio);
+  await versions.getByRole('radio', { name, exact: true }).check();
+  await expect(versionSummary(studio, name)).toBeVisible();
+  await closeVersions(studio);
+}
+
+/** Rename the open version to `name` in the Version panel and wait until the control names it. */
+async function renameOpenVersion(studio, name) {
+  await showVersions(studio);
+  await button(studio, 'Rename').click();
+  await studio.getByLabel('Version name', { exact: true }).fill(name);
+  await button(studio, 'Rename version').click();
+  await expect(versionSummary(studio, name)).toBeVisible();
+  await closeVersions(studio);
+}
+
+/** Delete the open version, confirming in the dialog, and wait for the status that names it. */
+async function deleteOpenVersion(studio, name) {
+  await showVersions(studio);
+  await button(studio, 'Delete').click();
+  await button(studio.page().getByRole('dialog', { name: `Delete version ${name}?` }), 'Delete version').click();
+  await expect(studio.getByRole('status').filter({ hasText: `Deleted version ${name}.` })).toBeVisible();
+}
+
+module.exports = {
+  closeVersions, deleteOpenVersion, loadExample, newDesign, newVersion, openStudio, openVersion, renameOpenVersion, showAllMeasurements,
+  showVersions, versionSummary,
+};

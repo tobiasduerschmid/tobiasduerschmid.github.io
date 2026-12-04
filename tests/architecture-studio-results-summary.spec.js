@@ -1,6 +1,8 @@
 const { expect, test } = require('@playwright/test');
 const { a11yCheckpoint } = require('./a11y-helpers');
-const { loadExample, openStudio, showAllMeasurements } = require('./helpers/architecture-studio');
+const {
+  deleteOpenVersion, loadExample, newVersion, openStudio, openVersion, renameOpenVersion, showAllMeasurements,
+} = require('./helpers/architecture-studio');
 
 const audit = { feature: 'architecture-studio', include: '[data-architecture-studio]' };
 const button = (area, name) => area.getByRole('button', { name, exact: typeof name === 'string' });
@@ -83,28 +85,83 @@ test('a finding selects its element on the diagram and opens the matching tactic
   await expect(studio.getByLabel('Target instance', { exact: true })).toHaveValue('alerts');
 });
 
-test('a kept baseline shows before and after for the same workload and clears with a new design', async ({ page }) => {
-  const studio = await openStudio(page);
-  await run(studio);
-  await button(studio, 'Keep as baseline').click();
-  await expect(studio.getByRole('status').filter({ hasText: 'Baseline kept' })).toBeVisible();
-  await expect(button(studio, 'Clear baseline')).toBeVisible();
-
+/** Halve the relay's decoding: Decoder's service time becomes 400 ms. */
+async function fasterDecoder(studio) {
   await studio.getByText('Model forms', { exact: true }).click();
   await button(studio, 'Components').click();
   await studio.getByLabel('Component type to edit', { exact: true }).selectOption('Decoder');
   await studio.getByText('Behavior for decode', { exact: true }).click();
   await studio.getByLabel('Service time (ms)', { exact: true }).fill('400');
   await button(studio, 'Save component type').click();
-  await run(studio);
-  const compared = outcomes(studio).getByRole('list', { name: 'Compared with baseline', exact: true });
-  await expect(compared).toContainText('Mean latency: 841 ms before, 421 ms now');
-  await a11yCheckpoint(page, 'result summary compared with a baseline', audit);
+}
 
-  await loadExample(studio, 'pipeline', 'Inspection pipeline', { replace: true });
+const compareWith = studio => studio.getByLabel('Compare with', { exact: true });
+const comparedWith = (studio, name) => outcomes(studio).getByRole('list', { name: `Compared with ${name}`, exact: true });
+const statusText = (studio, text) => studio.getByRole('status').filter({ hasText: text });
+
+test('a card compares with another version under this version’s settings', async ({ page }) => {
+  const studio = await openStudio(page);
   await run(studio);
-  await expect(outcomes(studio).getByRole('list', { name: 'Compared with baseline', exact: true })).toHaveCount(0);
-  await expect(button(studio, 'Clear baseline')).toBeHidden();
+  await expect(compareWith(studio), 'with one version there is nothing to compare with').toHaveCount(0);
+
+  await newVersion(studio, 'slower');
+  await fasterDecoder(studio);
+  // Only slower ran under its own settings: main's run must be made, here with 2 runs instead of main's 8.
+  await button(studio, 'Workloads').click();
+  await button(canvas(studio), 'Experiment').press('Enter');
+  const properties = studio.getByRole('region', { name: 'Properties', exact: true });
+  await properties.getByLabel('Replications', { exact: true }).fill('2');
+  await button(properties, 'Save properties').press('Enter');
+  await run(studio);
+  await expect(compareWith(studio)).toHaveValue('main');
+  expect(await compareWith(studio).locator('option').allTextContents()).toEqual(['No other version', 'main']);
+  await expect(statusText(studio, 'main has no run with this version’s settings yet.')).toBeVisible();
+  await expect(comparedWith(studio, 'main')).toHaveCount(0);
+
+  await button(studio, 'Run main with these settings').click();
+  await expect(statusText(studio, 'Compared with main, run with this version’s settings.')).toBeVisible();
+  await expect(comparedWith(studio, 'main')).toContainText('Mean latency: 841 ms in main, 421 ms in this version');
+  await a11yCheckpoint(page, 'outcome card compared with another version', audit);
+
+  await page.emulateMedia({ media: 'print' });
+  await expect(compareWith(studio), 'the choice is a screen control').toBeHidden();
+  await expect(comparedWith(studio, 'main'), 'the comparison prints').toBeVisible();
+  await page.emulateMedia({ media: 'screen' });
+
+  await compareWith(studio).selectOption({ label: 'No other version' });
+  await expect(comparedWith(studio, 'main')).toHaveCount(0);
+});
+
+test('Compare with follows a rename and a delete', async ({ page }) => {
+  const studio = await openStudio(page);
+  await run(studio);
+  await newVersion(studio, 'slower');
+  await fasterDecoder(studio);
+  await run(studio);
+  // main ran with the same settings, so its own run serves.
+  await expect(statusText(studio, 'Compared with main, run with this version’s settings.')).toBeVisible();
+  await expect(comparedWith(studio, 'main')).toContainText('Mean latency: 841 ms in main, 421 ms in this version');
+  await newVersion(studio, 'spare');
+
+  let workers = 0;
+  await page.route('**/architecture-studio/worker.mjs*', route => {
+    workers += 1;
+    return route.continue();
+  });
+  await openVersion(studio, 'main');
+  await renameOpenVersion(studio, 'base');
+  await openVersion(studio, 'slower');
+  await expect(compareWith(studio)).toHaveValue('base');
+  await expect(comparedWith(studio, 'base')).toContainText('Mean latency: 841 ms in base, 421 ms in this version');
+  expect(workers, 'the renamed version’s run is kept').toBe(0);
+
+  await openVersion(studio, 'base');
+  await deleteOpenVersion(studio, 'base');
+  await openVersion(studio, 'slower');
+  await expect(compareWith(studio)).toHaveValue('');
+  await expect(compareWith(studio).locator('option:checked')).toHaveText('No other version');
+  expect(await compareWith(studio).locator('option').allTextContents()).toEqual(['No other version', 'spare']);
+  await expect(outcomes(studio).getByRole('list', { name: /^Compared with / })).toHaveCount(0);
 });
 
 test('a run with no arrivals explains itself', async ({ page }) => {
@@ -157,7 +214,6 @@ test('print shows the summary and every measurement table', async ({ page }) => 
     return { element: lineCount(cellNamed('thead th', 'Element')), receiver: lineCount(cellNamed('tbody th', 'receiver')) };
   });
   expect(lines, 'one-word cells print on one line').toEqual({ element: 1, receiver: 1 });
-  await expect(button(studio, 'Keep as baseline')).toBeHidden();
 });
 
 test('Test sensitivity compares each outcome with 20% more arrivals and leaves the design unchanged', async ({ page }) => {

@@ -2,6 +2,46 @@
   <div class="studio-controls">
     <div class="studio-toolbar">
       <h2 data-studio-title>Design workspace</h2>
+      <details class="studio-popover studio-version" data-studio-version hidden>
+        <summary><span>Version: <span data-studio-version-name>main</span></span></summary>
+        <div class="studio-popover-body studio-version-body">
+          <fieldset class="studio-version-list" data-studio-version-list>
+            <legend>Versions</legend>
+          </fieldset>
+          <div class="studio-actions">
+            <button type="button" data-studio-version-action="branch">New version from this one</button>
+            <button type="button" data-studio-version-action="rename">Rename</button>
+            <button type="button" data-studio-version-action="note">Edit note</button>
+            <button type="button" data-studio-version-delete>Delete</button>
+          </div>
+          <p class="studio-version-hint" id="architecture-studio-version-last" data-studio-version-last hidden>The last version cannot be deleted.</p>
+          <form class="studio-form studio-version-form" data-studio-version-form hidden>
+            <div class="studio-field" data-studio-version-field="name">
+              <label for="architecture-studio-version-name">Version name</label>
+              <input type="text" id="architecture-studio-version-name" autocomplete="off" spellcheck="false">
+              <p class="studio-version-error" id="architecture-studio-version-name-error" hidden></p>
+            </div>
+            <div class="studio-field" data-studio-version-field="note">
+              <label for="architecture-studio-version-note">Note (optional)</label>
+              <input type="text" id="architecture-studio-version-note" autocomplete="off">
+              <p class="studio-version-error" id="architecture-studio-version-note-error" hidden></p>
+            </div>
+            <div class="studio-actions">
+              <button type="submit" class="studio-primary" data-studio-version-submit>Create version</button>
+              <button type="button" data-studio-version-cancel>Cancel</button>
+            </div>
+          </form>
+          <div class="studio-actions studio-example-picker">
+            <div class="studio-field" data-studio-version-field="example">
+              <label for="architecture-studio-version-example">Example to add</label>
+              <select id="architecture-studio-version-example"></select>
+              <p class="studio-version-error" id="architecture-studio-version-example-error" hidden></p>
+            </div>
+            <button type="button" data-studio-add-example="example">Add example as version</button>
+          </div>
+          <button type="button" data-studio-view="comparison" aria-controls="architecture-studio-comparison" aria-pressed="false">Compare versions</button>
+        </div>
+      </details>
       <div class="studio-actions">
         <button type="button" data-studio-find aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K">Find</button>
         <button type="button" class="studio-primary studio-run" aria-label="Run simulation" data-studio-run>Run<span class="studio-run-long-label"> simulation</span></button>
@@ -44,15 +84,21 @@
               <button type="submit">Save design name</button>
             </form>
             <div class="studio-actions studio-example-picker">
-              <div class="studio-field">
+              <div class="studio-field" data-studio-version-field="project-example">
                 <label for="architecture-studio-example">Example design</label>
                 <select id="architecture-studio-example" data-studio-example></select>
+                <p class="studio-version-error" id="architecture-studio-example-error" hidden></p>
               </div>
               <button type="button" data-studio-load-example>Load example</button>
+              <button type="button" data-studio-add-example="project-example">Add example as version</button>
             </div>
             <div class="studio-actions">
               <button type="button" data-studio-new>New design</button>
               <button type="button" data-studio-download>Download JSON</button>
+              <button type="button" data-studio-download-version hidden>Download this version</button>
+            </div>
+            <div class="studio-actions" data-studio-first-version>
+              <button type="button" data-studio-version-action="branch">New version from this one</button>
             </div>
             <div class="studio-field studio-file-picker">
               <label for="architecture-studio-open">Open JSON design</label>
@@ -65,7 +111,7 @@
           <div class="studio-popover-body studio-menu-choices" role="group" aria-label="Analysis views">
             <button type="button" data-studio-view="definitions" aria-controls="architecture-studio-definitions" aria-pressed="false">Definitions</button>
             <button type="button" data-studio-view="design" aria-controls="architecture-studio-design" aria-pressed="false">Styles and tactics</button>
-            <button type="button" data-studio-view="comparison" aria-controls="architecture-studio-comparison" aria-pressed="false">Compare designs</button>
+            <button type="button" data-studio-view="comparison" aria-controls="architecture-studio-comparison" aria-pressed="false">Compare versions</button>
             <button type="button" data-studio-view="scalability" aria-controls="architecture-studio-scalability" aria-pressed="false">Scalability</button>
             <button type="button" data-studio-view="review" aria-controls="architecture-studio-review" aria-pressed="false">Architecture review</button>
           </div>
@@ -439,22 +485,19 @@
   </section>
 
   <section class="studio-panel" data-studio-panel="comparison" id="architecture-studio-comparison" aria-labelledby="architecture-studio-comparison-title" hidden>
-    <div class="studio-hint-label"><h2 id="architecture-studio-comparison-title" tabindex="-1">Compare designs</h2><span data-studio-hint="compare"></span></div>
-    <form class="studio-form studio-form-card" data-studio-comparison-form>
-      <p class="studio-help">Choose example designs directly, or capture the open design as your baseline before making changes. A captured baseline is available while this page stays open.</p>
-      <div class="studio-field-grid">
-        <div class="studio-field">
-          <label for="architecture-studio-comparison-baseline">Baseline design</label>
-          <select id="architecture-studio-comparison-baseline" data-studio-comparison-baseline required></select>
-        </div>
-        <div class="studio-field">
-          <label for="architecture-studio-comparison-candidate">Candidate design</label>
-          <select id="architecture-studio-comparison-candidate" data-studio-comparison-candidate required></select>
-        </div>
+    <div class="studio-hint-label"><h2 id="architecture-studio-comparison-title" tabindex="-1">Compare versions</h2><span data-studio-hint="compare"></span></div>
+    <p data-studio-comparison-single>Save another version to compare: open Project and choose New version from this one.</p>
+    <form class="studio-form studio-form-card" data-studio-comparison-form hidden>
+      <p class="studio-help">Every chosen version runs with the reference version’s run settings, so the differences come from the designs.</p>
+      <fieldset class="studio-subgroup studio-comparison-versions" data-studio-comparison-versions>
+        <legend>Versions to compare</legend>
+      </fieldset>
+      <div class="studio-field">
+        <label for="architecture-studio-comparison-reference">Reference version</label>
+        <select id="architecture-studio-comparison-reference" data-studio-comparison-reference></select>
       </div>
       <div class="studio-actions">
-        <button type="button" data-studio-comparison-capture>Capture open design</button>
-        <button type="submit" class="studio-primary">Simulate both designs</button>
+        <button type="submit" class="studio-primary">Run and compare</button>
       </div>
       <p class="studio-notice" data-studio-comparison-status role="status"></p>
     </form>

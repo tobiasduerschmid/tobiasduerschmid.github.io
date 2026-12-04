@@ -1,5 +1,5 @@
 const { expect, test } = require('@playwright/test');
-const { showAllMeasurements } = require('./helpers/architecture-studio');
+const { loadExample, newVersion, showAllMeasurements } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 
 const button = (area, name) => area.getByRole('button', { name, exact: typeof name === 'string' });
@@ -89,26 +89,33 @@ test('an authored milestone measures its own deadline and respects its request c
 
 async function openComparison(studio) {
   await studio.getByText('Analysis', { exact: true }).click();
-  await button(studio, 'Compare designs').click();
-  return studio.getByRole('region', { name: 'Compare designs', exact: true });
+  await button(studio, 'Compare versions').click();
+  return studio.getByRole('region', { name: 'Compare versions', exact: true });
 }
+
+async function runComparison(comparison) {
+  await button(comparison, 'Run and compare').click();
+  await expect(comparison.getByRole('status')).toHaveText('Compared 2 versions.');
+  return comparison.getByRole('table', { name: 'Quality attributes by version', exact: true });
+}
+
+/** The rows of one quality-attribute group of the comparison table, such as the performance of one workload. */
+const comparisonGroup = (table, name) => table.getByRole('rowgroup', { name, exact: true });
 
 test('two versions of a design are simulated and aligned by milestone', async ({ page }) => {
   const { studio, canvas, properties } = await openModel(page, design([{ id: 'display', output: 'console.sent' }]));
-  const comparison = await openComparison(studio);
-  await button(comparison, 'Capture open design').click();
-  await expect(field(comparison, 'Baseline design')).toHaveValue('captured');
-
+  await newVersion(studio, 'direct');
   await button(studio, 'Architecture').click();
   await button(canvas, /sender\.sent to console\.take/).press('Enter');
   await field(properties, 'Transfer delay (ms)').fill('0');
-  await openComparison(studio);
-  await button(comparison, 'Simulate both designs').click();
 
-  const evidence = comparison.getByRole('table', { name: 'cues · display', exact: true });
-  await expect(evidence.getByRole('row', { name: 'On time 0 1', exact: true })).toBeVisible();
-  await expect(evidence.getByRole('row', { name: 'Late 1 0', exact: true })).toBeVisible();
-  await expect(evidence.getByRole('row', { name: 'Mean observed latency (ms) 8 4', exact: true })).toBeVisible();
+  const comparison = await openComparison(studio);
+  const table = await runComparison(comparison);
+  await expect(table.getByRole('columnheader')).toHaveText(['Measure', 'main (reference)', 'direct']);
+  await expect(comparisonGroup(table, 'Performance · cues')
+    .getByRole('row', { name: 'On time at display 0% 100% 100 points more better', exact: true })).toBeVisible();
+  await expect(comparison.getByRole('list', { name: 'direct', exact: true }).getByRole('listitem'))
+    .toHaveText(['Connection delivery changed: delayMs from 4 to 0.']);
   await expect(studio.getByRole('heading', { name: 'Measured console', exact: true })).toBeVisible();
   await a11yCheckpoint(page, 'Architecture Studio side-by-side outcome evidence', feature);
 
@@ -116,32 +123,30 @@ test('two versions of a design are simulated and aligned by milestone', async ({
   await button(canvas, /sender\.sent to console\.take/).press('Enter');
   await field(properties, 'Transfer delay (ms)').fill('2');
   await openComparison(studio);
-  await expect(evidence).toHaveCount(0);
-  await expect(comparison.getByRole('status')).toContainText('The open design changed.');
+  await expect(table).toHaveCount(0);
+  await expect(comparison.getByRole('status')).toHaveText('A version changed. Choose Run and compare to refresh the comparison.');
 });
 
 test('the two concert examples compare their common display and archive outcomes while keeping distinct desk contracts', async ({ page }) => {
   await page.goto('/SEBook/tools/architecture-studio');
   const studio = page.getByRole('region', { name: 'Architecture Studio workspace', exact: true });
-  const comparison = await openComparison(studio);
-  await field(comparison, 'Baseline design').selectOption('show-cue-call');
-  await field(comparison, 'Candidate design').selectOption('show-cue-events');
-  await button(comparison, 'Simulate both designs').click();
+  await loadExample(studio, 'show-cue-call', 'Concert cues · call–return');
+  await studio.getByText('Project', { exact: true }).click();
+  await studio.getByLabel('Example design', { exact: true }).selectOption('show-cue-events');
+  await button(studio, 'Add example as version').click();
+  await expect(studio.getByRole('heading', { name: 'Concert cues · publish–subscribe', exact: true })).toBeVisible();
 
-  const display = comparison.getByRole('table', { name: 'stage-cues · display', exact: true });
-  await expect(display.getByRole('row', { name: 'Applicable 3 3', exact: true })).toBeVisible();
-  await expect(display.getByRole('row', { name: 'On time 1 3', exact: true })).toBeVisible();
-  // One 64-byte message on either 1 Gbps link takes .001512 ms. With calls, the stage cues are displayed after
-  // 20, 220 and 420 ms of service and waiting (a matched reply resumes the desk ahead of queued cues) and 1 + 7 + 13 = 21
-  // such delays, so the mean is 220 + 21 × .001512 / 3 = 220.010584; publication adds one delay to 20 ms each.
-  await expect(display.getByRole('row', { name: 'Mean observed latency (ms) 220.0106 20.0015', exact: true })).toBeVisible();
+  const table = await runComparison(await openComparison(studio));
+  await expect(table.getByRole('columnheader')).toHaveText(['Measure', 'main (reference)', 'show-cue-events']);
+  const stageCues = comparisonGroup(table, 'Performance · stage-cues');
+  await expect(stageCues.getByRole('row', { name: 'On time at display 33% 100% 67 points more better', exact: true })).toBeVisible();
+  // Each design keeps its own desk contract: the call design confirms a cue, the publishing one accepts it.
+  await expect(stageCues.getByRole('row', { name: 'On time at confirmed 100% Not in this version', exact: true })).toBeVisible();
+  await expect(stageCues.getByRole('row', { name: 'On time at accepted Not in this version 100%', exact: true })).toBeVisible();
   for (const workload of ['stage-cues', 'operator-notes']) {
-    const archive = comparison.getByRole('table', { name: `${workload} · archive`, exact: true });
-    await expect(archive.getByRole('row', { name: 'On time 3 3', exact: true })).toBeVisible();
+    await expect(comparisonGroup(table, `Performance · ${workload}`)
+      .getByRole('row', { name: 'On time at archive 100% 100% the same', exact: true })).toBeVisible();
   }
-  const confirmed = comparison.getByRole('table', { name: 'stage-cues · confirmed', exact: true });
-  const accepted = comparison.getByRole('table', { name: 'stage-cues · accepted', exact: true });
-  await expect(confirmed.getByRole('columnheader', { name: /^Candidate/ })).toHaveCount(0);
-  await expect(accepted.getByRole('columnheader', { name: /^Baseline/ })).toHaveCount(0);
-  await expect(studio.getByRole('heading', { name: 'Interplanetary Relay', exact: true })).toBeVisible();
+  await expect(comparisonGroup(table, 'Performance · stage-cues').getByRole('row').first())
+    .toHaveAccessibleName('Performance · stage-cues Defined differently: output milestones.');
 });

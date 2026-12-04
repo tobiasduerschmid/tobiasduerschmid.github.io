@@ -373,6 +373,8 @@ export interface SimulatedWorkload {
   rightCensored: number;
   deadlineProbability: MeanEstimate;
   latency: ObservedDuration;
+  /** Mean latency of each run's completed requests that arrived inside the observation window, one sample per run that completed one; absent when none did. */
+  meanLatency?: MeanEstimate;
   availability: MeanEstimate;
   mttfMs: MeanEstimate;
   firstFailures: number;

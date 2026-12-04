@@ -1,4 +1,4 @@
-/* The result summary: outcome headlines with a latency bar, the baseline controls, where the time goes,
+/* The result summary: outcome headlines with a latency bar, Compare with, where the time goes,
    ranked findings, the limits of the evidence, and the All measurements disclosure.
    Colors come from --studio-* tokens. Every colored state also carries a word. */
 
@@ -98,21 +98,24 @@ html.dark-mode .architecture-studio {
   font-variant-numeric: tabular-nums;
 }
 
-.architecture-studio .studio-baseline-block {
+.architecture-studio .studio-compare-with-slot:empty { display: none; }
+.architecture-studio .studio-compare-with-block {
   margin-block-start: .65em;
   padding-block-start: .55em;
   border-block-start: 1px solid var(--studio-divider);
 }
-.architecture-studio .studio-baseline-heading { margin: 0; font-weight: 700; }
-.architecture-studio .studio-baseline-comparison {
+.architecture-studio .studio-delta-heading { margin: 0; font-weight: 700; }
+.architecture-studio .studio-delta-list {
   margin: .2em 0 0;
   padding-inline-start: 1.2em;
   font-variant-numeric: tabular-nums;
 }
 
-.architecture-studio .studio-baseline { align-items: center; margin-block: .2em .6em; }
-.architecture-studio .studio-baseline-status { margin: 0; flex-basis: 100%; }
-.architecture-studio .studio-baseline-status:empty { display: none; }
+/* Compare with: the choice of version, its status, and the offer to run that version with these settings. */
+.architecture-studio .studio-compare-with { display: grid; gap: .35em; margin-block: .2em .6em; }
+.architecture-studio .studio-compare-with > .studio-field { max-inline-size: 22em; }
+.architecture-studio .studio-compare-with-status { margin: 0; }
+.architecture-studio :is(.studio-compare-with-status, .studio-compare-with > .studio-actions):empty { display: none; }
 
 /* Host utilization: a bar with its percentage as text beside it. */
 .architecture-studio .studio-utilization {
@@ -192,7 +195,7 @@ html.dark-mode .architecture-studio {
 .architecture-studio .studio-sensitivity-status { margin: .35em 0 0; }
 .architecture-studio .studio-sensitivity-status:empty { display: none; }
 .architecture-studio .studio-sensitivity-result > h4 { margin: .6em 0 .2em; font-size: 1.2em; }
-.architecture-studio .studio-sensitivity-result > .studio-baseline-heading { margin-block-start: .45em; }
+.architecture-studio .studio-sensitivity-result > .studio-delta-heading { margin-block-start: .45em; }
 
 .architecture-studio .studio-all-measurements {
   margin-block: 1.25em .6em;
@@ -335,7 +338,7 @@ html.dark-mode .architecture-studio {
     display: block;
   }
   .architecture-studio .studio-all-measurements > summary { list-style: none; }
-  .architecture-studio :is(.studio-baseline, .studio-finding .studio-actions, .studio-sensitivity > :is(.studio-help, .studio-actions, .studio-sensitivity-status)) { display: none !important; }
+  .architecture-studio :is(.studio-compare-with, .studio-finding .studio-actions, .studio-sensitivity > :is(.studio-help, .studio-actions, .studio-sensitivity-status)) { display: none !important; }
   .architecture-studio :is(.studio-finding, .studio-latency, .studio-meter) { break-inside: avoid; print-color-adjust: exact; }
   /* The print reset clears every background; the bars are data, so they keep their fill. */
   .architecture-studio :is(.studio-latency-typical, .studio-meter > span) { background: var(--studio-bar) !important; }

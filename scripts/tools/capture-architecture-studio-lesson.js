@@ -72,26 +72,6 @@ class Recording {
     return this.studio.getByRole('table', { name: 'First replication trace', exact: true });
   }
 
-  async rows(table, selectedRows) {
-    const excerpt = [];
-    const header = table.getByRole('row').first();
-    let width;
-    for (const row of [header, ...selectedRows]) {
-      await row.scrollIntoViewIfNeeded();
-      const cells = row.locator(':scope > :is(th, td)');
-      const [left, right] = await Promise.all([cells.first().boundingBox(), cells.last().boundingBox()]);
-      width = right.x + right.width - left.x;
-      const clip = { x: left.x, y: left.y, width, height: left.height };
-      const image = await this.page.screenshot({ clip, caret: 'hide', animations: 'disabled' });
-      excerpt.push(`data:image/png;base64,${image.toString('base64')}`);
-    }
-    const caption = table.locator('caption');
-    await caption.scrollIntoViewIfNeeded();
-    const box = await caption.boundingBox();
-    const title = await this.page.screenshot({ clip: { x: box.x, y: box.y, height: box.height, width } });
-    return [`data:image/png;base64,${title.toString('base64')}`, ...excerpt];
-  }
-
   async traceExcerpt(name, events) {
     await this.page.setViewportSize({ width: 1056, height: viewport.height });
     const table = await this.openTrace();
@@ -106,35 +86,6 @@ class Recording {
     const trace = await panel.screenshot({ caret: 'hide', animations: 'disabled' });
     await this.compose(name, [[`data:image/png;base64,${trace.toString('base64')}`]]);
     await this.page.setViewportSize(viewport);
-  }
-
-  comparisonRows(name, measures) {
-    const table = this.studio.getByRole('table', { name, exact: true });
-    const rows = measures.map(measure => table.getByRole('row').filter({ has: this.page.getByRole('rowheader', { name: measure, exact: true }) }));
-    return this.rows(table, rows);
-  }
-
-  async comparison() {
-    await this.page.setViewportSize({ width: 1056, height: viewport.height });
-    await this.studio.getByText('Analysis', { exact: true }).click();
-    await this.view('Compare designs');
-    await field(this.studio, 'Baseline design').selectOption(call.id);
-    await field(this.studio, 'Candidate design').selectOption(events.id);
-    await button(this.studio, 'Simulate both designs').click();
-    await expect(this.studio.getByText('Both simulations are complete.', { exact: true })).toBeVisible();
-
-    const display = await this.comparisonRows('stage-cues · display', ['Applicable', 'Deadline (ms)', 'On time', 'Mean observed latency (ms)']);
-    const operator = await this.comparisonRows('operator-notes · display', ['Offered', 'Applicable', 'Request classes']);
-    const stageArchive = await this.comparisonRows('stage-cues · archive', ['Deadline (ms)', 'On time']);
-    const operatorArchive = await this.comparisonRows('operator-notes · archive', ['Deadline (ms)', 'On time']);
-    const confirmed = await this.comparisonRows('stage-cues · confirmed', ['Output', 'On time']);
-    const accepted = await this.comparisonRows('stage-cues · accepted', ['Output', 'On time']);
-    const displayCount = await this.comparisonRows('stage-cues · display', ['On time']);
-    await this.compose('compare-display', [display]);
-    await this.compose('compare-operator', [operator]);
-    await this.compose('compare-archive', [stageArchive, operatorArchive]);
-    await this.compose('compare-signals', [confirmed, accepted]);
-    await this.compose('compare-summary', [displayCount, stageArchive, operatorArchive]);
   }
 
   async compose(name, groups) {
@@ -207,7 +158,6 @@ async function record(recording, base) {
   await recording.run();
   await recording.traceExcerpt('event-trace', [[60, 'Arrival', 'desk.offer'], [60, 'Output', 'desk.accepted'],
     [80.0015, 'Output', 'display.displayed'], [360.0015, 'Output', 'archive.recorded']]);
-  await recording.comparison();
 }
 
 async function main() {

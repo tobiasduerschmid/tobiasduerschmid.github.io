@@ -1,21 +1,19 @@
-// The top of Results: evidence before interpretation. Workload outcomes, the baseline controls, run checks,
+// The top of Results: evidence before interpretation. Workload outcomes, Compare with, run checks,
 // where the time goes, availability, ranked findings, and the limits of the evidence. The numbers and sentences come from
 // result-findings.mjs; this module only renders them.
 import { renderAvailabilitySection } from './editor-availability.mjs';
 import { mountStudioProblems } from './editor-problems.mjs';
-import { element, number, table } from './editor-result-format.mjs';
-import { onTimePercent } from './workload-summary.mjs';
+import { compareWithControls } from './editor-compare-with.mjs';
+import {
+  comparisonList, element, msText as ms, number, rateText as rate, shareText as share, table,
+} from './editor-result-format.mjs';
+import { levelWords, onTimePercent } from './workload-summary.mjs';
 import { baselineDeltas, hostRows, resultFindings, stressedModel, timeRows, workloadOutcome } from './result-findings.mjs';
 
 const grouped = new Intl.NumberFormat('en', { maximumFractionDigits: 1 });
-const rateFormat = new Intl.NumberFormat('en', { maximumSignificantDigits: 3 });
 const isNumber = value => typeof value === 'number' && Number.isFinite(value);
-const ms = value => (isNumber(value) ? `${grouped.format(value)} ms` : 'Unavailable');
-const share = value => (isNumber(value) ? `${Math.round(value * 100)}%` : 'Unavailable');
-const rate = value => (isNumber(value) ? `${rateFormat.format(value)} requests/s` : 'Unavailable');
 
 const kindWords = { risk: 'Risk', tradeoff: 'Tradeoff point', sensitivity: 'Sensitivity point', nonrisk: 'Nonrisk', note: 'Note' };
-const levelWords = { met: 'Deadline met', missed: 'Deadline missed', 'no-miss': 'No miss observed', undecided: 'Undecided', unknown: 'No verdict' };
 const stressWords = { heading: 'With 20% more arrivals', before: 'as tested', after: 'with 20% more arrivals' };
 const causeWords = { queueFull: 'queue full', hostDown: 'host down', noHandler: 'no matching handler', componentDown: 'component down' };
 
@@ -60,22 +58,9 @@ function metricList(entries) {
   return list;
 }
 
-/** Each headline number before and after, in the given words ("before" and "now" for a baseline). */
-function comparisonList(delta, labelId, words = { before: 'before', after: 'now' }) {
-  const list = element('ul', null, 'studio-baseline-comparison');
-  list.setAttribute('aria-labelledby', labelId);
-  const lines = [
-    ['On time', delta.onTimeShare, share],
-    ['Mean latency', delta.typicalMs, ms],
-    ['95% within', delta.withinMs, ms],
-    ['Completed', delta.completedPerSecond, rate],
-  ];
-  for (const [label, { before, after }, format] of lines) list.append(element('li', `${label}: ${format(before)} ${words.before}, ${format(after)} ${words.after}`));
-  return list;
-}
-
-function outcomeCard(workload, outcome, definition, index, context, delta) {
+function outcomeCard(workload, outcome, definition, index, context) {
   const card = element('article', null, `studio-outcome-card is-${outcome.level}`);
+  card.dataset.studioOutcome = workload.id;
   const label = element('h4', workload.id);
   label.id = `architecture-studio-outcome-${index}`;
   card.setAttribute('aria-labelledby', label.id);
@@ -107,13 +92,8 @@ function outcomeCard(workload, outcome, definition, index, context, delta) {
     }
     card.append(milestones);
   }
-  if (delta) {
-    const heading = element('p', 'Compared with baseline', 'studio-baseline-heading');
-    heading.id = `architecture-studio-outcome-${index}-baseline`;
-    const comparison = element('div', null, 'studio-baseline-block');
-    comparison.append(heading, comparisonList(delta, heading.id));
-    card.append(comparison);
-  }
+  // Compare with fills this slot with the same numbers in another version.
+  card.append(element('div', null, 'studio-compare-with-slot'));
   const open = context.workloadExecutions?.get(workload.id);
   if (open) {
     const action = element('button', 'View execution', 'studio-view-execution');
@@ -137,39 +117,11 @@ function outcomeSection(result, outcomes, context) {
   const node = section('architecture-studio-workload-outcomes', 'Workload outcomes', 'studio-workload-outcomes');
   const cards = element('div', null, 'studio-outcome-cards');
   const definitions = new Map((context.model?.workloads ?? context.workloadDefinitions ?? []).map(workload => [workload.id, workload]));
-  const deltas = new Map(context.baseline ? baselineDeltas(outcomes, context.baseline.outcomes).map(delta => [delta.id, delta]) : []);
   result.simulated.workloads.forEach((workload, index) => {
-    cards.append(outcomeCard(workload, outcomes[index], definitions.get(workload.id), index, context, deltas.get(workload.id)));
+    cards.append(outcomeCard(workload, outcomes[index], definitions.get(workload.id), index, context));
   });
   node.append(cards);
   return node;
-}
-
-/** Keep as baseline holds this run's outcomes for later runs of the same design; Clear baseline drops them. */
-function baselineControls(outcomes, context, outcomeNode) {
-  const controls = element('div', null, 'studio-baseline studio-actions');
-  const keep = element('button', 'Keep as baseline');
-  const clear = element('button', 'Clear baseline');
-  keep.type = clear.type = 'button';
-  const status = element('p', context.baseline ? `Compared with the baseline kept from ${context.baseline.title}.` : '', 'studio-baseline-status');
-  status.setAttribute('role', 'status');
-  clear.hidden = !context.baseline;
-  const dropComparisons = () => { for (const block of outcomeNode.querySelectorAll('.studio-baseline-block')) block.remove(); };
-  keep.addEventListener('click', () => {
-    context.keepBaseline?.(outcomes);
-    dropComparisons();
-    clear.hidden = false;
-    status.textContent = 'Baseline kept. Change the design and run it again to compare.';
-  });
-  clear.addEventListener('click', () => {
-    context.clearBaseline?.();
-    dropComparisons();
-    clear.hidden = true;
-    keep.focus();
-    status.textContent = 'Baseline cleared.';
-  });
-  controls.append(keep, clear, status);
-  return controls;
 }
 
 function runChecks(context) {
@@ -276,7 +228,7 @@ function sensitivityTest(outcomes, definitions, context) {
       heading.id = 'architecture-studio-sensitivity-heading';
       comparison.append(heading);
       deltas.forEach((delta, index) => {
-        const label = element('p', delta.id, 'studio-baseline-heading');
+        const label = element('p', delta.id, 'studio-delta-heading');
         label.id = `architecture-studio-sensitivity-${index}`;
         comparison.append(label, comparisonList(delta, label.id, stressWords));
       });
@@ -313,8 +265,7 @@ function limitsSection() {
 
 /**
  * Render the result summary. `context` carries the existing Results fields plus `model`, `inspection`,
- * `baseline` ({ title, outcomes } or undefined), `keepBaseline(outcomes)`, `clearBaseline()`,
- * `showOnDiagram(target, trigger)`, `applyRemedy(remedy, trigger)`, `workloadExecutions`, and
+ * `compareWith` (see editor-compare-with.mjs; absent with one version), `showOnDiagram(target, trigger)`, `applyRemedy(remedy, trigger)`, `workloadExecutions`, and
  * `testSensitivity(model, onResult)`, which analyzes a variant of the design and returns whether it started.
  */
 export function renderResultSummary(result, context = {}) {
@@ -322,6 +273,7 @@ export function renderResultSummary(result, context = {}) {
   const outcomes = outcomesOf(result, definitions);
   const outcomeNode = outcomeSection(result, outcomes, context);
   const time = context.inspection ? [timeSection(result, context), ...renderAvailabilitySection(result, context)] : [];
-  return [outcomeNode, baselineControls(outcomes, context, outcomeNode), ...runChecks(context), ...time,
+  const compareWith = context.compareWith ? [compareWithControls(outcomes, context, outcomeNode)] : [];
+  return [outcomeNode, ...compareWith, ...runChecks(context), ...time,
     findingSection(result, outcomes, definitions, context), limitsSection()];
 }

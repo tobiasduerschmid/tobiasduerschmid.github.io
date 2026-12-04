@@ -1,7 +1,6 @@
 import { evaluateStyleClaim, parseArchitecture, styleProfiles } from './analysis.mjs';
 import { mountDefinitionInspector } from './editor-inspector.mjs';
 import { mountTacticExperiment, mountScalabilitySweep } from './editor-experiments.mjs';
-import { mountDesignComparison } from './editor-comparison.mjs';
 import { renderTacticCatalog } from './editor-tactic-catalog.mjs';
 import { propertyLocation, tacticCategoryFor, tacticRequestFor, tacticsFor } from './tactic-catalog.mjs';
 import { styleQualities, styleRequirements, suggestStyleRoles, suggestsRoles } from './style-guidance.mjs';
@@ -380,7 +379,6 @@ export function mountStudioTools(root, host) {
     chosenTactic = undefined;
   });
   const refreshSweep = mountScalabilitySweep(root, host);
-  const comparison = mountDesignComparison(root, host);
   let lastModel;
 
   function refresh() {
@@ -393,7 +391,6 @@ export function mountStudioTools(root, host) {
     styleClaims.refresh(inspection, model);
     tactics.refresh(inspection);
     refreshSweep(model);
-    comparison.update(model);
   }
 
   function refreshLayout() {
@@ -402,7 +399,7 @@ export function mountStudioTools(root, host) {
   }
 
   return {
-    refresh, refreshLayout, openDefinition, captureDesign: comparison.capture, useTactic,
+    refresh, refreshLayout, openDefinition, useTactic,
     /** Open Styles and tactics on the design's declared style, as the Architecture toolbar's Style control does. */
     openStyles() {
       host.openView('design', { focus: true });

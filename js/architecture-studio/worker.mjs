@@ -1,21 +1,12 @@
 import { analyzeArchitecture, analyzeSweep, evaluateTacticConsequences } from './analysis.mjs';
-
-function outcomes(model, side) {
-  try {
-    const result = analyzeArchitecture(model);
-    return { experiment: result.experiment, workloads: result.simulated.workloads };
-  } catch (error) {
-    throw new Error(`The ${side} design could not run. ${error instanceof Error ? error.message : String(error)}`);
-  }
-}
+import { comparableResult } from './comparison-runs.mjs';
 
 function execute({ action, model, payload }) {
   if (action === 'sweep') return analyzeSweep(model, payload.specification);
   // A variant of the open design, such as Test sensitivity's copy with more arrivals; the document is unchanged.
   if (action === 'analyze-variant') return analyzeArchitecture(payload.model);
-  if (action === 'compare-designs') {
-    return { baseline: outcomes(payload.baseline, 'baseline'), candidate: outcomes(payload.candidate, 'candidate') };
-  }
+  // One version of a comparison, run with the reference's run settings; only what the comparison reads goes back.
+  if (action === 'compare-run') return comparableResult(analyzeArchitecture(payload.model));
   if (action === 'compare-tactic') {
     const { plan } = payload;
     const before = analyzeArchitecture(plan.before);

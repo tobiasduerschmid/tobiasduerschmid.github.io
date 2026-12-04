@@ -103,3 +103,6 @@ export function workloadSentence(workload, eventOf) {
 export function experimentLine({ horizonMs, replications }) {
   return `${milliseconds(horizonMs)} simulated · ${grouped.format(replications)} ${replications === 1 ? 'run' : 'runs'}`;
 }
+
+/** A workload outcome's verdict level (`workloadOutcome(...).level`) in words. */
+export const levelWords = { met: 'Deadline met', missed: 'Deadline missed', 'no-miss': 'No miss observed', undecided: 'Undecided', unknown: 'No verdict' };

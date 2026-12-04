@@ -2,6 +2,14 @@
 
 const decimal = new Intl.NumberFormat('en', { maximumFractionDigits: 4 });
 const percentage = new Intl.NumberFormat('en', { style: 'percent', maximumFractionDigits: 2 });
+const grouped = new Intl.NumberFormat('en', { maximumFractionDigits: 1 });
+const rateFormat = new Intl.NumberFormat('en', { maximumSignificantDigits: 3 });
+const isNumber = value => typeof value === 'number' && Number.isFinite(value);
+
+/** The headline numbers of a workload outcome, as the result summary writes them. */
+export const msText = value => (isNumber(value) ? `${grouped.format(value)} ms` : 'Unavailable');
+export const shareText = value => (isNumber(value) ? `${Math.round(value * 100)}%` : 'Unavailable');
+export const rateText = value => (isNumber(value) ? `${rateFormat.format(value)} requests/s` : 'Unavailable');
 
 export function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -56,4 +64,21 @@ export function table(caption, columns, rows) {
   }
   region.append(tableNode);
   return region;
+}
+
+/**
+ * Each headline number of a workload outcome in two runs, as a list labelled by `labelId`, in the given words:
+ * "before" and "now" unless told otherwise. `delta` is one entry of `baselineDeltas` from result-findings.mjs.
+ */
+export function comparisonList(delta, labelId, words = { before: 'before', after: 'now' }) {
+  const list = element('ul', null, 'studio-delta-list');
+  list.setAttribute('aria-labelledby', labelId);
+  const lines = [
+    ['On time', delta.onTimeShare, shareText],
+    ['Mean latency', delta.typicalMs, msText],
+    ['95% within', delta.withinMs, msText],
+    ['Completed', delta.completedPerSecond, rateText],
+  ];
+  for (const [label, { before, after }, format] of lines) list.append(element('li', `${label}: ${format(before)} ${words.before}, ${format(after)} ${words.after}`));
+  return list;
 }

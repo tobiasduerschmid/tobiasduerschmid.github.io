@@ -90,3 +90,33 @@ test('a broadcast connector counts deliveries and has no transit time', async ()
   document.workloads.pop();
   assert.deepEqual((await simulated(document)).connectors, [{ id: 'link', delivered: 2, dropped: 0 }]);
 });
+
+// Mean latency per run: one sample per run with a completed request that arrived inside the window.
+const queued = (schedule, replications, rest = {}, durationMs = 10) => model({
+  types: [work(durationMs)],
+  workloads: [workload('calls', 'worker.take', 'worker.done', { schedule, intervalMs: 20, untilMs: 1000, ...rest })],
+  experiment: { horizonMs: 1000, replications, seed: 7 },
+});
+
+test('a deterministic design\'s mean latency per run is exact', async () => {
+  const [calls] = (await simulated(queued('periodic', 3))).workloads;
+  const { n, mean, low, high } = calls.meanLatency;
+  assert.deepEqual([n, low, high], [3, mean, mean]);
+  assert.ok(Math.abs(mean - calls.latency.meanMs) < 1e-9, `${mean} equals ${calls.latency.meanMs} up to rounding`);
+});
+
+test('a stochastic design\'s estimate spans its runs', async () => {
+  const [calls] = (await simulated(queued('poisson', 8))).workloads;
+  const { n, mean, low, high } = calls.meanLatency;
+  assert.equal(n, 8);
+  assert.ok(low < mean && mean < high, `${low} < ${mean} < ${high}`);
+  assert.ok(Math.abs(mean - calls.latency.meanMs) <= 0.05 * calls.latency.meanMs, `${mean} is within 5% of ${calls.latency.meanMs}`);
+});
+
+test('no completion gives no estimate', async () => {
+  // Each request takes longer than the horizon, so none completes.
+  const [calls] = (await simulated(queued('periodic', 2, {}, 5000))).workloads;
+  assert.ok(calls.arrivals > 0, 'requests arrive');
+  assert.equal(calls.latency.n, 0);
+  assert.equal('meanLatency' in calls, false);
+});

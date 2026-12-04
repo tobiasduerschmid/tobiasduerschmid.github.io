@@ -63,17 +63,6 @@ function milestoneAnalysis(workloads) {
   ];
 }
 
-export function milestoneComparisonTable(label, versions) {
-  const timing = [
-    ['Minimum observed latency (ms)', milestone => number(milestone.latency.minMs)],
-    ['Mean observed latency (ms)', milestone => number(milestone.latency.meanMs)],
-    ['95th-percentile observed latency (ms)', milestone => number(milestone.latency.p95Ms)],
-    ['Maximum observed latency (ms)', milestone => number(milestone.latency.maxMs)],
-  ];
-  const rows = [...milestoneOutcomes, ...milestoneScope, ...timing].map(([measure, read]) => [measure, ...versions.map(({ milestone }) => read(milestone))]);
-  return table(label, ['Metric', ...versions.map(version => version.label)], rows);
-}
-
 function overview(result) {
   const list = element('dl', null, 'studio-result-overview');
   const entries = [

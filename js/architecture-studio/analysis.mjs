@@ -5644,6 +5644,8 @@ function markSuccessful(packet, window) {
 var WorkloadMeasurements = class {
   counts = emptyCounts();
   latency = new Samples({ quantiles: true });
+  /** Mean latency of each run that completed a request arriving inside the window, one sample per such run. */
+  meanLatency = new Samples();
   deadlineProbability = new ReplicationRatio();
   successfulDeadlineProbability = new ReplicationRatio();
   completionRateFraction = new ReplicationRatio();
@@ -5683,6 +5685,8 @@ var WorkloadMeasurements = class {
     this.completionRateFraction.add(workload.completionsInWindow, counts.arrivals);
     this.offered.add(window.rate(counts.arrivals));
     this.throughput.add(window.rate(workload.completionsInWindow));
+    const { meanMs } = workload.latency.durations();
+    if (meanMs !== null) this.meanLatency.add(meanMs);
     this.availability.add(readiness.availableFraction(horizon));
     if (readiness.outageStart !== null) this.censoredRepairs += 1;
     if (!readiness.initiallyReady) return;
@@ -5694,6 +5698,7 @@ var WorkloadMeasurements = class {
   summary(id2, sampling) {
     const { arrivals, observed, eligible } = this.counts;
     const { n: repairs, mean: mttrMs } = this.repair.interval(sampling);
+    const meanLatency = this.meanLatency.interval(sampling, { minimum: 0 });
     return {
       id: id2,
       ...this.counts,
@@ -5714,6 +5719,7 @@ var WorkloadMeasurements = class {
       repairs,
       censoredRepairs: this.censoredRepairs,
       assertions: this.assertions.map((assertion) => assertion.summary()),
+      ...meanLatency.n > 0 && { meanLatency },
       ...this.observations.length > 0 && { observations: this.observations.map((observation) => observation.summary(sampling)) }
     };
   }
@@ -5952,6 +5958,7 @@ var SimulationRun = class {
         readiness: new Readiness(this.isReachable(definition)),
         injections: 0,
         completionsInWindow: 0,
+        latency: new Samples(),
         pendingAssertions: [],
         cohortPackets: [],
         ...observations.length > 0 && { observations: new ObservationRun(observations, definition.requestClass, this.horizon) }
@@ -6442,7 +6449,7 @@ var SimulationRun = class {
   }
   observe(address, packet, output) {
     if (!packet.workload) return;
-    const { definition, counts, observations } = packet.workload;
+    const { definition, counts, observations, latency } = packet.workload;
     if (packet.cohort && observations) {
       const observed = observations.observe(address, packet, this.now);
       if (output && observed) output.observations = observed;
@@ -6464,7 +6471,9 @@ var SimulationRun = class {
     if (!packet.cohort) return;
     counts.observed += 1;
     if (packet.eligible && this.now <= packet.deadline) counts.onTime += 1;
-    this.options.measurements.workloads.get(definition.id).latency.add(milliseconds(this.now - packet.arrival));
+    const latencyMs = milliseconds(this.now - packet.arrival);
+    this.options.measurements.workloads.get(definition.id).latency.add(latencyMs);
+    latency.add(latencyMs);
   }
   settleJob(job, status) {
     const { settle } = job;

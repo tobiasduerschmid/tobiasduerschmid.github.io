@@ -349,6 +349,8 @@ type RunWorkload = {
   readiness: Readiness;
   injections: number;
   completionsInWindow: number;
+  /** Latency of this run's completed requests that arrived inside the observation window. */
+  latency: Samples;
   pendingAssertions: Packet[];
   /** Arrivals inside the observation window, to classify at the horizon. */
   cohortPackets: Packet[];
@@ -454,6 +456,8 @@ function markSuccessful(packet: Packet, window: ObservationWindow): void {
 class WorkloadMeasurements {
   counts = emptyCounts();
   latency = new Samples({ quantiles: true });
+  /** Mean latency of each run that completed a request arriving inside the window, one sample per such run. */
+  meanLatency = new Samples();
   deadlineProbability = new ReplicationRatio();
   successfulDeadlineProbability = new ReplicationRatio();
   completionRateFraction = new ReplicationRatio();
@@ -495,6 +499,8 @@ class WorkloadMeasurements {
     this.completionRateFraction.add(workload.completionsInWindow, counts.arrivals);
     this.offered.add(window.rate(counts.arrivals));
     this.throughput.add(window.rate(workload.completionsInWindow));
+    const { meanMs } = workload.latency.durations();
+    if (meanMs !== null) this.meanLatency.add(meanMs);
     this.availability.add(readiness.availableFraction(horizon));
     if (readiness.outageStart !== null) this.censoredRepairs += 1;
     if (!readiness.initiallyReady) return;
@@ -508,6 +514,7 @@ class WorkloadMeasurements {
   summary(id: string, sampling: Sampling) {
     const { arrivals, observed, eligible } = this.counts;
     const { n: repairs, mean: mttrMs } = this.repair.interval(sampling);
+    const meanLatency = this.meanLatency.interval(sampling, { minimum: 0 });
     return {
       id, ...this.counts, unobserved: arrivals - observed, rightCensored: arrivals - eligible,
       latency: this.latency.durations(), deadlineProbability: this.deadlineProbability.interval(sampling, probabilityBounds),
@@ -518,6 +525,7 @@ class WorkloadMeasurements {
       missionReliability: this.missionReliability.interval(sampling, probabilityBounds),
       firstFailures: this.firstFailures, censoredFirstFailures: this.censoredFirstFailures,
       mttrMs, repairs, censoredRepairs: this.censoredRepairs, assertions: this.assertions.map(assertion => assertion.summary()),
+      ...(meanLatency.n > 0 && { meanLatency }),
       ...(this.observations.length > 0 && { observations: this.observations.map(observation => observation.summary(sampling)) }),
     };
   }
@@ -783,7 +791,7 @@ class SimulationRun {
       return {
         definition, random: randomFor(`workload:${definition.id}`), counts: emptyCounts(),
         readiness: new Readiness(this.isReachable(definition)),
-        injections: 0, completionsInWindow: 0, pendingAssertions: [], cohortPackets: [],
+        injections: 0, completionsInWindow: 0, latency: new Samples(), pendingAssertions: [], cohortPackets: [],
         ...(observations.length > 0 && { observations: new ObservationRun(observations, definition.requestClass, this.horizon) }),
       };
     });
@@ -1256,7 +1264,7 @@ class SimulationRun {
 
   private observe(address: string, packet: Packet, output?: TraceEntry): void {
     if (!packet.workload) return;
-    const { definition, counts, observations } = packet.workload;
+    const { definition, counts, observations, latency } = packet.workload;
     if (packet.cohort && observations) {
       const observed = observations.observe(address, packet, this.now);
       if (output && observed) output.observations = observed;
@@ -1278,7 +1286,9 @@ class SimulationRun {
     if (!packet.cohort) return;
     counts.observed += 1;
     if (packet.eligible && this.now <= packet.deadline) counts.onTime += 1;
-    this.options.measurements.workloads.get(definition.id)!.latency.add(milliseconds(this.now - packet.arrival));
+    const latencyMs = milliseconds(this.now - packet.arrival);
+    this.options.measurements.workloads.get(definition.id)!.latency.add(latencyMs);
+    latency.add(latencyMs);
   }
 
   private settleJob(job: Job, status: TerminalStatus): void {

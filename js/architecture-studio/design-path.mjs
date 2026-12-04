@@ -186,7 +186,7 @@ const guidance = {
     locked: () => ({ status: 'needs results', advice: 'Run the design first. Its results show where to improve it.', action: run() }),
     open: () => ({
       status: 'styles and tactics',
-      advice: 'Read the risks in Results, change one thing, and compare with your baseline.',
+      advice: 'Save a version, change one thing, and compare the versions.',
       action: open('Open styles and tactics', 'design'),
     }),
   },

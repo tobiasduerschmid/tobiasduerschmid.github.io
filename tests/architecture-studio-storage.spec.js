@@ -31,3 +31,30 @@ test('an older browser tab keeps its local edits without replacing a newer saved
   await openProject(olderTab);
   await expect(olderTab.getByLabel('Design name', { exact: true })).toHaveValue('Newer saved revision');
 });
+
+test('an older tab does not overwrite a newer project', async ({ page, context }) => {
+  const { studioExamples } = await import('../js/architecture-studio/examples.mjs');
+  const design = title => ({ ...structuredClone(studioExamples[0].model), title });
+  const project = {
+    project: 1, open: 'second',
+    versions: [{ name: 'main', design: design('First version') }, { name: 'second', from: 'main', design: design('Second version') }],
+  };
+  await page.goto(studioUrl);
+  await openProject(page);
+  await page.getByLabel('Open JSON design', { exact: true }).setInputFiles({
+    name: 'project.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(project)),
+  });
+  await expect(page.getByRole('heading', { name: 'Second version', exact: true })).toBeVisible();
+  const olderTab = await context.newPage();
+  await olderTab.goto(studioUrl);
+  await expect(olderTab.getByRole('heading', { name: 'Second version', exact: true })).toBeVisible();
+
+  await nameDesign(page, 'Newer project revision');
+  await nameDesign(olderTab, 'Unsaved local revision');
+
+  await expect(olderTab.getByText(/changed in another tab/i)).toBeVisible();
+  await olderTab.reload();
+  await expect(olderTab.getByRole('heading', { name: 'Newer project revision', exact: true })).toBeVisible();
+  const stored = JSON.parse(await olderTab.evaluate(() => localStorage.getItem('architecture-studio-draft')));
+  expect(stored.versions.map(version => version.design.title)).toEqual(['First version', 'Newer project revision']);
+});

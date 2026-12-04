@@ -1,10 +1,16 @@
 const { test, expect } = require('@playwright/test');
-const { showAllMeasurements } = require('./helpers/architecture-studio');
+const { newVersion, openVersion, showAllMeasurements } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 
 const button = (area, name) => area.getByRole('button', { name, exact: typeof name === 'string' });
 const field = (area, name) => area.getByLabel(name, { exact: true });
 const audit = { feature: 'architecture-studio', include: '[data-architecture-studio]' };
+
+async function openComparison(studio) {
+  await studio.getByText('Analysis', { exact: true }).click();
+  await button(studio, 'Compare versions').click();
+  return studio.getByRole('region', { name: 'Compare versions', exact: true });
+}
 
 function design() {
   const event = 'Pulse';
@@ -105,13 +111,11 @@ test('Relay traffic stops when its antenna link is removed and resumes when the 
     }
   }
   await expectTraffic();
-  await studio.getByText('Analysis', { exact: true }).click();
-  await button(studio, 'Compare designs').click();
-  const compare = studio.getByRole('region', { name: 'Compare designs', exact: true });
-  await button(compare, 'Capture open design').click();
-  await button(compare, 'Simulate both designs').click();
-  const comparisonEvidence = compare.getByRole('heading', { name: 'Design comparison results', exact: true });
-  await expect(comparisonEvidence).toBeVisible();
+  await newVersion(studio, 'no-uplink');
+  const comparison = await openComparison(studio);
+  const table = comparison.getByRole('table', { name: 'Quality attributes by version', exact: true });
+  await button(comparison, 'Run and compare').click();
+  await expect(table).toBeVisible();
 
   await button(studio, 'Deployment').click();
   await uplink.press('Enter');
@@ -123,12 +127,20 @@ test('Relay traffic stops when its antenna link is removed and resumes when the 
   await expect(studio.getByRole('alert').filter({ hasText: /Antenna.*Compute/ })).toBeVisible();
   await expect(studio.getByRole('table', { name: 'Observed workload latency', exact: true })).toHaveCount(0);
 
-  await studio.getByText('Analysis', { exact: true }).click();
-  await button(studio, 'Compare designs').click();
-  await expect(comparisonEvidence).toHaveCount(0);
-  await button(compare, 'Simulate both designs').click();
+  // The open version that cannot run shows its problems; another one is named with its first problem.
+  await openComparison(studio);
+  await expect(table).toHaveCount(0);
+  await button(comparison, 'Run and compare').click();
+  await expect(studio.getByRole('alert').filter({ hasText: 'Version “no-uplink” needs a correction before it can run.' })).toBeVisible();
   await expect(studio.getByRole('alert').filter({ hasText: /Antenna.*Compute/ })).toBeVisible();
-  await expect(comparisonEvidence).toHaveCount(0);
+  await expect(table).toHaveCount(0);
+  await openVersion(studio, 'main');
+  await openComparison(studio);
+  await button(comparison, 'Run and compare').click();
+  await expect(studio.getByRole('alert').filter({ hasText: 'Version “no-uplink” needs a correction before it can run: ' })).toBeVisible();
+  await expect(table).toHaveCount(0);
+
+  await openVersion(studio, 'no-uplink');
   await button(studio, 'Undo').click();
   await button(studio, 'Deployment').click();
   await expect(uplink).toBeVisible();

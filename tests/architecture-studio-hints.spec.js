@@ -57,8 +57,8 @@ test('workload, source and analysis help explain the choices next to their contr
   await read('Help with style checks', /roles/i);
   await read('Help with tactic experiments', /before.*after/i);
   await studio.getByText('Analysis', { exact: true }).click();
-  await button(studio, 'Compare designs').click();
-  await read('Help with comparing designs', /workload/i);
+  await button(studio, 'Compare versions').click();
+  await read('Help with comparing versions', /reference version’s run settings/i);
   await studio.getByText('Analysis', { exact: true }).click();
   await button(studio, 'Architecture review').click();
   await read('Help with architecture review records', /stakeholder.*measured output/i);

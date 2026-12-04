@@ -1,0 +1,171 @@
+/* Architecture Studio: the Version control in the workspace header's title row, and the Compare versions view.
+   The control shows only in a project of two or more versions, right after the design name; the free space of the row
+   stays between it and the run actions. Colors come from the --studio-* properties, which carry their own dark
+   and print values. The control lives in the workspace controls, which do not print; the comparison prints without
+   its form (css/architecture-studio.css, the data-studio-comparison-* hooks). */
+
+.architecture-studio .studio-toolbar > .studio-version {
+  align-self: center;
+  margin-inline-end: auto;
+}
+
+/* A version name of up to 40 characters wraps inside the summary instead of widening the row. */
+.architecture-studio .studio-version > summary {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* The panel opens under the control and extends toward the free side of the row. */
+.architecture-studio .studio-version > .studio-popover-body {
+  inset-inline: 0 auto;
+  inline-size: min(25em, calc(100vw - 3.5em));
+}
+
+/* On a phone the toolbar is the positioned box, so the panel spans the toolbar's width. */
+@media (max-width: 680px) {
+  .architecture-studio .studio-toolbar > .studio-version { position: static; }
+  .architecture-studio .studio-version > .studio-popover-body { inset-inline: 0; inline-size: auto; }
+}
+
+.architecture-studio .studio-version-body > * + * { margin-block-start: .7em; }
+
+.architecture-studio .studio-version-list {
+  display: grid;
+  gap: .35em;
+  min-inline-size: 0;
+  margin: 0;
+  padding: .45em .65em .6em;
+  border: 1px solid var(--studio-divider);
+  border-radius: .4em;
+}
+
+.architecture-studio .studio-version-list > legend {
+  inline-size: auto;
+  margin: 0;
+  padding: 0 .25em;
+  border: 0;
+  color: var(--studio-text);
+  font: inherit;
+  font-weight: 700;
+}
+
+/* The radio and the name share the first row; where the version came from and its note sit below the name. */
+.architecture-studio .studio-version-choice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: .5em;
+  align-items: center;
+}
+
+.architecture-studio .studio-version-choice > input {
+  inline-size: 1.5em;
+  block-size: 1.5em;
+  min-block-size: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--studio-accent);
+}
+
+.architecture-studio .studio-version-choice > label {
+  min-block-size: 2.2em;
+  display: flex;
+  align-items: center;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.architecture-studio .studio-version-choice > input:checked + label { font-weight: 700; }
+
+.architecture-studio :is(.studio-version-from, .studio-version-note) {
+  grid-column: 2;
+  overflow-wrap: anywhere;
+}
+
+.architecture-studio .studio-version-from { color: var(--studio-muted); font-size: .9em; }
+
+.architecture-studio .studio-version-hint {
+  margin: 0;
+  color: var(--studio-muted);
+  font-size: .9em;
+}
+
+.architecture-studio .studio-version-form {
+  margin-block: 0;
+  padding: .6em;
+  border: 1px solid var(--studio-border);
+  border-radius: .4em;
+  background: var(--studio-surface);
+}
+
+.architecture-studio .studio-version-form .studio-actions { gap: .4em; }
+
+/* A refused name, note or example: in text under its field, marked by a bar as well as by color. */
+.architecture-studio .studio-version-error {
+  margin: .2em 0 0;
+  padding: .2em .45em;
+  border-inline-start: .2em solid var(--studio-error);
+  background: var(--studio-error-bg);
+  color: var(--studio-error);
+}
+
+.architecture-studio :is(.studio-version-body, .studio-project-body) :is(input, select)[aria-invalid="true"] { border-color: var(--studio-error); }
+
+/* Compare versions: one checkbox per version, wrapping into as many columns as fit. */
+.architecture-studio .studio-comparison-versions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35em 1.2em;
+}
+
+.architecture-studio .studio-comparison-versions > legend { flex-basis: 100%; }
+
+.architecture-studio .studio-comparison-choice {
+  display: flex;
+  align-items: center;
+  gap: .45em;
+  min-inline-size: 0;
+}
+
+.architecture-studio .studio-comparison-choice > input {
+  inline-size: 1.5em;
+  block-size: 1.5em;
+  min-block-size: 0;
+  margin: 0;
+  accent-color: var(--studio-accent);
+}
+
+.architecture-studio .studio-comparison-choice > label {
+  min-block-size: 2.2em;
+  display: flex;
+  align-items: center;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+/* A version's cell: the value, then the difference from the reference and the judgement, each on its own line. */
+.architecture-studio .studio-comparison-table :is(.studio-comparison-change, .studio-comparison-judgement) { display: block; }
+.architecture-studio .studio-comparison-table .studio-comparison-change { color: var(--studio-muted); }
+
+/* Better and worse are words and marks; the color only repeats them. */
+.architecture-studio .studio-comparison-judgement[data-judgement="better"] { color: var(--studio-emphasis-text); font-weight: 700; }
+.architecture-studio .studio-comparison-judgement[data-judgement="worse"] { color: var(--studio-error); font-weight: 700; }
+.architecture-studio .studio-comparison-mark { display: inline-block; min-inline-size: 1em; }
+
+/* The row that names a quality attribute and carries each version's note about it. */
+.architecture-studio .studio-comparison-table .studio-comparison-group > :is(th, td) {
+  padding-block-start: .9em;
+  background: var(--studio-surface);
+  border-block-end-color: var(--studio-border);
+}
+
+.architecture-studio .studio-comparison-table .studio-comparison-group > th { font-weight: 700; }
+
+.architecture-studio .studio-comparison-summary { padding-inline-start: 1.2em; }
+.architecture-studio .studio-comparison-summary > li + li { margin-block-start: .4em; }
+
+.architecture-studio .studio-comparison-differences > h4 { margin-block: 1em .3em; }
+
+@media print {
+  .architecture-studio .studio-comparison-differences .studio-actions { display: none !important; }
+  .architecture-studio .studio-comparison-table tbody { break-inside: auto; }
+}

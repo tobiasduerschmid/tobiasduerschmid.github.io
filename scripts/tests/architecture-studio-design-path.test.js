@@ -100,7 +100,7 @@ test('the relay example with current results points at Improve', async () => {
   const path = pathFor(api, example(api, 'relay'), 'current');
   for (const id of stepOrder.slice(0, -1)) assert.equal(step(path, id).state, 'done', `${id} is done`);
   assert.equal(path.next, 'improve');
-  assert.equal(step(path, 'improve').advice, 'Read the risks in Results, change one thing, and compare with your baseline.');
+  assert.equal(step(path, 'improve').advice, 'Save a version, change one thing, and compare the versions.');
   assert.deepEqual(step(path, 'improve').action, { label: 'Open styles and tactics', kind: 'view', view: 'design' });
   assert.equal(step(path, 'components').status, '8 components of 5 types');
   assert.equal(step(path, 'connectors').status, '10 connectors');
