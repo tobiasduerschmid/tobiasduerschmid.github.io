@@ -1,9 +1,11 @@
 // @ts-check
 // The design-review exercise (design_review steps) in the agent design
-// reviews tutorial. The local model is replaced only at its inference
-// boundary (runtime.generate), so prompts, parsing, the sorting of the comment
-// into its parts, ratings, and the separate coaching turn all run as in
-// production.
+// reviews tutorial. While llm is false, the student view is the word count
+// and Show the expert answer: no download and no model reading. The cases
+// that call the local model skip until llm is true. Those cases replace the
+// model only at its inference boundary (runtime.generate), so prompts,
+// parsing, the sorting of the comment into its parts, ratings, and the
+// separate coaching turn all run as in production.
 const fs = require('fs');
 const path = require('path');
 const YAML = require('yaml');
@@ -12,7 +14,18 @@ const { auditInteractiveState } = require('./a11y-helpers');
 const { openInstructionsPopout } = require('./tutorial-helpers');
 
 const URL = '/SEBook/development_practices/agent-design-reviews-tutorial';
-const STEPS = YAML.parse(fs.readFileSync(path.join(__dirname, '../_data/tutorials/agent-design-reviews.yml'), 'utf8')).steps;
+const TUTORIAL = YAML.parse(fs.readFileSync(path.join(__dirname, '../_data/tutorials/agent-design-reviews.yml'), 'utf8'));
+const STEPS = TUTORIAL.steps;
+// Flip llm: true in the tutorial YAML to mount the assistant and run its cases.
+const ASSISTANT_ENABLED = TUTORIAL.llm === true;
+const REVEAL_BUTTON = ASSISTANT_ENABLED ? 'Compare with the expert review' : 'Show the expert answer';
+const LOCKED_NEXT = ASSISTANT_ENABLED
+  ? 'Write your review and compare it with the expert review to continue'
+  : 'Write your review and show the expert answer to continue';
+
+function skipUnlessAssistant() {
+  test.skip(!ASSISTANT_ENABLED, 'Set llm: true in _data/tutorials/agent-design-reviews.yml to mount the review assistant.');
+}
 const FIRST_REVIEW_HEADINGS = /^Flaw:\s*What goes wrong:\s*Fix:\s*$/;
 const SHORT_DIAGNOSIS = 'The PaymentGateway interface still has Stripe in the interface, even though that should be abstracted away in the StripeGateway';
 const FLAW = 'PaymentGateway exposes StripeCard and StripeCharge to clients of the interface.';
@@ -89,13 +102,13 @@ test.describe('design review steps', () => {
     await expect(page.getByRole('button', { name: /Editor/ })).toBeHidden();
     await expect(page.getByRole('button', { name: /Code beside diagram/ })).toBeHidden();
     await expect(comment(page)).toHaveValue(FIRST_REVIEW_HEADINGS);
-    await expect(page.getByRole('button', { name: 'Compare with the expert review' })).toBeDisabled();
-    await expect(page.getByText('Write your review and compare it with the expert review to continue')).toBeVisible();
+    await expect(page.getByRole('button', { name: REVEAL_BUTTON })).toBeDisabled();
+    await expect(page.getByText(LOCKED_NEXT)).toBeVisible();
   });
 
   test('comparing needs the minimum number of the learner\'s own words, then reveals the lesson and unlocks Next', async ({ page }) => {
     await open(page);
-    const compare = page.getByRole('button', { name: 'Compare with the expert review' });
+    const compare = page.getByRole('button', { name: REVEAL_BUTTON });
     // The three headings are supplied; count only the learner's two words.
     await comment(page).fill('Flaw: PaymentGateway leaks\nWhat goes wrong:\nFix:');
     await expect(compare).toBeDisabled();
@@ -111,6 +124,7 @@ test.describe('design review steps', () => {
   });
 
   test('a model check shows the passages it compared and offers coaching before the expert review', async ({ page }) => {
+    skipUnlessAssistant();
     await open(page);
     await comment(page).fill('Flaw: ' + FLAW + '\nWhat goes wrong: it will be bad for students.\nFix: maybe refactor it.');
     await stubModel(page, { flaw: 'YES', consequence: 'NO', fix: 'PARTLY' });
@@ -151,6 +165,7 @@ test.describe('design review steps', () => {
   });
 
   test('a check that matches all three parts shows the learner’s evidence without a follow-up model call', async ({ page }) => {
+    skipUnlessAssistant();
     await open(page);
     await comment(page).fill('Flaw: ' + FLAW + '\nWhat goes wrong: ' + WHAT_GOES_WRONG + '\nFix: ' + FIX);
     await stubModel(page, {});
@@ -165,6 +180,7 @@ test.describe('design review steps', () => {
 
   for (const failure of ['coachingError', 'coachingFinishReason', 'coaching']) {
     test(`an incomplete check keeps its evidence and the hints stay private when coaching fails (${failure})`, async ({ page }) => {
+      skipUnlessAssistant();
       await open(page);
       await comment(page).fill('Flaw: ' + FLAW + '\nWhat goes wrong: bad for students.\nFix: refactor it.');
       await stubModel(page, {
@@ -191,6 +207,7 @@ test.describe('design review steps', () => {
   }
 
   test('editing during coaching cancels the response and keeps the revised comment', async ({ page }) => {
+    skipUnlessAssistant();
     await open(page);
     await comment(page).fill('Flaw: All of the classes seem too complex.\nWhat goes wrong:\nFix:');
     await stubModel(page, {flaw: 'NO', consequence: 'NO', fix: 'NO', coachingPending: true});
@@ -206,6 +223,7 @@ test.describe('design review steps', () => {
   });
 
   test('model feedback is displayed as text, including literal markup', async ({ page }) => {
+    skipUnlessAssistant();
     await open(page);
     await comment(page).fill('Flaw: All of the classes seem too complex.\nWhat goes wrong:\nFix:');
     const feedback = 'How does <img src=x onerror=alert(1)> affect the result?';
@@ -217,6 +235,7 @@ test.describe('design review steps', () => {
   });
 
   test('an unlabeled comment shows which parts have no matching passage', async ({ page }) => {
+    skipUnlessAssistant();
     await open(page);
     await comment(page).fill(UNLABELED);
     // Only the flaw is found; a model that would answer YES to anything is not asked about the rest.
@@ -231,6 +250,7 @@ test.describe('design review steps', () => {
   });
 
   test('an unreadable model reply leaves its attempted comparison open to the learner', async ({ page }) => {
+    skipUnlessAssistant();
     await open(page);
     const draft = 'Flaw: ' + FLAW + '\nWhat goes wrong: Our next processor would send the team back to the drawing board.\nFix: ' + FIX;
     await comment(page).fill(draft);
@@ -240,21 +260,41 @@ test.describe('design review steps', () => {
     await expect(reading.getByText('Unable to compare', { exact: true })).toBeVisible();
     await expect(reading.getByText(/Our next processor would send the team back to the drawing board/)).toBeVisible();
     await expect(reading.getByText('No match identified', { exact: true })).toHaveCount(0);
-    await page.getByRole('button', { name: 'Compare with the expert review' }).click();
+    await page.getByRole('button', { name: REVEAL_BUTTON }).click();
     await expect(page.getByRole('heading', { name: /Lesson learned/ })).toBeVisible();
     await page.getByRole('button', { name: 'Revisit my comment' }).click();
     await expect(comment(page)).toBeFocused();
     await expect(comment(page)).toHaveValue(draft);
   });
 
+  test('the student view has no review assistant or model download, and a written comment shows the expert answer', async ({ page }) => {
+    test.skip(ASSISTANT_ENABLED, 'The review assistant is mounted; its download and check flow is covered separately.');
+    await open(page);
+    const review = page.getByRole('region', { name: 'Design review', exact: true });
+    await expect(review.getByRole('button', { name: 'Check my review' })).toHaveCount(0);
+    await expect(review.getByRole('button', { name: 'Download model' })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Review assistant', exact: true })).toHaveCount(0);
+    await expect(review.getByRole('heading', { name: 'The review assistant’s reading' })).toHaveCount(0);
+    expect(await page.evaluate(() => !!document.getElementById('tutorial-llm-template') || !!(window._tutorial && window._tutorial.llmAddon))).toBe(false);
+    await expect(page.getByRole('button', { name: 'Show the expert answer' })).toBeDisabled();
+    await expect(page.getByText('Write at least 3 to show the expert answer.')).toBeVisible();
+    await expectCoachingHintsHidden(page);
+    await comment(page).fill(SHORT_DIAGNOSIS);
+    await page.getByRole('button', { name: 'Show the expert answer' }).click();
+    await expect(page.getByRole('heading', { name: /Lesson learned/ })).toBeVisible();
+    await expect(review.getByRole('heading', { name: 'The review assistant’s reading' })).toHaveCount(0);
+    await expectCoachingHintsHidden(page);
+  });
+
   test('without a downloaded model the learner can compare a one-sentence diagnosis while the coaching hints stay private', async ({ page }) => {
+    skipUnlessAssistant();
     await open(page);
     await expect(page.getByRole('button', { name: 'Check my review' })).toBeDisabled();
     await expectCoachingHintsHidden(page);
     await expect(page.getByRole('heading', { name: /Lesson learned/ })).toBeHidden();
     await expect(page.getByRole('button', { name: 'Compare with the expert review' })).toBeDisabled();
     await comment(page).fill(SHORT_DIAGNOSIS);
-    await page.getByRole('button', { name: 'Compare with the expert review' }).click();
+    await page.getByRole('button', { name: REVEAL_BUTTON }).click();
     await expect(page.getByRole('heading', { name: /Lesson learned/ })).toBeVisible();
     await expectCoachingHintsHidden(page);
   });
@@ -263,10 +303,14 @@ test.describe('design review steps', () => {
     await open(page);
     const popout = await openInstructionsPopout(page);
     await expect(comment(popout)).toBeVisible();
+    await expect(popout.getByText('Write your review in the main tutorial window.')).toBeVisible();
+    await expect(popout.getByRole('button', { name: 'Check my review' })).toHaveCount(0);
+    await expect(popout.getByRole('button', { name: 'Download model' })).toHaveCount(0);
     await expectCoachingHintsHidden(popout);
   });
 
   test('the assistant credits the one-sentence Stripe diagnosis specifically for identifying the flaw', async ({ page }) => {
+    skipUnlessAssistant();
     await open(page);
     await comment(page).fill(SHORT_DIAGNOSIS);
     await stubModel(page, { flaw: 'NO', consequence: 'NO', fix: 'NO' });
@@ -286,7 +330,7 @@ test.describe('design review steps', () => {
       'Measure from the tap to the last visible update. The class diagram shows that Game names its screens. ' +
       'Adding a spectator view would change Game. Let each screen subscribe so the rules can stay independent.'
     );
-    await page.getByRole('button', { name: 'Compare with the expert review' }).click();
+    await page.getByRole('button', { name: REVEAL_BUTTON }).click();
     const lesson = page.getByRole('region', { name: /Lesson learned/ });
     await expect(lesson).toContainText(/deadline is unverified/i);
     const checks = step.design_review.self_check;
@@ -309,7 +353,7 @@ test.describe('design review steps', () => {
       'Design A waits 0.5 seconds for a response on each send. Design B calls showMessage locally and takes only 0.05 seconds. ' +
       'If a pending message stopped counting, I would ask for measured confirmation times.'
     );
-    await page.getByRole('button', { name: 'Compare with the expert review' }).click();
+    await page.getByRole('button', { name: REVEAL_BUTTON }).click();
     const lesson = page.getByRole('region', { name: /Lesson learned/ });
     await expect(lesson).toContainText(/approve the recommendation/i);
     for (const label of Object.values(step.design_review.self_check)) {
@@ -332,7 +376,7 @@ test.describe('design review steps', () => {
   test('the comment and the comparison survive a reload, and Reset Step clears them after confirming', async ({ page }) => {
     await open(page);
     await appendToComment(page, OWN_WORDS);
-    await page.getByRole('button', { name: 'Compare with the expert review' }).click();
+    await page.getByRole('button', { name: REVEAL_BUTTON }).click();
     await expect(page.getByRole('heading', { name: /Lesson learned/ })).toBeVisible();
 
     await page.reload();
@@ -346,7 +390,7 @@ test.describe('design review steps', () => {
     await dialog.getByRole('button', { name: 'Reset step' }).click();
     await expect(comment(page)).toHaveValue(FIRST_REVIEW_HEADINGS);
     await expect(page.getByRole('heading', { name: /Lesson learned/ })).toBeHidden();
-    await expect(page.getByText('Write your review and compare it with the expert review to continue')).toBeVisible();
+    await expect(page.getByText(LOCKED_NEXT)).toBeVisible();
   });
 
   test('older reviews keep their work and only retain self-checks for statements the learner saw', async ({ page }) => {
@@ -399,7 +443,7 @@ test.describe('design review steps', () => {
     await open(page);
     await auditInteractiveState(page, 'design review before comparing', { include: '.tutorial-design-review' });
     await appendToComment(page, OWN_WORDS);
-    await page.getByRole('button', { name: 'Compare with the expert review' }).click();
+    await page.getByRole('button', { name: REVEAL_BUTTON }).click();
     await expect(page.getByRole('heading', { name: /Lesson learned/ })).toBeVisible();
     await auditInteractiveState(page, 'design review after comparing', { include: '.tutorial-design-review' });
   });

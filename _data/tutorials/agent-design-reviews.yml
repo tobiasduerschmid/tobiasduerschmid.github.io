@@ -22,18 +22,21 @@ learning_objectives:
 #   4 Decide: two views or two designs. The learner decides first.
 # Levels never go down. The final level includes a missing measurement and
 # a defensible recommendation so the reviewer must choose a disposition.
-# Every comment box starts with the headings of its parts (`scaffold`): the
-# local model's check sorts a comment by those headings and then compares each
-# part with the key (js/browser-llm/design-review-judge.mjs).
+# Every comment box starts with the headings of its parts (`scaffold`). When
+# `llm` is true, the local model's check sorts a comment by those headings
+# and then compares each part with the key
+# (js/browser-llm/design-review-judge.mjs).
 
 # The review questions of all lectures, collapsed, under every step.
 instructions_footer_include: agent-design-review-questions.html
 
 # The steps show diagrams only: there is no code to run.
 backend: none
-# The optional model on the learner's device reads review comments
-# (js/browser-llm/design-review-judge.mjs). Everything works without it.
-llm: true
+# The review assistant (model download, Check my review, and the reading in
+# js/browser-llm/) stays in the repository. Set llm: true to put it back in
+# the student view. While false, a review is the word count and Show the
+# expert answer: nothing is downloaded and no model reads the comment.
+llm: false
 # A review step is done once the comment is compared with the expert review.
 require_tests: true
 # The levels build on each other, but every review can be opened on its own,

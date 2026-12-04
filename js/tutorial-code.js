@@ -9916,11 +9916,21 @@
     this._renderStepControls(this.currentStep);
   };
 
+  /** The review assistant is on the page only when the layout mounted its panel. */
+  TutorialCode.prototype._reviewAssistantOffered = function () {
+    return !!(typeof document !== 'undefined' && document.getElementById &&
+      document.getElementById('tutorial-llm-template'));
+  };
+
   TutorialCode.prototype._nextLockedLabel = function (index) {
     var step = this.steps[index];
     if (this._stepHasTests(step)) return 'Pass all tests to continue';
     if (this._stepHasDesignReview(step) && !this._designReviewPassed(index)) {
-      return 'Write your review and compare it with the expert review to continue';
+      // The layout includes #tutorial-llm-template only while llm: true.
+      // That is the same switch the review widget uses for Check my review.
+      return this._reviewAssistantOffered()
+        ? 'Write your review and compare it with the expert review to continue'
+        : 'Write your review and show the expert answer to continue';
     }
     if (this._stepHasDiagramChallenge(step)) return 'Finish the diagram challenge to continue';
     return 'Pass all tests to continue';

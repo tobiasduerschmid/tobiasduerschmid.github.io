@@ -711,8 +711,11 @@ students are confused" reports.
 
 ### YAML & content
 
-- [ ] Design review steps (`design_review`) use `backend: none` (no files) and
-      optional `llm: true`. Each has a `level`, a lecture-backed design
+- [ ] Design review steps (`design_review`) use `backend: none` (no files).
+      `llm: true` mounts the Review assistant (download and Check my review).
+      `agent-design-reviews.yml` sets `llm: false`: students see the word
+      count and Show the expert answer, and the judge and coach stay so the
+      assistant can be turned back on. Each has a `level`, a lecture-backed design
       question and a scenario (given at levels 1 and 2, written by the learner
       at levels 3 and 4). Level 4 can support approval or a request for
       evidence. Each needs a `key` within the length caps,
@@ -1037,6 +1040,7 @@ backend: v86 | cpp | pyodide | webcontainer | react | prolog | haskell | smallta
 #                 (`design_review`). Single-backend only. `llm: true` mounts
 #                 the local model add-on here too (review checks; Python
 #                 specification exercises stay pyodide-only).
+#                 `agent-design-reviews.yml` currently sets `llm: false`.
 #
 # multiple      — explicit marker for a mixed-backend tutorial. Every step
 #                 must set `steps[].backend`.
@@ -2105,13 +2109,20 @@ of `docs/superpowers/specs/2026-11-20-uml-design-questions-tutorial-design.md`.
 A `design_review` step practices the L14 design review: the learner reads an
 AI agent's design (its diagrams open maximized in the Diagram pane; with no
 step files the pane is `codeless`, so there is no Editor view or "Code
-beside diagram"), writes a review comment, may **Check my review** with the
-local model, and **Compare with the expert review** once the comment has
-`min_words` words of its own. Comparing completes the step (the gate under
-`require_tests`, like a passed diagram challenge), reveals the lesson, adds
-the `annotated` and `fixed` diagrams as tabs, and offers a self-check.
-The optional local assistant uses the authored `coach` hints to give feedback
-on a learner's draft. Students can compare with the expert without a model.
+beside diagram"), writes a review comment, and reveals the expert review
+once the comment has `min_words` words of its own. Revealing completes the
+step (the gate under `require_tests`, like a passed diagram challenge),
+shows the lesson, adds the `annotated` and `fixed` diagrams as tabs, and
+offers a self-check.
+
+`llm: true` also mounts the Review assistant: **Download model** and
+**Check my review**, which reads the comment on the device and can coach
+from the authored `coach` hints. `agent-design-reviews.yml` sets `llm:
+false`, so that tutorial shows the word count and **Show the expert
+answer** only. Nothing is downloaded and no model reads the comment. The
+judge, evidence reader, and coach stay in `js/browser-llm/`; set `llm:
+true` to put the assistant back in the student view. Revealing the expert
+review does not require a model either way.
 
 - **Files:** `_includes/tutorial-design-review.html` renders the case
   (request, story, criteria, reply, Given) as HTML, the lesson into inert
@@ -2220,6 +2231,9 @@ on a learner's draft. Students can compare with the expert without a model.
   tutorial root (`reviewState()`: usable, busy, unavailable) and exposes
   `reviewDesign({spec, review, hints, onCriterion, onCoaching})`, returning the
   guarded judgement with optional `coaching: {status, text, reason}`.
+  `llm: false` (the current `agent-design-reviews.yml` setting) omits the
+  panel, the download, and Check my review. The widget then offers only
+  **Show the expert answer** after the word count.
 - **Authoring:** tie each review to a decision the learner can defend from
   the story and diagram. Guided fault-finding cases can isolate one defect.
   If a second observation genuinely violates a criterion, acknowledge it in
@@ -3728,8 +3742,10 @@ channel.
   (`scripts/tests/design-review-judge.test.js` and `design-review-evidence.test.js`); so are the rules
   (`scripts/tests/design-review-core.test.js`) and the gate
   (`scripts/tests/tutorial-design-review-gate.test.js`). The browser flow is
-  `tests/agent-design-reviews.spec.js`, with the model stubbed at
-  `runtime.generate`.
+  `tests/agent-design-reviews.spec.js`. While `llm` is false those tests
+  check the student view (word count, Show the expert answer, no download
+  and no model reading). The model-check cases in that file run when `llm`
+  is true, with the model stubbed at `runtime.generate`.
 - **`js/tutorial-diagram-challenge-core.js`** and
   **`js/tutorial-diagram-challenge.js`** — the diagram challenge (§3.2).
   The layout loads both, and `css/tutorial-diagram-challenge.css` before

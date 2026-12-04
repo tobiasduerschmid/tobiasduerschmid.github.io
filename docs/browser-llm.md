@@ -87,6 +87,12 @@ optional local coaching call. The tutorial's save preference also applies
 to the review draft, model check history and self-checks in the local
 `designReviews` record.
 
+`agent-design-reviews.yml` currently sets `llm: false`. Students on that
+tutorial write a review and, after the word minimum, choose **Show the expert
+answer**. The page does not offer a download or a model reading. Set `llm:
+true` to mount this panel and **Check my review** again. The checker below
+stays in the repository either way.
+
 The checker reads the diagnosis, consequence, and proposed repair separately. It quotes the learner’s own words for each judgment.
 
 When model comparison is needed, sorting selects the passages that address each point. A

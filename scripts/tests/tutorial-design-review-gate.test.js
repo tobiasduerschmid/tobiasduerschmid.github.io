@@ -27,7 +27,7 @@ function createTutorial(options) {
     backend: 'none', tutorialId: 'review-demo', autosaveType: 'files',
   }, options));
   tutorial.currentStep = 0;
-  return { tutorial, stored };
+  return { tutorial, stored, document: sandbox.document };
 }
 
 const REVIEW = { min_words: 5, key: { flaw: 'f', consequence: 'c', fix: 'x' }, diagrams: [] };
@@ -42,11 +42,17 @@ test('a review step locks Next under require_tests until the comment is compared
   const { tutorial } = createTutorial({ requireTests: true, steps: steps() });
 
   assert.equal(tutorial._isNextStepLocked(0), true);
-  assert.match(tutorial._nextLockedLabel(0), /compare it with the expert review/);
+  assert.match(tutorial._nextLockedLabel(0), /show the expert answer/);
   tutorial._designReviewRecords['index:0'] = DRAFTING;
   assert.equal(tutorial._isNextStepLocked(0), true, 'a draft alone does not pass');
   tutorial._designReviewRecords['index:0'] = COMPARED;
   assert.equal(tutorial._isNextStepLocked(0), false);
+});
+
+test('a mounted review assistant asks the learner to compare with the expert review', () => {
+  const { tutorial, document } = createTutorial({ requireTests: true, steps: steps() });
+  document.getElementById = id => id === 'tutorial-llm-template' ? {} : null;
+  assert.match(tutorial._nextLockedLabel(0), /compare it with the expert review/);
 });
 
 test('a review never locks without require_tests or in instructor mode', () => {

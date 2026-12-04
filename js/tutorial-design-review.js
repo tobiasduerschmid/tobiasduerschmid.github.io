@@ -1,7 +1,13 @@
 /**
  * Design review (`design_review` steps): the learner reads an AI agent's
- * design (its diagrams in the Diagram pane), writes a review comment, may
- * check it with the local model, and then compares it with the expert review.
+ * design (its diagrams in the Diagram pane), writes a review comment, and
+ * reveals the expert review once the comment is long enough.
+ *
+ * The page mounts the local model only when the layout includes
+ * `#tutorial-llm-template` (`llm: true`). That adds the download panel and
+ * Check my review. Without it, the only action is Show the expert answer:
+ * nothing is downloaded and no model reads the comment. The check, judge,
+ * and coach code stay so `llm: true` turns the assistant back on.
  *
  *   DesignReview.initFrom(root, {runtime, records, onRecord, instructorMode, readOnly})
  *       mount every [data-design-review] host in root; resolves when mounted
@@ -95,14 +101,16 @@
   Review.prototype.build = function () {
     this.body.replaceChildren();
     this.body.append(this.buildWriting());
-    if (!this.readOnly) {
+    // The reading is the assistant's output. Without the model panel it is
+    // not part of the student view, including find-in-page and the popout.
+    if (!this.readOnly && this.modelOffered()) {
       this.feedback = this.buildFeedback();
       this.body.append(this.feedback);
     }
     this.lesson = this.buildLesson();
     this.body.append(this.lesson);
     if (this.record.passed) this.renderLesson(false);
-    if (!this.readOnly) this.watchModel();
+    if (!this.readOnly && this.modelOffered()) this.watchModel();
     this.refresh();
     if (!this.readOnly) this.showDiagrams(this.record.passed);
   };
@@ -138,15 +146,33 @@
     if (this.readOnly) {
       textarea.readOnly = true;
       section.append(el('p', 'tutorial-design-review__hint',
-        'Write and check your review in the main tutorial window.'));
+        'Write your review in the main tutorial window.'));
       return section;
     }
 
+    // The assistant (download and Check my review) exists only when the
+    // layout mounted the model panel. Otherwise the expert answer is the
+    // only action, and it stays disabled until the word count is met.
+    var assistant = this.modelOffered();
     var actions = el('div', 'tutorial-design-review__actions');
-    this.checkButton = button('tutorial-design-review__primary', 'Check my review', 'check');
-    this.compareButton = button('tutorial-design-review__button', 'Compare with the expert review', 'compare');
-    actions.append(this.checkButton, this.compareButton);
+    this.compareButton = button(
+      assistant ? 'tutorial-design-review__button' : 'tutorial-design-review__primary',
+      assistant ? 'Compare with the expert review' : 'Show the expert answer',
+      'compare');
+    this.compareButton.setAttribute('aria-describedby', count.id);
+    if (assistant) {
+      this.checkButton = button('tutorial-design-review__primary', 'Check my review', 'check');
+      actions.append(this.checkButton);
+    }
+    actions.append(this.compareButton);
     section.append(actions);
+
+    var signal = this.events.signal;
+    var self = this;
+    textarea.addEventListener('input', function () { self.onInput(); }, { signal: signal });
+    this.compareButton.addEventListener('click', function () { self.compare(); }, { signal: signal });
+    if (!assistant) return section;
+
     this.availability = el('p', 'tutorial-design-review__hint tutorial-design-review__availability');
     this.availability.id = this.prefix + '-availability';
     this.checkButton.setAttribute('aria-describedby', this.availability.id);
@@ -154,12 +180,7 @@
     this.status.setAttribute('role', 'status');
     this.status.setAttribute('aria-live', 'polite');
     section.append(this.availability, this.status);
-
-    var signal = this.events.signal;
-    var self = this;
-    textarea.addEventListener('input', function () { self.onInput(); }, { signal: signal });
     this.checkButton.addEventListener('click', function () { self.check(); }, { signal: signal });
-    this.compareButton.addEventListener('click', function () { self.compare(); }, { signal: signal });
     return section;
   };
 
@@ -343,16 +364,17 @@
       return;
     }
     var written = this.spec.scaffold ? ' of your own' : '';
+    var assistant = this.modelOffered();
+    var reveal = assistant ? 'compare with the expert review' : 'show the expert answer';
     this.count.textContent = this.record.passed || own >= needed
       ? (own === 1 ? '1 word' : own + ' words') + written + ' written.'
-      : own + ' of ' + needed + ' words' + written + ' written. Write at least ' + needed + ' to compare with the expert review.';
+      : own + ' of ' + needed + ' words' + written + ' written. Write at least ' + needed + ' to ' + reveal + '.';
     this.compareButton.disabled = !this.record.passed && own < needed;
-    this.compareButton.textContent = this.record.passed ? 'Show the expert review' : 'Compare with the expert review';
-    if (!this.modelOffered()) {
-      this.checkButton.hidden = true;
-      this.availability.textContent = '';
+    if (!assistant) {
+      this.compareButton.textContent = 'Show the expert answer';
       return;
     }
+    this.compareButton.textContent = this.record.passed ? 'Show the expert review' : 'Compare with the expert review';
     var availability = this.checkAvailability();
     this.checkButton.disabled = !availability.enabled;
     this.availability.textContent = availability.note;
