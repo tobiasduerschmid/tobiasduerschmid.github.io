@@ -96,7 +96,7 @@ html.dark-mode .architecture-studio {
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: .25em .9em;
+  gap: .25em .6em;
   min-inline-size: 0;
 }
 
@@ -111,7 +111,7 @@ html.dark-mode .architecture-studio {
   border-end-end-radius: 0;
   background: transparent;
   color: var(--studio-muted);
-  padding: .3em .66em;
+  padding: .3em .42em;
 }
 
 .architecture-studio .studio-view-switch button[aria-pressed="true"] {
@@ -133,7 +133,9 @@ html.dark-mode .architecture-studio {
 .architecture-studio .studio-diagram-tools { align-items: center; gap: .4em; }
 .architecture-studio .studio-canvas-controls { align-items: center; gap: .25em; }
 
-.architecture-studio .studio-secondary-bar { padding-block-end: .25em; }
+.architecture-studio .studio-secondary-bar { position: relative; padding-block-end: .25em; }
+/* Its menus open inside the bar's own box, so a bar that wraps to the start of a line keeps them on screen. */
+.architecture-studio .studio-secondary-bar .studio-popover { position: static; }
 
 .architecture-studio .studio-popover {
   position: relative;
@@ -772,8 +774,9 @@ html.dark-mode .architecture-studio {
   .architecture-studio .studio-visual-panel { padding: .4em .5em .5em; }
   .architecture-studio .studio-visual-header { column-gap: .22em; margin-block-end: .4em; }
   .architecture-studio .studio-primary-bar { gap: .15em; }
-  .architecture-studio .studio-view-switch { flex-basis: 100%; }
-  .architecture-studio .studio-view-switch button { min-block-size: 2.05em; padding: .2em .47em; }
+  .architecture-studio .studio-view-switch { flex-basis: 100%; row-gap: 0; }
+  /* Six views take three rows of tabs at 320 px; low rows keep the canvas in view (targets stay above 24 px). */
+  .architecture-studio .studio-view-switch button { min-block-size: 1.5em; padding: .05em .47em; line-height: 1.2; }
   .architecture-studio .studio-history { margin-inline-start: 0; }
   .architecture-studio .studio-palette-frame { inline-size: 100%; margin-block-end: .36em; }
   .architecture-studio .studio-palette-frame:has(.studio-palette-toggle:not([hidden])) {

@@ -5,12 +5,15 @@ import { behaviorProperties, componentTypeProperties } from './diagram-propertie
 import { disclosure } from './diagram-properties-controls.mjs';
 import { structureProperties } from './diagram-properties-structure.mjs';
 import { experimentProperties, workloadProperties } from './diagram-properties-workload.mjs';
-import { connectorArmsForMember, connectorDefinitionFor } from './diagram-connectors.mjs';
+import { connectorArmsForMember, connectorDefinitionFor, connectorType } from './diagram-connectors.mjs';
+import { isMonitoringType } from './connector-catalog.mjs';
 import { namedConnectorProperties } from './diagram-properties-connectors.mjs';
 import { connectorElementProperties } from './diagram-properties-connector-elements.mjs';
 import { networkProperties } from './diagram-properties-network.mjs';
 import { mountLiveDiagramProperties } from './diagram-live-properties.mjs';
-import { effectiveValues, tacticsFor } from './tactic-catalog.mjs';
+import { effectiveValues, tacticsFor, watchOfferFor } from './tactic-catalog.mjs';
+import { watchWithFields } from './diagram-properties-watch.mjs';
+import { isAvailabilityView } from './monitoring-filter.mjs';
 
 const requiredRelationships = new Set(['allocation', 'binding', 'workload-target', 'workload-completion', 'trigger', 'alternative', 'network-settings']);
 const networkItems = new Set(['network-link', 'network-settings', 'site', 'site-link']);
@@ -34,7 +37,7 @@ function editSelected(form, item, view, model, activate, host) {
   if (networkItems.has(item.kind)) return networkProperties(form, item, model);
   if (view.kind === 'behavior') return behaviorProperties(form, item, diagramType(model, view), model);
   if (item.kind === 'type') return componentTypeProperties(form, item.record);
-  return workloadProperties(form, item, model, host) ?? structureProperties(form, item, view, model);
+  return workloadProperties(form, item, model, host) ?? structureProperties(form, item, view, model, host);
 }
 
 function headingFor(item) {
@@ -61,8 +64,11 @@ function removeLabel(item, view, model) {
   return `Remove with ${count} ${count === 1 ? 'connection' : 'connections'}`;
 }
 
-function openActions(item, view, host) {
-  if (item.kind === 'connector-instance') return [button('Customize a copy', host.customizeConnector)];
+function openActions(item, view, model, host) {
+  if (item.kind === 'connector-instance') {
+    // A monitoring connector's elements are fixed (spec section 3), so it has no copy to customize.
+    return isMonitoringType(connectorType(model, item.record.type)) ? [] : [button('Customize a copy', host.customizeConnector)];
+  }
   const nestedView = item.open;
   if (!nestedView) return [];
   if (nestedView.kind === 'connector') return [button('Open connector', () => host.open(nestedView))];
@@ -133,15 +139,23 @@ function appendEffectiveValues(form, values) {
 
 const decouplingNote = 'Changing the connector type edits the design. A tactic records the change as a named decision you can compare and remove.';
 
-/** The recorded tactics that apply to the selected component or blocking call; each opens the tactic form prefilled. */
+/**
+ * The tactics that apply to the selected component or blocking call: each recorded tactic opens the tactic form
+ * prefilled. A component can also be watched with a watchdog: the Availability view offers the field for it, and the
+ * Architecture view a button that opens that field there (spec section 6).
+ */
 function appendTactics(form, item, view, model, host) {
-  const offers = tacticsFor(item, view, model);
-  if (!offers.length || !host.useTactic) return;
+  const offers = host.useTactic ? tacticsFor(item, view, model) : [];
+  const watch = host.watchWith && watchOfferFor(item, view);
+  if (!offers.length && !watch) return;
   const group = subgroup('Tactics');
   group.classList.add('studio-element-tactics');
   if (item.kind === 'connection') group.append(node('p', decouplingNote, 'studio-help'));
-  group.append(actions(...offers.map(({ tactic, label }) => button(label, () => host.useTactic(tactic, item)))));
+  const buttons = offers.map(({ tactic, label }) => button(label, () => host.useTactic(tactic, item)));
+  if (watch && !isAvailabilityView(view)) buttons.push(button(watch.label, () => host.watchWithWatchdog(item)));
+  if (buttons.length) group.append(actions(...buttons));
   form.append(group);
+  if (watch && isAvailabilityView(view)) watchWithFields(group, item.record, { model, view, host });
 }
 
 function openInvalidDetails(form) {
@@ -171,7 +185,7 @@ export function mountDiagramProperties(root, host) {
     appendOwnership(form, item, view);
     const reconnect = reconnectActions(item, host);
     if (reconnect.length) form.append(actions(...reconnect));
-    const openers = [...openActions(item, view, host), ...host.revealActions(item).map(({ label, run }) => button(label, run))];
+    const openers = [...openActions(item, view, model, host), ...host.revealActions(item).map(({ label, run }) => button(label, run))];
     if (openers.length) form.append(actions(...openers));
     const read = editSelected(form, item, view, model, next => {
       host.select(next);
@@ -226,7 +240,8 @@ export function mountDiagramProperties(root, host) {
       return true;
     },
     update(graph, selection, view, model) {
-      const key = [graph.key, selection?.kind, selection?.id];
+      // Architecture and Availability share a graph key; their Properties differ, so the view's concern is part of the key.
+      const key = [graph.key, view.concern, selection?.kind, selection?.id];
       if (rendered?.model === model && key.every((value, index) => rendered.key[index] === value)) return;
       rendered = { model, key };
       render(graph, selection, view, model);

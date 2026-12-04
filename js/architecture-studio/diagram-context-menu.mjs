@@ -1,5 +1,5 @@
 import { componentTypeChoices } from './diagram-component-actions.mjs';
-import { tacticsFor } from './tactic-catalog.mjs';
+import { tacticsFor, watchOfferFor } from './tactic-catalog.mjs';
 
 function menuButton(document, { label, issue }) {
   const option = document.createElement('button');
@@ -94,10 +94,12 @@ export function mountDiagramContextMenu({ menu, toggle, viewport }, host) {
     anchor = point ?? below(returnTo());
     if (returnTo() === toggle) toggle.setAttribute('aria-expanded', 'true');
     const offers = tacticsFor(item, scene.view, scene.model);
+    const watch = watchOfferFor(item, scene.view);
     open(`Actions for ${item.label}`, [
       { label: 'Duplicate', run: () => host.duplicate(item) },
       { label: 'Change component type', more: true, run: () => chooseType(item) },
       ...(offers.length ? [{ label: 'Apply tactic', more: true, run: () => chooseTactic(item, offers) }] : []),
+      ...(watch ? [{ label: watch.label, run: () => host.watchWithWatchdog(item) }] : []),
       { label: 'Delete', run: host.remove },
     ]);
   }
@@ -107,9 +109,13 @@ export function mountDiagramContextMenu({ menu, toggle, viewport }, host) {
     const place = host.placementAt(event);
     opener = () => viewport;
     anchor = { x: event.clientX, y: event.clientY };
+    // What the palette of this view offers: the Availability view adds watchdogs only, the Architecture no watchdog.
+    const tools = scene.graph.palette ?? [];
+    const offered = id => tools.some(tool => tool.id === id && !tool.disabled);
     open('Canvas actions', [{ label: 'Add component here', more: true, run: () => open('Add component here', [
-      ...scene.model.types.map(type => ({ label: type.id, run: () => host.add(`type:${type.id}`, place) })),
-      { label: 'New component type', run: () => host.add('component', place) },
+      ...scene.model.types.filter(type => offered(`type:${type.id}`)).map(type => ({ label: type.id, run: () => host.add(`type:${type.id}`, place) })),
+      ...(offered('component') ? [{ label: 'New component type', run: () => host.add('component', place) }] : []),
+      ...tools.filter(tool => tool.group === 'Watchdogs').map(tool => ({ label: tool.label, run: () => host.add(tool.id, place) })),
     ]) }]);
   }
 

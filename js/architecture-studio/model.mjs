@@ -7,6 +7,10 @@ const ID = /^[A-Za-z][A-Za-z0-9_-]{0,39}$/;
 const ADDRESS = /^[A-Za-z][A-Za-z0-9_-]{0,39}\.[A-Za-z][A-Za-z0-9_-]{0,39}$/;
 const MODES = ['queue', 'call', 'dispatch'];
 const SCHEDULES = ['once', 'periodic', 'poisson'];
+/** The events a watchdog's Watch and a Heartbeat routine carry. */
+export const monitoringEvents = Object.freeze({ ping: 'Ping', echo: 'Echo', heartbeat: 'Heartbeat' });
+const WATCH_METHODS = ['ping-echo', 'heartbeat'];
+const ON_FAILURE = ['restart', 'report'];
 
 function isRecord(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -103,6 +107,51 @@ function checkStates(type, path, report) {
   return states;
 }
 
+const isTime = (value, minimum) => Number.isFinite(value) && value >= minimum && value <= MAX_TIME_MS;
+
+function checkPortChoice(ports, id, event, path, message, report) {
+  if (ports.get(id)?.event !== event) report(path, message);
+}
+
+/** A watchdog's Watch: the method, positive times in the order the method needs, and the ports it sends and takes on. */
+function checkWatch(watch, path, { inputs, outputs }, report) {
+  if (!isRecord(watch)) {
+    report(path, 'Enter the watchdog\'s Watch settings.');
+    return;
+  }
+  const { method, intervalMs, timeoutMs } = watch;
+  if (!WATCH_METHODS.includes(method)) report(`${path}.method`, 'Choose ping/echo or heartbeat.');
+  if (!ON_FAILURE.includes(watch.onFailure)) report(`${path}.onFailure`, 'Choose to restart the component or to report only.');
+  const timed = ['intervalMs', 'timeoutMs'].filter(key => {
+    if (isTime(watch[key], Number.MIN_VALUE)) return true;
+    report(`${path}.${key}`, 'Enter a time above 0 ms.');
+    return false;
+  });
+  if (timed.length === 2 && method === 'ping-echo' && timeoutMs >= intervalMs) {
+    report(`${path}.timeoutMs`, 'For ping/echo, enter a timeout shorter than the interval.');
+  }
+  if (timed.length === 2 && method === 'heartbeat' && timeoutMs <= intervalMs) {
+    report(`${path}.timeoutMs`, 'For heartbeat, enter a timeout longer than the interval.');
+  }
+  if (method === 'ping-echo') {
+    checkPortChoice(outputs, watch.output, monitoringEvents.ping, `${path}.output`, 'Choose an output with event Ping.', report);
+    checkPortChoice(inputs, watch.input, monitoringEvents.echo, `${path}.input`, 'Choose an input with event Echo.', report);
+  } else if (method === 'heartbeat') {
+    if (watch.output !== undefined) report(`${path}.output`, 'A heartbeat watchdog only receives. Remove its output.');
+    checkPortChoice(inputs, watch.input, monitoringEvents.heartbeat, `${path}.input`, 'Choose an input with event Heartbeat.', report);
+  }
+}
+
+/** Heartbeat routines: each on a distinct output that carries Heartbeat. */
+function checkHeartbeats(list, path, outputs, report) {
+  const used = new Set();
+  for (const [routine, item] of rows(list, path, report)) {
+    checkPortChoice(outputs, routine.output, monitoringEvents.heartbeat, `${item}.output`, 'Choose an output with event Heartbeat.', report);
+    if (used.has(routine.output)) report(`${item}.output`, 'Give each output one Heartbeat routine.');
+    used.add(routine.output);
+  }
+}
+
 function checkTypes(types, report) {
   indexById(types, report);
   const definitions = new Map();
@@ -127,7 +176,9 @@ function checkTypes(types, report) {
       checkHandler(handler, item, { inputs, outputs, states }, report);
       handlers.add(handler.input);
     }
-    definitions.set(type.id, { inputs, outputs, handlers });
+    if (type.watch !== undefined) checkWatch(type.watch, `${path}.watch`, { inputs, outputs }, report);
+    if (type.heartbeats !== undefined) checkHeartbeats(type.heartbeats, `${path}.heartbeats`, outputs, report);
+    definitions.set(type.id, { inputs, outputs, handlers, watchdog: type.watch !== undefined });
   }
   return definitions;
 }
@@ -156,6 +207,10 @@ function indexPorts(instances, types, hosts, report) {
     if (!definition) report(`${path}.type`, 'Choose an existing component type.');
     if (!hosts.has(instance.host)) report(`${path}.host`, 'Choose an existing host.');
     checkInteger(instance.queue, 0, 10000, `${path}.queue`, report);
+    if (instance.mttfMs !== undefined && instance.mttfMs !== null && !isTime(instance.mttfMs, Number.MIN_VALUE)) {
+      report(`${path}.mttfMs`, 'Enter a mean time to failure above 0 ms, or leave it empty for a component that never crashes.');
+    }
+    if (instance.startupMs !== undefined && !isTime(instance.startupMs, 0)) report(`${path}.startupMs`, 'Enter a startup time of 0 ms or more.');
     const stream = instance.streamId ?? instance.id;
     if (instance.streamId !== undefined && (typeof stream !== 'string' || !stream || stream.length > 512)) {
       report(`${path}.streamId`, 'Use a stable routing or behavior stream identity up to 512 characters.');
@@ -251,9 +306,10 @@ function checkWorkloadObservations(value, outputs, path, report) {
   }
 }
 
-function checkWorkloads(workloads, ports, report, forRun) {
+/** A run needs something that starts work: a workload, or a watchdog, which watches on its own. */
+function checkWorkloads(workloads, ports, report, forRun, hasWatchdog) {
   indexById(workloads, report);
-  if (forRun && workloads.length === 0) report('workloads', 'Add at least one workload to run the simulation.');
+  if (forRun && workloads.length === 0 && !hasWatchdog) report('workloads', 'Add at least one workload to run the simulation.');
   for (const [workload, path] of workloads) {
     checkEndpoint(ports.inputs, workload.target, `${path}.target`, 'input', report, forRun);
     checkEndpoint(ports.outputs, workload.completion, `${path}.completion`, 'output', report);
@@ -327,9 +383,11 @@ export function validateModel(model, { forRun = false } = {}) {
   checkExperiment(model.experiment, report);
   const types = checkTypes(rows(model.types, 'types', report), report);
   const hosts = checkHosts(rows(model.hosts, 'hosts', report), report);
-  const ports = indexPorts(rows(model.instances, 'instances', report, 64), types, hosts, report);
+  const instances = rows(model.instances, 'instances', report, 64);
+  const ports = indexPorts(instances, types, hosts, report);
+  const hasWatchdog = instances.some(([instance]) => types.get(instance.type)?.watchdog === true);
   checkConnections(rows(model.connections, 'connections', report, 192), ports, report, forRun);
-  checkWorkloads(rows(model.workloads, 'workloads', report), ports, report, forRun);
+  checkWorkloads(rows(model.workloads, 'workloads', report), ports, report, forRun, hasWatchdog);
   return issues;
 }
 

@@ -269,7 +269,7 @@ html.dark-mode .architecture-studio .studio-dsl-editor {
 .architecture-studio .studio-tactic-card dl { margin: 0; }
 .architecture-studio .studio-tactic-card dt { font-weight: 700; }
 .architecture-studio .studio-tactic-card dd { margin: 0 0 .3em; overflow-wrap: anywhere; }
-.architecture-studio .studio-tactic-card button { align-self: flex-start; margin-block-start: auto; }
+.architecture-studio .studio-tactic-card .studio-tactic-actions { margin-block-start: auto; }
 
 /* An element's own tactics and the values tactics make effective, in its properties. */
 .architecture-studio .studio-effective-value { margin-block: .25em 0; }
@@ -282,7 +282,7 @@ html.dark-mode .architecture-studio .studio-dsl-editor {
 
 @media print {
   .architecture-studio .studio-tactic-card { break-inside: avoid; }
-  .architecture-studio :is(.studio-tactic-card button, .studio-element-tactics) { display: none; }
+  .architecture-studio :is(.studio-tactic-actions, .studio-element-tactics) { display: none; }
 }
 
 /* A declared style: what its profile requires and its quality tradeoffs, beside the profile choice. */

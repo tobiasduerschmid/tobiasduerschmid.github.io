@@ -59,10 +59,10 @@ test('with rows shown, a card dropped onto a card it looked clear of moves below
   assert.deepEqual(ys, [0, 100 + gap, 2 * (100 + gap)]);
 });
 
-test('a role stereotype line counts as added height, so the card below moves down instead of being covered', async () => {
+test('stereotype and tagged-value lines count as added height, so the card below moves down instead of being covered', async () => {
   const { diagramBoxes } = await layout;
-  // Saved when the upper card had no stereotype; the «filter» line now makes it 20 px taller.
-  const upper = { node: { id: 'upper' }, card: { offsetWidth: 160, offsetHeight: 80 }, styleRole: { offsetHeight: 20 } };
+  // Saved when the upper card had neither; the «filter» line and a {startup = 1000 ms} line now make it 20 px taller.
+  const upper = { node: { id: 'upper' }, card: { offsetWidth: 160, offsetHeight: 80 }, annotations: [{ offsetHeight: 12 }, { offsetHeight: 8 }] };
   const positions = { upper: { x: 0, y: 0 }, lower: { x: 0, y: 70 } };
   const boxes = diagramBoxes([upper, card('lower', 160, 60)], positions);
   assert.equal(boxes.get('lower').y, 80 + gap);

@@ -4,6 +4,9 @@ import {
   disclosure, editableSequence, fieldValues, identifierField, optionalSelect,
 } from './diagram-properties-controls.mjs';
 import { routingProperties } from './diagram-properties-routing.mjs';
+import { watchGroup } from './diagram-properties-watch.mjs';
+import { watchExpectations } from './analysis.mjs';
+import { watchSentence } from './watch-summary.mjs';
 
 const stateOptions = type => (type.states ?? []).map(value => ({ value }));
 
@@ -112,6 +115,26 @@ function oneOutcomeProperties(form, record, type) {
   return read;
 }
 
+/**
+ * The Watch element of a watchdog type: its fields, and for each top-level watchdog of the type the sentence that
+ * states their consequence. The values are the type's, shared by every watchdog of it.
+ */
+function watchProperties(form, record, type, model) {
+  let sentences = [];
+  try {
+    const expectations = watchExpectations(model);
+    sentences = model.instances.filter(item => item.type === type.id).map(item => watchSentence(model, expectations, item.id));
+  } catch {
+    // A design that does not elaborate yet has no expectations; the fields stand without the sentences.
+  }
+  return watchGroup(form, record, sentences.join(' ') || null);
+}
+
+function heartbeatProperties(form, record) {
+  form.append(node('p', `While the component serves, this routine sends a heartbeat on ${record.output} when it begins serving and then every interval of the watchdog that output is attached to. An output attached to no watchdog sends nothing.`, 'studio-help'));
+  return undefined;
+}
+
 const behaviorFields = {
   type: componentTypeProperties,
   input: portProperties,
@@ -121,6 +144,8 @@ const behaviorFields = {
   outcome: oneOutcomeProperties,
   alternative: oneOutcomeProperties,
   route: routingProperties,
+  watch: watchProperties,
+  heartbeat: heartbeatProperties,
   emission: emissionProperties,
   timer: timerProperties,
   trigger: (form, record, type) => fieldValues(form, { input: selectField('Trigger input', idOptions(type.inputs), record.input) }),

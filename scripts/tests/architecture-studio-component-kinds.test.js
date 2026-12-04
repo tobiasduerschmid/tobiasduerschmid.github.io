@@ -16,7 +16,8 @@ async function api() {
 
 test('the component kinds are the starting points the palette offers, each named and described', async () => {
   const { componentKinds } = await api();
-  assert.deepEqual(componentKinds.map(kind => kind.id), ['processor', 'sink', 'splitter', 'router', 'service', 'balancer']);
+  assert.deepEqual(componentKinds.map(kind => kind.id),
+    ['processor', 'sink', 'splitter', 'router', 'service', 'balancer', 'ping-echo-watchdog', 'heartbeat-watchdog']);
   for (const kind of componentKinds) {
     assert.ok(kind.label.length > 0, `${kind.id} has a label`);
     assert.match(kind.describe, /\.$/, `${kind.id} is described in a sentence`);

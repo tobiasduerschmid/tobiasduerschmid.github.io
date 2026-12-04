@@ -1,7 +1,7 @@
 // The simulated contract of every connector element and every connector kind, as data. The engine's connector tests
 // pin each line, and docs/architecture-studio.md prints both tables ("Connector elements", "Connector semantics");
 // a test keeps them identical. A catalog kind's meaning is the sentence its elements compose (`describeElements`).
-import { namedConnectorProtocols, presetElements } from './analysis.mjs';
+import { isMonitoringKind, namedConnectorProtocols, presetElements } from './analysis.mjs';
 
 const sources = Object.freeze({
   allenGarlan: 'Allen and Garlan 1997, A Formal Basis for Architectural Connection',
@@ -15,6 +15,8 @@ const sources = Object.freeze({
   eipDispatcher: 'Hohpe and Woolf 2003, Message Dispatcher',
   eipDurable: 'Hohpe and Woolf 2003, Durable Subscriber',
   eipCorrelation: 'Hohpe and Woolf 2003, Correlation Identifier',
+  availabilityTactics: 'Bass, Clements and Kazman, Software Architecture in Practice, availability tactics',
+  felber: 'Felber, Défago, Guerraoui and Oser 1999, Failure detectors as first class objects',
 });
 
 /** One row per element: what it does, its parameters, its formal counterpart, and where that comes from. */
@@ -127,6 +129,14 @@ export function describeElements(elements) {
     phrases.push(blocks ? 'The sender continues once the item is accepted.' : 'The sender continues at once.');
   }
   return phrases.join(' ');
+}
+
+/**
+ * The meaning of a typed connector of `kind` that executes `elements`. A monitoring connector's elements are fixed and
+ * its participants are a watchdog and the components it watches, so its meaning is its contract's own sentence.
+ */
+export function connectorTypeMeaning(kind, elements) {
+  return isMonitoringKind(kind) ? connectorContracts[kind].meaning : describeElements(elements);
 }
 
 const releasedAtEmission = 'The sender continues at emission; the delay is transfer latency.';
@@ -248,6 +258,29 @@ export const connectorContracts = Object.freeze({
     failure: 'A failure or timeout stops a blocking caller’s handler with status failed; a nonblocking caller gets no continuation.',
     meaning: describeElements(presetElements('call-return')),
     sources: [sources.birrellNelson],
+  }),
+  // The two monitoring connectors belong to a watchdog, whose Watch element sets the interval and the timeout.
+  'ping-echo': Object.freeze({
+    label: namedConnectorProtocols['ping-echo'].label,
+    synchronization: 'The watchdog continues at once after sending each ping; each watched component answers on its own.',
+    buffer: 'None; a ping waits in the watched component’s queue like any request.',
+    recipients: 'Every watched component gets each ping; each echo returns only to the watchdog.',
+    order: overlapping,
+    loss: 'A component that cannot admit the ping drops it; the watchdog is not told and judges the ping at its timeout.',
+    failure: 'An echo later than the watchdog’s timeout counts as a missed check, and the watchdog suspects the component.',
+    meaning: 'The watchdog continues without waiting. Each watched component answers on its own, and an answer that is later than the watchdog’s timeout counts as missed.',
+    sources: [sources.availabilityTactics, sources.felber],
+  }),
+  heartbeat: Object.freeze({
+    label: namedConnectorProtocols.heartbeat.label,
+    synchronization: 'Each watched component sends at its Heartbeat routine’s interval and continues at once.',
+    buffer: 'None; the watchdog’s Watch element takes in heartbeats without a queue.',
+    recipients: 'The one watchdog.',
+    order: overlapping,
+    loss: 'The watchdog takes in every heartbeat that reaches it; one that does not arrive in time lets its timer run out.',
+    failure: 'A component silent for longer than the timeout is suspected. Nothing returns to the sender.',
+    meaning: 'Each watched component sends on its own, and the watchdog does not answer.',
+    sources: [sources.availabilityTactics, sources.felber],
   }),
 });
 

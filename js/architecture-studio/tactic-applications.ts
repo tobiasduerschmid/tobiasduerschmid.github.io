@@ -7,6 +7,7 @@ import { copyModel, planTactic as planPrimitiveTactic, snapshot, tacticDefinitio
 import type { TacticEdit, TacticPlan, TacticRequest } from './design-rules-tactics.ts';
 import { validateModel } from './model.mjs';
 import { compileNamedConnectors } from './named-connectors.ts';
+import { isWatchedAttachment } from './watch.ts';
 
 /** Saved requests use authored occurrence paths or references created by an earlier application. */
 export interface TacticApplication {
@@ -156,7 +157,10 @@ function planWithBindings(authored: ArchitectureModel, expansion: DesignExpansio
   const bindings = new Map<string, string>();
   if (request?.id === 'replicate-and-distribute' && authored.connectorTypes?.length) {
     for (const connector of compileNamedConnectors(authored, expansion, false).active) {
-      for (const attachment of connector.attachments) bindings.set(attachment.endpoint.split('.')[0], connector.reference);
+      // A watched component's attachments to its watchdogs are copied to every replica, so they allow replication.
+      for (const attachment of connector.attachments) {
+        if (!isWatchedAttachment(connector.kind, attachment)) bindings.set(attachment.endpoint.split('.')[0], connector.reference);
+      }
     }
   }
   return planPrimitiveTactic(expansion.model, request, bindings);

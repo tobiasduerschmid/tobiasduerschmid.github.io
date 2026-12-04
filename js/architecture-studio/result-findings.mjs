@@ -3,13 +3,15 @@
 // inspection and a result in, plain data out. Every rule holds for any arrival pattern, and no finding
 // claims more than the run shows: a run with randomness is judged by its confidence interval, never by
 // the absence of a miss.
-import { connectorInstanceNode } from './diagram-connectors.mjs';
-import { networkLinkId } from './diagram-network.mjs';
+import { availabilityFindings, availabilityRows, watchRows } from './availability-results.mjs';
+import {
+  authoredOrigin, componentGroups, connectorTarget, hostTarget, linkTarget, memberTarget, node, workloadView,
+} from './result-origins.mjs';
+import {
+  count, estimate, finePercent, grouped, isNumber, ms, orNull, percent, precise, weightedMean,
+} from './result-numbers.mjs';
 import { onTimePercent, rateLine } from './workload-summary.mjs';
 
-const grouped = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
-const precise = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
-const small = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 2 });
 const twoPlaces = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const seconds = new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 });
 const targetFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
@@ -23,91 +25,14 @@ const MAXIMUM_RUNS = 200;
 /** Stop following blocked time after this many calls, so a long or cyclic chain cannot loop. */
 const MAXIMUM_TRACE = 8;
 
-const isNumber = value => typeof value === 'number' && Number.isFinite(value);
-const orNull = value => (isNumber(value) ? value : null);
-const estimate = stats => (stats?.n ? orNull(stats.mean) : null);
-/** Milliseconds at a precision that keeps a small positive time from reading as zero. */
-function ms(value) {
-  const format = Math.abs(value) >= 100 ? grouped : Math.abs(value) >= 1 || value === 0 ? precise : small;
-  return `${format.format(value)} ms`;
-}
-const count = (value, singular, plural = `${singular}s`) => `${grouped.format(value)} ${value === 1 ? singular : plural}`;
-/** A whole percentage that never rounds a strict share up to 100% or down to 0%. */
-function percent(share) {
-  const whole = Math.round(share * 100);
-  if (share > 0 && whole === 0) return 'less than 1%';
-  if (share < 1 && whole === 100) return 'more than 99%';
-  return `${whole}%`;
-}
-/** A percentage to one decimal, for estimates, that never rounds a strict share to 100% or 0%. */
-function finePercent(share) {
-  const tenths = Math.round(share * 1000) / 10;
-  if (share > 0 && tenths === 0) return 'less than 0.1%';
-  if (share < 1 && tenths === 100) return 'more than 99.9%';
-  return `${precise.format(tenths)}%`;
-}
 const targetText = workload => `${targetFormat.format(onTimePercent(workload ?? {}))}%`;
 /** The growth factor 1/u, rounded down so the stated headroom is never larger than measured. */
 const saturationFactor = utilization => twoPlaces.format(Math.floor(100 / utilization) / 100);
 const runLength = horizonMs => (horizonMs >= 1000 ? `${seconds.format(horizonMs / 1000)} s` : ms(horizonMs));
 const runsEnded = runs => (runs > 1 ? 'the runs ended' : 'the run ended');
 
-const topology = { kind: 'topology' };
-const deployment = { kind: 'deployment' };
-const workloadView = { kind: 'workload' };
-const node = (view, id) => ({ view, kind: 'node', id });
-
-/** The authored origin of an executable instance: replicas made by a tactic resolve to the member they copy. */
-function authoredOrigin(inspection, executableId) {
-  const origins = inspection.assemblySourceMap?.instances ?? {};
-  let origin = origins[executableId];
-  const seen = new Set();
-  while (origin?.generated && !seen.has(origin.generated.sourceId)) {
-    seen.add(origin.generated.sourceId);
-    origin = origins[origin.generated.sourceId] ?? origin;
-  }
-  return origin ?? { reference: executableId, scope: [] };
-}
-
-/** Nested members are shown on the diagram through the top-level occurrence that contains them. */
-function memberTarget(reference) {
-  const [top, ...rest] = reference.split('/');
-  return node(topology, rest.length ? `assembly:${top}` : `instance:${reference}`);
-}
-
-function connectorTarget(reference) {
-  const [top, ...rest] = reference.split('/');
-  return node(topology, rest.length ? `assembly:${top}` : connectorInstanceNode(reference));
-}
-
-const hostTarget = id => node(deployment, `host:${id}`);
-const linkTarget = id => ({ view: deployment, kind: 'edge', id: networkLinkId(id) });
-
-function weightedMean(parts) {
-  let total = 0;
-  let weight = 0;
-  for (const { n, meanMs } of parts) {
-    if (!n || !isNumber(meanMs)) continue;
-    total += n * meanMs;
-    weight += n;
-  }
-  return weight ? total / weight : null;
-}
-
-/** Group executable instances under their authored reference, keeping each member's measurements. */
-function componentGroups(result, inspection) {
-  const hosts = new Map((inspection.model?.instances ?? []).map(instance => [instance.id, instance.host]));
-  const groups = new Map();
-  for (const instance of result.simulated.instances) {
-    const { reference } = authoredOrigin(inspection, instance.id);
-    if (!groups.has(reference)) groups.set(reference, { reference, members: [] });
-    groups.get(reference).members.push({ ...instance, host: hosts.get(instance.id) });
-  }
-  return [...groups.values()];
-}
-
 function componentRow({ reference, members }) {
-  const rejectedBy = { queueFull: 0, hostDown: 0, noHandler: 0 };
+  const rejectedBy = { queueFull: 0, hostDown: 0, noHandler: 0, componentDown: 0 };
   for (const member of members) for (const cause of Object.keys(rejectedBy)) rejectedBy[cause] += member.rejectedBy?.[cause] ?? 0;
   return {
     kind: 'component', id: reference,
@@ -276,7 +201,7 @@ export function stressedModel(model, factor = 1.2) {
 
 const kindOrder = { risk: 0, tradeoff: 1, sensitivity: 2, nonrisk: 3, note: 4 };
 /** Rules whose sentences state their own run count and interval, so they need no estimate qualifier. */
-const statesItsEvidence = new Set(['deadline-missed', 'target-undecided', 'met-with-headroom', 'no-miss']);
+const statesItsEvidence = new Set(['deadline-missed', 'target-undecided', 'met-with-headroom', 'no-miss', 'unwatched-crash']);
 
 /** Everything the rules read, measured once. */
 function evidence(model, inspection, result) {
@@ -293,6 +218,9 @@ function evidence(model, inspection, result) {
     simulated: new Map(simulated.workloads.map(workload => [workload.id, workload])),
     groupsByReference: new Map(groups.map(group => [group.reference, group])),
     hostRows: hostRows(result),
+    availability: availabilityRows(result, inspection),
+    watches: watchRows(result, inspection),
+    watchdogs: simulated.watchdogs ?? [],
     anyMissed: outcomes.some(outcome => outcome.level === 'missed'),
     randomArrivals: model.workloads.some(workload => workload.schedule === 'poisson'),
     qualifier: stochastic ? ` This is an estimate from ${count(runs, 'run')}.` : '',
@@ -431,7 +359,7 @@ function rejectionFindings(facts) {
   for (const group of facts.groups) {
     const row = componentRow(group);
     const target = memberTarget(row.id);
-    const { queueFull, hostDown, noHandler } = row.rejectedBy;
+    const { queueFull, hostDown, noHandler, componentDown } = row.rejectedBy;
     const hostsOf = [...new Set(group.members.map(member => member.host))].filter(Boolean);
     const was = value => (value === 1 ? 'was' : 'were');
     if (queueFull > 0) findings.push({ id: `queue-full:component:${row.id}`, kind: 'risk', target,
@@ -442,6 +370,9 @@ function rejectionFindings(facts) {
     if (hostDown > 0) findings.push({ id: `host-down:component:${row.id}`, kind: 'risk', target,
       text: `${count(hostDown, 'arrival')} at ${row.id} ${was(hostDown)} rejected because its host ${hostsOf.join(' or ')} was down.`,
       why: 'Arrivals at a component whose host is down are rejected until the host is repaired.' });
+    if (componentDown > 0) findings.push({ id: `component-down:component:${row.id}`, kind: 'risk', target,
+      text: `${count(componentDown, 'arrival')} at ${row.id} ${was(componentDown)} rejected because ${row.id} had crashed or was starting.`,
+      why: 'A component that has crashed rejects its arrivals until it is restarted, and a starting one until its startup time has passed.' });
     if (noHandler > 0) findings.push({ id: `no-handler:component:${row.id}`, kind: 'risk', target,
       text: `${count(noHandler, 'arrival')} at ${row.id} matched no handler and ${was(noHandler)} rejected.`,
       why: 'A component rejects an input when no handler’s state and request class guards match it.' });
@@ -705,9 +636,11 @@ export function resultFindings(model, inspection, result) {
     ...rejected('queue-full'),
     ...connectorFindings(result),
     ...rejected('host-down'),
+    ...rejected('component-down'),
     ...downtimeFindings(facts),
     ...rejected('no-handler'),
     ...routingFindings(model, result),
+    ...availabilityFindings(facts),
     ...longestWaitFinding(facts, result, inspection),
     ...leastHeadroomFinding(facts, result, overloaded),
     ...nonriskFindings(facts, result),

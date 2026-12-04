@@ -1,11 +1,13 @@
 // The connector view: a connector type opened like a component's behavior. Its input roles on the left, its elements
 // in pipeline order, its output roles on the right, joined by read-only flow edges; with Reply, the reply roles and
 // the Reply element form a second row that runs back from the callee's role to the caller's.
-import { connectorElements } from './analysis.mjs';
-import { describeElements, formatCount, formatMilliseconds } from './connector-contracts.mjs';
+import { connectorElements, isMonitoringKind } from './analysis.mjs';
+import { connectorTypeMeaning, formatCount, formatMilliseconds } from './connector-contracts.mjs';
 import { connectorTypeLabel } from './connector-catalog.mjs';
 import { connectorTypeNode } from './diagram-connectors.mjs';
 import { elementSlots, elementUnavailable, slotOf } from './connector-composition.mjs';
+import { connectorWatchdogs } from './watch-edits.mjs';
+import { replyTimeoutLine } from './watch-summary.mjs';
 
 export const connectorView = typeId => ({ kind: 'connector', typeId });
 export const elementNodeId = slot => `element:${slot}`;
@@ -28,7 +30,7 @@ export function elementLabel(element) {
     distribute: () => ['Distribute', distributeWords[element.to]],
     transfer: () => ['Transfer', formatMilliseconds(element.delayMs)],
     deliver: () => ['Deliver', element.whenBusy === 'poll' ? `poll every ${formatMilliseconds(element.retryMs)}` : element.whenBusy],
-    reply: () => ['Reply', `timeout ${formatMilliseconds(element.timeoutMs)}`, ...(element.replyDelayMs ? [`reply delay ${formatMilliseconds(element.replyDelayMs)}`] : []),
+    reply: () => ['Reply', element.timeoutMs === undefined ? 'timeout set by watchdog' : `timeout ${formatMilliseconds(element.timeoutMs)}`, ...(element.replyDelayMs ? [`reply delay ${formatMilliseconds(element.replyDelayMs)}`] : []),
       element.callerWaits ? 'caller waits' : 'caller continues'],
   }[element.element]();
   return parts.join(' · ');
@@ -70,11 +72,25 @@ function palette(type) {
   });
 }
 
+/**
+ * A monitoring connector's Reply times out when its watchdog's Watch says, not by a value of its own: with one watchdog
+ * the element carries that watchdog's timeout, otherwise none. `timeoutSource` is the line that says where it comes from.
+ */
+function watchdogReply(model, type, reply) {
+  const watchdogs = connectorWatchdogs(model, type.id).map(({ id, watch }) => ({ id, timeoutMs: watch.timeoutMs }));
+  const record = { ...reply };
+  if (watchdogs.length === 1) record.timeoutMs = watchdogs[0].timeoutMs;
+  else delete record.timeoutMs;
+  return { record, timeoutSource: replyTimeoutLine(watchdogs) };
+}
+
 export function connectorElementsView(model, view) {
   const type = diagramConnectorType(model, view);
   const elements = connectorElements(type);
   const label = connectorTypeLabel(type);
-  const preset = type.elements ? undefined : `This is the catalog’s ${label}. Customize it to change its elements.`;
+  const monitoring = isMonitoringKind(type.kind);
+  const preset = monitoring ? `This is the catalog’s ${label}. A monitoring connector’s elements are fixed.`
+    : type.elements ? undefined : `This is the catalog’s ${label}. Customize it to change its elements.`;
   const forward = elements.filter(element => element.element !== 'reply');
   const reply = elements.find(element => element.element === 'reply');
   const last = forward.length + 1;
@@ -86,7 +102,9 @@ export function connectorElementsView(model, view) {
   // The reply row runs right to left: the callee answers into its reply input role, and Reply returns it to the caller.
   const answers = rolesOf('reply', 'input', last);
   const returns = rolesOf('reply', 'output', 0);
-  const replyNode = reply && elementNode(reply, Math.ceil(last / 2), preset);
+  const watched = monitoring && reply ? watchdogReply(model, type, reply) : null;
+  const replyNode = reply && { ...elementNode(watched?.record ?? reply, Math.ceil(last / 2), preset),
+    ...(watched && { timeoutSource: watched.timeoutSource }) };
   const settings = {
     id: connectorTypeNode(type.id), kind: 'connector-type', record: type, label: type.id, notation: 'named-connector',
     detail: label, presentation: 'settings', ports: [],
@@ -96,8 +114,9 @@ export function connectorElementsView(model, view) {
     nodes: [settings, ...senders, ...returns, ...steps, ...(replyNode ? [replyNode] : []), ...receivers, ...answers],
     edges: [...chain([senders, ...steps.map(step => [step]), receivers]), ...(replyNode ? chain([answers, [replyNode], returns], 'return') : [])],
     settings: settings.id, settingsLabel: 'Connector type settings',
-    contract: describeElements(elements),
+    contract: connectorTypeMeaning(type.kind, elements),
     ...(preset && { preset }),
+    ...(monitoring && { fixedElements: true }),
     palette: preset ? [] : palette(type),
   };
 }

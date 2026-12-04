@@ -9,6 +9,9 @@ import {
 } from './connector-composition.mjs';
 import { connectorView } from './diagram-connector-view.mjs';
 import {
+  removeMonitoringAttachment, removeWatchdogConnector, typePortAttached, unwatchComponent, watchComponent, watchdogsOf,
+} from './watch-edits.mjs';
+import {
   networkLinkId, placeHostInSite, removeSite, removeSiteLink, siteLinkEdgeId, updateNetworkSettings, updateSite,
 } from './diagram-network.mjs';
 import {
@@ -68,10 +71,25 @@ function setProcessingTimes(type, processing) {
   }
 }
 
+/**
+ * A component's life cycle as stored: a mean time to failure of never and a startup time of 0 ms are the defaults, kept
+ * as absent fields so a design that does not use them stays as it was.
+ */
+function lifecycleFields({ mttfMs, startupMs, ...fields }) {
+  return {
+    ...fields,
+    ...(mttfMs !== undefined && { mttfMs: mttfMs ?? undefined }),
+    ...(startupMs !== undefined && { startupMs: startupMs || undefined }),
+  };
+}
+
 function updateMember(model, scope, entry, patch) {
   const member = entry.record;
-  const { processing, ...fields } = patch;
+  const { processing, watch, ...rest } = patch;
+  const fields = lifecycleFields(rest);
   if (processing) setProcessingTimes(record(model.types, member.type), processing);
+  // A watchdog's interval, timeout and reaction belong to its type's Watch, the only place they are stored.
+  if (watch) Object.assign(record(model.types, member.type).watch, watch);
   if (fields.id !== undefined) renameMember(model, scope, member.id, fields.id);
   replace(member, fields);
   return selected(entry, `${entry.kind}:${member.id}`);
@@ -339,7 +357,8 @@ function removePort(model, view, scope, kind, port) {
       || handler.outcomes.some(outcome => outcome.timers?.some(timer => timer.input === port.id)));
     const usedOutput = kind === 'output' && (definition.routes?.some(route => route.output === port.id)
       || definition.handlers.some(handler => handler.outcomes.some(outcome => outcome.emit.includes(port.id))));
-    if (usedInput || usedOutput) throw referenced('port');
+    const routine = kind === 'output' && definition.heartbeats?.some(item => item.output === port.id);
+    if (usedInput || usedOutput || routine) throw referenced('port');
   }
   definition[direction] = collectionWithout(definition[direction], port);
 }
@@ -357,12 +376,23 @@ function removeWorkloadAssertion(model, id) {
 }
 
 function removeMember(model, scope, collection, member) {
+  // A watchdog's monitoring connector exists only with it (spec section 3).
+  removeWatchdogConnector(model, scope, member.id);
   const incident = new Set(memberConnections(scope, member.id));
   for (const link of incident) requireUnusedConnection(model, scope, link.id);
   scope.connections = scope.connections.filter(link => !incident.has(link));
   removeMemberConnectorArms(scope, member.id);
   requireUnusedMember(model, scope, member.id);
   scope[collection] = collectionWithout(scope[collection], member);
+}
+
+/** A Heartbeat routine goes only while its output is attached to no watchdog; the output port stays, as ports do. */
+function removeHeartbeatRoutine(model, type, routine) {
+  if (typePortAttached(model, type.id, routine.output)) {
+    throw new Error(`Output ${routine.output} is attached to a watchdog. Stop watching the component before removing its Heartbeat routine.`);
+  }
+  type.heartbeats = collectionWithout(type.heartbeats, routine);
+  if (!type.heartbeats.length) delete type.heartbeats;
 }
 
 function removeEntry({ model, view, scope, entry }) {
@@ -372,8 +402,10 @@ function removeEntry({ model, view, scope, entry }) {
     case 'network-link': model.networkLinks = collectionWithout(model.networkLinks, item); break;
     case 'site': removeSite(model, item.id); break;
     case 'site-link': removeSiteLink(model, item); break;
-    case 'connector-type':
-    case 'connector-attachment': removeDiagramConnector(model, scope, entry); break;
+    case 'connector-type': removeDiagramConnector(model, scope, entry); break;
+    case 'connector-attachment':
+      if (!removeMonitoringAttachment(model, scope, entry.connectorId, entry.attachmentIndex)) removeDiagramConnector(model, scope, entry);
+      break;
     case 'connector-instance':
       requireUnusedMember(model, scope, item.id);
       removeDiagramConnector(model, scope, entry);
@@ -406,6 +438,7 @@ function removeEntry({ model, view, scope, entry }) {
     case 'outcome': removeOutcome(type, entry.id); break;
     case 'state': removeState(type, item.id); break;
     case 'route': type.routes = collectionWithout(type.routes, item); break;
+    case 'heartbeat': removeHeartbeatRoutine(model, type, item); break;
     case 'emission': {
       const { outcome, element } = outcomeRow(type, entry.id);
       outcome.emit.splice(element, 1);
@@ -421,6 +454,12 @@ function removeEntry({ model, view, scope, entry }) {
   }
 }
 
+/** A selected watchdog's Watched components: `{ add: id }` watches a component, `{ remove: id }` stops watching it. */
+function watchEdit({ model, scope, entry }, { add, remove }) {
+  if (entry.kind !== 'instance') throw new Error('Select a watchdog to change the components it watches.');
+  return add !== undefined ? watchComponent(model, scope, entry.record.id, add) : unwatchComponent(model, scope, entry.record.id, remove);
+}
+
 function editableDraft(model, view, selection) {
   const next = structuredClone(model);
   const entry = findEntry(diagramSnapshot(next, view), selection);
@@ -434,18 +473,32 @@ function editableDraft(model, view, selection) {
  * (a Connector type choice) converts the selected connector instead, in one edit.
  */
 export function diagramUpdate(model, view, selection, patch) {
-  const { connectorType: choice, ...fields } = patch;
+  const { connectorType: choice, watched, ...fields } = patch;
   if (choice !== undefined) {
     const item = findEntry(diagramSnapshot(model, view), selection);
     if (item && choice !== connectorChoiceOf(item)) return convertConnector(model, view, item, choice);
   }
   const draft = editableDraft(model, view, selection);
+  if (watched) return { model: draft.model, ...watchEdit(draft, watched) };
   return { model: draft.model, ...updateNode({ ...draft, patch: structuredClone(fields) }) };
+}
+
+const listed = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' });
+
+/**
+ * The notice for removing a watched component, whose monitoring attachments go with it: the Architecture view does
+ * not show them, so the status names them (spec section 6). Undefined for any other element.
+ */
+function monitoringRemovedNotice({ model, scope, entry }) {
+  if (entry.kind !== 'instance') return undefined;
+  const watchdogs = watchdogsOf(model, scope, entry.record.id);
+  return watchdogs.length ? `Removed ${entry.record.id} and its monitoring by ${listed.format(watchdogs)}.` : undefined;
 }
 
 /** Remove the selected authored record only when its remaining references will still be valid. */
 export function diagramRemove(model, view, selection) {
   const draft = editableDraft(model, view, selection);
+  const notice = monitoringRemovedNotice(draft);
   removeEntry(draft);
-  return { model: draft.model };
+  return { model: draft.model, ...(notice && { notice }) };
 }

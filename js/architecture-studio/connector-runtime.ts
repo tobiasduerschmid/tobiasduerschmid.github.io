@@ -72,7 +72,8 @@ export interface ConnectorEnvironment<Item extends ConnectorItem> {
   noteHandOff(kind: 'async' | 'return', source: string, target: string, item: Item): void;
   canAdmit(address: string): boolean;
   admit(address: string, item: Item, settle?: (status: TerminalStatus) => void, continuation?: boolean): boolean;
-  hostOf(address: string): { up: boolean; epoch: number };
+  /** Whether the component owning a port serves, and its epoch, which changes whenever it stops or starts serving. */
+  executionOf(address: string): { up: boolean; epoch: number };
   /** The component instance owning a port. */
   memberAt(address: string): string;
   beginWork(item: Item): void;
@@ -441,12 +442,12 @@ class MountedConnector<Item extends ConnectorItem> {
     return (sender: ResolvedConnectorAttachment, { item, resume }: Departure<Item>) => {
       const branch = env.derive(item, this.reference);
       env.transfer(sender.endpoint, receiver.endpoint, branch, transfer.delayMs, () => {
-        const host = env.hostOf(receiver.endpoint);
-        if (!host.up) {
+        const execution = env.executionOf(receiver.endpoint);
+        if (!execution.up) {
           this.reject('Join unavailable', 'The join receiver is down', branch);
           return;
         }
-        const { epoch } = host;
+        const { epoch } = execution;
         const request = env.requestOf(branch);
         const earlier = held.get(request);
         if (earlier && earlier.epoch !== epoch) releaseHeld(request, earlier.epoch);

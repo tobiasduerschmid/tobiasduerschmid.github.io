@@ -196,6 +196,10 @@ body.sebook-layout #main-content .architecture-studio .studio-panel > h2::after 
 /* A legend is a sub-heading of the element: above paragraph size, below the element heading (h4) above it. */
 .architecture-studio .studio-subgroup legend { font-size: 1.1em; font-weight: 700; }
 .architecture-studio .studio-subgroup .studio-actions { margin-block-start: .5em; }
+/* A watchdog's Watched components: one row per component, its name beside the button that stops watching it. */
+.architecture-studio .studio-watch-list { margin: 0 0 .6em; padding: 0; list-style: none; }
+.architecture-studio .studio-watch-row { display: flex; flex-wrap: wrap; align-items: center; gap: .3em .8em; margin-block: .3em; }
+.architecture-studio .studio-watch-member { font-weight: 600; overflow-wrap: anywhere; }
 
 .architecture-studio .studio-behavior,
 .architecture-studio .studio-trace {
@@ -266,6 +270,13 @@ body.sebook-layout #main-content .architecture-studio .studio-panel > h2::after 
   font: inherit;
   color: var(--studio-text);
   border: 0;
+}
+
+/* The focusable region around a table is what scrolls. The site's narrow-screen rule turns every chapter table
+   into a scroller of its own, which a keyboard cannot reach; a Studio table stays a table inside its region. */
+:is(#main-content, html) .architecture-studio .studio-table-scroll table {
+  display: table;
+  overflow: visible;
 }
 
 .architecture-studio .studio-table-scroll caption {

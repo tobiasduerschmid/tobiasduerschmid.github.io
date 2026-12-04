@@ -3,6 +3,7 @@ import { connectorScopeIds } from './diagram-connectors.mjs';
 import { unusedId } from './diagram-edit-utils.mjs';
 import { diagramScope } from './diagram-projection.mjs';
 import { memberPortInUse } from './diagram-references.mjs';
+import { isAvailabilityView } from './monitoring-filter.mjs';
 
 /** Copy the selected occurrence, retaining its type and allocation with a fresh stream identity. */
 export function duplicateDiagramComponent(model, view, member) {
@@ -37,8 +38,10 @@ export function componentTypeChoices(model, view, member) {
   const draft = structuredClone(model);
   const placement = diagramScope(draft, view).instances.find(instance => instance.id === member.id);
 
+  // The Architecture view does not show watchdogs, so a component there does not become one (spec section 6).
+  const hidesWatchdogs = view.kind === 'topology' && !isAvailabilityView(view);
   return model.types.filter(type => type !== current).map(type => {
-    let issue = interfaceIssue(type, usedPorts, current);
+    let issue = hidesWatchdogs && type.watch ? 'Watchdogs are added in the Availability view.' : interfaceIssue(type, usedPorts, current);
     if (!issue) {
       placement.type = type.id;
       [issue] = validateArchitecture(draft).map(entry => entry.message);

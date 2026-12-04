@@ -1,5 +1,6 @@
 import { createLoadBalancerType } from './analysis.mjs';
 import { unusedId } from './diagram-edit-utils.mjs';
+import { monitoringEvents } from './model.mjs';
 
 /*
  * Starting points for a new component type. Each kind is a working type a student can place and run at
@@ -10,6 +11,10 @@ const serviceTimeMs = 10;
 const event = id => ({ id, event: 'Event' });
 const outcome = (emit, probability = 1) => ({ probability, durationMs: serviceTimeMs, emit });
 const handler = (input, ...outcomes) => ({ input, outcomes });
+// A watchdog's Watch sends and takes in its monitoring messages itself, so its ports need no handler (spec section 2).
+const watchdog = (method, timeoutMs, ports) => ({ ...ports, handlers: [],
+  watch: { method, intervalMs: 1000, timeoutMs, onFailure: 'restart', ...(ports.outputs.length && { output: ports.outputs[0].id }),
+    input: ports.inputs[0].id } });
 
 const kinds = [
   {
@@ -45,10 +50,24 @@ const kinds = [
     describe: 'Passes each event to the next of the components it connects to, in turn.',
     build: id => createLoadBalancerType({ id, event: 'Event', policy: 'round-robin' }),
   },
+  {
+    id: 'ping-echo-watchdog', label: 'Ping/echo watchdog', prefix: 'PingEchoWatchdog',
+    describe: 'Pings the components it watches every interval and restarts one that does not answer in time.',
+    build: id => ({ id, ...watchdog('ping-echo', 200, {
+      inputs: [{ id: 'echo', event: monitoringEvents.echo }], outputs: [{ id: 'ping', event: monitoringEvents.ping }] }) }),
+  },
+  {
+    id: 'heartbeat-watchdog', label: 'Heartbeat watchdog', prefix: 'HeartbeatWatchdog',
+    describe: 'Expects a heartbeat from every component it watches and restarts one that stays silent too long.',
+    build: id => ({ id, ...watchdog('heartbeat', 2000, { inputs: [{ id: 'heartbeat', event: monitoringEvents.heartbeat }], outputs: [] }) }),
+  },
 ];
 
 /** The kinds a palette offers, in order: the processor first, as New component creates it. */
 export const componentKinds = kinds.map(({ id, label, describe }) => ({ id, label, describe }));
+
+/** Whether the kind makes a watchdog, which the Availability view offers instead of the Architecture view. */
+export const isWatchdogKind = kindId => kindId === 'ping-echo-watchdog' || kindId === 'heartbeat-watchdog';
 
 /** Append a new component type of the given kind to the design and return it. */
 export function createComponentKind(model, kindId) {

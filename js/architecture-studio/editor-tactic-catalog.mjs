@@ -1,7 +1,7 @@
 // Renders the tactic catalog as cards grouped by quality and category, each category a disclosure that names its
 // count. Each card states the approach, what the tactic promotes and inhibits, and how the Studio expresses it,
-// with one action: use a recorded tactic, or show where its property is changed. The host decides what those
-// actions do, and which category fits where the student came from.
+// with its action: use a recorded tactic, show where its property is changed, or add a watchdog of a kind. The host
+// decides what those actions do, and which category fits where the student came from.
 import { tacticCatalog } from './tactic-catalog.mjs';
 
 function element(document, tag, text, className) {
@@ -21,6 +21,18 @@ function studioText(entry) {
   return entry.studio.kind === 'none' ? `${entry.inStudio} ${entry.studio.reason}` : entry.inStudio;
 }
 
+const watchdogLabels = { 'ping-echo': 'Add a ping/echo watchdog', heartbeat: 'Add a heartbeat watchdog' };
+
+/** The card's actions as `[label, run]` pairs: one per watchdog kind it adds, or its one rewrite or property action. */
+function actionsOf(entry, host) {
+  const { studio } = entry;
+  if (studio.kind === 'watchdog') {
+    return (studio.method ? [studio.method] : Object.keys(watchdogLabels)).map(method => [watchdogLabels[method], () => host.watch(method)]);
+  }
+  const action = { rewrite: ['Use this tactic', host.use], property: ['Show where to change it', host.locate] }[studio.kind];
+  return action ? [[action[0], () => action[1](entry)]] : [];
+}
+
 function card(document, entry, host) {
   const item = element(document, 'li', undefined, 'studio-tactic-card');
   const heading = element(document, 'h4', entry.name);
@@ -31,14 +43,17 @@ function card(document, entry, host) {
     facts.append(element(document, 'dt', term), element(document, 'dd', value));
   }
   item.append(heading, facts);
-  const action = { rewrite: ['Use this tactic', host.use], property: ['Show where to change it', host.locate] }[entry.studio.kind];
-  if (action) {
-    const [label, run] = action;
+  const buttons = actionsOf(entry, host).map(([label, run]) => {
     const button = element(document, 'button', label);
     button.type = 'button';
     button.setAttribute('aria-label', `${label}: ${entry.name}`);
-    button.addEventListener('click', () => run(entry));
-    item.append(button);
+    button.addEventListener('click', run);
+    return button;
+  });
+  if (buttons.length) {
+    const actions = element(document, 'div', undefined, 'studio-actions studio-tactic-actions');
+    actions.append(...buttons);
+    item.append(actions);
   }
   return item;
 }
@@ -57,7 +72,7 @@ function category(document, quality, name, members, host) {
 
 /**
  * Fill `container` with the catalog. `host.use(entry)` runs a recorded tactic; `host.locate(entry)` opens its
- * property. Returns `{ openCategory(fit) }`, which opens the category `fit` names (`{ quality, category }`) and
+ * property; `host.watch(method)` adds a watchdog of that kind, 'ping-echo' or 'heartbeat'. Returns `{ openCategory(fit) }`, which opens the category `fit` names (`{ quality, category }`) and
  * closes the others; a null `fit` closes them all.
  */
 export function renderTacticCatalog(container, host) {

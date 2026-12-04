@@ -5,7 +5,10 @@
 // toolbar control and keeps the choices for the page session only.
 import { connectorInstanceNode } from './diagram-connectors.mjs';
 import { connectorCrossings } from './diagram-network.mjs';
+import { availabilityRows, watchRows } from './availability-results.mjs';
 import { hostRows, timeRows } from './result-findings.mjs';
+import { count, percent } from './result-numbers.mjs';
+import { isAvailabilityView } from './monitoring-filter.mjs';
 
 const workloadView = { kind: 'workload' };
 const deploymentView = { kind: 'deployment' };
@@ -34,6 +37,26 @@ function connectorResultText(row) {
   const parts = [`${grouped.format(row.completed)} delivered`, isNumber(row.waitingMs) ? `wait ${ms(row.waitingMs)}` : 'not buffered'];
   if (row.rejected > 0) parts.push(`${grouped.format(row.rejected)} dropped`);
   return parts.join(' · ');
+}
+
+/**
+ * What a component that can fail adds to its result row: its uptime and mean time to repair, from its row of
+ * `availabilityRows`. Null while it has not failed, so a run without failures adds nothing.
+ */
+export function availabilityResultText(row) {
+  if (!row.failures) return null;
+  const parts = [];
+  if (isNumber(row.uptime)) parts.push(`up ${percent(row.uptime)}`);
+  if (isNumber(row.repairMs)) parts.push(`repaired in ${ms(row.repairMs)}`);
+  return parts.length ? parts.join(' · ') : null;
+}
+
+/** A watchdog's result row from its rows of `watchRows`: detections and unnecessary restarts, null before its first check. */
+export function watchdogResultText(watches) {
+  if (!watches.some(watch => watch.checksSent > 0)) return null;
+  const detected = watches.reduce((total, watch) => total + watch.detected, 0);
+  const restarts = watches.reduce((total, watch) => total + watch.unnecessaryRestarts, 0);
+  return `${grouped.format(detected)} detected · ${count(restarts, 'unnecessary restart')}`;
 }
 
 /** A host's share of busy lanes, rounded as the Host utilization table rounds it. */
@@ -97,12 +120,34 @@ function resultRows(graph, view, { inspection, result }) {
   // Time-table order puts the longest waits first; on a card, rows follow the authored order of the members.
   const rows = timeRows(result, inspection).filter(row => own[row.kind])
     .sort((left, right) => left.id.localeCompare(right.id));
+  const text = isAvailabilityView(view) ? availabilityText(result, inspection) : measuredText;
   return rows.flatMap(row => {
     const place = placeMeasured(graph, row.id, own[row.kind]);
     if (!place) return [];
-    const text = row.kind === 'component' ? componentResultText(row) : connectorResultText(row);
-    return [{ node: place.node, row: { kind: 'results', text: `${place.prefix}${text}` } }];
+    return [{ node: place.node, row: { kind: 'results', text: `${place.prefix}${text(row)}` } }];
   });
+}
+
+/** The result text of a measured element in the Architecture: a component's services and a connector's deliveries. */
+function measuredText(row) {
+  return row.kind === 'component' ? componentResultText(row) : connectorResultText(row);
+}
+
+/**
+ * The result text of a measured element in the Availability view: a watchdog's detections once it has checked, and a
+ * component's services followed by its uptime and repair time once it has failed (spec section 6).
+ */
+function availabilityText(result, inspection) {
+  const availability = new Map(availabilityRows(result, inspection).map(row => [row.id, row]));
+  const watches = watchRows(result, inspection);
+  return row => {
+    if (row.kind !== 'component') return measuredText(row);
+    const own = watches.filter(watch => watch.watchdog === row.id);
+    const watchdog = own.length && watchdogResultText(own);
+    if (watchdog) return watchdog;
+    const uptime = availability.has(row.id) && availabilityResultText(availability.get(row.id));
+    return uptime ? `${measuredText(row)} · ${uptime}` : measuredText(row);
+  };
 }
 
 const overlaySources = { allocation: allocationRows, workloads: workloadRows, results: resultRows };

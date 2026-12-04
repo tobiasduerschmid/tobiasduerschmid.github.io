@@ -47,13 +47,13 @@ test('the catalog offers eight connectors, each with its kind, base type name an
 });
 
 test('the Architecture palette lists the catalog in Connectors, each described, before the library connector types', async () => {
-  const { diagramSnapshot, typedConnectorKinds } = await api();
+  const { diagramSnapshot, monitoringConnectorKinds, typedConnectorKinds } = await api();
   const model = await relayWithFreeOutputs();
   model.connectorTypes = [{ id: 'Bus', kind: 'broadcast', roles: [
     { id: 'send', direction: 'input', event: 'Alert' }, { id: 'take', direction: 'output', event: 'Alert' }] }];
   const connectors = diagramSnapshot(model, topology).palette.filter(tool => tool.group === 'Connectors' && !tool.choices);
   assert.deepEqual(connectors.map(tool => tool.id),
-    [...typedConnectorKinds.map(entry => `connector-kind:${entry.id}`), 'connector-type:Bus']);
+    [...[...typedConnectorKinds, ...monitoringConnectorKinds].map(entry => `connector-kind:${entry.id}`), 'connector-type:Bus']);
   for (const [index, entry] of typedConnectorKinds.entries()) {
     assert.equal(connectors[index].label, entry.label);
     assert.equal(connectors[index].note, entry.describe);

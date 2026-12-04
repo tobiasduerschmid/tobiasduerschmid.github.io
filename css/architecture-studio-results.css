@@ -11,6 +11,7 @@
   --studio-nonrisk-bg: #eaf6ed;
   --studio-bar: #175a92;
   --studio-bar-track: #dbe5ef;
+  --studio-serving: #a6d8b2;
 }
 
 html.dark-mode .architecture-studio {
@@ -22,6 +23,7 @@ html.dark-mode .architecture-studio {
   --studio-nonrisk-bg: #1e3b2a;
   --studio-bar: #a2cefa;
   --studio-bar-track: #31475e;
+  --studio-serving: #3d7d4e;
 }
 
 .architecture-studio .studio-result-section {
@@ -204,6 +206,115 @@ html.dark-mode .architecture-studio {
   inline-size: fit-content;
 }
 
+/* Availability over time: one band per element along the first run. Each state has its own pattern as well as its
+   own color (serving solid, failed striped, starting dotted, host down cross-hatched), a line separates neighboring
+   intervals, and a watchdog's restart is a mark with a sign under the band. The interval table repeats it in words. */
+.architecture-studio .studio-availability > h4 { margin: 1em 0 .2em; font-size: 1.2em; }
+
+.architecture-studio :is(.studio-availability-segments > span, .studio-availability-swatch) { background: var(--studio-state-fill); }
+.architecture-studio .studio-availability .is-serving { --studio-state-fill: var(--studio-serving); }
+.architecture-studio .studio-availability .is-failed {
+  --studio-state-fill: repeating-linear-gradient(135deg, var(--studio-risk) 0 .15em, var(--studio-risk-bg) .15em .45em);
+}
+.architecture-studio .studio-availability .is-starting {
+  --studio-state-fill: radial-gradient(circle, var(--studio-sensitivity) .12em, transparent .14em) 0 0 / .45em .45em, var(--studio-sensitivity-bg);
+}
+.architecture-studio .studio-availability .is-host-down {
+  --studio-state-fill:
+    repeating-linear-gradient(45deg, var(--studio-text) 0 .1em, transparent .1em .45em),
+    repeating-linear-gradient(-45deg, var(--studio-text) 0 .1em, transparent .1em .45em),
+    var(--studio-surface);
+}
+
+.architecture-studio .studio-availability-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .3em 1.2em;
+  margin: .4em 0 .6em;
+  padding: 0;
+  list-style: none;
+}
+.architecture-studio .studio-availability-legend > li { display: inline-flex; align-items: center; gap: .4em; }
+.architecture-studio .studio-availability-swatch {
+  display: inline-block;
+  inline-size: 1.8em;
+  block-size: 1em;
+  border: 1px solid var(--studio-text);
+}
+
+.architecture-studio .studio-availability-band {
+  display: grid;
+  gap: .5em;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.architecture-studio :is(.studio-availability-row, .studio-availability-axis) {
+  display: grid;
+  grid-template-columns: 8em minmax(0, 1fr);
+  gap: .6em;
+  align-items: start;
+}
+.architecture-studio .studio-availability-name { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+
+/* Room under the track for the signs of the marks. */
+.architecture-studio .studio-availability-track { position: relative; padding-block-end: 1.3em; }
+.architecture-studio .studio-availability-segments {
+  position: relative;
+  block-size: 1.5em;
+  overflow: hidden;
+  background: var(--studio-bg);
+  border: 1px solid var(--studio-border);
+}
+.architecture-studio .studio-availability-segments > span {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: var(--studio-start);
+  inline-size: var(--studio-width);
+  box-shadow: inset 1px 0 0 var(--studio-text);
+}
+
+.architecture-studio .studio-availability-mark {
+  position: absolute;
+  inset-block: 0 1.3em;
+  inset-inline-start: clamp(.5em, var(--studio-position), calc(100% - .5em));
+  border-inline-start: .15em solid var(--studio-text);
+}
+.architecture-studio .studio-availability-mark.is-unnecessary-restart { border-inline-start: .15em dashed var(--studio-risk); }
+.architecture-studio :is(.studio-availability-mark, .studio-availability-mark-sample)::after {
+  content: "\25B2";
+  color: var(--studio-text);
+  line-height: 1.2;
+}
+.architecture-studio .studio-availability-mark::after {
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline-start: 0;
+  transform: translateX(-50%);
+}
+.architecture-studio :is(.studio-availability-mark, .studio-availability-mark-sample).is-unnecessary-restart::after {
+  content: "\2715";
+  color: var(--studio-risk);
+  font-weight: 700;
+}
+
+.architecture-studio .studio-availability-axis {
+  margin: -.2em 0 .4em;
+  color: var(--studio-muted);
+  font-size: .9em;
+  font-variant-numeric: tabular-nums;
+}
+.architecture-studio .studio-availability-axis > span:last-child { justify-self: end; }
+/* The axis spans the tracks only: its first label sits under the start of the band, after the names. */
+.architecture-studio .studio-availability-axis > span:first-child { grid-column: 2; grid-row: 1; }
+.architecture-studio .studio-availability-axis > span:last-child { grid-column: 2; grid-row: 1; }
+.architecture-studio .studio-availability-omitted { margin: 0 0 .5em; font-weight: 600; }
+
+@media (max-width: 40em) {
+  .architecture-studio :is(.studio-availability-row, .studio-availability-axis) { grid-template-columns: minmax(0, 1fr); gap: .15em; }
+  .architecture-studio .studio-availability-axis > span:is(:first-child, :last-child) { grid-column: 1; }
+}
+
 @media print {
   .architecture-studio,
   html.dark-mode .architecture-studio {
@@ -215,6 +326,7 @@ html.dark-mode .architecture-studio {
     --studio-nonrisk-bg: #fff;
     --studio-bar: #175a92;
     --studio-bar-track: #fff;
+    --studio-serving: #a6d8b2;
   }
 
   /* Paper cannot open a disclosure: print every measurement table. */
@@ -228,4 +340,9 @@ html.dark-mode .architecture-studio {
   /* The print reset clears every background; the bars are data, so they keep their fill. */
   .architecture-studio :is(.studio-latency-typical, .studio-meter > span) { background: var(--studio-bar) !important; }
   .architecture-studio :is(.studio-latency-within, .studio-latency-worst) { background: var(--studio-text) !important; }
+  /* The band is data: its fills and patterns print, and a band stays whole on its page. */
+  .architecture-studio :is(.studio-availability-band, .studio-availability-legend) { print-color-adjust: exact; }
+  .architecture-studio :is(.studio-availability-segments > span, .studio-availability-swatch) { background: var(--studio-state-fill) !important; }
+  .architecture-studio .studio-availability-segments { background: var(--studio-bg) !important; }
+  .architecture-studio .studio-availability-row { break-inside: avoid; }
 }

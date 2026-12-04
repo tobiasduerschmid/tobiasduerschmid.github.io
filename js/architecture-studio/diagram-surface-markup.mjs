@@ -93,8 +93,9 @@ export function diagramTool(document, item) {
     button.setAttribute('aria-description', item.disabled);
     button.title = item.disabled;
   }
-  // A tool a declared style allows says so; inside a menu its note is shown beside it instead.
-  if (item.inStyle && !item.menu) {
+  // A tool's note, such as what a watchdog kind does or that a declared style allows it, is its description; inside a
+  // menu the note is shown beside it instead.
+  if (item.note && !item.menu) {
     button.setAttribute('aria-description', item.note);
     button.title = item.note;
   }
@@ -283,6 +284,15 @@ export function diagramNode(document, node) {
     card.prepend(styleRole);
   }
   if (node.detail && !occurrence) card.append(textSpan(document, 'studio-diagram-node-detail', node.detail));
+  // A component's tagged values, such as a watchdog's interval and timeout, under its title as on a connector box. As on
+  // a line, the name stays the visible title (WCAG 2.5.3) and the values are read once, as the title's description.
+  let tagLine;
+  if (node.tags && node.notation === 'component') {
+    tagLine = textSpan(document, 'studio-diagram-node-detail studio-uml-tags', node.tags.join(', '));
+    tagLine.setAttribute('aria-hidden', 'true');
+    header.after(tagLine);
+    if (label.tagName === 'BUTTON') label.setAttribute('aria-description', node.tags.join(', '));
+  }
 
   const ports = (node.ports ?? []).map(port => diagramPort(document, node, port));
   if (ports.length) {
@@ -300,7 +310,9 @@ export function diagramNode(document, node) {
   const compartment = document.createElement('div');
   compartment.className = 'studio-uml-compartment';
   card.append(compartment);
-  return { node, card, label, ports, compartment, dot, styleRole };
+  // Display-only lines that make a card taller than where it was placed; the layout keeps them clear of the cards below.
+  const annotations = [styleRole, tagLine].filter(Boolean);
+  return { node, card, label, ports, compartment, dot, annotations };
 }
 
 export function diagramEdge(document, markerId, edge, name) {

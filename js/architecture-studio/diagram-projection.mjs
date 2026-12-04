@@ -7,10 +7,15 @@ import {
 } from './diagram-network.mjs';
 import { networkProfiles, profileFor } from './network-profiles.mjs';
 import { arrivalLine, experimentLine, responseMeasureLine } from './workload-summary.mjs';
-import { componentKinds } from './component-kinds.mjs';
-import { connectorTypeLabel, drawChoices, lineLabel, typedConnectorKinds } from './connector-catalog.mjs';
+import { componentKinds, isWatchdogKind } from './component-kinds.mjs';
+import {
+  connectorTypeLabel, drawChoices, isMonitoringType, lineLabel, monitoringConnectorKinds, monitoringPlacement, typedConnectorKinds,
+} from './connector-catalog.mjs';
 import { styleRoleLabels, styleVocabulary } from './style-guidance.mjs';
 import { connectorElementsView, connectorView } from './diagram-connector-view.mjs';
+import { lifecycleTags, watchdogTags } from './watch-summary.mjs';
+import { typePortAttached } from './watch-edits.mjs';
+import { isAvailabilityView, withoutMonitoring } from './monitoring-filter.mjs';
 
 const handle = (node, port) => ({ node, port });
 const port = (id, label, direction, event) => ({ id, label, direction, event });
@@ -19,9 +24,12 @@ const output = (id, label, event) => port(id, label, 'output', event);
 const tool = (id, label, disabled) => ({ id, label, ...(disabled && { disabled }) });
 const inGroup = (group, tools) => tools.map(item => ({ ...item, group }));
 const moreKinds = 'More component kinds';
+const kindTool = kind => ({ ...tool(`component-kind:${kind.id}`, kind.label), note: kind.describe });
 // New component already makes the processor; the other kinds wait behind More component kinds.
-const kindTools = () => componentKinds.filter(kind => kind.id !== 'processor')
-  .map(kind => ({ ...tool(`component-kind:${kind.id}`, kind.label), menu: moreKinds, note: kind.describe }));
+const kindTools = () => componentKinds.filter(kind => kind.id !== 'processor').map(kind => ({ ...kindTool(kind), menu: moreKinds }));
+// The Architecture offers no watchdog kind: watchdogs are added in the Availability view (spec section 6).
+const workKindTools = () => kindTools().filter(item => !isWatchdogKind(item.id.slice('component-kind:'.length)));
+const watchdogTools = () => inGroup('Watchdogs', componentKinds.filter(kind => isWatchdogKind(kind.id)).map(kindTool));
 const connectorCatalog = 'Connector catalog';
 /** Tools whose choice value a declared style allows come first, marked `inStyle` and noted as allowed by the style. */
 function inStyleFirst(tools, style, valueOf) {
@@ -30,17 +38,20 @@ function inStyleFirst(tools, style, valueOf) {
   const marked = item => ({ ...item, inStyle: true, note: [`Allowed by ${style.label}.`, item.note].filter(Boolean).join(' ') });
   return [...tools.filter(allowed).map(marked), ...tools.filter(item => !allowed(item))];
 }
-const catalogTools = style => inStyleFirst(typedConnectorKinds
+// The monitoring connectors are listed after the others, unavailable: connecting a watchdog creates them.
+const catalogTools = style => [...inStyleFirst(typedConnectorKinds
   .map(entry => ({ ...tool(`connector-kind:${entry.id}`, entry.label), menu: connectorCatalog, note: entry.describe })),
-style, item => `kind:${item.id.slice('connector-kind:'.length)}`);
-const libraryConnectorTools = (model, style) => inStyleFirst((model.connectorTypes ?? [])
+style, item => `kind:${item.id.slice('connector-kind:'.length)}`),
+...monitoringConnectorKinds.map(entry => ({ ...tool(`connector-kind:${entry.id}`, entry.label, true), menu: connectorCatalog,
+  note: monitoringPlacement }))];
+const libraryConnectorTools = (model, style) => inStyleFirst((model.connectorTypes ?? []).filter(item => !isMonitoringType(item))
   .map(item => tool(`connector-type:${item.id}`, item.id)), style, item => item.id.slice('connector-type:'.length));
 // Not a tool: the choice of what a port-to-port drag creates, first in the Connector catalog. The editor holds the value.
 const newConnectors = style => ({ id: 'new-connectors', label: 'New connectors', choices: drawChoices(style), menu: connectorCatalog });
 const memberKind = record => ('definition' in record ? 'assembly' : 'instance');
 const memberId = record => `${memberKind(record)}:${record.id}`;
 const typeView = typeId => ({ kind: 'behavior', typeId });
-const assemblyView = assembly => ({ kind: 'topology', assembly });
+const assemblyView = (assembly, from) => ({ kind: 'topology', assembly, ...(isAvailabilityView(from) && { concern: from.concern }) });
 const definitionLabel = definition => definition.label?.trim() || definition.id;
 
 function node(kind, record, options = {}) {
@@ -88,15 +99,32 @@ export function diagramAddresses(scope, nodes) {
   return { endpoint, addresses };
 }
 
-function memberNode(model, record) {
+/** A member's card; an assembly opens in the topology view `from` was, Architecture or Availability. */
+function memberNode(model, record, from) {
   const definition = memberDefinition(model, record);
   return node(memberKind(record), record, {
     notation: 'component',
     detail: definitionLabel(definition),
     ports: [...definition.inputs.map(item => input(item.id, item.id, item.event)),
       ...definition.outputs.map(item => output(item.id, item.id, item.event))],
-    open: 'definition' in record ? assemblyView(record.definition) : typeView(record.type),
+    open: 'definition' in record ? assemblyView(record.definition, from) : typeView(record.type),
   });
+}
+
+/**
+ * What a component occurrence's card adds in the Availability view: a watchdog's «watchdog» stereotype with its interval and
+ * timeout, and any component's mean time to failure and startup time that differ from the defaults, as tagged values.
+ */
+function lifecycleNotation(model, record) {
+  if ('definition' in record) return {};
+  const { watch } = memberDefinition(model, record);
+  const tags = [...(watch ? watchdogTags(watch) : []), ...lifecycleTags(record)];
+  return { ...watchdogStereotype(model, record), ...(tags.length && { tags }) };
+}
+
+/** A watchdog's «watchdog» stereotype, which marks its card in the Availability and the Deployment view. */
+function watchdogStereotype(model, record) {
+  return !('definition' in record) && memberDefinition(model, record).watch ? { stereotypes: ['watchdog'] } : {};
 }
 
 /** A line's non-default properties, as the tagged values its caption shows after the stereotype. */
@@ -105,8 +133,9 @@ function lineTags(link) {
   return tags.length ? tags : undefined;
 }
 
-/** A call–return connector says whether its caller waits for the reply or continues. */
+/** A call–return connector says whether its caller waits for the reply or continues; a monitoring connector's elements are fixed, so it says nothing. */
 function connectorTags(type, settings) {
+  if (isMonitoringType(type)) return undefined;
   const reply = connectorElements(type, settings).find(element => element.element === 'reply');
   return reply && [`caller = ${reply.callerWaits ? 'waits' : 'continues'}`];
 }
@@ -172,17 +201,68 @@ function namedConnectorArms(model, scope, endpoint) {
   }));
 }
 
+/** Columns for a topology's cards; inside an assembly, its public inputs come first and its public outputs last. */
+function setScopeColumns(nodes, edges, nested) {
+  setTopologyColumns(nodes, edges);
+  if (!nested) return;
+  const placements = nodes.filter(item => item.kind !== 'input' && item.kind !== 'output');
+  for (const item of nodes) if (item.kind === 'input') item.column = 0;
+  for (const item of placements) item.column = Math.max(1, item.column ?? 1);
+  const last = Math.max(1, ...placements.map(item => item.column)) + 1;
+  for (const item of nodes) if (item.kind === 'output') item.column = last;
+}
+
+/**
+ * The Availability graph: the Architecture's cards in the Architecture's columns, so that an unsaved card sits where
+ * it does there, followed by the watchdogs in the first column and their monitoring connectors in the next.
+ */
+function withMonitoringAfter(architecture, drawn, nested) {
+  const columns = new Map(architecture.nodes.map(item => [item.id, item.column]));
+  const first = nested ? 1 : 0;
+  for (const item of drawn.nodes) {
+    const column = columns.has(item.id) ? columns.get(item.id) : first + Number(item.kind === 'connector-instance');
+    if (column !== undefined) item.column = column;
+  }
+  const shown = item => columns.has(item.id);
+  return { nodes: [...drawn.nodes.filter(shown), ...drawn.nodes.filter(item => !shown(item))], edges: drawn.edges };
+}
+
+const availabilityHint = 'Availability shows the Architecture diagram with what concerns availability: failure and startup times, '
+  + 'watchdogs, and their Ping/echo or Heartbeat connectors. Add a watchdog from the palette, then drag from its port onto a component.';
+
+/**
+ * The palette of a topology: the Availability view offers only the watchdog kinds, which the Architecture leaves out,
+ * together with the watchdog types, whose occurrences the Architecture would not show.
+ */
+function topologyPalette(model, scope, view, publicPorts) {
+  if (isAvailabilityView(view)) return watchdogTools();
+  const style = view.assembly ? null : styleVocabulary(model);
+  return [
+    ...inGroup('New', [tool('component', 'New component'), ...workKindTools()]),
+    ...inGroup('Reuse a type', [...model.types.filter(item => !item.watch).map(item => tool(`type:${item.id}`, item.id)),
+      ...assemblyTools(model, scope)]),
+    ...inGroup('Connectors', [newConnectors(style), ...catalogTools(style), ...libraryConnectorTools(model, style)]),
+    ...inGroup('Public ports', publicPorts),
+  ];
+}
+
+/**
+ * The component-and-connector diagram of a scope. The Architecture view leaves out everything monitoring adds
+ * (`withoutMonitoring`); the Availability view of the same scope shows it, with the life-cycle tags, at the same saved
+ * positions, since both share the layout key.
+ */
 function topology(model, view) {
   const scope = diagramScope(model, view);
+  const availability = isAvailabilityView(view);
+  const nested = Boolean(view.assembly);
   // The design's declared style shows on the top-level Architecture: roles as stereotypes, its connectors first.
-  const style = view.assembly ? null : styleVocabulary(model);
-  const roles = view.assembly ? new Map() : styleRoleLabels(model);
-  const styled = item => (roles.has(item.record.id) ? { ...item, stereotypes: roles.get(item.record.id) } : item);
+  const roles = nested ? new Map() : styleRoleLabels(model);
+  const styled = item => (roles.has(item.record.id) ? { ...item, stereotypes: [...(item.stereotypes ?? []), ...roles.get(item.record.id)] } : item);
   const placements = [
-    ...diagramMembers(scope).map(item => ({ ...memberNode(model, item), role: Boolean(view.assembly) })),
-    ...(scope.connectorInstances ?? []).map(item => namedConnectorNode(model, item, Boolean(view.assembly))),
+    ...diagramMembers(scope).map(item => ({ ...memberNode(model, item, view), ...(availability && lifecycleNotation(model, item)), role: nested })),
+    ...(scope.connectorInstances ?? []).map(item => namedConnectorNode(model, item, nested)),
   ].map(styled);
-  const { endpoint, addresses } = diagramAddresses(scope, placements);
+  const { endpoint } = diagramAddresses(scope, placements);
   const inputs = (scope.inputs ?? []).map(item => boundaryNode(item, 'input'));
   const outputs = (scope.outputs ?? []).map(item => boundaryNode(item, 'output'));
   const nodes = [...inputs, ...placements, ...outputs];
@@ -196,25 +276,18 @@ function topology(model, view) {
   for (const item of outputs) edges.push({ ...edge('binding', item.id, endpoint(item.record.from), handle(item.id, item.record.id), 'Output binding', item.record),
     notation: 'delegation', caption: false, rewire: ['from'] });
   edges.push(...namedConnectorArms(model, scope, endpoint));
-  setTopologyColumns(nodes, edges);
-  if (view.assembly) {
-    for (const item of inputs) item.column = 0;
-    for (const item of placements) item.column = Math.max(1, item.column ?? 1);
-    const last = Math.max(1, ...placements.map(item => item.column)) + 1;
-    for (const item of outputs) item.column = last;
-  }
-  const publicPorts = view.assembly ? [
+  const architecture = withoutMonitoring({ nodes, edges }, model);
+  setScopeColumns(architecture.nodes, architecture.edges, nested);
+  const shown = availability ? withMonitoringAfter(architecture, { nodes, edges }, nested) : architecture;
+  const { addresses } = diagramAddresses(scope, architecture.nodes);
+  const publicPorts = nested ? [
     ...(addresses('input').length ? [tool('input', 'Public input')] : []),
     ...(addresses('output').length ? [tool('output', 'Public output')] : []),
   ] : [];
-  const palette = [
-    ...inGroup('New', [tool('component', 'New component'), ...kindTools()]),
-    ...inGroup('Reuse a type', [...model.types.map(item => tool(`type:${item.id}`, item.id)), ...assemblyTools(model, scope)]),
-    ...inGroup('Connectors', [newConnectors(style), ...catalogTools(style), ...libraryConnectorTools(model, style)]),
-    ...inGroup('Public ports', publicPorts),
-  ];
-  return { key: view.assembly ? `topology:${view.assembly}` : 'topology', title: view.assembly ? definitionLabel(scope) : 'Architecture',
-    notation: 'component', internalStructure: Boolean(view.assembly), nodes, edges, palette };
+  const label = nested ? definitionLabel(scope) : 'Architecture';
+  return { key: nested ? `topology:${view.assembly}` : 'topology', title: availability ? `${nested ? `${label} · ` : ''}Availability` : label,
+    notation: 'component', internalStructure: nested, nodes: shown.nodes, edges: shown.edges,
+    palette: topologyPalette(model, scope, view, publicPorts), ...(availability && { description: availabilityHint }) };
 }
 
 function deploymentMember(model, hostKind) {
@@ -222,7 +295,7 @@ function deploymentMember(model, hostKind) {
     const base = memberNode(model, record);
     const containers = 'definition' in record ? Object.entries(record.hosts)
       .map(([role, host]) => ({ host: `${hostKind}:${host}`, role })) : [{ host: `${hostKind}:${record.host}` }];
-    return { ...base, containers, role: hostKind === 'host-role', column: 0, ports: 'definition' in record
+    return { ...base, ...watchdogStereotype(model, record), containers, role: hostKind === 'host-role', column: 0, ports: 'definition' in record
       ? memberDefinition(model, record).hostRoles.map(role => output(`role:${role}`, role))
       : [{ ...output('host', 'Runs on'), editOnly: true }], record, open: base.open };
   };
@@ -398,6 +471,25 @@ function handlerDiagram(handler, handlerIndex) {
   return { nodes, edges };
 }
 
+const watchMethods = { 'ping-echo': 'Ping/echo', heartbeat: 'Heartbeat' };
+
+/**
+ * A watchdog type's Watch element, which belongs to its kind and is not removed, and each Heartbeat routine, removable
+ * while no occurrence's heartbeat output is attached to a watchdog (spec sections 2 and 3).
+ */
+function monitoringBehavior(model, type) {
+  const { watch } = type;
+  const routines = type.heartbeats ?? [];
+  return [
+    ...(watch ? [node('watch', watch, { id: 'watch', label: 'Watch', notation: 'action', column: 4, removable: false,
+      detail: `${watchMethods[watch.method]} · ${watchdogTags(watch).join(', ')}` })] : []),
+    ...routines.map(routine => node('heartbeat', routine, {
+      id: `heartbeat:${routine.output}`, label: routines.length > 1 ? `Heartbeat routine on ${routine.output}` : 'Heartbeat routine',
+      detail: `Sends on ${routine.output}`, notation: 'action', column: 4, removable: !typePortAttached(model, type.id, routine.output),
+    })),
+  ];
+}
+
 function behavior(model, view) {
   const type = diagramType(model, view);
   if (view.notation === 'state') return stateMachine(type);
@@ -415,7 +507,7 @@ function behavior(model, view) {
     ...(type.states ?? []).map(id => node('state', { id, initial: id === type.initialState }, {
       notation: 'state', detail: id === type.initialState ? 'Initial state' : 'Local state', column: 3, ports: [input('state', 'Set state')],
     })),
-    ...routes,
+    ...routes, ...monitoringBehavior(model, type),
   ];
   const settings = node('type', type, { notation: 'component', detail: 'Component type', presentation: nodes.length ? 'settings' : undefined });
   nodes.unshift(settings);

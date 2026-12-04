@@ -3,6 +3,7 @@
 // connector-runtime.ts, so neither depends on the other's choices.
 import { namedConnectorProtocols } from './named-connectors.ts';
 import type { ConnectorSettings, NamedConnectorKind } from './named-connectors.ts';
+import { isMonitoringKind } from './watch.ts';
 
 export type BufferScope = 'shared' | 'receiver';
 export type WhenFull = 'block' | 'drop-newest' | 'drop-oldest';
@@ -65,6 +66,9 @@ const presets: Readonly<Record<NamedConnectorKind, readonly ConnectorElement[]>>
   'competing-queue': freeze(queue),
   'correlated-join': freeze([{ element: 'join', timeoutMs: 1000 }, ...fanout('all')]),
   'call-return': freeze([...fanout('all'), { element: 'reply', timeoutMs: 1000, replyDelayMs: 0, callerWaits: true }]),
+  // The Reply's timeout is the watchdog's (watch.ts, `withWatchdogTimeout`); 200 ms is the default ping/echo timeout.
+  'ping-echo': freeze([...fanout('all'), { element: 'reply', timeoutMs: 200, replyDelayMs: 0, callerWaits: false }]),
+  heartbeat: freeze(fanout('all')),
 });
 
 /** The catalog kind as a composition of elements, with the catalog's default parameters. */
@@ -130,9 +134,11 @@ export function admitsSeveralReceivers(base: NamedConnectorKind): boolean {
 
 /**
  * The catalog kind an element list behaves as. `base` is the type's kind, which fixes how many receivers it may have:
- * a shared queue in front of several possible receivers is a competing-consumer queue.
+ * a shared queue in front of several possible receivers is a competing-consumer queue. A monitoring kind's elements are
+ * fixed, so it stays its own kind.
  */
 export function classifyElements(elements: readonly ConnectorElement[], base?: NamedConnectorKind): NamedConnectorKind {
+  if (base !== undefined && isMonitoringKind(base)) return base;
   const { join, shared, distribute, deliver, reply } = elementPipeline(elements);
   if (reply) return 'call-return';
   if (join) return 'correlated-join';

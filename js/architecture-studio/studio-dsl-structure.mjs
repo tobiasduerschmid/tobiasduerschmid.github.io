@@ -1,5 +1,5 @@
 import {
-  alternatives, fail, fieldPath, id, keyword, listOf, mapped, milliseconds, number, property, record, slot, symbolReference, text,
+  alternatives, fail, fieldPath, id, keyword, listOf, mapped, milliseconds, nullable, number, property, record, slot, symbolReference, text,
 } from './studio-dsl-schema.mjs';
 import { connectorAttachment, connectorDeclarations, splitConnectorDeclarations } from './studio-dsl-connectors.mjs';
 import { reviewGrammar } from './studio-dsl-review.mjs';
@@ -11,6 +11,7 @@ const typedId = (key, domain) => [id(), ':', id(key, domain)];
 
 const component = record(typedId('type', 'componentType'), [
   property('Host', 'host', symbolReference('host')), property('WaitingCapacity', 'queue', number), property('Stream', 'streamId', text),
+  property('MeanFailure', 'mttfMs', nullable(milliseconds, 'never')), property('Startup', 'startupMs', milliseconds),
 ], { optionalBody: true });
 
 const binding = record([id('role', 'assemblyHostRole'), 'To', id('host', 'host')]);

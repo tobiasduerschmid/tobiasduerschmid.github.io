@@ -5,7 +5,8 @@ import { mountStudioTools } from './editor-tools.mjs';
 import { studioExamples } from './examples.mjs';
 import { mountStudioHints } from './editor-hints.mjs';
 import { blankModel } from './model.mjs';
-import { diagramViews, mountDiagramEditor } from './diagram-editor.mjs';
+import { diagramViewKey, diagramViews, mountDiagramEditor } from './diagram-editor.mjs';
+import { shownLocation } from './monitoring-filter.mjs';
 import { diagramProblems, recordedConnection, runAdvisories } from './diagram-issues.mjs';
 import { mountStudioProblems, mountStudioReadiness } from './editor-problems.mjs';
 import { mountArchitectureReview } from './editor-review.mjs';
@@ -95,8 +96,9 @@ function mountStudio(root) {
   const showProblems = mountStudioProblems(diagnostics, showDiagramLocation);
   const showReadiness = mountStudioReadiness(root, showDiagramLocation);
 
-  function showDiagramLocation(target, { returnTo } = {}) {
-    const section = { behavior: 'library', workload: 'workload-diagram', deployment: 'deployment-diagram' }[target.view.kind];
+  function showDiagramLocation(location, { returnTo } = {}) {
+    const target = shownLocation(model, location);
+    const section = target.view.kind === 'behavior' ? 'library' : diagramViewKey(target.view);
     openView(section ?? target.view.kind);
     if (returnTo && results.contains(returnTo)) {
       requestLink = returnTo;
@@ -180,6 +182,7 @@ function mountStudio(root) {
       return commit(next, { notice });
     },
     openView, report, runAux: startJob, openProperty, showDiagramLocation, selection: () => diagram.selection(),
+    addWatchdog: method => diagram.addWatchdog(method),
   });
 
   const diagram = mountDiagramEditor(root, {
@@ -512,6 +515,7 @@ function mountStudio(root) {
         },
         applyRemedy(remedy, trigger) {
           if (remedy.kind === 'tactic') tools.useTactic(remedy.tactic, { kind: 'instance', record: { id: remedy.instanceId } });
+          else if (remedy.kind === 'watch') diagram.watchWithWatchdog(remedy.target, { returnTo: trigger });
           else if (remedy.field) openProperty(remedy.target, remedy, { returnTo: trigger });
           else showDiagramLocation(remedy.target, { returnTo: trigger });
         },

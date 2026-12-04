@@ -1,6 +1,7 @@
 // The top of Results: evidence before interpretation. Workload outcomes, the baseline controls, run checks,
-// where the time goes, ranked findings, and the limits of the evidence. The numbers and sentences come from
+// where the time goes, availability, ranked findings, and the limits of the evidence. The numbers and sentences come from
 // result-findings.mjs; this module only renders them.
+import { renderAvailabilitySection } from './editor-availability.mjs';
 import { mountStudioProblems } from './editor-problems.mjs';
 import { element, number, table } from './editor-result-format.mjs';
 import { onTimePercent } from './workload-summary.mjs';
@@ -16,7 +17,7 @@ const rate = value => (isNumber(value) ? `${rateFormat.format(value)} requests/s
 const kindWords = { risk: 'Risk', tradeoff: 'Tradeoff point', sensitivity: 'Sensitivity point', nonrisk: 'Nonrisk', note: 'Note' };
 const levelWords = { met: 'Deadline met', missed: 'Deadline missed', 'no-miss': 'No miss observed', undecided: 'Undecided', unknown: 'No verdict' };
 const stressWords = { heading: 'With 20% more arrivals', before: 'as tested', after: 'with 20% more arrivals' };
-const causeWords = { queueFull: 'queue full', hostDown: 'host down', noHandler: 'no matching handler' };
+const causeWords = { queueFull: 'queue full', hostDown: 'host down', noHandler: 'no matching handler', componentDown: 'component down' };
 
 function section(id, title, className) {
   const node = element('section', null, className);
@@ -320,7 +321,7 @@ export function renderResultSummary(result, context = {}) {
   const definitions = new Map((context.model?.workloads ?? context.workloadDefinitions ?? []).map(workload => [workload.id, workload]));
   const outcomes = outcomesOf(result, definitions);
   const outcomeNode = outcomeSection(result, outcomes, context);
-  const time = context.inspection ? [timeSection(result, context)] : [];
+  const time = context.inspection ? [timeSection(result, context), ...renderAvailabilitySection(result, context)] : [];
   return [outcomeNode, baselineControls(outcomes, context, outcomeNode), ...runChecks(context), ...time,
     findingSection(result, outcomes, definitions, context), limitsSection()];
 }

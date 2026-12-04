@@ -94,6 +94,7 @@ const rulePrimitives: Readonly<Record<ArchitectureRule['kind'], readonly string[
   'observation-exists': ['axiom:graph-members', 'axiom:workload'],
   'copy-instances': ['axiom:graph-copy', 'axiom:draw'],
   'copy-outgoing-bindings': ['axiom:graph-copy', 'axiom:graph-binding'],
+  'copy-monitoring-attachments': ['axiom:graph-copy', 'axiom:graph-binding'],
   'set-dispatch-mode': ['axiom:graph-update', 'protocol:dispatch'],
   'copy-dispatch-bindings': ['axiom:graph-copy', 'axiom:graph-binding', 'protocol:dispatch'],
   'set-waiting-capacity': ['axiom:graph-update', 'axiom:admission'],
@@ -215,7 +216,7 @@ export function buildDefinitionGraph(elaborated: InspectionModel, authored: Arch
     if (root) roots.push(id);
   };
   const applied = new Map<string, string[]>();
-  const editKinds = { instances: 'instance', connections: 'connection', types: 'component' };
+  const editKinds = { instances: 'instance', connections: 'connection', types: 'component', connectorInstances: 'connector-instance' };
   for (const application of elaborated.applications) {
     const key = `tactic-application:${application.id}`;
     const affected = application.edits.map(edit => `${editKinds[edit.collection]}:${edit.id}`);

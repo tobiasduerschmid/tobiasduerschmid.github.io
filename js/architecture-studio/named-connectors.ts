@@ -1,8 +1,9 @@
 import type { AssemblyDefinition, AssemblyExpansion } from './assembly.ts';
-import type { ArchitectureModel, ModelIssue } from './contracts.ts';
+import type { ArchitectureModel, ComponentType, ModelIssue } from './contracts.ts';
 import { missingHandlerIssue } from './model.mjs';
 import { classifyElements, connectorElements, elementIssues, elementPipeline, presetElements, settingTargets } from './connector-elements.ts';
 import type { ConnectorElement } from './connector-elements.ts';
+import { isMonitoringKind, isWatchedAttachment, monitoringIssues, monitoringLegs, watchRules, withWatchdogTimeout } from './watch.ts';
 
 export type ConnectorDirection = 'input' | 'output';
 export type ConnectorPhase = 'request' | 'reply';
@@ -90,6 +91,12 @@ export const namedConnectorProtocols = Object.freeze({
   'call-return': protocol({ label: 'Call–return', roles: [role('caller', 'input', 'Request', 'request'),
     role('callee', 'output', 'Request', 'request'), role('response', 'input', 'Reply', 'reply'), role('return', 'output', 'Reply', 'reply')],
     defaults: { delayMs: 0, replyDelayMs: 0, timeoutMs: 1000, blocking: true }, maximum: fanout }),
+  // The two monitoring kinds belong to a watchdog: one watchdog, any number of watched components (watch.ts).
+  'ping-echo': protocol({ label: 'Ping/echo', roles: [role('watchdog', 'input', 'Ping', 'request'),
+    role('monitored', 'output', 'Ping', 'request'), role('answer', 'input', 'Echo', 'reply'), role('report', 'output', 'Echo', 'reply')],
+    defaults: { delayMs: 0, replyDelayMs: 0 }, maximum: fanout }),
+  heartbeat: protocol({ label: 'Heartbeat', roles: [role('monitored', 'input', 'Heartbeat'), role('watchdog', 'output', 'Heartbeat')],
+    defaults: { delayMs: 0 }, maximum: fanout }),
 });
 
 export type NamedConnectorKind = keyof typeof namedConnectorProtocols;
@@ -142,9 +149,11 @@ function records(value: unknown, path: string, report: Report, limit = 64): [Row
   });
 }
 
-/** A setting is available when an element takes it; a pipe's buffer always blocks. */
-function settingProblem(key: string, setting: unknown, elements: readonly ConnectorElement[]): string | undefined {
+/** A setting is available when an element takes it; a pipe's buffer always blocks; a watchdog sets a monitoring connector's timing. */
+function settingProblem(key: string, setting: unknown, elements: readonly ConnectorElement[], kind: NamedConnectorKind): string | undefined {
   if (key === 'overflow' && classifyElements(elements) === 'pipe') return 'A pipe blocks its writer when full. Use a message queue to drop.';
+  if (isMonitoringKind(kind) && key === 'timeoutMs') return watchRules.watchdogTimeout;
+  if (isMonitoringKind(kind) && key === 'blocking') return 'This setting is unavailable for the selected protocol.';
   if (!settingTargets(elements).has(key as keyof ConnectorSettings)) return 'This setting is unavailable for the selected protocol.';
   const number = typeof setting === 'number' && Number.isFinite(setting);
   switch (key as keyof ConnectorSettings) {
@@ -160,14 +169,14 @@ function settingProblem(key: string, setting: unknown, elements: readonly Connec
   }
 }
 
-function checkSettings(value: unknown, elements: readonly ConnectorElement[], path: string, report: Report): value is ConnectorSettings {
+function checkSettings(value: unknown, elements: readonly ConnectorElement[], kind: NamedConnectorKind, path: string, report: Report): value is ConnectorSettings {
   if (!row(value)) {
     report(path, 'Enter a connector settings object.');
     return false;
   }
   let valid = true;
   for (const [key, setting] of Object.entries(value)) {
-    const problem = settingProblem(key, setting, elements);
+    const problem = settingProblem(key, setting, elements, kind);
     if (!problem) continue;
     report(`${path}.${key}`, problem);
     valid = false;
@@ -221,9 +230,11 @@ function readTypes(value: unknown, report: Report): Map<string, ConnectorType> {
     }
     const descriptor = namedConnectorProtocols[program];
     const fields = checkRoles(roles, descriptor, `${path}.roles`, report);
-    const authored = elements !== undefined && checkElements(elements, descriptor, `${path}.elements`, report) ? elements : undefined;
+    if (elements !== undefined && isMonitoringKind(program)) report(`${path}.elements`, watchRules.fixedElements);
+    const authored = elements !== undefined && !isMonitoringKind(program) && checkElements(elements, descriptor, `${path}.elements`, report)
+      ? elements : undefined;
     const pipeline = authored ?? presetElements(program);
-    const defaults = settings !== undefined && checkSettings(settings, pipeline, `${path}.settings`, report) ? settings : undefined;
+    const defaults = settings !== undefined && checkSettings(settings, pipeline, program, `${path}.settings`, report) ? settings : undefined;
     result.set(name, { id: name, kind: program, roles: fields, settings: defaults, ...(authored && { elements: authored }) });
   }
   return result;
@@ -373,7 +384,9 @@ function checkCallPairing(name: string, field: string, roles: readonly Connector
   }
 }
 
-function readScope(scope: Scope, members: MemberSignatures, types: Map<string, ConnectorType>, path: string, report: Report) {
+function readScope(scope: Scope, members: MemberSignatures, types: Map<string, ConnectorType>, path: string, report: Report,
+  componentTypes: ReadonlyMap<string, ComponentType>, forRun: boolean) {
+  const memberTypes = new Map(scope.instances.map(instance => [instance.id, componentTypes.get(instance.type)]));
   const names = new Set([...members.keys(), ...scope.connections.map(connection => connection.id)]);
   const outputs = new Set(scope.connections.map(connection => connection.from));
   const list: AuthoredConnector[] = [];
@@ -390,10 +403,13 @@ function readScope(scope: Scope, members: MemberSignatures, types: Map<string, C
       report(`${item}.type`, 'Choose a connector type declared in the library.');
       continue;
     }
-    const overrides = settings !== undefined && checkSettings(settings, connectorElements(type), `${item}.settings`, report) ? settings : undefined;
+    const overrides = settings !== undefined && checkSettings(settings, connectorElements(type), type.kind, `${item}.settings`, report)
+      ? settings : undefined;
     const connector = { id: name, type: type.id, kind: type.kind, path: item, elements: connectorElements(type, overrides),
       attachments: readAttachments(attachments, type, members, { name, path: `${item}.attachments` }, report) };
-    checkedCounts(connector, type.roles, report, false);
+    if (isMonitoringKind(type.kind)) {
+      for (const message of monitoringIssues(connector, member => memberTypes.get(member), forRun)) report(`${item}.attachments`, message);
+    } else checkedCounts(connector, type.roles, report, false);
     for (const binding of connector.attachments) if (binding.direction === 'input') claimOutput(outputs, binding, report);
     list.push(connector);
   }
@@ -405,19 +421,42 @@ function claimOutput(outputs: Set<string>, binding: ResolvedConnectorAttachment,
   outputs.add(binding.endpoint);
 }
 
+/** Every copy a saved tactic generated of each expanded instance, including copies of copies. */
+function generatedCopies(expansion: AssemblyExpansion): (instance: string) => string[] {
+  const direct = new Map<string, string[]>();
+  for (const [expanded, origin] of Object.entries(expansion.sourceMap.instances)) {
+    if (origin.generated) direct.set(origin.generated.sourceId, [...direct.get(origin.generated.sourceId) ?? [], expanded]);
+  }
+  const copiesOf = (instance: string): string[] => (direct.get(instance) ?? []).flatMap(copy => [copy, ...copiesOf(copy)]);
+  return copiesOf;
+}
+
+/** A watched component's monitoring attachments, repeated on each generated copy, so the same watchdogs watch every replica. */
+function replicaAttachments(kind: NamedConnectorKind, attachments: readonly ResolvedConnectorAttachment[],
+  copiesOf: (instance: string) => string[]): ResolvedConnectorAttachment[] {
+  return attachments.filter(binding => isWatchedAttachment(kind, binding)).flatMap(binding => {
+    const [member, port] = binding.endpoint.split('.');
+    return copiesOf(member).map(copy => ({ ...binding, endpoint: `${copy}.${port}` }));
+  });
+}
+
 function expandConnectors(connectors: AuthoredConnector[], scope: readonly string[], expansion: AssemblyExpansion): ResolvedConnector[] {
   const key = scope.join('/');
   const primitive = new Map(Object.entries(expansion.sourceMap.instances)
     .filter(([, origin]) => !origin.generated && origin.scope.join('/') === key).map(([expanded, origin]) => [origin.localId, expanded]));
   const nested = new Map(expansion.occurrences.filter(member => member.scope.length === scope.length + 1 && member.scope.slice(0, -1).join('/') === key)
     .map(member => [member.scope.at(-1)!, member]));
-  return connectors.map(connector => ({ ...connector, reference: [...scope, connector.id].join('/'), scope,
-    attachments: connector.attachments.map(binding => {
+  const copiesOf = generatedCopies(expansion);
+  return connectors.map(connector => {
+    const attachments = connector.attachments.map(binding => {
       const [member, port] = binding.authoredEndpoint.split('.');
       const endpoint = primitive.has(member) ? `${primitive.get(member)}.${port}`
         : nested.get(member)?.[binding.direction === 'input' ? 'outputs' : 'inputs'].find(candidate => candidate.id === port)?.address;
       return { ...binding, endpoint: endpoint ?? binding.authoredEndpoint };
-    }) }));
+    });
+    return { ...connector, reference: [...scope, connector.id].join('/'), scope,
+      attachments: [...attachments, ...replicaAttachments(connector.kind, attachments, copiesOf)] };
+  });
 }
 
 /** Validate authored roles and attachments, then expand each live occurrence without inventing component instances. */
@@ -431,9 +470,10 @@ export function compileNamedConnectors(model: ArchitectureModel, expansion: Asse
   }
   const types = readTypes(model.connectorTypes, report);
   const members = signatures(model);
-  const root = readScope(model, members(model), types, '', report);
+  const componentTypes = new Map(model.types.map(type => [type.id, type]));
+  const root = readScope(model, members(model), types, '', report, componentTypes, forRun);
   for (const [index, definition] of (model.assemblyLibrary ?? []).entries()) {
-    templates.set(definition.id, readScope(definition, members(definition), types, `assemblyLibrary[${index}].`, report));
+    templates.set(definition.id, readScope(definition, members(definition), types, `assemblyLibrary[${index}].`, report, componentTypes, forRun));
   }
   if (issues.length) return { active, issues };
   active.push(...expandConnectors(root, [], expansion));
@@ -447,15 +487,17 @@ export function compileNamedConnectors(model: ArchitectureModel, expansion: Asse
   const reservedOutputs = new Set(expansion.model.connections.map(connection => connection.from));
   const typesById = new Map(expansion.model.types.map(type => [type.id, type]));
   const actors = new Map(expansion.model.instances.map(instance => [instance.id, typesById.get(instance.type)!]));
+  for (const [index, connector] of active.entries()) active[index] = withWatchdogTimeout(connector, member => actors.get(member));
   for (const connector of active) {
-    if (forRun) checkedCounts(connector, types.get(connector.type)!.roles, report, true);
+    const monitoring = isMonitoringKind(connector.kind);
+    if (forRun && !monitoring) checkedCounts(connector, types.get(connector.type)!.roles, report, true);
     for (const binding of connector.attachments) {
       const [member, port] = binding.endpoint.split('.');
       const type = actors.get(member);
       if (binding.direction === 'input') {
         claimOutput(reservedOutputs, binding, report);
         if (type?.routes?.some(route => route.output === port)) report(`${binding.path}.endpoint`, 'Remove the separate routing attachment from this output.');
-      } else if (forRun && type && !type.handlers.some(handler => handler.input === port)) {
+      } else if (forRun && type && !type.handlers.some(handler => handler.input === port) && !(monitoring && type.watch?.input === port)) {
         const occurrence = expansion.sourceMap.instances[member].reference;
         issues.push(missingHandlerIssue(`${binding.path}.endpoint`, `${occurrence}.${port}`, type.id, port, binding.event));
       }
@@ -505,6 +547,7 @@ export interface ConnectorLeg {
 
 /** All possible typed transport legs before topic, failure, or admission checks. */
 export function connectorLegs(connector: ResolvedConnector): ConnectorLeg[] {
+  if (isMonitoringKind(connector.kind)) return monitoringLegs(connector);
   if (correlatesReplies(connector)) {
     const call = connectorCall(connector);
     return call?.callers.flatMap(({ request, returning }) => [{ from: request, to: call.callee }, { from: call.response, to: returning }]) ?? [];

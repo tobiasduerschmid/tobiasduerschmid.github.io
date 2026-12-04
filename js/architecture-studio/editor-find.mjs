@@ -1,4 +1,5 @@
 import { diagramSnapshot } from './diagram-model.mjs';
+import { availabilityViewOf, isMonitoringElement } from './monitoring-filter.mjs';
 
 const resultLimit = 24;
 const kinds = {
@@ -40,18 +41,27 @@ function locationsIn(model, view, scope) {
   return entries;
 }
 
+/** What only the Availability view of a scope shows: its watchdogs, monitoring connectors, their lines and ports. */
+function monitoringLocationsIn(model, view, name, scope) {
+  return locationsIn(model, availabilityViewOf(view), name).filter(entry => isMonitoringElement(model, scope, entry.target));
+}
+
 function designLocations(model) {
   const scopes = [
     [{ kind: 'topology' }, 'Architecture'], [{ kind: 'deployment' }, 'Deployment'],
     [{ kind: 'workload' }, 'Workloads'], [{ kind: 'library' }, 'Library'],
   ];
-  for (const { id, label } of model.assemblyLibrary ?? []) {
+  const monitoring = [[{ kind: 'topology' }, 'Availability', model]];
+  for (const definition of model.assemblyLibrary ?? []) {
+    const { id, label } = definition;
     const name = label?.trim() || id;
     scopes.push([{ kind: 'topology', assembly: id }, `${name} · Architecture`],
       [{ kind: 'deployment', assembly: id }, `${name} · Deployment roles`]);
+    monitoring.push([{ kind: 'topology', assembly: id }, `${name} · Availability`, definition]);
   }
   for (const { id } of model.types) scopes.push([{ kind: 'behavior', typeId: id }, `${id} · Behavior`]);
-  return scopes.flatMap(([view, name]) => locationsIn(model, view, name));
+  return [...scopes.flatMap(([view, name]) => locationsIn(model, view, name)),
+    ...monitoring.flatMap(([view, name, scope]) => monitoringLocationsIn(model, view, name, scope))];
 }
 
 function matchLocations(entries, query) {

@@ -263,3 +263,20 @@ test('basic and connected instruments preserve their reused acquisition behavior
   assert.deepEqual(outputs(basic, 'archive.saved'), []);
   assert.deepEqual(outputs(connected, 'archive.saved'), [['reading:1', 7]]);
 });
+
+test('in the watched worker, a ping/echo watchdog on its own host detects the worker’s crashes and restarts it', async () => {
+  const entry = (await catalog).studioExamples.find(example => example.id === 'watched-worker');
+  assert.equal(entry?.label, 'Watched worker · ping/echo and restart');
+  const model = await design('watched-worker');
+  const worker = model.instances.find(instance => instance.id === 'worker');
+  const monitor = model.instances.find(instance => instance.id === 'monitor');
+  assert.deepEqual([worker.mttfMs, worker.startupMs, model.experiment.horizonMs], [20000, 1000, 120000]);
+  assert.notEqual(monitor.host, worker.host, 'the watchdog runs on a second host');
+  assert.deepEqual(model.types.find(type => type.id === monitor.type).watch,
+    { method: 'ping-echo', intervalMs: 1000, timeoutMs: 200, onFailure: 'restart', output: 'ping', input: 'echo' });
+  const result = await run('watched-worker');
+  const [watch] = result.simulated.watchdogs.find(row => row.id === 'monitor').watches;
+  assert.equal(watch.component, 'worker');
+  assert.ok(watch.detected > 0, 'the run shows at least one detected failure');
+  assert.equal(watch.detected + watch.undetectedAtEnd, result.simulated.instances.find(row => row.id === 'worker').availability.failures);
+});

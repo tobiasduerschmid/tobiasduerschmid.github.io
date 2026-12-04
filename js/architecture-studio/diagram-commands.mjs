@@ -1,6 +1,7 @@
 import {
   diagramAddresses, diagramMembers, diagramScope, diagramSnapshot, diagramType, memberDefinition, stateTransitionId,
 } from './diagram-projection.mjs';
+import { availabilityViewOf } from './monitoring-filter.mjs';
 import { addHost, normalizeOutcomeMass, unusedId } from './diagram-edit-utils.mjs';
 import { addHostRole, connectorSiblings, defaultHost } from './diagram-references.mjs';
 import {
@@ -13,6 +14,7 @@ import { parseConnectorChoice, placeCatalogConnector } from './connector-catalog
 import { convertConnector } from './connector-conversion.mjs';
 import { addConnectorElement } from './connector-composition.mjs';
 import { elementNodeId } from './diagram-connector-view.mjs';
+import { parseWatchdogChoice, watchByConnection, watchComponent } from './watch-edits.mjs';
 
 const selectNode = id => ({ select: { kind: 'node', id } });
 const selectEdge = id => ({ select: { kind: 'edge', id } });
@@ -55,10 +57,10 @@ function placeAssembly(model, scope, definition) {
   return selectNode(`assembly:${id}`);
 }
 
-/** Return the available typed member addresses in an authored scope. */
+/** Return the available typed member addresses in an authored scope, monitoring ports included. */
 export function diagramEndpoints(model, view, direction) {
   const scope = diagramScope(model, view);
-  const { nodes } = diagramSnapshot(model, { kind: 'topology', assembly: view.assembly });
+  const { nodes } = diagramSnapshot(model, availabilityViewOf({ kind: 'topology', assembly: view.assembly }));
   return diagramAddresses(scope, nodes).addresses(direction).map(({ address, event }) => ({
     value: address, event, label: `${address} (${event})`,
   }));
@@ -235,6 +237,27 @@ export function diagramAdd(model, view, toolId, selection, options = {}) {
   return { model: next, ...adders[view.kind](next, view, toolId, selection, options) };
 }
 
+/**
+ * Watch with a watchdog, as one edit (spec section 6). `choice` is a value of `watchdogChoices`: an existing watchdog of
+ * the scope, or a new watchdog of a kind, which runs on the component's host. Without `componentId` the new watchdog
+ * runs on the scope's first host and watches nothing yet. Selects the watchdog.
+ */
+export function diagramWatchWith(model, view, { componentId, choice }) {
+  const next = structuredClone(model);
+  const scope = diagramScope(next, view);
+  const { watchdog, method } = parseWatchdogChoice(choice);
+  let id = watchdog;
+  if (method) {
+    id = placeType(next, scope, createComponentKind(next, `${method}-watchdog`)).select.id.split(':')[1];
+    const component = scope.instances.find(item => item.id === componentId);
+    if (component) scope.instances.find(item => item.id === id).host = component.host;
+  }
+  if (componentId === undefined) {
+    return { model: next, ...selectNode(`instance:${id}`), notice: `${id} added. Choose the components it watches under Watched components.` };
+  }
+  return { model: next, ...watchComponent(next, scope, id, componentId) };
+}
+
 export function diagramHandle(nodes, endpoint) {
   const item = nodes.find(node => node.id === endpoint.node);
   const port = item?.ports.find(port => port.id === endpoint.port);
@@ -265,6 +288,8 @@ function fedConnector(model, scope, address) {
 
 function topologyWrite(model, view, from, to, { connector = 'direct:queue' } = {}) {
   const scope = diagramScope(model, view);
+  const watched = watchByConnection(model, scope, from, to);
+  if (watched) return watched;
   if (from.item.kind === 'connector-instance' || to.item.kind === 'connector-instance') return attachConnector(model, scope, from, to);
   if (from.port.event !== to.port.event) throw new Error(`Event types must match. ${from.address} carries ${from.port.event}. ${to.address} accepts ${to.port.event}. Choose a port with a matching event type.`);
   if (from.item.kind === 'input' && to.item.kind === 'output') {

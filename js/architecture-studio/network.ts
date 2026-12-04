@@ -74,6 +74,8 @@ interface Hop {
   to: string;
   enqueued: Ticks;
   starts: Ticks;
+  /** When serialization ends and the lane is free again. */
+  finishes: Ticks;
   arrives: Ticks;
   bytes: number;
 }
@@ -371,7 +373,7 @@ export class NetworkTransport {
         const reaches = finishes + ticks(direction.latencyMs);
         lane.sample.busy += Math.max(0, Math.min(finishes, windowEnd) - Math.max(begins, windowStart));
         const { id, from, to } = direction;
-        observe?.({ id, from, to, enqueued: arrival, starts: begins, arrives: reaches, bytes });
+        observe?.({ id, from, to, enqueued: arrival, starts: begins, finishes, arrives: reaches, bytes });
         this.schedule(reaches, () => {
           if (reaches >= windowStart && reaches < windowEnd) {
             lane.sample.deliveredFrames += 1;

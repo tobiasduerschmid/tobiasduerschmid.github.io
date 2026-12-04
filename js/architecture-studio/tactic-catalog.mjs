@@ -1,6 +1,6 @@
 // Tactics in the course's vocabulary. The catalog names the performance and availability tactics of
 // Software Architecture in Practice by quality and category and says how the Studio expresses each one:
-// as a recorded rewrite, as a property to change, or not at all. The helpers are pure: they read a
+// as a recorded rewrite, as a property to change, as a watchdog to add, or not at all. The helpers are pure: they read a
 // diagram item, the authored model, or its inspection and return plain data for the editor to render.
 import { connectorInstanceNode } from './diagram-connectors.mjs';
 import { namedConnectorProtocols } from './analysis.mjs';
@@ -8,7 +8,8 @@ import { namedConnectorProtocols } from './analysis.mjs';
 const rewrite = tactic => ({ kind: 'rewrite', tactic });
 const property = (element, field) => ({ kind: 'property', element, field });
 const none = reason => ({ kind: 'none', reason });
-const noObserver = 'Hosts fail and repair by their rates; no component observes another.';
+// A watchdog of the method's kind, 'ping-echo' or 'heartbeat'; without a method the card offers both.
+const watchdog = method => ({ kind: 'watchdog', ...(method && { method }) });
 
 const performance = 'Performance';
 const availability = 'Availability';
@@ -92,17 +93,19 @@ export const tacticCatalog = [
     approach: 'Send a request to a component and treat a missing answer as a fault.',
     promotes: 'Fast fault detection.',
     inhibits: 'Network and processing capacity, which the probes consume.',
-    inStudio: 'Not expressible.', studio: none(noObserver) },
+    inStudio: 'A ping/echo watchdog pings the components it watches and restarts one that does not answer in time.',
+    studio: watchdog('ping-echo') },
   { id: 'heartbeat', name: 'Heartbeat', quality: availability, category: detect,
     approach: 'Have each component signal periodically and treat a missing signal as a fault.',
     promotes: 'Fault detection without a request from the observer.',
     inhibits: 'Network and processing capacity, which the signals consume.',
-    inStudio: 'Not expressible.', studio: none(noObserver) },
+    inStudio: 'A heartbeat watchdog expects a heartbeat from every component it watches and restarts one that stays silent.',
+    studio: watchdog('heartbeat') },
   { id: 'monitor', name: 'Monitor', quality: availability, category: detect,
     approach: 'Run a separate component that watches the health of the others.',
     promotes: 'Fault detection in one place for the whole system.',
     inhibits: 'Simplicity and cost, because the monitor itself must run and stay available.',
-    inStudio: 'Not expressible.', studio: none(noObserver) },
+    inStudio: 'A watchdog is the Studio’s monitor: a component that watches others.', studio: watchdog() },
   { id: 'active-redundancy', name: 'Active redundancy', quality: availability, category: recover,
     approach: 'Keep several replicas processing at once so another one serves when one fails.',
     promotes: 'Availability, because a failure needs no switchover.',
@@ -157,6 +160,15 @@ export function tacticCategoryFor({ tactic, selection, model } = {}) {
   const entry = (offered && tacticCatalog.find(candidate => candidate.studio.tactic === offered))
     ?? (element && tacticCatalog.find(candidate => candidate.studio.element === element));
   return entry ? { quality: entry.quality, category: entry.category } : null;
+}
+
+/**
+ * The offer to watch a component with a watchdog (spec section 6): `{ label }` for a component occurrence in the
+ * Architecture or the Availability diagram of any scope, otherwise null. It opens the field Watch with a watchdog of the
+ * component's Properties in the Availability view.
+ */
+export function watchOfferFor(item, view) {
+  return view.kind === 'topology' && item?.kind === 'instance' ? { label: 'Watch with a watchdog…' } : null;
 }
 
 /** The recorded tactics that apply to a component or a blocking call of the top-level Architecture diagram. */

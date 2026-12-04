@@ -361,6 +361,7 @@ export function mountStudioTools(root, host) {
       if (location.reason) tacticStatus.textContent = location.reason;
       else host.openProperty(location.target, { field: location.field });
     },
+    watch: method => host.addWatchdog(method),
   });
   catalog.addEventListener('toggle', () => {
     if (!catalog.open) return;

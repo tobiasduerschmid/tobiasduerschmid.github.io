@@ -1,8 +1,8 @@
 // The connector catalog: the typed connectors the palette offers, and the Library types behind them. A placed
 // catalog connector gets a type of its kind on first use; the first port attached in a phase gives that phase
 // the port's event type. Role structure, limits and default settings come from the engine's protocols.
-import { connectorElements, connectorLabel, namedConnectorProtocols } from './analysis.mjs';
-import { connectorContracts, describeElements } from './connector-contracts.mjs';
+import { connectorElements, connectorLabel, isMonitoringKind, namedConnectorProtocols } from './analysis.mjs';
+import { connectorContracts, connectorTypeMeaning } from './connector-contracts.mjs';
 import { connectorType, placeConnector } from './diagram-connectors.mjs';
 
 /** The name a student sees for a connector type, with an instance's overrides: the engine's `connectorLabel`. */
@@ -38,6 +38,19 @@ export const typedConnectorKinds = Object.freeze([
   entry('correlated-join', 'Join',
     'Waits until every branch has delivered its part of a request, then releases one item for it.'),
 ]);
+
+/**
+ * The two monitoring connectors. The catalog lists them so a student can read what they are made of, but a monitoring
+ * connector exists only with its watchdog: connecting the watchdog creates it (watch-edits.mjs), so they are neither
+ * placed nor drawn nor converted to.
+ */
+export const monitoringConnectorKinds = Object.freeze(['ping-echo', 'heartbeat']
+  .map(kind => Object.freeze({ id: kind, kind, label: namedConnectorProtocols[kind].label })));
+
+export const monitoringPlacement = 'Created by connecting a watchdog.';
+
+/** Whether a Library type is a monitoring connector's, which belongs to a watchdog. */
+export const isMonitoringType = type => isMonitoringKind(type.kind);
 
 const phaseOf = role => role.phase ?? 'request';
 const signature = role => `${role.direction}:${phaseOf(role)}`;
@@ -222,7 +235,8 @@ export function inStyleFirst(choices, style) {
  */
 export function connectorChoices(model, _view, item, style) {
   const current = connectorChoiceOf(item);
-  const library = (model.connectorTypes ?? [])
+  // A monitoring type is listed only on its own connector, so that the field can show it.
+  const library = (model.connectorTypes ?? []).filter(type => !isMonitoringType(type) || type.id === current)
     .map(type => ({ value: type.id, label: `${type.id} (${connectorTypeLabel(type)})`, group: 'Library types' }));
   return inStyleFirst([...drawChoices(), ...library], style).map(choice => ({ ...choice, selected: choice.value === current }));
 }
@@ -236,5 +250,5 @@ export function connectorMeaning(value, model, overrides) {
   const { mode, entry: item, typeId } = parseConnectorChoice(value);
   if (mode) return connectorContracts[mode].meaning;
   const type = item ? { kind: item.kind, settings: item.settings } : connectorType(model, typeId);
-  return describeElements(connectorElements(type, overrides));
+  return connectorTypeMeaning(type.kind, connectorElements(type, overrides));
 }

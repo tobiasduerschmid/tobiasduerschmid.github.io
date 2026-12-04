@@ -66,10 +66,36 @@ test('every rewrite names a tactic the engine defines, and every tactic it canno
   assert.deepEqual(studio('Bound queue sizes'), { kind: 'rewrite', tactic: 'increase-waiting-capacity' });
   assert.deepEqual(studio('Increase resources'), { kind: 'property', element: 'host', field: 'slots' });
   assert.equal(studio('Prioritize events').reason, 'The Studio schedules first come, first served.');
-  assert.equal(studio('Heartbeat').reason, 'Hosts fail and repair by their rates; no component observes another.');
   for (const entry of tacticCatalog.filter(item => item.studio.kind === 'none')) {
     assert.match(entry.studio.reason, /\.$/, `${entry.name} explains why the Studio cannot express it`);
   }
+});
+
+test('Ping/echo, Heartbeat and Monitor add a watchdog, and no tactic is refused for lack of an observer', async () => {
+  const { tacticCatalog } = await catalogModule;
+  const entry = name => tacticCatalog.find(item => item.name === name);
+  assert.deepEqual([entry('Ping/echo').studio, entry('Ping/echo').inStudio], [{ kind: 'watchdog', method: 'ping-echo' },
+    'A ping/echo watchdog pings the components it watches and restarts one that does not answer in time.']);
+  assert.deepEqual([entry('Heartbeat').studio, entry('Heartbeat').inStudio], [{ kind: 'watchdog', method: 'heartbeat' },
+    'A heartbeat watchdog expects a heartbeat from every component it watches and restarts one that stays silent.']);
+  assert.deepEqual([entry('Monitor').studio, entry('Monitor').inStudio], [{ kind: 'watchdog' },
+    'A watchdog is the Studio’s monitor: a component that watches others.'], 'the Monitor card offers both kinds');
+  for (const item of tacticCatalog.filter(candidate => candidate.studio.kind === 'none')) {
+    assert.doesNotMatch(item.studio.reason, /no component observes another/, `${item.name} keeps the removed reason`);
+  }
+});
+
+test('a component in either topology view can be watched with a watchdog; other elements and views cannot', async () => {
+  const { watchOfferFor } = await catalogModule;
+  const relay = await example('relay');
+  const decoder = await item(relay, 'instance:decoder1');
+  const offer = { label: 'Watch with a watchdog…' };
+  assert.deepEqual(watchOfferFor(decoder, topology), offer);
+  assert.deepEqual(watchOfferFor(decoder, { kind: 'topology', concern: 'availability' }), offer);
+  assert.deepEqual(watchOfferFor(decoder, { kind: 'topology', assembly: 'Link' }), offer, 'a part of an assembly can be watched');
+  assert.equal(watchOfferFor(decoder, { kind: 'deployment' }), null);
+  const checkout = await example('checkout');
+  assert.equal(watchOfferFor(await item(checkout, 'connection:read-stock'), topology), null);
 });
 
 test('a component with an incoming connection offers replication and a larger waiting capacity', async () => {

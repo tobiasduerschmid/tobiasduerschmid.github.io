@@ -3,7 +3,7 @@
 // conversion rewrites one record kind into the other, or switches an instance's type, keeping the attachments. What the
 // new type cannot hold is refused with a sentence that names the limit and what to do next; the document is a draft
 // copy, so a refusal changes nothing.
-import { connectorElements, namedConnectorProtocols, validateArchitecture } from './analysis.mjs';
+import { connectorElements, isMonitoringKind, namedConnectorProtocols, validateArchitecture } from './analysis.mjs';
 import {
   catalogShaped, connectorChoiceOf, connectorTypeFor, connectorTypeLabel, lineLabel, parseConnectorChoice, uniqueTypeId,
 } from './connector-catalog.mjs';
@@ -230,6 +230,9 @@ export function convertConnector(model, view, item, value) {
     return { model: next, ...(current.kind === 'line' ? selectedLine(current.id) : selectedInstance(current.id)) };
   }
   const target = targetOf(next, value);
+  if (isMonitoringKind(target.kind ?? '') || (current.kind === 'instance' && isMonitoringKind(current.type.kind))) {
+    throw new Error('A monitoring connector belongs to its watchdog. Connect or disconnect the watchdog instead.');
+  }
   requireNothingLost(next, scope, current, target);
   requireRoom(current, target);
   const result = target.mode ? toLines(next, scope, current, target.mode) : toInstance(next, scope, current, target);

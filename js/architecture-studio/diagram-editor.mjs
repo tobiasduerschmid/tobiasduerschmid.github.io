@@ -1,4 +1,7 @@
-import { diagramAdd, diagramConnect, diagramConnectionIssue, diagramCreateAttached, diagramCreationChoices, diagramRemove, diagramSnapshot, diagramUpdate } from './diagram-model.mjs';
+import {
+  diagramAdd, diagramConnect, diagramConnectionIssue, diagramCreateAttached, diagramCreationChoices, diagramRemove, diagramSnapshot, diagramUpdate,
+  diagramWatchWith,
+} from './diagram-model.mjs';
 import { canRemoveDiagramItem, mountDiagramProperties } from './diagram-properties.mjs';
 import { mountDiagramContextMenu } from './diagram-context-menu.mjs';
 import { duplicateDiagramComponent } from './diagram-component-actions.mjs';
@@ -11,14 +14,28 @@ import { marksForView } from './diagram-issues.mjs';
 import { combineRows, mountStudioOverlays, overlayRows } from './diagram-overlays.mjs';
 import { appliedTacticRows } from './tactic-catalog.mjs';
 import { drawChoices } from './connector-catalog.mjs';
+import { isWatchPort, watchIssue } from './watch-edits.mjs';
+import { diagramScope } from './diagram-projection.mjs';
+import { availabilityViewOf, isAvailabilityView, isMonitoringElement } from './monitoring-filter.mjs';
+import { watchWithField } from './diagram-properties-watch.mjs';
 import { styleStatus, styleStatusText } from './style-guidance.mjs';
 
 export const diagramViews = new Map([
   ['topology', { kind: 'topology' }],
+  ['availability', { kind: 'topology', concern: 'availability' }],
   ['deployment-diagram', { kind: 'deployment' }],
   ['workload-diagram', { kind: 'workload' }],
   ['library', { kind: 'library' }],
 ]);
+
+/** Whether two views show the same diagram: the same kind, scope, type and concern. */
+const sameDiagram = (left, right) => left.kind === right.kind && left.assembly === right.assembly
+  && left.typeId === right.typeId && left.concern === right.concern;
+
+/** The view switcher's key for a view's top-level diagram, as `diagramViews` names it. */
+export function diagramViewKey(view) {
+  return [...diagramViews].find(([, item]) => item.kind === view.kind && item.concern === view.concern)?.[0];
+}
 
 const panOffset = { left: [140, 0], right: [-140, 0], up: [0, 140], down: [0, -140] };
 
@@ -63,6 +80,7 @@ export function mountDiagramEditor(root, host) {
   const connectorContract = get('connector-contract');
   const connectorPreset = get('connector-preset');
   const connectorPresetLine = get('connector-preset-line');
+  const connectorCustomize = get('connector-customize');
   const status = get('diagram-status');
   const backButton = get('diagram-back');
   const resetLayoutButton = get('diagram-reset-layout');
@@ -122,6 +140,16 @@ export function mountDiagramEditor(root, host) {
       for (const from of sources) reallocated = diagramConnect(reallocated, view, from, to).model;
       return { model: reallocated, select: { kind: 'node', id: sources[0].node } };
     }, 'Allocation saved.', position),
+    // A drag from a watchdog's Watch port onto a card watches that card's component (spec section 3).
+    watchesFrom: ({ node, port }) => view.kind === 'topology'
+      && isWatchPort(model, graph.nodes.find(item => item.id === node && item.kind === 'instance')?.record, port),
+    watch({ node }, target) {
+      const card = graph.nodes.find(item => item.id === target);
+      const watchdog = graph.nodes.find(item => item.id === node).record.id;
+      const issue = watchIssue(model, diagramScope(model, view), watchdog, card);
+      if (issue) report(issue, { kind: 'node', id: node });
+      else change(() => diagramUpdate(model, view, { kind: 'node', id: node }, { watched: { add: card.record.id } }), 'Watch saved.');
+    },
     connectionIssue: (from, to) => diagramConnectionIssue(model, view, from, to, { connector: drawConnector }),
     paletteChoice: id => (id === 'new-connectors' ? drawConnector : undefined),
     choosePalette(id, value) {
@@ -174,6 +202,7 @@ export function mountDiagramEditor(root, host) {
       if (result) surface.focusItem(result.select.id);
     },
     useTactic: host.useTactic,
+    watchWithWatchdog: item => watchWithWatchdog({ view, kind: 'node', id: item.id }),
   });
   const properties = mountDiagramProperties(get('properties'), {
     update: (patch, options) => change(() => diagramUpdate(model, view, selection, patch), 'Properties saved.', undefined, options),
@@ -193,13 +222,20 @@ export function mountDiagramEditor(root, host) {
     },
     report: announce,
     useTactic: host.useTactic,
+    // Watch with a watchdog on the selected component, which stays selected so that the next choice is made there.
+    watchWith: choice => change(() => ({
+      ...diagramWatchWith(model, view, { componentId: selectedItem(graph, selection).record.id, choice }), select: selection,
+    }), 'Watch saved.'),
+    watchWithWatchdog: item => watchWithWatchdog({ view, kind: 'node', id: item.id }),
     inspection: host.getInspection,
     confirm: host.confirm,
     openDefinition: host.openDefinition,
     openReview: () => host.openView('review', { focus: true }),
     revealActions(item) {
+      // A watchdog selected in Deployment is revealed in Availability, since the Architecture does not show it.
+      const architecture = view.kind === 'topology' || counterpart('topology', item) ? 'topology' : 'availability';
       return [
-        ['Reveal in Architecture', 'topology'], ['Reveal in Deployment', 'deployment-diagram'],
+        [`Reveal in ${architecture === 'topology' ? 'Architecture' : 'Availability'}`, architecture], ['Reveal in Deployment', 'deployment-diagram'],
       ].flatMap(([label, destination]) => {
         const target = counterpart(destination, item);
         return target ? [{ label, run: () => host.showDiagramLocation(target) }] : [];
@@ -217,10 +253,14 @@ export function mountDiagramEditor(root, host) {
   function counterpart(key, item = selectedItem(graph, selection)) {
     const base = diagramViews.get(key);
     const sharedViews = ['topology', 'deployment', 'workload'];
-    if (!base || view.kind === base.kind || !sharedViews.includes(view.kind) || !sharedViews.includes(base.kind) ||
+    if (!base || sameDiagram({ ...view, assembly: undefined }, base) || !sharedViews.includes(view.kind) || !sharedViews.includes(base.kind) ||
         !['instance', 'assembly'].includes(item?.kind) || (view.assembly && base.kind === 'workload')) return null;
     const destination = view.assembly ? { ...base, assembly: view.assembly } : base;
-    return { view: destination, kind: 'node', id: item.id };
+    const target = { view: destination, kind: 'node', id: item.id };
+    // A watchdog has no counterpart in the Architecture, which does not show it.
+    if (destination.kind === 'topology' && !isAvailabilityView(destination)
+      && isMonitoringElement(model, diagramScope(model, destination), target)) return null;
+    return target;
   }
 
   function renderSurface() {
@@ -278,6 +318,8 @@ export function mountDiagramEditor(root, host) {
     connectorContract.hidden = !graph.contract;
     connectorPreset.hidden = !graph.preset;
     connectorPresetLine.textContent = graph.preset ?? '';
+    // A monitoring connector's elements are fixed: its preset line says so, and there is nothing to customize.
+    connectorCustomize.hidden = Boolean(graph.fixedElements);
     const toolCount = graph.palette?.length ?? 0;
     if (graph.key !== previousKey || toolCount < 2) closePalette();
     paletteToggle.hidden = toolCount < 2;
@@ -287,7 +329,7 @@ export function mountDiagramEditor(root, host) {
     settings.hidden = !graph.settings;
     settings.textContent = graph.settingsLabel ?? 'Component settings';
     // The declared style and whether the design conforms, on the top-level Architecture only.
-    styleButton.hidden = graph.key !== 'topology';
+    styleButton.hidden = graph.key !== 'topology' || isAvailabilityView(view);
     if (!styleButton.hidden) styleButton.textContent = styleStatusText(styleStatus(model));
     notation.hidden = !notationHelp[graph.notation];
     notationDescription.textContent = notationHelp[graph.notation] ?? '';
@@ -388,7 +430,7 @@ export function mountDiagramEditor(root, host) {
     announce();
     draw({ focus: true });
     if (!ancestors.length) {
-      const control = [...diagramViews].find(([, item]) => item.kind === view.kind)?.[0];
+      const control = diagramViewKey(view);
       if (control) root.querySelector(`[data-studio-view="${control}"]`)?.focus();
     }
   });
@@ -426,9 +468,7 @@ export function mountDiagramEditor(root, host) {
   }
 
   function revealProblem(target) {
-    if (view.kind !== target.view.kind || view.assembly !== target.view.assembly || view.typeId !== target.view.typeId) {
-      openScope(target.view);
-    }
+    if (!sameDiagram(view, target.view)) openScope(target.view);
     dsl.showDiagram();
     if (target.tool && focusPaletteTool(target.tool)) return;
     if (!target.id && target.view.kind === 'workload') {
@@ -454,7 +494,23 @@ export function mountDiagramEditor(root, host) {
     surface.focusTarget(target);
   }
 
-  get('connector-customize').addEventListener('click', () => {
+  /**
+   * Open the component at `target` in the Availability view of its scope with the field Watch with a watchdog focused,
+   * where watchdogs are shown and chosen (spec section 6).
+   */
+  function watchWithWatchdog(target, options) {
+    host.showDiagramLocation({ ...target, view: availabilityViewOf(target.view) }, options);
+    properties.focusField(watchWithField);
+  }
+
+  /** The component occurrence selected in an Architecture, Availability or Deployment diagram, with its scope's topology view. */
+  function selectedComponent() {
+    const item = graph && selectedItem(graph, selection);
+    if (item?.kind !== 'instance' || !['topology', 'deployment'].includes(view.kind)) return null;
+    return { id: item.record.id, view: { kind: 'topology', ...(view.assembly !== undefined && { assembly: view.assembly }) } };
+  }
+
+  connectorCustomize.addEventListener('click', () => {
     if (change(() => diagramUpdate(model, view, { kind: 'node', id: graph.settings }, { customize: true }), 'Connector type customized.')) {
       title.focus();
     }
@@ -485,6 +541,17 @@ export function mountDiagramEditor(root, host) {
       if (graph.palette?.some(tool => tool.id === toolId && !tool.disabled)) surface.placeTool(toolId);
       else revealProblem({ view, tool: toolId });
     },
+    /**
+     * Add a watchdog of the kind `method` ('ping-echo' or 'heartbeat') in the Availability view, as the tactic catalog
+     * does: on the selected component's host, watching it, or unconnected when no component is selected.
+     */
+    addWatchdog(method) {
+      const component = selectedComponent();
+      host.showDiagramLocation({ view: availabilityViewOf(component?.view ?? diagramViews.get('topology')) });
+      const result = change(() => diagramWatchWith(model, view, { componentId: component?.id, choice: `new:${method}` }), 'Watchdog added.');
+      if (result) surface.focusItem(result.select.id);
+    },
+    watchWithWatchdog,
     /** Hold the run that the Results overlay describes; its results are current until clearResults. */
     showResults(run) {
       currentRun = run;
@@ -534,7 +601,7 @@ export function mountDiagramEditor(root, host) {
     show(key) {
       const next = diagramViews.get(key);
       if (!next) return;
-      if (view.kind !== next.kind || ancestors.length) {
+      if (!sameDiagram(view, next) || ancestors.length) {
         view = next;
         selection = null;
         ancestors.splice(0);

@@ -189,6 +189,8 @@ test('the studio views and design name can be operated with the keyboard', async
   await expect(studio.getByRole('heading', { name: 'Accessible model review', exact: true })).toBeVisible();
   await view(studio, 'Architecture').focus();
   await page.keyboard.press('Tab');
+  await expect(view(studio, 'Availability')).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(view(studio, 'Deployment')).toBeFocused();
   await page.keyboard.press('Enter');
 

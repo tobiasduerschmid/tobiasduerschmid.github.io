@@ -1,6 +1,6 @@
 # Architecture Studio
 
-Architecture Studio, under **SEBook → Tools → Architecture Studio**, is where you model a component-and-connector architecture, deploy it on hosts, state workloads as quality attribute scenarios, simulate it, and improve it with styles and tactics. Architecture, Deployment, Workloads, and Library are four views of one versioned model. Results shows the latest run. The run executes in a browser worker, and any edit to an analysis input marks the results stale. Diagram positions are saved with the design and can change without invalidating a run. The browser keeps one local draft. **Project → Download JSON** saves a named copy for re-entry or transfer.
+Architecture Studio, under **SEBook → Tools → Architecture Studio**, is where you model a component-and-connector architecture, deploy it on hosts, state workloads as quality attribute scenarios, simulate it, and improve it with styles and tactics. Architecture, Availability, Deployment, Workloads, and Library are five views of one versioned model; Availability is the Architecture diagram of the same scope, at the same positions, with the watchdogs, their monitoring connectors and ports, and the failure and startup times that Architecture leaves out. Results shows the latest run. The run executes in a browser worker, and any edit to an analysis input marks the results stale. Diagram positions are saved with the design and can change without invalidating a run. The browser keeps one local draft. **Project → Download JSON** saves a named copy for re-entry or transfer.
 
 **Project → Example design** lists editable models; **Load example** opens the selected one. **Project → Watch the Studio tutorial** opens a narrated walkthrough that compares call–return with publish–subscribe for a concert cue service. Its screens were captured from an earlier version of the editor, so some controls look different, and its call–return timings predate the current engine. [Example and measured results](studio-show-cue-narration.md) gives the current values.
 
@@ -36,6 +36,8 @@ Activate a palette button to add the element. While the open diagram has no hand
 To connect two components, drag from the `+` handle of an output to a compatible input, or activate the two ports in sequence. Two ports are compatible when they carry the same event type. The new connection gets the type chosen under **New connectors**, which starts as *Queued* and lasts for the page session. Drop on empty canvas to choose a compatible element and port to create; with a handle active, **Create connected element** opens the same chooser from the keyboard. Creating and connecting form one undoable edit.
 
 Select a component to edit its **Properties**: *Instance ID*, *Component type*, the fieldset **Behavior of {type}**, *Assigned host*, and *Waiting capacity*. **Behavior of {type}** has a *Processing time for {input} (ms)* field for each handler with one outcome, summarizes a handler with several outcomes ("notify: 2 outcomes, mean 165 ms"), and says how many components share the type ("Only this component uses type Component1."). A processing time belongs to the type, so changing it changes every component of that type. In Library, **Duplicate type** copies a component type with its ports and behavior under the name `{type}Copy`.
+
+Monitoring is shown and edited in the **Availability** view only: Architecture shows no watchdog, monitoring connector or monitoring port, offers no watchdog kind, and removing a watched component there says which watchdogs' monitoring went with it ("Removed worker and its monitoring by monitor."). Deployment shows every watchdog on its host, where it is moved like any component, and whatever leads to a watchdog (a finding, a remedy, a problem, Find) opens Availability. In Availability every component has the fieldset **Failure and startup**: *Mean time to failure (ms)*, empty for a component that never crashes, and *Startup time (ms)*, 0 by default. A value that differs from its default is a tagged value on the card, `{mean failure = 60000 ms, startup = 1000 ms}`, read as the card title's description. A watchdog's card shows `«watchdog»` and `{interval = 1000 ms, timeout = 200 ms}`, and its Properties add the fieldset **Watch** with *Interval (ms)*, *Timeout (ms)* and *On failure* (*Restart the component*, *Report only*), followed by a sentence on their consequence, such as "monitor pings 3 components every 1000 ms. A crash is detected at most 1200 ms after it happens." These three values belong to the watchdog type's Watch element and are stored nowhere else; the Behavior view shows that element as the node *Watch*, which cannot be removed. A type with a heartbeat output shows a node *Heartbeat routine* per routine, removable while no occurrence's output is attached to a watchdog. A monitoring connector's elements are fixed, so neither its view nor its Properties offer to customize it, and its Reply element reads "Timeout: 200 ms, set by watchdog monitor." in place of an editable timeout. [Watch components with a watchdog](#watch-components-with-a-watchdog) describes what a watchdog does.
 
 Right-click a component, or select it and choose **Actions**, to **Duplicate** it, **Change component type**, **Apply tactic**, or **Delete** it. A duplicate keeps its type and instance settings and starts with open ports. Right-click empty Architecture canvas to add a component at that point.
 
@@ -199,6 +201,47 @@ Add `Assembly wrapped : Wrapped { Bind cpu To Machine; }` inside `System` to use
 
 Architecture text includes `Style` and `Tactic` declarations for saved checks and rewrites. Behavior text includes `Route`, with the installed rule name or its complete inline `Policy`. `Telemetry`, `Step`, `OnChoose`, `OnSettle`, and `Weight` name executable observations, selection order, updates, and target weights. Open a populated example in the editor to copy its current declarations.
 
+### Failure, startup, and watchdogs
+
+A component occurrence declares its mean time to failure and its startup time after its waiting capacity. `MeanFailure never;` is the default and is not printed, and neither is `Startup 0 ms;`.
+
+```text
+Component worker : Worker {
+  Host Server;
+  WaitingCapacity 8;
+  MeanFailure 20000 ms;
+  Startup 1000 ms;
+}
+```
+
+A watchdog type declares its `Watch` element in the Library. `Method` is `pingEcho` or `heartbeat`, `OnFailure` is `restart` or `report`, and `Output` and `Input` name the ports the watchdog sends and receives on. A heartbeat watchdog has no `Output`.
+
+```text
+ComponentType PingEchoWatchdog {
+  Port echo Input Echo;
+  Port ping Output Ping;
+  Watch {
+    Method pingEcho;
+    Interval 1000 ms;
+    Timeout 200 ms;
+    OnFailure restart;
+    Output ping;
+    Input echo;
+  }
+}
+```
+
+A watched component's type declares a Heartbeat routine with `Heartbeat {output};`, after its handlers. The routine sends at the interval of the watchdog that the output is attached to, so it states no interval of its own. A monitoring connector type declares its kind with `Protocol ping-echo;` or `Protocol heartbeat;`, and a monitoring connector is attached like any typed connector:
+
+```text
+Connector watch : PingEcho {
+  Attachment monitor.ping To watch.watchdog;
+  Attachment monitor.echo To watch.report;
+  Attachment worker.ping To watch.monitored;
+  Attachment worker.echo To watch.answer;
+}
+```
+
 ## Check a style
 
 A style claim says that the design follows an architectural style: which components and connectors play which roles, and which rules they obey. The **Style** button in the Architecture diagram tools shows the first saved claim and whether the design conforms: *Style: none declared*, *Style: Pipes and filters, conforms*, or the number of violations. It opens **Analysis → Styles and tactics** with that claim loaded.
@@ -218,7 +261,7 @@ A tactic is a design decision that improves a quality attribute. The Studio reco
 
 Start from the element you want to change:
 
-- A selected component's Properties have a **Tactics** fieldset with *Increase waiting capacity…*, and *Replicate and distribute…* when a connection feeds the component. A blocking call offers *Decouple (introduce concurrency)…*.
+- A selected component's Properties have a **Tactics** fieldset with *Increase waiting capacity…*, and *Replicate and distribute…* when a connection feeds the component. The fieldset also offers *Watch with a watchdog…*, which the next section describes. A blocking call offers *Decouple (introduce concurrency)…*.
 - **Actions → Apply tactic** on a component opens the menu *Tactics for {component}*.
 - A result finding can offer a tactic, such as *Replicate alerts*.
 
@@ -231,13 +274,173 @@ Each of these opens the tactic form in Styles and tactics with the tactic and it
 
 An applied tactic shows on the element it changed as a row naming it, such as "tactic tactic-1", which opens it for editing. The element's Properties show the value in effect beside the authored one: "Effective with tactic-1: 32". **Applied tactics** lists every application with **Edit** and **Remove**. If a later edit removes a target or violates a precondition, the editor reports which application failed and keeps the last valid draft. Results for replicas are added onto the component they copy.
 
-The **Tactic catalog** at the top of Styles and tactics lists the performance and availability tactics of *Software Architecture in Practice* under their qualities and categories: control resource demand and manage resources for performance; detect faults, recover from faults, and prevent faults for availability. Each category is a disclosure that names how many tactics it holds. If you came from an element or a finding, opening the catalog opens the category that fits it: *Manage resources* for *Increase waiting capacity…*. Each card gives the approach, what the tactic promotes, what it inhibits, and how the Studio expresses it. A card offers **Use this tactic** for the three recorded tactics, **Show where to change it** for a tactic that is a property of an element (a host's processing lanes for *Increase resources*, a dispatch output's routing policy for *Schedule resources*), or says "Not expressible" with the reason, as for *Prioritize events*: the Studio schedules first come, first served.
+The **Tactic catalog** at the top of Styles and tactics lists the performance and availability tactics of *Software Architecture in Practice* under their qualities and categories: control resource demand and manage resources for performance; detect faults, recover from faults, and prevent faults for availability. Each category is a disclosure that names how many tactics it holds. If you came from an element or a finding, opening the catalog opens the category that fits it: *Manage resources* for *Increase waiting capacity…*. Each card gives the approach, what the tactic promotes, what it inhibits, and how the Studio expresses it. A card offers **Use this tactic** for the three recorded tactics, or **Show where to change it** for a tactic that is a property of an element (a host's processing lanes for *Increase resources*, a dispatch output's routing policy for *Schedule resources*). The cards *Ping/echo* and *Heartbeat* offer *Add a ping/echo watchdog* and *Add a heartbeat watchdog*, and *Monitor* offers both, because a watchdog is the Studio's monitor; see [Watch components with a watchdog](#watch-components-with-a-watchdog). Any other card says "Not expressible" with the reason, as for *Prioritize events*: the Studio schedules first come, first served.
 
-Changing a connector's type edits the design. Applying *Decouple a blocking branch* to the same connection records the change as a named decision that you can preview, compare, and remove. The replication rewrite copies and redistributes point bindings. It does not apply to an instance that a named connector feeds; to scale such a design, place replicas and attach them to the connector's roles yourself so that its contract is visible. The waiting-capacity tactic can be applied to a component used by a named connector.
+Changing a connector's type edits the design. Applying *Decouple a blocking branch* to the same connection records the change as a named decision that you can preview, compare, and remove. The replication rewrite copies and redistributes point bindings. It does not apply to an instance that a named connector feeds, except the monitoring connector of a watchdog; to scale such a design, place replicas and attach them to the connector's roles yourself so that its contract is visible. The waiting-capacity tactic can be applied to a component used by a named connector.
 
 Open **Applied tactics** or follow a simulation trace to inspect the scoped request and the concrete edits. Each generated replica or binding links to its application and the record it was copied from. The original library remains openable even when no occurrence uses it.
 
 The concert examples compare two coordination structures on one workload. A call–return desk confirms completed work through correlated replies. A publication desk confirms that a cue was published, and separate measurements establish display and archive completion. Stage cues on time rise from one of three with calls to three of three with publication, and both designs record all six cues. [Concert examples and independent calculations](studio-show-cue-narration.md)
+
+## Watch components with a watchdog
+
+Ping/echo, Heartbeat and Monitor are tactics that detect faults. In the Studio they are one thing: a **watchdog**. A watchdog is a component that watches other components. It restarts a component that it stops trusting. Load **Watched worker · ping/echo and restart** to see one at work: a worker crashes about every 20 s, and a ping/echo watchdog on a second host finds each crash and restarts it.
+
+### A component's life cycle
+
+Every component has two properties for its life cycle. Both are in the fieldset **Failure and startup** of its Properties in the Availability view.
+
+| Property | Meaning | Default |
+| --- | --- | --- |
+| Mean time to failure | The component crashes after a serving time drawn from an exponential distribution with this mean. | Never |
+| Startup time | How long the component takes from a start until it serves again. | 0 ms |
+
+A component is always in one of three states.
+
+| State | What the component does | How the state ends |
+| --- | --- | --- |
+| Serving | It admits and processes inputs. Every component is serving at time 0. | A crash, a restart, or a failure of its host. |
+| Failed | It crashed. It rejects every arrival. | A restart by a watchdog, or the repair of its host after a host failure. |
+| Starting | It was restarted, or its host was repaired. It rejects every arrival. | Its startup time has passed; it serves again. |
+
+- **A crash** aborts the component's running and waiting jobs, discards its timers and resets its state to the initial state. A host failure does the same to every component on the host.
+- **Crash times** come from the component's own random stream. The next crash time is drawn when the component begins serving. Adding or changing a watchdog therefore changes no other random draw.
+- **Arrivals while down.** A failed or starting component rejects every arrival with the cause *component down*. A blocking call to it fails, as a call to a component on a down host does. A ping is rejected like any other arrival.
+- **A component that no watchdog watches** stays failed after a crash. It starts again only when its host fails and is repaired.
+- **Host repair.** When a host is repaired, each of its components is starting and serves after its own startup time. With startup time 0 this is the behavior of a design without life cycles.
+- **Dispatch.** A dispatch's health report counts a target as eligible when its host is up and the component is serving. With *live* reports a dispatch learns of a crash at once.
+- **Readiness.** A workload's structural readiness needs serving components on its path as well as up hosts.
+- **Exact laws.** The exact service readiness laws assume independent hosts with exponential failure and repair times. When a component on a workload's path can crash, that workload's exact law reads *Unavailable: exact laws cover host failures only*.
+
+A restart has an effect that depends on the component's state.
+
+| State at the restart | Effect |
+| --- | --- |
+| Failed | The component is starting. |
+| Serving | The component's jobs are aborted and it is starting. This is an **unnecessary restart**. |
+| Starting | None. |
+| Its host is down | None. |
+
+### Add and connect a watchdog
+
+The palette of the Availability view has the group **Watchdogs** with two kinds. Each adds a component of a new watchdog type.
+
+| Kind | Ports it comes with | What it does |
+| --- | --- | --- |
+| Ping/echo watchdog | output `ping`, input `echo` | Pings every watched component each interval and restarts one whose echo does not arrive within the timeout. |
+| Heartbeat watchdog | input `heartbeat` | Expects a heartbeat from every watched component and restarts one that stays silent longer than the timeout. |
+
+A watchdog type carries the behavior element **Watch**. Its fieldset **Watch** in the watchdog's Properties holds the watchdog's configuration.
+
+| Parameter | Meaning | Default |
+| --- | --- | --- |
+| Method | Ping/echo or heartbeat. The kind fixes it. | |
+| Interval | The time between pings, or between a component's heartbeats. | 1000 ms |
+| Timeout | Ping/echo: how long the watchdog waits for an echo. Heartbeat: how long a component may stay silent. | 200 ms for ping/echo, 2000 ms for heartbeat |
+| On failure | *Restart the component*, or *Report only*. | Restart the component |
+
+Interval and timeout must be positive. For ping/echo the timeout must be shorter than the interval, so that at most one ping per component is outstanding. For heartbeat the timeout must be longer than the interval, because otherwise every component would be suspected between two heartbeats. Interval and timeout are stored only in the watchdog's Watch element.
+
+Five ways lead to a watchdog that watches a component. Each connection is one undoable edit.
+
+- **Drag** from a watchdog's port onto a component card in the Availability view. The component is the drop target, not one of its ports.
+- **Watched components**, in a selected watchdog's Properties: choose a component under *Component to watch* and choose **Watch**. This is the keyboard and single-pointer way.
+- **Watch with a watchdog**, in the **Tactics** fieldset of a selected component's Properties in the Availability view. The field lists the watchdogs that can watch the component, then *New ping/echo watchdog* and *New heartbeat watchdog*. Choose **Watch**. A new watchdog runs on the component's host.
+- **Watch with a watchdog…**, in the Architecture view, in a component's **Tactics** fieldset and in its **Actions** menu. It opens the Availability view with the field *Watch with a watchdog* focused. The remedy *Watch with a watchdog…* of a finding about an unwatched crash does the same.
+- **The tactic catalog.** The cards Ping/echo and Heartbeat have the buttons *Add a ping/echo watchdog* and *Add a heartbeat watchdog*; the Monitor card has both. With a component selected, the button adds a watchdog of that kind on the component's host and lets it watch the component. With no component selected, it adds a watchdog that watches nothing yet. Either way the Availability view opens with the new watchdog selected.
+
+Connecting a watchdog creates what monitoring needs:
+
+- The watchdog's **monitoring connector**, the first time the watchdog watches a component. A watchdog has one monitoring connector, with any number of watched components. It is a Ping/echo or a Heartbeat connector; see [Connector semantics](#connector-semantics).
+- **Ping/echo**: on the watched component's type, an input `ping`, an output `echo`, and a handler that answers a ping with an echo after 0 ms. The handler is an ordinary handler. The ping waits in the component's queue like any request, and you can give the echo a processing time.
+- **Heartbeat**: on the watched component's type, an output `heartbeat` with the behavior element **Heartbeat routine**. While the component serves, the routine sends a heartbeat when the component begins serving and then every interval of the watchdog. Sending takes no processing time and does not pass through the queue. A heartbeat output that no watchdog is attached to sends nothing.
+- **Event sizes**: Ping and Echo, or Heartbeat, get the smallest size, 128 bytes.
+
+Ports belong to the type, so every occurrence of the type has them. An occurrence whose monitoring ports are not attached is not watched. *Stop watching* removes the attachments; the ports and the echo handler stay and can be removed in the Behavior view. Removing a watchdog removes its monitoring connector.
+
+A watchdog is a component like any other. It runs on a host and is down while its host is down. It can have its own mean time to failure and startup time, and another watchdog can watch it. Several watchdogs may watch one component. Each connection uses a free pair of monitoring ports on the component, or creates one. A watchdog watches components of its own scope: the top-level design, or the assembly it is part of. It refuses an assembly occurrence; open the assembly and watch its parts. Watch work takes no processing time: the Watch element sends pings and takes in echoes and heartbeats itself, so these inputs need no handler and never wait in the watchdog's queue.
+
+*Replicate and distribute* accepts a watched component. Every replica gets the same monitoring attachments, so the same watchdogs watch it, and it keeps the mean time to failure and startup time of the component it copies. Each replica crashes on its own random stream. A watchdog cannot be replicated.
+
+### What a watchdog does
+
+In both methods a watchdog trusts every component it watches when it begins serving: at the start of a run, and again after its own restart or the repair of its host. While the watchdog is not serving, it does nothing and forgets what it knew.
+
+**Ping/echo**, with interval P and timeout T:
+
+1. The watchdog starts a round when it begins serving and every P after that. In a round it sends one ping through its connector to every watched component that is not in its grace period.
+2. A serving component admits the ping to its queue, and its handler emits the echo, which returns through the connector.
+3. The watchdog judges each ping exactly once, T after it sent the ping. If the echo has arrived, the component is trusted. An echo that arrives exactly at T is in time.
+4. If the echo has not arrived, the check is missed. A rejected ping does not end the wait early. An echo that arrives after T is ignored.
+5. On a missed check the watchdog suspects the component. With *Restart the component* it restarts the component at once. It then sends that component no ping for the component's startup time, its **grace period**. The grace period rules out restart loops.
+
+**Heartbeat**, with interval P and timeout T:
+
+1. Every watched component sends heartbeats as its Heartbeat routine says.
+2. The watchdog keeps one timer per watched component. A heartbeat's arrival sets that component's timer to T and marks the component trusted. When the watchdog begins serving, every timer is set to T.
+3. When a timer runs out, the watchdog suspects the component. With *Restart the component* it restarts the component at once and sets the timer to the component's startup time plus T.
+
+**Report only.** With *Report only* the watchdog never restarts. It keeps checking in every round and has no grace period. A suspected component is trusted again after its next echo in time or its next heartbeat. A heartbeat timer that runs out is set to T again. A crashed component stays down, and the results say that the failure was detected and not repaired.
+
+**Detection time** is the time from a crash to the watchdog's decision. For a crash on an up host, with no waiting in queues, it lies inside these bounds. *t* is the travel time of one message from sender to receiver through the connector and the network. The Watchdogs table shows the bounds of each watchdog as its *Computed range (ms)*.
+
+| Method | At least | At most |
+| --- | --- | --- |
+| Ping/echo | T − *t* − the time the component takes to answer | P + T |
+| Heartbeat | T + *t* − P | T + *t* |
+
+**No unnecessary restarts** occur for a component with one watchdog, on hosts that do not fail, when the timeout is long enough:
+
+- Ping/echo: T is at least the longest round trip, which is the travel both ways plus the waiting in the component's queue plus the echo's processing time.
+- Heartbeat: T is at least P plus the largest difference between two heartbeats' travel times.
+
+**Mean time to repair** of a component is the mean time from going down to serving again. For a crash on an up host it is the detection time plus the startup time. A component that nothing else disturbs therefore has a long-run uptime of its mean time to failure divided by the sum of its mean time to failure, its mean detection time and its startup time. In the example, the worker's mean time to failure is 20,000 ms. A crash is detected within 1,200 ms and the worker starts in 1,000 ms, so its long-run uptime is at least 20,000 / (20,000 + 1,200 + 1,000), about 90%.
+
+### What the results count
+
+| Term | Meaning |
+| --- | --- |
+| Failure | A crash of a serving component, or a host failure that took a serving component down. |
+| Outage | The time from a failure until the component serves again. An outage still open at the end of a run has no repair time. |
+| Check | One ping, or one expected heartbeat. For ping/echo a check is sent with each ping and is answered or missed when the ping is judged. For heartbeat, *Checks sent* counts the heartbeats the routine sent, answered checks the heartbeats a serving watchdog took in, and missed checks the timers that ran out. |
+| Suspicion | A missed check. It lasts until the component passes a check, the next suspicion, the watchdog stops serving, or the end of the run. |
+| Detection | A suspicion of a component that crashed on an up host and whose crash this watchdog has not detected yet. Its detection time runs from the crash to the suspicion. |
+| Wrong suspicion | A suspicion of a component that was serving. With *Restart the component* each wrong suspicion is an unnecessary restart. |
+| Unnecessary restart | A restart of a serving component. It is not an outage; the serving time it costs is counted on its own. |
+
+A suspicion of a component that is starting, or whose host is down, is neither a detection nor a wrong suspicion. A restart then has no effect.
+
+All counts follow the observation window: a crash, an outage or a check counts when it begins inside the window. Pings, echoes and heartbeats are not workload requests. They never enter a workload's counts, the trace or the execution sequences, and `arrivals = observed + lost + pending` holds as before. They do appear in the network results of the links they cross. A ping occupies its component's queue and lanes, so it counts toward the component's occupancy, while the component's completed services, waiting and processing leave it out. A run in which a component can crash is stochastic.
+
+### The Availability view
+
+Monitoring has a view of its own, so that the Architecture view keeps showing only what the design does.
+
+| View | What it shows of availability |
+| --- | --- |
+| Architecture | No watchdog, no monitoring connector and no monitoring port (`ping`, `echo`, `heartbeat`). Its palette offers no watchdog kind. A component offers *Watch with a watchdog…*. |
+| Availability | The same diagram at the same positions, plus the watchdogs, their monitoring connectors and lines, the monitoring ports, and the tagged values for mean time to failure, startup time, interval and timeout. A watchdog's card shows `«watchdog»`. The fieldsets *Failure and startup*, *Watch*, *Watched components* and the field *Watch with a watchdog* appear here only. |
+| Deployment | Every watchdog on its host, with `«watchdog»` on its card. A watchdog uses its host's lanes and fails with its host, so where it runs is a deployment decision. |
+| Behavior | A type's monitoring ports, its echo handler, its Watch element and its Heartbeat routines, because they belong to the type. |
+| Text | Everything. Applying text never drops monitoring. |
+
+Moving a component in Architecture or Availability moves it in the other view too. An assembly's Architecture diagram hides its monitoring, and its Availability diagram shows it. Removing a watched component in Architecture also removes its monitoring attachments, and the status says so. Whatever leads to a watchdog, a monitoring connector or a monitoring port opens the Availability view: a finding, a remedy, a problem, or Find. The **Results** overlay shows each component's uptime and repair time, and each watchdog's detections and unnecessary restarts, in the Availability view only.
+
+### Effects modeled on purpose
+
+A watchdog cannot know why a check was missed. Two cases follow from the rules above, and the results report them as unnecessary restarts:
+
+- A ping that reaches a component while it is starting after a host repair can lead to one more restart once the component serves.
+- Two watchdogs that both restart the same component can each miss a check because of the other's restart.
+
+### Limits of the model
+
+- **Crash failures only.** A component either serves or is down. Hangs, slow answers and wrong answers are not modeled.
+- **Restart is instant and certain.** A restart takes effect at the moment the watchdog decides, and it always succeeds for a component whose host is up.
+- **No routing by watchdog belief.** A dispatch keeps its own health reports. It does not ask a watchdog which targets it suspects.
+- **Simple failure detectors.** A single missed check is a suspicion. There is no count of misses before suspecting, no adaptive timeout and no voting between watchdogs.
+- **Free watch work.** The watchdog's own sending and receiving take no processing time.
+- **Other recovery tactics stay out.** Passive redundancy, spares, moving a component to another host, retry and degradation are not expressible.
 
 ## Change a connector's type
 
@@ -246,7 +449,8 @@ Every interaction between components is a connector with a type, roles, and atta
 **Connector catalog**, in the Architecture palette's Connectors group, holds:
 
 - **New connectors**, the type that a port-to-port connection gets. It starts as *Queued* and lasts for the page session.
-- The eight typed connectors, each with one sentence for its participants: *Pipe*, *Message queue*, *Competing consumers*, *Publish–subscribe*, *Broadcast*, *Synchronous call–return*, *Asynchronous call–return*, and *Join*. Placing one creates its Library type on first use. Attaching the first port of an event type gives the connector's roles that event type; a type that other connectors share is copied instead of changed.
+- The eight typed connectors, each with one sentence for its participants: *Pipe*, *Message queue*, *Competing consumers*, *Publish–subscribe*, *Broadcast*, *Synchronous call–return*, *Asynchronous call–return*, and *Join*. Placing one creates its Library type on first use.
+- *Ping/echo* and *Heartbeat*, listed as unavailable with the note "Created by connecting a watchdog." A monitoring connector exists only with its watchdog; see [Watch components with a watchdog](#watch-components-with-a-watchdog). The *Connector type* field converts neither to nor from them. Attaching the first port of an event type gives the connector's roles that event type; a type that other connectors share is copied instead of changed.
 
 For example, in a new design with two components, set **New connectors** to *Message queue* and connect the first component's `send` to the second's `receive`. The Studio draws a `«connector»` box `messageQueue1 : MessageQueue` with roles `producer` and `consumer`.
 
@@ -420,6 +624,8 @@ Each connector kind follows a published contract. A named kind’s meaning is th
 | Competing consumers | The writer continues when the buffer accepts the item: at once unless the buffer is full and blocks. | At most capacity items, counting items in transfer; capacity is at least 1. | Exactly one consumer per item: the next ready consumer in turn. An item binds to a consumer only when it admits it. | Items leave in first-in, first-out order; consumers may finish them in any order. | A full queue drops the new message or blocks its producer, by its overflow setting. | A consumer that cannot admit on arrival returns the item to the head and the next ready consumer is tried. | A shared buffer holds up to 8 items, first in, first out, and drops the new item when full. One ready receiver, in turn, gets each item. The item arrives without delay. A busy receiver is asked again every 1 ms until it admits the item. The sender continues at once. | Hohpe and Woolf 2003, Competing Consumers; Arbab 2004, Reo: a channel-based coordination model (FIFOn) |
 | Join | The sender continues at emission; the delay is transfer latency. | One set of received branches per original request. | The one receiver, once per original request. | Releases in completion order. | A set still incomplete at the timeout is dropped with trace event Join timed out; a release its receiver cannot admit is dropped. | A receiver host failure forgets the sets it held. | Each request is released once, when every branch has arrived; an incomplete set is dropped after 1,000 ms. The complete set goes to the receiver as one item. Each branch arrives without delay. A receiver that cannot admit the item drops it. The sender continues at once. | Hohpe and Woolf 2003, Aggregator |
 | Call–return | A blocking caller waits for the matched reply; a nonblocking caller continues. | None. | The callee, and the matched reply only to its caller. | One outstanding call per blocking caller. | Every request ends once: reply delivered, failure, or timeout. | A failure or timeout stops a blocking caller’s handler with status failed; a nonblocking caller gets no continuation. | Each request goes to the callee. The request arrives without delay. A callee that cannot admit the request fails the call. Each request must be answered within 1,000 ms; the matched reply returns only to its caller. The caller waits for the reply. | Birrell and Nelson 1984, Implementing Remote Procedure Calls |
+| Ping/echo | The watchdog continues at once after sending each ping; each watched component answers on its own. | None; a ping waits in the watched component’s queue like any request. | Every watched component gets each ping; each echo returns only to the watchdog. | Transfers overlap; a constant delay keeps the sending order. | A component that cannot admit the ping drops it; the watchdog is not told and judges the ping at its timeout. | An echo later than the watchdog’s timeout counts as a missed check, and the watchdog suspects the component. | The watchdog continues without waiting. Each watched component answers on its own, and an answer that is later than the watchdog’s timeout counts as missed. | Bass, Clements and Kazman, Software Architecture in Practice, availability tactics; Felber, Défago, Guerraoui and Oser 1999, Failure detectors as first class objects |
+| Heartbeat | Each watched component sends at its Heartbeat routine’s interval and continues at once. | None; the watchdog’s Watch element takes in heartbeats without a queue. | The one watchdog. | Transfers overlap; a constant delay keeps the sending order. | The watchdog takes in every heartbeat that reaches it; one that does not arrive in time lets its timer run out. | A component silent for longer than the timeout is suspected. Nothing returns to the sender. | Each watched component sends on its own, and the watchdog does not answer. | Bass, Clements and Kazman, Software Architecture in Practice, availability tactics; Felber, Défago, Guerraoui and Oser 1999, Failure detectors as first class objects |
 
 The simulated measurements per named connector occurrence count deliveries (items a receiving attachment admitted; for call–return, requests and matched replies) and drops (items lost when full, refused by the receiver, timed out, or unavailable). The buffered kinds also report time in the connector, from offer to delivery.
 
@@ -430,9 +636,10 @@ Results answers three questions in order: did the design meet each response meas
 1. **Workload outcomes.** One card per workload, described under [Read the result summary](#read-the-result-summary), with **View execution** for a recorded sample and **Keep as baseline**.
 2. **Run checks**, when the run has notes about subscriptions or unobserved outputs.
 3. **Where the time goes.** A request's latency is waiting, processing, time blocked in calls, time in connectors, and time on the network. The table *Components and connectors* gives each element's completed services, mean waiting, mean processing, mean time blocked in calls, and requests rejected or lost, with the longest waits first. Waiting runs from admission to the start of processing. A caller is blocked while it waits for a reply or for a connector to accept its item. *Network link transfer* gives each link direction's delivered frames and mean transfer time, and *Host utilization* each host's busy share, its availability in this run, and its long-run availability.
-4. **Risks and nonrisks**, the findings computed from the run. Each finding names the element, gives the numbers, explains the mechanism in a second sentence, and offers **Show on diagram** and, where one applies, a tactic or the property to change.
-5. **Test sensitivity** and **Limits of the evidence**.
-6. **Execution sequences**, then **All measurements**, a closed disclosure with every measurement table, and **View first replication trace**.
+4. **Availability**, when a component can fail or the design has a watchdog. The table *Availability* gives each component that can fail its uptime, failures, mean time to repair and its parts (to detect, to start, waiting for the host), unnecessary restarts and the watchdogs that watch it; replicas are added onto the component they copy. *Watchdogs* gives each watchdog and watched component the failures detected, the detection time against the range computed from the design, checks sent and missed, wrong suspicions, and failures still undetected at the end. *Availability over time, first run* draws one band per component and watchdog with four states that differ by pattern as well as by color (serving, failed and not yet detected, starting, host down) and marks each restart and unnecessary restart; the table *Availability intervals, first run* lists the same intervals, and a band keeps its first 60 intervals and says how many it leaves out. An arrival at a component that has crashed or is starting is rejected as *component down*, and the exact service laws read *Unavailable: exact laws cover host failures only* for a design whose components can crash.
+5. **Risks and nonrisks**, the findings computed from the run. Each finding names the element, gives the numbers, explains the mechanism in a second sentence, and offers **Show on diagram** and, where one applies, a tactic or the property to change.
+6. **Test sensitivity** and **Limits of the evidence**.
+7. **Execution sequences**, then **All measurements**, a closed disclosure with every measurement table, and **View first replication trace**.
 
 Times use milliseconds, power uses watts, energy uses joules, and workload rates use requests per second. Each up host has finite lanes. An instance retains its logical execution place during a blocking call and releases its lane between local tasks. A blocking call’s settlement returns over the same delay as its request. When a blocking call fails or times out, the caller’s handler stops there: it emits nothing further, its invocation ends with status `failed`, and the trace event **Call failed** names the caller. A matched call–return reply resumes its caller as a continuation: it needs no waiting place and runs before arrivals already queued at that caller. Queued, dispatched, broadcast, publish–subscribe and join connections release the source at emission; their delay is transfer latency. Dispatch selects at most one destination and makes one attempt. The default load-balancer template uses an ideal live observation. A sampled policy can observe old values. Check the trace for a lost or late handoff.
 
@@ -441,12 +648,19 @@ A handler’s exact minimum, maximum, mean, range and population standard deviat
 ### Time, ties, and estimates
 
 - **Whole nanoseconds.** The simulator counts time in whole nanoseconds. Each authored duration and each random draw is rounded to a nanosecond once, where it enters, so sums of durations are exact and a request that finishes exactly at its deadline is on time. The horizon is at most 8,000,000,000 ms.
-- **Ties.** Events at the same time run in this order: host failures and repairs, service finishes, call settlements and routing feedback, deliveries and arrivals, timeouts. A job that finishes therefore frees its waiting place before an arrival at the same time is admitted.
+- **Ties.** Events at the same time run in this order:
+  1. host failures and repairs, component crashes, and the end of a component's startup;
+  2. service finishes;
+  3. call settlements and routing feedback;
+  4. deliveries and arrivals, a ping/echo watchdog's rounds, and the sending of heartbeats;
+  5. timeouts, the judging of a ping, and the expiry of a heartbeat timer.
+
+  A job that finishes therefore frees its waiting place before an arrival at the same time is admitted, and an echo that arrives exactly at the timeout is in time.
 - **A hand-off precedes the next start.** A job that finishes and hands its output on without delay offers it to the receiver at once, before any waiting job starts on the processor lane that the finish released. A router that shares lanes with its replicas therefore behaves as one central queue. A positive delay keeps the sender released at emission: the item travels while the sender works on.
-- **Observation window.** A workload counts a request that arrived inside the window. Per-component counts and durations (`admitted`, `waiting`, `execution`, `occupied`, `blocked`, rejections and aborts) and per-connector deliveries, drops and transit times count a job or item by the same rule, so they reconcile with the workload. Utilization and occupancy cover the time inside the window.
+- **Observation window.** A workload counts a request that arrived inside the window. Per-component counts and durations (`admitted`, `waiting`, `execution`, `occupied`, `blocked`, rejections and aborts) and per-connector deliveries, drops and transit times count a job or item by the same rule, so they reconcile with the workload. Utilization and occupancy cover the time inside the window. A crash, an outage or a watchdog's check counts when it begins inside the window, and uptime is the share of the window in which a component served.
 - **Exact and estimated.** `result.stochastic` is true when any replication drew a random number. Without draws every replication repeats the first one, and every estimate is exact (`low` equals `high`). With draws, a share that every replication observed as 100% gets the one-sided 95% bound `0.05^(1/n)` to 100% over `n` replications, and a share of 0% the bound 0% to `1 − 0.05^(1/n)`.
-- **Random streams.** Each host, component, routing policy and workload in each replication draws from its own `xoshiro128**` generator, whose 128-bit state is the MurmurHash3 of the seed, the replication and the element.
-- **Where requests end.** Every arrival inside the window ends as completed (`observed`), lost (`lost`: rejected, dropped by a connector, aborted, failed, or consumed without reaching the completion output), or still in the system at the horizon (`pending`), so `arrivals = observed + lost + pending`. Each component also reports `waitingAtEnd`, its queue at the horizon; `blocked`, the part of each job's occupied time that was not processing; and `blockedBy`, what held it: the callee of a blocking call or the connector of a blocked write.
+- **Random streams.** Each host, component, routing policy and workload in each replication draws from its own `xoshiro128**` generator, whose 128-bit state is the MurmurHash3 of the seed, the replication and the element. A component's crash times come from a stream of their own, so adding a watchdog changes no other draw.
+- **Where requests end.** Every arrival inside the window ends as completed (`observed`), lost (`lost`: rejected, dropped by a connector, aborted, failed, or consumed without reaching the completion output), or still in the system at the horizon (`pending`), so `arrivals = observed + lost + pending`. Pings, echoes and heartbeats are monitoring messages, not requests, and never enter these counts. Each component also reports `waitingAtEnd`, its queue at the horizon; `blocked`, the part of each job's occupied time that was not processing; and `blockedBy`, what held it: the callee of a blocking call or the connector of a blocked write.
 
 ### Measure several outcomes for one request
 
@@ -489,6 +703,7 @@ The latency line reads "Mean 841 ms · 95% within 841 ms · worst 841 ms · dead
 - **Longest wait**, a risk while any workload misses its target and a sensitivity point otherwise. It names the element where requests wait longest and the cause: "Requests wait 71.6 ms on average at alerts before processing starts." While that component spends more of each request blocked in calls than processing, the finding follows the blocked time to the callee that held it, up to eight calls, and targets the last one. Otherwise it says how the component's holding time splits between processing and time blocked in its calls, and names each callee with its share. Its remedy is the replication tactic for that component, such as **Replicate alerts**.
 - **Sensitivity point**: when nothing is overloaded, the one component, host, or link with the largest occupancy or utilization `u`, which saturates when arrivals grow by `1/u`: "Compute has the least headroom: it saturates when arrivals grow by a factor of 1.40." Its remedy opens the property that sets it, such as **Set processing lanes on Compute**. No utilization threshold decides a risk.
 - **Nonrisk**: a met target, stated with what it was tested under: the runs, the simulated time, the rate, the empty start, and the requests left in the system. With randomness and no miss, it states the observation with its bound and the advice to add runs or state a share. A nonrisk is withheld while requests of that workload are still in the system.
+- **Availability findings**, when a component can fail. A crash that no watchdog repaired is a risk, with the remedy *Watch with a watchdog…* or, for a watchdog that only reports, *Set On failure of {watchdog}*: "worker crashed and stayed down, because no watchdog watches it." A repaired component is a sensitivity point whose time to repair depends on the watchdog's interval and timeout: "worker takes 1,701 ms to repair: 701 ms to detect and 1,000 ms to start. Detection depends on monitor's interval and timeout." A watchdog that restarted a serving component is a risk with the remedy *Set the timeout of {watchdog}*. Monitoring that uses at least 10% of a component's time or of a link is a tradeoff point: a longer interval lowers the load and lengthens the time to repair. A watchdog that detected every failure inside its computed range and repaired it is a nonrisk: "monitor detected all 3 failures of worker within 1,034 ms." Arrivals rejected because a component had crashed or was starting are a risk of their own. The quoted findings come from a run of **Watched worker · ping/echo and restart**.
 - **Note**: for example, that each workload sends a single request, so nothing competes for a component; give the workload a rate to see waiting.
 
 **Keep as baseline** holds the current outcomes for the page session. After the next run of the same design, each outcome card adds *Compared with baseline*: on-time share, mean latency, 95% within, and completed throughput, before and now. **Clear baseline** drops it. Opening another design clears the baseline.
@@ -503,7 +718,7 @@ In **Results → Execution sequences**, choose an original request and replicati
 
 The simulator retains at most 128 executions overall from the first eight replications, with up to eight early arrivals per workload per replication, and at most 64 messages per execution. A result indicates when it has omitted executions or messages. A different sample can show a different probabilistic outcome. Only the full-run tables aggregate experiment results.
 
-Availability and time to failure or repair can describe a host or a service’s structural readiness. Structural readiness asks whether a path is available through up hosts. A ready path can still lose a request to admission, routing, its deadline, or a functional assertion. Instances on a host share its failure process. The finite exact service analysis covers up to six faultable hosts with independent exponential clocks per physical host. Simulated mission reliability counts runs without a readiness loss, simulated time to first failure is restricted to the horizon, and observed mean repair time includes completed outages with separate censoring counts. Run energy includes warm-up and drain. Observation-window energy covers the same time interval as measured utilization. Every declared up host draws its idle power, including a pre-provisioned host with no replica yet.
+Availability and time to failure or repair can describe a host or a service’s structural readiness. Structural readiness asks whether a path is available through up hosts and serving components. A ready path can still lose a request to admission, routing, its deadline, or a functional assertion. Instances on a host share its failure process, and a component with a mean time to failure also crashes on its own. The finite exact service analysis covers up to six faultable hosts with independent exponential clocks per physical host, and no component crashes. Simulated mission reliability counts runs without a readiness loss, simulated time to first failure is restricted to the horizon, and observed mean repair time includes completed outages with separate censoring counts. Run energy includes warm-up and drain. Observation-window energy covers the same time interval as measured utilization. Every declared up host draws its idle power, including a pre-provisioned host with no replica yet.
 
 The model uses bounded open workloads, fixed allocations, locally guarded state, and explicit emitted events. Service demands, power, and availability assumptions come from the authored model. Autoscaling is outside the simulator’s supported semantics. Model results give formative feedback under supplied assumptions. The research basis, independent oracles, and limits of the evidence are recorded in the [implementation crosswalk](superpowers/specs/2026-11-28-architecture-studio-evidence.md).
 

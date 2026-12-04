@@ -729,8 +729,15 @@ export function mountDiagramSurface(viewport, callbacks) {
       return;
     }
     if (!activePort) return;
-    if (exact) { connectTo(ports.get(exact)); return; }
     const targetCard = content?.closest('[data-diagram-node]');
+    // A watchdog's port dropped anywhere on a card watches that card's component: the card, not a port, is the target.
+    if (targetCard && callbacks.watchesFrom?.(activePort.endpoint)) {
+      const start = activePort.endpoint;
+      endConnection();
+      callbacks.watch(start, targetCard.dataset.diagramNode);
+      return;
+    }
+    if (exact) { connectTo(ports.get(exact)); return; }
     if (targetCard) {
       const card = cards.get(targetCard.dataset.diagramNode);
       const destinations = card.ports.map(({ control }) => ports.get(control.dataset.diagramPort))

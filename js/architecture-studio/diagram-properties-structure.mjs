@@ -5,9 +5,13 @@ import {
 } from './editor-forms.mjs';
 import { choices, disclosure, fieldValues, identifierField } from './diagram-properties-controls.mjs';
 import { authoredScopes } from './diagram-references.mjs';
-import { siteOf, siteTable, usesSites } from './analysis.mjs';
+import { siteOf, siteTable, usesSites, watchExpectations } from './analysis.mjs';
 import { messageCrossing } from './diagram-network.mjs';
 import { connectorTypeField } from './diagram-properties-connectors.mjs';
+import { watchedComponentsGroup, watchGroup } from './diagram-properties-watch.mjs';
+import { watchdogMethod } from './watch-edits.mjs';
+import { watchSentence } from './watch-summary.mjs';
+import { isAvailabilityView } from './monitoring-filter.mjs';
 
 const milliseconds = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
 
@@ -60,10 +64,39 @@ function textArea(label, value, rows, maxLength) {
   return wrapField(label, control, () => control.value === displayed ? value : control.value || undefined);
 }
 
-function instanceProperties(form, record, { model, view }) {
+/** The group Failure and startup of a component occurrence (spec section 1). Empty mean time to failure means never. */
+function lifecycleGroup(form, record) {
+  const group = subgroup('Failure and startup');
+  const fields = {
+    mttfMs: numberField('Mean time to failure (ms)', record.mttfMs, { optional: true }),
+    startupMs: numberField('Startup time (ms)', record.startupMs ?? 0),
+  };
+  const help = node('p', 'Leave the mean time to failure empty for a component that never crashes.', 'studio-help');
+  help.id = `${fields.mttfMs.control.id}-help`;
+  fields.mttfMs.control.setAttribute('aria-describedby', help.id);
+  group.append(fieldGrid(fields), help);
+  form.append(group);
+  return () => readFields(fields);
+}
+
+/**
+ * The sentence under a top-level watchdog's Watch fields. The expectations come from the elaborated design, which a
+ * design that does not validate yet cannot give; the fields then stand without it.
+ */
+function watchConsequence(model, id) {
+  try {
+    return watchSentence(model, watchExpectations(model), id);
+  } catch {
+    return null;
+  }
+}
+
+function instanceProperties(form, record, { model, view, host }) {
   const fields = {
     id: identifierField('Instance ID', record.id),
-    type: selectField('Component type', idOptions(model.types), record.type),
+    // The Architecture view does not show watchdogs, so a component there does not become one (spec section 6).
+    type: selectField('Component type', idOptions(model.types.filter(type => !type.watch || view.kind !== 'topology'
+      || isAvailabilityView(view) || type.id === record.type)), record.type),
     host: selectField(view.assembly ? 'Host role' : 'Assigned host', scopeHosts(model, view), record.host),
     queue: numberField('Waiting capacity', record.queue, { integer: true, max: 10000 }),
   };
@@ -71,14 +104,25 @@ function instanceProperties(form, record, { model, view }) {
   form.append(fieldGrid({ id: fields.id, type: fields.type }));
   const readProcessing = typeBehavior(form, model, model.types.find(type => type.id === record.type));
   form.append(fieldGrid({ host: fields.host, queue: fields.queue }));
+  // Failure and startup, Watch and Watched components concern availability, and the Availability view alone shows them.
+  const availability = isAvailabilityView(view);
+  const readLifecycle = availability ? lifecycleGroup(form, record) : () => ({});
+  const watch = availability && watchdogMethod(model, record) && model.types.find(type => type.id === record.type).watch;
+  // The Watch values belong to the type, so they are written only while the occurrence keeps that type.
+  const readWatch = watch ? watchGroup(form, watch, view.assembly ? null : watchConsequence(model, record.id)) : null;
+  if (host && watch) watchedComponentsGroup(form, record, { model, view, host });
   const advanced = disclosure('Execution settings');
   const streamId = textArea('Random stream identity', record.streamId, 2, 512);
   advanced.append(streamId.wrapper, node('p', 'Leave empty to use the instance’s scoped identifier.', 'studio-help'));
   form.append(advanced);
   return () => {
     const values = readFields(fields);
-    const processing = values.type === record.type ? readProcessing() : {};
-    return { ...values, streamId: streamId.read(), ...(Object.keys(processing).length && { processing }) };
+    const sameType = values.type === record.type;
+    const processing = sameType ? readProcessing() : {};
+    return {
+      ...values, ...readLifecycle(), streamId: streamId.read(), ...(Object.keys(processing).length && { processing }),
+      ...(readWatch && sameType && { watch: readWatch() }),
+    };
   };
 }
 
@@ -205,6 +249,6 @@ const structureFields = {
   binding: (form, record, context) => boundaryProperties(form, record, { ...context, binding: true }),
 };
 
-export function structureProperties(form, item, view, model) {
-  return structureFields[item.kind]?.(form, item.record, { model, view, item });
+export function structureProperties(form, item, view, model, host) {
+  return structureFields[item.kind]?.(form, item.record, { model, view, item, host });
 }

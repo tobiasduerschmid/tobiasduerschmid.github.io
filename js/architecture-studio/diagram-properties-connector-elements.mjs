@@ -85,9 +85,12 @@ function presetParameters(form, shown, element) {
  */
 export function connectorElementProperties(form, item) {
   const element = item.record;
-  const shown = parameters[element.element].filter(parameter => parameter.applies?.(element) ?? true);
+  // A monitoring connector's Reply takes its timeout from the watchdog; `timeoutSource` says which, in place of the value.
+  const ownTimeout = parameter => !(item.timeoutSource && parameter.key === 'timeoutMs');
+  const shown = parameters[element.element].filter(parameter => (parameter.applies?.(element) ?? true) && ownTimeout(parameter));
   if (item.locked) {
     form.append(node('p', item.locked, 'studio-help'));
+    if (item.timeoutSource) form.append(node('p', item.timeoutSource));
     presetParameters(form, shown, element);
     return undefined;
   }

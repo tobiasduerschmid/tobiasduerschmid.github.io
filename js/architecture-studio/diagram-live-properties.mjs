@@ -117,7 +117,8 @@ export function mountLiveDiagramProperties(root, host) {
 
     function onEdit(event) {
       const control = event.target;
-      if (staged || event.isComposing || !control.matches(editableFields)) return;
+      // A field marked data-studio-action-field is the input of a button beside it, not a property to save.
+      if (staged || event.isComposing || !control.matches(editableFields) || control.matches('[data-studio-action-field]')) return;
       if ((event.type === 'change') !== usesChangeEvent(control)) return;
       if (control !== session?.control) session = { control, group: {} };
       takePending();

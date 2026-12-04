@@ -16,6 +16,10 @@ import type { ResolvedConnector } from './named-connectors.ts';
 import { networkIssues, PhysicalNetwork } from './network.ts';
 import { networkPathIssues } from './network-bindings.ts';
 import { reviewIssues } from './architecture-review.ts';
+import { monitoringExpectations } from './watch.ts';
+import type { WatchExpectation } from './watch.ts';
+export { detectionBounds, isMonitoringKind } from './watch.ts';
+export type { WatchExpectation } from './watch.ts';
 export { assessArchitectureReview } from './architecture-review.ts';
 export type * from './architecture-review.ts';
 
@@ -158,6 +162,12 @@ export function parseArchitecture(text: string): ArchitectureModel {
 export function elaborateArchitecture(model: ArchitectureModel) {
   const { model: executable, occurrences, sourceMap, applications, namedConnectors } = requireModel(model);
   return { ...elaborateRouting(executable), occurrences, assemblySourceMap: sourceMap, applications, namedConnectors };
+}
+
+/** The detection bounds of every watchdog and watched component, on the elaborated design (`detectionBounds`). */
+export function watchExpectations(model: ArchitectureModel): WatchExpectation[] {
+  const { model: executable, namedConnectors } = requireModel(model);
+  return monitoringExpectations(executable, namedConnectors);
 }
 
 export function inspectArchitecture(model: ArchitectureModel) {

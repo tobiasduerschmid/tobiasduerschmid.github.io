@@ -1,6 +1,7 @@
 import type { AnalysisResult, ArchitectureModel, ComponentInstance, Connection, ModelIssue, TraceEntry } from './contracts.ts';
 import { validateModel } from './model.mjs';
 import { validateRouting } from './router-validation.ts';
+import { isWatchedAttachment } from './watch.ts';
 
 export interface ReplicaPlacement { id: string; host: string }
 type ExecutionPlacement = ReplicaPlacement & { streamId?: string };
@@ -39,6 +40,7 @@ type Predicate =
 type Operation =
   | { kind: 'copy-instances'; source: InstanceReference; placements: 'replicas' }
   | { kind: 'copy-outgoing-bindings'; source: InstanceReference; placements: 'replicas' }
+  | { kind: 'copy-monitoring-attachments'; source: InstanceReference; placements: 'replicas' }
   | { kind: 'set-dispatch-mode'; ingress: LinkParameter }
   | { kind: 'copy-dispatch-bindings'; ingress: LinkParameter; placements: 'replicas' }
   | { kind: 'set-waiting-capacity'; instance: InstanceReference; value: 'capacity' }
@@ -85,6 +87,7 @@ export const tacticDefinitions: Readonly<Record<TacticId, TacticDefinition>> = {
     operations: [
       { kind: 'copy-instances', source: template, placements: 'replicas' },
       { kind: 'copy-outgoing-bindings', source: template, placements: 'replicas' },
+      { kind: 'copy-monitoring-attachments', source: template, placements: 'replicas' },
       { kind: 'set-dispatch-mode', ingress: 'ingressConnectionId' },
       { kind: 'copy-dispatch-bindings', ingress: 'ingressConnectionId', placements: 'replicas' },
     ],
@@ -129,7 +132,7 @@ export const tacticDefinitions: Readonly<Record<TacticId, TacticDefinition>> = {
 
 export type TacticEdit = {
   kind: 'add' | 'replace';
-  collection: 'instances' | 'connections' | 'types';
+  collection: 'instances' | 'connections' | 'types' | 'connectorInstances';
   id: string;
   field?: string;
   before?: unknown;
@@ -321,6 +324,28 @@ function carryDispatchWeights(model: ArchitectureModel, edits: TacticEdit[], ori
   edits.push({ kind: 'replace', collection: 'types', id: type.id, field: 'routing weights', before: weights, after: routing.weights });
 }
 
+/**
+ * Give each replica the attachments the source has as a watched component of a monitoring connector, so the same
+ * watchdogs watch every copy. Only the document's own connector instances are edited; a design with saved tactics
+ * gives the generated copies of a watched member their attachments when it expands its connectors.
+ */
+function copyMonitoringAttachments(model: ArchitectureModel, edits: TacticEdit[], source: ComponentInstance, replicas: readonly ReplicaPlacement[]): void {
+  const connectorTypes = new Map((model.connectorTypes ?? []).map(type => [type.id, type]));
+  for (const connector of model.connectorInstances ?? []) {
+    const type = connectorTypes.get(connector.type);
+    const roles = new Map(type?.roles.map(role => [role.id, role]));
+    const watched = connector.attachments.filter(binding => {
+      const role = roles.get(binding.role);
+      return instanceOwner(binding.endpoint) === source.id && role !== undefined && isWatchedAttachment(type!.kind, role);
+    });
+    if (watched.length === 0) continue;
+    const before = connector.attachments;
+    connector.attachments = [...before,
+      ...replicas.flatMap(replica => watched.map(binding => ({ ...binding, endpoint: renameOwner(binding.endpoint, replica.id) })))];
+    edits.push({ kind: 'replace', collection: 'connectorInstances', id: connector.id, field: 'attachments', before, after: connector.attachments });
+  }
+}
+
 function applyOperation(model: ArchitectureModel, args: Arguments, operation: Operation, edits: TacticEdit[]): void {
   switch (operation.kind) {
     case 'copy-instances': {
@@ -345,6 +370,9 @@ function applyOperation(model: ArchitectureModel, args: Arguments, operation: Op
       }
       break;
     }
+    case 'copy-monitoring-attachments':
+      copyMonitoringAttachments(model, edits, findInstance(model, args, operation.source)!, args[operation.placements]!);
+      break;
     case 'set-dispatch-mode': {
       const ingress = findConnection(model, args, operation.ingress)!;
       if (ingress.mode !== 'dispatch') {

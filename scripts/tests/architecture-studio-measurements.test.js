@@ -36,14 +36,14 @@ test('the second of two simultaneous requests waits for the first on one lane', 
 
 test('rejections are counted by cause and add up to the total', async () => {
   const full = instance(await simulated(model({ instances: [{ id: 'worker', type: 'Work', host: 'device', queue: 0 }] })), 'worker');
-  assert.deepEqual([full.rejectedBy, full.rejected], [{ queueFull: 1, hostDown: 0, noHandler: 0 }, 1]);
+  assert.deepEqual([full.rejectedBy, full.rejected], [{ queueFull: 1, hostDown: 0, noHandler: 0, componentDown: 0 }, 1]);
 
   const guarded = instance(await simulated(model({ types: [work(10, { requestClass: 'vip' })], workloads: [workload('plain', 'worker.take', 'worker.done')] })), 'worker');
-  assert.deepEqual([guarded.rejectedBy, guarded.rejected], [{ queueFull: 0, hostDown: 0, noHandler: 1 }, 1]);
+  assert.deepEqual([guarded.rejectedBy, guarded.rejected], [{ queueFull: 0, hostDown: 0, noHandler: 1, componentDown: 0 }, 1]);
 
   const down = instance(await simulated(model({ hosts: [host({ mttfMs: 1e-6, mttrMs: 1e9 })],
     workloads: [workload('late', 'worker.take', 'worker.done', { startMs: 5 })] })), 'worker');
-  assert.deepEqual([down.rejectedBy, down.rejected], [{ queueFull: 0, hostDown: 1, noHandler: 0 }, 1]);
+  assert.deepEqual([down.rejectedBy, down.rejected], [{ queueFull: 0, hostDown: 1, noHandler: 0, componentDown: 0 }, 1]);
 });
 
 test('an instance blocked in a call stays occupied after its own service ends', async () => {

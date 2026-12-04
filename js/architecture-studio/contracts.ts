@@ -36,6 +36,24 @@ export interface ComponentType {
   states?: string[];
   initialState?: string;
   routes?: RoutingAttachment[];
+  /** Present on a watchdog type: how it watches the components its monitoring connector attaches. */
+  watch?: Watch;
+  /** Outputs that send a heartbeat while the component serves, every interval of the watchdog they are attached to. */
+  heartbeats?: { output: string }[];
+}
+
+export type WatchMethod = 'ping-echo' | 'heartbeat';
+
+/** A watchdog's configuration. Interval and timeout live here only; the monitoring connector and watched components read them. */
+export interface Watch {
+  method: WatchMethod;
+  intervalMs: number;
+  timeoutMs: number;
+  onFailure: 'restart' | 'report';
+  /** Ping/echo: the output that sends pings. */
+  output?: string;
+  /** Ping/echo: the input that takes echoes. Heartbeat: the input that takes heartbeats. */
+  input: string;
 }
 
 export interface ComponentInstance {
@@ -44,6 +62,10 @@ export interface ComponentInstance {
   host: string;
   queue: number;
   streamId?: string;
+  /** Mean of the exponential serving time until the component crashes. Absent or null: it never crashes. */
+  mttfMs?: number | null;
+  /** Time from a start until the component serves. Absent means 0 ms. */
+  startupMs?: number;
 }
 
 export interface Host {
@@ -186,7 +208,7 @@ export interface ExactService {
   availability: number | null;
   mttfMs: number | null;
   mttrMs: number | null;
-  status: 'calculated' | 'exceeds-state-limit' | 'numerically-ill-conditioned';
+  status: 'calculated' | 'exceeds-state-limit' | 'numerically-ill-conditioned' | 'covers-host-failures-only';
 }
 
 export interface SimulatedHost {
@@ -223,8 +245,82 @@ export interface SimulatedInstance {
   waitingAtEnd: MeanEstimate;
   /** The sum of `rejectedBy`. */
   rejected: number;
-  rejectedBy: { queueFull: number; hostDown: number; noHandler: number };
+  rejectedBy: { queueFull: number; hostDown: number; noHandler: number; componentDown: number };
   aborted: number;
+  /** Present when the instance or its host can fail. */
+  availability?: InstanceAvailability;
+  /** Present when the instance answered a ping: monitoring work, kept out of the request statistics above. */
+  monitoring?: { pingsAnswered: number; share: MeanEstimate };
+}
+
+/** Uptime and outages of one component occurrence. An outage counts when it begins inside the observation window. */
+export interface InstanceAvailability {
+  /** Share of the window in which the component served, one sample per run. */
+  uptime: MeanEstimate;
+  failures: number;
+  /** Per closed outage, from going down to serving again. */
+  repair: ObservedDuration;
+  /**
+   * Per closed outage, one sample each (0 when the part did not occur); the three add up to its repair time:
+   * failed on an up host, host down, starting.
+   */
+  detect: ObservedDuration;
+  hostWait: ObservedDuration;
+  startup: ObservedDuration;
+  /** Outages still open at the end of a run, which have no repair time. */
+  openOutages: number;
+  unnecessaryRestarts: number;
+  /** Serving time lost to unnecessary restarts. */
+  lostServingMs: number;
+}
+
+/** What one watchdog measured about one watched component. */
+export interface SimulatedWatch {
+  watchdog: string;
+  component: string;
+  method: WatchMethod;
+  /** Pings sent, or heartbeats expected. */
+  checksSent: number;
+  checksAnswered: number;
+  checksMissed: number;
+  detected: number;
+  /** From a crash to the watchdog's decision. */
+  detection: ObservedDuration;
+  /** Suspicions of a serving component, their count and total duration. */
+  wrongSuspicions: number;
+  wrongSuspicionMs: number;
+  unnecessaryRestarts: number;
+  undetectedAtEnd: number;
+  /** The detection bounds computed from the design (`detectionBounds`). */
+  expected: { minMs: number; maxMs: number };
+}
+
+export interface SimulatedWatchdog {
+  id: string;
+  messagesPerSecond: MeanEstimate;
+  bytesPerSecond: MeanEstimate;
+  /** The link whose capacity the watchdog's messages use most, with that share. */
+  busiestLink: { id: string; share: number } | null;
+  watches: SimulatedWatch[];
+}
+
+/** A replicated component and its copies: the share of the window in which at least one copy served. */
+export interface SimulatedPool {
+  members: string[];
+  anyServing: MeanEstimate;
+}
+
+/** The first run's availability, as intervals per component that can fail and per watchdog, with watchdog decisions. */
+export interface AvailabilityTimeline {
+  horizonMs: number;
+  rows: {
+    id: string;
+    role: 'component' | 'watchdog';
+    intervals: { state: 'serving' | 'failed' | 'starting' | 'host-down'; fromMs: number; toMs: number }[];
+  }[];
+  marks: { timeMs: number; watchdog: string; component: string; kind: 'restart' | 'unnecessary-restart' | 'suspect' }[];
+  /** Intervals and marks beyond the budget of 400 per row and 400 marks. */
+  omitted: number;
 }
 
 /** One named connector occurrence, identified by its scoped reference. Items count by the request's arrival in the window. */
@@ -373,6 +469,8 @@ export interface AnalysisResult {
     workloads: SimulatedWorkload[];
     network?: SimulatedNetwork;
     rejectedDispatches?: number;
+    watchdogs?: SimulatedWatchdog[];
+    pools?: SimulatedPool[];
   };
   trace: TraceEntry[];
   traceTruncated: boolean;
@@ -380,6 +478,8 @@ export interface AnalysisResult {
   executionSequences: ExecutionSequences;
   processedEvents: number;
   styles?: StyleDiagnostic[];
+  /** The first run's availability over time, when a component or its host can fail or a watchdog runs. */
+  availabilityTimeline?: AvailabilityTimeline;
   /** Offered but unobserved outputs with no structural path even with all devices up. */
   unreachableOutputs?: { workloadId: string; milestoneId?: string }[];
 }

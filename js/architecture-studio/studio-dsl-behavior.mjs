@@ -102,12 +102,28 @@ const route = mapped(routeFields, ({ preset, policy, weights, ...value }, note, 
   ...(weights !== undefined && { weights: Object.entries(weights).map(([destination, weight]) => ({ destination, weight })) }),
 }));
 
+// A watchdog's Watch; `pingEcho` is the text spelling of the method ping-echo.
+const methodSpellings = { pingEcho: 'ping-echo', heartbeat: 'heartbeat' };
+const watchMethod = mapped(record([['method', alternatives(...Object.keys(methodSpellings))]]),
+  ({ method }) => methodSpellings[method], method => ({ method: Object.keys(methodSpellings).find(key => methodSpellings[key] === method) ?? method }));
+const watch = record([], [
+  slot('Method', 'method', watchMethod, required),
+  property('Interval', 'intervalMs', milliseconds, required),
+  property('Timeout', 'timeoutMs', milliseconds, required),
+  property('OnFailure', 'onFailure', alternatives('restart', 'report'), required),
+  property('Output', 'output', symbolReference('localOutput')),
+  property('Input', 'input', symbolReference('localInput'), required),
+]);
+const heartbeatRoutine = record([id('output', 'localOutput')]);
+
 const componentFields = record([id()], [
   slot('Port', 'ports', port, many),
   property('State', 'states', undefined, repeat('States')),
   property('Initial', 'initialState', symbolReference('state')),
   slot('On', 'handlers', handler, many),
   slot('Route', 'routes', route, repeat('Routes')),
+  slot('Watch', 'watch', watch),
+  slot('Heartbeat', 'heartbeats', heartbeatRoutine, repeat('Heartbeats')),
 ]);
 
 export const behavior = mapped(componentFields, ({ ports, ...value }, _note, { locations }, path) => {

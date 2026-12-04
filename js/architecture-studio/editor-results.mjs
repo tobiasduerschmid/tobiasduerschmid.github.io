@@ -103,7 +103,8 @@ function exactAnalysis(exact) {
       exact.hosts.map(host => [host.id, percent(host.availability), number(host.mttfMs), number(host.mttrMs), percent(host.survival)])));
   }
   if (exact.services?.length) {
-    const statuses = { calculated: 'Calculated', 'exceeds-state-limit': 'Exceeds state limit', 'numerically-ill-conditioned': 'Numerically ill-conditioned' };
+    const statuses = { calculated: 'Calculated', 'exceeds-state-limit': 'Exceeds state limit', 'numerically-ill-conditioned': 'Numerically ill-conditioned',
+      'covers-host-failures-only': 'Unavailable: exact laws cover host failures only' };
     contents.push(table('Exact service readiness laws', ['Workload', 'Long-run readiness', 'Mean time to first outage (ms)', 'Mean time to restore readiness (ms)', 'Calculation status'],
       exact.services.map(service => [service.id, percent(service.availability), number(service.mttfMs), number(service.mttrMs), statuses[service.status] ?? service.status])));
   }
@@ -155,8 +156,8 @@ function simulatedAnalysis(simulated) {
       simulated.instances.map(instance => [instance.id, number(instance.waiting.n), ...observedDurations(instance.waiting)])),
     table('Simulated admission and interruptions', ['Instance', 'Rejected arrivals', 'Aborted jobs'],
       simulated.instances.map(instance => [instance.id, number(instance.rejected), number(instance.aborted)])),
-    table('Rejected arrivals by cause', ['Instance', 'Queue full', 'Host down', 'No matching handler'],
-      simulated.instances.map(({ id, rejectedBy }) => [id, number(rejectedBy.queueFull), number(rejectedBy.hostDown), number(rejectedBy.noHandler)])),
+    table('Rejected arrivals by cause', ['Instance', 'Queue full', 'Host down', 'Component down', 'No matching handler'],
+      simulated.instances.map(({ id, rejectedBy }) => [id, number(rejectedBy.queueFull), number(rejectedBy.hostDown), number(rejectedBy.componentDown), number(rejectedBy.noHandler)])),
     ...connectorTable(simulated.connectors),
   ];
 }

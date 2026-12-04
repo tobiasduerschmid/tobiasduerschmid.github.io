@@ -19,6 +19,8 @@ function join(graph: Graph, from: string, to: string, topic?: string, via?: stri
 export function compileReachability(model: ArchitectureModel, connectors: readonly ResolvedConnector[], network: PhysicalNetwork) {
   const types = new Map(model.types.map(type => [type.id, type]));
   const hosts = new Map<string, string>();
+  /** The component instance that owns each port. */
+  const owners = new Map<string, string>();
   const edges: Graph = new Map();
   const joins = new Map<string, { branches: string[]; next: string; via: string[] }[]>();
   const ports = physicalPorts(model);
@@ -37,7 +39,10 @@ export function compileReachability(model: ArchitectureModel, connectors: readon
   for (const instance of model.instances) {
     const type = types.get(instance.type)!;
     const address = (port: string) => `${instance.id}.${port}`;
-    for (const { id } of [...type.inputs, ...type.outputs]) hosts.set(address(id), instance.host);
+    for (const { id } of [...type.inputs, ...type.outputs]) {
+      hosts.set(address(id), instance.host);
+      owners.set(address(id), instance.id);
+    }
     for (const handler of type.handlers) {
       for (const outcome of handler.outcomes) {
         if (outcome.probability <= 0) continue;
@@ -64,19 +69,24 @@ export function compileReachability(model: ArchitectureModel, connectors: readon
     for (const { request } of call.callers) transfer(request.endpoint, call.callee.endpoint);
   }
 
-  return (target: string, completion: string, isHostUp: (host: string) => boolean, topic?: string): boolean => {
+  /** Whether a path joins `target` to `completion` through up hosts and serving components. */
+  return (target: string, completion: string, isHostUp: (host: string) => boolean, topic?: string,
+    isServing: (instance: string) => boolean = () => true): boolean => {
     const replies: Graph = new Map();
+    const available = (port: string) => {
+      const host = hosts.get(port);
+      return host !== undefined && isHostUp(host) && isServing(owners.get(port)!);
+    };
     function hasPath(start: string, finish: string): boolean {
       const visited = new Set([start]);
       const remaining = [start];
       while (remaining.length > 0) {
         const port = remaining.pop()!;
-        const host = hosts.get(port);
-        if (host === undefined || !isHostUp(host)) continue;
+        if (!available(port)) continue;
         if (port === finish) return true;
         for (const gate of joins.get(port) ?? []) {
           if (visited.has(gate.next) || !gate.via.every(isHostUp)) continue;
-          if (!gate.branches.every(branch => visited.has(branch) && isHostUp(hosts.get(branch)!))) continue;
+          if (!gate.branches.every(branch => visited.has(branch) && available(branch))) continue;
           visited.add(gate.next);
           remaining.push(gate.next);
         }

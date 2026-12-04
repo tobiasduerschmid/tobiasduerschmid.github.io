@@ -81,7 +81,10 @@ function steadyOutageDuration(states: HostState[], ready: number[], repair: Map<
   return Number.isFinite(mean) ? mean : null;
 }
 
-/** Closed-form finite-state host laws for structural readiness, with independent exponential hosts. */
+/**
+ * Closed-form finite-state host laws for structural readiness, with independent exponential hosts. A workload whose
+ * readiness depends on a component that can crash has no such law: its status is `covers-host-failures-only`.
+ */
 export function analyzeServiceLaws(model: ArchitectureModel, connectors: readonly ResolvedConnector[], network: PhysicalNetwork): ExactService[] {
   const faultable = model.hosts.filter(host => host.mttfMs !== null);
   const absent = { availability: null, mttfMs: null, mttrMs: null };
@@ -91,16 +94,23 @@ export function analyzeServiceLaws(model: ArchitectureModel, connectors: readonl
   const bits = new Map(faultable.map(({ id }, bit) => [id, bit]));
   const reachable = compileReachability(model, connectors, network);
   const states = hostStates(faultable);
+  const crashable = new Set(model.instances.flatMap(({ id, mttfMs }) => typeof mttfMs === 'number' ? [id] : []));
+  const withoutCrashable = (instance: string) => !crashable.has(instance);
   return model.workloads.map(({ id, target, completion, requestClass }): ExactService => {
     const ready: number[] = [];
     const down: number[] = [];
+    // Readiness is monotone in the serving components, so it depends on some crash exactly when it changes with all of them down.
+    let dependsOnCrashes = false;
     for (const mask of states.keys()) {
       const up = (host: string) => {
         const bit = bits.get(host);
         return bit === undefined || (mask & (1 << bit)) !== 0;
       };
-      (reachable(target, completion, up, requestClass) ? ready : down).push(mask);
+      const isReady = reachable(target, completion, up, requestClass);
+      if (crashable.size && isReady !== reachable(target, completion, up, requestClass, withoutCrashable)) dependsOnCrashes = true;
+      (isReady ? ready : down).push(mask);
     }
+    if (dependsOnCrashes) return { id, ...absent, status: 'covers-host-failures-only' };
     if (!down.length || !ready.length) {
       return { id, ...absent, availability: down.length ? 0 : 1, status: 'calculated' };
     }

@@ -63,11 +63,11 @@ export function diagramBoxes(cards, positions = {}, { gap = columnGap, deviceGap
 }
 
 /**
- * The height a card's overlay or tactic rows and its style-role stereotype line add, measured in the page; a test
+ * The height a card's overlay or tactic rows and its annotation lines (stereotype, tagged values) add, measured in the page; a test
  * may state the rows' height directly.
  */
 function rowsHeight(item) {
-  const stereotype = item.styleRole?.offsetHeight ?? 0;
+  const stereotype = (item.annotations ?? []).reduce((sum, line) => sum + line.offsetHeight, 0);
   if (item.rowsHeight !== undefined) return item.rowsHeight + stereotype;
   const rows = item.overlay;
   if (!rows) return stereotype;
@@ -75,7 +75,7 @@ function rowsHeight(item) {
 }
 
 /**
- * Rows and a style-role stereotype make a card taller than it was when its neighbours were placed. Top to bottom
+ * Rows and annotation lines make a card taller than it was when its neighbours were placed. Top to bottom
  * by saved position, a card that overlaps an earlier card as displayed moves down to sit one row gap below it, when
  * the two were clear of each other where they were saved or either shows rows (a student who drops a card where
  * the rows make it look free cannot see the saved positions). Cards saved on top of each other with no rows stay as
