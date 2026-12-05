@@ -6,6 +6,9 @@ import { printTypeScript, typescriptLiteral, typescriptReservedNames } from './t
 import { javaLiteral, javaReservedNames, printJava } from './java.mjs';
 import { cppLiteral, cppReservedNames, printCpp } from './cpp.mjs';
 
+export { syntaxTokens } from './syntax.mjs';
+export { codeFileName } from './naming.mjs';
+
 /** The languages in the order the Code view offers them. */
 export const codeLanguages = [
   { id: 'python', label: 'Python' },

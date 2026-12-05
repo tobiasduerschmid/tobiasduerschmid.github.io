@@ -67,6 +67,8 @@ const conventions = {
     handlerName: portId => `on_${snakeCase(portId)}`,
     constantName: upperSnakeCase,
     stateEnumName: className => `${className}State`,
+    // A class's file: a module named in snake case.
+    fileName: className => `${snakeCase(className)}.py`,
   },
   typescript: {
     // How the design's code names a framework class that a design name takes.
@@ -77,6 +79,8 @@ const conventions = {
     handlerName: portId => `on${pascalCase(portId)}`,
     constantName: pascalCase,
     stateEnumName: className => `${className}State`,
+    // A class's file: a module named in kebab case.
+    fileName: className => `${words(className).map(word => word.toLowerCase()).join('-')}.ts`,
   },
   java: {
     // How the design's code names a framework class that a design name takes.
@@ -87,6 +91,8 @@ const conventions = {
     handlerName: portId => `on${pascalCase(portId)}`,
     constantName: upperSnakeCase,
     stateEnumName: className => `${className}State`,
+    // A class's file: one public class per file, named as the class.
+    fileName: className => `${className}.java`,
     // An input port is bound as its `Input` field, named like the port; its method is `on<Port>`.
     inputIsField: true,
   },
@@ -99,8 +105,18 @@ const conventions = {
     handlerName: portId => `on_${snakeCase(portId)}`,
     constantName: cppPascalCase,
     stateEnumName: className => `${className}State`,
+    // A class's file: a header named in snake case.
+    fileName: className => `${snakeCase(className)}.hpp`,
   },
 };
+
+/**
+ * The file a class of the given name lives in, after the language's convention, such as `ping_echo_watchdog.py` or
+ * `PingEchoWatchdog.java`.
+ * @param {string} language A language id of `codeLanguages`.
+ * @param {string} className The class name as the code prints it.
+ */
+export const codeFileName = (language, className) => conventions[language].fileName(className);
 
 /**
  * Makes each name of one scope distinct, keeping the first of equal names and numbering the later ones.

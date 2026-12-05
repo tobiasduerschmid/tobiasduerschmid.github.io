@@ -1,11 +1,14 @@
-// The Code view: one model element as a code skeleton, in place of the diagram. It renders what the code model and
-// the printers give (text, line map, links) and knows no element kind: which lines are in focus comes from
-// `codeFocus`, where a link leads from the line map, and where Show in diagram goes from `diagramLocationOf`.
-// The design's code shows at once; the framework classes a focus names show when the framework source has loaded.
+// The Code view: one model element as a code skeleton, in place of the diagram, with the files of the code beside it.
+// It renders what the code model and the printers give (text, line map, links), colored by the language's syntax
+// tokens, and knows no element kind: which lines are in focus comes from `codeFocus`, where a link leads from the line
+// map, and where Show in diagram goes from `diagramLocationOf`. The design's code shows at once; the framework classes
+// a focus names show when the framework source has loaded.
 import { buildCodeModel, codeFocus } from './code-model.mjs';
 import { frameworkClassNames, loadFramework } from './code-framework.mjs';
-import { codeLanguages, codeLiteral, codeNames, printUnit } from './code-printers/index.mjs';
+import { codeLanguages, codeLiteral, codeNames, printUnit, syntaxTokens } from './code-printers/index.mjs';
 import { codeTargetKey, codeTargetLabel, diagramLocationOf } from './code-targets.mjs';
+import { codeFiles } from './code-files.mjs';
+import { mountCodeFiles } from './editor-code-files.mjs';
 
 /** @typedef {import('./code-targets.mjs').CodeTarget} CodeTarget */
 
@@ -29,16 +32,32 @@ function shownCode(codeModel, target) {
 }
 
 /**
- * A filtered focus (a host's reading of the system's wiring) keeps only the unit's own lines and the lines in focus.
+ * @typedef {import('./code-printers/line-writer.mjs').Printed
+ *   & { tokens: import('./code-printers/syntax.mjs').SyntaxToken[][] }} Highlighted Printed text with the syntax
+ *   tokens of each line.
+ */
+
+/**
+ * Printed text with its syntax tokens, read from the whole text so that a string or comment over several lines is
+ * known on each of them.
+ * @param {string} language
  * @param {import('./code-printers/line-writer.mjs').Printed} printed
- * @returns {import('./code-printers/line-writer.mjs').Printed}
+ * @returns {Highlighted}
+ */
+const highlighted = (language, printed) => ({ ...printed, tokens: syntaxTokens(language, printed.text) });
+
+/**
+ * A filtered focus (a host's reading of the system's wiring) keeps only the unit's own lines and the lines in focus.
+ * @param {Highlighted} printed
+ * @returns {Highlighted}
  */
 function filteredLines(printed, focus, inFocus) {
   if (!focus.filter) return printed;
   const texts = printed.text.split('\n');
   const kept = printed.lines.map((line, index) => index).filter(index => inFocus(printed.lines[index])
     || printed.lines[index].member === focus.unit.id);
-  return { text: kept.map(index => texts[index]).join('\n'), lines: kept.map(index => printed.lines[index]) };
+  return { text: kept.map(index => texts[index]).join('\n'), lines: kept.map(index => printed.lines[index]),
+    tokens: kept.map(index => printed.tokens[index]) };
 }
 
 function element(document, tag, className, text) {
@@ -46,6 +65,24 @@ function element(document, tag, className, text) {
   if (className) created.className = className;
   if (text !== undefined) created.textContent = text;
   return created;
+}
+
+/**
+ * The characters `from` to `to` of a line, each syntax token in them a span of its kind, the rest plain text.
+ * @param {import('./code-printers/syntax.mjs').SyntaxToken[]} tokens The line's tokens, in order.
+ */
+function syntaxPieces(document, text, tokens, from, to) {
+  const pieces = [];
+  let position = from;
+  for (const token of tokens) {
+    const start = Math.max(token.start, from);
+    const end = Math.min(token.end, to);
+    if (end <= start) continue;
+    pieces.push(text.slice(position, start), element(document, 'span', `studio-code-${token.kind}`, text.slice(start, end)));
+    position = end;
+  }
+  pieces.push(text.slice(position, to));
+  return pieces;
 }
 
 /**
@@ -64,6 +101,7 @@ export function mountCodeView(root, host) {
   const backButton = get('back');
   const status = get('status');
   const blocks = get('blocks');
+  const files = mountCodeFiles(get('files'), { open: target => follow(target) });
   const linkTargets = new WeakMap();
   const history = [];
   // Each language's framework classes, once its source has loaded.
@@ -83,9 +121,19 @@ export function mountCodeView(root, host) {
     const model = host.getModel();
     const inspection = host.getInspection() ?? null;
     if (derived.model !== model || derived.inspection !== inspection) {
-      derived = { model, inspection, codeModel: buildCodeModel(model, inspection), names: new Map() };
+      derived = { model, inspection, codeModel: buildCodeModel(model, inspection), names: new Map(), files: new Map() };
     }
     return derived;
+  }
+
+  /** The files of the design's code and of the framework in a language. */
+  function filesIn(languageId) {
+    if (!derived.files.has(languageId)) {
+      const { codeModel, model } = derived;
+      derived.files.set(languageId, codeFiles(codeModel, { language: languageId, naming: namingIn(languageId), model,
+        shows: target => Boolean(shownCode(codeModel, target)) }));
+    }
+    return derived.files.get(languageId);
   }
 
   function namingIn(languageId) {
@@ -93,17 +141,18 @@ export function mountCodeView(root, host) {
     return derived.names.get(languageId);
   }
 
-  function lineContent(line, text, shownKeys, model) {
+  /** One line: its links, and the syntax tokens of the text between and in names that lead nowhere else. */
+  function lineContent(line, text, tokens, shownKeys, model) {
     const pieces = [];
     let position = 0;
     for (const link of [...line.links].sort((left, right) => left.start - right.start)) {
-      pieces.push(text.slice(position, link.start));
+      pieces.push(...syntaxPieces(document, text, tokens, position, link.start));
       const name = text.slice(link.start, link.end);
       position = link.end;
       const target = link.target ?? { kind: 'concept', id: link.concept };
       const leadsElsewhere = !shownKeys.has(codeTargetKey(target)) && shownCode(derived.codeModel, target);
       if (!leadsElsewhere) {
-        pieces.push(name);
+        pieces.push(...syntaxPieces(document, text, tokens, link.start, link.end));
         continue;
       }
       const anchor = element(document, 'a', 'studio-code-link', name);
@@ -112,10 +161,11 @@ export function mountCodeView(root, host) {
       linkTargets.set(anchor, target);
       pieces.push(anchor);
     }
-    pieces.push(text.slice(position));
+    pieces.push(...syntaxPieces(document, text, tokens, position, text.length));
     return pieces.filter(piece => piece !== '');
   }
 
+  /** @param {Highlighted} printed */
   function codeLines(printed, inFocus, shownKeys, model) {
     const texts = printed.text.split('\n');
     const own = printed.lines.map(inFocus);
@@ -125,7 +175,7 @@ export function mountCodeView(root, host) {
       const row = element(document, 'span', 'studio-code-line');
       row.classList.toggle('is-focus', focused[index]);
       if (focused[index] && !focused[index - 1]) row.append(element(document, 'span', 'sr-only', 'selected element starts '));
-      row.append(...lineContent(line, texts[index], shownKeys, model));
+      row.append(...lineContent(line, texts[index], printed.tokens[index], shownKeys, model));
       if (focused[index] && !focused[index + 1]) row.append(element(document, 'span', 'sr-only', ' selected element ends'));
       return row;
     });
@@ -207,7 +257,7 @@ export function mountCodeView(root, host) {
           return;
         }
         const inFocus = line => Boolean(line.part && shownClass.focus?.includes(line.part));
-        const printed = { text: region.text, lines: region.lines };
+        const printed = highlighted(language, { text: region.text, lines: region.lines });
         copyParts.push(region.text);
         slots[index].replaceWith(codeBlock(`Framework: ${region.name}`, printed,
           codeLines(printed, inFocus, shownKeys, model), valuesNote(shownClass.parameters)));
@@ -241,7 +291,7 @@ export function mountCodeView(root, host) {
       /** A block of the design's code: the unit printed, with the lines of `ids` in focus. */
       const designBlock = (title, shownUnit, ids, filtered) => {
         const inFocus = focusOn(ids);
-        const raw = printUnit(pageLanguage, shownUnit, { naming: namingIn(pageLanguage) });
+        const raw = highlighted(pageLanguage, printUnit(pageLanguage, shownUnit, { naming: namingIn(pageLanguage) }));
         const printed = filtered ? filteredLines(raw, shown.focus, inFocus) : raw;
         copyParts.push(printed.text);
         return codeBlock(title, printed, codeLines(printed, inFocus, shownKeys, model));
@@ -255,12 +305,19 @@ export function mountCodeView(root, host) {
       ];
       blocks.replaceChildren(...designBlocks, ...frameworkBlocks(framework, shownKeys, model));
     }
+    files.render(filesIn(pageLanguage), shown?.target ?? current);
     if (focusHeading) heading.focus();
   }
 
   function show(target) {
     current = target;
     render({ focusHeading: true });
+  }
+
+  /** Move to `target` as a link or a file entry does, with a step back to the element shown now. */
+  function follow(target) {
+    history.push(current);
+    show(target);
   }
 
   function close() {
@@ -275,8 +332,7 @@ export function mountCodeView(root, host) {
     const anchor = event.target.closest('a.studio-code-link');
     if (!anchor || !linkTargets.has(anchor)) return;
     event.preventDefault();
-    history.push(current);
-    show(linkTargets.get(anchor));
+    follow(linkTargets.get(anchor));
   });
   backButton.addEventListener('click', () => {
     if (history.length) {
