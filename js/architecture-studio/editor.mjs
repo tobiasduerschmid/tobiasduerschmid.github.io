@@ -17,6 +17,7 @@ import { mountArchitectureReview } from './editor-review.mjs';
 import { mountStudioFind } from './editor-find.mjs';
 import { mountStudioFullScreen } from './editor-full-screen.mjs';
 import { mountStudioGuide } from './editor-guide.mjs';
+import { mountStudioAutoRun } from './editor-auto-run.mjs';
 import { mountStudioMenu } from './editor-menu.mjs';
 import { mountStudioMessageFade } from './editor-message-fade.mjs';
 import { mountStudioPageChrome } from './editor-page-chrome.mjs';
@@ -133,6 +134,17 @@ function mountStudio(root) {
   let worker;
   // Called once when the running job ends without a result: cancelled, failed, or stopped by an edit or a switch.
   let jobStopped;
+  // Whether the running job is an Auto-run's background run, which a press on Run replaces.
+  let backgroundJob = false;
+  // While an Auto-run updates the results, they keep their place as placeholders (pendResults) rather than vanish.
+  let resultsPending = false;
+  const autoRun = mountStudioAutoRun(root, {
+    run: runInBackground,
+    stale: () => runState === 'stale',
+    busy: () => Boolean(worker),
+    // Switched off while results wait for it: they are simply stale now.
+    stop: () => { if (resultsPending) hideResults(true); },
+  });
   // Runs of any version under given run settings, for the page session: the open version's own runs and comparison runs.
   const runs = createRunCache();
   let readinessIssues = [];
@@ -168,8 +180,10 @@ function mountStudio(root) {
 
   /** Offer the latest run: View results while the sheet is closed, Show on the diagram once there is a result to show. */
   function offerResults() {
-    viewResultsButton.hidden = runState !== 'current' || !resultsPanel.hidden;
-    overlayButton.hidden = runState !== 'current';
+    // Results being updated keep their buttons, so the panels do not move while an Auto-run works.
+    const shown = runState === 'current' || resultsPending;
+    viewResultsButton.hidden = !shown || !resultsPanel.hidden;
+    overlayButton.hidden = !shown;
   }
 
   function performGuideAction(action) {
@@ -436,13 +450,53 @@ function mountStudio(root) {
     }
   }
 
+  /**
+   * The results no longer describe the design (`stale`) or there are none. While Auto-run is on and results are shown,
+   * they wait as placeholders for the update instead (pendResults), so nothing jumps; otherwise they are hidden.
+   */
   function clearResults(stale = false) {
+    if (stale && autoRun.isOn() && (runState === 'current' || resultsPending)) {
+      pendResults();
+      autoRun.stale();
+      return;
+    }
+    hideResults(stale);
+    autoRun.offer(Boolean(latestRun));
+    if (stale) autoRun.stale();
+  }
+
+  /**
+   * Keep the shown results in place while an Auto-run updates them: the Results sheet keeps its layout, unseen and
+   * marked busy, under an "Updating" note; the overlay rows become placeholders of the same size.
+   */
+  function pendResults() {
+    resultsPending = true;
+    runState = 'stale';
+    results.removeAttribute('data-studio-result-ready');
+    results.setAttribute('aria-busy', 'true');
+    results.setAttribute('data-studio-results-updating', '');
+    if (!results.querySelector(':scope > .studio-results-updating')) {
+      const note = document.createElement('p');
+      note.className = 'studio-results-updating';
+      note.textContent = 'Updating the results for the current design…';
+      results.prepend(note);
+    }
+    diagram.pendResults();
+    offerResults();
+  }
+
+  /** Hide the results: none yet, or stale ones (`stale`) that no update is on its way for. */
+  function hideResults(stale = false) {
+    resultsPending = false;
+    results.removeAttribute('aria-busy');
+    results.removeAttribute('data-studio-results-updating');
     clearRequestLink();
     runState = stale ? 'stale' : 'none';
     review.evidence(undefined);
     diagram.clearResults();
     const message = document.createElement('p');
-    message.textContent = stale ? 'Results are stale. Run the current design again.' : 'Run a simulation to see results here.';
+    message.textContent = !stale ? 'Run a simulation to see results here.'
+      : autoRun.isOn() ? 'Updating the results for the current design…' : 'Results are stale. Run the current design again.';
     results.replaceChildren(message);
     results.removeAttribute('data-studio-result-ready');
     offerResults();
@@ -500,9 +554,10 @@ function mountStudio(root) {
     hasDraft = true;
     if (selection) selections.set(...selection);
     if (wasRun) {
-      runStatus.textContent = 'Design changed. Run the current design for fresh results.';
+      runStatus.textContent = autoRun.isOn() ? 'Design changed. The results update in a moment.'
+        : 'Design changed. Run the current design for fresh results.';
       clearResults(true);
-    }
+    } else if (affectsRun && runState === 'stale') autoRun.stale();
     if (resetProject) runState = 'none';
     renderModel(focus, resetProject);
     saveDraft(notice);
@@ -661,6 +716,7 @@ function mountStudio(root) {
     jobStopped = undefined;
     worker.terminate();
     worker = undefined;
+    backgroundJob = false;
     runButton.removeAttribute('aria-disabled');
     const cancelling = document.activeElement === cancelButton;
     cancelButton.hidden = true;
@@ -672,14 +728,19 @@ function mountStudio(root) {
    * Run `action` in the analysis worker and hand its result to `onResult`. `onStopped` runs once if the job ends
    * without a result. A comparison run leaves the run status to the comparison, which reports its own progress.
    */
-  function startJob(action, payload, onResult, onStopped) {
-    diagram.flushProperties();
+  function startJob(action, payload, onResult, onStopped, { background = false } = {}) {
+    if (!background) diagram.flushProperties();
     if (worker) {
-      runStatus.textContent = 'An analysis is already running. Wait for it to finish or cancel it.';
+      if (!background) runStatus.textContent = 'An analysis is already running. Wait for it to finish or cancel it.';
       return false;
     }
     if (action === 'simulate' || action === 'sweep') {
       const issues = validateArchitecture(model, { forRun: true });
+      // An Auto-run waits quietly for a design that cannot run yet; Run names the problems.
+      if (issues.length && background) {
+        runStatus.textContent = 'Auto-run waits until the design can run.';
+        return false;
+      }
       if (issues.length) {
         showEmptyWorkload = true;
         waitingForRepair = true;
@@ -691,9 +752,13 @@ function mountStudio(root) {
     }
     report();
     const ownStatus = action !== 'compare-run';
-    if (ownStatus) runStatus.textContent = action === 'simulate' ? 'Running simulation…' : 'Running experiment…';
-    runButton.setAttribute('aria-disabled', 'true');
-    cancelButton.hidden = false;
+    if (ownStatus) runStatus.textContent = background ? 'Updating results…' : action === 'simulate' ? 'Running simulation…' : 'Running experiment…';
+    // A background run leaves Run and the panel as they are; Run replaces it.
+    backgroundJob = background;
+    if (!background) {
+      runButton.setAttribute('aria-disabled', 'true');
+      cancelButton.hidden = false;
+    }
     const submittedRevision = revision;
     const active = new Worker(new URL('./worker.mjs', import.meta.url), { type: 'module' });
     worker = active;
@@ -707,7 +772,7 @@ function mountStudio(root) {
         report(data.error);
         return;
       }
-      if (ownStatus) runStatus.textContent = action === 'simulate' ? 'Simulation complete.' : 'Experiment complete.';
+      if (ownStatus) runStatus.textContent = background ? 'Results updated.' : action === 'simulate' ? 'Simulation complete.' : 'Experiment complete.';
       onResult(data.result);
     });
     active.addEventListener('error', () => {
@@ -806,6 +871,10 @@ function mountStudio(root) {
   /** Show `result`, a run of the open design, in Results and on the diagram, and keep it as the version's latest run. */
   function showRun(result) {
     latestRun = { inputs: simulationInputs(model), result };
+    resultsPending = false;
+    results.removeAttribute('aria-busy');
+    results.removeAttribute('data-studio-results-updating');
+    autoRun.offer(true);
     runs.put(model, model.experiment, result);
     clearRequestLink();
     runState = 'current';
@@ -868,8 +937,20 @@ function mountStudio(root) {
     };
   }
 
+  /** An Auto-run: simulate the current design in the background and show the results where they are shown. */
+  function runInBackground() {
+    // A run that ends without results (an error, Cancel) leaves the placeholders as stale results, unless an edit has
+    // already asked for the next run.
+    const started = startJob('simulate', null, showRun, () => window.setTimeout(() => {
+      if (resultsPending && !worker && !autoRun.waiting()) hideResults(true);
+    }), { background: true });
+    if (!started && resultsPending) hideResults(true);
+    return started;
+  }
+
   function runSimulation() {
-    if (worker) return;
+    if (worker && !backgroundJob) return;
+    if (worker) stopJob();
     const started = startJob('simulate', null, showRun);
     if (started) {
       clearRequestLink();

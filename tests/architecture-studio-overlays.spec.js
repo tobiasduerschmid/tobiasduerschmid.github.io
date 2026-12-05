@@ -63,8 +63,11 @@ test('a workload row marks where the workload arrives and opens it in Workloads'
 test('Results waits for a run, and Show on diagram checks it and selects the element', async ({ page }) => {
   const studio = await openStudio(page);
   await openOverlays(studio);
-  await expect(overlayChoice(studio, 'Results')).toBeDisabled();
-  await expect(overlayChoice(studio, 'Results')).toHaveAccessibleDescription('Run the design to see results here.');
+  // Before a run it can already be on; it says why nothing shows yet.
+  await expect(overlayChoice(studio, 'Results')).toBeEnabled();
+  await expect(overlayChoice(studio, 'Results')).toHaveAccessibleDescription('No current results: they show here after the next run.');
+  await expect(canvas(studio)).not.toContainText('served');
+  await closeOverlays(studio);
 
   await run(studio);
   await button(finding(studio, 'on average at alerts'), 'Show on diagram').click();
@@ -80,7 +83,7 @@ test('Results waits for a run, and Show on diagram checks it and selects the ele
   await expect(overlayOn(studio, 'Compute')).toHaveText('71% busy');
 });
 
-test('editing the design or loading an example clears the result rows and unchecks Results', async ({ page }) => {
+test('editing the design or loading an example clears the result rows, and Results stays on for the next run', async ({ page }) => {
   const studio = await openStudio(page);
   await run(studio);
   await chooseView(studio, 'Architecture');
@@ -88,22 +91,24 @@ test('editing the design or loading an example clears the result rows and unchec
   await overlayChoice(studio, 'Results').check();
   await expect(overlayOn(studio, 'decoder4')).toContainText('served');
 
+  // An edit makes the results stale: their rows go, the overlay stays checked and says why nothing shows.
   await button(canvas(studio), 'decoder4').click();
   await page.keyboard.press('Delete');
   await expect(button(canvas(studio), 'decoder4')).toHaveCount(0);
   await openOverlays(studio);
-  await expect(overlayChoice(studio, 'Results')).not.toBeChecked();
-  await expect(overlayChoice(studio, 'Results')).toBeDisabled();
+  await expect(overlayChoice(studio, 'Results')).toBeChecked();
+  await expect(studio.getByText('No current results: they show here after the next run.', { exact: true })).toBeVisible();
   await expect(canvas(studio)).not.toContainText('served');
 
+  // The next run shows on the diagram without checking Results again.
   await run(studio);
   await chooseView(studio, 'Architecture');
-  await openOverlays(studio);
-  await overlayChoice(studio, 'Results').check();
   await expect(overlayOn(studio, 'decoder1')).toContainText('served');
+
+  // A replaced design has no results either; the overlay stays on for its first run.
   await loadExample(studio, 'pipeline', 'Inspection pipeline', { replace: true });
   await openOverlays(studio);
-  await expect(overlayChoice(studio, 'Results')).not.toBeChecked();
+  await expect(overlayChoice(studio, 'Results')).toBeChecked();
   await expect(canvas(studio)).not.toContainText('served');
 });
 

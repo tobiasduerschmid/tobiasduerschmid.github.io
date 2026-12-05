@@ -322,7 +322,13 @@ export function diagramOverlay(document, node, rows) {
   overlay.setAttribute('aria-label', `Overlays on ${node.label}`);
   rows.forEach((row, index) => {
     let item;
-    if (row.target) {
+    if (row.pending) {
+      // An update is on its way: the old text keeps the row's size, unseen and unread; the placeholder takes its place.
+      item = textSpan(document, 'studio-diagram-overlay-row is-pending', '');
+      const held = textSpan(document, 'studio-diagram-overlay-held', row.text);
+      held.setAttribute('aria-hidden', 'true');
+      item.append(held, textSpan(document, 'studio-diagram-overlay-placeholder', 'Updating…'));
+    } else if (row.target) {
       item = diagramButton(document, 'studio-diagram-overlay-row studio-diagram-overlay-link', row.text, `${row.text}: ${row.action}`);
       item.dataset.diagramLink = `${node.id}#${index}`;
     } else {

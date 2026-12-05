@@ -153,6 +153,12 @@
         <button type="button" data-studio-find aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K">Find</button>
         <button type="button" class="studio-primary studio-run" aria-label="Run simulation" data-studio-run>Run<span class="studio-run-long-label"> simulation</span></button>
         <span data-studio-hint="run"></span>
+        <!-- Shown once the design has run (editor-auto-run.mjs): on, an edit that changes the simulation re-runs it in
+             the background and the results update where they are shown. -->
+        <button type="button" class="studio-auto-run-toggle" data-studio-auto-run aria-pressed="false" title="Auto-run simulation" hidden>
+          <svg class="studio-float-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M13.2 6.2A5.4 5.4 0 0 0 3.3 4.6M2.8 9.8a5.4 5.4 0 0 0 9.9 1.6"/><path d="M3 1.8v3h3M13 14.2v-3h-3"/></svg>
+          <span class="studio-icon-label">Auto-run simulation</span>
+        </button>
         <button type="button" data-studio-cancel hidden>Cancel simulation</button>
         <details class="studio-popover studio-run-readiness" data-studio-readiness role="group" aria-label="Run readiness">
           <summary><span class="studio-desktop-label" data-studio-readiness-label>Run readiness</span><span class="studio-phone-label" data-studio-readiness-compact>Check run</span></summary>

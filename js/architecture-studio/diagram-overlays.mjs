@@ -179,14 +179,15 @@ export function combineRows(...maps) {
 }
 
 const unavailableReasons = {
-  results: 'Run the design to see results here.',
+  results: 'No current results: they show here after the next run.',
   allocation: 'Deployment shows allocation itself.',
 };
 
 /**
  * The Overlays control in the diagram toolbar. `host.change(active)` receives the checked overlays.
  * update({ view, resultsCurrent }) shows the control for the top-level Architecture and Deployment views
- * and enables the overlays that apply there; show(kind) checks one; clearResults() unchecks Results.
+ * and enables the overlays that apply there; show(kind) checks one. Results stays checked once the student checks it:
+ * its rows show while results are current and hide while there are none (clearResults), with the reason beside it.
  */
 export function mountStudioOverlays(root, host) {
   const control = root.querySelector('[data-studio-overlays]');
@@ -195,15 +196,16 @@ export function mountStudioOverlays(root, host) {
   let resultsCurrent = false;
   let view = { kind: 'topology' };
 
-  const active = () => new Set([...boxes].filter(([, box]) => box.checked && !box.disabled).map(([kind]) => kind));
+  const active = () => new Set([...boxes]
+    .filter(([kind, box]) => box.checked && !box.disabled && (kind !== 'results' || resultsCurrent)).map(([kind]) => kind));
   const notify = () => host.change(active());
 
   function render() {
     control.hidden = view.assembly !== undefined || !['topology', 'deployment'].includes(view.kind);
     const unavailable = { results: !resultsCurrent, allocation: view.kind === 'deployment' };
     for (const [kind, box] of boxes) {
-      box.disabled = Boolean(unavailable[kind]);
-      if (kind === 'results' && !resultsCurrent) box.checked = false;
+      // Results stays on and enabled without a current run; it only explains why nothing shows.
+      box.disabled = kind !== 'results' && Boolean(unavailable[kind]);
       const reason = reasons.get(kind);
       if (reason) {
         reason.hidden = !unavailable[kind];
@@ -226,8 +228,10 @@ export function mountStudioOverlays(root, host) {
   render();
   return {
     update(state) {
+      const before = [...active()].join();
       ({ view, resultsCurrent } = { view, resultsCurrent, ...state });
       render();
+      if ([...active()].join() !== before) notify();
     },
     show(kind) {
       const box = boxes.get(kind);

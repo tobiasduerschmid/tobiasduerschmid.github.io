@@ -451,6 +451,29 @@ info_nav_title: "My Settings"
 
         <div class="setting-row">
           <div>
+            <p class="setting-name">Architecture Studio auto-run</p>
+            <p class="setting-description">
+              When this is on, Architecture Studio re-runs the simulation in the
+              background a moment after you change the design, and the results
+              update wherever you show them, without pressing Run. The
+              <strong>Auto-run simulation</strong> switch beside Run changes it
+              too. Stored as <code>architecture-studio-auto-run</code>.
+            </p>
+          </div>
+          <div class="setting-control">
+            <div class="setting-toggle-row">
+              <label class="switch">
+                <span class="sr-only">Architecture Studio auto-run</span>
+                <input type="checkbox" id="setting-architecture-studio-auto-run" data-setting="architectureStudioAutoRun" data-status-target="setting-architecture-studio-auto-run-status" aria-label="Architecture Studio auto-run">
+                <span class="slider round"></span>
+              </label>
+              <span class="setting-toggle-status" id="setting-architecture-studio-auto-run-status" aria-hidden="true"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="setting-row">
+          <div>
             <p class="setting-name">UML diagram color</p>
             <p class="setting-description">
               The interactive UML diagrams across the site (class, sequence,
@@ -1169,6 +1192,7 @@ info_nav_title: "My Settings"
 
     setCheckbox('setting-tutorial-autosave', readLS('tutorial-autosave') !== 'false');
     setCheckbox('setting-tutorial-instructions-hidden', readLS('tutorial-instructions-hidden') === '1');
+    setCheckbox('setting-architecture-studio-auto-run', readLS('architecture-studio-auto-run') === '1');
 
     var color = document.getElementById('setting-uml-color');
     if (color) color.value = normalizeColor(readCookie('uml-accent-color'));
@@ -1300,6 +1324,9 @@ info_nav_title: "My Settings"
     } else if (setting === 'tutorialInstructionsHidden') {
       if (target.checked) writeLS('tutorial-instructions-hidden', '1');
       else clearLS('tutorial-instructions-hidden');
+    } else if (setting === 'architectureStudioAutoRun') {
+      if (target.checked) writeLS('architecture-studio-auto-run', '1');
+      else clearLS('architecture-studio-auto-run');
       announce(target.checked ? 'Tutorials will open with their instructions hidden.' : 'Tutorials will open with their instructions shown.');
     } else if (setting === 'umlColor') {
       writeCookie('uml-accent-color', normalizeColor(target.value));

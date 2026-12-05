@@ -280,6 +280,21 @@
   text-underline-offset: .14em;
 }
 
+/* While an Auto-run updates the results, a results row keeps its size: the old text holds the room, unseen, and an
+   "Updating…" placeholder stands in its place, so the cards do not grow or shrink. */
+.architecture-studio .studio-diagram-overlay-row.is-pending { position: relative; }
+.architecture-studio .studio-diagram-overlay-held { visibility: hidden; }
+.architecture-studio .studio-diagram-overlay-placeholder {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  padding: inherit;
+  color: var(--studio-muted);
+  font-style: italic;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 /* The path and the start card help with editing; paper shows the design and its results. */
 @media print {
   .architecture-studio :is(.studio-guide, .studio-start-card) { display: none !important; }

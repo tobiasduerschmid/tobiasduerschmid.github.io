@@ -349,3 +349,19 @@ html.dark-mode .architecture-studio {
   .architecture-studio .studio-availability-segments { background: var(--studio-bg) !important; }
   .architecture-studio .studio-availability-row { break-inside: avoid; }
 }
+
+/* While an Auto-run updates the results, the Results sheet keeps its layout, unseen (and out of reach of Tab), under
+   an "Updating" note at the top, so it does not collapse and grow back with each edit. */
+.architecture-studio [data-studio-results][data-studio-results-updating] > :not(.studio-results-updating) { visibility: hidden; }
+.architecture-studio .studio-results-updating {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  margin: 0 0 .6em;
+  padding: .5em .8em;
+  border: 1px solid var(--studio-panel-edge);
+  border-radius: 8px;
+  background: var(--studio-surface);
+  color: var(--studio-text);
+  font-style: italic;
+}

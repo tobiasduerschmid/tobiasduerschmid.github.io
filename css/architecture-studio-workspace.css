@@ -295,7 +295,7 @@ html.dark-mode .architecture-studio {
   white-space: nowrap;
 }
 
-.architecture-studio :is(.studio-menu-toggle, .studio-history button, .studio-full-screen-toggle, .studio-theme-toggle, .studio-view-back) {
+.architecture-studio :is(.studio-menu-toggle, .studio-history button, .studio-full-screen-toggle, .studio-theme-toggle, .studio-auto-run-toggle, .studio-view-back) {
   min-inline-size: 2.4em;
   padding-inline: .5em;
 }
@@ -595,8 +595,9 @@ html.dark-mode .architecture-studio {
 .architecture-studio .studio-menu-book .toggle-label { text-transform: none; }
 .architecture-studio .studio-menu-book #tts-read-btn { display: none; }
 
-/* The Dark mode button shows the theme on screen: a sun while light, a moon while dark (pressed). */
-.architecture-studio .studio-theme-toggle {
+/* The Dark mode button shows the theme on screen: a sun while light, a moon while dark (pressed). The Auto-run switch
+   is the same small kind of button: its arrows, filled in like Dark mode's while it is on (pressed). */
+.architecture-studio :is(.studio-theme-toggle, .studio-auto-run-toggle) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -606,7 +607,7 @@ html.dark-mode .architecture-studio {
 .architecture-studio .studio-theme-toggle[aria-pressed="true"] .studio-theme-light,
 .architecture-studio .studio-theme-toggle[aria-pressed="false"] .studio-theme-dark { display: none; }
 
-.architecture-studio .studio-theme-toggle[aria-pressed="true"] {
+.architecture-studio :is(.studio-theme-toggle, .studio-auto-run-toggle)[aria-pressed="true"] {
   border-color: var(--studio-accent);
   background: var(--studio-emphasis);
   color: var(--studio-emphasis-text);

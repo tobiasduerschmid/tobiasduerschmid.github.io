@@ -117,6 +117,8 @@ export function mountDiagramEditor(root, host) {
   let problems = [];
   // The run the Results overlay describes ({ result, inspection }), held only while its results are current.
   let currentRun;
+  // While an Auto-run updates the results, the last run's rows keep their place, each shown as a placeholder.
+  let resultsPending = false;
   let activeOverlays = new Set();
   // What a port-to-port drag in Architecture draws (New connectors), for this page session only.
   let drawConnector = 'direct:queue';
@@ -363,6 +365,9 @@ export function mountDiagramEditor(root, host) {
     const topLevel = view.assembly === undefined && ['topology', 'deployment'].includes(view.kind);
     const rows = combineRows(overlayRows(graph, view, { model, active: activeOverlays, ...currentRun }),
       topLevel ? appliedTacticRows(host.getInspection()) : new Map());
+    if (resultsPending) {
+      for (const [node, list] of rows) rows.set(node, list.map(row => (row.kind === 'results' ? { ...row, pending: true } : row)));
+    }
     surface.update(graph, { positions, selection, marks: marksForView(problems, view), rows });
   }
 
@@ -780,13 +785,25 @@ export function mountDiagramEditor(root, host) {
     /** Hold the run that the Results overlay describes; its results are current until clearResults. */
     showResults(run) {
       currentRun = run;
+      resultsPending = false;
       overlays.update({ resultsCurrent: true });
       if (graph) renderSurface();
     },
-    /** Results went stale or the design was replaced: drop the run and uncheck Results. */
+    /** Results went stale or the design was replaced: drop the run; a checked Results overlay stays checked. */
     clearResults() {
       currentRun = undefined;
+      resultsPending = false;
       overlays.clearResults();
+      if (graph) renderSurface();
+    },
+    /**
+     * The results are being updated (an Auto-run): keep the last run's rows where they are, each as an "Updating…"
+     * placeholder that holds its size, until showResults or clearResults.
+     */
+    pendResults() {
+      if (!currentRun) return;
+      resultsPending = true;
+      if (graph) renderSurface();
     },
     /**
      * Open the Code view from another panel (`returnView`, such as `design`): it takes the canvas area, and Back from

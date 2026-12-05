@@ -599,7 +599,7 @@ info_nav_title: "Browser storage"
     <i class="fa fa-trash" aria-hidden="true"></i> Delete the C4 editor draft
   </button>
 
-  <h3 id="architecture-studio">Architecture Studio draft</h3>
+  <h3 id="architecture-studio">Architecture Studio draft and preferences</h3>
   <table class="storage-table" data-category="architecture-studio" aria-labelledby="architecture-studio">
     <thead>
       <tr>
@@ -613,6 +613,12 @@ info_nav_title: "Browser storage"
       <tr data-storage="localStorage" data-key="architecture-studio-draft">
         <td class="storage-key">architecture-studio-draft</td>
         <td>One draft from <a href="{{ '/SEBook/tools/architecture-studio' | relative_url }}">Architecture Studio</a>, saved when you change the design, move a diagram element, or create, rename or delete a version. It includes the architecture, experiment inputs, diagram positions, and every saved version with its name and note.</td>
+        <td class="status-cell"></td>
+        <td class="action-cell"></td>
+      </tr>
+      <tr data-storage="localStorage" data-key="architecture-studio-auto-run">
+        <td class="storage-key">architecture-studio-auto-run</td>
+        <td>Set to <code>1</code> only while the <strong>Auto-run simulation</strong> switch beside Run is on, so the Studio re-runs the simulation in the background after each change to the design. Absent while the switch is off.</td>
         <td class="status-cell"></td>
         <td class="action-cell"></td>
       </tr>
