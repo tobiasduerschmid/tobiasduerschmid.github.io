@@ -172,3 +172,13 @@ test('older off-device coordinates reopen inside their assigned host and an occu
   await button(studio, 'Undo').press('Enter');
   await expect(allocation(canvas, 'archive', 'Operations')).toBeVisible();
 });
+
+test('moving a component to another device by drag does not select it or open its properties', async ({ page }) => {
+  const { studio, canvas } = await deployment(page);
+  const target = await center(button(canvas, 'forwarder'));
+  await movePointer(page, allocation(canvas, 'decoder2', 'Compute'), target);
+  await page.mouse.up();
+  await expect(allocation(canvas, 'decoder2', 'Operations')).toBeVisible();
+  await expect(button(canvas, 'decoder2')).toHaveAttribute('aria-pressed', 'false');
+  await expect(studio.getByRole('region', { name: 'Properties', exact: true })).toBeHidden();
+});

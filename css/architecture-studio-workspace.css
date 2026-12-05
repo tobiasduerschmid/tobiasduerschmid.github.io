@@ -1019,15 +1019,7 @@ html.dark-mode .architecture-studio {
 /* Wide enough, the bottom row stays one line: the design path and the status line shrink rather than wrap. */
 @media screen and (width >= 1000px) and (height >= 560px) {
   .architecture-studio:where(:not(.studio-panels-in-flow)) .studio-float-row-bottom { flex-wrap: nowrap; }
-  /* The notation key sits in the bottom row, just right of the design path: the path keeps room for its summary
-     (editor-panels.mjs measures both), and the key no longer sits above the row. */
-  .architecture-studio:where(:not(.studio-panels-in-flow)) .studio-float-row-bottom > .studio-guide {
-    margin-inline-end: calc(var(--studio-notation-inline-size, 0px) + var(--studio-float-gap));
-  }
-  .architecture-studio:where(:not(.studio-panels-in-flow)) .studio-notation-key {
-    inset-block-end: var(--studio-float-gap);
-    inset-inline-start: var(--studio-notation-x, var(--studio-float-gap));
-  }
+
   .architecture-studio:where(:not(.studio-panels-in-flow)) .studio-float-row-bottom > .studio-canvas-panel { flex-shrink: 0; }
 }
 
@@ -1041,14 +1033,16 @@ html.dark-mode .architecture-studio {
     display: flex;
     flex-direction: column;
   }
+  /* Grow into free room, never shrink below the content: with an error or the current text shown, the sheet scrolls
+     rather than letting the editor run over its buttons. */
   .architecture-studio:where(:not(.studio-panels-in-flow)) [data-studio-sheet-fill] {
     display: flex;
     flex-direction: column;
-    flex: 1 1 auto;
+    flex: 1 0 auto;
     min-block-size: 12em;
   }
   .architecture-studio:where(:not(.studio-panels-in-flow)) [data-studio-sheet-fill] > textarea {
-    flex: 1 1 auto;
+    flex: 1 0 auto;
     min-block-size: 10em;
     block-size: auto;
   }
@@ -1062,10 +1056,23 @@ html.dark-mode .architecture-studio {
     min-block-size: 0;
     overflow: auto;
   }
+  /* Narrow, the files sit above the code: the code takes the rest of the height. */
+  @media (max-width: 52em) {
+    .architecture-studio:where(:not(.studio-panels-in-flow)) .studio-code-body[data-studio-sheet-fill] {
+      grid-template-rows: auto minmax(0, 1fr);
+    }
+  }
 }
-/* Narrow, the files sit above the code: the code takes the rest of the height. */
-@media screen and (width > 680px) and (height >= 560px) and (max-width: 52em) {
-  .architecture-studio:where(:not(.studio-panels-in-flow)) .studio-code-body[data-studio-sheet-fill] {
-    grid-template-rows: auto minmax(0, 1fr);
+
+/* From 1200 px wide the notation key sits in the bottom row, just right of the design path: the path keeps room for
+   its summary (editor-panels.mjs measures both), and the key no longer sits above the row. Narrower, it stays just
+   above the bottom row at the left, where it never meets the path's buttons. */
+@media screen and (width >= 1200px) and (height >= 560px) {
+  .architecture-studio:where(:not(.studio-panels-in-flow)) .studio-float-row-bottom > .studio-guide {
+    margin-inline-end: calc(var(--studio-notation-inline-size, 0px) + var(--studio-float-gap));
+  }
+  .architecture-studio:where(:not(.studio-panels-in-flow)) .studio-notation-key {
+    inset-block-end: var(--studio-float-gap);
+    inset-inline-start: var(--studio-notation-x, var(--studio-float-gap));
   }
 }

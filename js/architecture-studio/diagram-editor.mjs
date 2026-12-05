@@ -149,10 +149,12 @@ export function mountDiagramEditor(root, host) {
       announce('Connection rejected. Review the error above the diagram.');
     },
     clearConnectionIssue: () => host.report(),
-    allocate: (sources, to, position) => change(() => {
+    // A drag (selectMoved false) keeps the selection as it was, so moving a component to another device does not
+    // open its properties; a keyboard move selects it.
+    allocate: (sources, to, position, { selectMoved = true } = {}) => change(() => {
       let reallocated = model;
       for (const from of sources) reallocated = diagramConnect(reallocated, view, from, to).model;
-      return { model: reallocated, select: { kind: 'node', id: sources[0].node } };
+      return { model: reallocated, select: selectMoved ? { kind: 'node', id: sources[0].node } : selection };
     }, 'Allocation saved.', position),
     // A drag from a watchdog's Watch port onto a card watches that card's component (spec section 3).
     watchesFrom: ({ node, port }) => view.kind === 'topology'

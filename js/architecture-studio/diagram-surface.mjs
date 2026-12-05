@@ -895,7 +895,8 @@ export function mountDiagramSurface(viewport, callbacks) {
     layers.placement.removeAttribute('d');
   }
 
-  function allocateAt(card, bindings, target, topLeft) {
+  /** Allocate the dragged occurrence to `target`; `selectMoved` false (a drag) leaves the selection as it was. */
+  function allocateAt(card, bindings, target, topLeft, { selectMoved = true } = {}) {
     clearDropPreview();
     if (!target) {
       callbacks.announce?.(`Allocation kept for ${card.node.label}. Drop inside a device to change its allocation.`);
@@ -906,11 +907,11 @@ export function mountDiagramSurface(viewport, callbacks) {
       bindings.some(edge => edge.record.role === binding.role));
     const local = contained ? hostLocalPlacement(target, boxes.get(target.node.id), topLeft, geometry.snap) : undefined;
     if (target === card.parent) {
-      commitMove(card.node.id, local);
+      commitMove(card.node.id, local, { selectMoved });
     } else if (bindings.every(edge => edge.to.node === target.node.id)) {
       callbacks.announce?.(`Already assigned to ${target.node.label}.`);
     } else {
-      callbacks.allocate(bindings.map(edge => edge.from), { node: target.node.id, port: 'allocation' }, local);
+      callbacks.allocate(bindings.map(edge => edge.from), { node: target.node.id, port: 'allocation' }, local, { selectMoved });
       reveal(card.node.id);
     }
   }
@@ -944,7 +945,7 @@ export function mountDiagramSurface(viewport, callbacks) {
       },
       finish: next => {
         viewport.classList.remove('is-dragging');
-        if (bindings.length) allocateAt(card, bindings, deploymentDropHost(document, next, cards, card), topLeft(next));
+        if (bindings.length) allocateAt(card, bindings, deploymentDropHost(document, next, cards, card), topLeft(next), { selectMoved: false });
         else commitMove(id, destination(next), { selectMoved: false });
       },
       cancel: () => {
@@ -1253,6 +1254,10 @@ export function mountDiagramSurface(viewport, callbacks) {
   }
 
   viewport.addEventListener('click', event => {
+    // Only the click that ends a moving press (a pan or a drag) is skipped; the flag is read once and cleared, and a
+    // keyboard click (detail 0) never ends a press.
+    const pressMoved = panned && event.detail > 0;
+    panned = false;
     if (movingNode && event.detail > 0) {
       const id = movingNode;
       const card = cards.get(id);
@@ -1286,7 +1291,7 @@ export function mountDiagramSurface(viewport, callbacks) {
     if (!target) {
       if (activePort) finishConnection(event);
       // A press on bare canvas (not the end of a pan, not on a control) ends the selection.
-      else if (!panned && !event.target.closest('button, a, input, select, textarea, summary, [role="menu"]')) {
+      else if (!pressMoved && !event.target.closest('button, a, input, select, textarea, summary, [role="menu"]')) {
         callbacks.select(null);
       }
       return;
@@ -1294,7 +1299,7 @@ export function mountDiagramSurface(viewport, callbacks) {
     const { diagramSelectNode: node, diagramPort: port, diagramEdge: edge, diagramOpen: open } = target.dataset;
     if (node) {
       // A press that dragged the card (or panned) ends with this click: it moves, it does not select.
-      if (panned) return;
+      if (pressMoved) return;
       select('node', node);
       reveal(node);
     }
