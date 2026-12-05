@@ -8,6 +8,19 @@
  *
  * The section's `--studio-frame-top` follows the bottom edge of the site bar, so its height can leave the bar room.
  */
+/**
+ * In the site bar the author's name gives way to the tool's: "Architecture Studio", plain text for the page you are on.
+ * The book link before it (SE Book) stays, so the way back is unchanged.
+ */
+function nameTheTool(siteBar) {
+  const home = [...(siteBar?.querySelectorAll('a.navbar-brand') ?? [])].find(link => link.getAttribute('href') === '/');
+  if (!home) return;
+  const name = siteBar.ownerDocument.createElement('span');
+  name.className = 'navbar-brand studio-site-tool-name';
+  name.textContent = 'Architecture Studio';
+  home.replaceWith(name);
+}
+
 export function mountStudioPageChrome(root) {
   const document = root.ownerDocument;
   const header = document.querySelector('.studio-page-header');
@@ -17,6 +30,7 @@ export function mountStudioPageChrome(root) {
   bookSlot.append(...bookParts.filter(Boolean));
 
   const siteBar = document.getElementById('navnav');
+  nameTheTool(siteBar);
   const placeBelowSiteBar = () => {
     const top = siteBar ? siteBar.getBoundingClientRect().bottom : 0;
     root.style.setProperty('--studio-frame-top', `${Math.max(0, top)}px`);

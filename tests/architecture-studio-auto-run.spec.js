@@ -154,3 +154,11 @@ test('turning Auto-run off while results wait hides them as stale', async ({ pag
   await expect(resultsRow(studio, 'decoder2')).toHaveCount(0);
   await expect(studio.locator('[data-studio-results]')).not.toHaveAttribute('aria-busy', 'true');
 });
+
+test('the site bar names the tool instead of the author and keeps the SE Book link', async ({ page }) => {
+  await openStudio(page);
+  const bar = page.getByRole('navigation', { name: 'Main navigation' });
+  await expect(bar.getByText('Architecture Studio', { exact: true })).toBeVisible();
+  await expect(bar.getByRole('link', { name: 'Tobias Dürschmid' })).toHaveCount(0);
+  await expect(bar.getByRole('link', { name: 'SE Book', exact: true })).toHaveAttribute('href', '/SEBook/');
+});
