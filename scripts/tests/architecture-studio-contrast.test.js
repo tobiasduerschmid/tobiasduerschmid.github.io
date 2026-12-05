@@ -96,3 +96,29 @@ test('the focus ring is drawn at 2 px or more', () => {
   const width = /outline:\s*([\d.]+)px solid var\(--studio-focus\)/.exec(rule[1]);
   assert.ok(width && Number(width[1]) >= 2, `the outline is ${width ? width[1] : 'not'} px`);
 });
+
+// The Code view's syntax colours are text: at 7:1 like the Studio's text, on the code block (the surface) and on a
+// line in focus (the emphasis fill), in both themes.
+const codeSheet = fs.readFileSync(path.join(cssDir, 'architecture-studio-code.css'), 'utf8');
+const syntaxKinds = ['keyword', 'type', 'string', 'number', 'comment', 'meta'];
+
+/** The custom properties of every top-level rule for exactly `selector` in `css` (the code sheet has several). */
+function allDeclarations(css, selector) {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const blocks = [...css.matchAll(new RegExp(`^${escaped}\\s*\\{([^}]*)\\}`, 'gm'))];
+  return Object.fromEntries(blocks.flatMap(([, body]) => [...body.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)]
+    .map(([, name, value]) => [name, value.trim()])));
+}
+
+for (const [themeName, dark] of [['light', false], ['dark', true]]) {
+  const tokens = { ...theme(dark), ...allDeclarations(codeSheet, '.architecture-studio .studio-code-text'),
+    ...(dark ? allDeclarations(codeSheet, 'html.dark-mode .architecture-studio .studio-code-text') : {}) };
+  for (const kind of syntaxKinds) {
+    for (const background of ['--studio-surface', '--studio-emphasis']) {
+      test(`${themeName}: ${kind} syntax colour on ${background} is at least 7:1`, () => {
+        const ratio = contrast(colour(tokens, `--studio-code-${kind}`), colour(tokens, background));
+        assert.ok(ratio >= 7, `--studio-code-${kind} on ${background} is ${ratio.toFixed(2)}:1`);
+      });
+    }
+  }
+}

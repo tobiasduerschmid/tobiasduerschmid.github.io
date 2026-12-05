@@ -3,7 +3,7 @@
 // on a simulated clock next to the simulator's results.
 const { expect, test } = require('@playwright/test');
 const { a11yCheckpoint } = require('./a11y-helpers');
-const { newDesign, openStudio } = require('./helpers/architecture-studio');
+const { newDesign, openStudio, paletteTool } = require('./helpers/architecture-studio');
 
 const runPath = '/SEBook/tools/architecture-studio-run';
 const studioAudit = { feature: 'architecture-studio', include: '[data-architecture-studio]' };
@@ -287,7 +287,7 @@ test('RF5: the page opened directly says how to open it from the Studio', async 
 test('Write and run is offered only for a design the engine can run, and says what to fix', async ({ page }) => {
   const studio = await openStudio(page);
   await newDesign(studio);
-  await button(studio, 'Add New component').click();
+  await (await paletteTool(studio, 'New component')).click();
   await studio.getByRole('region', { name: 'Properties', exact: true })
     .getByRole('button', { name: /^Show component .+ as code$/ }).click();
   const offer = button(studio, runLabel);

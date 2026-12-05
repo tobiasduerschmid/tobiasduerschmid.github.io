@@ -578,3 +578,29 @@ test('keywords are colored apart from the rest of the code, at AA contrast in li
     expect(contrast, `${theme}: keyword contrast`).toBeGreaterThanOrEqual(4.5);
   }
 });
+
+test('the Code view is a sheet like Results: the same surface, the same side margins, between the panel rows', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const studio = await openStudio(page);
+  const surface = locator => locator.evaluate(node => {
+    const style = getComputedStyle(node);
+    const box = node.getBoundingClientRect();
+    return { radius: style.borderTopLeftRadius, shadow: style.boxShadow, background: style.backgroundColor,
+      edge: style.borderTopColor, left: Math.round(box.left), right: Math.round(window.innerWidth - box.right) };
+  });
+  await chooseView(studio, 'Results');
+  const results = await surface(studio.getByRole('region', { name: 'Results', exact: true }));
+  await chooseView(studio, 'Architecture');
+
+  await button(canvas(studio), 'decoder1').click();
+  await button(properties(studio), 'Show component decoder1 as code').click();
+  const codeRegion = studio.getByRole('region', { name: /^Code for / });
+  const code = await surface(codeRegion);
+  expect(code).toEqual(results);
+
+  const top = await studio.getByRole('group', { name: 'Design and menu', exact: true }).boundingBox();
+  const path = await studio.getByText(/^Step \d of 7:/).first().boundingBox();
+  const box = await codeRegion.boundingBox();
+  expect(box.y, 'the sheet starts below the top row').toBeGreaterThanOrEqual(top.y + top.height);
+  expect(box.y + box.height, 'the sheet ends above the bottom row').toBeLessThanOrEqual(path.y);
+});
