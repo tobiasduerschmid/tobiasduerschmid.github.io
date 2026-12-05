@@ -295,8 +295,8 @@
         <button type="button" class="studio-sheet-back" data-studio-sheet-back>Back to the diagram</button>
       </div>
       <p class="studio-help" id="architecture-studio-dsl-help">Edit the domain-specific language for this view. Apply changes to update the diagram and the executable model.</p>
-      <form class="studio-form" data-studio-dsl-form>
-        <div class="studio-field studio-dsl-source-frame">
+      <form class="studio-form" data-studio-dsl-form data-studio-sheet-fill>
+        <div class="studio-field studio-dsl-source-frame" data-studio-sheet-fill>
           <div class="studio-dsl-source-header">
             <label for="architecture-studio-dsl-source">DSL source</label>
             <div class="studio-hint-label">
@@ -304,7 +304,7 @@
               <span data-studio-hint="dsl"></span>
             </div>
           </div>
-          <div class="studio-dsl-editor" data-studio-dsl-editor>
+          <div class="studio-dsl-editor" data-studio-dsl-editor data-studio-sheet-fill>
             <div class="studio-dsl-mirror" aria-hidden="true" inert><pre data-studio-dsl-mirror></pre></div>
             <textarea id="architecture-studio-dsl-source" data-studio-dsl-source rows="16" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-autocomplete="list" aria-controls="architecture-studio-dsl-suggestions" aria-keyshortcuts="Control+Space" aria-describedby="architecture-studio-dsl-help architecture-studio-dsl-assist-help architecture-studio-dsl-error architecture-studio-dsl-status"></textarea>
             <ul id="architecture-studio-dsl-suggestions" class="studio-dsl-suggestions" data-studio-dsl-suggestions role="listbox" aria-label="Completion suggestions" hidden></ul>
@@ -343,7 +343,7 @@
       </div>
       <p class="studio-help studio-code-note">This code is a sketch for reading. It leaves out what handlers compute and everything the simulator assumes (times, probabilities, failures, the network), and it is not a complete program.</p>
       <p class="studio-notice" role="status" data-studio-code-status></p>
-      <div class="studio-code-body">
+      <div class="studio-code-body" data-studio-sheet-fill>
         <nav class="studio-code-files" id="architecture-studio-code-files" data-studio-code-files></nav>
         <div class="studio-code-blocks" data-studio-code-blocks></div>
       </div>
@@ -432,8 +432,8 @@
       <button type="button" class="studio-sheet-back" data-studio-sheet-back>Back to the diagram</button>
     </div>
     <p>Edit the complete design, including assembly definitions, routing programs, and measurement assertions. Applying valid JSON updates the same model used by the other views.</p>
-    <form class="studio-form" data-studio-json-form>
-      <div class="studio-field">
+    <form class="studio-form" data-studio-json-form data-studio-sheet-fill>
+      <div class="studio-field" data-studio-sheet-fill>
         <label for="architecture-studio-model-source">Model JSON source</label>
         <textarea id="architecture-studio-model-source" data-studio-json-source rows="16" spellcheck="false" required aria-describedby="architecture-studio-json-status"></textarea>
       </div>

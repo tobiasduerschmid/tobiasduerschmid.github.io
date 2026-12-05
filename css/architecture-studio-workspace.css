@@ -1017,11 +1017,53 @@ html.dark-mode .architecture-studio {
 /* Wide enough, the bottom row stays one line: the design path and the status line shrink rather than wrap. */
 @media screen and (width >= 1000px) and (height >= 560px) {
   .architecture-studio:where(:not(.studio-panels-in-flow)) .studio-float-row-bottom { flex-wrap: nowrap; }
-  /* The notation key takes the bottom-left corner; the bottom row starts after its summary (editor-panels.mjs measures
-     it), and the key no longer sits above the row. */
-  .architecture-studio:where(:not(.studio-panels-in-flow)) .studio-float-row-bottom {
-    padding-inline-start: calc(var(--studio-notation-inline-size, 0px) + var(--studio-float-gap));
+  /* The notation key sits in the bottom row, just right of the design path: the path keeps room for its summary
+     (editor-panels.mjs measures both), and the key no longer sits above the row. */
+  .architecture-studio:where(:not(.studio-panels-in-flow)) .studio-float-row-bottom > .studio-guide {
+    margin-inline-end: calc(var(--studio-notation-inline-size, 0px) + var(--studio-float-gap));
   }
-  .architecture-studio:where(:not(.studio-panels-in-flow)) .studio-notation-key { inset-block-end: var(--studio-float-gap); }
+  .architecture-studio:where(:not(.studio-panels-in-flow)) .studio-notation-key {
+    inset-block-end: var(--studio-float-gap);
+    inset-inline-start: var(--studio-notation-x, var(--studio-float-gap));
+  }
   .architecture-studio:where(:not(.studio-panels-in-flow)) .studio-float-row-bottom > .studio-canvas-panel { flex-shrink: 0; }
+}
+
+/* A sheet uses all the room it has: in a sheet with a part marked data-studio-sheet-fill (the text and JSON editors,
+   the code), that part takes the height left after the heading, help and buttons, and an editor inside it stretches
+   with it; a sheet without one keeps its natural flow and scrolls. Short windows and phones (in the page flow) keep
+   the editors' own heights. */
+@media screen and (width > 680px) and (height >= 560px) {
+  .architecture-studio:where(:not(.studio-panels-in-flow))
+    :is(.studio-workspace > .studio-panel:not(.studio-visual-panel), .studio-dsl-pane, .studio-code):has([data-studio-sheet-fill]) {
+    display: flex;
+    flex-direction: column;
+  }
+  .architecture-studio:where(:not(.studio-panels-in-flow)) [data-studio-sheet-fill] {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-block-size: 12em;
+  }
+  .architecture-studio:where(:not(.studio-panels-in-flow)) [data-studio-sheet-fill] > textarea {
+    flex: 1 1 auto;
+    min-block-size: 10em;
+    block-size: auto;
+  }
+  .architecture-studio:where(:not(.studio-panels-in-flow)) .studio-code-body[data-studio-sheet-fill] {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+    min-block-size: 0;
+  }
+  .architecture-studio:where(:not(.studio-panels-in-flow)) .studio-code-body[data-studio-sheet-fill] > * {
+    min-block-size: 0;
+    overflow: auto;
+  }
+}
+/* Narrow, the files sit above the code: the code takes the rest of the height. */
+@media screen and (width > 680px) and (height >= 560px) and (max-width: 52em) {
+  .architecture-studio:where(:not(.studio-panels-in-flow)) .studio-code-body[data-studio-sheet-fill] {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
 }

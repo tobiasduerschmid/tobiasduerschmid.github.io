@@ -1677,19 +1677,21 @@ test('the Results sheet starts one panel gap below the top row', async ({ page }
   await expect.poll(async () => (await sheet.boundingBox()).y - rowBottom).toBeLessThanOrEqual(8);
 });
 
-test('the Diagram notation key sits in the bottom-left corner, before the design path, with its label inside', async ({ page }) => {
+test('the Diagram notation key sits in the bottom row just right of the design path, with its label inside', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const studio = await openStudio(page);
   const key = studio.locator('[data-studio-float="notation"]');
   const label = key.getByText('Diagram notation', { exact: true });
   await expect(label).toBeVisible();
-  const workspace = await studio.locator('[data-studio-workspace]').boundingBox();
-  const path = await studio.locator('[data-studio-float="path"]').boundingBox();
+  const path = studio.locator('[data-studio-float="path"]');
   await expect.poll(async () => {
-    const box = await key.boundingBox();
-    return [Math.round(box.x - workspace.x) <= 8, Math.round(workspace.y + workspace.height - (box.y + box.height)) <= 8,
-      box.x + box.width <= path.x];
-  }, 'corner, then the path chip to its right').toEqual([true, true, true]);
+    const [box, chip] = [await key.boundingBox(), await path.boundingBox()];
+    const gap = box.x - (chip.x + chip.width);
+    return [gap >= 0 && gap <= 12, Math.abs((box.y + box.height) - (chip.y + chip.height)) <= 8];
+  }, 'right of the path chip, on the bottom row').toEqual([true, true]);
+  for (const { name, box: shown } of await panelBoxes(studio)) {
+    if (name !== 'notation') expect(intersects(shown, await key.boundingBox()), `the key covers the ${name} panel`).toBe(false);
+  }
   const [box, text] = [await key.boundingBox(), await label.boundingBox()];
   expect(text.y, 'label fully inside the pill (top)').toBeGreaterThanOrEqual(box.y);
   expect(text.y + text.height, 'label fully inside the pill (bottom)').toBeLessThanOrEqual(box.y + box.height);
@@ -1848,3 +1850,23 @@ test('Rename in the context menu, or F2, renames an element in place', async ({ 
   await button(studio, 'Undo').click();
   await expect(button(canvas, 'decoder2')).toBeVisible();
 });
+
+for (const size of [{ width: 1280, height: 800 }, { width: 1600, height: 1000 }]) {
+  test(`at ${size.width} × ${size.height} the Text and Model JSON editors fill their sheets`, async ({ page }) => {
+    await page.setViewportSize(size);
+    const studio = await openStudio(page);
+    const fills = async (sheet, editor, after) => {
+      const [box, field, below] = await Promise.all([sheet.boundingBox(), editor.boundingBox(), after.boundingBox()]);
+      // The editor reaches down to its buttons, which sit near the sheet's bottom; it is taller than its 16 rows.
+      expect(below.y - (field.y + field.height), 'the buttons follow the editor').toBeLessThan(40);
+      expect(box.y + box.height - (below.y + below.height), 'little room left below the buttons').toBeLessThan(120);
+    };
+    await button(studio, 'Text').click();
+    const text = studio.getByRole('region', { name: 'Text', exact: true });
+    await fills(text, studio.getByRole('textbox', { name: 'DSL source', exact: true }), button(text, 'Apply text'));
+    await button(text, 'Back to the diagram').click();
+    await openMenu(studio, 'Model JSON');
+    const json = studio.getByRole('region', { name: 'Model JSON', exact: true });
+    await fills(json, studio.getByRole('textbox', { name: 'Model JSON source', exact: true }), button(json, 'Apply JSON model'));
+  });
+}

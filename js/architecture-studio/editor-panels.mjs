@@ -107,6 +107,11 @@ export function mountStudioPanels(root, { onChange = () => {} } = {}) {
     const closedWidth = keyShown && (notation.open ? summary.width + parseFloat(keyStyle.paddingLeft) +
       parseFloat(keyStyle.paddingRight) + parseFloat(keyStyle.borderLeftWidth) + parseFloat(keyStyle.borderRightWidth) : key.width);
     workspace.style.setProperty('--studio-notation-inline-size', `${keyShown ? closedWidth : 0}px`);
+    // Where the key starts: one gap right of the design path, which keeps that room free.
+    const path = workspace.querySelector('[data-studio-float="path"]')?.getBoundingClientRect();
+    const gap = parseFloat(window.getComputedStyle(workspace).getPropertyValue('--studio-float-gap')) || 6;
+    if (path && path.width) workspace.style.setProperty('--studio-notation-x', `${path.right - frame.left + gap}px`);
+    else workspace.style.removeProperty('--studio-notation-x');
   }
 
   /** Whether the rows leave less than `minimumBuildLines` lines of text between them in `frame`. */
