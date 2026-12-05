@@ -1,3 +1,4 @@
+import { mountStudioTitleEdit } from './editor-title-edit.mjs';
 import { phoneQuery } from './editor-panels.mjs';
 import { createStudioPhoneLayout } from './editor-phone-layout.mjs';
 import { closesFirst, studioEscape } from './escape-order.mjs';
@@ -38,6 +39,7 @@ const nameWrapEm = 8;
 const nameKeptEm = 6;
 
 export function mountStudioTopRow(root) {
+  mountStudioTitleEdit(root);
   const document = root.ownerDocument;
   const window = document.defaultView;
   const row = root.querySelector('.studio-float-row-top');

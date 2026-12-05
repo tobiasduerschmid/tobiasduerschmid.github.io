@@ -122,7 +122,7 @@ export function mountDiagramSurface(viewport, callbacks) {
   let rejectedPort;
   let movingNode;
   let draggingTool = false;
-  // Whether the press now ending moved the camera: a pan's click must not end the selection.
+  // Whether the press now ending moved the camera or dragged a card: its click must not change the selection.
   let panned = false;
   let previewPoint;
   let hoverPort;
@@ -855,10 +855,11 @@ export function mountDiagramSurface(viewport, callbacks) {
     drawPositions();
   }
 
-  function commitMove(id, point) {
+  /** Save a move. A keyboard move selects the element; a drag only moves it and leaves the selection as it was. */
+  function commitMove(id, point, { selectMoved = true } = {}) {
     renderMove(id, point);
     callbacks.position(id, point);
-    select('node', id);
+    if (selectMoved) select('node', id);
     callbacks.announce?.(`Moved ${cards.get(id).node.label}.`);
   }
 
@@ -930,7 +931,11 @@ export function mountDiagramSurface(viewport, callbacks) {
       return transient && cards.get(id).parent ? geometry.snap(target) : diagramPosition(geometry, target);
     };
     pointer.start(event, {
-      begin: () => viewport.classList.add('is-dragging'),
+      begin: () => {
+        // The click that ends this press must not select the card: dragging moves it without opening its properties.
+        panned = true;
+        viewport.classList.add('is-dragging');
+      },
       move: next => {
         if (!bindings.length) return renderMove(id, destination(next, true), true);
         const target = deploymentDropHost(document, next, cards, card);
@@ -940,7 +945,7 @@ export function mountDiagramSurface(viewport, callbacks) {
       finish: next => {
         viewport.classList.remove('is-dragging');
         if (bindings.length) allocateAt(card, bindings, deploymentDropHost(document, next, cards, card), topLeft(next));
-        else commitMove(id, destination(next));
+        else commitMove(id, destination(next), { selectMoved: false });
       },
       cancel: () => {
         viewport.classList.remove('is-dragging');
@@ -1288,6 +1293,8 @@ export function mountDiagramSurface(viewport, callbacks) {
     }
     const { diagramSelectNode: node, diagramPort: port, diagramEdge: edge, diagramOpen: open } = target.dataset;
     if (node) {
+      // A press that dragged the card (or panned) ends with this click: it moves, it does not select.
+      if (panned) return;
       select('node', node);
       reveal(node);
     }

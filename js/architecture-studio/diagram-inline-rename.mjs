@@ -3,7 +3,7 @@
  * name (through the same update the Properties card's ID field uses); Esc, or an unchanged name, cancels. Focus then
  * returns to the element's label.
  */
-export function startInlineRename({ control, value, name, commit, done }) {
+export function startInlineRename({ control, value, name, commit, done, matchFont = false, maxLength }) {
   const document = control.ownerDocument;
   const field = document.createElement('input');
   field.type = 'text';
@@ -12,6 +12,13 @@ export function startInlineRename({ control, value, name, commit, done }) {
   field.spellcheck = false;
   field.autocomplete = 'off';
   field.setAttribute('aria-label', name);
+  if (maxLength > 0) field.maxLength = maxLength;
+  // A heading (the design name) keeps its own size and weight while it is edited.
+  if (matchFont) {
+    const style = control.ownerDocument.defaultView.getComputedStyle(control);
+    field.style.setProperty('--studio-rename-font-size', style.fontSize);
+    field.style.setProperty('--studio-rename-font-weight', style.fontWeight);
+  }
   const bounds = control.getBoundingClientRect();
   field.style.setProperty('--studio-rename-x', `${bounds.left}px`);
   field.style.setProperty('--studio-rename-y', `${bounds.top}px`);

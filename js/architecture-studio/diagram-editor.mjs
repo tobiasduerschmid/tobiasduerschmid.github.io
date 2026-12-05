@@ -381,8 +381,29 @@ export function mountDiagramEditor(root, host) {
   function placeSelectionToolbar() {
     if (!graph) return;
     const id = selection?.kind === 'node' ? selection.id : undefined;
-    selectionToolbar.update({ selection, graph, box: id && surface.boxOnScreen(id),
+    const box = id && surface.boxOnScreen(id);
+    shownBox = box ? boxKey(box) : '';
+    selectionToolbar.update({ selection, graph, box,
       frame: get('viewport').getBoundingClientRect(), obstacles: surface.currentObstacles() });
+    followSelectedCard();
+  }
+
+  // The toolbar follows its card wherever the card goes, not only when the camera moves: a dragged card, a card the
+  // layout moved, a card that grew. While a component is selected its box is checked once a frame, and the toolbar
+  // is placed again when it changed, so it never comes to cover the card it belongs to.
+  let shownBox = '';
+  let following = 0;
+  const boxKey = box => [box.left, box.top, box.width, box.height].map(Math.round).join(',');
+  function followSelectedCard() {
+    if (following || selection?.kind !== 'node') return;
+    const tick = () => {
+      following = 0;
+      if (selection?.kind !== 'node' || !graph) return;
+      const box = surface.boxOnScreen(selection.id);
+      if ((box ? boxKey(box) : '') !== shownBox) placeSelectionToolbar();
+      following = requestAnimationFrame(tick);
+    };
+    following = requestAnimationFrame(tick);
   }
 
   /**

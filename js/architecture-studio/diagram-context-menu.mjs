@@ -244,6 +244,15 @@ export function mountDiagramContextMenu({ menu, toggle, viewport }, host) {
     if (!openFor(event.target, point) && onOpenCanvas(event.target)) openCanvas(event);
   });
 
+  // A double-click on a name (an element's, a connector's, or a port) renames it in place, as Rename and F2 do.
+  viewport.addEventListener('dblclick', event => {
+    if (!scene || event.defaultPrevented) return;
+    const named = event.target.closest('[data-diagram-select-node], [data-diagram-port], button[data-diagram-edge]');
+    const hit = named && targetOf(named);
+    if (!hit) return;
+    if (hit.kind === 'port' ? renamePort(hit) : rename(hit.kind, hit.id)) event.preventDefault();
+  });
+
   // A double-click on open canvas offers the view's parts right there (spec section 3, faster paths).
   viewport.addEventListener('dblclick', event => {
     if (!scene || event.defaultPrevented || !onOpenCanvas(event.target)) return;

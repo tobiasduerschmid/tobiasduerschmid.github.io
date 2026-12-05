@@ -980,7 +980,8 @@ html.dark-mode .architecture-studio {
   background: var(--studio-bg);
   color: var(--studio-text);
   font: inherit;
-  font-weight: 700;
+  font-size: var(--studio-rename-font-size, inherit);
+  font-weight: var(--studio-rename-font-weight, 700);
   box-shadow: var(--studio-float-shadow);
 }
 

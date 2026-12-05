@@ -1870,3 +1870,98 @@ for (const size of [{ width: 1280, height: 800 }, { width: 1600, height: 1000 }]
     await fills(json, studio.getByRole('textbox', { name: 'Model JSON source', exact: true }), button(json, 'Apply JSON model'));
   });
 }
+
+test('double-clicking the design name edits it in place', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const studio = await openStudio(page);
+  const title = studio.getByRole('heading', { level: 2, name: 'Interplanetary Relay', exact: true });
+  await title.dblclick();
+  const field = studio.getByRole('textbox', { name: 'Design name', exact: true }).and(studio.locator('.studio-inline-rename'));
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue('Interplanetary Relay');
+  await field.fill('Deep Space Relay');
+  await field.press('Enter');
+  await expect(studio.getByRole('heading', { level: 2, name: 'Deep Space Relay', exact: true })).toBeVisible();
+  await expect(field).toHaveCount(0);
+
+  // Esc keeps the name.
+  await studio.getByRole('heading', { level: 2, name: 'Deep Space Relay', exact: true }).dblclick();
+  await field.fill('Ignored');
+  await field.press('Escape');
+  await expect(studio.getByRole('heading', { level: 2, name: 'Deep Space Relay', exact: true })).toBeVisible();
+});
+
+test('double-clicking a name on the canvas renames it in place', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const studio = await openStudio(page);
+  const canvas = studio.getByRole('region', { name: 'Diagram canvas', exact: true });
+  await button(canvas, 'decoder3').dblclick();
+  const field = studio.getByRole('textbox', { name: 'New name for decoder3', exact: true });
+  await expect(field).toBeFocused();
+  await field.fill('framer3');
+  await field.press('Enter');
+  await expect(button(canvas, 'framer3')).toBeVisible();
+  await button(canvas, 'decoded Out · Frame, output on decoder1').dblclick();
+  await expect(studio.getByRole('textbox', { name: 'New name for port decoded', exact: true })).toBeFocused();
+  await page.keyboard.press('Escape');
+});
+
+test('the selection toolbar follows a dragged card and never covers it', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const studio = await openStudio(page);
+  const canvas = studio.getByRole('region', { name: 'Diagram canvas', exact: true });
+  const card = button(canvas, 'decoder3');
+  await card.click();
+  const toolbar = selectionToolbar(studio, 'decoder3');
+  await expect(toolbar).toBeVisible();
+  // Drag the card up toward the top of the canvas, where the room above it is under the top row.
+  const label = await card.boundingBox();
+  await page.mouse.move(label.x + label.width / 2, label.y + label.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(label.x + label.width / 2, label.y - 140, { steps: 12 });
+  await page.mouse.up();
+  const node = card.locator('xpath=ancestor::*[@data-diagram-node][1]');
+  await expect.poll(async () => intersects(await node.boundingBox(), await toolbar.boundingBox()),
+    'the toolbar is clear of its card').toBe(false);
+});
+
+for (const size of [{ width: 1440, height: 900 }, { width: 1280, height: 800 }, { width: 1024, height: 768 }]) {
+  test(`at ${size.width} × ${size.height} a newly added component is never behind its selection toolbar`, async ({ page }) => {
+    await page.setViewportSize(size);
+    const studio = await openStudio(page);
+    await newDesign(studio);
+    const canvas = studio.getByRole('region', { name: 'Diagram canvas', exact: true });
+    for (let added = 1; added <= 3; added += 1) {
+      await (await paletteTool(studio, 'New component')).click();
+      const card = canvas.locator('[data-diagram-node].is-selected');
+      await expect(card).toHaveCount(1);
+      const toolbar = studio.locator('[data-studio-selection-toolbar]');
+      await expect.poll(async () => {
+        if (await toolbar.isHidden()) return false;
+        return intersects(await card.boundingBox(), await toolbar.boundingBox());
+      }, `component ${added} is clear of its toolbar`).toBe(false);
+    }
+  });
+}
+
+test('dragging a component moves it without selecting it or opening its properties', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const studio = await openStudio(page);
+  const canvas = studio.getByRole('region', { name: 'Diagram canvas', exact: true });
+  const card = button(canvas, 'decoder3');
+  const node = card.locator('xpath=ancestor::*[@data-diagram-node][1]');
+  const before = await node.boundingBox();
+  const label = await card.boundingBox();
+  await page.mouse.move(label.x + label.width / 2, label.y + label.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(label.x + label.width / 2 + 90, label.y + label.height / 2 + 60, { steps: 10 });
+  await page.mouse.up();
+  await expect.poll(async () => (await node.boundingBox()).x - before.x, 'the card moved').toBeGreaterThan(40);
+  await expect(card).toHaveAttribute('aria-pressed', 'false');
+  await expect(properties(studio)).toBeHidden();
+  await expect(selectionToolbar(studio, 'decoder3')).toBeHidden();
+  // A plain click still selects it.
+  await card.click();
+  await expect(card).toHaveAttribute('aria-pressed', 'true');
+  await expect(properties(studio)).toBeVisible();
+});
