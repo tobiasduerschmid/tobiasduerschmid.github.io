@@ -548,9 +548,9 @@ test('the files beside the code mark the shown element, open any class, and foll
   await expect(button(files(studio), 'Buffer.java')).toHaveAttribute('aria-current', 'true');
   await expect(button(files(studio), 'Decoder.java')).toBeVisible();
 
-  await button(studio, 'Back').click();
+  await codeBack(studio).click();
   await expect(codeHeading(studio)).toHaveText('Code for port Decoder.decode');
-  await button(studio, 'Back').click();
+  await codeBack(studio).click();
   await expect(codeHeading(studio)).toHaveText('Code for component decoder1');
 });
 
