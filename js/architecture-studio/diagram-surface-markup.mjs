@@ -149,6 +149,9 @@ function diagramPort(document, node, port) {
   control.dataset.direction = port.direction;
   control.dataset.diagramPort = diagramEndpointKey({ node: node.id, port: port.id });
   if (port.editOnly) control.classList.add('studio-diagram-edit-port');
+  // Availability draws the work's ports without their names and types; the name above still says them.
+  if (port.quiet) control.classList.add('is-quiet');
+  if (port.availability) control.classList.add('is-availability');
   const indicator = textSpan(document, 'studio-diagram-port-state', '');
   indicator.setAttribute('aria-hidden', 'true');
   const extend = textSpan(document, 'studio-uml-extend', '+');
@@ -170,6 +173,7 @@ export function diagramNode(document, node) {
   card.className = 'studio-diagram-node';
   card.dataset.diagramNode = node.id;
   card.dataset.kind = node.kind;
+  if (node.availability) card.classList.add('is-availability');
   if (node.notation) card.dataset.notation = node.notation;
   if (node.eventDirection) card.dataset.eventDirection = node.eventDirection;
   if (node.notation === 'initial') {
@@ -275,6 +279,9 @@ export function diagramEdge(document, markerId, edge, name) {
   if (edge.bidirectional) route.setAttribute('marker-start', `url(#${markerId})`);
   if (edge.notation) route.dataset.notation = edge.notation;
   if (edge.presentation) route.dataset.presentation = edge.presentation;
+  // Availability draws the work's lines quietly, so its watchdog lines stand out.
+  if (edge.muted) route.classList.add('is-muted');
+  if (edge.availability) route.classList.add('is-availability');
   const hit = svgElement(document, 'path', { class: 'studio-diagram-route-hit', 'data-diagram-edge': edge.readOnly ? '' : edge.id });
   const control = edge.readOnly
     ? textSpan(document, 'studio-diagram-edge studio-uml-static-label', edge.label)
@@ -290,6 +297,8 @@ export function diagramEdge(document, markerId, edge, name) {
   }
   control.dataset.diagramEdge = edge.id;
   control.dataset.kind = edge.kind;
+  if (edge.muted) control.classList.add('is-muted');
+  if (edge.availability) control.classList.add('is-availability');
   if (edge.notation) control.dataset.notation = edge.notation;
   const description = [edge.detail, edge.tags?.join(', ')].filter(Boolean).join('. ');
   if (description) control.setAttribute('aria-description', description);

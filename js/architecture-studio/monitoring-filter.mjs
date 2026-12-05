@@ -73,6 +73,35 @@ export function withoutMonitoring(graph, model) {
   return { ...graph, nodes, edges };
 }
 
+/**
+ * The Availability graph with its focus on availability: the topology `graph` the view draws and `architecture`, the
+ * same scope without monitoring (withoutMonitoring). A line that touches no watchdog or monitoring connector is
+ * `muted` (drawn quietly), and a port of the work that carries no availability line and that monitoring did not give
+ * its type is `quiet` (drawn without its name and event type, which stay in its accessible name). Watchdogs, monitoring
+ * connectors, their lines and the ports they use keep everything and are marked `availability` (they glow).
+ */
+export function availabilityFocus(graph, architecture, model) {
+  const work = new Set(architecture.nodes.map(item => item.id));
+  const watching = id => !work.has(id);
+  const availabilityLine = edge => watching(edge.from.node) || watching(edge.to.node);
+  const ends = new Set(graph.edges.filter(availabilityLine).flatMap(edge => [edge.from, edge.to])
+    .map(end => JSON.stringify([end.node, end.port])));
+  const monitoringPorts = monitoringPortKeys(model);
+  const kept = (item, port) => ends.has(JSON.stringify([item.id, port.id]))
+    || (item.kind === 'instance' && monitoringPorts.has(`${item.record.type}.${port.id}`));
+  // What availability adds glows: the watchdogs and monitoring connectors, their lines, and the ports those lines use.
+  const glowing = port => ({ ...port, availability: true });
+  return {
+    ...graph,
+    nodes: graph.nodes.map(item => {
+      if (watching(item.id)) return { ...item, availability: true, ports: (item.ports ?? []).map(glowing) };
+      if (!item.ports?.length) return item;
+      return { ...item, ports: item.ports.map(port => (kept(item, port) ? glowing(port) : { ...port, quiet: true })) };
+    }),
+    edges: graph.edges.map(edge => (availabilityLine(edge) ? { ...edge, availability: true } : { ...edge, muted: true })),
+  };
+}
+
 /** Whether a member port is one monitoring gave its type, and no line of the work uses it. */
 function isMonitoringPortOf(model, scope, instance, portId) {
   if (!monitoringPortKeys(model).has(`${instance.type}.${portId}`)) return false;

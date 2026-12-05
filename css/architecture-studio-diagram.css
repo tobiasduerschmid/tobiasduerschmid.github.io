@@ -3,6 +3,10 @@
   --diagram-grid: #b9cadd;
   /* Connector lines, port outlines and card outlines: the Studio's line colour, which follows the theme. */
   --diagram-wire: var(--studio-line);
+  /* The Availability view's other lines: quieter than the wire, still 3:1 on the paper (WCAG 1.4.11). */
+  --diagram-muted-wire: #7d8d9d;
+  /* UCLA Gold: the glow that leads the eye to what keeps the design available. */
+  --diagram-availability-glow: #ffd100;
   --diagram-compatible: #20694f;
   --diagram-shadow: 0 .45em 1.3em #20365628;
   --diagram-node-shadow: 0 2px 4px #2439511e;
@@ -12,6 +16,7 @@
 
 html.dark-mode .architecture-studio {
   --diagram-paper: #101c2b;
+  --diagram-muted-wire: #5f7389;
   --diagram-grid: #2e455c;
   --diagram-compatible: #a5e9c5;
   --diagram-shadow: 0 .45em 1.3em #07101799;
@@ -582,4 +587,36 @@ html.dark-mode .architecture-studio {
 
 @media print {
   .architecture-studio .studio-run-readiness { display: none; }
+}
+
+/* The Availability view puts availability in front. The work's lines are drawn quietly and its ports without their
+   names and types (their accessible names keep them); the watchdogs, their monitoring connectors, their lines and the
+   ports those lines use glow in UCLA Gold, so the eye goes there first. */
+.architecture-studio .studio-diagram-port.is-quiet :is(.studio-diagram-port-name, .studio-diagram-port-event) { display: none; }
+.architecture-studio .studio-diagram-route.is-muted { stroke: var(--diagram-muted-wire); stroke-width: 1.5; }
+.architecture-studio .studio-diagram-edge.is-muted { color: var(--studio-muted); font-weight: 400; }
+.architecture-studio .studio-diagram-route.is-availability {
+  filter: drop-shadow(0 0 3px var(--diagram-availability-glow)) drop-shadow(0 0 6px color-mix(in srgb, var(--diagram-availability-glow) 60%, transparent));
+}
+.architecture-studio .studio-diagram-node.is-availability {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--diagram-availability-glow) 85%, transparent),
+    0 0 16px 4px color-mix(in srgb, var(--diagram-availability-glow) 55%, transparent);
+}
+.architecture-studio .studio-diagram-port.is-availability .studio-uml-pin {
+  box-shadow: 0 0 0 2px var(--diagram-availability-glow), 0 0 8px 2px color-mix(in srgb, var(--diagram-availability-glow) 70%, transparent);
+}
+.architecture-studio .studio-diagram-port.is-availability .studio-diagram-port-name {
+  text-shadow: 0 0 6px color-mix(in srgb, var(--diagram-availability-glow) 80%, transparent);
+}
+.architecture-studio .studio-diagram-edge.is-availability {
+  text-shadow: 0 0 6px color-mix(in srgb, var(--diagram-availability-glow) 80%, transparent);
+}
+
+@media print {
+  .architecture-studio :is(.studio-diagram-route, .studio-diagram-node, .studio-diagram-edge).is-availability,
+  .architecture-studio .studio-diagram-port.is-availability :is(.studio-uml-pin, .studio-diagram-port-name) {
+    filter: none;
+    box-shadow: none;
+    text-shadow: none;
+  }
 }

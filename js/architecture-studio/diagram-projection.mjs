@@ -15,7 +15,7 @@ import { styleRoleLabels, styleVocabulary } from './style-guidance.mjs';
 import { connectorElementsView, connectorView } from './diagram-connector-view.mjs';
 import { lifecycleTags, watchdogTags } from './watch-summary.mjs';
 import { typePortAttached } from './watch-edits.mjs';
-import { isAvailabilityView, withoutMonitoring } from './monitoring-filter.mjs';
+import { availabilityFocus, isAvailabilityView, withoutMonitoring } from './monitoring-filter.mjs';
 
 const handle = (node, port) => ({ node, port });
 const port = (id, label, direction, event) => ({ id, label, direction, event });
@@ -283,7 +283,9 @@ function topology(model, view) {
   edges.push(...namedConnectorArms(model, scope, endpoint));
   const architecture = withoutMonitoring({ nodes, edges }, model);
   setScopeColumns(architecture.nodes, architecture.edges, nested);
-  const shown = availability ? withMonitoringAfter(architecture, { nodes, edges }, nested) : architecture;
+  // Availability keeps the work's cards but puts the watchdogs and their connectors in front (availabilityFocus).
+  const shown = availability
+    ? availabilityFocus(withMonitoringAfter(architecture, { nodes, edges }, nested), architecture, model) : architecture;
   const { addresses } = diagramAddresses(scope, architecture.nodes);
   const publicPorts = nested ? [
     ...(addresses('input').length ? [tool('input', 'Public input')] : []),

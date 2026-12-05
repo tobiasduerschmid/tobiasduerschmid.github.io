@@ -22,17 +22,30 @@ html.dark-mode .post-content .architecture-studio svg { filter: none; }
   box-shadow: none;
 }
 
+/* A connector is an oval, unlike any component: its top and bottom are half-ellipses and its sides stay straight, so
+   its ports sit on its edges as a component's do. Its header is centred under the curve, and its last port row keeps
+   clear of the lower one. */
 .architecture-studio .studio-diagram-node[data-notation="named-connector"] {
   inline-size: 16em;
+  padding: 1em .6em 1.5em;
   border: 3px double var(--diagram-wire);
-  border-radius: .25em;
+  border-radius: 50% / 2.6em;
   background: var(--studio-surface);
   box-shadow: none;
 }
 
+.architecture-studio .studio-diagram-node[data-notation="named-connector"] > .studio-diagram-node-header { justify-content: center; text-align: center; }
+.architecture-studio .studio-diagram-node[data-notation="named-connector"] :is(.studio-uml-connector-kind, .studio-uml-stereotype) { text-align: center; }
+
 .architecture-studio .studio-diagram-node[data-notation="named-connector"].is-selected {
   border-color: var(--studio-accent);
   box-shadow: 0 0 0 1px var(--studio-accent);
+}
+
+/* In Availability a monitoring connector glows like its watchdog (the generic glow rule is outranked above). */
+.architecture-studio .studio-diagram-node[data-notation="named-connector"].is-availability:not(.is-selected) {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--diagram-availability-glow) 85%, transparent),
+    0 0 16px 4px color-mix(in srgb, var(--diagram-availability-glow) 55%, transparent);
 }
 
 .architecture-studio :is(.studio-uml-connector-kind, .studio-uml-stereotype) {
