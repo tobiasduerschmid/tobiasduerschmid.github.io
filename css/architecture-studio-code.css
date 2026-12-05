@@ -29,6 +29,112 @@
 
 .architecture-studio .studio-code-language { grid-template-columns: auto auto; align-items: center; gap: .45em; }
 
+/* The files beside the code: a column on the left that scrolls on its own, above the code on a narrow screen. */
+.architecture-studio .studio-code-body {
+  display: grid;
+  grid-template-columns: minmax(12em, 18em) minmax(0, 1fr);
+  gap: 0 1.2em;
+  align-items: start;
+}
+
+@media (max-width: 52em) {
+  .architecture-studio .studio-code-body { grid-template-columns: minmax(0, 1fr); }
+}
+
+.architecture-studio .studio-code-blocks { min-inline-size: 0; }
+
+.architecture-studio .studio-code-files {
+  margin-block-start: .85em;
+  max-block-size: min(75vh, 48em);
+  overflow: auto;
+  padding: .5em .4em;
+  border: 1px solid var(--studio-divider);
+  border-radius: .4em;
+  background: var(--studio-surface);
+}
+
+@media (max-width: 52em) {
+  .architecture-studio .studio-code-files { max-block-size: 18em; }
+}
+
+.architecture-studio .studio-code-files-title { margin: 0 .3em .3em; font-size: 1.1em; }
+
+.architecture-studio .studio-code-tree,
+.architecture-studio .studio-code-tree ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.architecture-studio .studio-code-tree ul { padding-inline-start: 1em; }
+.architecture-studio .studio-code-tree summary { padding-inline: .3em; overflow-wrap: anywhere; }
+
+/* A file: the members toggle, then its name; a file without members keeps the toggle's room so names line up. */
+.architecture-studio .studio-code-file {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  align-items: center;
+}
+
+.architecture-studio .studio-code-file > .studio-code-entry,
+.architecture-studio .studio-code-file > .studio-code-members { grid-column: 2; }
+
+.architecture-studio button.studio-code-entry,
+.architecture-studio button.studio-code-toggle {
+  min-block-size: 24px;
+  margin: 0;
+  border: 0;
+  border-radius: .25em;
+  background: transparent;
+  color: var(--studio-text);
+  font: inherit;
+}
+
+.architecture-studio button.studio-code-entry {
+  inline-size: 100%;
+  padding: .1em .35em;
+  border-inline-start: .25em solid transparent;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.architecture-studio .studio-code-entry-detail { color: var(--studio-muted); font-size: .9em; }
+
+/* The entry the view shows: bold, with a bar, a tint, and aria-current for assistive technology. */
+.architecture-studio button.studio-code-entry[aria-current="true"] {
+  border-inline-start-color: var(--studio-accent);
+  background: var(--studio-emphasis);
+  color: var(--studio-emphasis-text);
+  font-weight: 700;
+}
+
+.architecture-studio button.studio-code-toggle {
+  inline-size: 24px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+
+/* A triangle that points right while the members are hidden and down while they show. */
+.architecture-studio button.studio-code-toggle::before {
+  content: "";
+  border-block: .3em solid transparent;
+  border-inline-start: .45em solid currentColor;
+  transition: transform .15s;
+}
+
+.architecture-studio button.studio-code-toggle[aria-expanded="true"]::before { transform: rotate(90deg); }
+
+@media (prefers-reduced-motion: reduce) {
+  .architecture-studio button.studio-code-toggle::before { transition: none; }
+}
+
+.architecture-studio button.studio-code-entry:not([aria-current="true"]):hover,
+.architecture-studio button.studio-code-toggle:hover {
+  background: var(--studio-emphasis);
+  color: var(--studio-emphasis-text);
+}
+
 .architecture-studio .studio-code-block { margin-block-start: .85em; }
 
 .architecture-studio .studio-code-block-title {
@@ -104,6 +210,34 @@
   border-inline-start: .3em solid transparent;
 }
 
+/* Syntax colors, by the token kinds of code-printers/syntax.mjs. Each reaches 4.5:1 on the block and on a line in
+   focus, in light and dark mode; they only add to the text, which reads the same without them. Comments are also
+   italic. */
+.architecture-studio .studio-code-text {
+  --studio-code-keyword: #8b1a8b;
+  --studio-code-type: #0b6352;
+  --studio-code-string: #a1300c;
+  --studio-code-number: #795200;
+  --studio-code-comment: #3f6b28;
+  --studio-code-meta: #6b3fa0;
+}
+
+html.dark-mode .architecture-studio .studio-code-text {
+  --studio-code-keyword: #e2adf5;
+  --studio-code-type: #7fe0c9;
+  --studio-code-string: #f5b48f;
+  --studio-code-number: #d9cf8f;
+  --studio-code-comment: #a9d18e;
+  --studio-code-meta: #c9b5ff;
+}
+
+.architecture-studio .studio-code-keyword { color: var(--studio-code-keyword); }
+.architecture-studio .studio-code-type { color: var(--studio-code-type); }
+.architecture-studio .studio-code-string { color: var(--studio-code-string); }
+.architecture-studio .studio-code-number { color: var(--studio-code-number); }
+.architecture-studio .studio-code-comment { color: var(--studio-code-comment); font-style: italic; }
+.architecture-studio .studio-code-meta { color: var(--studio-code-meta); }
+
 /* An empty line keeps its height. */
 .architecture-studio .studio-code-line:empty::before { content: "\200b"; }
 
@@ -127,10 +261,13 @@ html.dark-mode .architecture-studio .studio-code-scroll { border-color: var(--st
     padding: 0;
   }
 
+  .architecture-studio .studio-code-files,
   .architecture-studio:has(.studio-code:not([hidden])) :is([data-studio-panel="results"], .studio-print-summary),
   .architecture-studio .studio-code :is(button, .studio-code-skip, .studio-code-end) {
     display: none !important;
   }
+
+  .architecture-studio .studio-code-body { display: block; }
 
   /* On paper nothing can scroll, so long lines wrap. */
   .architecture-studio .studio-code-scroll { overflow: visible; }
@@ -152,6 +289,16 @@ html.dark-mode .architecture-studio .studio-code-scroll { border-color: var(--st
     border-inline-start-color: #111;
     print-color-adjust: exact;
   }
+
+  /* Bootstrap prints all text black (with !important), and the site's own code blocks override that to print their
+     syntax in color (_sass/_print.scss). The Code view prints its syntax in the light colors, whatever theme is saved;
+     each reaches 4.5:1 on white and on the #eef of a printed code block. */
+  .architecture-studio .studio-code-keyword { color: #8b1a8b !important; }
+  .architecture-studio .studio-code-type { color: #0b6352 !important; }
+  .architecture-studio .studio-code-string { color: #a1300c !important; }
+  .architecture-studio .studio-code-number { color: #795200 !important; }
+  .architecture-studio .studio-code-comment { color: #3f6b28 !important; }
+  .architecture-studio .studio-code-meta { color: #6b3fa0 !important; }
 
   /* The site prints every link in its heading blue and every code block on #eef, which together reach only
      4.36:1. A name that leads to another element prints in the Studio's darker accent, still underlined. */

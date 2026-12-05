@@ -521,3 +521,60 @@ test('a watchdog in Availability opens as its creation, leads to its PingEcho co
   await expect(viewButton(studio, 'Availability')).toHaveAttribute('aria-pressed', 'true');
   await expect(button(canvas(studio), 'monitor')).toHaveAttribute('aria-pressed', 'true');
 });
+
+const files = studio => studio.getByRole('navigation', { name: 'Files', exact: true });
+
+test('the files beside the code mark the shown element, open any class, and follow the language\'s file names', async ({ page }) => {
+  const studio = await openStudio(page);
+  await button(canvas(studio), 'decoder1').click();
+  await button(properties(studio), 'Show component decoder1 as code').click();
+  await expect(files(studio).locator('[aria-current="true"]')).toHaveText('decoder1 creation');
+  await expect(button(files(studio), 'Members of system.py')).toHaveAttribute('aria-expanded', 'true');
+
+  await button(files(studio), 'Members of decoder.py').click();
+  await expect(button(files(studio), 'Members of decoder.py')).toHaveAttribute('aria-expanded', 'true');
+  await button(files(studio), 'on_decode input').click();
+  await expect(codeHeading(studio)).toHaveText('Code for port Decoder.decode');
+  await expect(files(studio).locator('[aria-current="true"]')).toHaveText('on_decode input');
+
+  await files(studio).getByText('Framework', { exact: true }).click();
+  await files(studio).getByText('Connector elements', { exact: true }).click();
+  await button(files(studio), 'buffer.py').click();
+  await expect(codeHeading(studio)).toHaveText('Code for framework class Buffer');
+  await expect(framework(studio, 'Buffer')).toContainText('class Buffer');
+  await a11yCheckpoint(page, 'Architecture Studio code view with its files', audit);
+
+  await studio.getByLabel('Language', { exact: true }).selectOption('java');
+  await expect(button(files(studio), 'Buffer.java')).toHaveAttribute('aria-current', 'true');
+  await expect(button(files(studio), 'Decoder.java')).toBeVisible();
+
+  await button(studio, 'Back').click();
+  await expect(codeHeading(studio)).toHaveText('Code for port Decoder.decode');
+  await button(studio, 'Back').click();
+  await expect(codeHeading(studio)).toHaveText('Code for component decoder1');
+});
+
+test('keywords are colored apart from the rest of the code, at AA contrast in light and dark mode', async ({ page }) => {
+  const studio = await openStudio(page);
+  await button(canvas(studio), 'decoder1').click();
+  await button(properties(studio), 'Show component decoder1 as code').click();
+  const keyword = design(studio).getByText('def', { exact: true }).first();
+  const colors = () => keyword.evaluate(node => {
+    const luminance = color => {
+      const [r, g, b] = color.match(/\d+(\.\d+)?/g).slice(0, 3).map(Number).map(value => value / 255)
+        .map(value => (value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const own = getComputedStyle(node).color;
+    const plain = getComputedStyle(node.closest('code')).color;
+    const ground = getComputedStyle(node.closest('.studio-code-scroll')).backgroundColor;
+    const [light, dark] = [luminance(own), luminance(ground)].sort((a, b) => b - a);
+    return { differs: own !== plain, contrast: (light + 0.05) / (dark + 0.05) };
+  });
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate(dark => document.documentElement.classList.toggle('dark-mode', dark), theme === 'dark');
+    const { differs, contrast } = await colors();
+    expect(differs, `${theme}: a keyword has a color of its own`).toBe(true);
+    expect(contrast, `${theme}: keyword contrast`).toBeGreaterThanOrEqual(4.5);
+  }
+});

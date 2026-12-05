@@ -219,6 +219,10 @@ The C++ framework needs C++20; the browser's C++ backend is C++17, which the lat
 
 Open for that later design, and not settled here: whether the C++ and Java backends run threads, how hosts and the network appear in one process, what a default handler body does, and where the student runs and edits the code.
 
+### 8a. Files beside the code (added 2026-12-05)
+
+The user asked for a file and folder view to navigate by. *Your design* is one file per class and one for the system's wiring, named after each language's convention; *Framework* is one folder per layer of section 4 with one file per class the view can show. A file expands to its members. Choosing an entry opens it as a link does, with a step for Back. *(User: one file per class; files expand to members.)* Style claims and tactics are views, not files, and stay in Styles and tactics *(author's call)*. Built in `code-files.mjs` (the tree, pure) and `editor-code-files.mjs` (the list).
+
 ### 9. Accessibility
 
 - The code block is a labeled region containing preformatted text. Focus lands on the header's heading when the view opens and returns to the Code button on Back.
@@ -248,7 +252,7 @@ Step 4's three languages touch different files and can be built side by side. Th
 
 ## Left to the builder
 
-- The syntax coloring: reuse what the site already ships if it meets AA in both themes, or color by the printer's own token kinds. No new dependency without asking.
+- The syntax coloring: reuse what the site already ships if it meets AA in both themes, or color by the printer's own token kinds. No new dependency without asking. *Built (2026-12-05) as a small tokenizer per language (`code-printers/syntax.mjs`), since the site's Rouge runs only at build time; the colors are the Code view's own tokens.*
 - Marker syntax in framework files, module names, and how the view caches text per language.
 - Exact wording of derived comments, origin marks, the header sentence and accessible names.
 - Naming rules per language for collisions and keywords.
