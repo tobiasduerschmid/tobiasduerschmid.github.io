@@ -38,7 +38,7 @@ const siteLink = record([id()], [
 ]);
 const eventSize = record([id('event', 'event'), ['bytes', measured(number, 'B')]]);
 const deploymentFields = record([], [
-  slot('Host', 'hosts', host, many), slot('Site', 'sites', site, { repeat: true }), slot('SiteLink', 'siteLinks', siteLink, { repeat: true }),
+  slot('Host', 'hosts', host, many), slot('Site', 'sites', site, repeat('Sites')), slot('SiteLink', 'siteLinks', siteLink, repeat('SiteLinks')),
   slot('Link', 'networkLinks', link, repeat('Links')),
   slot('EventSize', 'eventSizeRecords', eventSize, repeat('EventSizes')), ...allocations,
 ]);
@@ -65,8 +65,7 @@ const observation = record([id(), 'At', id('output', 'outputEndpoint')], [
   property('Deadline', 'deadlineMs', milliseconds),
   property('RequestClasses', 'requestClasses', listOf(symbolReference('requestClass'))),
 ], { optionalBody: true });
-// `OnTime` is printed only below 100 %: an omitted share means every request.
-const workload = mapped(record([id()], [
+const workload = record([id()], [
   property('Target', 'target', symbolReference('inputEndpoint'), required),
   property('Completion', 'completion', symbolReference('outputEndpoint'), required),
   property('Schedule', 'schedule', alternatives('once', 'periodic', 'poisson'), required),
@@ -76,7 +75,7 @@ const workload = mapped(record([id()], [
   property('OnTime', 'onTimeTarget', percentage),
   slot('Assert', 'assertions', assertion, repeat('Assertions')),
   slot('Observe', 'observations', observation, repeat('Observations')),
-]), design => design, ({ onTimeTarget, ...design }) => ({ ...design, ...(onTimeTarget !== undefined && onTimeTarget < 1 && { onTimeTarget }) }));
+]);
 const experiment = record([], [
   property('Horizon', 'horizonMs', milliseconds, required), property('Replications', 'replications', number, required),
   property('Seed', 'seed', number, required), property('ObserveFrom', 'observationStartMs', milliseconds),
@@ -96,7 +95,25 @@ const systemSections = [
   slot('Workloads', 'workloadsSection', workloads),
 ];
 export const systemSectionNames = systemSections.map(section => section.name);
-const system = scopedAttachments(splitConnectorDeclarations(record([['title', text]], [...systemStructure, ...systemSections])));
+const point = record([['name', text], 'At', ['x', number], ['y', number]]);
+const positions = mapped(record([['name', text]], [slot('Position', 'positions', point, many)]),
+  ({ name, positions }, _note, { locations }, path) => {
+    const points = new Map();
+    for (const [index, { name: member, x, y }] of positions.entries()) {
+      if (points.has(member)) fail('Position a member only once per view.', locations.get(`${path}.positions[${index}]`), path);
+      points.set(member, { x, y });
+    }
+    return { name, points: Object.fromEntries(points) };
+  }, ({ name, points }) => ({ name, positions: Object.entries(points).map(([name, point]) => ({ name, ...point })) }));
+const layout = mapped(record([], [slot('View', 'views', positions, many)]), ({ views }, _note, { locations }, path) => {
+  const result = new Map();
+  for (const [index, { name, points }] of views.entries()) {
+    if (result.has(name)) fail('Declare a layout view only once.', locations.get(`${path}.views[${index}]`), path);
+    result.set(name, points);
+  }
+  return Object.fromEntries(result);
+}, value => ({ views: Object.entries(value).map(([name, points]) => ({ name, points })) }));
+const system = scopedAttachments(splitConnectorDeclarations(record([['title', text]], [...systemStructure, ...systemSections, slot('Layout', 'diagramLayout', layout)])));
 
 /** The projection and parser use the same view's declaration names and fields. */
 export function viewGrammar({ kind, assembly }) {

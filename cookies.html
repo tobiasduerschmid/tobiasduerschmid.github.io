@@ -612,7 +612,7 @@ info_nav_title: "Browser storage"
     <tbody>
       <tr data-storage="localStorage" data-key="architecture-studio-draft">
         <td class="storage-key">architecture-studio-draft</td>
-        <td>One draft from <a href="{{ '/SEBook/tools/architecture-studio' | relative_url }}">Architecture Studio</a>, saved when you change the design, move a diagram element, or create, rename or delete a version. It includes the architecture, experiment inputs, diagram positions, and every saved version with its name and note.</td>
+        <td>The current <a href="{{ '/SEBook/tools/architecture-studio' | relative_url }}">Architecture Studio</a> project, saved in the Studio language when you edit it. The project includes its architecture, experiment inputs, diagram positions, named versions and notes, and whether its assistant is enabled. You can export and import these project settings with the design. Saved provider keys stay in the separate encrypted store described below.</td>
         <td class="status-cell"></td>
         <td class="action-cell"></td>
       </tr>
@@ -621,6 +621,21 @@ info_nav_title: "Browser storage"
         <td>Set to <code>1</code> only while the <strong>Auto-run simulation</strong> switch beside Run is on, so the Studio re-runs the simulation in the background after each change to the design. Absent while the switch is off.</td>
         <td class="status-cell"></td>
         <td class="action-cell"></td>
+      </tr>
+      <tr data-storage="cookie" data-key="architecture-studio-assistant-connection">
+        <td class="storage-key">architecture-studio-assistant-connection</td>
+        <td>The provider and model ID you chose in Assistant options, including a custom or account-specific model. Opening chat uses this selection to find the matching encrypted key in this browser. Saved for one year across the site with SameSite=Lax and Secure on HTTPS.</td>
+        <td class="status-cell"></td><td class="action-cell"></td>
+      </tr>
+      <tr data-storage="cookie" data-key="architecture-studio-assistant-auto-read">
+        <td class="storage-key">architecture-studio-assistant-auto-read</td>
+        <td>Whether the assistant automatically speaks new replies. Off by default. Saved for one year with the same cookie settings as the assistant connection.</td>
+        <td class="status-cell"></td><td class="action-cell"></td>
+      </tr>
+      <tr data-storage="cookie" data-key="architecture-studio-assistant-voice">
+        <td class="storage-key">architecture-studio-assistant-voice</td>
+        <td>The browser voice you chose for replies, including Browser default. Until you choose, the assistant prefers an available Google English voice. Saved for one year with the same cookie settings as the assistant connection.</td>
+        <td class="status-cell"></td><td class="action-cell"></td>
       </tr>
       <tr data-storage="localStorage" data-key="architecture-studio-run-designs">
         <td class="storage-key">architecture-studio-run-designs</td>
@@ -660,6 +675,21 @@ info_nav_title: "Browser storage"
       (<code>showDirectoryPicker</code>, <code>showSaveFilePicker</code>) are not used.
       <button id="cookies-delete-vm-snapshots" class="cookies-btn danger" type="button">
         <i class="fa fa-trash" aria-hidden="true"></i> Delete saved VM snapshots
+      </button>
+    </li>
+    <li id="architecture-studio-keys">
+      <strong>Architecture Studio assistant keys</strong> &mdash; the Studio uses your provider key in the
+      open page. If you choose to save it, the <code>architecture-studio-credentials</code> IndexedDB
+      database holds a passphrase-encrypted record for that provider in the <code>providers</code> store.
+      Opening chat after a reload prompts for the saved provider’s passphrase. Minimizing chat keeps an unlocked key in this tab.
+      When you ask the assistant for help, the browser
+      sends the conversation context, design and requested simulation evidence directly to the provider you select.
+      Listing models authenticates with that provider using your key. Reading a reply with an online
+      browser voice may send the reply text to that voice service.
+      Deleting the encrypted copies here affects this browser. Close open Studio tabs to release
+      in-memory keys, or revoke the key with your provider.
+      <button id="cookies-delete-studio-keys" class="cookies-btn danger" type="button">
+        <i class="fa fa-trash" aria-hidden="true"></i> Delete saved Architecture Studio keys
       </button>
     </li>
     <li>
@@ -808,7 +838,7 @@ info_nav_title: "Browser storage"
       across computers where you are signed in to the same profile. The site does not receive that
       copy. Chrome may store it with your Chrome account when profile sync is turned on. The extension
       does not add a cookie or <code>localStorage</code> key on this site. A saved key added later is copied automatically. A key the site stops using is listed as retired in the profile-sync catalog so the extension deletes it instead of restoring an older copy. It does not copy
-      <code>sessionStorage</code>, the tutorial VM snapshot database, or the VM asset cache.
+      <code>sessionStorage</code>, IndexedDB databases (including encrypted Studio keys), or the VM asset cache.
       Private browsing does not write into the synced profile copy.
       Only this site's production HTTPS origin participates; localhost and other origins are excluded.
       When upgrading from extension version 1.0.0, update it on every computer: the old shared
@@ -884,7 +914,7 @@ info_nav_title: "Browser storage"
       request.onsuccess = function () { settle(resolve, true); };
       request.onerror = function () { settle(reject, request.error || new Error('IndexedDB deletion failed.')); };
       request.onblocked = function () {
-        settle(reject, new Error('Close other tutorial tabs before deleting saved VM snapshots.'));
+        settle(reject, new Error('Close other tabs using this database and try deleting it again.'));
       };
     });
   }
@@ -892,6 +922,12 @@ info_nav_title: "Browser storage"
   function deleteLanguageModel() {
     return import('{{ "/js/browser-llm/storage.mjs" | relative_url }}').then(function (storage) {
       return storage.deleteModelStorage();
+    });
+  }
+
+  function deleteStudioKeys() {
+    return import('{{ "/js/architecture-studio/assistant-credentials.mjs" | relative_url }}').then(function (vault) {
+      return vault.withCredentialStoreLock(function () { return deleteDatabase(vault.CREDENTIAL_DATABASE); });
     });
   }
 
@@ -1177,6 +1213,11 @@ info_nav_title: "Browser storage"
     runStorageDeletion(this, deleteVmAssetCache, 'Cached VM assets deleted');
   });
 
+  document.getElementById('cookies-delete-studio-keys').addEventListener('click', async function () {
+    if (!await confirmDeletion('Delete the encrypted OpenAI and Anthropic keys saved in this browser?')) return;
+    await runStorageDeletion(this, deleteStudioKeys, 'Saved Architecture Studio keys deleted');
+  });
+
   document.getElementById('cookies-delete-model').addEventListener('click', function () {
     runStorageDeletion(this, deleteLanguageModel, 'Downloaded language model deleted; tutorial work preserved');
   });
@@ -1214,6 +1255,7 @@ info_nav_title: "Browser storage"
 
     Promise.allSettled([
       deleteDatabase('sebook-tutorial-vm-snapshots'),
+      deleteStudioKeys(),
       deleteVmAssetCache(),
       deleteLanguageModel(),
       unregisterTutorialServiceWorker()
@@ -1222,7 +1264,7 @@ info_nav_title: "Browser storage"
       deleteAllButton.disabled = false;
       var failed = results.filter(function (result) { return result.status === 'rejected'; });
       if (failed.length) {
-        toast('Most site storage was deleted. Close other tutorial tabs and try again to remove the remaining tutorial or model data.');
+        toast('Most site storage was deleted. Close other site tabs and try again to remove the remaining data.');
       } else {
         toast('All site storage deleted');
       }

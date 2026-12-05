@@ -1,4 +1,5 @@
 const { expect, test } = require('@playwright/test');
+const studioFiles = require('./helpers/architecture-studio-files');
 const { chooseView, closeMenu, openMenu, paletteTool, showAllMeasurements } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 
@@ -111,7 +112,7 @@ async function expectLatency(studio, latency, onTime) {
 async function download(studio) {
   const waiting = studio.page().waitForEvent('download');
   await openMenu(studio);
-  await button(studio, 'Download JSON').press('Enter');
+  await button(studio, 'Download DSL').press('Enter');
   const stream = await (await waiting).createReadStream();
   const chunks = [];
   for await (const chunk of stream) chunks.push(chunk);
@@ -143,7 +144,7 @@ test('a visually authored reusable assembly preserves its shared placement and s
   await expectLatency(studio, '8', '0');
 
   const exported = await download(studio);
-  const saved = JSON.parse(exported.toString());
+  const saved = await studioFiles.readDesign(exported.toString());
   expect(saved.hosts).toMatchObject([{ id: 'Shared', slots: 1 }]);
   expect(saved.assemblies).toMatchObject([
     { id: 'first', definition: 'Wrapper', hosts: { processor: 'Shared' } },
@@ -155,8 +156,8 @@ test('a visually authored reusable assembly preserves its shared placement and s
   try {
     const importedStudio = await openStudio(await importedContext.newPage());
     await openMenu(importedStudio);
-    await importedStudio.getByLabel('Open JSON design', { exact: true }).setInputFiles({
-      name: 'wrapper.json', mimeType: 'application/json', buffer: exported,
+    await importedStudio.getByLabel('Open DSL design', { exact: true }).setInputFiles({
+      name: 'wrapper.arch', mimeType: 'text/plain', buffer: exported,
     });
     await expect(button(canvasFor(importedStudio), /first\.out to second\.in/)).toBeVisible();
     await expectLatency(importedStudio, '8', '0');
@@ -190,9 +191,7 @@ test('a UML state transition exposes its trigger, guard and effects and edits th
   const studio = await openStudio(page);
   const canvas = canvasFor(studio);
   await openMenu(studio);
-  await studio.getByLabel('Open JSON design', { exact: true }).setInputFiles({
-    name: 'pulse.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(statefulDesign())),
-  });
+  await studio.getByLabel('Open DSL design', { exact: true }).setInputFiles(await studioFiles.file(statefulDesign(), 'pulse.arch'));
   await button(canvas, 'Open pulse behavior').press('Enter');
   await button(studio, 'State machine').press('Enter');
   await expect(studio.getByRole('heading', { name: 'Pulse state machine', exact: true })).toBeVisible();
@@ -221,9 +220,7 @@ test('dropping a loose typed port creates its element and connector in a single 
   const studio = await openStudio(page);
   const canvas = canvasFor(studio);
   await openMenu(studio);
-  await studio.getByLabel('Open JSON design', { exact: true }).setInputFiles({
-    name: 'relay-verification.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(model)),
-  });
+  await studio.getByLabel('Open DSL design', { exact: true }).setInputFiles(await studioFiles.file(model, 'relay-verification.arch'));
   const source = button(canvas, 'dispatch Out · Frame, output on receiver');
   await source.scrollIntoViewIfNeeded();
   const start = await source.boundingBox();
@@ -251,7 +248,7 @@ test('dropping a loose typed port creates its element and connector in a single 
   await button(chooser, 'Create and connect').press('Enter');
   const attached = button(canvas, /receiver\.dispatch to decoder5\.verify/);
   await expect(attached).toBeVisible();
-  const exported = JSON.parse((await download(studio)).toString());
+  const exported = await studioFiles.readDesign((await download(studio)).toString());
   expect(exported.instances.find(item => item.id === 'decoder5')?.type).toBe('Decoder');
   expect(exported.connections.find(item => item.to === 'decoder5.verify')).toMatchObject({ from: 'receiver.dispatch', mode: 'dispatch' });
   await closeMenu(studio);

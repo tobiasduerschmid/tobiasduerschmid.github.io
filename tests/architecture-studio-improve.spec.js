@@ -1,6 +1,7 @@
 // Improving a design: tactics from the element they apply to, a catalog in the course's vocabulary, applied
 // tactics on the canvas, and findings whose remedies act.
 const { expect, test } = require('@playwright/test');
+const studioFiles = require('./helpers/architecture-studio-files');
 const { a11yCheckpoint } = require('./a11y-helpers');
 const { chooseView, closeMenu, loadExample, openMenu, openStudio, viewButton, viewControl } = require('./helpers/architecture-studio');
 
@@ -137,14 +138,14 @@ test('on a hand-arranged relay with every overlay and a tactic, no two cards ove
     ...column(698, ['forwarder'], 190), ...column(1035, ['archive', 'alerts'], 158),
   ]);
   await openMenu(studio);
-  await button(studio, 'Model JSON').click();
-  const source = studio.getByLabel('Model JSON source', { exact: true });
-  const design = JSON.parse(await source.inputValue());
+  await button(studio, 'Model DSL').click();
+  const source = studio.getByLabel('Model DSL source', { exact: true });
+  const design = await studioFiles.readDesign(await source.inputValue());
   design.diagramLayout = { topology: layout };
   design.tacticApplications = [{ id: 'tunedQueue', request: { id: 'increase-waiting-capacity', instanceId: 'decoder1', capacity: 32 } }];
-  await source.fill(JSON.stringify(design));
-  await button(studio, 'Apply JSON model').click();
-  await expect(studio.locator('[data-studio-json-status]')).toHaveText('JSON model applied.');
+  await source.fill(await studioFiles.writeDesign(design));
+  await button(studio, 'Apply DSL model').click();
+  await expect(studio.locator('[data-studio-json-status]')).toHaveText('DSL model applied.');
 
   await run(studio);
   await chooseView(studio, 'Architecture');

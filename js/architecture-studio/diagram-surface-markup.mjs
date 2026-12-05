@@ -61,6 +61,29 @@ function textSpan(document, className, text) {
   return element;
 }
 
+const proposalMarkers = { added: ['+', 'Added'], removed: ['−', 'Removed'], changed: ['~', 'Changed'] };
+
+function markProposalItem(container, label, change, { compact = false } = {}) {
+  if (!change) return;
+  const [symbol, word] = proposalMarkers[change];
+  container.dataset.proposalChange = change;
+  const badge = textSpan(container.ownerDocument, 'studio-proposal-mark', compact ? symbol : symbol + ' ' + word);
+  // A static label has no naming role; let the badge's visible word speak there.
+  if (label.tagName === 'BUTTON' || label.hasAttribute('role')) {
+    const name = label.getAttribute('aria-label') ?? label.textContent;
+    label.setAttribute('aria-label', name ? name + ' — ' + word : word);
+    badge.setAttribute('aria-hidden', 'true');
+  }
+  container.append(badge);
+}
+
+/** Set the marker after the surface has written the label for an internal allocation. */
+export function markProposalEdge({ edge, route, control }) {
+  if (!edge.proposalChange) return;
+  route.dataset.proposalChange = edge.proposalChange;
+  markProposalItem(control, control, edge.proposalChange);
+}
+
 function componentGlyph(document) {
   const icon = svgElement(document, 'svg', { viewBox: '0 0 24 21', class: 'studio-uml-component-glyph', 'aria-hidden': 'true', focusable: 'false' });
   icon.append(
@@ -165,6 +188,7 @@ function diagramPort(document, node, port) {
     pin.setAttribute('aria-hidden', 'true');
     control.append(pin);
   }
+  markProposalItem(control, control, port.proposalChange, { compact: true });
   return { port, control, indicator, pin };
 }
 
@@ -268,6 +292,7 @@ export function diagramNode(document, node) {
   compartment.className = 'studio-uml-compartment';
   card.append(compartment);
   // Display-only lines that make a card taller than where it was placed; the layout keeps them clear of the cards below.
+  markProposalItem(card, node.notation === 'initial' ? card : label, node.proposalChange);
   const annotations = [styleRole, tagLine].filter(Boolean);
   return { node, card, label, ports, compartment, dot, annotations };
 }

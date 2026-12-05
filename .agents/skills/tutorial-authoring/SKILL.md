@@ -3120,7 +3120,7 @@ contain is specified in
 `docs/superpowers/specs/2026-12-05-architecture-studio-write-and-run-design.md`.
 The runtime has no Studio-specific path: the program's files
 (`studio_framework.py`, `studio_platform.py`, `studio_checks.py`, the design's
-classes, `system.py`, `main.py`, `design.json`, `expected_results.json`) are
+classes, `system.py`, `main.py`, the authored `design.arch`, `expected_results.json`) are
 written to `/tutorial/` with the ordinary `write` message, Run sends `main.py`
 through the ordinary `run` message, and each handler check is an ordinary
 Pyodide test `command`. The platform drives the whole system on its own
@@ -3128,8 +3128,8 @@ simulated-time asyncio loop inside that run, setting Pyodide's browser loop
 aside only for the run and restoring it afterwards, so later scripts in the
 same worker see the browser loop as usual. Contracts the generated tutorial
 relies on: the worker's working directory is `/tutorial` (set once at worker
-start; `main.py` reads `design.json` and `expected_results.json` by relative
-path, and `__file__` is not defined for a `run`), and `/tutorial` must be on
+start; `main.py` runs the experiment compiled from the authored DSL and reads
+`expected_results.json` by relative path, and `__file__` is not defined for a `run`), and `/tutorial` must be on
 `sys.path`, so the config carries the usual setup command
 `import sys; sys.path.insert(0, '/tutorial')` (check commands add it
 themselves). `scripts/tests/pyodide-worker.test.js` runs a generated program,
@@ -3145,7 +3145,7 @@ step's type file, `run_file` is `main.py`, `tests` are the type's handler checks
 `solution.files` the reference solution; top level `backend: pyodide`,
 `requireTests`, `autosaveType: files`, `debugger`, `linter`, `fileTree`,
 `disableQuiz`. The page (`SEBook/tools/architecture-studio-run.html` +
-`js/architecture-studio/run-page.mjs`) receives the design by `postMessage`
+`js/architecture-studio/run-page.mjs`) receives the design DSL by `postMessage`
 (`run-handover.mjs`), keeps it in `sessionStorage`
 (`architecture-studio-run-payload`) for reloads of that tab (read only on a reload or
 the isolation reload, so a copy inherited from the opener is never taken), runs the engine in

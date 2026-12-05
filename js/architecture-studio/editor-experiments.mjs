@@ -1,4 +1,4 @@
-import { elaborateArchitecture, planTactic, routingLibrary, tacticDefinitions } from './analysis.mjs';
+import { elaborateArchitecture, planTactic, printDesignDsl, routingLibrary, tacticDefinitions } from './analysis.mjs';
 import { codeTargetLabel } from './code-targets.mjs';
 import { number, percent, table } from './editor-results.mjs';
 import { renderTacticFields } from './tactic-controls.mjs';
@@ -24,9 +24,9 @@ function setOptions(select, choices, placeholder) {
   select.replaceChildren(...options);
 }
 
-function jsonDisclosure(label, model) {
+function designDisclosure(label, model) {
   const details = element('details');
-  const data = element('pre', JSON.stringify(model, null, 2));
+  const data = element('pre', printDesignDsl(model));
   data.className = 'studio-definition-data';
   data.tabIndex = 0;
   data.setAttribute('role', 'region');
@@ -78,7 +78,7 @@ function showTacticPreview(target, plan) {
   const format = value => value === undefined ? '—' : (typeof value === 'object' ? JSON.stringify(value) : String(value));
   const rows = plan.edits.map(edit => [[edit.collection, edit.id, edit.field].filter(Boolean).join(' · '), format(edit.before), format(edit.after)]);
   target.replaceChildren(table('Proposed tactic edits', ['Edit location', 'Before', 'After'], rows),
-    jsonDisclosure('Expanded before', plan.execution.before), jsonDisclosure('Expanded after', plan.execution.after));
+    designDisclosure('Expanded before', plan.execution.before), designDisclosure('Expanded after', plan.execution.after));
   target.hidden = false;
 }
 

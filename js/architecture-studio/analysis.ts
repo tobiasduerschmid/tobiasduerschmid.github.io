@@ -45,6 +45,21 @@ export type { DefinitionNode } from './definitions.ts';
 export type * from './router.ts';
 export type * from './design-rules.ts';
 
+import { applyViewSource, documentView, parseDocument, printArchitectureDsl } from './studio-dsl-codec.mjs';
+export { ArchitectureDslError, architectureDslUsesFullDocument, printArchitectureDsl } from './studio-dsl-codec.mjs';
+
+export function printDesignDsl(model: ArchitectureModel): string {
+  return printArchitectureDsl(model, documentView);
+}
+
+export function parseDesignDsl(source: string): ArchitectureModel {
+  return parseDocument(source, validateArchitecture) as ArchitectureModel;
+}
+
+export function applyArchitectureDsl(model: ArchitectureModel, view: Parameters<typeof printArchitectureDsl>[1], source: string): ArchitectureModel {
+  return applyViewSource(model, view, source, validateArchitecture) as ArchitectureModel;
+}
+
 export class ArchitectureModelError extends Error {
   readonly issues: ModelIssue[];
 
@@ -146,7 +161,8 @@ function styleClaimIssues({ styleClaims }: ArchitectureModel): ModelIssue[] {
 
 /** Decode the portable version 1 document, retaining its authoring references. */
 export function parseArchitecture(text: string): ArchitectureModel {
-  if (typeof text !== 'string' || text.length > 512 * 1024) throw new Error('Choose a JSON design smaller than 512 KB.');
+  if (typeof text !== 'string' || !text.trimStart().startsWith('{')) return parseDesignDsl(text);
+  if (text.length > 512 * 1024) throw new Error('Choose a design smaller than 512 KB.');
   let model: unknown;
   try {
     model = JSON.parse(text);

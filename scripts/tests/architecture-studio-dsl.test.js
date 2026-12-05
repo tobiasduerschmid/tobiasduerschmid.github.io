@@ -404,3 +404,34 @@ test('a connector view prints its one connector type, and edits to its elements 
   assert.deepEqual(buffered.connectorTypes[0].elements.map(element => element.element), ['distribute', 'buffer', 'transfer', 'deliver']);
   assert.throws(() => applyArchitectureDsl(model, view, source.replace('NoticeChannel', 'OtherChannel')), /This view edits ConnectorType NoticeChannel/);
 });
+
+test('every shipped design can be reopened from standalone DSL independently of the active design', async () => {
+  const { printDesignDsl, parseDesignDsl } = await dsl;
+  const { parseArchitecture } = await analysis;
+  for (const { id, model } of (await examples).studioExamples) {
+    // Undefined optional properties in built-in JavaScript literals have no portable representation.
+    const portable = JSON.parse(JSON.stringify(model));
+    const source = printDesignDsl(portable);
+    assert.deepEqual(parseDesignDsl(source), portable, id);
+    assert.deepEqual(parseArchitecture(source), portable, id);
+  }
+});
+
+test('complete files retain layout, empty maps and lists, and authored target precision', async () => {
+  const { printDesignDsl, parseDesignDsl } = await dsl;
+  const model = await example('relay');
+  model.diagramLayout = { topology: { 'instance:archive': { x: -14, y: 62.5 } }, library: {} };
+  model.sites = [];
+  model.siteLinks = [];
+  model.eventSizes = {};
+  const { applyArchitectureDsl } = await dsl;
+  const { diagramLayout, ...withoutLayout } = model;
+  assert.deepEqual(applyArchitectureDsl(model, { ...topology, notation: 'document' }, printDesignDsl(withoutLayout)), withoutLayout);
+  for (const target of [1, 0.009999999999999995]) {
+    model.workloads[0].onTimeTarget = target;
+    const source = printDesignDsl(model);
+    assert.deepEqual(parseDesignDsl(source), model);
+    assert.throws(() => parseDesignDsl(source.replace('View "library" {}', 'View "topology" {}')), /layout view/);
+    assert.throws(() => parseDesignDsl('System "Incomplete" {}'), /complete System needs a Library/);
+  }
+});

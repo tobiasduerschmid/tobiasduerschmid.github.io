@@ -1,4 +1,5 @@
 const { expect, test } = require('@playwright/test');
+const studioFiles = require('./helpers/architecture-studio-files');
 const { chooseView, openMenu, paletteTool, showAllMeasurements } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 
@@ -13,9 +14,7 @@ async function openBrokenRelay(page) {
   await page.goto('/SEBook/tools/architecture-studio');
   const studio = page.getByRole('region', { name: 'Architecture Studio workspace' });
   await openMenu(studio);
-  await studio.getByLabel('Open JSON design').setInputFiles({
-    name: 'relay.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(model)),
-  });
+  await studio.getByLabel('Open DSL design').setInputFiles(await studioFiles.file(model, 'relay.arch'));
   await expect(studio.getByRole('heading', { name: model.title })).toBeVisible();
   return { studio, canvas: studio.getByRole('region', { name: 'Diagram canvas' }) };
 }

@@ -1,4 +1,4 @@
-<section class="architecture-studio" data-architecture-studio aria-label="Architecture Studio workspace">
+<section class="architecture-studio" data-architecture-studio{% if jekyll.environment == 'development' or jekyll.environment == 'test' %} data-assistant-demo{% endif %} aria-label="Architecture Studio workspace">
   <div class="studio-workspace" data-studio-workspace>
   <a class="studio-skip-link" href="#architecture-studio-canvas" data-studio-skip-link>Skip to canvas</a>
   <div class="studio-float-row studio-float-row-top">
@@ -19,6 +19,8 @@
           <div class="studio-menu-section studio-project-body">
             <h2 id="architecture-studio-menu-project">Project</h2>
             <p data-studio-counts></p>
+            <label class="studio-assistant-switch"><input type="checkbox" data-assistant-enabled> Enable AI assistant for this project</label>
+            <button type="button" data-assistant-options-open aria-haspopup="dialog" aria-controls="studio-assistant-options" hidden>Assistant options</button>
             <form class="studio-form studio-name-form" data-studio-name-form>
               <div class="studio-field">
                 <label for="architecture-studio-name">Design name</label>
@@ -37,15 +39,15 @@
             </div>
             <div class="studio-actions">
               <button type="button" data-studio-new>New design</button>
-              <button type="button" data-studio-download>Download JSON</button>
+              <button type="button" data-studio-download>Download DSL</button>
               <button type="button" data-studio-download-version hidden>Download this version</button>
             </div>
             <div class="studio-actions" data-studio-first-version>
               <button type="button" data-studio-version-action="branch">New version from this one</button>
             </div>
             <div class="studio-field studio-file-picker">
-              <label for="architecture-studio-open">Open JSON design</label>
-              <input type="file" accept=".json,application/json" id="architecture-studio-open" data-studio-open>
+              <label for="architecture-studio-open">Open DSL design</label>
+              <input type="file" accept=".arch,.json,text/plain,application/json" id="architecture-studio-open" data-studio-open>
             </div>
           </div>
           <div class="studio-menu-section">
@@ -65,7 +67,7 @@
               <button type="button" data-studio-view="connections" aria-controls="architecture-studio-connections" aria-pressed="false">Connections</button>
               <button type="button" data-studio-view="deployment" aria-controls="architecture-studio-deployment" aria-pressed="false">Deployment forms</button>
               <button type="button" data-studio-view="workload" aria-controls="architecture-studio-workload" aria-pressed="false">Workload forms</button>
-              <button type="button" data-studio-view="json" aria-controls="architecture-studio-json" aria-pressed="false">Model JSON</button>
+              <button type="button" data-studio-view="json" aria-controls="architecture-studio-json" aria-pressed="false">Model DSL</button>
             </div>
           </div>
           <div class="studio-menu-section">
@@ -177,6 +179,7 @@
       </div>
   </div>
 
+  {% include architecture-studio-assistant.html %}
   <dialog class="studio-find-dialog" data-studio-find-dialog aria-labelledby="architecture-studio-find-title">
     <div class="studio-find-header">
       <h2 id="architecture-studio-find-title">Find in design</h2>
@@ -436,17 +439,17 @@
 
   <section class="studio-panel" data-studio-panel="json" id="architecture-studio-json" aria-labelledby="architecture-studio-json-title" hidden>
     <div class="studio-sheet-heading">
-      <h2 id="architecture-studio-json-title" tabindex="-1">Model JSON</h2>
+      <h2 id="architecture-studio-json-title" tabindex="-1">Model DSL</h2>
       <button type="button" class="studio-sheet-back" data-studio-sheet-back>Back to the diagram</button>
     </div>
-    <p>Edit the complete design, including assembly definitions, routing programs, and measurement assertions. Applying valid JSON updates the same model used by the other views.</p>
+    <p>Edit the complete design, including assembly definitions, routing programs, and measurement assertions. Applying valid DSL updates the same model used by the other views.</p>
     <form class="studio-form" data-studio-json-form data-studio-sheet-fill>
       <div class="studio-field" data-studio-sheet-fill>
-        <label for="architecture-studio-model-source">Model JSON source</label>
+        <label for="architecture-studio-model-source">Model DSL source</label>
         <textarea id="architecture-studio-model-source" data-studio-json-source rows="16" spellcheck="false" required aria-describedby="architecture-studio-json-status"></textarea>
       </div>
       <div class="studio-actions">
-        <button type="submit">Apply JSON model</button>
+        <button type="submit">Apply DSL model</button>
         <button type="button" data-studio-json-reload>Reload current model</button>
       </div>
       <p class="studio-notice" role="status" id="architecture-studio-json-status" data-studio-json-status></p>
@@ -755,7 +758,9 @@
         <span class="studio-icon-label">Hide panels</span>
       </button>
     </div>
+    <button type="button" data-studio-review-proposal aria-controls="studio-proposal-review" hidden>Review proposal</button>
   </div>
   <button type="button" class="studio-float studio-show-panels" data-studio-float="show-panels" data-studio-show-panels hidden>Show panels</button>
   </div>
+  {% include architecture-studio-proposal.html %}
 </section>

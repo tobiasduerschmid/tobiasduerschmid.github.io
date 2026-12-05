@@ -24,24 +24,28 @@ function edgesWithin(min, max, values) {
 }
 
 /**
- * The largest-area rectangle inside `frame` that overlaps no obstacle. Its edges
+ * The largest-area rectangle inside `frame` that overlaps no obstacle. Fit can
+ * rank by a drawing's scale first, then by area. A free rectangle's edges
  * lie on the frame's or an obstacle's edges; ties keep the first one found
  * (scanning left, then top, edges in increasing order). A frame covered
  * entirely by obstacles yields an empty rect at the frame's top-left corner.
  */
-export function largestFreeRect(frame, obstacles) {
+export function largestFreeRect(frame, obstacles, fitScale) {
   const blocks = obstacles.map((rect) => clipToFrame(rect, frame)).filter(Boolean);
   const xs = edgesWithin(frame.left, right(frame), blocks.flatMap((b) => [b.left, right(b)]));
   const ys = edgesWithin(frame.top, bottom(frame), blocks.flatMap((b) => [b.top, bottom(b)]));
   let best = { left: frame.left, top: frame.top, width: 0, height: 0 };
+  let bestScale = 0;
   for (let x0 = 0; x0 < xs.length; x0 += 1) {
     for (let x1 = x0 + 1; x1 < xs.length; x1 += 1) {
       for (let y0 = 0; y0 < ys.length; y0 += 1) {
         for (let y1 = y0 + 1; y1 < ys.length; y1 += 1) {
           const candidate = { left: xs[x0], top: ys[y0], width: xs[x1] - xs[x0], height: ys[y1] - ys[y0] };
-          if (candidate.width * candidate.height <= best.width * best.height) continue;
+          const scale = fitScale ? fitScale(candidate.width, candidate.height) : 0;
+          if (scale < bestScale || (scale === bestScale && candidate.width * candidate.height <= best.width * best.height)) continue;
           if (blocks.some((block) => overlaps(candidate, block))) continue;
           best = candidate;
+          bestScale = scale;
         }
       }
     }

@@ -153,7 +153,7 @@ export function mountStudioFind(root, { readModel, reveal, beforeOpen }) {
   root.addEventListener('keydown', event => {
     if (event.defaultPrevented || event.isComposing || event.repeat || event.altKey || event.shiftKey ||
         event.ctrlKey === event.metaKey || event.key.toLowerCase() !== 'k' || event.target.isContentEditable ||
-        event.target.closest('input, textarea, select, [role="textbox"], dialog[open], [data-studio-menu-book]')) return;
+        event.target.closest('input, textarea, select, [role="textbox"], dialog[open], [data-assistant-chat], [data-assistant-preview], [data-studio-menu-book]')) return;
     event.preventDefault();
     open(event.target);
   });

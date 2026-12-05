@@ -224,11 +224,9 @@ if "/tutorial" not in sys.path:
     sys.path.insert(0, "/tutorial")
 from pathlib import Path
 from studio_checks import fresh
-from studio_platform import STOPPED_EARLY, compare, run_experiment
-HOSTS, STEPS, COMPONENTS, PORTS, build_system = fresh("main.HOSTS", "main.STEPS", "main.COMPONENTS", "main.PORTS",
-                                                      "system.build_system")
-design = json.loads(Path("/tutorial/design.json").read_text())
-results = run_experiment(build_system, design, hosts=HOSTS, steps=STEPS, components=COMPONENTS, ports=PORTS)
+from studio_platform import STOPPED_EARLY, compare
+run_design, = fresh("main.run_design")
+results = run_design()
 assert not results["stoppedEarly"], STOPPED_EARLY
 rows = compare(json.loads(Path("/tutorial/expected_results.json").read_text()), results)
 differing = [row["metric"] for row in rows if row["verdict"] == "differs"]
@@ -262,7 +260,7 @@ every compared metric matches.</p>${expectedTable(expected)}`,
   };
 }
 
-const fileLanguage = path => (path.endsWith('.json') ? 'json' : 'python');
+const fileLanguage = path => ({ arch: 'plaintext', json: 'json', py: 'python' })[path.split('.').at(-1)];
 
 /**
  * The configuration of a design's tutorial, without what the page that hosts it adds (the worker's and the pop-outs'

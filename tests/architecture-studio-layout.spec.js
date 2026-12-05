@@ -1,6 +1,7 @@
 // Readable layout: nothing a student reads wraps letter by letter, sits on another label, or lies outside its frame.
 // Each test asserts the property the student sees (line counts, intersections, viewport containment), not positions.
 const { expect, test } = require('@playwright/test');
+const studioFiles = require('./helpers/architecture-studio-files');
 const { a11yCheckpoint } = require('./a11y-helpers');
 const { chooseView, openMenu, openStudio, paletteTool, showAllMeasurements } = require('./helpers/architecture-studio');
 
@@ -19,16 +20,16 @@ const lineCount = locator => locator.evaluate(element => {
 const intersects = (a, b, clearance = 0) => a.x < b.x + b.width + clearance && b.x < a.x + a.width + clearance
   && a.y < b.y + b.height + clearance && b.y < a.y + a.height + clearance;
 
-/** Saved diagram positions for the relay's Architecture view, applied through Model JSON. */
+/** Saved diagram positions for the relay's Architecture view, applied through Model DSL. */
 async function applyLayout(studio, layout) {
   await openMenu(studio);
-  await button(studio, 'Model JSON').click();
-  const source = studio.getByLabel('Model JSON source', { exact: true });
-  const design = JSON.parse(await source.inputValue());
+  await button(studio, 'Model DSL').click();
+  const source = studio.getByLabel('Model DSL source', { exact: true });
+  const design = await studioFiles.readDesign(await source.inputValue());
   design.diagramLayout = { topology: layout };
-  await source.fill(JSON.stringify(design));
-  await button(studio, 'Apply JSON model').click();
-  await expect(studio.locator('[data-studio-json-status]')).toHaveText('JSON model applied.');
+  await source.fill(await studioFiles.writeDesign(design));
+  await button(studio, 'Apply DSL model').click();
+  await expect(studio.locator('[data-studio-json-status]')).toHaveText('DSL model applied.');
   await chooseView(studio, 'Architecture');
 }
 const column = (x, ids, y) => ids.map((id, index) => [`instance:${id}`, { x, y: y + index * 124 }]);

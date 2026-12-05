@@ -179,8 +179,6 @@ test('the final step checks every handler again, then runs the whole system and 
   assert.deepEqual(final.tests.slice(0, -1), rows.map(({ description, command }) => ({ description, command })));
   const run = lastOf(final.tests);
   assert.match(run.description, /matches the simulator/);
-  assert.match(run.command, /run_experiment\(/);
-  assert.match(run.command, /compare\(/);
   assert.match(final.instructionsHTML, /<table[\s\S]*<th scope="col">Metric<\/th>[\s\S]*<th scope="col">Simulator<\/th>/);
   assert.match(final.instructionsHTML, /workloads\.contact\.completed/);
 });

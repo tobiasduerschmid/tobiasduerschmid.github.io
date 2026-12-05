@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const studioFiles = require('./helpers/architecture-studio-files');
 const { chooseView, newVersion, openMenu, openVersion, showAllMeasurements, viewControl } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 
@@ -36,9 +37,7 @@ async function openDeployment(page, model) {
   const studio = page.getByRole('region', { name: 'Architecture Studio workspace', exact: true });
   await expect(button(studio, 'receiver')).toBeVisible();
   await openMenu(studio);
-  await field(studio, 'Open JSON design').setInputFiles({
-    name: 'two-devices.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(model)),
-  });
+  await field(studio, 'Open DSL design').setInputFiles(await studioFiles.file(model, 'two-devices.arch'));
   await expect(studio.getByRole('heading', { name: model.title, exact: true })).toBeVisible();
   await chooseView(studio, 'Deployment');
   return {
@@ -180,6 +179,6 @@ test('a saved Relay without links reloads intact and runs on the site network', 
     .getByRole('rowheader', { name: /egress:Antenna · Antenna → Local/ })).toBeVisible();
   await expect(studio.getByRole('alert').filter({ hasText: /Antenna.*Compute/ })).toHaveCount(0);
   await openMenu(studio);
-  await button(studio, 'Model JSON').click();
-  expect(JSON.parse(await field(studio, 'Model JSON source').inputValue())).toEqual(archived);
+  await button(studio, 'Model DSL').click();
+  expect(await studioFiles.readDesign(await field(studio, 'Model DSL source').inputValue())).toEqual(archived);
 });

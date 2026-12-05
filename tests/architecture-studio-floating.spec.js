@@ -1,4 +1,5 @@
 const { expect, test } = require('@playwright/test');
+const studioFiles = require('./helpers/architecture-studio-files');
 const { a11yCheckpoint } = require('./a11y-helpers');
 const { canvasTool, chooseView, menuToggle, newDesign, openMenu, openStudio, paletteTool, viewButton } = require('./helpers/architecture-studio');
 
@@ -28,7 +29,7 @@ test('the Menu holds the project, the analysis views, the forms and the book', a
 
   await openMenu(studio);
   await expect(menuButton(studio)).toHaveAttribute('aria-expanded', 'true');
-  for (const name of ['Load example', 'Styles and tactics', 'Model JSON']) await expect(button(studio, name)).toBeVisible();
+  for (const name of ['Load example', 'Styles and tactics', 'Model DSL']) await expect(button(studio, name)).toBeVisible();
   await expect(studio.getByText('Book contents', { exact: true })).toBeVisible();
   await expect(studio.getByRole('checkbox', { name: 'Toggle dark mode' })).toBeAttached();
   await expect(studio.getByText('Dark Mode', { exact: true })).toBeVisible();
@@ -199,13 +200,13 @@ test('a problem names its element and shows it, above the status line', async ({
   const empty = await diagnostics.boundingBox();
   expect(empty === null || empty.width * empty.height === 0, 'no problems, no panel').toBe(true);
 
-  await openMenu(studio, 'Model JSON');
-  const source = studio.getByLabel('Model JSON source', { exact: true });
-  const model = JSON.parse(await source.inputValue());
+  await openMenu(studio, 'Model DSL');
+  const source = studio.getByLabel('Model DSL source', { exact: true });
+  const model = await studioFiles.readDesign(await source.inputValue());
   model.types.find(type => type.id === 'Decoder').inputs.push({ id: 'input1', event: 'Frame' });
   model.connections.push({ id: 'spare', from: 'receiver.dispatch', to: 'decoder4.input1', mode: 'dispatch', delayMs: 0 });
-  await source.fill(JSON.stringify(model));
-  await button(studio, 'Apply JSON model').click();
+  await source.fill(await studioFiles.writeDesign(model));
+  await button(studio, 'Apply DSL model').click();
   await chooseView(studio, 'Architecture');
   await button(studio, 'Run simulation').click();
 
@@ -449,13 +450,13 @@ test('the views fold into a View menu when the top panels have no room', async (
 
 /** Break the relay so a run reports a problem in the diagnostics panel above the status line. */
 async function showAProblem(studio) {
-  await openMenu(studio, 'Model JSON');
-  const source = studio.getByLabel('Model JSON source', { exact: true });
-  const model = JSON.parse(await source.inputValue());
+  await openMenu(studio, 'Model DSL');
+  const source = studio.getByLabel('Model DSL source', { exact: true });
+  const model = await studioFiles.readDesign(await source.inputValue());
   model.types.find(type => type.id === 'Decoder').inputs.push({ id: 'input1', event: 'Frame' });
   model.connections.push({ id: 'spare', from: 'receiver.dispatch', to: 'decoder4.input1', mode: 'dispatch', delayMs: 0 });
-  await source.fill(JSON.stringify(model));
-  await button(studio, 'Apply JSON model').click();
+  await source.fill(await studioFiles.writeDesign(model));
+  await button(studio, 'Apply DSL model').click();
   await chooseView(studio, 'Architecture');
   await button(studio, 'Run simulation').click();
   await expect(panel(studio, 'diagnostics').getByRole('alert')).toContainText('decoder4.input1');
@@ -1099,9 +1100,9 @@ test('Text shows the design as text and back', async ({ page }) => {
 test('a sheet opened from the Menu focuses its heading, one from the views keeps focus on its button', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   const studio = await openStudio(page);
-  await openMenu(studio, 'Model JSON');
-  await expect(studio.getByRole('heading', { name: 'Model JSON', exact: true })).toBeFocused();
-  await button(studio.getByRole('region', { name: 'Model JSON', exact: true }), 'Back to the diagram').click();
+  await openMenu(studio, 'Model DSL');
+  await expect(studio.getByRole('heading', { name: 'Model DSL', exact: true })).toBeFocused();
+  await button(studio.getByRole('region', { name: 'Model DSL', exact: true }), 'Back to the diagram').click();
   await chooseView(studio, 'Results');
   await expect(viewButtonNamed(studio, 'Results')).toBeFocused();
 });
@@ -1852,7 +1853,7 @@ test('Rename in the context menu, or F2, renames an element in place', async ({ 
 });
 
 for (const size of [{ width: 1280, height: 800 }, { width: 1600, height: 1000 }]) {
-  test(`at ${size.width} × ${size.height} the Text and Model JSON editors fill their sheets`, async ({ page }) => {
+  test(`at ${size.width} × ${size.height} the Text and Model DSL editors fill their sheets`, async ({ page }) => {
     await page.setViewportSize(size);
     const studio = await openStudio(page);
     const fills = async (sheet, editor, after) => {
@@ -1865,9 +1866,9 @@ for (const size of [{ width: 1280, height: 800 }, { width: 1600, height: 1000 }]
     const text = studio.getByRole('region', { name: 'Text', exact: true });
     await fills(text, studio.getByRole('textbox', { name: 'DSL source', exact: true }), button(text, 'Apply text'));
     await button(text, 'Back to the diagram').click();
-    await openMenu(studio, 'Model JSON');
-    const json = studio.getByRole('region', { name: 'Model JSON', exact: true });
-    await fills(json, studio.getByRole('textbox', { name: 'Model JSON source', exact: true }), button(json, 'Apply JSON model'));
+    await openMenu(studio, 'Model DSL');
+    const model = studio.getByRole('region', { name: 'Model DSL', exact: true });
+    await fills(model, studio.getByRole('textbox', { name: 'Model DSL source', exact: true }), button(model, 'Apply DSL model'));
   });
 }
 

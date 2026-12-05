@@ -1,4 +1,4 @@
-import { evaluateStyleClaim, parseArchitecture, styleProfiles } from './analysis.mjs';
+import { evaluateStyleClaim, parseDesignDsl, printDesignDsl, styleProfiles } from './analysis.mjs';
 import { mountDefinitionInspector } from './editor-inspector.mjs';
 import { mountTacticExperiment, mountScalabilitySweep } from './editor-experiments.mjs';
 import { renderTacticCatalog } from './editor-tactic-catalog.mjs';
@@ -15,14 +15,14 @@ function element(tag, text) {
   return node;
 }
 
-function mountJsonSource(root, host) {
+function mountModelSource(root, host) {
   const form = root.querySelector('[data-studio-json-form]');
   const source = form.querySelector('[data-studio-json-source]');
   const status = form.querySelector('[data-studio-json-status]');
   let loadedText;
 
   function reload() {
-    loadedText = JSON.stringify(host.getModel(), null, 2);
+    loadedText = printDesignDsl(host.getModel());
     source.value = loadedText;
     source.removeAttribute('aria-invalid');
     status.textContent = '';
@@ -36,10 +36,14 @@ function mountJsonSource(root, host) {
   form.addEventListener('submit', event => {
     event.preventDefault();
     try {
-      const model = parseArchitecture(source.value);
-      if (host.replaceModel(model, 'JSON model applied.', { replaceLayout: true })) {
+      if (printDesignDsl(host.getModel()) !== loadedText) {
+        status.textContent = 'The design changed. Copy your edits, then reload the current model before applying them.';
+        return;
+      }
+      const model = parseDesignDsl(source.value);
+      if (host.replaceModel(model, 'DSL model applied.', { replaceLayout: true })) {
         reload();
-        status.textContent = 'JSON model applied.';
+        status.textContent = 'DSL model applied.';
       }
     } catch (error) {
       source.setAttribute('aria-invalid', 'true');
@@ -47,9 +51,13 @@ function mountJsonSource(root, host) {
     }
   });
 
-  return () => {
-    if (loadedText === undefined || source.value === loadedText) reload();
-    else status.textContent = 'The workspace model changed while this draft was open. Reload it to start from the current design.';
+  const hasUnappliedSource = () => loadedText !== undefined && source.value !== loadedText;
+  return {
+    hasUnappliedSource,
+    refresh(reset = false) {
+      if (!reset && hasUnappliedSource()) status.textContent = 'The workspace model changed while this draft was open. Reload it to start from the current design.';
+      else reload();
+    },
   };
 }
 
@@ -343,7 +351,7 @@ export function mountStudioTools(root, host) {
   const openDefinition = id => {
     if (!inspector.open(id)) host.report('That definition is unavailable in the current model.');
   };
-  const refreshJson = mountJsonSource(root, host);
+  const modelSource = mountModelSource(root, host);
   const styleClaims = mountStyleClaims(root, host, openDefinition);
   const tactics = mountTacticExperiment(root, host, openDefinition);
   const tacticStatus = root.querySelector('[data-studio-tactic-status]');
@@ -381,13 +389,13 @@ export function mountStudioTools(root, host) {
   const refreshSweep = mountScalabilitySweep(root, host);
   let lastModel;
 
-  function refresh() {
+  function refresh(reset = false) {
     const model = host.getModel();
-    if (model === lastModel) return;
+    if (!reset && model === lastModel) return;
     const inspection = host.getInspection();
     lastModel = model;
     inspector.refresh(inspection);
-    refreshJson();
+    modelSource.refresh(reset);
     styleClaims.refresh(inspection, model);
     tactics.refresh(inspection);
     refreshSweep(model);
@@ -395,10 +403,11 @@ export function mountStudioTools(root, host) {
 
   function refreshLayout() {
     lastModel = host.getModel();
-    refreshJson();
+    modelSource.refresh();
   }
 
   return {
+    hasUnappliedSource: modelSource.hasUnappliedSource,
     refresh, refreshLayout, openDefinition, useTactic,
     /** Open Styles and tactics on the design's declared style, as the Architecture toolbar's Style control does. */
     openStyles() {

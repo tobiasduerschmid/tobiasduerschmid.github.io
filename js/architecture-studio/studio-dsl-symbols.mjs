@@ -1,4 +1,4 @@
-import { routingLibrary, styleProfiles } from './analysis.mjs';
+import { namedConnectorProtocols, routingLibrary, styleProfiles } from './analysis.mjs';
 import { implicitSiteId } from './network-profiles.mjs';
 import { keyword } from './studio-dsl-schema.mjs';
 
@@ -225,6 +225,7 @@ export function visibleDslSymbols({ model, view, root, parent, node }) {
       }
       case 'memberHostRole': return options((scope.assemblies ?? []).flatMap(member =>
         (definitions.get(member.definition)?.hostRoles ?? []).map(role => `${member.id}.${role}`)), 'Assembly host role');
+      case 'connectorProtocol': return options(Object.keys(namedConnectorProtocols), 'Connector protocol');
       case 'policy': return options(Object.keys(routingLibrary), 'Routing policy');
       case 'routeDestination': {
         const route = enclosing(parent, 'Route');

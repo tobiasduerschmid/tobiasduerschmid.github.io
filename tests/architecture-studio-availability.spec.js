@@ -3,6 +3,7 @@
 // rejection cause, print and 320 px. Each expected value is read from the engine's own result for the same design,
 // analyzed here in Node with the same seed, so the tests pin what the page shows against what the engine measured.
 const { expect, test } = require('@playwright/test');
+const studioFiles = require('./helpers/architecture-studio-files');
 const { a11yCheckpoint } = require('./a11y-helpers');
 const { chooseView, expectDesignName, openMenu, openStudio, showAllMeasurements } = require('./helpers/architecture-studio');
 const { contrastOnPaper, paletteOf } = require('./print-helpers');
@@ -45,11 +46,9 @@ async function engineResult(design) {
   return analyzeArchitecture(design);
 }
 
-async function openJson(studio, model) {
+async function openDesign(studio, model) {
   await openMenu(studio);
-  await studio.getByLabel('Open JSON design', { exact: true }).setInputFiles({
-    name: 'design.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(model)),
-  });
+  await studio.getByLabel('Open DSL design', { exact: true }).setInputFiles(await studioFiles.file(model));
   await expectDesignName(studio, model.title);
 }
 
@@ -60,7 +59,7 @@ async function run(studio) {
 
 async function openAndRun(page, design) {
   const studio = await openStudio(page);
-  await openJson(studio, design);
+  await openDesign(studio, design);
   await run(studio);
   return studio;
 }

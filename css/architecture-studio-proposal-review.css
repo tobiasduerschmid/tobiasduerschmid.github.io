@@ -1,0 +1,191 @@
+/* The proposal occupies the studio frame. Tall desktop windows give decisions
+   and evidence their own scrolling areas so inspecting a diagram keeps the
+   current decision in reach. Narrow or short windows use one reading order. */
+.architecture-studio .studio-proposal-review {
+  box-sizing: border-box;
+  block-size: 100%;
+  min-block-size: 0;
+  min-inline-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--studio-bg);
+  color: var(--studio-text);
+  line-height: 1.45;
+}
+body.sebook-layout #main-content :is(.studio-proposal-review, .studio-proposal-review section) {
+  margin-block: 0;
+}
+.architecture-studio .studio-proposal-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: .5em 1em;
+  padding: .7em clamp(.7em, 2vw, 1.4em);
+  border-block-end: 1px solid var(--studio-panel-edge);
+}
+.architecture-studio .studio-proposal-heading > div {
+  flex: 1 1 18em;
+  min-inline-size: 0;
+}
+.architecture-studio .studio-proposal-heading h2,
+.architecture-studio .studio-proposal-review :is([data-review-reason], [data-review-status], [data-review-patch-notice]) {
+  margin: 0;
+}
+.architecture-studio .studio-proposal-columns {
+  display: grid;
+  min-block-size: 0;
+  min-inline-size: 0;
+}
+.architecture-studio :is(.studio-review-decisions, .studio-proposal-evidence) {
+  min-inline-size: 0;
+  padding: clamp(.7em, 1.8vw, 1.4em);
+}
+.architecture-studio .studio-review-decisions {
+  background: var(--studio-surface);
+  border-block-end: 1px solid var(--studio-panel-edge);
+}
+.architecture-studio .studio-review-decisions > * { margin: 0 0 .65em; }
+.architecture-studio .studio-review-decisions > :last-child,
+.architecture-studio .studio-review-decisions > :empty { margin: 0; }
+.architecture-studio .studio-review-decisions :is([data-review-progress], [data-review-count]) {
+  color: var(--studio-muted);
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+.architecture-studio .studio-review-decisions [data-review-count] {
+  padding-block-start: .7em;
+  border-block-start: 1px solid var(--studio-divider);
+}
+.architecture-studio .studio-review-value {
+  padding: .45em .65em;
+  border-inline-start: 3px dashed var(--proposal-removed-ink);
+  background: var(--proposal-removed-bg);
+  color: var(--proposal-removed-ink);
+}
+.architecture-studio .studio-review-value[data-review-new] {
+  border-inline-start: 3px solid var(--proposal-added-ink);
+  background: var(--proposal-added-bg);
+  color: var(--proposal-added-ink);
+}
+body.sebook-layout #main-content .studio-review-value pre {
+  max-block-size: 10em;
+  margin: .1em 0 0;
+  padding: 0;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  font: inherit;
+}
+.architecture-studio .studio-proposal-review button[aria-pressed="true"] {
+  color: var(--studio-emphasis-text);
+  background: var(--studio-emphasis);
+  border-color: var(--studio-accent);
+  box-shadow: inset 0 -3px var(--studio-accent);
+  font-weight: 700;
+}
+.architecture-studio .studio-proposal-review [data-review-issues]:not(:empty) {
+  padding: .5em .7em;
+  border-inline-start: 3px solid var(--studio-error);
+  background: var(--studio-error-bg);
+  color: var(--studio-error);
+}
+.architecture-studio .studio-proposal-review [data-review-issues] ul {
+  padding-inline-start: 1.15em;
+  margin: 0;
+}
+.architecture-studio .studio-proposal-evidence > .studio-actions {
+  align-items: center;
+  padding-block-end: .65em;
+  margin-block-end: .7em;
+  border-block-end: 1px solid var(--studio-divider);
+}
+.architecture-studio .studio-review-jump {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2.2em;
+  margin-block-start: .25em;
+}
+.architecture-studio [data-review-patch-panel] label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4em .65em;
+}
+body.sebook-layout #main-content .studio-proposal-review .studio-review-patch {
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  max-block-size: max(14em, 62dvh);
+  margin: .7em 0;
+  padding: .5em 0;
+  border: 1px solid var(--studio-panel-edge);
+  border-radius: .35em;
+  overflow: auto;
+  white-space: pre;
+  background: var(--studio-bg);
+  color: var(--studio-text);
+  font-family: ui-monospace, monospace;
+  font-size: inherit;
+  line-height: 1.55;
+}
+.architecture-studio .studio-review-patch:empty { display: none; }
+.architecture-studio .studio-review-patch > span {
+  position: relative;
+  display: inline-block;
+  box-sizing: border-box;
+  min-inline-size: 100%;
+  padding-inline: .6em;
+  padding-inline-start: 1.65em;
+}
+.architecture-studio .studio-review-patch :is(.studio-patch-added, .studio-patch-removed)::before {
+  position: absolute;
+  inset-inline-start: .3em;
+  inset-block-start: .36em;
+}
+.architecture-studio .studio-patch-context {
+  background: var(--studio-surface);
+  color: var(--studio-muted);
+}
+.architecture-studio .studio-patch-added {
+  --proposal-pattern: var(--proposal-dots);
+  border-inline-start: 3px solid;
+  background: var(--proposal-added-bg);
+  color: var(--proposal-added-ink);
+}
+.architecture-studio .studio-patch-removed {
+  --proposal-pattern: var(--proposal-hatch);
+  border-inline-start: 3px dashed;
+  background: var(--proposal-removed-bg);
+  color: var(--proposal-removed-ink);
+}
+@media screen and (min-width: 850px) and (min-height: 580px) {
+  .architecture-studio .studio-proposal-review {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .architecture-studio .studio-proposal-heading {
+    max-block-size: 30dvh;
+    overflow: auto;
+  }
+  .architecture-studio .studio-proposal-columns {
+    grid-template-columns: clamp(18em, 29%, 24em) minmax(0, 1fr);
+  }
+  .architecture-studio :is(.studio-review-decisions, .studio-proposal-evidence) {
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .architecture-studio .studio-review-decisions {
+    border-block-end: 0;
+    border-inline-end: 1px solid var(--studio-panel-edge);
+  }
+  .architecture-studio .studio-proposal-evidence { container-type: size; }
+  .architecture-studio .studio-review-jump { display: none; }
+}
+@media (pointer: coarse) {
+  .architecture-studio .studio-proposal-review :is(button, select):not(.studio-proposal-canvas *) {
+    min-block-size: 44px;
+  }
+}

@@ -451,6 +451,25 @@ info_nav_title: "My Settings"
 
         <div class="setting-row">
           <div>
+            <p class="setting-name">Architecture Studio assistant</p>
+            <p class="setting-description">
+              In <a href="{{ '/SEBook/tools/architecture-studio' | relative_url }}">Architecture Studio</a>,
+              enable the assistant under <strong>Menu → Project</strong> to show the chat button in the bottom-right corner.
+              The project keeps this choice in <code>architecture-studio-draft</code>.
+              Open <strong>Assistant options</strong> from the menu or the chat window to choose
+              the provider and model. This browser remembers them in <code>architecture-studio-assistant-connection</code>.
+              Under <strong>Read aloud</strong>, choose a voice (<code>architecture-studio-assistant-voice</code>)
+              and whether new replies are spoken automatically (<code>architecture-studio-assistant-auto-read</code>).
+              You can keep your provider key in this tab or save it with a passphrase in <code>architecture-studio-credentials</code>.
+              Minimizing chat keeps the key unlocked. After reloading, open chat and enter the passphrase to use a saved key.
+              <a href="{{ '/cookies/#architecture-studio' | relative_url }}">Reset assistant preferences</a> or
+              <a href="{{ '/cookies/#architecture-studio-keys' | relative_url }}">delete saved provider keys</a>.
+            </p>
+          </div>
+        </div>
+
+        <div class="setting-row">
+          <div>
             <p class="setting-name">Architecture Studio auto-run</p>
             <p class="setting-description">
               When this is on, Architecture Studio re-runs the simulation in the

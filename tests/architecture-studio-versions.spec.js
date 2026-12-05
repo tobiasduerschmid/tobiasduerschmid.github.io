@@ -1,4 +1,5 @@
 const { expect, test } = require('@playwright/test');
+const studioFiles = require('./helpers/architecture-studio-files');
 const { chooseView, menuToggle, newVersion, openMenu, openStudio, openVersion, renameOpenVersion, showText, showVersions, versionSummary } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 const { contrastOnPaper } = require('./print-helpers');
@@ -30,9 +31,7 @@ async function twoVersions() {
 
 async function openFile(studio, value, title) {
   await openMenu(studio);
-  await studio.getByLabel('Open JSON design', { exact: true }).setInputFiles({
-    name: 'design.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(value)),
-  });
+  await studio.getByLabel('Open DSL design', { exact: true }).setInputFiles(await studioFiles.file(value));
   if (title) await expect(studio.getByRole('heading', { name: title, exact: true })).toBeVisible();
 }
 
@@ -56,7 +55,7 @@ async function renameDesign(studio, name) {
   await expect(studio.getByRole('heading', { name, exact: true })).toBeVisible();
 }
 
-test('a plain design downloads and saves byte for byte as before', async ({ page }) => {
+test('a plain design downloads and saves as a standalone System', async ({ page }) => {
   const studio = await openStudio(page);
   const design = await relayDesign('Plain relay');
   const singleVersion = { project: 1, open: 'main', versions: [{ name: 'main', design }] };
@@ -66,9 +65,11 @@ test('a plain design downloads and saves byte for byte as before', async ({ page
     await openFile(studio, file);
     if (index > 0) await button(page, 'Replace design').click();
     await expect(studio.getByRole('heading', { name: 'Plain relay', exact: true })).toBeVisible();
-    const saved = await download(studio, 'Download JSON');
-    expect(saved).toEqual({ text: JSON.stringify(design, null, 2) + '\n', name: 'plain-relay.json' });
-    expect(await storedDraft(page)).toBe(JSON.stringify(design));
+    const saved = await download(studio, 'Download DSL');
+    expect(saved.name).toBe('plain-relay.arch');
+    expect(saved.text).toMatch(/^System\s/);
+    expect(await studioFiles.readDesign(saved.text)).toEqual(design);
+    expect(await storedDraft(page)).toBe(saved.text);
     await expect(button(studio, 'Download this version')).toBeHidden();
     await renameDesign(studio, 'Edited relay');
   }
@@ -79,22 +80,28 @@ test('a project file opens on its open version and round-trips', async ({ page }
   const project = await twoVersions();
   await openFile(studio, project, 'Relay faster');
 
-  const whole = await download(studio, 'Download JSON');
-  expect(whole).toEqual({ text: JSON.stringify(project, null, 2) + '\n', name: 'relay-faster.json' });
+  const whole = await download(studio, 'Download DSL');
+  expect(whole.name).toBe('relay-faster.arch');
+  expect(whole.text).toMatch(/^Project\s/);
+  expect(await studioFiles.readProject(whole.text)).toEqual(project);
   const open = await download(studio, 'Download this version');
-  expect(open).toEqual({ text: JSON.stringify(project.versions[1].design, null, 2) + '\n', name: 'relay-faster-faster.json' });
+  expect(open.name).toBe('relay-faster-faster.arch');
+  expect(open.text).toMatch(/^System\s/);
+  expect(await studioFiles.readDesign(open.text)).toEqual(project.versions[1].design);
   await a11yCheckpoint(page, 'Project menu of a design with two versions', checkpointScope);
 
   await page.reload();
   await expect(studio.getByRole('heading', { name: 'Relay faster', exact: true })).toBeVisible();
-  expect(JSON.parse(await storedDraft(page))).toEqual(project);
-  expect((await download(studio, 'Download JSON')).text).toBe(whole.text);
+  expect(await studioFiles.readProject(await storedDraft(page))).toEqual(project);
+  expect((await download(studio, 'Download DSL')).text).toBe(whole.text);
 });
 
 test('a broken project names the version and opens nothing', async ({ page }) => {
   const studio = await openStudio(page);
   const project = await twoVersions();
-  project.versions.push({ name: 'b', from: 'main', design: { ...project.versions[0].design, types: 'none' } });
+  const broken = structuredClone(project.versions[0].design);
+  broken.instances[0].type = 'MissingComponentType';
+  project.versions.push({ name: 'b', from: 'main', design: broken });
   await openFile(studio, project);
   await expect(studio.getByRole('alert')).toContainText('Version “b”: ');
   await expect(studio.getByRole('heading', { name: 'Interplanetary Relay', exact: true })).toBeVisible();
@@ -108,7 +115,7 @@ test('replacing several versions asks with their number', async ({ page }) => {
   await openMenu(studio);
   await button(studio, 'New design').click();
   const dialog = page.getByRole('dialog', { name: 'Replace all 2 versions?' });
-  await expect(dialog).toContainText('Replacing the design removes all 2 versions of this project. Download JSON first if you want a copy.');
+  await expect(dialog).toContainText('Replacing the design removes all 2 versions of this project. Download DSL first if you want a copy.');
   await a11yCheckpoint(page, 'Confirmation before replacing two versions', { feature: 'architecture-studio' });
   await button(dialog, 'Cancel').click();
   await expect(studio.getByRole('heading', { name: 'Relay faster', exact: true })).toBeVisible();
@@ -118,7 +125,7 @@ test('replacing several versions asks with their number', async ({ page }) => {
   await button(dialog, 'Replace design').click();
   await expect(studio.getByRole('heading', { name: 'Untitled architecture', exact: true })).toBeVisible();
   await expect(button(studio, 'Download this version')).toBeHidden();
-  expect(JSON.parse(await storedDraft(page))).not.toHaveProperty('project');
+  expect((await studioFiles.readProject(await storedDraft(page))).versions).toHaveLength(1);
 });
 
 test('a full browser store keeps the versions', async ({ page }) => {
@@ -130,8 +137,8 @@ test('a full browser store keeps the versions', async ({ page }) => {
   });
 
   await renameDesign(studio, 'Relay faster, edited');
-  await expect(studio.getByRole('status').filter({ hasText: 'This draft could not be saved in your browser. Download JSON to keep a copy.' })).toBeVisible();
-  const saved = JSON.parse((await download(studio, 'Download JSON')).text);
+  await expect(studio.getByRole('status').filter({ hasText: 'This draft could not be saved in your browser. Download DSL to keep a copy.' })).toBeVisible();
+  const saved = await studioFiles.readProject((await download(studio, 'Download DSL')).text);
   expect(saved.versions.map(version => [version.name, version.design.title])).toEqual([
     ['main', 'Relay main'], ['faster', 'Relay faster, edited'],
   ]);
@@ -562,7 +569,7 @@ test('the reference version’s run settings apply to every version', async ({ p
   await expect(comparisonTable(comparison).getByRole('columnheader')).toHaveText(['Measure', 'replicated (reference)', 'main']);
   await expect(comparison).toContainText('Every version ran with the run settings of replicated: 300 ms simulated, 2 runs, seed 7, observation window 0 to 300 ms.');
   await expect(comparison).toContainText('main has other run settings of its own, which this comparison does not use.');
-  const saved = JSON.parse(await storedDraft(page));
+  const saved = await studioFiles.readProject(await storedDraft(page));
   expect(saved.versions.map(version => version.design.experiment.replications), 'the versions keep their own settings').toEqual([8, 2]);
 });
 

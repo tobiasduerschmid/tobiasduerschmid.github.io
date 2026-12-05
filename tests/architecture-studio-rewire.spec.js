@@ -1,4 +1,5 @@
 const { expect, test } = require('@playwright/test');
+const studioFiles = require('./helpers/architecture-studio-files');
 const { chooseView, closeMenu, expectDesignName, openMenu, showAllMeasurements, showText } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 
@@ -16,9 +17,7 @@ async function open(page, model) {
   await expect(button(canvas, 'receiver')).toBeVisible();
   if (model) {
     await openMenu(studio);
-    await studio.getByLabel('Open JSON design', { exact: true }).setInputFiles({
-      name: 'rewire.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(model)),
-    });
+    await studio.getByLabel('Open DSL design', { exact: true }).setInputFiles(await studioFiles.file(model, 'rewire.arch'));
     await expectDesignName(studio, model.title);
   }
   return { studio, canvas };
@@ -58,14 +57,14 @@ async function center(target) {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
-async function inspectJson(studio) {
+async function inspectDesign(studio) {
   await openMenu(studio);
   const pending = studio.page().waitForEvent('download');
-  await button(studio, 'Download JSON').click();
+  await button(studio, 'Download DSL').click();
   const chunks = [];
   for await (const chunk of await (await pending).createReadStream()) chunks.push(chunk);
   await closeMenu(studio);
-  return JSON.parse(Buffer.concat(chunks).toString());
+  return studioFiles.readDesign(Buffer.concat(chunks).toString());
 }
 
 function typedPipe() {
@@ -112,7 +111,7 @@ for (const invalid of [{ id: 'sent', direction: 'output', event: 'Event' }, { id
     await port(canvas, 'backup', 'receive', 'input').press('Enter');
     await expect(wire(canvas, 'Attachment', 'rawPipe.reader', 'backup.receive')).toBeVisible();
     await expect(studio.getByRole('alert')).toBeEmpty();
-    const edited = await inspectJson(studio);
+    const edited = await inspectDesign(studio);
     expect(edited.connectorInstances[0].attachments).toEqual([
       model.connectorInstances[0].attachments[0], { role: 'reader', endpoint: 'backup.receive' },
     ]);
@@ -146,7 +145,7 @@ test('inspecting a rejected new attachment leaves wiring idle until the learner 
   await expect(origin).toHaveAttribute('aria-pressed', 'true');
   await port(canvas, 'backup', 'receive', 'input').press('Enter');
   await expect(wire(canvas, 'Attachment', 'rawPipe.reader', 'backup.receive')).toBeVisible();
-  expect((await inspectJson(studio)).connectorInstances[0].attachments).toEqual([
+  expect((await inspectDesign(studio)).connectorInstances[0].attachments).toEqual([
     ...model.connectorInstances[0].attachments, { role: 'reader', endpoint: 'backup.receive' },
   ]);
 });
@@ -183,7 +182,7 @@ test('dragging a dispatch destination preserves the selected branch weight, dela
   await original.click();
   await drag(page, grip(canvas, 'destination'), await center(port(canvas, 'spare', 'decode', 'input')));
   await expect(wire(canvas, 'Dispatch', 'receiver.dispatch', 'spare.decode')).toHaveAttribute('aria-pressed', 'true');
-  const changed = await inspectJson(studio);
+  const changed = await inspectDesign(studio);
   expect(changed.connections).toEqual(relay.connections.map(connection =>
     connection.id === 'dispatch2' ? { id: 'dispatch2', from: 'receiver.dispatch', to: 'spare.decode', mode: 'dispatch', delayMs: 11, weight: 3 } : connection));
   await showText(studio);

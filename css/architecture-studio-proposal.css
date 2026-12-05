@@ -1,0 +1,145 @@
+.architecture-studio {
+  --proposal-added-ink: #155139;
+  --proposal-added-bg: #e1f4e8;
+  --proposal-removed-ink: #882b28;
+  --proposal-removed-bg: #ffebe8;
+  --proposal-changed-ink: #204e82;
+  --proposal-changed-bg: #e6effc;
+  --proposal-dots: radial-gradient(circle, currentColor 1.5px, transparent 2px) 0 0 / 6px 6px;
+  --proposal-hatch: repeating-linear-gradient(135deg, currentColor 0 2px, transparent 2px 6px);
+}
+html.dark-mode .architecture-studio {
+  --proposal-added-ink: #a9eec8;
+  --proposal-added-bg: #193b2c;
+  --proposal-removed-ink: #ffc2bc;
+  --proposal-removed-bg: #48272b;
+  --proposal-changed-ink: #b1d8ff;
+  --proposal-changed-bg: #253b55;
+}
+
+.architecture-studio [data-proposal-change="added"] {
+  --proposal-ink: var(--proposal-added-ink);
+  --proposal-bg: var(--proposal-added-bg);
+  --proposal-stroke: solid;
+  --proposal-pattern: var(--proposal-dots);
+}
+.architecture-studio [data-proposal-change="removed"] {
+  --proposal-ink: var(--proposal-removed-ink);
+  --proposal-bg: var(--proposal-removed-bg);
+  --proposal-stroke: dashed;
+  --proposal-pattern: var(--proposal-hatch);
+}
+.architecture-studio [data-proposal-change="changed"] {
+  --proposal-ink: var(--proposal-changed-ink);
+  --proposal-bg: var(--proposal-changed-bg);
+  --proposal-stroke: double;
+}
+
+.architecture-studio .studio-proposal-diagram {
+  min-inline-size: 0;
+  color: var(--studio-text);
+}
+.architecture-studio .studio-proposal-diagram-controls,
+.architecture-studio .studio-proposal-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .45em .75em;
+  align-items: end;
+  margin-block: .45em;
+}
+.architecture-studio .studio-proposal-legend [data-proposal-change],
+.architecture-studio .studio-proposal-mark {
+  display: inline-block;
+  max-inline-size: 100%;
+  width: fit-content;
+  padding: .1em .4em;
+  color: var(--proposal-ink);
+  background: var(--proposal-bg);
+  border: 2px var(--proposal-stroke) var(--proposal-ink);
+  border-radius: .3em;
+  font: inherit;
+  font-weight: 650;
+  line-height: 1.35;
+}
+.architecture-studio .studio-diagram-node > .studio-proposal-mark { margin-block-start: .25em; }
+.architecture-studio .studio-diagram-edge > .studio-proposal-mark { margin-inline-start: .3em; }
+.architecture-studio .studio-proposal-legend :is([data-proposal-change="added"], [data-proposal-change="removed"])::before,
+.architecture-studio :is([data-proposal-change="added"], [data-proposal-change="removed"]) > .studio-proposal-mark::before,
+.architecture-studio .studio-review-patch :is(.studio-patch-added, .studio-patch-removed)::before {
+  content: "";
+  display: inline-block;
+  inline-size: .85em;
+  block-size: .85em;
+  margin-inline-end: .35em;
+  vertical-align: -.05em;
+  background: var(--proposal-pattern);
+}
+.architecture-studio .studio-proposal-canvas {
+  position: relative;
+  min-inline-size: 0;
+  inline-size: 100%;
+  block-size: clamp(17em, 54dvh, 42em);
+  box-sizing: border-box;
+}
+/* In a split review, center the active item within the available evidence pane. */
+@media screen and (min-width: 850px) and (min-height: 580px) {
+  .architecture-studio .studio-proposal-canvas {
+    block-size: clamp(12em, calc(100cqh - 15em), 42em);
+  }
+}
+.architecture-studio .studio-proposal-canvas .studio-diagram-node[data-proposal-change] {
+  --uml-element: var(--proposal-bg);
+  border: 3px var(--proposal-stroke) var(--proposal-ink);
+  background: var(--proposal-bg);
+}
+.architecture-studio .studio-proposal-canvas .studio-diagram-port[data-proposal-change],
+.architecture-studio .studio-proposal-canvas .studio-diagram-edge[data-proposal-change] {
+  border: 2px var(--proposal-stroke) var(--proposal-ink);
+  background: var(--proposal-bg);
+  color: var(--proposal-ink);
+}
+.architecture-studio .studio-proposal-canvas .studio-diagram-edge > .studio-proposal-mark,
+.architecture-studio .studio-proposal-canvas .studio-diagram-port > .studio-proposal-mark {
+  border: 0;
+  padding: 0 .15em;
+}
+.architecture-studio .studio-proposal-canvas .studio-diagram-route[data-proposal-change] {
+  stroke: var(--proposal-ink);
+  stroke-width: 4;
+}
+.architecture-studio .studio-proposal-canvas .studio-diagram-route[data-proposal-change="added"] { stroke-dasharray: none; }
+.architecture-studio .studio-proposal-canvas .studio-diagram-route[data-proposal-change="removed"] { stroke-dasharray: 9 5; }
+.architecture-studio .studio-proposal-canvas .studio-diagram-route[data-proposal-change="changed"] { stroke-dasharray: 12 3 2 3; }
+.architecture-studio .studio-proposal-canvas :is(.studio-diagram-node, .studio-diagram-edge)[data-proposal-change].is-selected {
+  outline: 3px solid var(--studio-focus);
+  outline-offset: 3px;
+}
+.architecture-studio .studio-proposal-canvas .studio-diagram-node-label { cursor: pointer; }
+.architecture-studio .studio-proposal-inspector {
+  min-inline-size: 0;
+  margin-block-start: .65em;
+  overflow-wrap: anywhere;
+}
+.architecture-studio .studio-proposal-properties {
+  inline-size: 100%;
+  border-collapse: collapse;
+  color: var(--studio-text);
+  font: inherit;
+}
+.architecture-studio .studio-proposal-properties :is(th, td) {
+  padding: .35em .5em;
+  border: 1px solid var(--studio-border);
+  text-align: start;
+  vertical-align: top;
+  font-size: inherit;
+}
+.architecture-studio .studio-proposal-properties th {
+  color: var(--studio-text);
+  background: var(--studio-surface);
+}
+@media screen {
+  .architecture-studio.studio-proposal-open > [data-studio-workspace] { display: none !important; }
+}
+@media print {
+  .architecture-studio [data-assistant-preview] { display: none !important; }
+}

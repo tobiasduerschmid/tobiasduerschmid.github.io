@@ -1,4 +1,5 @@
 const { expect, test } = require('@playwright/test');
+const studioFiles = require('./helpers/architecture-studio-files');
 const { canvasTool, chooseView, closeMenu, openMenu, paletteTool, showAllMeasurements, showText } = require('./helpers/architecture-studio');
 
 const studioPath = '/SEBook/tools/architecture-studio';
@@ -22,11 +23,11 @@ async function rename(studio, name) {
 async function inspectExport(studio) {
   await openMenu(studio);
   const pending = studio.page().waitForEvent('download');
-  await button(studio, 'Download JSON').click();
+  await button(studio, 'Download DSL').click();
   const pieces = [];
   for await (const piece of await (await pending).createReadStream()) pieces.push(piece);
   await closeMenu(studio);
-  return JSON.parse(Buffer.concat(pieces).toString());
+  return studioFiles.readDesign(Buffer.concat(pieces).toString());
 }
 
 async function distance(first, second) {
@@ -208,9 +209,7 @@ test('a nested layout reset arranges a feedback cycle and an unwired component i
 
   const studio = await openStudio(page);
   await openMenu(studio);
-  await studio.getByLabel('Open JSON design', { exact: true }).setInputFiles({
-    name: 'feedback.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(model)),
-  });
+  await studio.getByLabel('Open DSL design', { exact: true }).setInputFiles(await studioFiles.file(model, 'feedback.arch'));
   await button(canvas(studio), 'Open left assembly').click();
   await expect(button(canvas(studio), 'Queued: marker.done to inner.start')).toBeVisible();
   const marker = button(canvas(studio), 'marker');

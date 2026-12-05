@@ -34,6 +34,10 @@ async function seedBrowserStorage(page) {
 test('Delete everything removes synchronous and asynchronous site storage', async ({ page }) => {
   await page.goto('/cookies/');
   await seedBrowserStorage(page);
+  await page.evaluate(async () => {
+    const { createCredentialVault } = await import('/js/architecture-studio/assistant-credentials.mjs');
+    await createCredentialVault().remember('openai', 'test-only', 'a long unique test passphrase');
+  });
 
   await page.locator('#cookies-delete-all').click();
   await page.getByRole('dialog').getByRole('button', { name: 'Delete data' }).click();
@@ -45,6 +49,7 @@ test('Delete everything removes synchronous and asynchronous site storage', asyn
     session: sessionStorage.getItem('storage-delete-test'),
     cache: (await caches.keys()).includes(cacheName),
     database: (await indexedDB.databases()).some(database => database.name === databaseName),
+    credentialStore: (await indexedDB.databases()).some(database => database.name === 'architecture-studio-credentials'),
   }), { databaseName: SNAPSHOT_DATABASE, cacheName: VM_CACHE });
 
   expect(remaining.cookie).not.toContain('storage-delete-test=');
@@ -52,6 +57,71 @@ test('Delete everything removes synchronous and asynchronous site storage', asyn
   expect(remaining.session).toBeNull();
   expect(remaining.cache).toBe(false);
   expect(remaining.database).toBe(false);
+  expect(remaining.credentialStore).toBe(false);
+});
+
+test('saved Studio keys require the passphrase after a reload and can be deleted separately', async ({ page }) => {
+  await page.goto('/cookies/');
+  await page.evaluate(async () => {
+    const { createCredentialVault } = await import('/js/architecture-studio/assistant-credentials.mjs');
+    const vault = createCredentialVault();
+    await vault.remember('openai', 'openai-test-only', 'a long unique test passphrase');
+    await vault.remember('anthropic', 'anthropic-test-only', 'another long test passphrase');
+  });
+  await page.reload();
+  const result = await page.evaluate(async () => {
+    const { createCredentialVault } = await import('/js/architecture-studio/assistant-credentials.mjs');
+    const vault = createCredentialVault();
+    const rejected = await vault.unlock('openai', 'another long test passphrase').then(() => false, () => true);
+    const recovered = await vault.unlock('openai', 'a long unique test passphrase');
+    await vault.forget('openai');
+    return { rejected, recovered, removed: !await vault.hasSaved('openai'), other: await vault.hasSaved('anthropic') };
+  });
+  expect(result).toEqual({ rejected: true, recovered: 'openai-test-only', removed: true, other: true });
+  await page.getByRole('button', { name: 'Delete saved Architecture Studio keys' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete data' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Saved Architecture Studio keys deleted' })).toBeVisible();
+  expect(await page.evaluate(async () => (await indexedDB.databases()).some(db => db.name === 'architecture-studio-credentials'))).toBe(false);
+});
+
+test('remembering a provider key writes neither plaintext credentials nor reusable cryptographic keys', async ({ page }) => {
+  await page.goto('/cookies/');
+  const stored = await page.evaluate(async () => {
+    const { createCredentialVault, CREDENTIAL_DATABASE } = await import('/js/architecture-studio/assistant-credentials.mjs');
+    await createCredentialVault().remember('openai', 'plaintext-credential-test', 'a unique test-only passphrase');
+    const db = await new Promise((resolve, reject) => {
+      const open = indexedDB.open(CREDENTIAL_DATABASE);
+      open.onsuccess = () => resolve(open.result);
+      open.onerror = () => reject(open.error);
+    });
+    const records = await Promise.all(Array.from(db.objectStoreNames, name => new Promise((resolve, reject) => {
+      const read = db.transaction(name).objectStore(name).getAll();
+      read.onsuccess = () => resolve(read.result);
+      read.onerror = () => reject(read.error);
+    })));
+    db.close();
+    return JSON.stringify([document.cookie, localStorage, sessionStorage, records], (_key, value) => {
+      if (value instanceof CryptoKey) return 'stored CryptoKey';
+      if (value instanceof ArrayBuffer || ArrayBuffer.isView(value)) return new TextDecoder().decode(value);
+      return value;
+    });
+  });
+  expect(stored).not.toContain('plaintext-credential-test');
+  expect(stored).not.toContain('a unique test-only passphrase');
+  expect(stored).not.toContain('stored CryptoKey');
+});
+
+test('forgetting a key while it is being encrypted leaves it forgotten', async ({ page }) => {
+  await page.goto('/cookies/');
+  const remains = await page.evaluate(async () => {
+    const { createCredentialVault } = await import('/js/architecture-studio/assistant-credentials.mjs');
+    const vault = createCredentialVault();
+    const saving = vault.remember('openai', 'temporary-key', 'a unique test-only passphrase');
+    const forgetting = vault.forget('openai');
+    await Promise.all([saving, forgetting]);
+    return vault.hasSaved('openai');
+  });
+  expect(remains).toBe(false);
 });
 
 test('tutorial state deletion includes debugger exception breakpoints', async ({ page }) => {

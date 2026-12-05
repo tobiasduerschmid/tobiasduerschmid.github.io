@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const studioFiles = require('./helpers/architecture-studio-files');
 const { openMenu } = require('./helpers/architecture-studio');
 
 const studioUrl = '/SEBook/tools/architecture-studio';
@@ -42,9 +43,7 @@ test('an older tab does not overwrite a newer project', async ({ page, context }
   };
   await page.goto(studioUrl);
   await openProject(page);
-  await page.getByLabel('Open JSON design', { exact: true }).setInputFiles({
-    name: 'project.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(project)),
-  });
+  await page.getByLabel('Open DSL design', { exact: true }).setInputFiles(await studioFiles.file(project, 'project.arch'));
   await expect(page.getByRole('heading', { name: 'Second version', exact: true })).toBeVisible();
   const olderTab = await context.newPage();
   await olderTab.goto(studioUrl);
@@ -56,6 +55,6 @@ test('an older tab does not overwrite a newer project', async ({ page, context }
   await expect(olderTab.getByText(/changed in another tab/i)).toBeVisible();
   await olderTab.reload();
   await expect(olderTab.getByRole('heading', { name: 'Newer project revision', exact: true })).toBeVisible();
-  const stored = JSON.parse(await olderTab.evaluate(() => localStorage.getItem('architecture-studio-draft')));
+  const stored = await studioFiles.readProject(await olderTab.evaluate(() => localStorage.getItem('architecture-studio-draft')));
   expect(stored.versions.map(version => version.design.title)).toEqual(['First version', 'Newer project revision']);
 });

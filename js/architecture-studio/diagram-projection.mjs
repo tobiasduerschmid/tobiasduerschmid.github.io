@@ -602,3 +602,11 @@ export function diagramSnapshot(model, view) {
   if (!project) throw new Error('Choose a diagram view.');
   return project(model, view);
 }
+
+/** A nested scope may exist in only one of two designs, or disappear after a change. */
+export function availableDiagramSnapshot(model, view) {
+  if ((view.assembly && !model.assemblyLibrary?.some(item => item.id === view.assembly)) ||
+      (view.kind === 'behavior' && !model.types.some(type => type.id === view.typeId)) ||
+      (view.kind === 'connector' && !model.connectorTypes?.some(type => type.id === view.typeId))) return null;
+  return diagramSnapshot(model, view);
+}

@@ -1,4 +1,5 @@
 const { expect, test } = require('@playwright/test');
+const studioFiles = require('./helpers/architecture-studio-files');
 const { chooseView, menuToggle, openMenu, showAllMeasurements, viewButton } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 
@@ -21,7 +22,7 @@ async function showView(studio, label) {
 }
 
 async function openProject(studio) {
-  if (!await studio.getByRole('button', { name: 'Download JSON', exact: true }).isVisible()) {
+  if (!await studio.getByRole('button', { name: 'Download DSL', exact: true }).isVisible()) {
     await menuToggle(studio).press('Enter');
   }
 }
@@ -49,21 +50,17 @@ function timingDesign(title) {
 
 async function uploadDesign(studio, design) {
   await openProject(studio);
-  await studio.getByLabel('Open JSON design', { exact: true }).setInputFiles({
-    name: 'timing.json',
-    mimeType: 'application/json',
-    buffer: Buffer.from(JSON.stringify(design)),
-  });
+  await studio.getByLabel('Open DSL design', { exact: true }).setInputFiles(await studioFiles.file(design, 'timing.arch'));
 }
 
 async function downloadDesign(studio) {
   await openProject(studio);
   const downloaded = studio.page().waitForEvent('download');
-  await studio.getByRole('button', { name: 'Download JSON', exact: true }).click();
+  await studio.getByRole('button', { name: 'Download DSL', exact: true }).click();
   const stream = await (await downloaded).createReadStream();
   const chunks = [];
   for await (const chunk of stream) chunks.push(chunk);
-  return JSON.parse(Buffer.concat(chunks).toString());
+  return studioFiles.readDesign(Buffer.concat(chunks).toString());
 }
 
 async function openStudio(page) {
@@ -166,9 +163,11 @@ test('an imported model and its edits survive reload and export as valid design 
 test('a rejected import preserves the working design and its saved copy', async ({ page }) => {
   const studio = await openTimingDesign(page, 'Keep this model');
 
-  await uploadDesign(studio, { ...timingDesign('Invalid replacement'), version: 2 });
+  const invalid = timingDesign('Invalid replacement');
+  invalid.workloads[0].target = 'missing.execute';
+  await uploadDesign(studio, invalid);
 
-  await expect(studio.getByRole('alert')).toContainText(/version 1/i);
+  await expect(studio.getByRole('alert')).toContainText(/line \d+, column \d+:.*existing instance input port/i);
   await expect(studio.getByRole('heading', { name: 'Keep this model', exact: true })).toBeVisible();
   await a11yCheckpoint(page, 'Architecture Studio rejected import', featureAudit);
   await page.reload();
@@ -199,14 +198,14 @@ test('the studio views and design name can be operated with the keyboard', async
   await expect(studio.getByRole('region', { name: 'Deployment', exact: true })).toBeVisible();
 });
 
-test('a JSON source edit is reflected in the component view and the next run', async ({ page }) => {
+test('a DSL source edit is reflected in the component view and the next run', async ({ page }) => {
   const studio = await openTimingDesign(page, 'Shared model');
   const design = timingDesign('Changed in source');
   design.types[0].handlers[0].outcomes[0].durationMs = 42;
 
-  await showView(studio, 'Model JSON');
-  await studio.getByLabel('Model JSON source', { exact: true }).fill(JSON.stringify(design, null, 2));
-  await studio.getByRole('button', { name: 'Apply JSON model', exact: true }).click();
+  await showView(studio, 'Model DSL');
+  await studio.getByLabel('Model DSL source', { exact: true }).fill(await studioFiles.writeDesign(design));
+  await studio.getByRole('button', { name: 'Apply DSL model', exact: true }).click();
   await showView(studio, 'Components');
   await studio.getByText('Behavior for execute', { exact: true }).click();
 
@@ -353,7 +352,7 @@ async function applyLeftCapacity(studio, target) {
   return panel;
 }
 
-test('an applied tactic keeps a shared library through browser reload and JSON round-trip', async ({ page, browser, baseURL }) => {
+test('an applied tactic keeps a shared library through browser reload and DSL round-trip', async ({ page, browser, baseURL }) => {
   const design = sharedCapacityDesign();
   const studio = await openStudio(page);
   await uploadDesign(studio, design);
@@ -392,23 +391,23 @@ test('an applied tactic keeps a shared library through browser reload and JSON r
   }
 });
 
-test('a broken tactic reference in Model JSON leaves the valid draft saved', async ({ page }) => {
+test('a broken tactic reference in Model DSL leaves the valid draft saved', async ({ page }) => {
   const design = sharedCapacityDesign();
   const studio = await openStudio(page);
   await uploadDesign(studio, design);
   await expect(studio.getByRole('heading', { name: design.title, exact: true })).toBeVisible();
   await applyLeftCapacity(studio, 'left/worker');
 
-  await showView(studio, 'Model JSON');
-  const source = studio.getByLabel('Model JSON source', { exact: true });
-  const edit = JSON.parse(await source.inputValue());
+  await showView(studio, 'Model DSL');
+  const source = studio.getByLabel('Model DSL source', { exact: true });
+  const edit = await studioFiles.readDesign(await source.inputValue());
   edit.title = 'Invalid replacement';
   edit.assemblies.shift();
   edit.workloads.shift();
-  await source.fill(JSON.stringify(edit));
-  await studio.getByRole('button', { name: 'Apply JSON model', exact: true }).click();
+  await source.fill(await studioFiles.writeDesign(edit));
+  await studio.getByRole('button', { name: 'Apply DSL model', exact: true }).click();
   await expect(source).toHaveAttribute('aria-invalid', 'true');
-  await expect(studio.getByRole('status').filter({ hasText: /tacticApplications.*left\/worker/ })).toBeVisible();
+  await expect(studio.getByRole('status').filter({ hasText: /line \d+, column \d+:.*left\/worker/i })).toBeVisible();
   await expect(studio.getByRole('heading', { name: design.title, exact: true })).toBeVisible();
 
   await page.reload();

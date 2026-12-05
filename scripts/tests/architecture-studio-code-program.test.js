@@ -176,11 +176,15 @@ test('a design whose types have no handler has no file to write', async () => {
 test('the program lists its fixed files, the framework and platform for the caller to fill in', async () => {
   const printed = await programOf(await exampleModel('relay'), 'stub');
   const paths = printed.files.map(file => file.path);
-  for (const name of ['events.py', 'system.py', 'main.py', 'design.json', 'studio_framework.py', 'studio_platform.py']) {
+  for (const name of ['events.py', 'system.py', 'main.py', 'design.arch', 'studio_framework.py', 'studio_platform.py']) {
     assert.ok(paths.includes(name), name);
     assert.equal(fileOf(printed, name).readonly, true, name);
   }
   assert.equal(new Set(paths).size, paths.length);
+  const { parseDesignDsl } = await engine;
+  const nested = await exampleModel('nested');
+  const nestedProgram = await programOf(nested, 'stub');
+  assert.deepEqual(parseDesignDsl(fileOf(nestedProgram, 'design.arch').content), nested);
   assert.match(fileOf(printed, 'events.py').content, /^class Frame\(_Event\):\n {4}event: ClassVar\[str\] = "Frame"$/m);
 });
 

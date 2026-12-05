@@ -4,7 +4,7 @@ import { showAttachmentChooser } from './diagram-surface-chooser.mjs';
 import { containDeploymentItems, deploymentDropHost, hostLocalPlacement } from './diagram-surface-containment.mjs';
 import { diagramBounds, diagramBoxes, diagramGripPosition, diagramLabelBox, diagramPlacement, diagramPlacementOutline, diagramPosition, diagramRoute, diagramRouteLabel, portAlignmentShifts, sharedArea } from './diagram-surface-layout.mjs';
 import {
-  diagramEdge, diagramEndpointKey, diagramLayers, diagramNode, diagramOverlay,
+  diagramEdge, diagramEndpointKey, diagramLayers, diagramNode, diagramOverlay, markProposalEdge,
 } from './diagram-surface-markup.mjs';
 import { mountDiagramParts } from './diagram-parts.mjs';
 import { largestFreeRect, revealDelta } from './workspace-insets.mjs';
@@ -103,7 +103,7 @@ function wireLanes(routes) {
  * paletteChoice(id) and reports a change with choosePalette(id, value). onZoom(scale) reports a new zoom, and
  * onCamera() every pan or zoom, after which boxOnScreen(id) gives a card's new place.
  */
-export function mountDiagramSurface(viewport, callbacks) {
+export function mountDiagramSurface(viewport, callbacks, { readOnly = false } = {}) {
   const document = viewport.ownerDocument;
   const window = document.defaultView;
   const geometry = window.ArchUMLDiagramEditorParts.geometry;
@@ -306,19 +306,17 @@ export function mountDiagramSurface(viewport, callbacks) {
     }
   }, { passive: false });
 
-  /** Centre the whole drawing in `area` (client px), as large as fits up to 100 %. */
-  function fitInto(area, frame) {
-    const bounds = drawingBounds ?? diagramBounds(geometry, boxes.values());
-    camera.zoom = zoomToFit(bounds, area.width, area.height);
-    camera.pan.x = area.left - frame.left + (area.width - bounds.width * camera.zoom) / 2 - bounds.x * camera.zoom;
-    camera.pan.y = area.top - frame.top + (area.height - bounds.height * camera.zoom) / 2 - bounds.y * camera.zoom;
-  }
-
-  /** Fit the whole drawing into the part of the canvas the panels leave free. */
+  /** Fit the drawing at the largest unobstructed scale. A wide deployment and
+   * a tall pipeline can use different rectangles between the same panels. */
   function fit() {
     const frame = viewportFrame();
     if (!frame.width || !frame.height) return;
-    fitInto(workArea(), frame);
+    const bounds = drawingBounds ?? diagramBounds(geometry, boxes.values());
+    const free = largestFreeRect(frame, currentObstacles(frame), (width, height) => zoomToFit(bounds, width, height));
+    const area = free.width && free.height ? free : frame;
+    camera.zoom = zoomToFit(bounds, area.width, area.height);
+    camera.pan.x = area.left - frame.left + (area.width - bounds.width * camera.zoom) / 2 - bounds.x * camera.zoom;
+    camera.pan.y = area.top - frame.top + (area.height - bounds.height * camera.zoom) / 2 - bounds.y * camera.zoom;
     camera.entry = undefined;
     drawCamera();
   }
@@ -338,6 +336,13 @@ export function mountDiagramSurface(viewport, callbacks) {
   function reveal(id) {
     const card = cards.get(id)?.card;
     if (card) ensureVisible(card);
+  }
+
+  function revealTarget(target) {
+    const element = target.kind === 'edge' ? edges.get(target.id)?.control
+      : ports.get(diagramEndpointKey({ node: target.id, port: target.port }))?.control ?? cards.get(target.id)?.label;
+    if (element) ensureVisible(element);
+    return element;
   }
 
   /** The client rectangle of node `id`'s card, or null when the diagram does not show it. */
@@ -478,7 +483,7 @@ export function mountDiagramSurface(viewport, callbacks) {
       const returning = edge.layout === 'return';
       const from = anchor(edge.from, returning ? 'input' : 'output');
       const to = anchor(edge.to, returning ? 'output' : 'input');
-      control.hidden = !from || !to || (edge.readOnly && !edge.label);
+      control.hidden = !from || !to || (edge.readOnly && !edge.label && !edge.proposalChange);
       if (from && to) routes.push({ ...item, from, to });
     }
     alignPorts(routes);
@@ -1148,6 +1153,7 @@ export function mountDiagramSurface(viewport, callbacks) {
       cards.set(node.id, item);
       resize.observe(item.card);
       for (const port of item.ports) {
+        if (readOnly) port.control.disabled = true;
         ports.set(port.control.dataset.diagramPort, { ...port, endpoint: { node: node.id, port: port.port.id } });
       }
     }
@@ -1159,9 +1165,10 @@ export function mountDiagramSurface(viewport, callbacks) {
       const pair = JSON.stringify([edge.from.node, edge.to.node]);
       const index = parallel.get(pair) ?? 0;
       parallel.set(pair, index + 1);
-      const item = { ...diagramEdge(document, layers.markerId, edge, name), offset: index * 26 };
+      const drawnEdge = readOnly && edge.rewire ? { ...edge, rewire: [] } : edge;
+      const item = { ...diagramEdge(document, layers.markerId, drawnEdge, name), offset: index * 26 };
       const caption = sharedCaption(edge);
-      if (edge.caption === false || (caption && captions.has(caption.key))) {
+      if (!edge.proposalChange && (edge.caption === false || (caption && captions.has(caption.key)))) {
         item.control.dataset.branch = caption?.branch ?? 'destination';
         item.control.dataset.noTooltip = '';
         item.control.title = name;
@@ -1174,13 +1181,14 @@ export function mountDiagramSurface(viewport, callbacks) {
         if (edge.presentation === 'containment') {
           const hostName = cards.get(edge.to.node)?.node.label ?? edge.record.host;
           const assignment = `${edge.record.role ? `${edge.record.role} on` : 'Host'} ${hostName}`;
-          const visibleLabel = edge.record.role ? assignment : 'Allocation';
+          const visibleLabel = edge.record.role || edge.proposalChange ? assignment : 'Allocation';
           item.control.textContent = visibleLabel;
           const description = edge.record.role ? assignment : `Allocation on ${hostName}`;
           item.control.setAttribute('aria-label', `${description}, resource allocation for ${namedEndpoint(edge.from, cards)}`);
         }
         cards.get(edge.from.node)?.compartment.append(item.control);
       }
+      markProposalEdge(item);
     }
     const externalEdges = [...edges.values()].filter(({ edge }) => !['containment', 'internal'].includes(edge.presentation));
     layers.nodes.replaceChildren(...[...cards.values()].filter(item => !item.parent).map(item => item.card));
@@ -1305,6 +1313,7 @@ export function mountDiagramSurface(viewport, callbacks) {
     }
     else if (edge) select('edge', edge);
     else if (open) callbacks.open?.(cards.get(open).node.open);
+    else if (readOnly) return;
     else if (activePort) connectTo(ports.get(port));
     else startConnection(ports.get(port));
   });
@@ -1313,6 +1322,10 @@ export function mountDiagramSurface(viewport, callbacks) {
     // Once the student works on the canvas, the camera stays where they left it.
     camera.entry = undefined;
     panned = false;
+    if (readOnly) {
+      if (!event.target.closest('button, [data-diagram-edge]')) dragPan(event);
+      return;
+    }
     const grip = event.target.closest('[data-diagram-rewire]');
     const port = event.target.closest('[data-diagram-port]');
     const card = event.target.closest('[data-diagram-node]');
@@ -1346,7 +1359,7 @@ export function mountDiagramSurface(viewport, callbacks) {
     ensureVisible(event.target);
   });
   viewport.addEventListener('keydown', event => {
-    if (event.defaultPrevented) return;
+    if (readOnly || event.defaultPrevented) return;
     if (event.key === 'Escape' && activePort) {
       event.preventDefault();
       cancel({ focus: true });
@@ -1374,14 +1387,8 @@ export function mountDiagramSurface(viewport, callbacks) {
       rejectedPort = destination;
       markPorts();
     },
-    focusTarget(target) {
-      const element = target.kind === 'edge' ? edges.get(target.id)?.control
-        : ports.get(diagramEndpointKey({ node: target.id, port: target.port }))?.control ?? cards.get(target.id)?.label;
-      if (element) {
-        ensureVisible(element);
-        element.focus();
-      }
-    },
+    revealTarget,
+    focusTarget(target) { revealTarget(target)?.focus(); },
     addAt: add, placementAt: pointerPlacement, placementNear, focusItem,
     startReconnect, chooseAttachment: () => chooseAttachment() };
 }

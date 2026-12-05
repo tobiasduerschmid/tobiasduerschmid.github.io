@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const studioFiles = require('./helpers/architecture-studio-files');
 const { expectDesignName, openMenu } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 
@@ -38,9 +39,7 @@ test('a reader can inspect real sampled branches and their device lanes with a k
   const studio = page.getByRole('region', { name: 'Architecture Studio workspace', exact: true });
   await expect(page.locator('html')).toHaveClass(/dark-mode/);
   await openMenu(studio);
-  await studio.getByLabel('Open JSON design', { exact: true }).setInputFiles({
-    name: 'branching-recording.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(branchingPipeline())),
-  });
+  await studio.getByLabel('Open DSL design', { exact: true }).setInputFiles(await studioFiles.file(branchingPipeline(), 'branching-recording.arch'));
   await expectDesignName(studio, 'Branching recording');
   await studio.getByRole('button', { name: 'Run simulation', exact: true }).click();
   const panel = studio.getByRole('region', { name: 'Execution sequences', exact: true });

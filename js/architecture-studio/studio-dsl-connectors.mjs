@@ -1,5 +1,4 @@
-import { namedConnectorProtocols } from './analysis.mjs';
-import { alternatives, fail, fieldPath, id, keyword, listOf, mapped, milliseconds, number, property, record, reference, slot } from './studio-dsl-schema.mjs';
+import { alternatives, fail, fieldPath, id, keyword, listOf, mapped, milliseconds, number, property, record, reference, slot, symbolReference } from './studio-dsl-schema.mjs';
 
 const many = { required: true, repeat: true };
 const required = { required: true };
@@ -59,10 +58,10 @@ const connectorElement = {
 };
 
 export const connectorDefinition = record([id()], [
-  property('Protocol', 'kind', alternatives(...Object.keys(namedConnectorProtocols)), required),
+  property('Protocol', 'kind', { ...symbolReference('connectorProtocol'), read: (cursor, path) => reference.read(cursor, path).toLowerCase() }, required),
   slot('Role', 'roles', role, many),
   slot('Settings', 'settings', settings),
-  slot('Element', 'elements', connectorElement, { repeat: true }),
+  slot('Element', 'elements', connectorElement, { repeat: true, empty: 'Elements' }),
 ]);
 
 export const connectorAttachment = withTail([

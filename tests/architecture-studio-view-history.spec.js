@@ -1,6 +1,7 @@
 // Back in the views panel returns to the place the student looked at before (a view, a sheet, a nested scope). It is
 // navigation history, not Undo: it never changes the design.
 const { expect, test } = require('@playwright/test');
+const studioFiles = require('./helpers/architecture-studio-files');
 const { chooseView, closeMenu, openMenu, openStudio, paletteTool, viewButton } = require('./helpers/architecture-studio');
 
 const button = (area, name) => area.getByRole('button', { name, exact: true });
@@ -11,12 +12,12 @@ const canvas = studio => studio.getByRole('region', { name: 'Diagram canvas', ex
 
 async function readDesign(studio) {
   const downloader = studio.page().waitForEvent('download');
-  await openMenu(studio, 'Download JSON');
+  await openMenu(studio, 'Download DSL');
   const stream = await (await downloader).createReadStream();
   const buffers = [];
   for await (const chunk of stream) buffers.push(chunk);
   await closeMenu(studio);
-  return JSON.parse(Buffer.concat(buffers).toString());
+  return studioFiles.readDesign(Buffer.concat(buffers).toString());
 }
 
 test('Back returns to the previous view without changing the design', async ({ page }) => {

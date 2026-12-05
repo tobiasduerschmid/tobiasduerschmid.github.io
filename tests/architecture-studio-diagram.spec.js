@@ -1,4 +1,5 @@
 const { expect, test } = require('@playwright/test');
+const studioFiles = require('./helpers/architecture-studio-files');
 const { canvasTool, chooseView, closeMenu, openMenu, paletteTool, showAllMeasurements } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 
@@ -26,12 +27,12 @@ async function drag(page, source, target) {
 async function readExport(studio) {
   const downloader = studio.page().waitForEvent('download');
   await openMenu(studio);
-  await studio.getByRole('button', { name: 'Download JSON', exact: true }).click();
+  await studio.getByRole('button', { name: 'Download DSL', exact: true }).click();
   const stream = await (await downloader).createReadStream();
   const buffers = [];
   for await (const chunk of stream) buffers.push(chunk);
   await closeMenu(studio);
-  return JSON.parse(Buffer.concat(buffers).toString());
+  return studioFiles.readDesign(Buffer.concat(buffers).toString());
 }
 
 function port(canvas, portName, direction, node) {
@@ -384,9 +385,7 @@ test('editing a scoped style claim preserves generated role assignments and scop
     styleClaims: [claim('implicit'), claim('empty', { instances: [], boundary: 'closed' })],
   };
   await openMenu(studio);
-  await studio.getByLabel('Open JSON design', { exact: true }).setInputFiles({
-    name: 'scope.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(design)),
-  });
+  await studio.getByLabel('Open DSL design', { exact: true }).setInputFiles(await studioFiles.file(design, 'scope.arch'));
   await expect(studio.getByRole('heading', { name: design.title, exact: true })).toBeVisible();
   await openMenu(studio);
   await studio.getByRole('button', { name: 'Styles and tactics', exact: true }).click();

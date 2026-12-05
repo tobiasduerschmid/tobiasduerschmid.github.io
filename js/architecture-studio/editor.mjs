@@ -1,8 +1,9 @@
 import { inspectArchitecture, traceDefinitionIds, validateArchitecture } from './analysis.mjs';
 import {
-  MAXIMUM_PROJECT_BYTES, openEntry, parseProject, projectDocument, projectOf, switchVersion, withOpenDesign,
+  openEntry, parseProject, printProjectDsl, projectOf, switchVersion, withOpenDesign,
 } from './project-versions.mjs';
-import { downloadJson, fileName } from './editor-download.mjs';
+import { maximumFileLength } from './studio-dsl-syntax.mjs';
+import { downloadDsl, fileName } from './editor-download.mjs';
 import { renderStudioForms } from './editor-forms.mjs';
 import { renderStudioPrintSummary, renderStudioResults } from './editor-results.mjs';
 import { mountStudioTools } from './editor-tools.mjs';
@@ -19,6 +20,8 @@ import { mountStudioFullScreen } from './editor-full-screen.mjs';
 import { mountStudioGuide } from './editor-guide.mjs';
 import { mountStudioAutoRun } from './editor-auto-run.mjs';
 import { mountStudioMenu } from './editor-menu.mjs';
+import { mountStudioAssistant } from './editor-assistant.mjs';
+import { mountProposalDiagram } from './editor-proposal-diagram.mjs';
 import { mountStudioMessageFade } from './editor-message-fade.mjs';
 import { mountStudioPageChrome } from './editor-page-chrome.mjs';
 import { mountStudioPanels } from './editor-panels.mjs';
@@ -43,13 +46,14 @@ function simulationInputs({ diagramLayout, review, ...design }) {
 }
 
 /** The project in the browser draft, which holds a plain design or a project of versions. */
-function readDraft() {
+function readDraft(demoAssistant) {
   const fallback = projectOf(structuredClone(studioExamples[0].model));
+  if (demoAssistant) fallback.assistantEnabled = true;
   let stored;
   try {
     stored = localStorage.getItem(storageKey);
   } catch {
-    return { project: fallback, stored: null, notice: 'Saving is unavailable in this browser. Download JSON to keep a copy.' };
+    return { project: fallback, stored: null, notice: 'Saving is unavailable in this browser. Download DSL to keep a copy.' };
   }
   if (!stored) return { project: fallback, stored };
   try {
@@ -68,7 +72,7 @@ function historyShortcut(event) {
   // The book's links and switches in the Menu are page controls, not part of the design.
   if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey === event.metaKey ||
     !(target instanceof Element) || target.isContentEditable ||
-    target.closest('input, textarea, select, [role="textbox"], dialog[open], [data-studio-menu-book]')) return;
+    target.closest('input, textarea, select, [role="textbox"], dialog[open], [data-assistant-chat], [data-assistant-preview], [data-studio-menu-book]')) return;
   const key = event.key.toLowerCase();
   if (key === 'z') return event.shiftKey ? 'redo' : 'undo';
   if (key === 'y' && event.ctrlKey && !event.shiftKey) return 'redo';
@@ -110,7 +114,7 @@ function mountStudio(root) {
   const diagramPanel = panels.find(panel => panel.dataset.studioPanel === 'diagram');
   // Every other view is a sheet over the diagram, which stays drawn beneath it.
   const sheets = panels.filter(panel => panel !== diagramPanel);
-  const draft = readDraft();
+  const draft = readDraft(root.hasAttribute('data-assistant-demo'));
   const selections = new Map();
   // The open version's history; every other version's history and latest run wait in `otherVersions`.
   let undoStack = [];
@@ -355,6 +359,37 @@ function mountStudio(root) {
   }
   const guide = mountStudioGuide(root, { act: performGuideAction, openProject });
   const review = mountArchitectureReview(root, { commit });
+  let proposalDiagram;
+  const assistant = mountStudioAssistant(root, {
+    enabled: () => project.assistantEnabled === true,
+    setEnabled(enabled) {
+      project = { ...project, assistantEnabled: enabled };
+      hasDraft = true;
+      assistant.update();
+      saveDraft(enabled ? 'Assistant enabled.' : 'Assistant disabled.');
+    },
+    snapshot() {
+      diagram.flushProperties();
+      return { design: model, result: latestRun?.inputs === simulationInputs(model) ? latestRun.result : null };
+    },
+    hasDraft: () => diagram.hasUnappliedText() || tools.hasUnappliedSource(),
+    showPreview(preview) {
+      proposalDiagram ??= mountProposalDiagram(root);
+      proposalDiagram.show(preview);
+    },
+    closePreview: () => proposalDiagram?.close(),
+    checkProposal(design) {
+      try {
+        const issues = validateArchitecture(design);
+        if (issues.length) return issues.map(issue => [issue.path, issue.message].filter(Boolean).join(' — '));
+        printProjectDsl(withOpenDesign(project, design));
+        return [];
+      } catch (error) {
+        return [errorMessage(error)];
+      }
+    },
+    apply: design => commit(design, { notice: 'Assistant proposal applied.' }),
+  });
   const versionPanel = mountVersionPanel(root, {
     getProject() {
       diagram.flushProperties();
@@ -396,16 +431,17 @@ function mountStudio(root) {
         saveStatus.textContent = 'The saved design changed in another tab. Download this design to keep your local changes.';
         return;
       }
-      const encoded = JSON.stringify(projectDocument(project));
+      const encoded = printProjectDsl(project);
       localStorage.setItem(storageKey, encoded);
       lastStored = encoded;
       saveStatus.textContent = notice ? `${notice} Draft saved in this browser.` : 'Draft saved in this browser.';
-    } catch {
-      saveStatus.textContent = 'This draft could not be saved in your browser. Download JSON to keep a copy.';
+    } catch (error) {
+      saveStatus.textContent = error instanceof RangeError ? error.message : 'This draft could not be saved in your browser. Download DSL to keep a copy.';
     }
   }
 
   function renderProjectControls() {
+    assistant.update();
     downloadVersionButton.hidden = project.versions.length < 2;
     versionPanel.update(project);
     comparison.update(project);
@@ -425,7 +461,7 @@ function mountStudio(root) {
     counts.textContent = `Instances: ${instances.length} · Connections: ${connections.length}${connectorCount} · Workloads: ${workloads.length}`;
     renderStudioForms(root, model, { selections, commit, confirm, inspection });
     renderStudioPrintSummary(find('print-summary'), inspection);
-    tools.refresh();
+    tools.refresh(resetProject);
     review.update(model, resetProject);
     if (resetProject) showEmptyWorkload = false;
     const issues = validateArchitecture(model, { forRun: true });
@@ -509,8 +545,12 @@ function mountStudio(root) {
 
   /** Make `next` the open version's design; `replacement` is a whole new project whose open design is `next`. */
   function setModel(next, replacement) {
+    const switched = replacement && (replacement.open !== project.open || next !== model);
+    const changed = model !== next;
     project = replacement ?? withOpenDesign(project, next);
     model = next;
+    if (switched) assistant.reset();
+    else if (changed) assistant.changed();
   }
 
   function commit(next, { selection, focus, notice, resetProject = false, recordHistory = true, historyGroup, replacement } = {}) {
@@ -584,11 +624,11 @@ function mountStudio(root) {
 
   /** The confirmation before replacing the whole project, or null when nothing would be lost. */
   function replacementRequest(trigger) {
-    const unapplied = diagram.hasUnappliedText();
+    const unapplied = diagram.hasUnappliedText() || tools.hasUnappliedSource();
     const unappliedText = 'Replacing the design discards unapplied text. Apply or copy that text before replacing the design if you want to keep it.';
     const versions = project.versions.length;
     if (versions > 1) {
-      const message = `Replacing the design removes all ${versions} versions of this project. Download JSON first if you want a copy.`;
+      const message = `Replacing the design removes all ${versions} versions of this project. Download DSL first if you want a copy.`;
       return { trigger, title: `Replace all ${versions} versions?`, message: unapplied ? `${message} ${unappliedText}` : message, confirmLabel: 'Replace design' };
     }
     if (!hasDraft && !unapplied) return null;
@@ -620,7 +660,7 @@ function mountStudio(root) {
 
   /** The confirmation before leaving the open version while its text has unapplied changes. */
   function leavingConfirmed(name, trigger) {
-    if (!diagram.hasUnappliedText()) return true;
+    if (!diagram.hasUnappliedText() && !tools.hasUnappliedSource()) return true;
     return confirm({
       trigger, title: `Open version ${name}?`,
       message: 'Opening another version discards unapplied text. Apply or copy that text first if you want to keep it.',
@@ -851,22 +891,25 @@ function mountStudio(root) {
     const selection = ++incomingFile;
     const startingRevision = revision;
     try {
-      if (file.size > MAXIMUM_PROJECT_BYTES) throw new Error('Choose a JSON design smaller than 2 MB.');
+      if (file.size > maximumFileLength) throw new Error('Choose a file smaller than 8 MB.');
       const next = parseProject(await file.text());
       if (selection !== incomingFile || startingRevision !== revision) return;
-      await replaceProject(next, fileInput, 'JSON design opened.');
+      await replaceProject(next, fileInput, 'DSL design opened.');
     } catch (error) {
       if (selection === incomingFile) report(errorMessage(error));
     }
   });
-  find('download').addEventListener('click', () => {
+  function downloadProject(singleVersion = false) {
     diagram.flushProperties();
-    downloadJson(projectDocument(project), fileName(model.title));
-  });
-  downloadVersionButton.addEventListener('click', () => {
-    diagram.flushProperties();
-    downloadJson(model, fileName(model.title, project.open));
-  });
+    try {
+      const source = printProjectDsl(singleVersion ? projectOf(model) : project);
+      downloadDsl(source, fileName(model.title, singleVersion ? project.open : ''));
+    } catch (error) {
+      report(errorMessage(error));
+    }
+  }
+  find('download').addEventListener('click', () => downloadProject());
+  downloadVersionButton.addEventListener('click', () => downloadProject(true));
 
   /** Show `result`, a run of the open design, in Results and on the diagram, and keep it as the version's latest run. */
   function showRun(result) {

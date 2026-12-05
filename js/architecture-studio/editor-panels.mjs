@@ -70,6 +70,8 @@ export function mountStudioPanels(root, { onChange = () => {} } = {}) {
   const anchored = panels.filter(panel => panel.hasAttribute('data-studio-float-anchored'));
   const properties = root.querySelector('[data-studio-float="properties"]');
   const notation = root.querySelector('[data-studio-float="notation"]');
+  const canvasTools = root.querySelector('[data-studio-canvas-controls]');
+  const topRow = workspace.querySelector('.studio-float-row-top');
   const floating = window.matchMedia(floatingQuery);
   const phone = window.matchMedia(phoneQuery);
   let reported = [];
@@ -78,6 +80,26 @@ export function mountStudioPanels(root, { onChange = () => {} } = {}) {
   let scheduled = 0;
   // The control focused before the panels were hidden, which gets focus back when they return.
   let returnFocus;
+
+  // Keep the dock against the visible toolbar. In the scrolling layout the toolbar
+  // can leave the screen, so the visible workspace edge takes its place.
+  function positionAssistant(frame, gap) {
+    const view = window.visualViewport;
+    const top = Math.max(frame.top, view?.offsetTop ?? 0);
+    const left = Math.max(frame.left, view?.offsetLeft ?? 0);
+    const bottom = Math.min(frame.bottom, view ? view.offsetTop + view.height : window.innerHeight);
+    const right = Math.min(frame.right, view ? view.offsetLeft + view.width : window.innerWidth);
+    const bar = canvasTools.getBoundingClientRect();
+    const header = topRow.getBoundingClientRect();
+    const visible = bar.width > 0 && bar.top < bottom && bar.bottom > top;
+    const x = visible ? Math.min(right - gap, bar.right) : right - gap;
+    const y = visible ? Math.min(bottom, bar.top) - gap : bottom - gap;
+    workspace.style.setProperty('--studio-chat-end', Math.max(0, frame.right - x) + 'px');
+    workspace.style.setProperty('--studio-chat-bottom', Math.max(0, frame.bottom - y) + 'px');
+    workspace.style.setProperty('--studio-chat-room-width', Math.max(1, x - left - gap) + 'px');
+    const headerBottom = header.top <= top + gap && header.bottom > top ? header.bottom : top;
+    workspace.style.setProperty('--studio-chat-room-height', Math.max(1, y - headerBottom - gap) + 'px');
+  }
 
   /**
    * Write the two row insets first: the scope panel, the build bar, the notation key and the Properties card are placed
@@ -110,6 +132,7 @@ export function mountStudioPanels(root, { onChange = () => {} } = {}) {
     // Where the key starts: one gap right of the design path, which keeps that room free.
     const path = workspace.querySelector('[data-studio-float="path"]')?.getBoundingClientRect();
     const gap = parseFloat(window.getComputedStyle(workspace).getPropertyValue('--studio-float-gap')) || 6;
+    positionAssistant(frame, gap);
     if (path && path.width) workspace.style.setProperty('--studio-notation-x', `${path.right - frame.left + gap}px`);
     else workspace.style.removeProperty('--studio-notation-x');
   }
@@ -159,6 +182,10 @@ export function mountStudioPanels(root, { onChange = () => {} } = {}) {
   resizes.observe(workspace, { box: 'border-box' });
   toggles.observe(root, { attributes: true, attributeFilter: ['class'] });
   window.addEventListener('resize', schedule);
+  window.addEventListener('scroll', schedule, { passive: true });
+  workspace.addEventListener('scroll', schedule, { passive: true });
+  window.visualViewport?.addEventListener('resize', schedule);
+  window.visualViewport?.addEventListener('scroll', schedule);
   floating.addEventListener('change', schedule);
   phone.addEventListener('change', schedule);
 
@@ -198,7 +225,8 @@ export function mountStudioPanels(root, { onChange = () => {} } = {}) {
     if (canvas?.getClientRects().length) canvas.focus();
   }, { capture: true });
   workspace.addEventListener('keydown', event => {
-    if (!isPanelsShortcut(event) || event.defaultPrevented || isTextField(event.target)) return;
+    if (!isPanelsShortcut(event) || event.defaultPrevented || isTextField(event.target) ||
+        event.target.closest('[data-assistant-chat], dialog[open]')) return;
     event.preventDefault();
     if (hidden()) show();
     else hide();

@@ -15,6 +15,10 @@ const ignoredKeys = new Set(['version', 'diagramLayout']);
 
 const words = new Map([...elementKinds, ...settingKinds]);
 
+export function differenceSubject(kind, id) {
+  return [words.get(kind) ?? kind, id].filter(value => value != null).join(' ');
+}
+
 /**
  * Every leaf of a value by dotted path. An empty list or object is a leaf of its own, so an explicit empty list
  * differs from an omitted one; an undefined value is the same as an omitted one.
@@ -77,7 +81,7 @@ const valueText = value => (value === undefined ? 'unset' : typeof value === 'st
 
 /** One difference as a sentence: "Host spare removed.", "Component type Decoder changed: path from 800 to 400." */
 export function differenceText({ kind, id, change, properties }) {
-  const subject = [words.get(kind) ?? kind, id].filter(part => part !== null && part !== undefined).join(' ');
+  const subject = differenceSubject(kind, id);
   if (change !== 'changed') return `${subject} ${change}.`;
   const changes = properties.map(({ path, before, after }) => `${path ? `${path} ` : ''}from ${valueText(before)} to ${valueText(after)}`);
   return `${subject} changed: ${changes.join('; ')}.`;

@@ -1,0 +1,61 @@
+<section id="studio-proposal-review" class="studio-proposal-review" data-assistant-preview aria-labelledby="studio-proposal-review-title" hidden>
+  <header class="studio-proposal-heading">
+    <div>
+      <h2 id="studio-proposal-review-title" tabindex="-1">Review proposed changes</h2>
+      <p data-review-reason></p>
+      <button type="button" class="studio-review-jump" data-review-goto="evidence" aria-controls="studio-review-evidence">Inspect diagram or DSL patch</button>
+    </div>
+    <button type="button" data-review-back>Back to studio</button>
+  </header>
+  <div class="studio-proposal-columns">
+    <section class="studio-review-decisions" aria-labelledby="studio-review-item">
+      <p data-review-progress></p>
+      <h3 id="studio-review-item" data-review-label tabindex="-1"></h3>
+      <p data-review-decision></p>
+      <p>The preview includes accepted and pending changes. Your version updates when you apply the selection.</p>
+      <div class="studio-review-value" data-review-old>
+        <strong>− Current</strong><pre tabindex="0" role="region" aria-label="Current value"></pre>
+      </div>
+      <div class="studio-review-value" data-review-new>
+        <strong>+ Proposed</strong><pre tabindex="0" role="region" aria-label="Proposed value"></pre>
+      </div>
+      <div class="studio-actions">
+        <button type="button" class="studio-primary" data-review-accept>Accept change</button>
+        <button type="button" data-review-reject>Reject change</button>
+      </div>
+      <div class="studio-actions">
+        <button type="button" data-review-previous>Previous change</button>
+        <button type="button" data-review-next>Next change</button>
+      </div>
+      <label class="studio-field" data-review-jump-field>Go to change
+        <select data-review-jump></select>
+      </label>
+      <p data-review-count></p>
+      <div data-review-issues></div>
+      <div class="studio-actions">
+        <button type="button" class="studio-primary" data-review-apply disabled>Apply accepted changes</button>
+        <button type="button" data-review-discard>Discard proposal</button>
+      </div>
+      <p role="status" data-review-status></p>
+    </section>
+    <section class="studio-proposal-evidence" id="studio-review-evidence" aria-label="Change evidence" tabindex="-1">
+      <div class="studio-actions" role="group" aria-label="Review view">
+        <button type="button" data-review-visual aria-pressed="true">Visual editor</button>
+        <button type="button" data-review-patch aria-pressed="false">DSL patch</button>
+        <button type="button" class="studio-review-jump" data-review-goto="change" aria-controls="studio-review-item">Return to change</button>
+      </div>
+      <div data-review-drawing>{% include architecture-studio-proposal-diagram.html %}</div>
+      <section data-review-patch-panel aria-label="DSL patch" hidden>
+        <label>Patch scope
+          <select data-review-scope>
+            <option value="change">This change</option>
+            <option value="selection">Previewed selection</option>
+          </select>
+        </label>
+        <p data-review-patch-notice role="status"></p>
+        <pre class="studio-review-patch" data-review-patch-lines role="region" tabindex="0" aria-label="Unified DSL diff"></pre>
+        <button type="button" data-review-more hidden>Show more patch lines</button>
+      </section>
+    </section>
+  </div>
+</section>

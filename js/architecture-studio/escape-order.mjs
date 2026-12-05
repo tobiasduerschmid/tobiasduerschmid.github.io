@@ -22,7 +22,7 @@ export const openThings = [
  * inside the Studio or on nothing (the page's body), so an Escape pressed in the rest of the page never pulls focus in.
  */
 export function studioEscape(root, event) {
-  if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return false;
+  if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || root.classList.contains('studio-proposal-open')) return false;
   const document = root.ownerDocument;
   if (document.querySelector('dialog[open]')) return false;
   const active = document.activeElement;

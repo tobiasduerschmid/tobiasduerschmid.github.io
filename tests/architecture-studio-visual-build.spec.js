@@ -115,7 +115,7 @@ async function once(studio, id, target, completion, deadline, assertion) {
 async function downloadDesign(studio, name) {
   await openMenu(studio);
   const download = studio.page().waitForEvent('download');
-  await button(studio, 'Download JSON').press('Enter');
+  await button(studio, 'Download DSL').press('Enter');
   await (await download).saveAs(test.info().outputPath(name));
 }
 
@@ -367,8 +367,8 @@ test('a new graphical publish–subscribe design can be repaired, deployed and r
   await expect(assertions.getByRole('row', { name: /^urgent alarm\.shown 1 Through horizon 1 1 0 0$/ })).toBeVisible();
   await openMenu(studio);
   const downloading = page.waitForEvent('download');
-  await button(studio, 'Download JSON').press('Enter');
-  await (await downloading).saveAs(test.info().outputPath('cue-channel-visual-build.json'));
+  await button(studio, 'Download DSL').press('Enter');
+  await (await downloading).saveAs(test.info().outputPath('cue-channel-visual-build.arch'));
 });
 
 test('from a blank canvas a pipeline can be debugged through its actual receiving attachment', async ({ page }) => {
@@ -438,7 +438,7 @@ test('from a blank canvas a pipeline can be debugged through its actual receivin
   await studio.getByText('View first replication trace', { exact: true }).click();
   await expect(studio.getByRole('table', { name: 'First replication trace', exact: true })
     .getByRole('row', { name: /14 Connector delivery sink\.take job:1/ })).toBeVisible();
-  await downloadDesign(studio, 'pipeline-visual-build.json');
+  await downloadDesign(studio, 'pipeline-visual-build.arch');
 });
 
 test('from a blank canvas a call-return pair names the wrong return and executes a real round trip after repair', async ({ page }) => {
@@ -509,5 +509,5 @@ test('from a blank canvas a call-return pair names the wrong return and executes
   await graphic.screenshot({ path: test.info().outputPath('call-return-sequence.png') });
   await studio.getByText('View first replication trace', { exact: true }).click();
   await expect(trace.getByRole('row', { name: /19 Connector return client\.received inquiry:1 .*Reply matched the originating call/ })).toBeVisible();
-  await downloadDesign(studio, 'call-return-visual-build.json');
+  await downloadDesign(studio, 'call-return-visual-build.arch');
 });

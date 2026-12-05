@@ -1,4 +1,5 @@
 const { expect, test } = require('@playwright/test');
+const studioFiles = require('./helpers/architecture-studio-files');
 const { chooseView, loadExample, newVersion, openMenu, showAllMeasurements } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 
@@ -27,9 +28,7 @@ async function openModel(page, model) {
   const properties = studio.getByRole('region', { name: 'Properties', exact: true });
   await expect(button(canvas, 'receiver')).toBeVisible();
   await openMenu(studio);
-  await field(studio, 'Open JSON design').setInputFiles({
-    name: 'console.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(model)),
-  });
+  await field(studio, 'Open DSL design').setInputFiles(await studioFiles.file(model, 'console.arch'));
   await expect(button(canvas, 'sender')).toBeVisible();
   return { studio, canvas, properties };
 }
