@@ -1,6 +1,6 @@
 const { expect, test } = require('@playwright/test');
 const { a11yCheckpoint } = require('./a11y-helpers');
-const { openStudio } = require('./helpers/architecture-studio');
+const { chooseView, openStudio } = require('./helpers/architecture-studio');
 const outcomes = studio => studio.getByRole('region', { name: 'Workload outcomes', exact: true });
 
 const audit = { feature: 'architecture-studio', include: '[data-architecture-studio]' };
@@ -11,7 +11,7 @@ const properties = studio => studio.getByRole('region', { name: 'Properties', ex
 const scenario = (studio, name) => properties(studio).getByRole('group', { name, exact: true });
 
 async function openWorkloads(studio) {
-  await button(studio, 'Workloads').click();
+  await chooseView(studio, 'Workloads');
   await expect(button(canvas(studio), 'contact')).toBeVisible();
 }
 

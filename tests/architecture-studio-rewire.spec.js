@@ -1,5 +1,5 @@
 const { expect, test } = require('@playwright/test');
-const { showAllMeasurements } = require('./helpers/architecture-studio');
+const { chooseView, closeMenu, expectDesignName, openMenu, showAllMeasurements, showText } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 
 const studioPath = '/SEBook/tools/architecture-studio';
@@ -15,11 +15,11 @@ async function open(page, model) {
   const canvas = studio.getByRole('region', { name: 'Diagram canvas', exact: true });
   await expect(button(canvas, 'receiver')).toBeVisible();
   if (model) {
-    await studio.getByText('Project', { exact: true }).click();
+    await openMenu(studio);
     await studio.getByLabel('Open JSON design', { exact: true }).setInputFiles({
       name: 'rewire.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(model)),
     });
-    await expect(studio.getByRole('heading', { name: model.title, exact: true })).toBeVisible();
+    await expectDesignName(studio, model.title);
   }
   return { studio, canvas };
 }
@@ -59,13 +59,12 @@ async function center(target) {
 }
 
 async function inspectJson(studio) {
-  const project = studio.getByText('Project', { exact: true });
-  await project.click();
+  await openMenu(studio);
   const pending = studio.page().waitForEvent('download');
   await button(studio, 'Download JSON').click();
   const chunks = [];
   for await (const chunk of await (await pending).createReadStream()) chunks.push(chunk);
-  await project.click();
+  await closeMenu(studio);
   return JSON.parse(Buffer.concat(chunks).toString());
 }
 
@@ -187,7 +186,7 @@ test('dragging a dispatch destination preserves the selected branch weight, dela
   const changed = await inspectJson(studio);
   expect(changed.connections).toEqual(relay.connections.map(connection =>
     connection.id === 'dispatch2' ? { id: 'dispatch2', from: 'receiver.dispatch', to: 'spare.decode', mode: 'dispatch', delayMs: 11, weight: 3 } : connection));
-  await studio.getByRole('tab', { name: 'DSL', exact: true }).click();
+  await showText(studio);
   await expect(studio.getByLabel('DSL source', { exact: true })).toHaveValue(/Attachment spare\.decode To dispatch2\.destination;/);
 });
 
@@ -202,7 +201,7 @@ test('dragging a queued source changes the next simulation in one undoable edit'
   const { studio, canvas } = await open(page, pipeline);
   await button(studio, 'Run simulation').click();
   await expect(studio.getByText('Simulation complete.', { exact: true })).toBeVisible();
-  await button(studio, 'Architecture').click();
+  await chooseView(studio, 'Architecture');
   const original = wire(canvas, 'Queued', 'inspect.done', 'pack.take');
   const moved = wire(canvas, 'Queued', 'reserve.done', 'pack.take');
   await original.click();
@@ -216,7 +215,7 @@ test('dragging a queued source changes the next simulation in one undoable edit'
   const result = latency.getByRole('row').filter({ has: page.getByRole('rowheader', { name: 'items', exact: true }) });
   const headers = await latency.getByRole('columnheader').allTextContents();
   await expect(result.getByRole('cell').nth(headers.indexOf('Observations') - 1)).toHaveText('0');
-  await button(studio, 'Architecture').click();
+  await chooseView(studio, 'Architecture');
   await button(studio, 'Undo').click();
   await expect(original).toBeVisible();
   await expect(button(studio, 'Undo')).toBeDisabled();
@@ -260,7 +259,7 @@ test('keyboard reconnection in an assembly preserves the public delegation port'
   await expect(candidate).toHaveAttribute('aria-description', /compatible source/i);
   await candidate.press('Enter');
   await expect(wire(canvas, 'Output binding', 'spare.done', 'exit.exit')).toBeVisible();
-  await studio.getByRole('tab', { name: 'DSL', exact: true }).click();
+  await showText(studio);
   await expect(studio.getByLabel('DSL source', { exact: true })).toHaveValue(/Boundary exit Output Parcel From spare\.done;/);
   await expect(studio.getByLabel('DSL source', { exact: true })).toHaveValue(/Attachment marker\.take To mark-verified\.destination;/);
 });
@@ -278,10 +277,7 @@ test.describe('touch reconnection', () => {
     const { studio, canvas } = await open(page, model);
     await wire(canvas, 'Queued', 'inspect.done', 'pack.take').press('Enter');
     // Fit both ends and the alternative to the narrow viewport before using the visual grips.
-    const tools = studio.getByText('Tools', { exact: true });
-    await tools.tap();
     await button(studio, 'Fit diagram').tap();
-    await tools.tap();
     await grip(canvas, 'source').tap();
     const candidate = port(canvas, 'reserve', 'done', 'output');
     await expect(candidate).toHaveAttribute('aria-description', /compatible source/i);

@@ -1,6 +1,6 @@
 const { expect, test } = require('@playwright/test');
 const { a11yCheckpoint } = require('./a11y-helpers');
-const { newDesign, openStudio } = require('./helpers/architecture-studio');
+const { chooseView, newDesign, openStudio, paletteTool } = require('./helpers/architecture-studio');
 
 const audit = { feature: 'architecture-studio', include: '[data-architecture-studio]' };
 const button = (area, name) => area.getByRole('button', { name, exact: typeof name === 'string' });
@@ -36,7 +36,7 @@ test('a blank design becomes a runnable two-stage design from the palette and Pr
   const path = designPath(studio);
 
   // 1, 2: two components; the second stays selected with its type's behavior in Properties.
-  await button(studio, 'Add New component').click();
+  await (await paletteTool(studio, 'New component')).click();
   await button(studio, 'Add New component').click();
   const stage = properties(studio).getByRole('group', { name: 'Behavior of Component2', exact: true });
   await expect(stage).toContainText('Only this component uses type Component2.');
@@ -58,17 +58,17 @@ test('a blank design becomes a runnable two-stage design from the palette and Pr
 test('elements added by palette click in a behavior view are laid out without overlapping', async ({ page }) => {
   const studio = await openStudio(page);
   await newDesign(studio);
-  await button(studio, 'Library').click();
-  await button(studio, 'Add Component type').click();
+  await chooseView(studio, 'Library');
+  await (await paletteTool(studio, 'Component type')).click();
   await expect(studio.getByRole('heading', { name: 'Component1 behavior', exact: true })).toBeVisible();
 
-  await button(studio, 'Add Input port').click();
+  await (await paletteTool(studio, 'Input port')).click();
   await expect(button(canvas(studio), 'input1'), 'the new input stays selected').toHaveAttribute('aria-pressed', 'true');
   await expect(button(canvas(studio), 'Handle input1'), 'the new input comes with its handler').toBeVisible();
   await button(canvas(studio), 'Outcome 1').click();
-  await button(studio, 'Add Output port').click();
+  await (await paletteTool(studio, 'Output port')).click();
   await expect(button(canvas(studio), /^Emits: Outcome 1\.emit to output1\.emit$/), 'the selected outcome emits the new output').toBeVisible();
-  await button(studio, 'Add Local state').click();
+  await (await paletteTool(studio, 'Local state')).click();
   await expect(button(canvas(studio), 'state1')).toBeVisible();
 
   // Each card on the canvas is a [data-diagram-node] element, the surface's own hook for its cards.
@@ -85,11 +85,12 @@ test('elements added by palette click in a behavior view are laid out without ov
 test('More component kinds offers the other starting points and places the chosen one, ready to run', async ({ page }) => {
   const studio = await openStudio(page);
   await newDesign(studio);
-  const more = button(studio, 'More component kinds');
+  await button(studio.getByRole('group', { name: 'Add to Architecture', exact: true }), 'New').press('Enter');
+  const more = button(studio.getByRole('region', { name: 'New', exact: true }), 'More component kinds');
   await expect(more).toHaveAttribute('aria-expanded', 'false');
   await more.press('Enter');
   await expect(more).toHaveAttribute('aria-expanded', 'true');
-  const kinds = studio.getByRole('group', { name: 'More component kinds', exact: true });
+  const kinds = studio.getByRole('region', { name: 'More component kinds', exact: true });
   for (const label of ['Sink', 'Splitter', 'Router', 'Request–reply service', 'Load balancer']) {
     await expect(button(kinds, `Add ${label}`)).toBeVisible();
   }
@@ -111,15 +112,15 @@ test('Duplicate type copies a library type to reuse, and the original keeps its 
   await expect(shared).toContainText(/^.*Shared by \d+ components of type Decoder\.$/);
   const before = await shared.textContent();
 
-  await button(studio, 'Library').click();
+  await chooseView(studio, 'Library');
   await button(canvas(studio), 'Decoder').click();
   await button(properties(studio), 'Duplicate type').click();
   await expect(button(canvas(studio), 'DecoderCopy')).toBeFocused();
   await expect(studio.getByRole('heading', { name: 'DecoderCopy', exact: true })).toBeVisible();
 
-  await button(studio, 'Architecture').click();
-  const reuse = studio.getByRole('group', { name: 'Reuse a type', exact: true });
-  await expect(button(reuse, 'Add DecoderCopy')).toBeVisible();
+  await chooseView(studio, 'Architecture');
+  await expect(await paletteTool(studio, 'DecoderCopy')).toBeVisible();
+  await expect(studio.getByRole('region', { name: 'Reuse a type', exact: true })).toBeVisible();
   await button(canvas(studio), 'decoder1').click();
   await expect(properties(studio).getByRole('group', { name: 'Behavior of Decoder', exact: true })).toHaveText(before);
 });

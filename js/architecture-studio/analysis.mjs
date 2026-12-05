@@ -3301,7 +3301,7 @@ var additionalStyleProfiles = {
   ),
   layered: profile(
     "Strict layers \xB7 runtime projection",
-    "Modeled service use crosses only adjacent lower groups. To check static module dependencies independently, open Analysis \u2192 Architecture review and choose Static module.",
+    "Modeled service use crosses only adjacent lower groups. To check static module dependencies independently, choose Architecture review in the Menu and pick Static module.",
     layerRoles,
     layeredRules
   ),

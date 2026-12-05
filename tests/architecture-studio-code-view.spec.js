@@ -2,13 +2,15 @@
 // other elements, and Back, Show in diagram and Copy return the student to where they were.
 const { expect, test } = require('@playwright/test');
 const { a11yCheckpoint } = require('./a11y-helpers');
-const { loadExample, openStudio } = require('./helpers/architecture-studio');
+const { chooseView, loadExample, openMenu, openStudio, viewButton } = require('./helpers/architecture-studio');
 
 const audit = { feature: 'architecture-studio', include: '[data-architecture-studio]' };
 const button = (area, name) => area.getByRole('button', { name, exact: true });
 const canvas = studio => studio.getByRole('region', { name: 'Diagram canvas', exact: true });
 const properties = studio => studio.getByRole('region', { name: 'Properties', exact: true });
 const codeHeading = studio => studio.getByRole('heading', { name: /^Code for / });
+// The Code view's own Back, not the views panel's Back to the previous view.
+const codeBack = studio => button(studio.getByRole('region', { name: /^Code\b/ }), 'Back');
 const design = studio => studio.getByRole('region', { name: 'Your design', exact: true });
 const focusedLines = studio => design(studio).locator('.studio-code-line.is-focus');
 const decoder1Creation = 'decoder1 = platform.host("Compute").run(Decoder(), queue=16)';
@@ -31,7 +33,7 @@ test('a component opens as the line that creates it, and Back returns to it with
   await expect(canvas(studio)).toBeHidden();
   await a11yCheckpoint(page, 'Architecture Studio code view', audit);
 
-  await button(studio, 'Back').click();
+  await codeBack(studio).click();
   await expect(codeHeading(studio)).toHaveCount(0);
   await expect(button(canvas(studio), 'decoder1')).toHaveAttribute('aria-pressed', 'true');
   await expect(button(properties(studio), 'Show component decoder1 as code')).toBeFocused();
@@ -39,7 +41,7 @@ test('a component opens as the line that creates it, and Back returns to it with
 
 test('a name in the code leads to that element, and Back steps back through the links', async ({ page }) => {
   const studio = await openStudio(page);
-  await button(studio, 'Library').click();
+  await chooseView(studio, 'Library');
   await button(canvas(studio), 'Decoder').click();
   await button(properties(studio), 'Show component type Decoder as code').click();
   await expect(codeHeading(studio)).toHaveText('Code for component type Decoder');
@@ -56,7 +58,7 @@ test('a name in the code leads to that element, and Back steps back through the 
   await expect(design(studio)).toContainText(/send\(frame\)\s*selected element ends/);
   await expect(design(studio).getByRole('link', { name: /Code for port Decoder\.decode$/ })).toHaveCount(0);
 
-  await button(studio, 'Back').click();
+  await codeBack(studio).click();
   await expect(codeHeading(studio)).toHaveText('Code for component type Decoder');
   await expect(codeHeading(studio)).toBeFocused();
 });
@@ -85,7 +87,7 @@ test('Copy puts the shown code on the clipboard and says so', async ({ page, con
 
 test('code a later undo removed says so, on the open step and on the Back stack', async ({ page }) => {
   const studio = await openStudio(page);
-  await button(studio, 'Library').click();
+  await chooseView(studio, 'Library');
   await button(canvas(studio), 'Decoder').click();
   await button(properties(studio), 'Duplicate type').click();
   await expect(button(canvas(studio), 'DecoderCopy')).toBeFocused();
@@ -97,10 +99,10 @@ test('code a later undo removed says so, on the open step and on the Back stack'
   const gone = studio.getByText('This element is no longer in the design.', { exact: true });
   await expect(gone).toBeVisible();
   await expect(design(studio)).toHaveCount(0);
-  await button(studio, 'Back').click();
+  await codeBack(studio).click();
   await expect(codeHeading(studio)).toHaveText('Code for component type DecoderCopy');
   await expect(gone).toBeVisible();
-  await button(studio, 'Back').click();
+  await codeBack(studio).click();
   await expect(codeHeading(studio)).toHaveCount(0);
   await expect(canvas(studio)).toBeVisible();
 });
@@ -126,7 +128,7 @@ test('a component an undo removed says it is gone instead of showing its type, a
 test('a long class has a Skip code link that moves focus past the code', async ({ page }) => {
   const studio = await openStudio(page);
   await loadExample(studio, 'greenhouse-control', 'Greenhouse · sampled feedback and edge telemetry');
-  await button(studio, 'Library').click();
+  await chooseView(studio, 'Library');
   await button(canvas(studio), 'GrowingBed').click();
   await button(properties(studio), 'Show component type GrowingBed as code').click();
   const skip = studio.getByRole('link', { name: 'Skip code', exact: true });
@@ -137,7 +139,7 @@ test('a long class has a Skip code link that moves focus past the code', async (
 
 test('a host shows only the lines of the system that place components on it or bind them', async ({ page }) => {
   const studio = await openStudio(page);
-  await button(studio, 'Deployment').click();
+  await chooseView(studio, 'Deployment');
   await button(canvas(studio), 'Compute').click();
   await button(properties(studio), 'Show host Compute as code').click();
   await expect(codeHeading(studio)).toHaveText('Code for host Compute');
@@ -151,7 +153,7 @@ test('a host shows only the lines of the system that place components on it or b
 test('a host with nothing placed on it still has a Code view, which says so', async ({ page }) => {
   const studio = await openStudio(page);
   await loadExample(studio, 'checkout', 'Checkout microservices');
-  await button(studio, 'Deployment').click();
+  await chooseView(studio, 'Deployment');
   await button(canvas(studio), 'CheckoutHost2').click();
   await button(properties(studio), 'Show host CheckoutHost2 as code').click();
   await expect(codeHeading(studio)).toHaveText('Code for host CheckoutHost2');
@@ -164,7 +166,7 @@ test('a host with nothing placed on it still has a Code view, which says so', as
 test('Show element on a refused connector element change keeps the connector view on screen', async ({ page }) => {
   const studio = await openStudio(page);
   await loadExample(studio, 'notifications', 'Notification channel');
-  await button(studio, 'Library').click();
+  await chooseView(studio, 'Library');
   await button(canvas(studio), 'Open NoticeChannel connector').click();
   await button(studio, 'Customize').click();
   await button(canvas(studio), 'Deliver · reject').click();
@@ -177,7 +179,7 @@ test('Show element on a refused connector element change keeps the connector vie
 
 test('printed, the names that lead to other elements keep AA contrast on the code block', async ({ page }) => {
   const studio = await openStudio(page);
-  await button(studio, 'Library').click();
+  await chooseView(studio, 'Library');
   await button(canvas(studio), 'Decoder').click();
   await button(properties(studio), 'Show component type Decoder as code').click();
   // A port's view: the class around its method is not in focus, so its names sit on the plain code block.
@@ -252,14 +254,14 @@ test('an attachment leads to its connector, on to the framework connector class,
   await expect(framework(studio, 'Distribute')).toContainText('class Distribute:');
   await a11yCheckpoint(page, 'Architecture Studio code view of a framework class', audit);
 
-  await button(studio, 'Back').click();
+  await codeBack(studio).click();
   await expect(codeHeading(studio)).toHaveText('Code for framework class PublishSubscribe');
 });
 
 test('a connector element shows its framework class with the design\'s values, inside its connector\'s composition', async ({ page }) => {
   const studio = await openStudio(page);
   await loadExample(studio, 'notifications', 'Notification channel');
-  await button(studio, 'Library').click();
+  await chooseView(studio, 'Library');
   await button(canvas(studio), 'Open NoticeChannel connector').click();
   await canvas(studio).getByRole('button', { name: /^Transfer/ }).first().click();
   await button(properties(studio), 'Show connector element NoticeChannel.transfer as code').click();
@@ -305,7 +307,7 @@ test('a role of a customized connector type shows its line in the type\'s class 
   });
   model.connectorTypes[0].elements = [{ element: 'distribute', to: 'matching' }, { element: 'transfer', delayMs: 3 },
     { element: 'deliver', whenBusy: 'reject' }];
-  await studio.getByText('Project', { exact: true }).click();
+  await openMenu(studio);
   await studio.getByLabel('Open JSON design', { exact: true }).setInputFiles({
     name: 'customized.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(model)),
   });
@@ -344,7 +346,7 @@ test('an applied tactic shows the design\'s code before and after it, with its l
   await a11yCheckpoint(page, 'Architecture Studio code view of a tactic', audit);
 
   // Back returns to Styles and tactics, to the button that opened the code.
-  await button(studio, 'Back').click();
+  await codeBack(studio).click();
   await expect(codeHeading(studio)).toHaveCount(0);
   await expect(code).toBeFocused();
 });
@@ -380,7 +382,7 @@ test('a routing attachment in Behavior shows its output with the policy it passe
   await expect(focusedLines(studio)).toContainText(['# routing sees receiver state as it is',
     'self.dispatch: Output[Frame] = Output(self, routing=RoundRobin())']);
   await expect(studio.getByRole('region', { name: 'Framework: RoundRobin', exact: true })).toContainText('class RoundRobin(RoutingPolicy):');
-  await button(studio, 'Back').click();
+  await codeBack(studio).click();
   await expect(button(properties(studio), 'Show routing attachment Receiver.dispatch as code')).toBeFocused();
 });
 
@@ -424,8 +426,8 @@ test('an attachment of a pipe leads to the connector and on to the Buffer elemen
   await expect(codeHeading(studio)).toHaveText('Code for framework class Buffer');
   await expect(framework(studio, 'Buffer')).toContainText('class Buffer:');
 
-  await button(studio, 'Back').click();
-  await button(studio, 'Back').click();
+  await codeBack(studio).click();
+  await codeBack(studio).click();
   await expect(codeHeading(studio)).toHaveText('Code for connector pipe');
 });
 
@@ -461,7 +463,7 @@ test('switching to TypeScript keeps the element in focus and shows it in TypeScr
 
 test('switching to Java keeps the heading and shows the element as a Java class, down to its framework class', async ({ page }) => {
   const studio = await openStudio(page);
-  await button(studio, 'Library').click();
+  await chooseView(studio, 'Library');
   await button(canvas(studio), 'Decoder').click();
   await button(properties(studio), 'Show component type Decoder as code').click();
   await studio.getByLabel('Language', { exact: true }).selectOption('java');
@@ -475,7 +477,7 @@ test('switching to Java keeps the heading and shows the element as a Java class,
 
 test('switching to C++ keeps the heading and shows the element as a C++ class, down to its framework class', async ({ page }) => {
   const studio = await openStudio(page);
-  await button(studio, 'Library').click();
+  await chooseView(studio, 'Library');
   await button(canvas(studio), 'Decoder').click();
   await button(properties(studio), 'Show component type Decoder as code').click();
   await studio.getByLabel('Language', { exact: true }).selectOption({ label: 'C++' });
@@ -491,8 +493,8 @@ test('a watchdog in Availability opens as its creation, leads to its PingEcho co
   const studio = await openStudio(page);
   await loadExample(studio, 'watched-worker', 'Watched worker · ping/echo and restart');
   const views = studio.getByRole('group', { name: 'Studio views', exact: true });
-  await button(views, 'Availability').click();
-  await expect(button(views, 'Availability')).toHaveAttribute('aria-pressed', 'true');
+  await chooseView(studio, 'Availability');
+  await expect(viewButton(studio, 'Availability')).toHaveAttribute('aria-pressed', 'true');
   await button(canvas(studio), 'monitor').click();
   await button(properties(studio), 'Show component monitor as code').click();
   await expect(codeHeading(studio)).toHaveText('Code for component monitor');
@@ -510,13 +512,13 @@ test('a watchdog in Availability opens as its creation, leads to its PingEcho co
   await expect(framework(studio, 'PingEcho')).toContainText('Reply(timeout_ms=200, caller_waits=False),');
   await a11yCheckpoint(page, 'Architecture Studio code view of a monitoring connector class', audit);
 
-  await button(studio, 'Back').click();
-  await button(studio, 'Back').click();
+  await codeBack(studio).click();
+  await codeBack(studio).click();
   await expect(codeHeading(studio)).toHaveText('Code for component monitor');
   // The Architecture view leaves monitoring out, so Show in diagram returns to Availability with the watchdog selected.
   await button(studio, 'Show in diagram').click();
   await expect(codeHeading(studio)).toHaveCount(0);
-  await expect(button(views, 'Availability')).toHaveAttribute('aria-pressed', 'true');
+  await expect(viewButton(studio, 'Availability')).toHaveAttribute('aria-pressed', 'true');
   await expect(button(canvas(studio), 'monitor')).toHaveAttribute('aria-pressed', 'true');
 });
 
@@ -546,9 +548,9 @@ test('the files beside the code mark the shown element, open any class, and foll
   await expect(button(files(studio), 'Buffer.java')).toHaveAttribute('aria-current', 'true');
   await expect(button(files(studio), 'Decoder.java')).toBeVisible();
 
-  await button(studio, 'Back').click();
+  await codeBack(studio).click();
   await expect(codeHeading(studio)).toHaveText('Code for port Decoder.decode');
-  await button(studio, 'Back').click();
+  await codeBack(studio).click();
   await expect(codeHeading(studio)).toHaveText('Code for component decoder1');
 });
 

@@ -1,66 +1,8 @@
-.architecture-studio-page .studio-page-header {
-  position: relative;
-  z-index: 4;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: .4em .8em;
-  margin-block-end: .65em;
-  padding: 0;
-}
-
-body.architecture-studio-page #main-content .studio-page-header h1 {
-  flex: 1 0 auto;
-  margin: 0 !important;
-  font-size: 1.7em;
-  line-height: 1.15;
-}
-
-.architecture-studio-page .studio-page-header #togglesContainer {
-  padding: 0;
-  margin: 0;
-  gap: .35em .65em;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
-.architecture-studio-page .studio-page-header .toggle-label { text-transform: none; }
-.architecture-studio-page .studio-page-header #tts-read-btn { display: none; }
-.architecture-studio-page .studio-book-menu { position: relative; margin: 0; }
-
-.architecture-studio-page .studio-book-menu > summary {
-  padding: .25em .6em;
-  border: 1px solid var(--sebook-button-border);
-  border-radius: .35em;
-  background: var(--sebook-button-bg);
-  color: var(--sebook-button-text);
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.architecture-studio-page .studio-book-menu > summary:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: 2px;
-}
-
-.architecture-studio-page .studio-book-menu .sebook-sidebar-nav {
-  position: absolute;
-  inset-block-start: calc(100% + .2em);
-  inset-inline-end: 0;
-  inline-size: min(18em, calc(100vw - 2em));
-  max-block-size: 68vh;
-  overflow: auto;
-  border: 1px solid var(--sebook-button-border);
-  border-radius: .4em;
-  box-shadow: var(--sebook-shadow);
-}
-
 .architecture-studio {
   --diagram-paper: #f4f7fb;
   --diagram-grid: #b9cadd;
-  --diagram-wire: #506b86;
+  /* Connector lines, port outlines and card outlines: the Studio's line colour, which follows the theme. */
+  --diagram-wire: var(--studio-line);
   --diagram-compatible: #20694f;
   --diagram-shadow: 0 .45em 1.3em #20365628;
   --diagram-node-shadow: 0 2px 4px #2439511e;
@@ -70,35 +12,15 @@ body.architecture-studio-page #main-content .studio-page-header h1 {
 
 html.dark-mode .architecture-studio {
   --diagram-paper: #101c2b;
-  --diagram-grid: #3f5871;
-  --diagram-wire: #9bb5cf;
+  --diagram-grid: #2e455c;
   --diagram-compatible: #a5e9c5;
   --diagram-shadow: 0 .45em 1.3em #07101799;
   --diagram-node-shadow: 0 2px 4px #070e1780;
 }
 
-.architecture-studio .studio-controls {
-  position: relative;
-  z-index: 3;
-  padding: .75em .95em 0;
-}
-
-.architecture-studio .studio-toolbar { margin-block-end: .32em; }
-.architecture-studio .studio-toolbar h2 { margin: 0; min-inline-size: 0; }
-.architecture-studio .studio-toolbar > .studio-actions { align-items: center; }
-.architecture-studio .studio-toolbar h2::after,
+.architecture-studio .studio-float h2::after,
 .architecture-studio .studio-visual-panel h2::after,
 .architecture-studio .studio-visual-panel h3::after { display: none; }
-
-.architecture-studio .studio-primary-bar,
-.architecture-studio .studio-visual-header {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: .25em .6em;
-  min-inline-size: 0;
-}
 
 .architecture-studio .studio-view-switch {
   gap: .12em;
@@ -129,13 +51,6 @@ html.dark-mode .architecture-studio {
   border-inline-start: .44em solid currentColor;
 }
 
-.architecture-studio .studio-secondary-bar,
-.architecture-studio .studio-diagram-tools { align-items: center; gap: .4em; }
-.architecture-studio .studio-canvas-controls { align-items: center; gap: .25em; }
-
-.architecture-studio .studio-secondary-bar { position: relative; padding-block-end: .25em; }
-/* Its menus open inside the bar's own box, so a bar that wraps to the start of a line keeps them on screen. */
-.architecture-studio .studio-secondary-bar .studio-popover { position: static; }
 
 .architecture-studio .studio-popover {
   position: relative;
@@ -158,7 +73,7 @@ html.dark-mode .architecture-studio {
 
 .architecture-studio .studio-popover > summary::-webkit-details-marker { display: none; }
 
-.architecture-studio :is(.studio-popover > summary, .studio-guide summary, .studio-palette-toggle)::after {
+.architecture-studio :is(.studio-popover > summary, .studio-guide summary)::after {
   content: "";
   inline-size: .36em;
   block-size: .36em;
@@ -168,7 +83,7 @@ html.dark-mode .architecture-studio {
   transform: rotate(45deg);
 }
 
-.architecture-studio :is(.studio-popover[open] > summary, .studio-guide details[open] > summary, .studio-palette-toggle[aria-expanded="true"])::after {
+.architecture-studio :is(.studio-popover[open] > summary, .studio-guide details[open] > summary)::after {
   transform: rotate(225deg);
 }
 
@@ -189,7 +104,7 @@ html.dark-mode .architecture-studio {
   overflow: auto;
   min-inline-size: 0;
   padding: .65em;
-  border: 1px solid var(--studio-border);
+  border: 1px solid var(--studio-panel-edge);
   border-radius: .5em;
   background: var(--studio-bg);
   color: var(--studio-text);
@@ -213,47 +128,15 @@ html.dark-mode .architecture-studio {
 .architecture-studio .studio-run-readiness li button { text-align: start; overflow-wrap: anywhere; }
 
 .architecture-studio .studio-visual-panel { padding: .65em .85em .85em; margin-block-start: 0; }
-.architecture-studio .studio-visual-header {
-  position: relative;
-  z-index: 2;
-  justify-content: flex-start;
-  margin-block-end: .55em;
-}
 
-/* The frame anchors the palette's disclosure panels over the canvas board (isolated below), under the visual
-   header's popovers; Add stays on the first row of tools (baseline). */
-.architecture-studio .studio-palette-frame {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  align-items: baseline;
-  gap: .5em;
-  min-inline-size: 0;
-  max-inline-size: 100%;
-  margin-block-end: .48em;
-  padding-inline-start: .57em;
-  border-inline-start: .2em solid var(--studio-accent);
-}
-
-.architecture-studio .studio-palette-frame > span { flex: none; font-weight: 700; white-space: nowrap; }
-.architecture-studio .studio-palette-toggle { display: none; }
-.architecture-studio .studio-palette {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: .34em;
-  min-inline-size: 0;
-  max-block-size: 9em;
-  overflow: auto;
-  padding: .18em;
-}
-
-.architecture-studio .studio-diagram-commands { margin: 0; }
-.architecture-studio .studio-diagram-commands > summary { display: none; }
-.architecture-studio:has([data-studio-representation="dsl"][aria-selected="true"]) [data-studio-diagram-fit],
-.architecture-studio .studio-visual-header:has([data-studio-representation="dsl"][aria-selected="true"])
-  :is(.studio-diagram-commands, [data-studio-properties-toggle], [data-studio-diagram-alternate], .studio-diagram-settings, .studio-component-actions) { display: none; }
-.architecture-studio :is([data-studio-properties-toggle], [data-studio-properties-close]) { display: none; }
+/* The text view keeps only what works on the text: the canvas's own controls and the parts step aside; the build bar
+   keeps its Text button. */
+.architecture-studio:has([data-studio-representation-toggle][aria-pressed="true"])
+  :is(.studio-build-categories, [data-studio-parts-search], .studio-build-separator, .studio-parts-box, .studio-overlays,
+    .studio-zoom, [data-studio-diagram-fit], .studio-canvas-more,
+    [data-studio-properties-toggle], .studio-diagram-settings, .studio-component-actions, .studio-parts-add) { display: none; }
+/* Properties opens on demand only on a phone (css/architecture-studio-phone.css). */
+.architecture-studio [data-studio-properties-toggle] { display: none; }
 
 .architecture-studio .studio-component-menu:not([hidden]) {
   position: fixed;
@@ -269,7 +152,7 @@ html.dark-mode .architecture-studio {
   margin: 0;
   padding: .32em;
   overflow: auto;
-  border: 1px solid var(--studio-border);
+  border: 1px solid var(--studio-panel-edge);
   border-radius: .4em;
   background: var(--studio-bg);
   color: var(--studio-text);
@@ -295,47 +178,17 @@ html.dark-mode .architecture-studio {
   color: var(--studio-emphasis-text);
 }
 
-.architecture-studio :is(.studio-presentation-tabs, .studio-zoom, .studio-history) {
+.architecture-studio :is(.studio-zoom, .studio-history) {
   display: inline-flex;
   align-items: center;
 }
 
-.architecture-studio .studio-presentation-tabs {
-  gap: .18em;
-  border: 1px solid var(--studio-border);
-  border-radius: .45em;
-  padding: .14em;
-  background: var(--studio-surface);
-}
-
-.architecture-studio .studio-presentation-tabs button {
-  min-block-size: 1.9em;
-  padding: .14em .62em;
-  border-color: transparent;
-  background: transparent;
-}
-
-.architecture-studio .studio-presentation-tabs button[aria-selected="true"] {
-  border-color: var(--studio-accent);
-  background: var(--studio-emphasis);
-  color: var(--studio-emphasis-text);
-  font-weight: 700;
-}
-
-.architecture-studio .studio-presentation-tabs button[aria-selected="false"]:hover {
-  border-color: transparent;
-  background: var(--studio-bg);
-  color: var(--studio-text);
-}
-
 .architecture-studio .studio-history {
-  margin-inline-start: auto;
   border: 1px solid var(--studio-border);
   border-radius: .38em;
   background: var(--studio-bg);
 }
 
-.architecture-studio .studio-diagram-tools > button,
 .architecture-studio .studio-history button {
   border-color: transparent;
   background: transparent;
@@ -366,14 +219,6 @@ html.dark-mode .architecture-studio {
   font-variant-numeric: tabular-nums;
 }
 
-.architecture-studio .studio-visual-heading {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: .4em;
-}
-
-.architecture-studio .studio-visual-heading h2 { margin: 0; }
 .architecture-studio .studio-view-title-compact {
   position: absolute;
   inline-size: 1px;
@@ -389,33 +234,9 @@ html.dark-mode .architecture-studio {
 }
 
 .architecture-studio .studio-diagram-description:empty { display: none; }
-.architecture-studio .studio-diagram-prerequisite { margin-block-end: .55em; }
 
-/* Isolated, so the canvas overlays inside it (start card, gesture status) stay below the palette's panels. */
+/* Isolated, so the canvas overlays inside it (the empty-canvas card) stay below the parts boxes. */
 .architecture-studio .studio-diagram-board { position: relative; isolation: isolate; min-inline-size: 0; }
-
-.architecture-studio .studio-gesture-hud {
-  position: absolute;
-  z-index: 2;
-  inset: auto .45em .45em;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: .4em;
-  pointer-events: none;
-}
-
-.architecture-studio .studio-gesture-hud .studio-diagram-status:not(:empty) {
-  margin: 0;
-  padding: .2em .5em;
-  max-inline-size: 40em;
-  color: var(--studio-text);
-  background: var(--studio-bg);
-  border: 1px solid var(--studio-border);
-  border-radius: .35em;
-}
-
-.architecture-studio .studio-gesture-actions { pointer-events: auto; margin-inline-start: auto; }
 
 .architecture-studio .studio-diagram-workspace {
   display: grid;
@@ -434,7 +255,17 @@ html.dark-mode .architecture-studio {
   touch-action: pan-y;
   border: 1px solid var(--studio-border);
   border-radius: .42em;
-  background: radial-gradient(circle, var(--diagram-grid) .75px, transparent 1.15px) 0 0 / 21px 21px, var(--diagram-paper);
+  /* The grid is drawn on the diagram, not the window: the camera's pan and zoom (set by drawCamera) move and scale the
+     dots with the cards. A dot grows with the zoom but stays between .6px (visible) and 1.6px (not blotchy). */
+  --diagram-grid-spacing: calc(21px * var(--diagram-scale, 1));
+  --diagram-grid-dot: clamp(.6px, calc(.75px * var(--diagram-scale, 1)), 1.6px);
+  /* Zoomed far out the dots crowd into a texture that competes with the cards: below 50 % they fade, and at 30 % and
+     less they are gone. */
+  --diagram-grid-ink: color-mix(in srgb, var(--diagram-grid) clamp(0%, (var(--diagram-scale, 1) - .3) * 500%, 100%), transparent);
+  background:
+    radial-gradient(circle, var(--diagram-grid-ink) var(--diagram-grid-dot), transparent calc(var(--diagram-grid-dot) + .4px))
+      var(--diagram-pan-x, 0) var(--diagram-pan-y, 0) / var(--diagram-grid-spacing) var(--diagram-grid-spacing),
+    var(--diagram-paper);
   color: var(--studio-text);
 }
 
@@ -468,7 +299,11 @@ html.dark-mode .architecture-studio {
 }
 
 .architecture-studio .studio-diagram-route[data-kind="binding"] { stroke-dasharray: 6 4; }
-.architecture-studio .studio-diagram-route.is-selected { stroke: var(--studio-accent); stroke-width: 4; }
+.architecture-studio .studio-diagram-route.is-selected {
+  stroke: var(--studio-accent);
+  stroke-width: 5;
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--studio-accent) 70%, transparent));
+}
 .architecture-studio .studio-diagram-route.is-rewiring { stroke: var(--diagram-wire); stroke-width: 2; }
 
 .architecture-studio .studio-diagram-arrow {
@@ -503,7 +338,7 @@ html.dark-mode .architecture-studio {
   box-sizing: border-box;
   pointer-events: auto;
   padding: .36em;
-  border: 1px solid var(--studio-border);
+  border: 1px solid var(--studio-panel-edge);
   border-radius: .3em;
   background: var(--studio-bg);
   color: var(--studio-text);
@@ -514,7 +349,11 @@ html.dark-mode .architecture-studio {
 .architecture-studio .studio-diagram-node:is([data-kind="outcome"], [data-kind="workload"]) { background: var(--studio-surface); }
 /* Wide enough for the arrival and response line in two lines and for the Completes at / Arrives at handles side by side. */
 .architecture-studio .studio-diagram-node[data-kind="workload"] { inline-size: 19em; }
-.architecture-studio .studio-diagram-node.is-selected { border-color: var(--studio-accent); box-shadow: 0 0 0 2px var(--studio-accent); }
+.architecture-studio .studio-diagram-node.is-selected {
+  border-color: var(--studio-accent);
+  /* A solid accent ring, then a soft halo of the accent, so the selection reads at a glance in both themes. */
+  box-shadow: 0 0 0 3px var(--studio-accent), 0 0 18px 6px color-mix(in srgb, var(--studio-accent) 55%, transparent);
+}
 .architecture-studio .studio-diagram-node.is-selected .studio-diagram-node-label { color: var(--studio-emphasis-text); }
 
 .architecture-studio .studio-diagram-node-header {
@@ -701,7 +540,7 @@ html.dark-mode .architecture-studio {
   max-block-size: var(--diagram-height);
   min-inline-size: 0;
   overflow: auto;
-  border: 1px solid var(--studio-border);
+  border: 1px solid var(--studio-panel-edge);
   border-radius: .42em;
   padding: .8em;
   background: var(--studio-surface);
@@ -721,7 +560,7 @@ html.dark-mode .architecture-studio {
 .architecture-studio .studio-properties-heading h3 { margin: 0; }
 .architecture-studio .studio-diagram-selection-title { color: var(--studio-text); overflow-wrap: anywhere; }
 .architecture-studio .studio-diagram-properties .studio-field-grid { grid-template-columns: minmax(0, 1fr); }
-.architecture-studio .studio-diagram-properties .studio-form-card { border-color: var(--studio-divider); }
+.architecture-studio .studio-diagram-properties .studio-form-card { border-color: var(--studio-panel-edge); }
 .architecture-studio .studio-diagram-properties .studio-subgroup legend { background: transparent; color: var(--studio-text); }
 .architecture-studio .studio-notation-key { margin-block-start: .55em; }
 .architecture-studio .studio-notation-key p { margin-block: .3em 0; }
@@ -733,117 +572,14 @@ html.dark-mode .architecture-studio {
 }
 
 @media (max-width: 680px) {
-  body.sebook-layout.architecture-studio-page #main-content { padding: .65em !important; }
-  .architecture-studio-page .studio-page-header {
-    display: grid;
-    grid-template-columns: max-content minmax(0, 1fr);
-    gap: .35em .55em;
-    margin-block-end: .5em;
-  }
-  body.architecture-studio-page #main-content .studio-page-header h1 { grid-column: 1 / -1; }
-  .architecture-studio-page .studio-page-header #togglesContainer {
-    width: auto;
-    min-inline-size: 0;
-    justify-self: end;
-  }
-  .architecture-studio-page .studio-book-menu { position: static; }
-  .architecture-studio-page .studio-book-menu .sebook-sidebar-nav { inset-inline: 0 auto; }
   .architecture-studio { --diagram-height: clamp(21em, 52vh, 29em); }
-  .architecture-studio .studio-controls { padding: .45em .6em .2em; }
-  .architecture-studio .studio-toolbar { position: relative; margin-block-end: .2em; }
-  /* 9em of the heading's own size leaves the Full screen icon room on the name's row at 320 px. */
-  .architecture-studio .studio-toolbar h2 { flex: 1 1 9em; overflow-wrap: anywhere; }
   .architecture-studio .studio-run-readiness { position: static; }
   .architecture-studio .studio-run-readiness .studio-popover-body { inset-inline: 0; inline-size: auto; }
   .architecture-studio .studio-run-long-label { display: none; }
   .architecture-studio .studio-desktop-label { display: none; }
   .architecture-studio .studio-phone-label { display: inline; }
-  .architecture-studio .studio-visual-panel { padding: .4em .5em .5em; }
-  .architecture-studio .studio-visual-header { column-gap: .22em; margin-block-end: .4em; }
-  .architecture-studio .studio-primary-bar { gap: .15em; }
-  /* The six views share one row that scrolls sideways, so they cost one row of the screen with full touch targets. */
-  .architecture-studio .studio-view-switch {
-    flex-basis: 100%;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    overscroll-behavior-inline: contain;
-    scrollbar-width: thin;
-    /* Room for the focus outline, which the scrolling row would otherwise clip. */
-    padding: 3px;
-    margin: -3px;
-  }
-  .architecture-studio .studio-view-switch button { flex: none; min-block-size: 2.4em; padding-inline: .6em; }
-  .architecture-studio .studio-history { margin-inline-start: 0; }
-  .architecture-studio .studio-palette-frame { inline-size: 100%; margin-block-end: .36em; }
-  .architecture-studio .studio-palette-frame:has(.studio-palette-toggle:not([hidden])) {
-    border: 0;
-    padding-inline-start: 0;
-  }
-  .architecture-studio .studio-palette-frame:has(.studio-palette-toggle:not([hidden])) > span {
-    display: none;
-  }
-  .architecture-studio .studio-palette-toggle {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    gap: .48em;
-    padding-inline: .62em .72em;
-    border-color: var(--studio-accent);
-    background: var(--studio-emphasis);
-    color: var(--studio-emphasis-text);
-    font-weight: 700;
-  }
-  .architecture-studio .studio-palette-toggle[aria-expanded="false"]:not([hidden]) ~ .studio-palette {
-    overflow: visible;
-  }
-  .architecture-studio .studio-palette-toggle[aria-expanded="false"]:not([hidden]) ~ .studio-palette > :not(:first-child) {
-    display: none;
-  }
-  .architecture-studio .studio-palette-frame:has(.studio-palette-toggle[aria-expanded="true"]) { flex-wrap: wrap; }
-  .architecture-studio .studio-palette-toggle[aria-expanded="true"] ~ .studio-palette {
-    flex: 1 0 100%;
-    max-block-size: 15em;
-    padding: .45em;
-    border: 1px solid var(--studio-divider);
-    border-radius: .4em;
-    background: var(--studio-surface);
-  }
-  .architecture-studio .studio-diagram-commands { margin-inline-start: auto; }
-  .architecture-studio .studio-diagram-commands > summary {
-    display: list-item;
-    min-block-size: 2.2em;
-    padding: .28em .55em;
-    border: 1px solid var(--studio-border);
-    border-radius: .35em;
-    background: var(--studio-bg);
-    color: var(--studio-text);
-  }
-  .architecture-studio .studio-diagram-commands > .studio-diagram-tools {
-    position: absolute;
-    z-index: 5;
-    inset-block-start: calc(100% + .2em);
-    inset-inline-end: 0;
-    inline-size: min(21em, 100%);
-    padding: .56em;
-    border: 1px solid var(--studio-border);
-    border-radius: .4em;
-    background: var(--studio-bg);
-    box-shadow: var(--diagram-shadow);
-  }
-  .architecture-studio .studio-diagram-tools .studio-popover { position: static; }
-  .architecture-studio .studio-diagram-tools .studio-popover-body { inset-inline-end: 0; }
-  .architecture-studio .studio-secondary-bar { position: relative; inline-size: 100%; gap: .16em; padding: 0; }
-  .architecture-studio .studio-secondary-bar .studio-popover { position: static; }
-  .architecture-studio .studio-secondary-bar .studio-popover > summary {
-    min-block-size: 1.95em;
-    gap: .38em;
-    padding: .18em .4em;
-  }
-  .architecture-studio .studio-secondary-bar .studio-popover-body { inset-inline: 0; inline-size: auto; }
-  .architecture-studio .studio-diagram-properties { max-block-size: none; overflow: visible; }
 }
 
 @media print {
-  .architecture-studio-page .studio-book-menu,
   .architecture-studio .studio-run-readiness { display: none; }
 }

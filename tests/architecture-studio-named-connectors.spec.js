@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { showAllMeasurements } = require('./helpers/architecture-studio');
+const { chooseView, openMenu, paletteTool, showAllMeasurements, showText } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 
 const studioPath = '/SEBook/tools/architecture-studio';
@@ -32,7 +32,7 @@ function noticeBoard() {
 test('a learner can inspect the museum join and change its transfer timing in the library DSL', async ({ page }) => {
   await page.goto(studioPath);
   const studio = page.getByRole('region', { name: 'Architecture Studio workspace', exact: true });
-  await studio.getByText('Project', { exact: true }).click();
+  await openMenu(studio);
   await field(studio, 'Example design').selectOption('museum-workflow');
   await button(studio, 'Load example').click();
   await button(diagram(studio), 'both-clearances').click();
@@ -42,8 +42,8 @@ test('a learner can inspect the museum join and change its transfer timing in th
   }
   await expect(studio.getByRole('region', { name: 'Definition data' })).toContainText('original request');
 
-  await button(studio, 'Library').click();
-  await studio.getByRole('tab', { name: 'DSL', exact: true }).click();
+  await chooseView(studio, 'Library');
+  await showText(studio);
   const source = field(studio, 'DSL source');
   await expect(source).toHaveValue(/Protocol correlated-join;/);
   await source.fill((await source.inputValue()).replace('Protocol correlated-join;', 'Protocol correlated-join; Settings { Delay 2 ms; }'));
@@ -61,7 +61,7 @@ async function openModel(page, model) {
   await page.goto(studioPath);
   const studio = page.getByRole('region', { name: 'Architecture Studio workspace', exact: true });
   await expect(button(diagram(studio), 'receiver')).toBeVisible();
-  await studio.getByText('Project', { exact: true }).click();
+  await openMenu(studio);
   await field(studio, 'Open JSON design').setInputFiles({
     name: 'notices.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(model)),
   });
@@ -85,8 +85,8 @@ async function resultCell(table, rowName, header) {
 test('a named publish–subscribe connector delivers one event to each matching attachment', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   const studio = await openModel(page, noticeBoard());
-  await button(studio, 'Library').click();
-  const add = button(studio, 'Add Connector type');
+  await chooseView(studio, 'Library');
+  const add = await paletteTool(studio, 'Connector type');
   await expect(add).toBeVisible();
   await add.click();
   const type = properties(studio);
@@ -99,8 +99,8 @@ test('a named publish–subscribe connector delivers one event to each matching 
   await button(type, 'Save properties').click();
   await expect(button(diagram(studio), 'NoticeChannel')).toBeVisible();
 
-  await button(studio, 'Architecture').click();
-  await button(studio, 'Add NoticeChannel').click();
+  await chooseView(studio, 'Architecture');
+  await (await paletteTool(studio, 'NoticeChannel')).click();
   await expect(button(diagram(studio), 'noticeChannel1')).toBeVisible();
   await attach(studio, /send.*output on source/, /publish.*input on noticeChannel1/);
   for (const member of ['primary', 'matching', 'unmatched']) {
@@ -161,11 +161,11 @@ test('a connector type keeps its attachments when a role is renamed and the chan
   const studio = await openModel(page, model);
   const arm = role => button(diagram(studio), new RegExp(`announcements\\.${role} to primary\\.receive`));
   await expect(arm('deliver')).toBeVisible();
-  await button(studio, 'Library').click();
+  await chooseView(studio, 'Library');
   await button(diagram(studio), 'NoticeChannel').click();
   await field(properties(studio), 'Output role ID').fill('deliverNotice');
   await button(properties(studio), 'Save properties').click();
-  await button(studio, 'Architecture').click();
+  await chooseView(studio, 'Architecture');
   await expect(arm('deliverNotice')).toBeVisible();
   await expect(arm('deliver')).toHaveCount(0);
 
@@ -185,11 +185,11 @@ test('a connector type keeps its attachments when a role is renamed and the chan
 test('the named channel carries a publish–subscribe style claim in the GUI', async ({ page }) => {
   await page.goto(studioPath);
   const studio = page.getByRole('region', { name: 'Architecture Studio workspace', exact: true });
-  await studio.getByText('Project', { exact: true }).click();
+  await openMenu(studio);
   await field(studio, 'Example design').selectOption({ label: 'Notification channel' });
   await button(studio, 'Load example').click();
   await expect(studio.getByRole('heading', { name: 'Notification channel', exact: true })).toBeVisible();
-  await studio.getByText('Analysis', { exact: true }).click();
+  await openMenu(studio);
   await button(studio, 'Styles and tactics').click();
   const styles = studio.getByRole('region', { name: 'Styles and tactics', exact: true });
   await field(styles, 'Style profile').selectOption('publish-subscribe');
@@ -204,7 +204,7 @@ test('subscriber-filter captions sit alongside their own attachment and leave th
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(studioPath);
   const studio = page.getByRole('region', { name: 'Architecture Studio workspace', exact: true });
-  await studio.getByText('Project', { exact: true }).click();
+  await openMenu(studio);
   await field(studio, 'Example design').selectOption({ label: 'Notification channel' });
   await button(studio, 'Load example').click();
   const canvas = diagram(studio);

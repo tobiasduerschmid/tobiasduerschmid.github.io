@@ -4,7 +4,7 @@
 // analyzed here in Node with the same seed, so the tests pin what the page shows against what the engine measured.
 const { expect, test } = require('@playwright/test');
 const { a11yCheckpoint } = require('./a11y-helpers');
-const { openStudio, showAllMeasurements } = require('./helpers/architecture-studio');
+const { chooseView, expectDesignName, openMenu, openStudio, showAllMeasurements } = require('./helpers/architecture-studio');
 const { contrastOnPaper, paletteOf } = require('./print-helpers');
 const { watchedDesign } = require('../scripts/tests/helpers/architecture-studio-watch-models.js');
 
@@ -18,7 +18,8 @@ const band = studio => studio.getByRole('list', { name: 'Availability over time,
 const finding = (studio, text) => studio.getByRole('list', { name: 'Risks and nonrisks', exact: true })
   .getByRole('listitem').filter({ hasText: text });
 const overlayOn = (studio, element) => canvas(studio).getByRole('group', { name: `Overlays on ${element}`, exact: true });
-const viewButton = (studio, name) => button(studio.getByRole('group', { name: 'Studio views', exact: true }), name);
+const viewButton = (studio, name) => studio.getByRole('group', { name: 'Studio views', exact: true, includeHidden: true })
+  .getByRole('button', { name, exact: true, includeHidden: true });
 
 // Tables and the overlay read milliseconds to one decimal; tables read shares to one decimal of a percent, the overlay whole ones.
 const tenth = new Intl.NumberFormat('en', { maximumFractionDigits: 1 });
@@ -45,11 +46,11 @@ async function engineResult(design) {
 }
 
 async function openJson(studio, model) {
-  await studio.getByText('Project', { exact: true }).click();
+  await openMenu(studio);
   await studio.getByLabel('Open JSON design', { exact: true }).setInputFiles({
     name: 'design.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(model)),
   });
-  await expect(studio.getByRole('heading', { name: model.title, exact: true })).toBeVisible();
+  await expectDesignName(studio, model.title);
 }
 
 async function run(studio) {
@@ -163,7 +164,7 @@ test('the repair-time finding shows the worker, and its remedy focuses the watch
   await expect(viewButton(studio, 'Availability'), 'an availability finding opens the Availability view').toHaveAttribute('aria-pressed', 'true');
   await expect(button(canvas(studio), 'worker')).toBeFocused();
 
-  await button(studio, 'Results').click();
+  await chooseView(studio, 'Results');
   await button(repair, 'Set the interval of monitor').click();
   await expect(viewButton(studio, 'Availability')).toHaveAttribute('aria-pressed', 'true');
   await expect(button(canvas(studio), 'monitor')).toHaveAttribute('aria-pressed', 'true');
@@ -208,7 +209,7 @@ test('the results overlay shows the worker uptime and repair time, and the watch
     ` · up ${Math.round(measured.uptime.mean * 100)}% · repaired in ${tenth.format(measured.repair.meanMs)} ms`);
   await expect(overlayOn(studio, 'monitor')).toHaveText(`${whole.format(watch.detected)} detected · 0 unnecessary restarts`);
 
-  await viewButton(studio, 'Architecture').click();
+  await chooseView(studio, 'Architecture');
   await expect(overlayOn(studio, 'worker'), 'the Architecture shows what it shows without availability').toHaveText(/ served/);
   await expect(overlayOn(studio, 'worker')).not.toContainText(' · up ');
   await expect(button(canvas(studio), 'monitor')).toHaveCount(0);

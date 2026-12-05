@@ -2,7 +2,7 @@
  * The Version panel: the versions of the project as a radio group, and the version operations.
  *
  * A project of one version costs no header space: the Version control is hidden, and the first
- * new version is made with *New version from this one* under Project, through the same form.
+ * new version is made with *New version from this one* in the Menu's Project section, through the same form.
  * *Add example as version* sits in both places, each with its own choice of example.
  *
  * The panel owns its controls only. It computes each operation with the pure functions of
@@ -15,6 +15,7 @@
  *   changeProject(next, notice, change), // → Promise<boolean>; change is { renamed: [old, new] }, { deleted: name } or {}
  *   confirm(request),                 // the site's shared confirmation dialog
  *   examples,                         // [{ id, label, model }]
+ *   menu,                             // the Studio's Menu, { close({ focus }) }, which holds the Project section
  * }
  */
 import {
@@ -38,12 +39,11 @@ export function mountVersionPanel(root, host) {
   const form = get('form');
   const submitButton = get('submit');
   const firstVersion = root.querySelector('[data-studio-first-version]');
-  const projectSummary = root.querySelector('[data-studio-project] > summary');
   const field = name => {
     const container = root.querySelector(`[data-studio-version-field="${name}"]`);
     return { container, control: container.querySelector('input, select'), error: container.querySelector('.studio-version-error') };
   };
-  // The panel's example choice, and the Project popover's, which also serves Load example.
+  // The panel's example choice, and the Menu's Project section's, which also serves Load example.
   const fields = { name: field('name'), note: field('note'), example: field('example'), 'project-example': field('project-example') };
   let shownVersions;
   let formKind;
@@ -68,15 +68,21 @@ export function mountVersionPanel(root, host) {
     control.removeAttribute('aria-describedby');
   }
 
+  // The Version control and the Menu open below the same panel: one at a time. On a phone the Version control heads
+  // the Menu (editor-phone-layout.mjs) and opens inside it, so the Menu stays open.
+  panel.addEventListener('toggle', () => {
+    if (panel.open && !panel.closest('[data-studio-menu]')) host.menu.close();
+  });
+
   /** After an operation: the open version's radio in an open panel, else the control that shows the versions. */
   function focusOpenVersion() {
     if (panel.hidden) {
-      projectSummary.focus();
+      host.menu.close({ focus: true });
       return;
     }
-    // Project makes the first new version. Its menu closes then, so it does not stay open over the workspace
-    // while focus moves on to the Version control.
-    projectSummary.parentElement.open = false;
+    // The Menu's Project section makes the first new version. The Menu closes then, so it does not stay open over
+    // the workspace while focus moves on to the Version control.
+    host.menu.close();
     if (panel.open) list.querySelector('input:checked')?.focus();
     else panel.querySelector('summary').focus();
   }
@@ -133,7 +139,7 @@ export function mountVersionPanel(root, host) {
     panel.hidden = last;
     if (last) panel.open = false;
     firstVersion.hidden = !last;
-    if (last && hadFocus) projectSummary.focus();
+    if (last && hadFocus) host.menu.close({ focus: true });
   }
 
   function openForm(kind, opener) {
@@ -148,7 +154,7 @@ export function mountVersionPanel(root, host) {
     }
     fields.name.control.value = kind === 'branch' ? suggestName(project, open.name) : open.name;
     fields.note.control.value = kind === 'note' ? open.note ?? '' : '';
-    // The one form serves the Project popover (the first new version) and the panel: it opens under its opener's row.
+    // The one form serves the Menu's Project section (the first new version) and the panel: it opens under its opener's row.
     opener.closest('.studio-actions').after(form);
     form.hidden = false;
     const first = fields[forms[kind].fields[0]].control;
@@ -200,7 +206,7 @@ export function mountVersionPanel(root, host) {
     const confirmed = await host.confirm({
       trigger,
       title: `Delete version ${name}?`,
-      message: `This removes ${name} and its design from the project and cannot be undone. To keep a copy, cancel and choose Download this version under Project first.`,
+      message: `This removes ${name} and its design from the project and cannot be undone. To keep a copy, cancel and choose Download this version in the Menu first.`,
       confirmLabel: 'Delete version',
     });
     if (!confirmed) return;

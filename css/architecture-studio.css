@@ -1,10 +1,15 @@
 .architecture-studio {
   --studio-bg: #fff;
   --studio-surface: #f0f4f8;
-  --studio-text: #162e47;
-  --studio-muted: #455c72;
-  --studio-border: #708398;
-  --studio-divider: #cbd6e1;
+  --studio-text: #10263d;
+  --studio-muted: #2f4357;
+  /* Control edges (buttons, fields), outlines of panels, boxes, sheets and cards, and diagram lines: each at least 3:1
+     (lines 4.5:1) against what it sits on, so the structure reads without the shadows. Dividers inside a panel stay
+     quieter. The contrast targets are pinned by scripts/tests/architecture-studio-contrast.test.js. */
+  --studio-border: #566a80;
+  --studio-panel-edge: #5a6e83;
+  --studio-line: #46617c;
+  --studio-divider: #96a8bb;
   --studio-accent: #175a92;
   --studio-accent-text: #fff;
   --studio-emphasis: #e8f1fb;
@@ -14,7 +19,7 @@
   --studio-error-bg: #fff1ee;
   background: var(--studio-bg);
   color: var(--studio-text);
-  border: 1px solid var(--studio-divider);
+  border: 1px solid var(--studio-panel-edge);
   border-radius: .7em;
   margin-block: 1.2em;
   font-size: 1em;
@@ -26,9 +31,11 @@ html.dark-mode .architecture-studio {
   --studio-bg: #142130;
   --studio-surface: #1d2e41;
   --studio-text: #eef4fc;
-  --studio-muted: #bbccde;
-  --studio-border: #8298ae;
-  --studio-divider: #3d546b;
+  --studio-muted: #cfdcea;
+  --studio-border: #9ab0c6;
+  --studio-panel-edge: #8ba3bb;
+  --studio-line: #9bb5cf;
+  --studio-divider: #617b95;
   --studio-accent: #a2cefa;
   --studio-accent-text: #142b43;
   --studio-emphasis: #25435e;
@@ -41,16 +48,9 @@ html.dark-mode .architecture-studio {
   display: none !important;
 }
 
-.architecture-studio :is(.studio-controls, .studio-panel) {
+.architecture-studio .studio-panel {
   padding: clamp(.65em, 3vw, 1.4em);
   min-inline-size: 0;
-}
-
-.architecture-studio .studio-controls {
-  background: var(--studio-surface);
-  border-block-end: 1px solid var(--studio-divider);
-  border-start-start-radius: inherit;
-  border-start-end-radius: inherit;
 }
 
 .architecture-studio :is(h2, h3) {
@@ -67,20 +67,14 @@ html.dark-mode body.sebook-layout #main-content .architecture-studio h2 {
   color: var(--studio-text) !important;
 }
 
-body.sebook-layout #main-content .architecture-studio .studio-panel > h2::after { display: none; }
+body.sebook-layout #main-content .architecture-studio :is(.studio-panel > h2, .studio-sheet-heading h2)::after { display: none; }
 
-.architecture-studio :is(.studio-toolbar, .studio-files, .studio-actions, .studio-view-switch, .studio-name-form) {
+.architecture-studio :is(.studio-files, .studio-actions, .studio-view-switch, .studio-name-form) {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   gap: .55em;
   min-inline-size: 0;
-}
-
-.architecture-studio .studio-toolbar {
-  justify-content: space-between;
-  align-items: center;
-  margin-block-end: .85em;
 }
 
 .architecture-studio :is(.studio-notice, [data-studio-counts]) {
@@ -228,7 +222,6 @@ body.sebook-layout #main-content .architecture-studio .studio-panel > h2::after 
 }
 
 .architecture-studio .studio-diagnostics {
-  margin-block-start: .65em;
   border-inline-start: .2em solid var(--studio-error);
   padding: .4em .75em;
   color: var(--studio-error);
@@ -324,7 +317,7 @@ body.sebook-layout #main-content .architecture-studio .studio-panel > h2::after 
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 13em), 1fr));
   gap: 1px;
   margin: .85em 0 1.4em;
-  border: 1px solid var(--studio-divider);
+  border: 1px solid var(--studio-panel-edge);
   border-radius: .4em;
   background: var(--studio-divider);
   overflow: hidden;
@@ -399,7 +392,7 @@ body.sebook-layout #main-content .architecture-studio .studio-panel > h2::after 
 .architecture-studio .studio-outcome-card {
   padding: .7em .85em;
   background: var(--studio-surface);
-  border: 1px solid var(--studio-divider);
+  border: 1px solid var(--studio-panel-edge);
   border-radius: .42em;
   min-inline-size: 0;
 }
@@ -462,6 +455,8 @@ body.sebook-layout #main-content .architecture-studio .studio-panel > h2::after 
     --studio-text: #111;
     --studio-muted: #333;
     --studio-border: #626e78;
+    --studio-panel-edge: #626e78;
+    --studio-line: #46617c;
     --studio-divider: #bfc7ce;
     --studio-accent: #175a92;
     --studio-accent-text: #fff;
@@ -473,7 +468,7 @@ body.sebook-layout #main-content .architecture-studio .studio-panel > h2::after 
     margin: 0;
   }
 
-  .architecture-studio :is(.studio-controls, .studio-trace, [data-studio-panel]:not([data-studio-panel="results"])) {
+  .architecture-studio :is(.studio-float-row, .studio-trace, [data-studio-panel]:not([data-studio-panel="results"])) {
     display: none !important;
   }
 

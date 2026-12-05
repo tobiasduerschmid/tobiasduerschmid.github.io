@@ -1,4 +1,5 @@
 const { expect, test } = require('@playwright/test');
+const { chooseView, openMenu, viewButton } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 
 const audit = { feature: 'architecture-studio', include: '[data-architecture-studio]' };
@@ -14,7 +15,7 @@ async function openStudio(page) {
 }
 
 async function loadExample(studio, id, title) {
-  await studio.getByText('Project', { exact: true }).click();
+  await openMenu(studio);
   await studio.getByLabel('Example design', { exact: true }).selectOption(id);
   await button(studio, 'Load example').click();
   await expect(studio.getByRole('heading', { name: title, exact: true })).toBeVisible();
@@ -34,12 +35,12 @@ test('Find brings an off-screen instance into view and follows it to its device 
   await expect(decoder).toBeFocused();
   await expect(decoder).toBeInViewport();
   await expect(decoder).toHaveAttribute('aria-pressed', 'true');
-  await button(studio, 'Deployment').click();
+  await chooseView(studio, 'Deployment');
   await expect(decoder).toBeFocused();
   await expect(properties(studio).getByLabel('Assigned host')).toHaveValue('Compute');
   await button(properties(studio), 'Reveal in Architecture').click();
   await expect(decoder).toBeFocused();
-  await expect(button(studio, 'Architecture')).toHaveAttribute('aria-pressed', 'true');
+  await expect(viewButton(studio, 'Architecture')).toHaveAttribute('aria-pressed', 'true');
   await expect(button(studio, 'Undo')).toBeDisabled();
 });
 
@@ -95,7 +96,7 @@ test('Results leads with workload outcomes and opens the intended recorded execu
 
 test('Run readiness guides a blank design to the editors that unblock its first run', async ({ page }) => {
   const studio = await openStudio(page);
-  await studio.getByText('Project', { exact: true }).click();
+  await openMenu(studio);
   await button(studio, 'New design').click();
   await expect(studio.getByRole('heading', { name: 'Untitled architecture', exact: true })).toBeVisible();
 

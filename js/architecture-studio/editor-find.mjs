@@ -75,9 +75,13 @@ function matchLocations(entries, query) {
   return entries.filter(({ text }) => terms.every(term => text.includes(term))).sort((a, b) => rank(a) - rank(b));
 }
 
-/** Search authored diagram locations and pass the chosen target to the shared reveal operation. */
+/**
+ * Search authored diagram locations and pass the chosen target to the shared reveal operation. Every `[data-studio-find]`
+ * button opens the search (the run panel's, and the Menu's on a phone); closed without a choice, it returns focus to
+ * the button that opened it, or to another that is on screen when that one is not.
+ */
 export function mountStudioFind(root, { readModel, reveal, beforeOpen }) {
-  const opener = root.querySelector('[data-studio-find]');
+  const openers = [...root.querySelectorAll('[data-studio-find]')];
   const dialog = root.querySelector('[data-studio-find-dialog]');
   const form = dialog.querySelector('form');
   const query = form.querySelector('input');
@@ -87,7 +91,8 @@ export function mountStudioFind(root, { readModel, reveal, beforeOpen }) {
   let entries = [];
   let matches = [];
   let chosen = false;
-  let invoker = opener;
+  let invoker = openers[0];
+  const laidOut = element => element.isConnected && element.getClientRects().length > 0;
 
   function choose(entry) {
     chosen = true;
@@ -129,7 +134,7 @@ export function mountStudioFind(root, { readModel, reveal, beforeOpen }) {
     query.focus();
   }
 
-  opener.addEventListener('click', () => open(opener));
+  for (const opener of openers) opener.addEventListener('click', () => open(opener));
   dialog.querySelector('[data-studio-find-close]').addEventListener('click', () => dialog.close());
   query.addEventListener('input', render);
   form.addEventListener('submit', event => {
@@ -142,12 +147,13 @@ export function mountStudioFind(root, { readModel, reveal, beforeOpen }) {
     dialog.close();
   });
   dialog.addEventListener('close', () => {
-    if (!chosen) (invoker.isConnected ? invoker : opener).focus();
+    if (!chosen) (laidOut(invoker) ? invoker : openers.find(laidOut) ?? invoker).focus();
   });
+  // The book's links and switches in the Menu are page controls: Control+K there is the browser's.
   root.addEventListener('keydown', event => {
     if (event.defaultPrevented || event.isComposing || event.repeat || event.altKey || event.shiftKey ||
         event.ctrlKey === event.metaKey || event.key.toLowerCase() !== 'k' || event.target.isContentEditable ||
-        event.target.closest('input, textarea, select, [role="textbox"], dialog[open]')) return;
+        event.target.closest('input, textarea, select, [role="textbox"], dialog[open], [data-studio-menu-book]')) return;
     event.preventDefault();
     open(event.target);
   });

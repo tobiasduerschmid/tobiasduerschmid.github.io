@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { showAllMeasurements } = require('./helpers/architecture-studio');
+const { openMenu, showAllMeasurements } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 
 test('the trace can isolate one original request without changing result measurements', async ({ page }) => {
@@ -35,7 +35,9 @@ test('a recorded execution opens and focuses its exact editable wire', async ({ 
   await expect(wire).toBeInViewport();
   await expect(studio.getByRole('region', { name: 'Properties', exact: true })
     .getByRole('button', { name: 'Move destination', exact: true })).toBeVisible();
-  await studio.getByRole('button', { name: 'Back to request', exact: true }).click();
+  const back = studio.getByRole('button', { name: 'Back to request', exact: true });
+  await expect(back, 'the return link shows on the canvas, not only in the Menu').toBeVisible();
+  await back.click();
   await expect(source).toBeFocused();
   await expect(source).toBeInViewport();
   await expect(sequences.getByRole('status')).toContainText('Request contact:2');
@@ -44,7 +46,7 @@ test('a recorded execution opens and focuses its exact editable wire', async ({ 
 test('a concert trace shows one cue and its matched milestones in chronological order', async ({ page }) => {
   await page.goto('/SEBook/tools/architecture-studio');
   const studio = page.getByRole('region', { name: 'Architecture Studio workspace', exact: true });
-  await studio.getByText('Project', { exact: true }).click();
+  await openMenu(studio);
   await studio.getByLabel('Example design', { exact: true }).selectOption('show-cue-call');
   await studio.getByRole('button', { name: 'Load example', exact: true }).click();
   await expect(studio.getByRole('heading', { name: 'Concert cues · call–return', exact: true })).toBeVisible();

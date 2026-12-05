@@ -1,5 +1,5 @@
 const { expect, test } = require('@playwright/test');
-const { newVersion, openStudio, openVersion, renameOpenVersion, showVersions, versionSummary } = require('./helpers/architecture-studio');
+const { chooseView, menuToggle, newVersion, openMenu, openStudio, openVersion, renameOpenVersion, showText, showVersions, versionSummary } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 const { contrastOnPaper } = require('./print-helpers');
 
@@ -28,12 +28,8 @@ async function twoVersions() {
   };
 }
 
-async function showProject(studio) {
-  if (!await button(studio, 'New design').isVisible()) await studio.getByText('Project', { exact: true }).click();
-}
-
 async function openFile(studio, value, title) {
-  await showProject(studio);
+  await openMenu(studio);
   await studio.getByLabel('Open JSON design', { exact: true }).setInputFiles({
     name: 'design.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(value)),
   });
@@ -42,7 +38,7 @@ async function openFile(studio, value, title) {
 
 /** The text and file name of the download that `label` under Project starts. */
 async function download(studio, label) {
-  await showProject(studio);
+  await openMenu(studio);
   const pending = studio.page().waitForEvent('download');
   await button(studio, label).click();
   const file = await pending;
@@ -54,7 +50,7 @@ async function download(studio, label) {
 const storedDraft = page => page.evaluate(key => localStorage.getItem(key), draftKey);
 
 async function renameDesign(studio, name) {
-  await showProject(studio);
+  await openMenu(studio);
   await studio.getByLabel('Design name', { exact: true }).fill(name);
   await button(studio, 'Save design name').click();
   await expect(studio.getByRole('heading', { name, exact: true })).toBeVisible();
@@ -109,7 +105,7 @@ test('replacing several versions asks with their number', async ({ page }) => {
   const studio = await openStudio(page);
   await openFile(studio, await twoVersions(), 'Relay faster');
 
-  await showProject(studio);
+  await openMenu(studio);
   await button(studio, 'New design').click();
   const dialog = page.getByRole('dialog', { name: 'Replace all 2 versions?' });
   await expect(dialog).toContainText('Replacing the design removes all 2 versions of this project. Download JSON first if you want a copy.');
@@ -117,7 +113,7 @@ test('replacing several versions asks with their number', async ({ page }) => {
   await button(dialog, 'Cancel').click();
   await expect(studio.getByRole('heading', { name: 'Relay faster', exact: true })).toBeVisible();
 
-  await showProject(studio);
+  await openMenu(studio);
   await button(studio, 'New design').click();
   await button(dialog, 'Replace design').click();
   await expect(studio.getByRole('heading', { name: 'Untitled architecture', exact: true })).toBeVisible();
@@ -150,13 +146,13 @@ const savedStatus = (studio, text) => studio.getByRole('status').filter({ hasTex
 
 /** The Transfer delay field of the relay's alert wire, shown in Properties. */
 async function transferDelay(studio) {
-  await button(studio, 'Architecture').click();
+  await chooseView(studio, 'Architecture');
   await button(canvasOf(studio), /forwarder\.alert to alerts\.notify/).press('Enter');
   return propertiesOf(studio).getByLabel('Transfer delay (ms)', { exact: true });
 }
 
 async function showResults(studio) {
-  await button(studio, 'Results').click();
+  await chooseView(studio, 'Results');
   return studio.getByRole('region', { name: 'Results', exact: true });
 }
 
@@ -269,7 +265,7 @@ test('delete asks and keeps the others', async ({ page }) => {
   await showVersions(studio);
   await button(studio, 'Delete').click();
   const dialog = page.getByRole('dialog', { name: 'Delete version faster?' });
-  await expect(dialog).toContainText('This removes faster and its design from the project and cannot be undone. To keep a copy, cancel and choose Download this version under Project first.');
+  await expect(dialog).toContainText('This removes faster and its design from the project and cannot be undone. To keep a copy, cancel and choose Download this version in the Menu first.');
   await a11yCheckpoint(page, 'Confirmation before deleting a version', { feature: 'architecture-studio' });
   await button(dialog, 'Cancel').click();
   await expect(versionSummary(studio, 'faster')).toBeVisible();
@@ -290,7 +286,7 @@ test('the Version control appears with the second version and leaves with the la
   await newVersion(studio, 'faster');
   await expect(control).toBeVisible();
   await expect(savedStatus(studio, 'Created version faster from main.')).toBeVisible();
-  await showProject(studio);
+  await openMenu(studio);
   await expect(button(studio, 'New version from this one')).toBeHidden();
 
   await showVersions(studio);
@@ -298,15 +294,16 @@ test('the Version control appears with the second version and leaves with the la
   await button(page.getByRole('dialog', { name: 'Delete version faster?' }), 'Delete version').click();
   await expect(savedStatus(studio, 'Deleted version faster. Opened main.')).toBeVisible();
   await expect(control).toBeHidden();
-  await expect(studio.locator('summary').filter({ hasText: /^Project$/ })).toBeFocused();
+  await expect(menuToggle(studio)).toBeFocused();
   await a11yCheckpoint(page, 'Workspace header after the last but one version is deleted', checkpointScope);
 });
 
-test('the Project menu closes once it has made the first version', async ({ page }) => {
+test('the Menu closes once its Project section has made the first version', async ({ page }) => {
   const studio = await openStudio(page);
   await newVersion(studio, 'faster');
 
-  // Project made the version; it must not stay open over the workspace while focus is on the new Version control.
+  // The Menu made the version; it must not stay open over the workspace while focus is on the new Version control.
+  await expect(menuToggle(studio)).toHaveAttribute('aria-expanded', 'false');
   await expect(studio.getByLabel('Design name', { exact: true })).toBeHidden();
   // The text sits in a span of the control, so focus is asserted on the control itself.
   await expect(studio.locator('summary').filter({ hasText: /^Version: faster$/ })).toBeFocused();
@@ -318,12 +315,13 @@ test('the Project menu closes once it has made the first version', async ({ page
 test('with versions the tabs and menus keep their rows at 1280 px', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const studio = await openStudio(page);
-  const tab = button(studio, 'Architecture');
-  const project = studio.getByText('Project', { exact: true });
-  const rows = async () => [(await tab.boundingBox()).y, (await project.boundingBox()).y];
+  // At 1280 px the views are folded into the View button, which keeps its row like the Menu.
+  const tab = button(studio, 'View: Architecture');
+  const menu = menuToggle(studio);
+  const rows = async () => [(await tab.boundingBox()).y, (await menu.boundingBox()).y];
   const before = await rows();
   await newVersion(studio, 'faster');
-  await expect.poll(rows, { message: 'the view tabs and the Project menu stay on their rows' }).toEqual(before);
+  await expect.poll(rows, { message: 'the view tabs and the Menu stay on their rows' }).toEqual(before);
 });
 
 test('an example becomes a version', async ({ page }) => {
@@ -331,7 +329,7 @@ test('an example becomes a version', async ({ page }) => {
   await newVersion(studio, 'faster');
   await showVersions(studio);
   await studio.getByLabel('Example to add', { exact: true }).selectOption('pipeline');
-  // The Project popover, still open from the first new version, has its own Add example as version.
+  // The Menu's Project section has its own Add example as version; this one is the Version panel's.
   await button(studio.locator('[data-studio-version]'), 'Add example as version').click();
   await expect(savedStatus(studio, 'Added the example Inspection pipeline as version pipeline.')).toBeVisible();
   await expect(studio.getByRole('heading', { name: 'Inspection pipeline', exact: true })).toBeVisible();
@@ -356,7 +354,7 @@ test('work in flight at a switch stays in its own version', async ({ page }) => 
   await expect(await transferDelay(studio)).toHaveValue('0');
 
   // Unapplied text is not discarded without asking.
-  await studio.getByRole('tab', { name: 'DSL', exact: true }).click();
+  await showText(studio);
   const source = studio.getByLabel('DSL source', { exact: true });
   const typed = `${await source.inputValue()}\n// unapplied`;
   await source.fill(typed);
@@ -407,6 +405,8 @@ test('the panel works by keyboard and at 320 px', async ({ page }) => {
   await expect(button(studio, 'New version from this one')).toBeFocused();
 
   await page.setViewportSize({ width: 320, height: 720 });
+  // On a phone the Version control heads the Menu, still open.
+  await openMenu(studio);
   for (const dark of [false, true]) {
     await page.evaluate(on => document.documentElement.classList.toggle('dark-mode', on), dark);
     await expect(versions).toBeVisible();
@@ -454,7 +454,7 @@ function threeVersions() {
 }
 
 async function openComparison(studio) {
-  await studio.getByText('Analysis', { exact: true }).click();
+  await openMenu(studio);
   await button(studio, 'Compare versions').click();
   return studio.getByRole('region', { name: 'Compare versions', exact: true });
 }
@@ -470,11 +470,11 @@ async function runComparison(comparison, versions) {
 test('with one version the comparison says how to make another, and Project adds an example as a version', async ({ page }) => {
   const studio = await openStudio(page);
   const comparison = await openComparison(studio);
-  await expect(comparison).toContainText('Save another version to compare: open Project and choose New version from this one.');
+  await expect(comparison).toContainText('Save another version to compare: in the Menu, choose New version from this one.');
   await expect(button(comparison, 'Run and compare')).toBeHidden();
   await a11yCheckpoint(page, 'Compare versions with one version', checkpointScope);
 
-  await showProject(studio);
+  await openMenu(studio);
   await studio.getByLabel('Example design', { exact: true }).selectOption('pipeline');
   await button(studio, 'Add example as version').click();
   await expect(savedStatus(studio, 'Added the example Inspection pipeline as version pipeline.')).toBeVisible();
@@ -605,7 +605,7 @@ test('a comparison stops cleanly and keeps nothing of a superseded design', asyn
 
   await button(comparison, 'Run and compare').click();
   await expect(comparisonStatus(comparison, 'Running main (1 of 3)…')).toBeVisible();
-  await button(studio, 'Architecture').click();
+  await chooseView(studio, 'Architecture');
   await button(canvasOf(studio), /front\.done to worker\.take/).press('Enter');
   await propertiesOf(studio).getByLabel('Transfer delay (ms)', { exact: true }).fill('20');
   comparison = await openComparison(studio);

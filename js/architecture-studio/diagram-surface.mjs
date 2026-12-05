@@ -4,8 +4,10 @@ import { showAttachmentChooser } from './diagram-surface-chooser.mjs';
 import { containDeploymentItems, deploymentDropHost, hostLocalPlacement } from './diagram-surface-containment.mjs';
 import { diagramBounds, diagramBoxes, diagramGripPosition, diagramLabelBox, diagramPlacement, diagramPlacementOutline, diagramPosition, diagramRoute, diagramRouteLabel, portAlignmentShifts, sharedArea } from './diagram-surface-layout.mjs';
 import {
-  diagramEdge, diagramEndpointKey, diagramLayers, diagramNode, diagramOverlay, diagramTool, diagramToolChoice, diagramToolGroup, diagramToolMenu,
+  diagramEdge, diagramEndpointKey, diagramLayers, diagramNode, diagramOverlay,
 } from './diagram-surface-markup.mjs';
+import { mountDiagramParts } from './diagram-parts.mjs';
+import { largestFreeRect, revealDelta } from './workspace-insets.mjs';
 
 const viewMargin = 24;
 const minimumZoom = .2;
@@ -15,39 +17,6 @@ const paletteNotations = new Map([
   ['handler', 'action'], ['host', 'device'], ['host-role', 'host-role'], ['site', 'site'],
   ['outcome', 'action'], ['route', 'action'], ['state', 'state'], ['workload', 'action'],
 ]);
-
-const sameMenu = (tool, previous) => Boolean(tool.menu) && tool.menu === previous?.menu;
-
-/**
- * Split palette tools into runs: consecutive tools of one group share a run, and so do consecutive ungrouped
- * tools of one menu; any other ungrouped tool is a run of its own.
- */
-function paletteRuns(tools) {
-  const runs = [];
-  for (const tool of tools) {
-    const last = runs.at(-1);
-    const joins = last && tool.group === last.group && (tool.group !== undefined || sameMenu(tool, last.tools.at(-1)));
-    if (joins) last.tools.push(tool);
-    else runs.push({ group: tool.group, tools: [tool] });
-  }
-  return runs;
-}
-
-/**
- * Palette controls for one run: a button per tool, with consecutive tools of one menu behind its disclosure, and a
- * select for a choice (`choices`), showing the value `chosen(id)` returns.
- */
-function paletteControls(document, tools, chosen) {
-  const items = [];
-  for (const tool of tools) {
-    if (sameMenu(tool, items.at(-1)?.tools?.at(-1))) items.at(-1).tools.push(tool);
-    else items.push(tool.menu ? { menu: tool.menu, tools: [tool] } : { tool });
-  }
-  const control = tool => (tool.choices ? diagramToolChoice(document, tool, chosen(tool.id)) : diagramTool(document, tool));
-  return items.map(item => (item.menu
-    ? diagramToolMenu(document, item.menu, item.tools.map(tool => ({ button: control(tool), note: tool.note })))
-    : control(item.tool)));
-}
 
 function setPosition(element, { x, y }) {
   element.style.setProperty('--diagram-x', `${x}px`);
@@ -131,7 +100,8 @@ function wireLanes(routes) {
  * a diagnostic or a falsy value. add(toolId, point) may return a newly added node ID to reveal.
  * update(graph, { rows }) shows overlay rows (a Map from node ID to `{ kind, text, target?, action? }[]`)
  * at the end of each card; activating a row with a target calls follow(target). A palette choice shows
- * paletteChoice(id) and reports a change with choosePalette(id, value).
+ * paletteChoice(id) and reports a change with choosePalette(id, value). onZoom(scale) reports a new zoom, and
+ * onCamera() every pan or zoom, after which boxOnScreen(id) gives a card's new place.
  */
 export function mountDiagramSurface(viewport, callbacks) {
   const document = viewport.ownerDocument;
@@ -145,26 +115,33 @@ export function mountDiagramSurface(viewport, callbacks) {
   let structure;
   let positions;
   let selection;
+  // The build bar and its parts boxes (diagram-parts.mjs), once attachPalette mounts them.
   let palette;
-  let paletteSignature;
   let activePort;
   let activeRewire;
   let rejectedPort;
   let movingNode;
   let draggingTool = false;
+  // Whether the press now ending moved the camera: a pan's click must not end the selection.
+  let panned = false;
   let previewPoint;
   let hoverPort;
   let reportedZoom;
-  let alignEntry = false;
-  // A connector view opens fitted to the canvas width, once; afterwards the student's zoom and pan stay.
-  let fitEntryWidth = false;
   let boxes = new Map();
   // A box shown shifted to line its ports up with a neighbour's (portAlignmentShifts) → that shift.
   const portShifts = new WeakMap();
   let drawingBounds;
   let overlayRows = new Map();
   let overlaySignature;
-  let camera = { pan: { x: 0, y: 0 }, zoom: 1 };
+  // A camera the student has not moved yet keeps `entry`, how it opens ('corner', or 'width' for a connector's pipeline),
+  // and follows the panels and the drawing as they settle (seatEntryCamera); any pan, zoom or fit drops it.
+  let camera = { pan: { x: 0, y: 0 }, zoom: 1, entry: 'corner' };
+  // The floating panels over the canvas, in client px, and the free area they leave (freeArea), cached per viewport frame.
+  let obstacles = [];
+  // Where the canvas was when the panels were last measured (client px): the panels and the canvas scroll together in
+  // a scrolling workspace (a phone, a short window) or page, so the reported rectangles move with the canvas.
+  let obstaclesFrame = { left: 0, top: 0 };
+  let freeCache;
   const cameras = new Map();
   const cards = new Map();
   const ports = new Map();
@@ -177,9 +154,10 @@ export function mountDiagramSurface(viewport, callbacks) {
   function drawCamera() {
     const { pan, zoom } = camera;
     const { clientWidth, clientHeight } = viewport;
-    layers.stage.style.setProperty('--diagram-pan-x', `${pan.x}px`);
-    layers.stage.style.setProperty('--diagram-pan-y', `${pan.y}px`);
-    layers.stage.style.setProperty('--diagram-scale', zoom);
+    // The viewport paints the grid and passes the camera on to the stage, so the dots move and scale with the cards.
+    viewport.style.setProperty('--diagram-pan-x', `${pan.x}px`);
+    viewport.style.setProperty('--diagram-pan-y', `${pan.y}px`);
+    viewport.style.setProperty('--diagram-scale', zoom);
     // HTML and SVG share drawing coordinates. Each SVG covers only the part visible through the camera.
     const width = Math.max(1, clientWidth) / zoom;
     const height = Math.max(1, clientHeight) / zoom;
@@ -190,11 +168,94 @@ export function mountDiagramSurface(viewport, callbacks) {
       reportedZoom = zoom;
       callbacks.onZoom?.(zoom);
     }
+    callbacks.onCamera?.();
   }
 
   function panBy(dx, dy) {
     camera.pan.x += dx;
     camera.pan.y += dy;
+    camera.entry = undefined;
+    drawCamera();
+  }
+
+  /** The viewport's inner box in client px. */
+  function viewportFrame() {
+    const box = viewport.getBoundingClientRect();
+    return { left: box.left + viewport.clientLeft, top: box.top + viewport.clientTop,
+      width: viewport.clientWidth, height: viewport.clientHeight };
+  }
+
+  /**
+   * The largest part of the viewport no floating panel covers, in client px. It is computed once per set of panels and
+   * viewport frame, not on every pointer move. An empty rectangle means the panels leave no room.
+   */
+  /** The panels' rectangles where they are now (client px), moved as far as the canvas moved since they were measured. */
+  function currentObstacles(frame = viewportFrame()) {
+    const dx = frame.left - obstaclesFrame.left;
+    const dy = frame.top - obstaclesFrame.top;
+    return dx || dy ? obstacles.map(rect => ({ ...rect, left: rect.left + dx, top: rect.top + dy })) : obstacles;
+  }
+
+  function freeArea() {
+    const frame = viewportFrame();
+    const key = `${frame.left} ${frame.top} ${frame.width} ${frame.height}`;
+    if (freeCache?.key !== key) freeCache = { key, rect: largestFreeRect(frame, currentObstacles(frame)) };
+    return freeCache.rect;
+  }
+
+  /** Where the canvas's work goes: the free area, or the whole viewport when the panels leave no room. */
+  function workArea() {
+    const free = freeArea();
+    return free.width > 0 && free.height > 0 ? free : viewportFrame();
+  }
+
+  /** Whether the whole drawing, as the camera shows it, lies inside `area` (client px). */
+  function drawingInside(area, frame) {
+    const { x, y, width, height } = drawingBounds;
+    const left = frame.left + camera.pan.x + x * camera.zoom;
+    const top = frame.top + camera.pan.y + y * camera.zoom;
+    return left >= area.left && top >= area.top && left + width * camera.zoom <= area.left + area.width
+      && top + height * camera.zoom <= area.top + area.height;
+  }
+
+  /**
+   * Seat a camera the student has not moved (`camera.entry`), on the first view of a scope and whenever the panels or
+   * the viewport change until the student moves it. A connector's pipeline spans the width of the work area
+   * (widthFitCamera, which may shrink to legibleZoom). Every other drawing shows at 100 %, so each control on it keeps
+   * its 24 px target (WCAG 2.5.8): with no floating panels, or when the whole drawing fits the free area, the drawing's
+   * origin sits at the free area's corner; otherwise its top-left starts viewMargin inside the free area, clear of the
+   * panels, and the rest is reached by panning, Find, focus or *Fit diagram*. A drawing wholly inside the free area
+   * stays put through a change that keeps it inside (a status message that grows the bottom row does not shift it); one
+   * larger than the free area is anchored again, at its top-left, after every change.
+   */
+  function seatEntryCamera() {
+    const frame = viewportFrame();
+    if (!camera.entry || !drawingBounds || !frame.width || !frame.height) return;
+    // A box opened for a moment (transient) may cover the drawing; the camera stays clear of the lasting panels only.
+    const lasting = currentObstacles(frame).filter(rect => !rect.transient);
+    const steady = largestFreeRect(frame, lasting);
+    const area = steady.width > 0 && steady.height > 0 ? steady : frame;
+    if (camera.seated && drawingInside(area, frame)) return;
+    camera.seated = true;
+    const origin = { x: area.left - frame.left, y: area.top - frame.top };
+    if (camera.entry === 'width') {
+      const fitted = widthFitCamera(drawingBounds, area.width);
+      camera.zoom = fitted.zoom;
+      camera.pan = { x: origin.x + fitted.pan.x, y: origin.y + fitted.pan.y };
+      return;
+    }
+    const { x, y, width, height } = drawingBounds;
+    const fits = x >= 0 && y >= 0 && x + width <= area.width - viewMargin && y + height <= area.height - viewMargin;
+    camera.zoom = 1;
+    camera.pan = fits || !lasting.length ? { ...origin } : { x: origin.x + viewMargin - x, y: origin.y + viewMargin - y };
+  }
+
+  function setObstacles(rects) {
+    obstacles = rects;
+    const { left, top } = viewportFrame();
+    obstaclesFrame = { left, top };
+    freeCache = undefined;
+    seatEntryCamera();
     drawCamera();
   }
 
@@ -210,16 +271,20 @@ export function mountDiagramSurface(viewport, callbacks) {
   // must stay fixed under the cursor when changing zoom.
   function zoom(factor, clientX, clientY) {
     const { zoom: oldZoom } = camera;
-    const fitted = zoomToFit(drawingBounds, viewport.clientWidth, viewport.clientHeight);
+    // Zooming out stops at the whole drawing, as Fit shows it in the free part of the canvas.
+    const area = workArea();
+    const fitted = zoomToFit(drawingBounds, area.width, area.height);
     const floor = Math.min(minimumZoom, fitted, oldZoom);
     const zoom = Math.max(floor, Math.min(maximumZoom, oldZoom * factor));
     if (zoom === oldZoom) return;
-    const frame = viewport.getBoundingClientRect();
-    const anchorX = (clientX ?? frame.left + frame.width / 2) - frame.left - viewport.clientLeft;
-    const anchorY = (clientY ?? frame.top + frame.height / 2) - frame.top - viewport.clientTop;
+    const frame = viewportFrame();
+    // Without a pointer, zoom about the middle of the part of the canvas the panels leave free.
+    const anchorX = (clientX ?? area.left + area.width / 2) - frame.left;
+    const anchorY = (clientY ?? area.top + area.height / 2) - frame.top;
     camera.pan.x = anchorX - (anchorX - camera.pan.x) * zoom / oldZoom;
     camera.pan.y = anchorY - (anchorY - camera.pan.y) * zoom / oldZoom;
     camera.zoom = zoom;
+    camera.entry = undefined;
     drawCamera();
   }
 
@@ -241,13 +306,20 @@ export function mountDiagramSurface(viewport, callbacks) {
     }
   }, { passive: false });
 
-  function fit() {
-    const { clientWidth: width, clientHeight: height } = viewport;
-    if (!width || !height) return;
+  /** Centre the whole drawing in `area` (client px), as large as fits up to 100 %. */
+  function fitInto(area, frame) {
     const bounds = drawingBounds ?? diagramBounds(geometry, boxes.values());
-    camera.zoom = zoomToFit(bounds, width, height);
-    camera.pan.x = (width - bounds.width * camera.zoom) / 2 - bounds.x * camera.zoom;
-    camera.pan.y = (height - bounds.height * camera.zoom) / 2 - bounds.y * camera.zoom;
+    camera.zoom = zoomToFit(bounds, area.width, area.height);
+    camera.pan.x = area.left - frame.left + (area.width - bounds.width * camera.zoom) / 2 - bounds.x * camera.zoom;
+    camera.pan.y = area.top - frame.top + (area.height - bounds.height * camera.zoom) / 2 - bounds.y * camera.zoom;
+  }
+
+  /** Fit the whole drawing into the part of the canvas the panels leave free. */
+  function fit() {
+    const frame = viewportFrame();
+    if (!frame.width || !frame.height) return;
+    fitInto(workArea(), frame);
+    camera.entry = undefined;
     drawCamera();
   }
 
@@ -256,22 +328,24 @@ export function mountDiagramSurface(viewport, callbacks) {
     return { x: (clientX - frame.left) / camera.zoom, y: (clientY - frame.top) / camera.zoom };
   }
 
+  /** Pan just enough to bring `element` 12 px inside the part of the canvas no panel covers. */
   function ensureVisible(element) {
-    const frame = viewport.getBoundingClientRect();
-    const target = element.getBoundingClientRect();
-    const padding = 12;
-    const nearX = frame.left + padding;
-    const farX = frame.right - padding;
-    const nearY = frame.top + padding;
-    const farY = frame.bottom - padding;
-    const dx = target.left < nearX || target.width > farX - nearX ? nearX - target.left : Math.min(0, farX - target.right);
-    const dy = target.top < nearY || target.height > farY - nearY ? nearY - target.top : Math.min(0, farY - target.bottom);
+    const { left, top, width, height } = element.getBoundingClientRect();
+    const { dx, dy } = revealDelta({ left, top, width, height }, workArea(), []);
     if (dx || dy) panBy(dx, dy);
   }
 
   function reveal(id) {
     const card = cards.get(id)?.card;
     if (card) ensureVisible(card);
+  }
+
+  /** The client rectangle of node `id`'s card, or null when the diagram does not show it. */
+  function boxOnScreen(id) {
+    const card = cards.get(id)?.card;
+    if (!card?.isConnected) return null;
+    const { left, top, width, height } = card.getBoundingClientRect();
+    return { left, top, width, height };
   }
 
   /** The box where the layout put it, before any shift that lines its ports up. */
@@ -459,20 +533,10 @@ export function mountDiagramSurface(viewport, callbacks) {
   function reflow() {
     if (pointer.isDragging()) return;
     boxes = arrange(positions);
-    if (alignEntry && viewport.clientWidth) {
-      alignEntry = false;
-      const entry = boxes.values().next().value;
-      if (entry && viewport.clientWidth < 460 && !Object.keys(positions).length) {
-        camera.pan.y = Math.min(0, viewMargin - entry.y);
-      }
-    }
     drawCamera();
     drawPositions();
-    if (fitEntryWidth && viewport.clientWidth && drawingBounds) {
-      fitEntryWidth = false;
-      camera = widthFitCamera(drawingBounds, viewport.clientWidth);
-      drawCamera();
-    }
+    seatEntryCamera();
+    drawCamera();
   }
 
   function arrange(saved) {
@@ -890,9 +954,13 @@ export function mountDiagramSurface(viewport, callbacks) {
     const initial = { ...camera.pan };
     const { clientX, clientY } = event;
     pointer.start(event, {
-      begin: () => viewport.classList.add('is-panning'),
+      begin: () => {
+        panned = true;
+        viewport.classList.add('is-panning');
+      },
       move: next => {
         camera.pan = { x: initial.x + next.clientX - clientX, y: initial.y + next.clientY - clientY };
+        camera.entry = undefined;
         drawCamera();
       },
       finish: () => viewport.classList.remove('is-panning'),
@@ -927,11 +995,15 @@ export function mountDiagramSurface(viewport, callbacks) {
       add(id);
       return;
     }
-    const frame = viewport.getBoundingClientRect();
+    // Into the part of the canvas the panels leave free; when they leave none, at the middle of the viewport.
+    const free = freeArea();
+    const room = free.width > 0 && free.height > 0;
+    const frame = room ? free : viewportFrame();
     const visible = { ...toStage(frame.left + 12, frame.top + 12), width: (frame.width - 24) / camera.zoom,
       height: (frame.height - 24) / camera.zoom };
-    const preferred = boxes.size ? toStage(frame.left + frame.width * .32, frame.top + Math.min(160, frame.height * .33))
-      : toStage(frame.left + viewMargin, frame.top + viewMargin);
+    const preferred = !room ? toStage(frame.left + frame.width / 2, frame.top + frame.height / 2)
+      : boxes.size ? toStage(frame.left + frame.width * .32, frame.top + Math.min(160, frame.height * .33))
+        : toStage(frame.left + viewMargin, frame.top + viewMargin);
     add(id, diagramPlacement(geometry, boxes, preferred, visible));
   }
 
@@ -966,10 +1038,12 @@ export function mountDiagramSurface(viewport, callbacks) {
     callbacks.announce?.(`Choose a position on the diagram for ${card.node.label}. You can also use the move buttons.`);
   }
 
+  /** A tool dropped here lands on the canvas: inside the viewport and on no panel, while the panels leave room. */
   function receivesDrop(event) {
-    const frame = viewport.getBoundingClientRect();
-    return geometry.containsPoint({ x: frame.left, y: frame.top, width: frame.width, height: frame.height },
+    const within = rect => geometry.containsPoint({ x: rect.left, y: rect.top, width: rect.width, height: rect.height },
       event.clientX, event.clientY);
+    const free = freeArea();
+    return within(viewportFrame()) && free.width > 0 && free.height > 0 && !currentObstacles().some(within);
   }
 
   function paletteOutline(id) {
@@ -996,7 +1070,6 @@ export function mountDiagramSurface(viewport, callbacks) {
     pointer.start(event, {
       begin: () => {
         clearPlacement();
-        closeToolMenu();
         draggingTool = true;
         viewport.classList.add('is-placing');
       },
@@ -1014,76 +1087,34 @@ export function mountDiagramSurface(viewport, callbacks) {
   }
 
   function renderPalette() {
-    if (!palette || !graph) return;
-    const signature = JSON.stringify(graph.palette);
-    if (signature === paletteSignature) return;
-    const focused = palette.contains(document.activeElement) && document.activeElement.dataset;
-    const chosen = id => callbacks.paletteChoice?.(id);
-    palette.replaceChildren(...paletteRuns(graph.palette ?? []).flatMap(({ group, tools }) => {
-      const controls = paletteControls(document, tools, chosen);
-      return group === undefined ? controls : [diagramToolGroup(document, group, controls)];
-    }));
-    const restored = focused?.diagramTool ? `[data-diagram-tool="${CSS.escape(focused.diagramTool)}"]`
-      : focused?.diagramChoice && `[data-diagram-choice="${CSS.escape(focused.diagramChoice)}"]`;
-    if (restored) palette.querySelector(restored)?.focus({ preventScroll: true });
-    paletteSignature = signature;
+    if (palette && graph) palette.render(graph.palette ?? []);
   }
 
-  function setToolMenu(toggle, open) {
-    toggle.setAttribute('aria-expanded', String(open));
-    document.getElementById(toggle.getAttribute('aria-controls')).hidden = !open;
-  }
-
-  /** Close the open tool menu panel, if any; with `focus`, return focus to its button. Answers whether one was open. */
-  function closeToolMenu({ focus = false } = {}) {
-    const toggle = palette?.querySelector('[data-studio-kinds][aria-expanded="true"]');
-    if (!toggle) return false;
-    setToolMenu(toggle, false);
-    if (focus) toggle.focus();
-    return true;
-  }
-
+  /** Show the view's tools in the build bar inside `container`, whose parts place, drag and choose through this surface. */
   function attachPalette(container) {
-    palette = container;
-    paletteSignature = null;
-    const toolId = event => event.target.closest('[data-diagram-tool]:not(:disabled)')?.dataset.diagramTool;
-    const inToolMenu = target => target instanceof Element && Boolean(target.closest('.studio-palette-more'));
-    container.addEventListener('click', event => {
-      const menu = event.target.closest('[data-studio-kinds]');
-      if (menu) {
-        const open = menu.getAttribute('aria-expanded') !== 'true';
-        closeToolMenu();
-        setToolMenu(menu, open);
-        return;
-      }
-      const id = toolId(event);
-      if (!id) return;
-      // A tool placed from a panel over the canvas closes the panel, so the new element is not hidden behind it.
-      if (inToolMenu(event.target)) closeToolMenu();
-      placeTool(id);
-    });
-    container.addEventListener('pointerdown', event => {
-      const id = toolId(event);
-      if (id) dragTool(event, id);
-    });
-    container.addEventListener('change', event => {
-      const choice = event.target.closest('[data-diagram-choice]');
-      if (choice) callbacks.choosePalette?.(choice.dataset.diagramChoice, choice.value);
-    });
+    // Esc during a drag from the bar or a box cancels the drag, before it can close a box.
     container.addEventListener('keydown', event => {
-      if (event.key !== 'Escape' || event.defaultPrevented) return;
-      if (draggingTool) cancel();
-      else if (!closeToolMenu({ focus: true })) return;
+      if (event.key !== 'Escape' || event.defaultPrevented || !draggingTool) return;
+      cancel();
       event.preventDefault();
     });
-    // The panel covers part of the canvas: a press outside it, or focus moving out of it, closes it.
-    document.addEventListener('pointerdown', event => {
-      if (!inToolMenu(event.target)) closeToolMenu();
-    });
-    container.addEventListener('focusout', event => {
-      if (event.relatedTarget && !inToolMenu(event.relatedTarget)) closeToolMenu();
+    palette = mountDiagramParts(container, {
+      place: placeTool,
+      drag: dragTool,
+      choose: (id, value) => callbacks.choosePalette?.(id, value),
+      chosen: id => callbacks.paletteChoice?.(id),
     });
     renderPalette();
+  }
+
+  /** Close the parts boxes, as for another view. */
+  function closePalette() {
+    palette?.close();
+  }
+
+  /** Focus an available tool of the view, opening the box that holds it. Answers whether there was one to focus. */
+  function focusPaletteTool(toolId) {
+    return Boolean(palette?.focusTool(toolId));
   }
 
   function restoreFocus(previous) {
@@ -1182,9 +1213,7 @@ export function mountDiagramSurface(viewport, callbacks) {
       endConnection();
       clearPlacement();
       const previous = cameras.get(next.key);
-      camera = previous ?? { pan: { x: 0, y: 0 }, zoom: 1 };
-      alignEntry = !previous && next.key === 'topology';
-      fitEntryWidth = !previous && next.notation === 'connector';
+      camera = previous ?? { pan: { x: 0, y: 0 }, zoom: 1, entry: next.notation === 'connector' ? 'width' : 'corner' };
     }
     graph = next;
     viewport.dataset.notation = graph.notation ?? '';
@@ -1249,7 +1278,14 @@ export function mountDiagramSurface(viewport, callbacks) {
       else finishConnection(event);
       return;
     }
-    if (!target) { if (activePort) finishConnection(event); return; }
+    if (!target) {
+      if (activePort) finishConnection(event);
+      // A press on bare canvas (not the end of a pan, not on a control) ends the selection.
+      else if (!panned && !event.target.closest('button, a, input, select, textarea, summary, [role="menu"]')) {
+        callbacks.select(null);
+      }
+      return;
+    }
     const { diagramSelectNode: node, diagramPort: port, diagramEdge: edge, diagramOpen: open } = target.dataset;
     if (node) {
       select('node', node);
@@ -1262,6 +1298,9 @@ export function mountDiagramSurface(viewport, callbacks) {
   });
 
   viewport.addEventListener('pointerdown', event => {
+    // Once the student works on the canvas, the camera stays where they left it.
+    camera.entry = undefined;
+    panned = false;
     const grip = event.target.closest('[data-diagram-rewire]');
     const port = event.target.closest('[data-diagram-port]');
     const card = event.target.closest('[data-diagram-node]');
@@ -1311,7 +1350,7 @@ export function mountDiagramSurface(viewport, callbacks) {
     callbacks.remove(target);
   });
 
-  return { update, fit, zoom, panBy, positionOf, place, placeTool, attachPalette, moveBy, reveal, cancel,
+  return { update, fit, zoom, panBy, positionOf, place, placeTool, attachPalette, closePalette, focusPaletteTool, moveBy, reveal, boxOnScreen, cancel, setObstacles, currentObstacles, freeArea,
     beginAt(endpoint) {
       const origin = ports.get(diagramEndpointKey(endpoint));
       if (origin) startConnection(origin);

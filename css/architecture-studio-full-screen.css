@@ -1,14 +1,14 @@
 /* Full screen: the workspace covers the screen, in the browser's element full screen or, where the browser has
-   none (Safari on iPhone), over the window. The same layout serves both: the controls keep their height, and the
+   none (Safari on iPhone), over the window. The same layout serves both: the panels keep their places, and the
    diagram takes the rest of the screen. Print always shows the page layout. */
 
-/* The toggle leads the run actions at the end of the title row, the row's free space before it. It shows four corners
-   pointing out, or in while full screen is on, beside its label. */
+/* The toggle ends the run panel. It shows four corners pointing out, or in while full screen is on; its label is
+   visually hidden (css/architecture-studio-workspace.css) and its tooltip repeats it. */
 .architecture-studio .studio-full-screen-toggle {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: .4em;
-  margin-inline-start: auto;
 }
 .architecture-studio .studio-full-screen-icon {
   flex: none;
@@ -23,18 +23,6 @@
 .architecture-studio.studio-full-screen .studio-full-screen-enter,
 .architecture-studio:not(.studio-full-screen) .studio-full-screen-exit { display: none; }
 
-/* On a phone the icon alone fits beside the design name, above the run actions; the label still names it. */
-@media (max-width: 680px) {
-  .architecture-studio .studio-full-screen-toggle { justify-content: center; min-inline-size: 2.4em; padding-inline: .5em; }
-  .architecture-studio .studio-full-screen-label {
-    position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-}
 
 @media screen {
   html:has(.architecture-studio.studio-full-screen) { overflow: hidden; }
@@ -59,46 +47,42 @@
     margin: 0;
     border: 0;
     border-radius: 0;
-    overflow: auto;
-    overscroll-behavior: contain;
+    overflow: hidden;
   }
 
-  .architecture-studio.studio-full-screen > * { flex: none; }
+  /* The workspace fills the screen, as it fills the window in the page (css/architecture-studio-workspace.css). */
+  .architecture-studio.studio-full-screen > .studio-workspace {
+    flex: 1 1 0;
+    min-block-size: 0;
+    block-size: auto;
+  }
+}
 
-  /* The diagram fills what the controls leave: each box from the panel down to the canvas takes the remaining height. */
-  .architecture-studio.studio-full-screen > .studio-visual-panel,
-  .architecture-studio.studio-full-screen [data-studio-representation-pane="diagram"],
-  .architecture-studio.studio-full-screen .studio-diagram-board {
+/* Where the panels are laid out in the flow of the scrolling workspace (a phone or a short screen), the diagram fills
+   what they leave: each box from the panel down to the canvas takes the remaining height. */
+@media screen {
+  .architecture-studio:where(.studio-panels-in-flow).studio-full-screen .studio-workspace > .studio-visual-panel,
+  .architecture-studio:where(.studio-panels-in-flow).studio-full-screen [data-studio-representation-pane="diagram"],
+  .architecture-studio:where(.studio-panels-in-flow).studio-full-screen .studio-diagram-board {
     display: flex;
     flex-direction: column;
     flex: 1 0 auto;
   }
-  .architecture-studio.studio-full-screen [data-studio-representation-pane="diagram"] > * { flex: none; }
-  .architecture-studio.studio-full-screen .studio-diagram-workspace {
+  .architecture-studio:where(.studio-panels-in-flow).studio-full-screen [data-studio-representation-pane="diagram"] > * { flex: none; }
+  .architecture-studio:where(.studio-panels-in-flow).studio-full-screen .studio-diagram-workspace {
     flex: 1 0 auto;
     grid-template-rows: minmax(0, 1fr);
     align-items: stretch;
   }
   /* At least half the screen: when the controls need more, the workspace scrolls rather than squeezing the canvas. */
-  .architecture-studio.studio-full-screen .studio-diagram-viewport {
+  .architecture-studio:where(.studio-panels-in-flow).studio-full-screen .studio-diagram-viewport {
     flex: 1 0 auto;
     block-size: auto;
     min-block-size: max(16em, 50vh);
     min-block-size: max(16em, 50dvh);
   }
-  .architecture-studio.studio-full-screen .studio-diagram-properties {
+  .architecture-studio:where(.studio-panels-in-flow).studio-full-screen .studio-diagram-properties {
     min-block-size: 0;
     max-block-size: none;
-  }
-}
-
-/* On a narrow screen in full screen, Properties is a drawer below the canvas, opened on demand. */
-@media screen and (max-width: 680px) {
-  .architecture-studio.studio-full-screen :is([data-studio-properties-toggle], [data-studio-properties-close]) { display: inline-block; }
-  .architecture-studio.studio-full-screen:not(.studio-properties-open) .studio-diagram-properties { display: none; }
-  .architecture-studio.studio-full-screen.studio-properties-open .studio-diagram-workspace { grid-template-rows: minmax(13em, 1fr) auto; }
-  .architecture-studio.studio-full-screen.studio-properties-open .studio-diagram-properties {
-    max-block-size: min(60dvh, 26em);
-    overflow: auto;
   }
 }

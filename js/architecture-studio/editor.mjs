@@ -17,9 +17,18 @@ import { mountArchitectureReview } from './editor-review.mjs';
 import { mountStudioFind } from './editor-find.mjs';
 import { mountStudioFullScreen } from './editor-full-screen.mjs';
 import { mountStudioGuide } from './editor-guide.mjs';
+import { mountStudioMenu } from './editor-menu.mjs';
+import { mountStudioMessageFade } from './editor-message-fade.mjs';
+import { mountStudioPageChrome } from './editor-page-chrome.mjs';
+import { mountStudioPanels } from './editor-panels.mjs';
+import { mountStudioTopRow } from './editor-top-row.mjs';
+import { mountStudioThemeButton } from './editor-theme.mjs';
+import { focusedOpen, studioEscape } from './escape-order.mjs';
+import { setTooltip } from './editor-tooltip.mjs';
 import { mountVersionPanel } from './editor-versions.mjs';
 import { mountVersionComparison } from './editor-version-comparison.mjs';
 import { createRunCache } from './comparison-runs.mjs';
+import { createViewHistory, samePlace } from './editor-view-history.mjs';
 import { comparisonModel, versionOutcomes } from './version-comparison.mjs';
 
 const storageKey = 'architecture-studio-draft';
@@ -55,24 +64,23 @@ function errorMessage(error) {
 
 function historyShortcut(event) {
   const target = event.target;
+  // The book's links and switches in the Menu are page controls, not part of the design.
   if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey === event.metaKey ||
-    !(target instanceof Element) || target.isContentEditable || target.closest('input, textarea, select, [role="textbox"], dialog[open]')) return;
+    !(target instanceof Element) || target.isContentEditable ||
+    target.closest('input, textarea, select, [role="textbox"], dialog[open], [data-studio-menu-book]')) return;
   const key = event.key.toLowerCase();
   if (key === 'z') return event.shiftKey ? 'redo' : 'undo';
   if (key === 'y' && event.ctrlKey && !event.shiftKey) return 'redo';
 }
 
-/** On a phone the view tabs scroll sideways in one row: keep the pressed tab in that row's visible part. */
-function revealPressedTab(strip) {
-  const tab = strip.querySelector('[aria-pressed="true"]');
-  if (!tab) return;
-  const visible = strip.getBoundingClientRect();
-  const bounds = tab.getBoundingClientRect();
-  if (bounds.left < visible.left) strip.scrollLeft -= visible.left - bounds.left;
-  else if (bounds.right > visible.right) strip.scrollLeft += bounds.right - visible.right;
-}
+/** The first of `elements` laid out on the screen, if any. */
+const shown = elements => elements.find(element => element.getClientRects().length > 0);
 
 function mountStudio(root) {
+  mountStudioPageChrome(root);
+  const menu = mountStudioMenu(root, { describeView: () => (shownDiagramView() ? diagram.description() : '') });
+  mountStudioThemeButton(root);
+  mountStudioTopRow(root);
   mountStudioHints(root);
   const find = name => root.querySelector(`[data-studio-${name}]`);
   const title = find('title');
@@ -82,17 +90,25 @@ function mountStudio(root) {
   const diagnostics = find('diagnostics');
   const runButton = find('run');
   const cancelButton = find('cancel');
-  const undoButton = find('undo');
-  const redoButton = find('redo');
+  // Undo and Redo sit beside the design name, with copies in the canvas panel where the top row has no room for them
+  // (a phone, a narrow window): every copy acts and shows its state alike.
+  const undoButtons = [...root.querySelectorAll('[data-studio-undo]')];
+  const redoButtons = [...root.querySelectorAll('[data-studio-redo]')];
   const downloadVersionButton = find('download-version');
   const nameInput = find('name-form').querySelector('input');
   const example = find('example');
   const results = find('results');
+  const resultsPanel = results.closest('[data-studio-panel]');
+  const viewResultsButton = find('view-results');
+  const overlayButton = find('sheet-overlay');
   const returnButton = find('return-to-request');
-  const canvasControls = find('canvas-controls');
+  const viewBackButton = find('view-back');
+  const viewBackLabel = find('view-back-label');
   const views = [...root.querySelectorAll('[data-studio-view]')];
-  const viewTabs = root.querySelector('.studio-view-switch');
   const panels = [...root.querySelectorAll('[data-studio-panel]')];
+  const diagramPanel = panels.find(panel => panel.dataset.studioPanel === 'diagram');
+  // Every other view is a sheet over the diagram, which stays drawn beneath it.
+  const sheets = panels.filter(panel => panel !== diagramPanel);
   const draft = readDraft();
   const selections = new Map();
   // The open version's history; every other version's history and latest run wait in `otherVersions`.
@@ -124,6 +140,11 @@ function mountStudio(root) {
   let showEmptyWorkload = false;
   let waitingForRepair = false;
   let requestLink;
+  // The places the student looked at, for Back to the previous view; navigation only, never the design.
+  const viewHistory = createViewHistory();
+  let placePending = false;
+  // The diagram view a sheet's Back to the diagram returns to.
+  let lastDiagramView = 'topology';
   const showProblems = mountStudioProblems(diagnostics, showDiagramLocation);
   const showReadiness = mountStudioReadiness(root, showDiagramLocation);
 
@@ -142,7 +163,13 @@ function mountStudio(root) {
   }
 
   function refreshGuide() {
-    guide.update({ model, issues: readinessIssues, run: runState, emptyCanvas: diagram.showsEmptyArchitecture() });
+    guide.update({ model, issues: readinessIssues, run: runState });
+  }
+
+  /** Offer the latest run: View results while the sheet is closed, Show on the diagram once there is a result to show. */
+  function offerResults() {
+    viewResultsButton.hidden = runState !== 'current' || !resultsPanel.hidden;
+    overlayButton.hidden = runState !== 'current';
   }
 
   function performGuideAction(action) {
@@ -154,7 +181,7 @@ function mountStudio(root) {
   }
 
   function openProject() {
-    find('project').open = true;
+    menu.open();
     example.focus();
   }
 
@@ -189,23 +216,105 @@ function mountStudio(root) {
     return window.SebookConfirmation.confirm(request);
   }
 
+  /**
+   * Open `view`: a diagram view in the diagram panel, any other as a sheet over the diagram, which stays drawn beneath
+   * it and inert, so neither Tab nor a screen reader reaches the canvas behind the sheet. With `focus`, as from the
+   * Menu, a sheet's heading takes focus; otherwise focus stays where it was (the view button, or Run).
+   */
   function openView(view, { focus = false } = {}) {
     diagram.flushProperties();
     const visual = diagramViews.has(view);
-    canvasControls.hidden = !visual;
-    let active;
-    for (const panel of panels) {
-      panel.hidden = panel.dataset.studioPanel !== (visual ? 'diagram' : view);
-      if (!panel.hidden) active = panel;
-    }
+    if (visual) lastDiagramView = view;
+    for (const sheet of sheets) sheet.hidden = sheet.dataset.studioPanel !== view;
+    const active = sheets.find(sheet => !sheet.hidden);
+    diagramPanel.inert = !visual;
+    root.classList.toggle('studio-sheet-open', !visual);
     for (const button of views) {
       button.setAttribute('aria-pressed', String(button.dataset.studioView === view));
     }
-    revealPressedTab(viewTabs);
     if (visual) diagram.show(view);
-    for (const menu of root.querySelectorAll('.studio-primary-bar details[open], [data-studio-readiness][open], [data-studio-version][open]')) menu.open = false;
-    if (focus && !visual) active?.querySelector('h2')?.focus();
+    menu.close();
+    for (const popover of root.querySelectorAll('[data-studio-readiness][open], [data-studio-version][open]')) popover.open = false;
+    // The sheet's focusable heading, whatever its level (the Text sheet's is an h3 inside the diagram).
+    if (focus && active) active.querySelector('.studio-sheet-heading [tabindex="-1"]')?.focus();
+    offerResults();
     refreshGuide();
+    notePlace();
+  }
+
+  /** The panel on screen: the open sheet, or the diagram. */
+  const shownPanel = () => sheets.find(sheet => !sheet.hidden) ?? diagramPanel;
+
+  /**
+   * Leave a sheet for the diagram view shown last, as a diagram, not as text, with focus on that view's button (or the
+   * View menu that holds it), so the student continues from the views.
+   */
+  function backToDiagram() {
+    openView(lastDiagramView);
+    diagram.showDiagram();
+    const pressed = views.find(button => button.getAttribute('aria-pressed') === 'true' && !button.closest('[data-studio-menu]'));
+    const target = pressed?.getClientRects().length ? pressed : root.querySelector('[data-studio-view-fold]:not([hidden])');
+    target?.focus({ preventScroll: true });
+  }
+
+  /** The place on screen: the pressed view, and the nested scope open in it when it is a diagram. */
+  function currentPlace() {
+    const pressed = views.find(button => button.getAttribute('aria-pressed') === 'true');
+    if (!pressed) return null;
+    const view = pressed.dataset.studioView;
+    const scope = diagramViews.has(view) ? diagram.scope() : null;
+    return scope ? { view, scope: scope.key, label: scope.title } : { view, scope: null, label: pressed.textContent.trim() };
+  }
+
+  /**
+   * Record the place on screen in the view history once the current navigation settles: a jump that opens a view and
+   * then a scope inside it is one step back.
+   */
+  function notePlace() {
+    if (placePending) return;
+    placePending = true;
+    queueMicrotask(() => {
+      placePending = false;
+      renderViewBack();
+    });
+  }
+
+  /** Whether `place` can still open: a scope an Undo or a version switch removed cannot. */
+  const placeExists = place => place.scope === null || diagram.scopeExists(place.scope);
+
+  /** Bring the history up to the place on screen, forget places that no longer exist, and name the previous one. */
+  function renderViewBack() {
+    const place = currentPlace();
+    if (place) viewHistory.visit(place);
+    viewHistory.prune(placeExists);
+    const previous = viewHistory.peek();
+    const name = previous ? `Back to ${previous.label}` : 'Back';
+    viewBackButton.setAttribute('aria-disabled', String(!previous));
+    viewBackLabel.textContent = name;
+    setTooltip(viewBackButton, name);
+  }
+
+  /** Open `place` as choosing it would, without recording it again. */
+  function openPlace(place) {
+    if (!diagramViews.has(place.view)) {
+      openView(place.view);
+      return;
+    }
+    if (currentPlace()?.view !== place.view) openView(place.view);
+    diagram.restoreScope(place.scope);
+  }
+
+  function goBack() {
+    renderViewBack();
+    // A place that does not open as recorded is passed over, so every press changes the place on screen.
+    for (let place = viewHistory.back(); place; place = viewHistory.back()) {
+      openPlace(place);
+      if (samePlace(currentPlace(), place)) break;
+    }
+    renderViewBack();
+    // Focus stays on Back while it leads further back; once it has nowhere to go, it moves to the view's heading.
+    if (viewHistory.peek()) viewBackButton.focus({ preventScroll: true });
+    else shownPanel().querySelector('h2[tabindex="-1"]')?.focus();
   }
 
   const tools = mountStudioTools(root, {
@@ -222,6 +331,7 @@ function mountStudio(root) {
   const diagram = mountDiagramEditor(root, {
     commit, report, openView, showDiagramLocation, confirm, openDefinition: tools.openDefinition,
     getInspection: () => inspection, useTactic: tools.useTactic, editTactic: tools.editTactic, openStyles: tools.openStyles,
+    placeChanged: notePlace,
   });
 
   /** Open the element at `target` with its property `field` focused; a `value` is set there first, as one edit. */
@@ -236,7 +346,7 @@ function mountStudio(root) {
       diagram.flushProperties();
       return project;
     },
-    openVersion, changeProject, confirm, examples: studioExamples,
+    openVersion, changeProject, confirm, examples: studioExamples, menu,
   });
   const comparison = mountVersionComparison(root, {
     getProject() {
@@ -250,10 +360,16 @@ function mountStudio(root) {
       report(message);
     },
   });
+  mountStudioPanels(root, { onChange: rects => diagram.setObstacles(rects) });
+  mountStudioMessageFade(root);
   mountStudioFullScreen(root, { onChange: active => { if (!active) diagram.closePropertiesDrawer(); } });
   mountStudioFind(root, {
     readModel: () => model,
-    reveal: showDiagramLocation,
+    // Find may be opened from the Menu (on a phone), which closes once a place is chosen.
+    reveal(target) {
+      menu.close();
+      showDiagramLocation(target);
+    },
     beforeOpen() {
       diagram.flushProperties();
       diagram.cancelGesture();
@@ -283,7 +399,11 @@ function mountStudio(root) {
 
   function renderModel(focus, resetProject = false) {
     renderProjectControls();
-    title.textContent = model.title;
+    // A long name is cut short in the Menu panel; its tooltip shows it whole.
+    if (title.textContent !== model.title) {
+      title.textContent = model.title;
+      setTooltip(title, model.title);
+    }
     nameInput.value = model.title;
     const { instances, connections, workloads } = inspection.model;
     const namedConnectors = inspection.namedConnectors?.length ?? 0;
@@ -306,6 +426,8 @@ function mountStudio(root) {
     }
     showProblems(runProblems);
     diagram.update(model, { reset: resetProject, problems: runProblems });
+    // An edit, an Undo or a version switch can close the open scope or remove one Back would lead to.
+    notePlace();
     refreshGuide();
     if (focus) {
       const restored = [...root.querySelectorAll('[data-studio-focus]')]
@@ -323,11 +445,12 @@ function mountStudio(root) {
     message.textContent = stale ? 'Results are stale. Run the current design again.' : 'Run a simulation to see results here.';
     results.replaceChildren(message);
     results.removeAttribute('data-studio-result-ready');
+    offerResults();
   }
 
   function renderHistory() {
-    undoButton.setAttribute('aria-disabled', String(undoStack.length === 0));
-    redoButton.setAttribute('aria-disabled', String(redoStack.length === 0));
+    for (const button of undoButtons) button.setAttribute('aria-disabled', String(undoStack.length === 0));
+    for (const button of redoButtons) button.setAttribute('aria-disabled', String(redoStack.length === 0));
   }
 
   /** Make `next` the open version's design; `replacement` is a whole new project whose open design is `next`. */
@@ -400,7 +523,7 @@ function mountStudio(root) {
       from.push(snapshot);
       return false;
     }
-    if (hadFocus && !root.contains(document.activeElement)) (undo ? redoButton : undoButton).focus();
+    if (hadFocus && !root.contains(document.activeElement)) shown(undo ? redoButtons : undoButtons)?.focus();
     return true;
   }
 
@@ -430,6 +553,7 @@ function mountStudio(root) {
     otherVersions.clear();
     latestRun = undefined;
     compareWithChoice = undefined;
+    viewHistory.clear();
     openView('topology', { focus: true });
   }
 
@@ -596,12 +720,35 @@ function mountStudio(root) {
     return true;
   }
 
-  undoButton.addEventListener('click', () => restoreHistory('undo'));
-  redoButton.addEventListener('click', () => restoreHistory('redo'));
+  for (const button of undoButtons) button.addEventListener('click', () => restoreHistory('undo'));
+  for (const button of redoButtons) button.addEventListener('click', () => restoreHistory('redo'));
   returnButton.addEventListener('click', returnToRequest);
+  viewBackButton.addEventListener('click', goBack);
+  for (const sheet of sheets) sheet.querySelector('[data-studio-sheet-back]').addEventListener('click', backToDiagram);
+  // The Results overlay shows the latest run on the diagram, which only Architecture and Deployment carry.
+  overlayButton.addEventListener('click', () => {
+    diagram.showOverlay('results');
+    if (!['topology', 'deployment-diagram'].includes(lastDiagramView)) lastDiagramView = 'topology';
+    backToDiagram();
+  });
+  viewResultsButton.addEventListener('click', () => {
+    if (!returnToRequest()) openView('results', { focus: true });
+  });
   root.addEventListener('keydown', event => {
     const direction = historyShortcut(event);
     if (direction && restoreHistory(direction)) event.preventDefault();
+  });
+  // Escape closes an open popover (Version, Run readiness, Overlays, More) wherever focus is in the Studio, as the Menu
+  // does, focus back on its summary: the one holding focus, else the first open one unless another open thing holds
+  // focus (escape-order.mjs), and unless a control inside it or a dialog used that Escape first.
+  document.addEventListener('keydown', event => {
+    if (!studioEscape(root, event)) return;
+    const holder = focusedOpen(root);
+    const popover = holder ? holder.closest('details.studio-popover[open]') : root.querySelector('details.studio-popover[open]');
+    if (!popover || (holder && !popover.contains(holder) && popover !== holder)) return;
+    event.preventDefault();
+    popover.open = false;
+    popover.querySelector('summary').focus({ preventScroll: true });
   });
 
   for (const button of views) {
@@ -613,8 +760,7 @@ function mountStudio(root) {
         showDiagramLocation(counterpart);
         return;
       }
-      const wasInMenu = Boolean(button.closest('details'));
-      openView(destination, { focus: wasInMenu });
+      openView(destination, { focus: Boolean(button.closest('[data-studio-menu], details')) });
     });
   }
   find('name-form').addEventListener('submit', event => {
@@ -689,6 +835,7 @@ function mountStudio(root) {
         return startJob('analyze-variant', { model: variant }, onResult);
       },
     });
+    offerResults();
     refreshGuide();
   }
 
@@ -740,6 +887,7 @@ function mountStudio(root) {
   else if (hasDraft) saveStatus.textContent = 'Draft restored from this browser.';
   clearResults();
   renderModel();
+  notePlace();
 }
 
 for (const root of document.querySelectorAll('[data-architecture-studio]')) mountStudio(root);

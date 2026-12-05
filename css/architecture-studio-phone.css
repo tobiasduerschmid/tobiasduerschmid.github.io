@@ -1,0 +1,337 @@
+/* The Studio on a phone (spec section 9), at 680 px and below (phoneQuery in js/architecture-studio/editor-panels.mjs).
+
+   The workspace scrolls with the panels in its flow (editor-panels.mjs sets .studio-panels-in-flow), arranged so the
+   canvas takes the rest of the screen:
+   - one top bar: Menu, the View menu (the views always folded, editor-top-row.mjs), Run and Full screen; the design
+     name, Find, the Version control, Run readiness and the simulation help head the Menu (editor-phone-layout.mjs);
+   - the design path below the bar;
+   - the canvas, with Add and Text at its bottom left (Add opens the parts as a bottom sheet, diagram-parts.mjs) and,
+     while something is selected, its toolbar at its top with Properties; the notation key below it;
+   - the bottom row: the status line, and the canvas panel with Undo, Redo, Fit and More canvas actions (the zoom,
+     Reset layout, the pan buttons, Overlays, the canvas help and Hide panels). On a tall phone it stays pinned to
+     the bottom of the scrolling workspace.
+   Properties and the parts open as bottom sheets over the screen's bottom edge. Colors come from the Studio's tokens,
+   which follow html.dark-mode; none of this prints (print shows the page layout). */
+
+@media screen and (width <= 680px) {
+  /* The workspace: the visual panel grows into the height the bars leave, and so does a sheet in its place. */
+  .architecture-studio > .studio-workspace > .studio-visual-panel,
+  .architecture-studio > .studio-workspace > .studio-panel:not(.studio-visual-panel, [hidden]) {
+    flex: 1 0 auto;
+  }
+
+  /* One top bar: the row is the panel, its three panels plain groups inside it. */
+  .architecture-studio .studio-float-row-top {
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: .2em;
+    margin: var(--studio-float-gap) var(--studio-float-gap) 0;
+    padding: var(--studio-float-padding);
+    border: 1px solid var(--studio-panel-edge);
+    border-radius: var(--studio-float-radius);
+    background: var(--studio-bg);
+    box-shadow: var(--studio-float-shadow);
+    pointer-events: auto;
+  }
+
+  .architecture-studio .studio-float-row-top > .studio-float {
+    gap: .2em;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .architecture-studio .studio-float-row-top > .studio-menu-panel,
+  .architecture-studio .studio-float-row-top > .studio-run-panel {
+    flex: none;
+    min-inline-size: 0;
+  }
+
+  .architecture-studio .studio-float-row-top > .studio-views-panel {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+  }
+
+  /* In the bar: the Menu button, Back to the previous view while there is one, the View menu, Run and Full screen. */
+  .architecture-studio .studio-menu-panel > :is(.studio-design-title, .studio-history, .studio-scope-controls),
+  .architecture-studio .studio-run-panel > :is([data-studio-find], .studio-theme-toggle),
+  .architecture-studio .studio-views-panel > .studio-view-back[aria-disabled="true"] { display: none; }
+
+  /* The View menu takes the bar's free room and shows the current view's name, cut short past it; its name still
+     begins "View:". */
+  /* As specific as the rule that keeps every panel control at its size (architecture-studio-workspace.css). */
+  .architecture-studio .studio-float-row-top > .studio-views-panel > .studio-view-fold {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: start;
+  }
+
+  .architecture-studio .studio-view-fold-prefix {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* The views list and the Menu open below the bar, inside the screen. */
+  .architecture-studio .studio-views-folded > .studio-view-switch {
+    inset-inline-start: 0;
+    transform: none;
+  }
+
+  .architecture-studio .studio-menu { inline-size: calc(100vw - 2 * var(--studio-float-gap)); }
+
+  /* The head of the Menu: Find, then the Version control, Run readiness and the simulation help; an open disclosure
+     spreads below them, in the Menu's flow. */
+  .architecture-studio .studio-menu-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .4em .5em;
+    margin-block-end: .85em;
+    padding-block-end: .75em;
+    border-block-end: 1px solid var(--studio-divider);
+  }
+
+  .architecture-studio .studio-menu-head > details[open] { flex: 1 1 100%; }
+
+  .architecture-studio .studio-menu-head > .studio-design-title {
+    flex: 1 1 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .architecture-studio .studio-menu-head .studio-popover-body {
+    position: static;
+    inline-size: auto;
+    max-inline-size: none;
+    margin-block-start: .4em;
+    box-shadow: none;
+  }
+
+  /* The design path below the bar. */
+  .architecture-studio .studio-workspace > .studio-guide {
+    align-self: flex-start;
+    max-inline-size: calc(100% - 2 * var(--studio-float-gap));
+    margin: var(--studio-float-gap) var(--studio-float-gap) 0;
+  }
+
+  /* The visual panel: the breadcrumb inside an assembly or a behavior, then the canvas, which takes the rest. */
+  .architecture-studio .studio-visual-panel {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--studio-float-gap);
+    min-block-size: 16em;
+    padding: var(--studio-float-gap);
+  }
+
+  /* No stacking context of its own (a flex item's z-index would make one), so the parts sheet inside comes over the
+     bottom row. */
+  .architecture-studio .studio-visual-panel > .studio-float-column-start {
+    position: static;
+    z-index: auto;
+    margin: 0;
+  }
+
+  .architecture-studio .studio-visual-panel > [data-studio-representation-pane="diagram"]:not([hidden]) {
+    position: relative;
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-block-size: 0;
+  }
+
+  .architecture-studio [data-studio-representation-pane="diagram"] > .studio-diagram-workspace {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    align-items: stretch;
+    min-block-size: 0;
+  }
+
+  .architecture-studio .studio-diagram-workspace > .studio-diagram-board {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .architecture-studio .studio-diagram-viewport {
+    flex: 1 1 auto;
+    block-size: auto;
+    min-block-size: 14em;
+  }
+
+  /* Add and Text at the canvas's bottom left, above the notation key (whose height editor-panels.mjs measures); the
+     parts open from Add as a bottom sheet (below). */
+  .architecture-studio .studio-build {
+    position: absolute;
+    z-index: 4;
+    inset-block-end: calc(var(--studio-notation-block-size, 0px) + 3 * var(--studio-float-gap));
+    inset-inline-start: calc(2 * var(--studio-float-gap));
+    inline-size: auto;
+    flex-wrap: nowrap;
+  }
+
+  /* The open sheet comes over the bottom row too. */
+  .architecture-studio .studio-build:has(> .studio-parts-box:not([hidden])) { z-index: 20; }
+
+  .architecture-studio .studio-build-bar {
+    flex-direction: row;
+    inline-size: auto;
+  }
+
+  .architecture-studio .studio-build-bar > :is(.studio-build-categories, [data-studio-parts-search], .studio-build-separator) {
+    display: none;
+  }
+
+  .architecture-studio .studio-build-bar > :is(.studio-parts-add, [data-studio-representation-toggle]) {
+    flex-direction: row;
+    gap: .35em;
+    padding-inline: .6em;
+  }
+
+  .architecture-studio .studio-build-bar > .studio-build-button.studio-parts-add:not([hidden]) { display: flex; }
+
+  /* Beside the text only Text stays. */
+  .architecture-studio:has([data-studio-representation-toggle][aria-pressed="true"]) .studio-build-bar > .studio-build-button.studio-parts-add {
+    display: none;
+  }
+
+  /* The notation key below the canvas. */
+  .architecture-studio .studio-notation-key {
+    flex: none;
+    align-self: flex-start;
+    margin: 0;
+    padding: var(--studio-float-padding) .6em;
+  }
+
+  /* The path's chip names the step on one line; the marks of every step wait in the overview it opens. */
+  .architecture-studio .studio-workspace > .studio-guide .studio-guide-marks { display: none; }
+
+  /* The selection toolbar across the canvas's top while something is selected, with Properties at its end. */
+  .architecture-studio .studio-selection-toolbar:not([hidden]) {
+    position: absolute;
+    z-index: 4;
+    inset-block-start: var(--studio-float-gap);
+    inset-inline: var(--studio-float-gap) auto;
+    max-inline-size: calc(100% - 2 * var(--studio-float-gap));
+    flex-wrap: wrap;
+    white-space: normal;
+  }
+
+  .architecture-studio [data-studio-properties-toggle]:not([hidden]) { display: inline-block; }
+
+  /* Bottom sheets: Properties on demand, and the parts from Add, over the screen's bottom edge. */
+  .architecture-studio .studio-diagram-workspace > .studio-diagram-properties,
+  .architecture-studio .studio-parts-box,
+  .architecture-studio .studio-parts-box[data-studio-parts-box="nested"] {
+    position: fixed;
+    z-index: 20;
+    inset: auto 0 0;
+    box-sizing: border-box;
+    inline-size: auto;
+    max-inline-size: none;
+    max-block-size: min(70dvh, 34em);
+    margin: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: .5em .75em .85em;
+    border-width: 1px 0 0;
+    border-radius: 16px 16px 0 0;
+  }
+
+  .architecture-studio:not(.studio-properties-open) .studio-diagram-workspace > .studio-diagram-properties { display: none; }
+
+  /* A sheet's heading row: Back (inside the parts), the heading, then its close button. */
+  .architecture-studio .studio-parts-heading { justify-content: flex-start; padding-inline-start: 0; }
+  .architecture-studio .studio-parts-heading > h3 { flex: 1 1 auto; }
+
+  .architecture-studio .studio-parts-back {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 2.4em;
+    border-color: transparent;
+    background: transparent;
+    color: var(--studio-text);
+  }
+
+  .architecture-studio .studio-parts-back[hidden] { display: none; }
+  .architecture-studio .studio-parts-back > .studio-parts-chevron { inline-size: 1.1em; block-size: 1.1em; }
+
+  /* A category of the sheet's first level: its name, how many parts it holds, and a chevron. */
+  .architecture-studio .studio-parts-list :is(.studio-parts-nested, .studio-diagram-tool) { min-block-size: 44px; }
+
+  /* The bottom row: the status line, and the canvas panel at the end, which keeps to one row. */
+  .architecture-studio .studio-float-row-bottom { align-items: flex-end; }
+
+  /* The status line takes a line of its own above the canvas panel while it has something to say; silent, its live
+     regions stay in place and take no room. */
+  .architecture-studio .studio-float-row > .studio-float-stack {
+    flex: 1 1 100%;
+    align-items: stretch;
+  }
+
+  .architecture-studio .studio-float-row > .studio-float-stack:not(:has(.studio-diagnostics:not(:empty),
+    .studio-diagram-status:not(:empty), .studio-gesture-actions > button:not([hidden]),
+    .studio-status-line > span:not(:empty), .studio-status-panel > button:not([hidden]))) {
+    flex: 0 0 0;
+    gap: 0;
+  }
+
+  .architecture-studio .studio-float-row > .studio-canvas-panel {
+    flex-wrap: nowrap;
+    margin-inline-start: auto;
+  }
+
+  /* More canvas actions opens against the panel and stays inside the window; the zoom moved under it sits in a row. */
+  .architecture-studio .studio-canvas-panel > .studio-popover { position: static; }
+
+  .architecture-studio .studio-canvas-panel .studio-popover-body {
+    inset-inline: 0;
+    max-inline-size: none;
+  }
+
+  .architecture-studio .studio-canvas-more .studio-zoom { align-self: flex-start; }
+
+  /* Overlays, under More canvas actions, opens in its flow. */
+  .architecture-studio .studio-canvas-more .studio-overlays .studio-popover-body {
+    position: static;
+    margin-block-start: .3em;
+    box-shadow: none;
+  }
+
+  .architecture-studio.studio-panels-hidden .studio-float-row-top { display: none; }
+}
+
+/* On a tall phone the bottom row stays pinned to the bottom of the scrolling workspace, so the canvas's controls and
+   the status line stay at hand; scrolling a focused control into view keeps it, and its focus ring, clear of the row. */
+@media screen and (width <= 680px) and (height >= 560px) {
+  .architecture-studio .studio-float-row-bottom {
+    position: sticky;
+    inset-block-end: 0;
+  }
+
+  .architecture-studio > .studio-workspace {
+    --studio-focus-room: 4px;
+    scroll-padding-block-end: calc(var(--studio-inset-bottom, 0px) + var(--studio-focus-room));
+  }
+}
+
+/* On a touch screen every control is a finger wide and tall (spec section 8; WCAG 2.5.8), except the drawing's own. */
+@media (pointer: coarse) {
+  .architecture-studio :is(button, summary, select):not([data-studio-viewport] *) {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+  }
+}

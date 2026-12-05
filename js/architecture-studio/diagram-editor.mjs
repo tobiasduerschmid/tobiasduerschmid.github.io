@@ -21,6 +21,8 @@ import { diagramScope } from './diagram-projection.mjs';
 import { availabilityViewOf, isAvailabilityView, isMonitoringElement } from './monitoring-filter.mjs';
 import { watchWithField } from './diagram-properties-watch.mjs';
 import { styleStatus, styleStatusText } from './style-guidance.mjs';
+import { mountEmptyCanvas } from './diagram-empty-canvas.mjs';
+import { mountSelectionToolbar } from './diagram-selection-toolbar.mjs';
 
 export const diagramViews = new Map([
   ['topology', { kind: 'topology' }],
@@ -77,7 +79,7 @@ function selectedItem(graph, selection) {
 export function mountDiagramEditor(root, host) {
   const get = name => root.querySelector(`[data-studio-${name}]`);
   const title = get('diagram-title');
-  const description = get('diagram-description');
+  const emptyCanvas = mountEmptyCanvas(root);
   const workloadPrerequisite = get('workload-prerequisite');
   const connectorContract = get('connector-contract');
   const connectorPreset = get('connector-preset');
@@ -89,26 +91,26 @@ export function mountDiagramEditor(root, host) {
   const zoom = get('diagram-zoom');
   const cancel = get('diagram-cancel');
   const createConnected = get('diagram-connect-new');
-  const paletteFrame = get('diagram-add');
-  const palette = get('palette');
-  const paletteToggle = get('palette-toggle');
   const alternate = get('diagram-alternate');
   const settings = get('diagram-settings');
-  const commands = get('diagram-commands');
   const styleButton = root.querySelector('button[data-studio-style-status]');
-  const compact = root.ownerDocument.defaultView.matchMedia('(max-width: 680px)');
-  const setControlsDisclosure = () => {
-    commands.open = !compact.matches;
-    closePalette();
-  };
-  compact.addEventListener('change', setControlsDisclosure);
-  setControlsDisclosure();
   const notation = get('notation');
   const notationDescription = get('notation-description');
-  const heading = title.parentElement;
+  const crumbs = get('scope-crumbs');
+  const workloadReason = get('workload-reason');
+  const board = get('viewport').parentElement;
   const propertiesPanel = get('properties-panel');
-  const propertiesDrawer = mountStudioPropertiesDrawer(root);
+  const propertiesDrawer = mountStudioPropertiesDrawer(root, {
+    // Closing the card ends the selection; focus stays on the element that was selected.
+    dismiss() {
+      const closed = selection;
+      select(null);
+      if (closed) surface.focusTarget(closed);
+    },
+  });
   let view = diagramViews.get('topology');
+  // The view switcher's key for the diagram shown (show), the root of every nested scope opened inside it.
+  let shownKey = 'topology';
   let model;
   let graph;
   let selection = null;
@@ -118,6 +120,10 @@ export function mountDiagramEditor(root, host) {
   let activeOverlays = new Set();
   // What a port-to-port drag in Architecture draws (New connectors), for this page session only.
   let drawConnector = 'direct:queue';
+  // The node to bring clear of the panels once they have been measured with the Properties card that its selection
+  // opened (renderSelection), and the node last brought clear, so a redraw of the same selection does not pan again.
+  let pendingReveal;
+  let revealed;
   const ancestors = [];
   // The control that opened the Code view, where Back from its first step returns focus, and the panel it is in when
   // that is not the diagram (Styles and tactics opens the code of a style claim or an applied tactic).
@@ -172,7 +178,6 @@ export function mountDiagramEditor(root, host) {
     },
     add: (toolId, position) => {
       const result = change(() => diagramAdd(model, view, toolId, selection), 'Element added.', position);
-      if (result) closePalette();
       return result?.select?.id;
     },
     attachmentChoices: endpoint => diagramCreationChoices(model, view, endpoint),
@@ -188,8 +193,9 @@ export function mountDiagramEditor(root, host) {
       const percent = scale * 100;
       zoom.textContent = `${percent < 1 ? percent.toFixed(1) : Math.round(percent)}%`;
     },
+    onCamera: () => placeSelectionToolbar(),
   });
-  surface.attachPalette(palette);
+  surface.attachPalette(get('build'));
   const overlays = mountStudioOverlays(root, {
     change(active) {
       activeOverlays = active;
@@ -199,10 +205,40 @@ export function mountDiagramEditor(root, host) {
   const contextMenu = mountDiagramContextMenu({ menu: get('component-menu'), toggle: get('component-actions'), viewport: get('viewport') }, {
     select, cancel: surface.cancel, placementAt: surface.placementAt, add: surface.addAt,
     remove: () => remove(),
-    duplicate(item) {
-      const result = change(() => duplicateDiagramComponent(model, view, item.record), 'Component duplicated.', surface.placementNear(item.id));
-      if (result) surface.focusItem(result.select.id);
+    selection: () => selection,
+    removeTarget: target => remove(target),
+    canRemove: target => canRemoveDiagramItem(selectedItem(graph, target)),
+    openNested: item => openScope(item.open),
+    showProperties(target) {
+      select(target);
+      propertiesDrawer.expand({ focus: true });
+      if (!propertiesPanel.contains(root.ownerDocument.activeElement)) propertiesPanel.querySelector('h3, h2')?.focus?.({ preventScroll: true });
     },
+    propertiesShown: () => propertiesDrawer.shown(),
+    // A port is renamed where it is defined: as its own element in its component type's behavior view.
+    canRenamePort: endpoint => Boolean(portTarget(endpoint)),
+    renamePort(endpoint, name) {
+      const target = portTarget(endpoint);
+      if (!target) return;
+      const result = change(() => {
+        const renamed = diagramUpdate(model, target.view, target.selection, { id: name });
+        return renamed && { ...renamed, open: undefined, select: { kind: 'node', id: endpoint.node } };
+      }, `Port ${endpoint.port} renamed to ${name}.`);
+      if (result) surface.focusTarget?.({ kind: 'node', id: endpoint.node });
+    },
+    // An element can be renamed in place when its record has an ID the Properties card edits (its `id` field).
+    canRename(target) {
+      const item = selectedItem(graph, target);
+      return Boolean(item && !item.readOnly && typeof item.record?.id === 'string');
+    },
+    nameOf: target => selectedItem(graph, target)?.record?.id ?? '',
+    rename(target, name) {
+      select(target);
+      const label = properties.fieldLabel('id') ?? 'Name';
+      const result = change(() => diagramUpdate(model, view, selection, { id: name }), `${label} set to ${name}.`);
+      if (result?.select?.id) surface.focusItem(result.select.id);
+    },
+    duplicate: duplicateComponent,
     changeType(item, type) {
       const result = change(() => diagramUpdate(model, view, { kind: 'node', id: item.id }, { type }), 'Component type changed.');
       if (result) surface.focusItem(result.select.id);
@@ -211,6 +247,11 @@ export function mountDiagramEditor(root, host) {
     watchWithWatchdog: item => watchWithWatchdog({ view, kind: 'node', id: item.id }),
     codeTarget,
     showCode,
+  });
+  const selectionToolbar = mountSelectionToolbar(get('selection-toolbar'), {
+    openNested: item => openScope(item.open),
+    duplicate: duplicateComponent,
+    remove: item => remove({ kind: 'node', id: item.id }),
   });
   const code = mountCodeView(get('code'), {
     getModel: () => model,
@@ -264,6 +305,16 @@ export function mountDiagramEditor(root, host) {
       });
     },
   });
+
+  /** Where the port `endpoint` ({ node, port }) of a shown element is defined, when it can be renamed there. */
+  function portTarget({ node, port }) {
+    const item = graph?.nodes.find(entry => entry.id === node);
+    const record = item?.ports?.find(entry => entry.id === port);
+    const open = item?.open;
+    if (!record || open?.kind !== 'behavior' || item.readOnly) return null;
+    const id = `${record.direction === 'input' ? 'input' : 'output'}:${port}`;
+    return graphFor(open)?.nodes.some(entry => entry.id === id) ? { view: open, selection: { kind: 'node', id } } : null;
+  }
 
   function graphFor(current, architecture = model) {
     if ((current.assembly && !architecture.assemblyLibrary?.some(item => item.id === current.assembly)) ||
@@ -322,6 +373,39 @@ export function mountDiagramEditor(root, host) {
     properties.update(graph, selection, view, model);
     propertiesDrawer.update(Boolean(selection));
     contextMenu.update(graph, selection, view, model);
+    placeSelectionToolbar();
+    revealSelection();
+  }
+
+  /** Show the selection toolbar beside the selected card, where the camera now shows it. */
+  function placeSelectionToolbar() {
+    if (!graph) return;
+    const id = selection?.kind === 'node' ? selection.id : undefined;
+    selectionToolbar.update({ selection, graph, box: id && surface.boxOnScreen(id),
+      frame: get('viewport').getBoundingClientRect(), obstacles: surface.currentObstacles() });
+  }
+
+  /**
+   * Bring a newly selected node clear of the panels now, and again once the panels are measured with the Properties
+   * card it opened (setObstacles), so the selection never ends under the card (spec section 6).
+   */
+  function revealSelection() {
+    const id = selection?.kind === 'node' ? selection.id : undefined;
+    if (id === revealed) return;
+    revealed = id;
+    pendingReveal = id;
+    if (id) surface.reveal(id);
+  }
+
+  function duplicateComponent(item) {
+    const result = change(() => duplicateDiagramComponent(model, view, item.record), 'Component duplicated.', surface.placementNear(item.id));
+    if (result) surface.focusItem(result.select.id);
+  }
+
+  /** Focus the selected element's property `field`, expanding a collapsed Properties card first. */
+  function focusField(field) {
+    propertiesDrawer.expand();
+    return properties.focusField(field);
   }
 
   function resetLayout() {
@@ -332,12 +416,6 @@ export function mountDiagramEditor(root, host) {
     const next = Object.keys(layouts).length ? { ...design, diagramLayout: layouts } : design;
     surface.cancel();
     host.commit(next, { notice: 'Layout reset.' });
-  }
-
-  function closePalette() {
-    if (paletteToggle.getAttribute('aria-expanded') !== 'true') return;
-    if (palette.contains(root.ownerDocument.activeElement)) paletteToggle.focus({ preventScroll: true });
-    paletteToggle.setAttribute('aria-expanded', 'false');
   }
 
   function draw({ focus = false, resetText = false } = {}) {
@@ -352,10 +430,16 @@ export function mountDiagramEditor(root, host) {
       graph = graphFor(view);
     }
     if (graph.key !== previousKey || resetText) propertiesDrawer.close();
+    // Another view has other parts: its build bar starts with every box closed.
+    if (previousKey !== undefined && graph.key !== previousKey) surface.closePalette();
     if (!selectedItem(graph, selection)) selection = null;
     title.textContent = graph.title;
-    description.textContent = graph.description ?? '';
-    workloadPrerequisite.hidden = graph.key !== 'workload' || !graph.description;
+    emptyCanvas.show(graph);
+    placeEmptyCanvas();
+    workloadPrerequisite.hidden = !graph.needsArchitecture;
+    // Why Architecture comes first stays readable beside the button when context nodes take the canvas from the card.
+    workloadReason.textContent = graph.needsArchitecture ? graph.description ?? '' : '';
+    workloadReason.hidden = !graph.needsArchitecture || emptyCanvas.shown();
     // The contract is announced when it changes; an unchanged sentence is left alone so it is not read again.
     if (connectorContract.textContent !== (graph.contract ?? '')) connectorContract.textContent = graph.contract ?? '';
     connectorContract.hidden = !graph.contract;
@@ -363,10 +447,6 @@ export function mountDiagramEditor(root, host) {
     connectorPresetLine.textContent = graph.preset ?? '';
     // A monitoring connector's elements are fixed: its preset line says so, and there is nothing to customize.
     connectorCustomize.hidden = Boolean(graph.fixedElements);
-    const toolCount = graph.palette?.length ?? 0;
-    if (graph.key !== previousKey || toolCount < 2) closePalette();
-    paletteToggle.hidden = toolCount < 2;
-    paletteFrame.hidden = toolCount === 0;
     alternate.hidden = !graph.alternate;
     alternate.textContent = graph.alternate?.label ?? '';
     settings.hidden = !graph.settings;
@@ -377,13 +457,28 @@ export function mountDiagramEditor(root, host) {
     notation.hidden = !notationHelp[graph.notation];
     notationDescription.textContent = notationHelp[graph.notation] ?? '';
     backButton.hidden = ancestors.length === 0;
-    heading.classList.toggle('studio-view-title-compact', ancestors.length === 0);
+    showBreadcrumb(ancestors.length > 0);
     const parentTitle = ancestors.at(-1)?.title;
     if (parentTitle) backButton.textContent = `Back to ${parentTitle}`;
     dsl.update(model, view, { reset: resetText });
     overlays.update({ view });
     renderSelection();
     if (focus && ancestors.length) title.focus();
+  }
+
+  /**
+   * Inside an assembly or a behavior the scope title is the current crumb of a breadcrumb named Scope, after the
+   * parent crumb, Back; at the top level there is no breadcrumb and the title is read by screen readers only.
+   */
+  function showBreadcrumb(nested) {
+    crumbs.classList.toggle('studio-view-title-compact', !nested);
+    if (nested) {
+      crumbs.setAttribute('role', 'navigation');
+      crumbs.setAttribute('aria-label', 'Scope');
+    } else {
+      crumbs.removeAttribute('role');
+      crumbs.removeAttribute('aria-label');
+    }
   }
 
   function select(next) {
@@ -412,6 +507,36 @@ export function mountDiagramEditor(root, host) {
     surface.cancel();
     announce();
     draw({ focus: true });
+    host.placeChanged();
+  }
+
+  /** The views from the top of the shown diagram to the open scope, as the view history names a scope. */
+  const scopeChain = () => [...ancestors.map(entry => entry.view), view];
+  const sameChain = (left, right) => JSON.stringify(left) === JSON.stringify(right);
+
+  /**
+   * Return to the scope `key` (as `scope()` named it; null for the top of the shown diagram). A scope the student
+   * came from is left up to it, as the breadcrumb does, with its selection; any other is opened from the top.
+   */
+  function restoreScope(key) {
+    const chain = key === null ? [diagramViews.get(shownKey)] : JSON.parse(key);
+    const open = scopeChain();
+    properties.flush();
+    closeCode();
+    surface.cancel();
+    announce();
+    if (open.length >= chain.length && sameChain(open.slice(0, chain.length), chain)) {
+      if (open.length === chain.length) return;
+      ({ view, selection } = ancestors[chain.length - 1]);
+      ancestors.splice(chain.length - 1);
+      draw();
+      return;
+    }
+    [view] = chain;
+    selection = null;
+    ancestors.splice(0);
+    draw();
+    for (const next of chain.slice(1)) openScope(next);
   }
 
   function change(action, notice, position, { historyGroup } = {}) {
@@ -477,16 +602,18 @@ export function mountDiagramEditor(root, host) {
       const control = diagramViewKey(view);
       if (control) root.querySelector(`[data-studio-view="${control}"]`)?.focus();
     }
+    host.placeChanged();
   });
   cancel.addEventListener('click', () => {
     surface.cancel({ focus: true });
     cancel.hidden = true;
   });
-  paletteToggle.addEventListener('click', () => {
-    paletteToggle.setAttribute('aria-expanded', String(paletteToggle.getAttribute('aria-expanded') !== 'true'));
-  });
   createConnected.addEventListener('click', () => surface.chooseAttachment());
-  settings.addEventListener('click', () => select({ kind: 'node', id: graph.settings }));
+  settings.addEventListener('click', () => {
+    select({ kind: 'node', id: graph.settings });
+    // The settings are what the student asked for: on a phone their card opens at once, with focus on its heading.
+    propertiesDrawer.expand({ focus: true });
+  });
   styleButton.addEventListener('click', () => host.openStyles());
   alternate.addEventListener('click', () => {
     properties.flush();
@@ -496,19 +623,15 @@ export function mountDiagramEditor(root, host) {
     surface.cancel();
     announce();
     draw({ focus: true });
+    host.placeChanged();
   });
   get('diagram-fit').addEventListener('click', surface.fit);
   resetLayoutButton.addEventListener('click', resetLayout);
   get('diagram-zoom-in').addEventListener('click', () => surface.zoom(1.2));
   get('diagram-zoom-out').addEventListener('click', () => surface.zoom(1 / 1.2));
+  /** Focus the view's tool `tool` in the build bar, opening the box that holds it; false when it is unavailable. */
   function focusPaletteTool(tool) {
-    const button = palette.querySelector(`[data-diagram-tool="${CSS.escape(tool)}"]:not(:disabled)`);
-    if (!button) return false;
-    // The closed compact palette shows only its first tool; any other tool needs it open.
-    const firstTool = palette.querySelector('[data-diagram-tool]');
-    if (compact.matches && button !== firstTool && !paletteToggle.hidden) paletteToggle.setAttribute('aria-expanded', 'true');
-    button.focus();
-    return true;
+    return surface.focusPaletteTool(tool);
   }
 
   function revealProblem(target) {
@@ -535,6 +658,7 @@ export function mountDiagramEditor(root, host) {
     }
     select({ kind: target.kind, id: target.id });
     if (target.startConnection) surface.beginAt({ node: target.id, port: target.port });
+    if (target.milestone) propertiesDrawer.expand();
     if (target.milestone && properties.focusMilestone(target.milestone)) return;
     surface.focusTarget(target);
   }
@@ -545,7 +669,7 @@ export function mountDiagramEditor(root, host) {
    */
   function watchWithWatchdog(target, options) {
     host.showDiagramLocation({ ...target, view: availabilityViewOf(target.view) }, options);
-    properties.focusField(watchWithField);
+    focusField(watchWithField);
   }
 
   /** The component occurrence selected in an Architecture, Availability or Deployment diagram, with its scope's topology view. */
@@ -567,10 +691,45 @@ export function mountDiagramEditor(root, host) {
   for (const button of root.querySelectorAll('[data-studio-diagram-pan]')) {
     button.addEventListener('click', () => surface.panBy(...panOffset[button.dataset.studioDiagramPan]));
   }
+  // More canvas actions opens over the canvas: Escape (returning focus to it) or a press elsewhere closes it.
+  const canvasMore = get('canvas-more');
+  canvasMore.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || !canvasMore.open) return;
+    event.preventDefault();
+    canvasMore.open = false;
+    canvasMore.querySelector('summary').focus();
+  });
+  root.ownerDocument.addEventListener('pointerdown', event => {
+    if (canvasMore.open && !canvasMore.contains(event.target)) canvasMore.open = false;
+  });
+  /** Centre the empty-canvas card in the part of the canvas the panels leave free (the whole board when none is). */
+  function placeEmptyCanvas() {
+    const frame = board.getBoundingClientRect();
+    if (!frame.width || !frame.height) return;
+    const free = surface.freeArea();
+    const covered = free.width * free.height === 0;
+    emptyCanvas.placeIn(covered ? { top: 0, right: 0, bottom: 0, left: 0 } : {
+      top: free.top - frame.top,
+      right: frame.right - (free.left + free.width),
+      bottom: frame.bottom - (free.top + free.height),
+      left: free.left - frame.left,
+    });
+  }
+
   return {
     counterpart,
+    /** The floating panels moved: keep the canvas's work, and its empty-canvas card, clear of `rects` (client px). */
+    setObstacles(rects) {
+      surface.setObstacles(rects);
+      placeEmptyCanvas();
+      if (pendingReveal) surface.reveal(pendingReveal);
+      pendingReveal = undefined;
+      placeSelectionToolbar();
+    },
     closePropertiesDrawer: propertiesDrawer.close,
     hasUnappliedText: dsl.hasDraft,
+    /** Show the current scope as a diagram, not as text. */
+    showDiagram: dsl.showDiagram,
     flushProperties: properties.flush,
     cancelGesture: surface.cancel,
     markProblems(next) {
@@ -633,16 +792,17 @@ export function mountDiagramEditor(root, host) {
         const label = properties.fieldLabel(field) ?? field;
         change(() => diagramUpdate(model, view, selection, { [field]: value }), `${label} set to ${value}.`);
       }
-      properties.focusField(field);
+      focusField(field);
     },
     /** Turn one overlay on, as Show on diagram does for Results. */
     showOverlay: kind => overlays.show(kind),
-    /** True while the top-level Architecture diagram is open and has nothing on it. */
-    showsEmptyArchitecture: () => graph?.key === 'topology' && graph.nodes.length === 0,
+    /** What the open diagram view shows, for About this view; '' for a view without a description. */
+    description: () => emptyCanvas.description(),
     update(next, { reset = false, layoutOnly = false, problems: updatedProblems = problems } = {}) {
       model = next;
       problems = updatedProblems;
       if (reset) {
+        shownKey = 'topology';
         view = diagramViews.get('topology');
         selection = null;
         ancestors.splice(0);
@@ -656,9 +816,22 @@ export function mountDiagramEditor(root, host) {
       }
       code.refresh();
     },
+    /**
+     * The nested scope open in the shown diagram, for the view history: `{ key, title }`, where `key` names it for
+     * restoreScope; null at the top of the diagram.
+     */
+    scope() {
+      const chain = scopeChain();
+      if (chain.length === 1 && sameChain(chain, [diagramViews.get(shownKey)])) return null;
+      return { key: JSON.stringify(chain), title: graph.title };
+    },
+    restoreScope,
+    /** Whether every view in the scope `key` (as `scope()` named it) still exists in the design. */
+    scopeExists: key => JSON.parse(key).every(scope => Boolean(graphFor(scope))),
     show(key) {
       const next = diagramViews.get(key);
       if (!next) return;
+      shownKey = key;
       closeCode();
       if (!sameDiagram(view, next) || ancestors.length) {
         view = next;

@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { chooseView, showText } = require('./helpers/architecture-studio');
 
 const button = (area, name) => area.getByRole('button', { name, exact: typeof name === 'string' });
 const field = (area, name) => area.getByLabel(name, { exact: true });
@@ -16,7 +17,7 @@ test('editing transfer delay updates the diagram source without using Save prope
   const { studio, canvas, properties } = await openStudio(page);
   await button(canvas, /forwarder\.alert to alerts\.notify/).press('Enter');
   await field(properties, 'Transfer delay (ms)').fill('27');
-  await studio.getByRole('tab', { name: 'DSL', exact: true }).click();
+  await showText(studio);
   await expect(field(studio, 'DSL source')).toHaveValue(/Connector live-alert\s*\{[^}]*Delay 27 ms;/);
 });
 
@@ -56,7 +57,7 @@ test('a duplicate identifier stays editable without changing the model', async (
 
 test('editing a valid host property redraws the current deployment immediately', async ({ page }) => {
   const { studio, canvas, properties } = await openStudio(page);
-  await button(studio, 'Deployment').click();
+  await chooseView(studio, 'Deployment');
   await button(canvas, 'Antenna').click();
   const lanes = field(properties, 'Processing lanes');
   await lanes.fill('2');
@@ -66,13 +67,13 @@ test('editing a valid host property redraws the current deployment immediately',
 
 test('renaming a shared type updates every instance in the Architecture DSL', async ({ page }) => {
   const { studio, canvas, properties } = await openStudio(page);
-  await button(studio, 'Library').click();
+  await chooseView(studio, 'Library');
   await button(canvas, 'Decoder').click();
   await field(properties, 'Component type ID').fill('ImageDecoder');
   await expect(button(canvas, 'ImageDecoder')).toBeVisible();
 
-  await button(studio, 'Architecture').click();
-  await studio.getByRole('tab', { name: 'DSL', exact: true }).click();
+  await chooseView(studio, 'Architecture');
+  await showText(studio);
   await expect(field(studio, 'DSL source')).toHaveValue(/Component decoder1 : ImageDecoder[^]*Component decoder4 : ImageDecoder/);
   await button(studio, 'Undo').click();
   await expect(field(studio, 'DSL source')).toHaveValue(/Component decoder1 : Decoder[^]*Component decoder4 : Decoder/);

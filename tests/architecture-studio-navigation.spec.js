@@ -1,7 +1,9 @@
 const { test, expect } = require('@playwright/test');
+const { openCanvasCorner, paletteTool } = require('./helpers/architecture-studio');
 
 const button = (root, name) => root.getByRole('button', { name, exact: true });
 const diagramCanvas = page => page.getByRole('region', { name: 'Diagram canvas', exact: true });
+const studio = page => page.getByRole('region', { name: 'Architecture Studio workspace', exact: true });
 
 async function panCanvas(page, canvas, dx, dy) {
   const { x, y, width, height } = await canvas.boundingBox();
@@ -49,7 +51,10 @@ test('components can be placed and wired left of and above the original drawing'
   await expect(receiver).toBeInViewport({ ratio: .95 });
 
   await panCanvas(page, canvas, -660, -370);
-  await button(page, 'Add Decoder').dragTo(canvas, { targetPosition: { x: 120, y: 100 } });
+  // The corner is taken once the Types box is open, so the drop lands beside it.
+  const tool = await paletteTool(studio(page), 'Decoder');
+  const corner = await openCanvasCorner(studio(page));
+  await tool.dragTo(canvas, { targetPosition: { x: corner.x + 120, y: corner.y + 100 } });
   await button(page, 'Fit diagram').click();
 
   async function expectDecoderAboveAndLeft() {
@@ -81,7 +86,10 @@ test('Fit includes elements separated by many viewport heights', async ({ page }
   await expect(receiver).toBeInViewport({ ratio: .95 });
 
   await panCanvas(page, canvas, 0, 7000);
-  await button(page, 'Add Decoder').dragTo(canvas, { targetPosition: { x: 140, y: 180 } });
+  // The corner is taken once the Types box is open, so the drop lands beside it.
+  const tool = await paletteTool(studio(page), 'Decoder');
+  const corner = await openCanvasCorner(studio(page));
+  await tool.dragTo(canvas, { targetPosition: { x: corner.x + 140, y: corner.y + 180 } });
   await button(page, 'Fit diagram').click();
   // The design path sits above the canvas, so the canvas's lower edge can start below the fold.
   await canvas.scrollIntoViewIfNeeded();

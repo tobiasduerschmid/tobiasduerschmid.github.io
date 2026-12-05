@@ -2,13 +2,15 @@
 // and by keyboard, undoing and redoing those edits, and the refusals. Monitoring is shown and edited in the
 // Availability view (spec section 6), so each of these tests opens it after opening its design.
 const { expect, test } = require('@playwright/test');
-const { loadExample, openStudio } = require('./helpers/architecture-studio');
+const { chooseView, expectDesignName, loadExample, openMenu, openStudio, paletteTool, showProperties, viewButton } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 
 const audit = { feature: 'architecture-studio', include: '[data-architecture-studio]' };
 const button = (area, name) => area.getByRole('button', { name, exact: typeof name === 'string' });
 const canvas = studio => studio.getByRole('region', { name: 'Diagram canvas', exact: true });
-const properties = studio => studio.getByRole('region', { name: 'Properties', exact: true });
+// The Properties card, or on a phone the Properties sheet (a modal dialog).
+const properties = studio => studio.getByRole('region', { name: 'Properties', exact: true })
+  .or(studio.getByRole('dialog', { name: 'Properties', exact: true }));
 const port = (studio, name, direction, member) => canvas(studio)
   .getByRole('button', { name: new RegExp(`^${name} .+ ${direction} on ${member}$`) });
 const status = (studio, text) => studio.getByRole('status').filter({ hasText: new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) });
@@ -37,19 +39,19 @@ function practiceDesign({ monitor = true } = {}) {
 }
 
 async function importDesign(studio, model) {
-  await studio.getByText('Project', { exact: true }).click();
+  await openMenu(studio);
   await studio.getByLabel('Open JSON design', { exact: true }).setInputFiles({
     name: 'watchdogs.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(model)),
   });
-  await expect(studio.getByRole('heading', { name: model.title, exact: true })).toBeVisible();
+  await expectDesignName(studio, model.title);
 }
 
 const views = studio => studio.getByRole('group', { name: 'Studio views', exact: true });
 
 /** Open the Availability view, where watchdogs, monitoring connectors and the life-cycle fields are shown. */
 async function showAvailability(studio) {
-  await button(views(studio), 'Availability').click();
-  await expect(button(views(studio), 'Availability')).toHaveAttribute('aria-pressed', 'true');
+  await chooseView(studio, 'Availability');
+  await expect(viewButton(studio, 'Availability')).toHaveAttribute('aria-pressed', 'true');
   await expect(studio.getByRole('heading', { name: 'Availability', exact: true })).toBeVisible();
 }
 
@@ -71,9 +73,9 @@ test('a ping/echo watchdog from the Watchdogs palette group watches a component 
   const studio = await openStudio(page);
   await importDesign(studio, practiceDesign({ monitor: false }));
   await showAvailability(studio);
-  const kinds = studio.getByRole('group', { name: 'Watchdogs', exact: true });
-  // The two watchdog kinds are the Availability view's only creation tools.
-  await expect(studio.getByRole('group', { name: 'Add', exact: true }).getByRole('button')).toHaveCount(2);
+  // The two watchdog kinds are the Availability view's only creation tools, and they sit on the build bar.
+  const kinds = studio.getByRole('group', { name: /^Add to .*Availability$/ });
+  await expect(kinds.getByRole('button', { name: /^Add / })).toHaveCount(2);
   await expect(button(kinds, 'Add Heartbeat watchdog')).toHaveAccessibleDescription(
     'Expects a heartbeat from every component it watches and restarts one that stays silent too long.');
   await expect(button(kinds, 'Add Ping/echo watchdog')).toHaveAccessibleDescription(
@@ -208,6 +210,7 @@ const pingEchoSentence = maxMs => `monitor pings 1 component every 1000 ms. A cr
 /** Select `monitor` and let it watch `member` through Watched components. */
 async function watchFromProperties(studio, member) {
   await card(studio, 'monitor').press('Enter');
+  await showProperties(studio);
   const watched = properties(studio).getByRole('group', { name: 'Watched components', exact: true });
   await watched.getByLabel('Component to watch', { exact: true }).selectOption(member);
   await button(watched, 'Watch').click();
@@ -237,7 +240,7 @@ test('a watchdog’s Timeout changes its card’s tagged value, the sentence und
   await inDarkMode(page);
   await a11yCheckpoint(page, 'watchdog Watch fields and tagged values in dark mode', audit);
 
-  await button(studio, 'Library').press('Enter');
+  await chooseView(studio, 'Library');
   await button(canvas(studio), 'Open PingEcho connector').press('Enter');
   await expect(studio.getByText('The watchdog continues without waiting. Each watched component answers on its own, '
     + 'and an answer that is later than the watchdog’s timeout counts as missed.', { exact: true })).toBeVisible();
@@ -337,15 +340,15 @@ function watchedPractice() {
 }
 
 const showView = async (studio, name) => {
-  await button(views(studio), name).click();
-  await expect(button(views(studio), name)).toHaveAttribute('aria-pressed', 'true');
+  await chooseView(studio, name);
+  await expect(viewButton(studio, name)).toHaveAttribute('aria-pressed', 'true');
 };
 
 test.describe('the Availability view', () => {
   test('Architecture shows a watched design without its monitoring', async ({ page }) => {
     const studio = await openStudio(page);
     await importDesign(studio, watchedPractice());
-    await expect(button(views(studio), 'Architecture')).toHaveAttribute('aria-pressed', 'true');
+    await expect(viewButton(studio, 'Architecture')).toHaveAttribute('aria-pressed', 'true');
 
     await expect(card(studio, 'worker')).toBeVisible();
     await expect(card(studio, 'monitor')).toHaveCount(0);
@@ -355,9 +358,8 @@ test.describe('the Availability view', () => {
       await expect(port(studio, 'echo', 'output', member)).toHaveCount(0);
     }
     await expect(card(studio, 'worker')).not.toHaveAccessibleDescription(/startup|failure/);
-    await button(studio, 'More component kinds').press('Enter');
-    const kinds = studio.getByRole('group', { name: 'More component kinds', exact: true });
-    await expect(button(kinds, 'Add Load balancer')).toBeVisible();
+    await expect(await paletteTool(studio, 'Load balancer')).toBeVisible();
+    const kinds = studio.getByRole('region', { name: 'More component kinds', exact: true });
     await expect(button(kinds, /watchdog/)).toHaveCount(0);
     await page.keyboard.press('Escape');
     await card(studio, 'worker').press('Enter');
@@ -373,9 +375,12 @@ test.describe('the Availability view', () => {
     await showAvailability(studio);
 
     await expect(card(studio, 'worker'), 'the selection follows into Availability').toHaveAttribute('aria-pressed', 'true');
-    await expect(studio.getByText('Availability shows the Architecture diagram with what concerns availability: failure and startup times, '
-      + 'watchdogs, and their Ping/echo or Heartbeat connectors. Add a watchdog from the palette, then drag from its port onto a component.',
-    { exact: true })).toBeVisible();
+    // The view's description is in the Menu's About this view, off the canvas.
+    await openMenu(studio, 'About this view');
+    await expect(studio.locator('[data-studio-menu]').getByText('Availability shows the Architecture diagram with what concerns '
+      + 'availability: failure and startup times, watchdogs, and their Ping/echo or Heartbeat connectors. Add a watchdog from the '
+      + 'palette, then drag from its port onto a component.', { exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
     await expect(card(studio, 'monitor')).toHaveAccessibleDescription('interval = 1000 ms, timeout = 200 ms');
     await expect(card(studio, 'watch')).toBeVisible();
     await expect(card(studio, 'worker')).toHaveAccessibleDescription('mean failure = 60000 ms, startup = 1000 ms');
@@ -392,23 +397,47 @@ test.describe('the Availability view', () => {
     const studio = await openStudio(page);
     await importDesign(studio, watchedPractice());
     await showAvailability(studio);
-    /** Drag a card by its label to the free right-hand part of the canvas, where no card of either view sits. */
-    async function moveCard(name, dx, dy) {
+    /**
+     * A point of open canvas where a card dropped there lies clear of every card and panel, in the left three
+     * quarters of the canvas, which Properties (opening at the right once the card is selected) leaves visible.
+     */
+    const openSpot = () => canvas(studio).evaluate(viewport => {
+      const bounds = viewport.getBoundingClientRect();
+      const onCanvas = (x, y) => {
+        const hit = viewport.ownerDocument.elementFromPoint(x, y);
+        return hit === viewport || (hit?.closest('[data-studio-viewport]') === viewport
+          && !hit.closest('[data-diagram-node], button, [data-diagram-edge]'));
+      };
+      const clear = (x, y) => [-80, 0, 80, 160].every(dx => [-40, 0, 40, 80].every(dy => onCanvas(x + dx, y + dy)));
+      for (let y = bounds.top + 140; y < bounds.bottom - 140; y += 20) {
+        for (let x = bounds.left + 120; x < bounds.left + bounds.width * .7; x += 20) {
+          if (clear(x, y)) return { x, y };
+        }
+      }
+      return null;
+    });
+    /** Drag a card by its label to open canvas, where no card of either view sits. */
+    async function moveCard(name) {
+      const target = await openSpot();
+      expect(target, 'some canvas is open').not.toBeNull();
       const before = await card(studio, name).boundingBox();
       await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
       await page.mouse.down();
-      await page.mouse.move(before.x + before.width / 2 + dx, before.y + before.height / 2 + dy, { steps: 12 });
+      await page.mouse.move(target.x, target.y, { steps: 12 });
       await page.mouse.up();
-      await expect.poll(async () => (await card(studio, name).boundingBox()).x - before.x, { message: `${name} moved` })
-        .toBeGreaterThan(dx - 40);
+      await expect.poll(async () => {
+        const after = await card(studio, name).boundingBox();
+        return Math.hypot(after.x + after.width / 2 - target.x, after.y + after.height / 2 - target.y);
+      }, { message: `${name} moved to the open spot` }).toBeLessThan(40);
     }
     // Revealing a selection may pan the canvas, so places are compared as the offset between two moved cards.
     const offset = async () => {
       const [backup, pair] = [await card(studio, 'backup').boundingBox(), await card(studio, 'pair').boundingBox()];
       return [Math.round(pair.x - backup.x), Math.round(pair.y - backup.y)];
     };
-    await moveCard('backup', 680, 40);
-    await moveCard('pair', 300, 140);
+    // Pair first: it sits at the right, where Properties opens once a card is selected.
+    await moveCard('pair');
+    await moveCard('backup');
     const inAvailability = await offset();
 
     await showView(studio, 'Architecture');
@@ -472,7 +501,7 @@ test.describe('the Availability view', () => {
     await expect(properties(studio).getByLabel('Assigned host', { exact: true })).toHaveValue('Spare');
 
     await button(properties(studio), 'Reveal in Availability').click();
-    await expect(button(views(studio), 'Availability')).toHaveAttribute('aria-pressed', 'true');
+    await expect(viewButton(studio, 'Availability')).toHaveAttribute('aria-pressed', 'true');
     await expect(card(studio, 'monitor')).toHaveAttribute('aria-pressed', 'true');
     await a11yCheckpoint(page, 'watchdog revealed from Deployment', audit);
   });
@@ -483,7 +512,7 @@ test.describe('the Availability view', () => {
     await button(studio, 'Find').click();
     await studio.getByRole('searchbox', { name: 'Search design', exact: true }).fill('monitor');
     await studio.getByRole('dialog').getByRole('button', { name: /^monitor\s?Component · Availability/ }).first().click();
-    await expect(button(views(studio), 'Availability')).toHaveAttribute('aria-pressed', 'true');
+    await expect(viewButton(studio, 'Availability')).toHaveAttribute('aria-pressed', 'true');
     await expect(card(studio, 'monitor')).toHaveAttribute('aria-pressed', 'true');
   });
 });
@@ -507,7 +536,7 @@ test.describe('the ways to a watchdog', () => {
   const watchWith = studio => tactics(studio).getByLabel('Watch with a watchdog', { exact: true });
 
   async function openDetectFaults(studio) {
-    await studio.getByText('Analysis', { exact: true }).click();
+    await openMenu(studio);
     await button(studio, 'Styles and tactics').click();
     await studio.getByText('Tactic catalog', { exact: true }).click();
     const detect = studio.locator('summary').filter({ hasText: /^Detect faults · \d+ tactics$/ });
@@ -528,7 +557,7 @@ test.describe('the ways to a watchdog', () => {
 
     await button(pingEcho, 'Add a ping/echo watchdog: Ping/echo').click();
 
-    await expect(button(views(studio), 'Availability')).toHaveAttribute('aria-pressed', 'true');
+    await expect(viewButton(studio, 'Availability')).toHaveAttribute('aria-pressed', 'true');
     const watchdog = canvas(studio).getByRole('button', { name: /^pingEchoWatchdog\d+$/ });
     await expect(watchdog).toBeFocused();
     const name = await watchdog.textContent();
@@ -547,7 +576,7 @@ test.describe('the ways to a watchdog', () => {
 
     await button(tactics(studio), 'Watch with a watchdog…').click();
 
-    await expect(button(views(studio), 'Availability')).toHaveAttribute('aria-pressed', 'true');
+    await expect(viewButton(studio, 'Availability')).toHaveAttribute('aria-pressed', 'true');
     await expect(card(studio, 'worker')).toHaveAttribute('aria-pressed', 'true');
     await expect(watchWith(studio)).toBeFocused();
     await expect(watchWith(studio).getByRole('option')).toHaveText(['Choose a watchdog', 'monitor', 'New ping/echo watchdog', 'New heartbeat watchdog']);
@@ -567,7 +596,7 @@ test.describe('the ways to a watchdog', () => {
     await card(studio, 'backup').click({ button: 'right' });
     const menu = studio.getByRole('menu', { name: 'Actions for backup', exact: true });
     await menu.getByRole('menuitem', { name: 'Watch with a watchdog…', exact: true }).click();
-    await expect(button(views(studio), 'Availability')).toHaveAttribute('aria-pressed', 'true');
+    await expect(viewButton(studio, 'Availability')).toHaveAttribute('aria-pressed', 'true');
     await expect(card(studio, 'backup')).toHaveAttribute('aria-pressed', 'true');
     await expect(watchWith(studio)).toBeFocused();
     await a11yCheckpoint(page, 'Watch with a watchdog from the context menu', audit);

@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { showAllMeasurements } = require('./helpers/architecture-studio');
+const { chooseView, openMenu, paletteTool, showAllMeasurements, showText } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 
 const path = '/SEBook/tools/architecture-studio';
@@ -12,15 +12,14 @@ async function open(page) {
   return studio;
 }
 
-const tab = (studio, name) => studio.getByRole('tab', { name, exact: true });
 const canvas = studio => studio.getByRole('region', { name: 'Diagram canvas', exact: true });
 const properties = studio => studio.getByRole('region', { name: 'Properties', exact: true });
 const source = studio => studio.getByLabel('DSL source', { exact: true });
-const textAction = (studio, name) => studio.getByRole('tabpanel', { name: 'DSL', exact: true }).getByRole('button', { name, exact: true });
+const textAction = (studio, name) => studio.getByRole('region', { name: 'Text', exact: true }).getByRole('button', { name, exact: true });
 
 async function apply(studio, view, text) {
-  await studio.getByRole('button', { name: view, exact: true }).click();
-  await tab(studio, 'DSL').click();
+  await chooseView(studio, view);
+  await showText(studio);
   await source(studio).fill(text);
   await textAction(studio, 'Apply text').click();
   await expect(studio.getByText('Text applied.', { exact: true })).toBeVisible();
@@ -36,9 +35,9 @@ async function expectMean(studio, value) {
     .getByRole('cell').nth(headers.indexOf('Mean (ms)') - 1)).toHaveText(String(value));
 }
 
-test('create an executable design in scoped DSL tabs, edit the diagram, and reload the result', async ({ page }) => {
+test('create an executable design in scoped text views, edit the diagram, and reload the result', async ({ page }) => {
   const studio = await open(page);
-  await studio.getByText('Project', { exact: true }).click();
+  await openMenu(studio);
   await studio.getByRole('button', { name: 'New design', exact: true }).click();
   await apply(studio, 'Library', `Library {
   ComponentType Echo {
@@ -70,8 +69,8 @@ test('create an executable design in scoped DSL tabs, edit the diagram, and relo
   Experiment { Horizon 9 ms; Replications 1; Seed 7; }
 }`);
   await expectMean(studio, 7);
-  await studio.getByRole('button', { name: 'Architecture', exact: true }).click();
-  await tab(studio, 'Diagram').click();
+  await chooseView(studio, 'Architecture');
+  await showText(studio, false);
   await canvas(studio).getByRole('button', { name: /first\.out to second\.in/ }).click();
   await properties(studio).getByLabel('Transfer delay (ms)', { exact: true }).fill('4');
   await properties(studio).getByRole('button', { name: 'Save properties', exact: true }).click();
@@ -85,21 +84,23 @@ test('create an executable design in scoped DSL tabs, edit the diagram, and relo
   await page.mouse.move(x + 50, y, { steps: 9 });
   await page.mouse.up();
   await expect.poll(async () => (await second.boundingBox()).x).toBeGreaterThan(before.x + 25);
-  const moved = (await second.boundingBox()).x;
-  await tab(studio, 'DSL').click();
+  // The saved diagram position (drawing coordinates), whatever zoom the reloaded canvas opens at.
+  const position = () => second.evaluate(label => label.closest('[data-diagram-node]')?.offsetLeft ?? 0);
+  const moved = await position();
+  await showText(studio);
   await expect(source(studio)).toHaveValue(/Delay 4 ms;/);
   await page.reload();
   await expect(studio.getByRole('heading', { name: 'Escaped "Relay" design', exact: true })).toBeVisible();
-  await expect.poll(async () => (await second.boundingBox())?.x ?? 0).toBeCloseTo(moved, 0);
+  await expect.poll(position).toBe(moved);
   await expectMean(studio, 8);
   const deadline = studio.getByRole('table', { name: 'Workload deadline results', exact: true });
   const headers = await deadline.getByRole('columnheader').allTextContents();
   await expect(deadline.getByRole('row').filter({ has: page.getByRole('rowheader', { name: 'pulse', exact: true }) })
     .getByRole('cell').nth(headers.indexOf('On time') - 1)).toHaveText('0');
 
-  await studio.getByRole('button', { name: 'Architecture', exact: true }).click();
+  await chooseView(studio, 'Architecture');
   await canvas(studio).getByRole('button', { name: 'Open first behavior', exact: true }).click();
-  await tab(studio, 'DSL').click();
+  await showText(studio);
   const behavior = await source(studio).inputValue();
   expect(behavior).toMatch(/^Behavior Echo\s*\{/);
   await source(studio).fill(behavior.replace('Duration 2 ms;', 'Duration 1.5 ms;'));
@@ -110,28 +111,30 @@ test('create an executable design in scoped DSL tabs, edit the diagram, and relo
 
 test('invalid source and a conflicting diagram edit both remain recoverable', async ({ page }) => {
   const studio = await open(page);
-  await tab(studio, 'Diagram').press('ArrowRight');
-  await expect(tab(studio, 'DSL')).toBeFocused();
-  await expect(tab(studio, 'DSL')).toHaveAttribute('aria-selected', 'true');
+  // Text is a toggle button: the keyboard presses it, and focus stays on it.
+  const text = studio.getByRole('button', { name: 'Text', exact: true });
+  await text.press('Enter');
+  await expect(text).toBeFocused();
+  await expect(text).toHaveAttribute('aria-pressed', 'true');
   const original = await source(studio).inputValue();
   const incomplete = `${original.trim()}\nConnector unfinished`;
   await source(studio).fill(incomplete);
   await textAction(studio, 'Apply text').click();
-  await expect(studio.getByRole('tabpanel', { name: 'DSL', exact: true }).getByRole('alert')).toContainText(/line \d+, column \d+/i);
+  await expect(studio.getByRole('region', { name: 'Text', exact: true }).getByRole('alert')).toContainText(/line \d+, column \d+/i);
   await expect(source(studio)).toHaveAttribute('aria-invalid', 'true');
   await a11yCheckpoint(page, 'Architecture Studio invalid DSL', featureAudit);
 
-  await studio.getByRole('button', { name: 'Deployment', exact: true }).click();
-  await tab(studio, 'DSL').click();
+  await chooseView(studio, 'Deployment');
+  await showText(studio);
   await expect(source(studio)).toHaveValue(/^Deployment\s*\{/);
-  await studio.getByRole('button', { name: 'Architecture', exact: true }).click();
+  await chooseView(studio, 'Architecture');
   await expect(source(studio)).toHaveValue(incomplete);
 
-  await tab(studio, 'Diagram').click();
+  await showText(studio, false);
   await canvas(studio).getByRole('button', { name: 'receiver', exact: true }).click();
   await properties(studio).getByLabel('Waiting capacity', { exact: true }).fill('23');
   await properties(studio).getByRole('button', { name: 'Save properties', exact: true }).click();
-  await tab(studio, 'DSL').click();
+  await showText(studio);
   await expect(source(studio)).toHaveValue(incomplete);
   await expect(textAction(studio, 'Apply text')).toBeDisabled();
   await expect(studio.getByText(/this view changed while you were editing/i)).toBeVisible();
@@ -142,20 +145,20 @@ test('invalid source and a conflicting diagram edit both remain recoverable', as
 
 test('a System draft with an embedded Library protects an intervening library edit', async ({ page }) => {
   const studio = await open(page);
-  await studio.getByRole('button', { name: 'Library', exact: true }).click();
-  await tab(studio, 'DSL').click();
+  await chooseView(studio, 'Library');
+  await showText(studio);
   const library = await source(studio).inputValue();
 
-  await studio.getByRole('button', { name: 'Architecture', exact: true }).click();
-  await tab(studio, 'DSL').click();
+  await chooseView(studio, 'Architecture');
+  await showText(studio);
   const topology = await source(studio).inputValue();
   const combined = topology.replace(/}\s*$/, `${library}\n}`);
   await source(studio).fill(combined);
 
-  await studio.getByRole('button', { name: 'Library', exact: true }).click();
-  await tab(studio, 'Diagram').click();
-  await studio.getByRole('button', { name: 'Add Component type', exact: true }).click();
-  await studio.getByRole('button', { name: 'Architecture', exact: true }).click();
+  await chooseView(studio, 'Library');
+  await showText(studio, false);
+  await (await paletteTool(studio, 'Component type')).click();
+  await chooseView(studio, 'Architecture');
 
   await expect(source(studio)).toHaveValue(combined);
   await expect(textAction(studio, 'Apply text')).toBeDisabled();

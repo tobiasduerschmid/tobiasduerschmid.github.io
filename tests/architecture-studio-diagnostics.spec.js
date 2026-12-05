@@ -1,5 +1,5 @@
 const { expect, test } = require('@playwright/test');
-const { showAllMeasurements } = require('./helpers/architecture-studio');
+const { chooseView, openMenu, paletteTool, showAllMeasurements } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 
 const button = (area, name) => area.getByRole('button', { name, exact: typeof name === 'string' });
@@ -12,7 +12,7 @@ async function openBrokenRelay(page) {
   model.connections.push({ id: 'spare', from: 'receiver.dispatch', to: 'decoder4.input1', mode: 'dispatch', delayMs: 0 });
   await page.goto('/SEBook/tools/architecture-studio');
   const studio = page.getByRole('region', { name: 'Architecture Studio workspace' });
-  await studio.getByText('Project', { exact: true }).click();
+  await openMenu(studio);
   await studio.getByLabel('Open JSON design').setInputFiles({
     name: 'relay.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(model)),
   });
@@ -22,7 +22,7 @@ async function openBrokenRelay(page) {
 
 test('device settings explain how a missing route can be repaired and describe local delivery', async ({ page }) => {
   const { studio } = await openBrokenRelay(page);
-  await button(studio, 'Deployment').click();
+  await chooseView(studio, 'Deployment');
   await button(studio, 'Network settings').click();
   const properties = studio.getByRole('region', { name: 'Properties', exact: true });
   await expect(properties.getByRole('combobox', { name: 'Device transport' })).toHaveCount(0);
@@ -53,9 +53,9 @@ test('a missing input handler marks only its wire and receiving port, and the re
   await expect(input).toBeFocused();
   await expect(input).toHaveAttribute('aria-pressed', 'true');
   await expect(input).toHaveAccessibleDescription(/handler/i);
-  await button(studio, 'Add Handler').press('Enter');
+  await (await paletteTool(studio, 'Handler')).press('Enter');
   await expect(alert).toBeEmpty();
-  await button(studio, 'Architecture').click();
+  await chooseView(studio, 'Architecture');
   await expect(port).not.toHaveAccessibleDescription(/handler/i);
   await button(studio, 'Run simulation').click();
   await showAllMeasurements(studio);

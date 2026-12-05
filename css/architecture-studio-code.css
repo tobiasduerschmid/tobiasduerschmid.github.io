@@ -1,11 +1,13 @@
 /* The Code view: a model element as a code skeleton, shown in place of the diagram. Colors come from the Studio's
    tokens, which css/architecture-studio.css defines for light mode, html.dark-mode and print. */
 
-/* While the Code view is open it takes the canvas area: the diagram, the DSL and the diagram's own controls step
-   aside, and the panel keeps only its title. */
-.architecture-studio .studio-visual-panel:has(> .studio-code:not([hidden])) > :not(.studio-visual-header, .studio-code),
-.architecture-studio .studio-visual-panel:has(> .studio-code:not([hidden])) .studio-visual-header > :not(.studio-visual-heading),
-.architecture-studio .studio-visual-panel:has(> .studio-code:not([hidden])) [data-studio-diagram-back] {
+/* While the Code view is open it takes the canvas area: the diagram, the DSL, the palette and the canvas panel step
+   aside, and the scope panel keeps only its title. */
+.architecture-studio .studio-visual-panel:has(> .studio-code:not([hidden])) > :not(.studio-float-column-start, .studio-code),
+.architecture-studio .studio-visual-panel:has(> .studio-code:not([hidden])) .studio-float-column-start > :not(.studio-scope-panel),
+.architecture-studio .studio-visual-panel:has(> .studio-code:not([hidden])) .studio-scope-panel > :not(.studio-scope-crumbs),
+.architecture-studio .studio-visual-panel:has(> .studio-code:not([hidden])) .studio-scope-crumbs > :not(h2),
+.architecture-studio:has(.studio-code:not([hidden])) .studio-scope-controls {
   display: none;
 }
 
@@ -156,7 +158,7 @@
   position: relative;
   max-inline-size: 100%;
   overflow-x: auto;
-  border: 1px solid var(--studio-divider);
+  border: 1px solid var(--studio-panel-edge);
   border-radius: .4em;
   background: var(--studio-surface);
 }

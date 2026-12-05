@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { expectDesignName, openMenu } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 
 function branchingPipeline() {
@@ -36,11 +37,11 @@ test('a reader can inspect real sampled branches and their device lanes with a k
   await page.goto('/SEBook/tools/architecture-studio');
   const studio = page.getByRole('region', { name: 'Architecture Studio workspace', exact: true });
   await expect(page.locator('html')).toHaveClass(/dark-mode/);
-  await studio.getByText('Project', { exact: true }).click();
+  await openMenu(studio);
   await studio.getByLabel('Open JSON design', { exact: true }).setInputFiles({
     name: 'branching-recording.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(branchingPipeline())),
   });
-  await expect(studio.getByRole('heading', { name: 'Branching recording', exact: true })).toBeVisible();
+  await expectDesignName(studio, 'Branching recording');
   await studio.getByRole('button', { name: 'Run simulation', exact: true }).click();
   const panel = studio.getByRole('region', { name: 'Execution sequences', exact: true });
   const picker = panel.getByLabel('Execution sample', { exact: true });

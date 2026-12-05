@@ -1,5 +1,5 @@
 const { expect, test } = require('@playwright/test');
-const { showAllMeasurements } = require('./helpers/architecture-studio');
+const { chooseView, openMenu, paletteTool, showAllMeasurements } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 
 const button = (root, name) => root.getByRole('button', { name, exact: typeof name === 'string' });
@@ -7,8 +7,8 @@ const field = (root, name) => root.getByLabel(name, { exact: true });
 const canvas = studio => studio.getByRole('region', { name: 'Diagram canvas', exact: true });
 const properties = studio => studio.getByRole('region', { name: 'Properties', exact: true });
 const save = studio => button(properties(studio), 'Save properties').press('Enter');
-const add = (studio, name) => button(studio, `Add ${name}`).press('Enter');
-const view = (studio, name) => button(studio, name).press('Enter');
+const add = async (studio, name) => (await paletteTool(studio, name)).press('Enter');
+const view = (studio, name) => chooseView(studio, name);
 const run = studio => button(studio, 'Run simulation').press('Enter');
 const port = (studio, member, name, direction) => button(canvas(studio), new RegExp(`^${name} .+ ${direction} on ${member}$`));
 
@@ -17,7 +17,7 @@ async function blankDesign(page) {
   await page.goto('/SEBook/tools/architecture-studio');
   const studio = page.getByRole('region', { name: 'Architecture Studio workspace', exact: true });
   await expect(button(canvas(studio), 'receiver')).toBeVisible();
-  await studio.getByText('Project', { exact: true }).click();
+  await openMenu(studio);
   await button(studio, 'New design').press('Enter');
   await expect(studio.getByRole('heading', { name: 'Untitled architecture', exact: true })).toBeVisible();
   await expect(canvas(studio).getByRole('button')).toHaveCount(0);
@@ -113,7 +113,7 @@ async function once(studio, id, target, completion, deadline, assertion) {
 }
 
 async function downloadDesign(studio, name) {
-  await studio.getByText('Project', { exact: true }).click();
+  await openMenu(studio);
   const download = studio.page().waitForEvent('download');
   await button(studio, 'Download JSON').press('Enter');
   await (await download).saveAs(test.info().outputPath(name));
@@ -365,7 +365,7 @@ test('a new graphical publish–subscribe design can be repaired, deployed and r
   await run(studio);
   await showAllMeasurements(studio);
   await expect(assertions.getByRole('row', { name: /^urgent alarm\.shown 1 Through horizon 1 1 0 0$/ })).toBeVisible();
-  await studio.getByText('Project', { exact: true }).click();
+  await openMenu(studio);
   const downloading = page.waitForEvent('download');
   await button(studio, 'Download JSON').press('Enter');
   await (await downloading).saveAs(test.info().outputPath('cue-channel-visual-build.json'));

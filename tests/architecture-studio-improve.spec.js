@@ -2,7 +2,7 @@
 // tactics on the canvas, and findings whose remedies act.
 const { expect, test } = require('@playwright/test');
 const { a11yCheckpoint } = require('./a11y-helpers');
-const { loadExample, openStudio } = require('./helpers/architecture-studio');
+const { chooseView, closeMenu, loadExample, openMenu, openStudio, viewButton, viewControl } = require('./helpers/architecture-studio');
 
 const audit = { feature: 'architecture-studio', include: '[data-architecture-studio]' };
 const button = (area, name) => area.getByRole('button', { name, exact: true });
@@ -21,7 +21,7 @@ async function run(studio) {
 const category = (studio, name) => studio.locator('details').filter({ has: studio.page().locator(':scope > summary', { hasText: new RegExp(`^${name} · \\d+ tactics?$`) }) });
 
 async function openCatalog(studio) {
-  await studio.getByText('Analysis', { exact: true }).click();
+  await openMenu(studio);
   await button(studio, 'Styles and tactics').click();
   await studio.getByText('Tactic catalog', { exact: true }).click();
 }
@@ -48,10 +48,11 @@ test('a tactic chosen on a component is prefilled, applied, and shown on the can
   await expect(tacticForm(studio).getByLabel('Waiting capacity', { exact: true })).toHaveValue('32');
   await previewAndApply(studio);
 
-  await button(studio, 'Architecture').click();
+  await chooseView(studio, 'Architecture');
   await expect(overlayOn(studio, 'decoder1')).toHaveText('tactic tactic-1');
   await expect(overlayOn(studio, 'decoder2')).toHaveCount(0);
-  await button(canvas(studio), 'decoder1').click();
+  // The overlay rows grew the cards, which can move decoder1 under a panel; the keyboard selects it wherever it is.
+  await button(canvas(studio), 'decoder1').press('Enter');
   const capacity = properties(studio).getByLabel('Waiting capacity', { exact: true });
   await expect(capacity, 'the authored value stays as drawn').toHaveValue('16');
   await expect(capacity).toHaveAccessibleDescription('Effective with tactic-1: 32');
@@ -88,7 +89,7 @@ test('a blocking call offers decoupling and says how it differs from changing th
 
 test('the catalog states what each tactic costs, and a property tactic opens its field on the selected element', async ({ page }) => {
   const studio = await openStudio(page);
-  await button(studio, 'Deployment').click();
+  await chooseView(studio, 'Deployment');
   await button(canvas(studio), 'Compute').click();
   await openCatalog(studio);
   // A host came from: its category, Manage resources (Increase resources), is open and the others closed.
@@ -103,21 +104,21 @@ test('the catalog states what each tactic costs, and a property tactic opens its
   await a11yCheckpoint(page, 'tactic catalog', audit);
 
   await button(resources, 'Show where to change it: Increase resources').click();
-  await expect(button(studio, 'Deployment')).toHaveAttribute('aria-pressed', 'true');
+  await expect(viewButton(studio, 'Deployment')).toHaveAttribute('aria-pressed', 'true');
   await expect(properties(studio).getByLabel('Processing lanes', { exact: true })).toBeFocused();
   await expect(properties(studio).getByLabel('Host ID', { exact: true })).toHaveValue('Compute');
 });
 
 test('a finding’s remedy that names a value sets it as one undoable edit and focuses the field', async ({ page }) => {
   const studio = await openStudio(page);
-  await button(studio, 'Workloads').click();
+  await chooseView(studio, 'Workloads');
   await button(canvas(studio), 'contact').click();
   await properties(studio).getByLabel('On time at least (%)', { exact: true }).fill('95');
   await button(properties(studio), 'Save properties').click();
   await run(studio);
 
   await button(studio, 'Set runs to 59').click();
-  await expect(button(studio, 'Workloads')).toHaveAttribute('aria-pressed', 'true');
+  await expect(viewButton(studio, 'Workloads')).toHaveAttribute('aria-pressed', 'true');
   const runs = properties(studio).getByLabel('Replications', { exact: true });
   await expect(runs).toHaveValue('59');
   await expect(runs).toBeFocused();
@@ -135,7 +136,7 @@ test('on a hand-arranged relay with every overlay and a tactic, no two cards ove
     ...column(24, ['receiver'], 194), ...column(361, ['decoder1', 'decoder2', 'decoder3', 'decoder4']),
     ...column(698, ['forwarder'], 190), ...column(1035, ['archive', 'alerts'], 158),
   ]);
-  await studio.getByText('Model forms', { exact: true }).click();
+  await openMenu(studio);
   await button(studio, 'Model JSON').click();
   const source = studio.getByLabel('Model JSON source', { exact: true });
   const design = JSON.parse(await source.inputValue());
@@ -146,7 +147,7 @@ test('on a hand-arranged relay with every overlay and a tactic, no two cards ove
   await expect(studio.locator('[data-studio-json-status]')).toHaveText('JSON model applied.');
 
   await run(studio);
-  await button(studio, 'Architecture').click();
+  await chooseView(studio, 'Architecture');
   await studio.getByText('Overlays', { exact: true }).click();
   for (const name of ['Allocation', 'Workloads', 'Results']) await studio.getByRole('checkbox', { name, exact: true }).check();
   await page.keyboard.press('Escape');
@@ -186,9 +187,11 @@ test('a declared style shows on the canvas, explains itself, and leads to its vi
   await button(form, 'Save style claim').click();
   await expect(form.getByRole('status')).toHaveText('No style violations.');
 
-  await button(studio, 'Architecture').click();
+  await chooseView(studio, 'Architecture');
   await expect(diagram.getByText('«filter»', { exact: true })).toHaveCount(2);
-  await expect(button(studio, 'Style: Pipes and filters, conforms')).toBeVisible();
+  // The chip sits beside the design name, or in the Menu when the top row has no room for it.
+  await viewControl(studio, 'Style: Pipes and filters, conforms');
+  await closeMenu(studio);
   await button(diagram, 'Queued: inspect.done to pack.take').click();
   const type = properties(studio).getByLabel('Connector type', { exact: true });
   // Option groups have no role in Chromium's tree; their label is what the open list shows above its options.
@@ -198,8 +201,7 @@ test('a declared style shows on the canvas, explains itself, and leads to its vi
   await a11yCheckpoint(page, 'pipeline with style stereotypes and status', audit);
 
   await type.selectOption({ label: 'Blocking call' });
-  await expect(button(studio, 'Style: Pipes and filters, 1 violation')).toBeVisible();
-  await button(studio, 'Style: Pipes and filters, 1 violation').click();
+  await (await viewControl(studio, 'Style: Pipes and filters, 1 violation')).click();
   await button(form, 'Check style').click();
   await expect(form.getByRole('status')).toHaveText('1 style violation.');
   await button(form, 'Show in Architecture').click();

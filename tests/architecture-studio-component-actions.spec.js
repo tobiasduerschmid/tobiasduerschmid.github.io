@@ -1,5 +1,5 @@
 const { expect, test } = require('@playwright/test');
-const { showAllMeasurements } = require('./helpers/architecture-studio');
+const { openCanvasCorner, openMenu, showAllMeasurements, showText } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 
 const path = '/SEBook/tools/architecture-studio';
@@ -16,7 +16,7 @@ async function open(page) {
 }
 
 async function importDesign(studio, model) {
-  await studio.getByText('Project', { exact: true }).click();
+  await openMenu(studio);
   await studio.getByLabel('Open JSON design', { exact: true }).setInputFiles({
     name: 'saved.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(model)),
   });
@@ -39,7 +39,7 @@ test('right-click duplication saves one independent instance on the same host an
   await a11yCheckpoint(page, 'Architecture Studio component context menu', audit);
   await menu.getByRole('menuitem', { name: 'Duplicate', exact: true }).click();
   await expect(navigation(canvas(studio), 'decoder1-copy1')).toBeFocused();
-  await studio.getByRole('tab', { name: 'DSL', exact: true }).click();
+  await showText(studio);
   await expect(source(studio)).toHaveValue(/Component decoder1-copy1 : Decoder \{\s*Host Compute;\s*WaitingCapacity 23;\s*Stream "decoder1-copy1";/);
   await expect(source(studio)).not.toHaveValue(/Attachment decoder1-copy1\./);
   await navigation(studio, 'Undo').click();
@@ -91,7 +91,7 @@ test('the keyboard context menu changes only to a compatible component type and 
   await actor.press('Shift+F10');
   await actions.getByRole('menuitem', { name: 'Change component type', exact: true }).click();
   await types.getByRole('menuitem', { name: 'BackupDecoder', exact: true }).press('Enter');
-  await studio.getByRole('tab', { name: 'DSL', exact: true }).click();
+  await showText(studio);
   await expect(source(studio)).toHaveValue(/Component decoder1 : BackupDecoder \{/);
   await expect(source(studio)).toHaveValue(/Attachment decoder1\.decode To dispatch1\.destination;/);
   await expect(source(studio)).toHaveValue(/Component decoder2 : Decoder \{/);
@@ -101,15 +101,17 @@ test('right-clicking open canvas adds an existing component type near the select
   await page.setViewportSize({ width: 1440, height: 1000 });
   const studio = await open(page);
   const diagram = canvas(studio);
-  await diagram.click({ button: 'right', position: { x: 36, y: 42 } });
+  // Open canvas below the panels at the canvas's top.
+  const corner = await openCanvasCorner(studio);
+  await diagram.click({ button: 'right', position: { x: corner.x + 36, y: corner.y + 42 } });
   await studio.getByRole('menuitem', { name: 'Add component here', exact: true }).click();
   await studio.getByRole('menuitem', { name: 'Decoder', exact: true }).click();
   const decoder = navigation(diagram, 'decoder5');
   await expect(decoder).toBeFocused();
   const after = await decoder.boundingBox();
   const area = await diagram.boundingBox();
-  expect(after.x - area.x).toBeLessThan(105);
-  expect(after.y - area.y).toBeLessThan(100);
+  expect(after.x - (area.x + corner.x)).toBeLessThan(105);
+  expect(after.y - (area.y + corner.y)).toBeLessThan(100);
 });
 
 test.describe('component actions on a phone', () => {

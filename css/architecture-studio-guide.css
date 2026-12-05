@@ -1,29 +1,95 @@
-/* The editor's guidance: the design path under the view tabs and the start card on an empty canvas.
-   Colors come from the --studio-* tokens, so html.dark-mode and print follow them. */
+/* The editor's guidance: the design path chip in the bottom-left panel, its steps in a popover above it, and the card
+   on an empty canvas. Colors come from the --studio-* tokens, so html.dark-mode and print follow them. */
 
-.architecture-studio .studio-guide {
-  min-inline-size: 0;
-  margin-block: .35em .55em;
-}
+.architecture-studio .studio-guide { flex: 0 1 auto; }
+.architecture-studio .studio-guide-overview { position: static; margin: 0; min-inline-size: 0; max-inline-size: 100%; }
 
-.architecture-studio .studio-guide > details { margin: 0; }
-
-/* The disclosure chevron is the shared one in architecture-studio-diagram.css. */
-.architecture-studio .studio-guide summary {
+/* The chip: Step N of 7 and a mark per step. The disclosure chevron is the shared one in architecture-studio-diagram.css. */
+.architecture-studio .studio-guide-chip {
   display: flex;
   align-items: center;
-  gap: .45em;
-  inline-size: fit-content;
-  color: var(--studio-muted);
+  gap: .5em;
+  min-block-size: 2.2em;
+  padding: .2em .55em;
+  border: 1px solid var(--studio-border);
+  border-radius: .35em;
+  color: var(--studio-text);
+  flex-wrap: wrap;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  list-style: none;
 }
 
-.architecture-studio .studio-guide summary::-webkit-details-marker { display: none; }
+.architecture-studio .studio-guide-chip::-webkit-details-marker { display: none; }
+
+.architecture-studio .studio-guide-chip:focus-visible {
+  outline: 2px solid var(--studio-focus);
+  outline-offset: 2px;
+}
+
+.architecture-studio .studio-guide-overview[open] > .studio-guide-chip {
+  border-color: var(--studio-accent);
+  background: var(--studio-emphasis);
+  color: var(--studio-emphasis-text);
+}
+
+/* Each step's state has its own mark shape, so state never rests on color alone: done and open are filled, using
+   defaults half filled, needing attention a thick ring, locked a dashed ring, not started an empty ring. The marks
+   repeat what the steps list says in words and are hidden from screen readers. */
+.architecture-studio .studio-guide-marks { display: inline-flex; align-items: center; gap: .22em; }
+
+.architecture-studio .studio-guide-mark {
+  box-sizing: border-box;
+  inline-size: .62em;
+  block-size: .62em;
+  border: 1px solid var(--studio-border);
+  border-radius: 50%;
+}
+
+.architecture-studio .studio-guide-mark:is([data-state="done"], [data-state="open"]) {
+  border-color: var(--studio-accent);
+  background: var(--studio-accent);
+}
+
+.architecture-studio .studio-guide-mark[data-state="defaults"] {
+  border-color: var(--studio-accent);
+  background: linear-gradient(90deg, var(--studio-accent) 50%, transparent 50%);
+}
+
+.architecture-studio .studio-guide-mark[data-state="attention"] { border: .18em solid var(--studio-error); }
+.architecture-studio .studio-guide-mark[data-state="locked"] { border-style: dashed; }
+
+.architecture-studio .studio-guide-mark[data-current] {
+  outline: 2px solid var(--studio-accent);
+  outline-offset: 1px;
+}
+
+/* The steps open above the chip, inside the window. */
+.architecture-studio .studio-guide-popover {
+  position: absolute;
+  z-index: 6;
+  inset-block-end: calc(100% + .4em);
+  inset-inline-start: 0;
+  box-sizing: border-box;
+  inline-size: min(36em, calc(100vw - 2 * var(--studio-float-gap)));
+  max-block-size: calc(100vh - var(--studio-frame-top, 0px) - 8em);
+  max-block-size: calc(100dvh - var(--studio-frame-top, 0px) - 8em);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: .7em .8em;
+  border: 1px solid var(--studio-border);
+  border-radius: var(--studio-float-radius);
+  background: var(--studio-bg);
+  color: var(--studio-text);
+  box-shadow: var(--studio-float-shadow);
+}
 
 .architecture-studio .studio-guide-steps {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.2em), 1fr));
   gap: .3em;
-  margin: .3em 0 0;
+  margin: .5em 0 0;
   padding: 0;
   list-style: none;
 }
@@ -94,36 +160,29 @@
   color: var(--studio-emphasis-text);
 }
 
-.architecture-studio .studio-guide-next {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: .35em .8em;
-  margin-block-start: .45em;
-}
-
-.architecture-studio .studio-guide-advice {
-  flex: 1 1 24em;
-  min-inline-size: 0;
-  margin: 0;
-}
+.architecture-studio .studio-guide-advice { margin: 0; }
 
 .architecture-studio .studio-guide-action {
-  flex: none;
+  flex: 0 1 auto;
+  min-inline-size: 0;
   border-color: var(--studio-accent);
   background: var(--studio-emphasis);
   color: var(--studio-emphasis-text);
   font-weight: 700;
 }
 
+/* Centred in the part of the canvas the floating panels leave free, whose distances from the board's edges
+   diagram-editor.mjs writes into --studio-free-* (all 0 while no panel covers the canvas). */
 .architecture-studio .studio-start-card {
+  --studio-free-inline: calc(var(--studio-free-left, 0px) + var(--studio-free-right, 0px));
+  --studio-free-block: calc(var(--studio-free-top, 0px) + var(--studio-free-bottom, 0px));
   position: absolute;
   z-index: 1;
-  inset: 0;
+  inset: var(--studio-free-top, 0px) var(--studio-free-right, 0px) var(--studio-free-bottom, 0px) var(--studio-free-left, 0px);
   box-sizing: border-box;
-  inline-size: min(28em, calc(100% - 2em));
+  inline-size: min(28em, calc(100% - var(--studio-free-inline) - 2em));
   block-size: fit-content;
-  max-block-size: calc(100% - 1.5em);
+  max-block-size: calc(100% - var(--studio-free-block) - 1.5em);
   margin: auto;
   overflow: auto;
   padding: 1em 1.2em;
@@ -137,136 +196,11 @@
 .architecture-studio .studio-start-card > * { margin: 0; }
 .architecture-studio .studio-start-card > * + * { margin-block-start: .65em; }
 .architecture-studio .studio-start-card :is(a, a:visited) { color: var(--studio-accent); }
-
-/* Palette groups: New, Reuse a type, Connectors and Public ports in the Architecture palette. */
-.architecture-studio .studio-palette-group {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: .34em;
-  min-inline-size: 0;
-}
-
-.architecture-studio .studio-palette-group + .studio-palette-group {
-  padding-inline-start: .55em;
-  border-inline-start: 1px solid var(--studio-divider);
-}
-
-.architecture-studio .studio-palette-group-label {
-  color: var(--studio-muted);
-  font-size: .9em;
-  white-space: nowrap;
-}
-
-/* New connectors: what a port-to-port drag draws, labeled in the Connectors group. */
-.architecture-studio .studio-palette-choice {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: .3em;
-  min-inline-size: 0;
-  max-inline-size: 100%;
-}
-
-.architecture-studio .studio-palette-choice-label { white-space: nowrap; }
-
-/* More component kinds and the connector catalog: a disclosure beside the tool before it. Open, its list is a panel
-   over the canvas, so the palette and the canvas below it stay where they are. */
-.architecture-studio .studio-palette-more { display: contents; }
-
-/* A chevron the size of a palette tool's height; its name is the list's name. */
-.architecture-studio .studio-palette-more-toggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-inline-size: 2em;
-  min-block-size: 2em;
-  margin-inline-start: -.2em;
-  padding-inline: .5em;
-  border-color: var(--studio-border);
-  border-radius: .35em;
-  background: var(--studio-surface);
-}
-
-.architecture-studio .studio-palette-more-toggle::after {
-  content: "";
-  inline-size: .36em;
-  block-size: .36em;
-  margin-block-end: .16em;
-  border-inline-end: .1em solid currentColor;
-  border-block-end: .1em solid currentColor;
-  transform: rotate(45deg);
-}
-
-.architecture-studio .studio-palette-more-toggle[aria-expanded="true"]::after { transform: rotate(225deg); }
-
-/* Positioned against the palette frame (data-studio-diagram-add), outside the palette's own scroll box. */
-.architecture-studio .studio-palette-more-list:not([hidden]) {
-  position: absolute;
-  z-index: 5;
-  inset-block-start: calc(100% + .28em);
-  inset-inline-start: 0;
-  box-sizing: border-box;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15em), 1fr));
-  gap: .5em .9em;
-  inline-size: min(52em, 100%);
-  max-block-size: min(29em, 64vh);
-  overflow: auto;
-  padding: .65em;
-  border: 1px solid var(--studio-border);
-  border-radius: .5em;
-  background: var(--studio-bg);
-  color: var(--studio-text);
-  box-shadow: var(--diagram-shadow);
-}
-
-.architecture-studio .studio-palette-more-item {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: .2em;
-  min-inline-size: 0;
-}
-
-.architecture-studio .studio-palette-more-label {
-  grid-column: 1 / -1;
-  color: var(--studio-muted);
-  font-size: .9em;
-}
-
-.architecture-studio .studio-palette-more-note {
-  color: var(--studio-muted);
-  font-size: .9em;
-}
+.architecture-studio .studio-start-actions > * { margin: 0; }
+.architecture-studio .studio-start-actions > * + * { margin-block-start: .65em; }
 
 @media (max-width: 680px) {
-  /* Closed behind Add elements, the palette shows only its first tool (see architecture-studio-diagram.css). */
-  .architecture-studio .studio-palette-toggle[aria-expanded="false"]:not([hidden]) ~ .studio-palette > .studio-palette-group > :not(.studio-diagram-tool:first-of-type) {
-    display: none;
-  }
-
-  .architecture-studio .studio-palette-toggle[aria-expanded="true"] ~ .studio-palette > .studio-palette-group { flex-basis: 100%; }
-
-  .architecture-studio .studio-palette-toggle[aria-expanded="true"] ~ .studio-palette > .studio-palette-group + .studio-palette-group {
-    padding: .3em 0 0;
-    border-inline-start: 0;
-    border-block-start: 1px solid var(--studio-divider);
-  }
-
-  .architecture-studio .studio-guide {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: .3em .6em;
-    margin-block: .2em .35em;
-  }
-
-  .architecture-studio .studio-guide > :is(details[open], details[open] + .studio-guide-next) { flex-basis: 100%; }
-  .architecture-studio .studio-guide-next { margin: 0; }
-
-  /* While the overview is closed, its row holds the summary and the next action; opening it shows the advice. */
-  .architecture-studio .studio-guide > details:not([open]) + .studio-guide-next .studio-guide-advice { display: none; }
+  .architecture-studio .studio-guide { flex-wrap: wrap; }
 
   .architecture-studio .studio-guide-steps { grid-template-columns: minmax(0, 1fr); gap: .2em; }
 
@@ -346,7 +280,7 @@
   text-underline-offset: .14em;
 }
 
-/* The path, the start card and the open kinds list help with editing; paper shows the design and its results. */
+/* The path and the start card help with editing; paper shows the design and its results. */
 @media print {
-  .architecture-studio :is(.studio-guide, .studio-start-card, .studio-palette-more-list) { display: none !important; }
+  .architecture-studio :is(.studio-guide, .studio-start-card) { display: none !important; }
 }

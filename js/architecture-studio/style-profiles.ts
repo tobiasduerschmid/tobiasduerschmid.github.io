@@ -142,7 +142,7 @@ export const additionalStyleProfiles = {
       allow(lookup, invocation, route('provider', 'registry', calls)), needs(lookup, 'destination'), ...both(invocation),
     ]),
   layered: profile('Strict layers · runtime projection',
-    'Modeled service use crosses only adjacent lower groups. To check static module dependencies independently, open Analysis → Architecture review and choose Static module.',
+    'Modeled service use crosses only adjacent lower groups. To check static module dependencies independently, choose Architecture review in the Menu and pick Static module.',
     layerRoles, layeredRules),
   'n-tier': profile('N-tier · logical three-tier model',
     'Presentation, application and data processing are runtime responsibilities. Each group can contain multiple members. Requests cross adjacent tiers, which may share a device.',
