@@ -110,10 +110,10 @@ function commonEffects(alternatives) {
  * equals, and the first whose guard holds takes the item; none holding rejects it.
  */
 const specificity = handler => 2 * Number(handler.state !== undefined) + Number(handler.requestClass !== undefined);
-const sameGuard = (left, right) => left.state === right.state && left.requestClass === right.requestClass;
+export const sameGuard = (left, right) => left.state === right.state && left.requestClass === right.requestClass;
 
 /** The authored indexes of the handlers of one input, in the order the engine tries them. */
-function tryingOrder(type, input) {
+export function tryingOrder(type, input) {
   const indexes = type.handlers.map((handler, index) => index).filter(index => type.handlers[index].input === input);
   return indexes.sort((first, second) => specificity(type.handlers[second]) - specificity(type.handlers[first]));
 }

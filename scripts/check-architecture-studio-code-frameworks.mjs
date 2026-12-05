@@ -61,12 +61,18 @@ const checks = [
     language: 'Python',
     tool: 'python3',
     env: { PYTHONPYCACHEPREFIX: scratch, PYTHONDONTWRITEBYTECODE: '1' },
-    // From 3.11, asyncio.wait_for raises the builtin TimeoutError that the framework and its tests catch.
-    supported: { args: ['-c', 'import sys; sys.exit(sys.version_info < (3, 11))'], needs: 'Python 3.11 or later' },
+    // From 3.11, asyncio.wait_for raises the builtin TimeoutError that the framework and its tests catch; from 3.12,
+    // tasks start eagerly, which the platform needs to order the events of an instant as the simulator does.
+    supported: { args: ['-c', 'import sys; sys.exit(sys.version_info < (3, 12))'], needs: 'Python 3.12 or later' },
     steps: () => [
       { label: 'byte-compile the framework', args: ['-m', 'py_compile', 'js/architecture-studio/code-frameworks/python/studio_framework.py'] },
       { label: 'run the contract tests', args: ['-m', 'unittest', 'discover', '-s', 'scripts/tests/architecture-studio-code-framework',
         '-t', 'scripts/tests/architecture-studio-code-framework'] },
+      // Only Python runs a design: its platform runs a whole experiment on a simulated clock.
+      { label: 'byte-compile the platform', args: ['-m', 'py_compile', 'js/architecture-studio/code-frameworks/python/studio_platform.py'] },
+      { label: 'byte-compile the checks', args: ['-m', 'py_compile', 'js/architecture-studio/code-frameworks/python/studio_checks.py'] },
+      { label: 'run the platform tests', args: ['-m', 'unittest', 'discover', '-s', 'scripts/tests/architecture-studio-code-platform',
+        '-t', 'scripts/tests/architecture-studio-code-platform'] },
     ],
   },
   {

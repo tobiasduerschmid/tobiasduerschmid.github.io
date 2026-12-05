@@ -9,6 +9,8 @@ import { codeLanguages, codeLiteral, codeNames, printUnit, syntaxTokens } from '
 import { codeTargetKey, codeTargetLabel, diagramLocationOf } from './code-targets.mjs';
 import { codeFiles } from './code-files.mjs';
 import { mountCodeFiles } from './editor-code-files.mjs';
+import { validateArchitecture } from './analysis.mjs';
+import { openRunPage } from './run-handover.mjs';
 
 /** @typedef {import('./code-targets.mjs').CodeTarget} CodeTarget */
 
@@ -17,6 +19,7 @@ const skipCodeAfterLines = 30;
 const goneMessage = 'This element is no longer in the design.';
 const loadingMessage = 'Loading the framework source.';
 const unloadedMessage = 'The framework source could not be loaded.';
+const popupBlockedMessage = 'Allow pop-ups for this site to open the Python tutorial in a new tab.';
 
 // The language chosen in any Code view, kept for this page session only.
 let pageLanguage = codeLanguages[0].id;
@@ -99,6 +102,8 @@ export function mountCodeView(root, host) {
   const copyButton = get('copy');
   const showButton = get('show');
   const backButton = get('back');
+  const runButton = get('run');
+  const runReason = get('run-reason');
   const status = get('status');
   const blocks = get('blocks');
   const files = mountCodeFiles(get('files'), { open: target => follow(target) });
@@ -269,9 +274,23 @@ export function mountCodeView(root, host) {
     return slots;
   }
 
+  /** Write and run is offered for a design the engine accepts for a run; otherwise it says what to fix first. */
+  function offerRun(model) {
+    const runnable = validateArchitecture(model, { forRun: true }).length === 0;
+    runReason.hidden = runnable;
+    if (runnable) {
+      runButton.removeAttribute('aria-disabled');
+      runButton.removeAttribute('aria-describedby');
+    } else {
+      runButton.setAttribute('aria-disabled', 'true');
+      runButton.setAttribute('aria-describedby', runReason.id);
+    }
+  }
+
   function render({ focusHeading = false } = {}) {
     rendering += 1;
     const { model, codeModel } = design();
+    offerRun(model);
     const shown = shownCode(codeModel, current);
     heading.textContent = `Code for ${codeTargetLabel(shown?.target ?? current, model)}`;
     language.value = pageLanguage;
@@ -355,6 +374,16 @@ export function mountCodeView(root, host) {
     } catch {
       status.textContent = 'The code could not be copied. Select it in the code block and copy it there.';
     }
+  });
+  runButton.addEventListener('click', () => {
+    if (runButton.getAttribute('aria-disabled') === 'true') return;
+    status.textContent = '';
+    const opened = openRunPage(host.getModel(), {
+      url: runButton.dataset.studioCodeRunUrl,
+      dark: document.documentElement.classList.contains('dark-mode'),
+      onError: message => { status.textContent = message; },
+    });
+    if (!opened) status.textContent = popupBlockedMessage;
   });
   language.addEventListener('change', () => {
     pageLanguage = language.value;

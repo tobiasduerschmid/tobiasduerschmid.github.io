@@ -172,6 +172,11 @@ html.dark-mode .architecture-studio {
     inset: 0;
   }
 
+  /* The code is a sheet across the canvas, 12 px from the sides like Results. */
+  .architecture-studio:where(:not(.studio-panels-in-flow)) .studio-visual-panel:has(> .studio-code:not([hidden])) {
+    padding-inline: var(--studio-sheet-margin);
+  }
+
   .architecture-studio:where(:not(.studio-panels-in-flow)) .studio-visual-panel > :is(.studio-dsl-pane, .studio-code) {
     flex: 1 1 auto;
     min-block-size: 0;
@@ -879,11 +884,11 @@ html.dark-mode .architecture-studio {
   border: 0;
 }
 
-/* Sheets: Results, the analysis views, the model forms, Model JSON and the text. Each has the panels' look and a heading
-   row with its title, then Show on the diagram (Results) and Back to the diagram at the end. */
+/* Sheets: Results, the analysis views, the model forms, Model JSON, the text and the code. Each has the panels' look
+   and a heading row with its title, then its own actions and Back (to the diagram) at the end. */
 @media screen {
   .architecture-studio > .studio-workspace > .studio-panel:not(.studio-visual-panel),
-  .architecture-studio .studio-visual-panel > .studio-dsl-pane {
+  .architecture-studio .studio-visual-panel > :is(.studio-dsl-pane, .studio-code) {
     box-sizing: border-box;
     overflow: auto;
     overscroll-behavior: contain;
@@ -894,7 +899,7 @@ html.dark-mode .architecture-studio {
     box-shadow: var(--studio-float-shadow);
   }
 
-  .architecture-studio .studio-visual-panel > .studio-dsl-pane {
+  .architecture-studio .studio-visual-panel > :is(.studio-dsl-pane, .studio-code) {
     margin: 0;
     padding: clamp(.65em, 3vw, 1.4em);
   }

@@ -164,7 +164,7 @@ function connectionBindings(model, record, scope, atTop) {
     const to = endOf(record, connection.to);
     const pairs = atTop ? connectionPairs(model, record, connection, topHost) : [];
     const sender = from.kind === 'instance' ? list(model.types).find(type => type.id === from.type) : undefined;
-    const weight = routeWeight(sender, from.port, connection.to);
+    const weight = connection.weight ?? routeWeight(sender, from.port, connection.to);
     return member('binding', scoped({ kind: 'connection', id: connection.id }, scope), {
       via: 'line', connection: connection.id, mode: connection.mode, delayMs: connection.delayMs ?? 0, from, to,
       ...(weight !== undefined && { weight }),

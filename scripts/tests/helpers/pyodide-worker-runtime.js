@@ -24,4 +24,20 @@ const context = vm.createContext({
 });
 context.self = context;
 vm.runInContext(fs.readFileSync(path.join(repositoryRoot, 'js/pyodide-worker.js'), 'utf8'), context);
-process.on('message', data => context.onmessage({ data }));
+// A SharedArrayBuffer cannot cross the process boundary, so an `interruptBuffer` message names when to interrupt
+// (`interruptAfterMs`): the buffer is made here, and a helper thread sets it to 2 (SIGINT) then, as the page's main
+// thread does in the browser while the worker runs.
+const { Worker } = require('node:worker_threads');
+
+function received(data) {
+  if (data.type !== 'interruptBuffer') return data;
+  const buffer = new Uint8Array(new SharedArrayBuffer(1));
+  const interrupter = new Worker(`
+    const { workerData } = require('node:worker_threads');
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, workerData.ms);
+    new Uint8Array(workerData.buffer)[0] = 2;
+  `, { eval: true, workerData: { buffer: buffer.buffer, ms: data.interruptAfterMs } });
+  interrupter.unref();
+  return { type: data.type, buffer };
+}
+process.on('message', data => context.onmessage({ data: received(data) }));

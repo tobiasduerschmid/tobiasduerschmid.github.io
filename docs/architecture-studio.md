@@ -333,7 +333,80 @@ A watchdog type is a class that extends `PingEchoWatchdog` or `HeartbeatWatchdog
 
 A style claim decides base classes. A type whose every occurrence plays one role with a base class extends that class, and its class line says why: `class Database(MicroserviceStore):  # role store in Microservices`. The claim's own Code view lists each role with its base class and each rule, marked "holds in the code" when the base class enforces it, or "checked by the Studio" for topology and placement rules. An applied tactic's Code view shows the wiring before and after it. Each line the tactic added or changed is in focus and marked, as in `alerts_replica = platform.host("Antenna").run(AlertReceiver(), queue=16)  # added by tactic-1`. Lines between components on different hosts say `crosses Antenna to Compute`.
 
-The frameworks are for reading. Each runs and passes connector contract tests, but the design's code is a set of fragments, not a complete program. The frameworks need Python 3.11, Java 17, and C++20 or later.
+In Python, `Component` also has the members that a written handler uses and a run needs: `work`, `pick`, and `after`, and the life-cycle parameters `mttf_ms` and `startup_ms`. `RoutingPolicy` comes with `Observed`, which is what a policy observes of its receivers. See [Write and run a design](#write-and-run-a-design).
+
+The frameworks are for reading. Each runs and passes connector contract tests, but the Code view's code is a set of fragments, not a complete program. The frameworks need Python 3.11, Java 17, and C++20 or later. The Python platform and checks that run a design need Python 3.12, so `check:architecture-studio-code` requires Python 3.12.
+
+## Write and run a design
+
+The Code view's header has **Write and run in Python**. It turns the open design into a Python tutorial. In that tutorial you write every handler from its Behavior specification, then run the whole system on a simulated clock and compare its results with the simulator's. Only Python is offered. The design is never changed by the code.
+
+The button is offered only for a design the simulator can run (`validateArchitecture(model, { forRun: true })` reports nothing). Otherwise it is disabled, and a visible reason says "Fix the model problems before writing and running it."
+
+**Opening.** The button opens a new tab, *Write and run in Python*, in the Studio's theme. Only the design document travels to the tab. The tab generates everything else itself: it computes the simulator's results in a worker, as the Studio does, and then starts the tutorial. The status line says when it is ready. The tab keeps the design for a reload. Opened directly, the page says "No design was handed over." and links back to the Studio.
+
+**Steps.** There is one step, *Write {Class}*, per component type that has handlers, in the order of the design. Each step opens that type's file. Its instructions list the type's ports (input → method, output → `self.{name}`), its states, and each handler's specification as a checklist. The first step also explains how a handler is written. The last step is *Run the system*. Every step lists the whole program:
+
+- one editable file per component type, named as in the Code view's Files;
+- read-only files: `events.py`, `system.py`, the framework, `studio_platform.py`, `studio_checks.py`, `design.json`, `expected_results.json`, and `main.py`.
+
+Each handler starts as a stub. The stub keeps its signature, states its specification as a comment, and raises. **Run** runs `main.py`, which is the whole design. The run stops at the first handler that is not written yet and names its file and step: "Decoder.on_decode is not written yet. Write it in decoder.py (step 2)." Any other error stops the run with its traceback.
+
+**Writing a handler.** You replace the `raise` with code that does what the comment says:
+
+- `await self.work(820)`: the processing time, in simulated milliseconds.
+- `match self.pick(0.7, 0.3):` with `case 0:` and `case 1:`: a weighted choice among outcomes. A handler with one outcome draws nothing.
+- `await self.decoded.send(frame)`: a send on an output. For an output of another event type, send a new event of the same request, such as `Alert.of(frame)`.
+- `self.state = DecoderState.BUSY`: a state change.
+- `self.after(500, self.on_recheck)`: a timer that delivers to an input.
+- A guard on the state or the request class, such as `if self.state is DecoderState.READY and frame.request_class == "Priority":`. Several handlers of one input are branches of one method, in the order the engine tries them.
+
+Within an outcome, the order is the engine's: work, then the state change and timers, then the sends in the design's order. For example, in **Interplanetary Relay** the Forwarder's stub says `# Works 0 ms; 80 %: sends on save; 20 %: sends on alert and save.` It is written as:
+
+```python
+async def on_forward(self, frame: Frame) -> None:
+    await self.work(0)
+    match self.pick(0.8, 0.2):
+        case 0:
+            await self.save.send(frame)
+        case 1:
+            await self.alert.send(Alert.of(frame))
+            await self.save.send(frame)
+```
+
+**What the run models.** `studio_platform.py` writes out the platform that the framework only names, on a simulated clock. A whole experiment runs in seconds and repeats for the same seed. The run models:
+
+- the experiment's horizon, runs, and seed;
+- workloads with their arrivals and request classes;
+- one handler at a time per component, the waiting places of `queue=`, and rejections when they are full;
+- every framework connector and built-in routing policy, with live and blind telemetry;
+- states and timers;
+- the host's shared processor slots;
+- network latency and transfer time;
+- failures and repairs. A component with a mean time to failure crashes after a random serving time and waits for a restart. A host with a mean time to failure and to repair goes down and comes back up with its components. A watchdog restarts a component through the platform.
+
+A run that reaches its budget of events stops early and compares nothing; the message asks for a shorter horizon or fewer runs in the Studio and says the code is kept.
+
+Some things are not compared, and each one says why:
+
+- A design with an inline routing policy runs with the policy as a stub that raises. Nothing is compared, and the final step passes on the handler checks alone.
+- A design that routes by sampled telemetry is not compared, because the run does not model the delayed reports.
+- Restarts are shown but not compared, because the simulator does not count restarts separately.
+
+**Checks.** **Test My Work** checks each handler of the step exactly against its specification, one row per handler and alternative. A check builds the component alone, sets its state, forces the alternative, delivers one event, and compares the processing time, sends, state, and timers. A failed row names the difference, such as "Worked 5 ms; the specification works 0 ms." or "Sent on retry; the specification sends on decoded." The next step unlocks when the checks pass.
+
+**The comparison.** The final step's instructions hold a table of the simulator's results with each metric's accepted range. These metrics are compared:
+
+- per workload: completed requests, throughput, mean latency, lost requests, and availability;
+- per component: admitted events and, where it or its host can fail, availability and crashes.
+
+Values are means over the runs. A metric matches when the Python estimate lies within the simulator's 95 % interval or within 10 % of its mean, whichever is wider. After each Run, the output prints the comparison with the tolerance. **Last run compared with the simulator** shows the same comparison as a table: *Metric*, *Python run*, *Simulator*, *Verdict*, and *Reason*, with the verdicts "matches", "differs", and "not compared" as words. The final step checks every handler again, since a type file stays editable after its step passed, and then passes when the run covered the whole experiment and no metric differs. Each row's reason states the accepted range, such as "Accepted from 72 to 88."
+
+**Stop.** **Stop** interrupts a running handler and names it, such as "Stopped while Receiver.on_receive was running (receiver.py, line 17)." If the run does not end within 2 seconds, the Python runtime restarts.
+
+**Saving.** Your files are saved in the browser per design, under `tutorial-progress-architecture-studio-run-{fingerprint}`. The fingerprint covers what the code depends on: the component types, the instances, connections, connector types, assemblies, style claims, and tactics. Changing the title, hosts, network, workloads, experiment, or layout keeps your work. When the fingerprint changes, the page looks for your most recent earlier tutorial with the same design name. It carries over each file whose component type did not change, and starts the rest from new stubs. The notice **Your earlier work on this design** lists both, and the earlier work stays saved under its earlier fingerprint. `architecture-studio-run-designs` remembers the 20 most recent designs for this purpose. Both keys are on the [cookies and storage page](../cookies.html).
+
+On paper, the page prints the instructions of every step, your files as they are, the last output, and the comparison, in the light palette.
 
 ## Check a style
 
@@ -872,7 +945,7 @@ npm run check:architecture-studio-code
 node --test scripts/tests/architecture-studio-*.test.js
 ```
 
-`npm run check:architecture-studio-code` checks the Code view's frameworks with each language's own tool and runs their contract tests. It skips a language whose tool is not installed, with a notice; add `-- --require-all` to fail instead, as CI does.
+`npm run check:architecture-studio-code` checks the Code view's frameworks with each language's own tool and runs their contract tests, and for Python also the platform's and the checks' tests. It skips a language whose tool is not installed, with a notice; add `-- --require-all` to fail instead, as CI does.
 
 Run this from the repository root to analyze any exported design.
 

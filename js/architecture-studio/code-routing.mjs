@@ -33,6 +33,13 @@ export function routingOf(type, output) {
 }
 
 /**
+ * Whether any routing attachment of a type routes by an inline policy rather than a built-in one.
+ * @param {{ routes?: object[] }} type
+ * @returns {boolean}
+ */
+export const hasInlinePolicy = type => list(type.routes).some(inline);
+
+/**
  * The weight a routing attachment gives the receiver a connection reaches, or undefined when it names none.
  * @param {{ routes?: object[] }|undefined} type The sending component's type.
  * @param {string} output The output the connection leaves.

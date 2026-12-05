@@ -54,6 +54,11 @@ function createPyodideWorker(t) {
 
   return {
     messages,
+    /** Send a message the worker does not answer, once it is ready. */
+    async send(message) {
+      await ready;
+      runtime.send(message);
+    },
     async request(message) {
       await ready;
       const id = ++nextId;

@@ -70,11 +70,15 @@ function watchArguments(watch, naming) {
 }
 
 function printInit(out, unit, scope) {
-  const { naming, typeId } = scope;
+  const { naming, typeId, program } = scope;
   const [watch] = membersOfKind(unit, 'watch');
-  out.line(1, ['def __init__(self) -> None:'], { member: unit.id });
-  if (watch) out.line(2, ['super().__init__(', ...watchArguments(watch, naming), ')'], { member: watch.id, origin: watch.origin, marked: true });
-  else out.line(2, ['super().__init__()'], { member: unit.id });
+  // A runnable program passes a component's life-cycle times on to the framework's `Component` (`mttf_ms`, `startup_ms`).
+  const [parameter, passed] = program ? [', **life_cycle: float | None', '**life_cycle'] : ['', ''];
+  out.line(1, [`def __init__(self${parameter}) -> None:`], { member: unit.id });
+  if (watch) {
+    out.line(2, ['super().__init__(', ...watchArguments(watch, naming), passed && `, ${passed}`, ')'],
+      { member: watch.id, origin: watch.origin, marked: true });
+  } else out.line(2, [`super().__init__(${passed})`], { member: unit.id });
   for (const member of membersOfKind(unit, 'output')) {
     const { routing } = member.data;
     const at = { member: member.id, origin: member.origin };
@@ -159,10 +163,10 @@ function methodSyntax(out, scope) {
   };
 }
 
-function printComponentClass(out, unit, { naming }) {
+function printComponentClass(out, unit, { naming, program }) {
   const typeId = unit.target.id;
   const methods = inputMethods(unit);
-  const scope = { naming, typeId,
+  const scope = { naming, typeId, program,
     workloads: membersOfKind(unit, 'comment').filter(member => member.target.kind === 'workload'),
     outputEvents: new Map(membersOfKind(unit, 'output').map(member => [member.data.port, member.data.event])) };
   const states = membersOfKind(unit, 'state');
@@ -180,7 +184,8 @@ function printComponentClass(out, unit, { naming }) {
     ...(routines.length ? [() => printBegan(out, routines, scope)] : []),
     ...methods.map(method => () => {
       const [, param] = naming.local.unique(['self', naming.local.memberName(method.port.data.event ?? placeholderEvent)]);
-      printInputMethod(out, method, scope, param, methodSyntax(out, scope));
+      if (program) program.printMethod(out, method, scope, param, methodSyntax(out, scope));
+      else printInputMethod(out, method, scope, param, methodSyntax(out, scope));
     }),
     ...(comments.length ? [() => comments.forEach(member => {
       out.line(1, [`# ${unhandledInputComment(member.data)}`], { member: member.id, origin: member.origin, marked: true });
@@ -206,7 +211,7 @@ export function pythonLiteral(value) {
  * Where a scope's names are: `self.` attributes in an assembly class, locals in the system function, hosts as
  * `platform.host("…")` at the top and as host-role parameters in a class.
  */
-function wiringScope(unit, { naming }) {
+function wiringScope(unit, { naming, program }) {
   // The assembly definition whose class this is; undefined for the system's wiring.
   const scope = unit.kind === 'assembly-class' ? unit.target.id : undefined;
   const prefix = scope === undefined ? '' : 'self.';
@@ -227,13 +232,14 @@ function wiringScope(unit, { naming }) {
     }
     return [`${prefix}${naming.occurrenceName(scope, bound.member)}.${naming.local.memberName(bound.port)}`];
   };
-  return { naming, scope, prefix, hostPieces, occurrence, end };
+  return { naming, scope, prefix, hostPieces, occurrence, end, program };
 }
 
 const creationPrinters = {
   component: (member, at) => [at.prefix, at.naming.occurrenceName(at.scope, member.data.instance), ' = ',
     ...at.hostPieces(member.data.host ?? member.data.hostRole), '.run(',
-    elementLink(at.naming.typeName(member.data.type), { kind: 'type', id: member.data.type }), '()',
+    elementLink(at.naming.typeName(member.data.type), { kind: 'type', id: member.data.type }),
+    `(${at.program?.lifeCycleArguments(member.data) ?? ''})`,
     ...(member.data.queue === undefined ? [] : [`, queue=${member.data.queue}`]), ')'],
   assembly: (member, at) => {
     const roles = member.data.hosts.flatMap(({ role, host }, index) => [index ? ', ' : '',
@@ -281,7 +287,8 @@ function printWiringBody(out, unit, at, depth) {
   const statement = member => () => {
     carriersOf(member);
     const printLine = member.kind === 'creation' ? creationPrinters[member.data.of] : bindingPrinters[member.data.via];
-    out.line(depth, printLine(member, at), { member: member.id, origin: member.origin, marked: true, note: lifecycleNote(member) });
+    const note = at.program ? null : lifecycleNote(member);
+    out.line(depth, printLine(member, at), { member: member.id, origin: member.origin, marked: true, note });
   };
   const blocks = [
     membersOfKind(unit, 'creation').map(statement),
@@ -304,9 +311,15 @@ function printWiringBody(out, unit, at, depth) {
 
 function printWiring(out, unit, options) {
   const at = wiringScope(unit, options);
-  out.line(0, ['def build_system(platform: ', ...frameworkLink(options.naming, 'platform'), ') -> None:'],
+  // A runnable program's wiring returns its occurrences by name, where the run looks up the components it measures.
+  const returns = options.program ? 'dict[str, object]' : 'None';
+  out.line(0, ['def build_system(platform: ', ...frameworkLink(options.naming, 'platform'), `) -> ${returns}:`],
     { member: unit.id });
-  if (!printWiringBody(out, unit, at, 1)) out.line(1, ['pass'], { member: unit.id });
+  const statements = printWiringBody(out, unit, at, 1);
+  if (options.program) {
+    if (statements) out.blank();
+    out.line(1, ['return locals()'], { member: unit.id });
+  } else if (!statements) out.line(1, ['pass'], { member: unit.id });
 }
 
 function printAssemblyClass(out, unit, options) {
@@ -347,20 +360,23 @@ function printConnectorClass(out, unit, { naming }) {
  * An inline routing policy: a stub of the framework's policy interface whose `choose` states the policy's steps and
  * its updates on choosing, and whose `settled` (only when it has any) its updates when a receiver is done.
  */
-function printPolicyClass(out, unit, { naming }) {
+function printPolicyClass(out, unit, { naming, program }) {
   const link = concept => frameworkLink(naming, concept);
   const { telemetry, choose, settled } = unit.data;
-  classLine(out, naming.targetName(unit.target), unit, naming);
+  const className = naming.targetName(unit.target);
+  classLine(out, className, unit, naming);
   const at = { member: unit.id };
+  // A runnable program does not model an inline policy: its methods raise, as an unwritten handler does.
+  const body = method => (program ? [program.notModeled(className, method)] : ['pass']);
   if (telemetry) out.line(1, [`# ${telemetry}`], at);
   out.line(1, ['def choose(self, receivers: list[', ...link('input-port'), '], item: object) -> ', ...link('input-port'), ' | None:'], at);
   for (const step of choose) out.line(2, [`# ${step}`], at);
-  out.line(2, ['pass'], at);
+  out.line(2, body('choose'), at);
   if (!settled.length) return;
   out.blank();
   out.line(1, ['def settled(self, receiver: ', ...link('input-port'), ') -> None:'], at);
   for (const step of settled) out.line(2, [`# ${step}`], at);
-  out.line(2, ['pass'], at);
+  out.line(2, body('settled'), at);
 }
 
 const unitPrinters = {
@@ -373,16 +389,27 @@ const unitPrinters = {
 };
 
 /**
+ * What the whole-program printer (python-program.mjs) changes so that a unit runs: `printMethod(out, method, scope,
+ * param, syntax)` writes an input port's whole method (a stub or a solution) with this printer's `syntax` pieces;
+ * `lifeCycleArguments(creation data)` gives a component creation's arguments (`mttf_ms=20_000`), which the Code view
+ * states as a comment instead; `notModeled(className, method)` gives the statement an inline routing policy's method
+ * raises. With it, a component class's `__init__` passes life-cycle times on, and the wiring returns its occurrences.
+ * @typedef {{ printMethod: Function, lifeCycleArguments: (data: object) => string,
+ *   notModeled: (className: string, method: string) => string }} ProgramMode
+ */
+
+/**
  * Prints one unit as Python.
  * @param {import('../code-model.mjs').Unit} unit
- * @param {{ naming: ReturnType<import('./naming.mjs').designNames> }} options `naming` is the design's Python naming
- *   table, which names every class of the design and of the framework.
+ * @param {{ naming: ReturnType<import('./naming.mjs').designNames>, program?: ProgramMode }} options `naming` is the
+ *   design's Python naming table, which names every class of the design and of the framework. Without `program`, the
+ *   unit is printed as the Code view shows it.
  * @returns {import('./line-writer.mjs').Printed}
  */
-export function printPython(unit, { naming }) {
+export function printPython(unit, { naming, program }) {
   const printUnitKind = unitPrinters[unit.kind];
   if (!printUnitKind) throw new Error(`The Python printer has no form for a ${unit.kind} unit.`);
   const out = lineWriter({ indent: '    ', comment: text => `# ${text}`, origin: unit.origin });
-  printUnitKind(out, unit, { naming });
+  printUnitKind(out, unit, { naming, program });
   return out.printed();
 }

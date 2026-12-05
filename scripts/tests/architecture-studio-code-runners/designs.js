@@ -177,6 +177,59 @@ async function specialDesigns() {
   ];
 }
 
+/** The relay with its receiver's route set to `route` (policy, telemetry) and frames every `intervalMs`. */
+async function relayRouted(route, intervalMs = 250) {
+  const model = await exampleModel('relay');
+  model.types.find(type => type.id === 'Receiver').routes = [{ output: 'dispatch', ...route }];
+  model.workloads[0].intervalMs = intervalMs;
+  return model;
+}
+
+/**
+ * Designs that each use one thing the simulator models and the examples do not, so that the run is checked against
+ * the simulator on it: how routing policies observe their receivers (live and blind telemetry, a route that states no
+ * telemetry, sampled telemetry, which the run does not model), when an implicit dispatch decides, the feedback a policy hears over the network, and
+ * a network route through a host that fails.
+ */
+async function engineFeatureDesigns() {
+  const capacityAware = await relayRouted({ policy: 'capacity-aware', telemetry: { kind: 'live' } }, 60);
+  capacityAware.instances.filter(item => item.type === 'Decoder').forEach((item, index) => { item.queue = 2 ** index; });
+  // A route that names no telemetry observes blind, as the engine resolves it: the capacity-aware policy then sees no
+  // room in any decoder, while live telemetry would steer frames away from the full ones.
+  const capacityUnstated = await relayRouted({ policy: 'capacity-aware' }, 60);
+  capacityUnstated.instances.filter(item => item.type === 'Decoder').forEach((item, index) => { item.queue = 2 ** index; });
+  const implicit = await exampleModel('relay');
+  delete implicit.types.find(type => type.id === 'Receiver').routes;
+  for (const connection of implicit.connections.filter(item => item.mode === 'dispatch')) connection.delayMs = 30;
+  implicit.workloads[0].intervalMs = 60;
+  const failingTargets = async policy => {
+    const model = await relayRouted({ policy, telemetry: { kind: 'live' } });
+    for (const id of ['decoder1', 'decoder3']) model.instances.find(item => item.id === id).mttfMs = 4000;
+    return model;
+  };
+  const weighted = await failingTargets('weighted-random');
+  weighted.connections.filter(item => item.mode === 'dispatch').forEach((item, index) => { item.weight = index + 1; });
+  const blindQueue = await relayRouted({ policy: 'least-reported-queue', telemetry: { kind: 'blind' } }, 60);
+  const throughCompute = await exampleModel('relay');
+  for (const item of throughCompute.instances.filter(each => each.type === 'Decoder')) item.host = 'Operations';
+  Object.assign(throughCompute.hosts.find(host => host.id === 'Compute'), { mttfMs: 3000, mttrMs: 800 });
+  return [
+    { name: 'relay routed by capacity, live', model: capacityAware },
+    { name: 'relay routed by capacity, telemetry unstated', model: capacityUnstated },
+    { name: 'relay with an implicit dispatch after 30 ms', model: implicit },
+    { name: 'relay round robin over targets that crash, live', model: await failingTargets('round-robin') },
+    { name: 'relay uniform random over targets that crash, live', model: await failingTargets('uniform-random') },
+    { name: 'relay weighted random over targets that crash, live', model: weighted },
+    { name: 'relay by least outstanding, live', model: await relayRouted({ policy: 'least-outstanding', telemetry: { kind: 'live' } }, 60) },
+    { name: 'relay by least reported queue, live', model: await relayRouted({ policy: 'least-reported-queue', telemetry: { kind: 'live' } }, 60) },
+    { name: 'relay by least reported queue, blind', model: blindQueue },
+    { name: 'relay routed by capacity, blind', model: await relayRouted({ policy: 'capacity-aware', telemetry: { kind: 'blind' } }) },
+    { name: 'relay whose frames cross a host that fails', model: throughCompute },
+    { name: 'relay routed by sampled telemetry', model: await relayRouted({ policy: 'least-reported-queue',
+      telemetry: { kind: 'sampled', periodMs: 100, delayMs: 5 } }, 60) },
+  ];
+}
+
 /** Each example as authored, once per tactic the catalog offers on one of its top-level elements, and the special designs. */
 async function designsToRun() {
   const { studioExamples } = await examples;
@@ -202,4 +255,4 @@ async function designsToRun() {
   return [...found, ...await specialDesigns()];
 }
 
-module.exports = { designsToRun, frameworkNamedTypes, handlersOfOneInput, hostRolesInOtherOrder, notificationsInStyle, watchdogPortNamedWatch, watchedByHeartbeat };
+module.exports = { designsToRun, engineFeatureDesigns, frameworkNamedTypes, handlersOfOneInput, hostRolesInOtherOrder, notificationsInStyle, watchdogPortNamedWatch, watchedByHeartbeat };

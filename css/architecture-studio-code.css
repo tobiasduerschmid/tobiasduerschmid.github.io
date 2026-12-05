@@ -13,19 +13,9 @@
 
 .architecture-studio .studio-code { min-inline-size: 0; }
 
-.architecture-studio .studio-code-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: .55em 1em;
-}
-
-.architecture-studio .studio-code-header h3 {
-  margin: 0;
-  font-size: 1.2em;
-  overflow-wrap: anywhere;
-}
+/* The heading row is the sheets' (studio-sheet-heading in architecture-studio-workspace.css): the title, then the
+   code's controls, Back last. */
+.architecture-studio .studio-code-header h3 { font-size: 1.2em; }
 
 .architecture-studio .studio-code-language { grid-template-columns: auto auto; align-items: center; gap: .45em; }
 
@@ -48,7 +38,7 @@
   max-block-size: min(75vh, 48em);
   overflow: auto;
   padding: .5em .4em;
-  border: 1px solid var(--studio-divider);
+  border: 1px solid var(--studio-panel-edge);
   border-radius: .4em;
   background: var(--studio-surface);
 }
@@ -210,25 +200,25 @@
   border-inline-start: .3em solid transparent;
 }
 
-/* Syntax colors, by the token kinds of code-printers/syntax.mjs. Each reaches 4.5:1 on the block and on a line in
-   focus, in light and dark mode; they only add to the text, which reads the same without them. Comments are also
+/* Syntax colors, by the token kinds of code-printers/syntax.mjs. Each reaches 7:1 on the block and on a line in
+   focus, in light and dark mode, like the Studio's text; they only add to the text, which reads the same without them. Comments are also
    italic. */
 .architecture-studio .studio-code-text {
-  --studio-code-keyword: #8b1a8b;
-  --studio-code-type: #0b6352;
-  --studio-code-string: #a1300c;
-  --studio-code-number: #795200;
-  --studio-code-comment: #3f6b28;
-  --studio-code-meta: #6b3fa0;
+  --studio-code-keyword: #701470;
+  --studio-code-type: #064d40;
+  --studio-code-string: #86260a;
+  --studio-code-number: #5c3d00;
+  --studio-code-comment: #2f5320;
+  --studio-code-meta: #55308a;
 }
 
 html.dark-mode .architecture-studio .studio-code-text {
-  --studio-code-keyword: #e2adf5;
-  --studio-code-type: #7fe0c9;
-  --studio-code-string: #f5b48f;
-  --studio-code-number: #d9cf8f;
-  --studio-code-comment: #a9d18e;
-  --studio-code-meta: #c9b5ff;
+  --studio-code-keyword: #f0cdfa;
+  --studio-code-type: #a6efdc;
+  --studio-code-string: #fbd0b7;
+  --studio-code-number: #ece5b5;
+  --studio-code-comment: #c6e5b2;
+  --studio-code-meta: #ddd2ff;
 }
 
 .architecture-studio .studio-code-keyword { color: var(--studio-code-keyword); }
@@ -292,13 +282,13 @@ html.dark-mode .architecture-studio .studio-code-scroll { border-color: var(--st
 
   /* Bootstrap prints all text black (with !important), and the site's own code blocks override that to print their
      syntax in color (_sass/_print.scss). The Code view prints its syntax in the light colors, whatever theme is saved;
-     each reaches 4.5:1 on white and on the #eef of a printed code block. */
-  .architecture-studio .studio-code-keyword { color: #8b1a8b !important; }
-  .architecture-studio .studio-code-type { color: #0b6352 !important; }
-  .architecture-studio .studio-code-string { color: #a1300c !important; }
-  .architecture-studio .studio-code-number { color: #795200 !important; }
-  .architecture-studio .studio-code-comment { color: #3f6b28 !important; }
-  .architecture-studio .studio-code-meta { color: #6b3fa0 !important; }
+     each reaches 7:1 on white and on the #eef of a printed code block. */
+  .architecture-studio .studio-code-keyword { color: #701470 !important; }
+  .architecture-studio .studio-code-type { color: #064d40 !important; }
+  .architecture-studio .studio-code-string { color: #86260a !important; }
+  .architecture-studio .studio-code-number { color: #5c3d00 !important; }
+  .architecture-studio .studio-code-comment { color: #2f5320 !important; }
+  .architecture-studio .studio-code-meta { color: #55308a !important; }
 
   /* The site prints every link in its heading blue and every code block on #eef, which together reach only
      4.36:1. A name that leads to another element prints in the Studio's darker accent, still underlined. */

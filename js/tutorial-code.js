@@ -664,6 +664,17 @@
       enableLinter:  options.linter === true || options.linter === 'pyflakes' ||
                      options.linter === 'on'  || options.linter === 'enabled',
       enableGitGutter: !!options.gitGutter && !!options.gitGraph,
+      // Opt-in Pyodide run options, set only by the tutorials Architecture Studio generates
+      // (js/architecture-studio/code-run-tutorial.mjs); every other tutorial keeps the default path.
+      //   syncFilesOnRun    → Run writes every editor file to the worker first, not only run_file
+      //   testDetails       → a failed check's row shows the last line of its error
+      //   interruptibleRuns → Stop raises KeyboardInterrupt through a shared interrupt buffer, and
+      //                       restarts the worker only when that does not end the run
+      //   onRunComplete     → called after each Run with { exitCode, readFile(path) }
+      syncFilesOnRun: options.syncFilesOnRun === true,
+      testDetails: options.testDetails === true,
+      interruptibleRuns: options.interruptibleRuns === true,
+      onRunComplete: typeof options.onRunComplete === 'function' ? options.onRunComplete : null,
     };
 
     this.steps = backend === 'prolog'
@@ -5004,6 +5015,50 @@
   };
 
   // ---- Pyodide backend -------------------------------------------------------
+
+  /** How long Stop lets an interrupted Pyodide run end before it restarts the worker (`interruptibleRuns`). */
+  var PYODIDE_INTERRUPT_GRACE_MS = 2000;
+
+  /**
+   * `interruptibleRuns` only: share a one-byte buffer with a new Python worker (Pyodide's setInterruptBuffer), so
+   * that Stop can raise KeyboardInterrupt in a run that blocks the worker. It needs cross-origin isolation.
+   */
+  TutorialCode.prototype._shareInterruptBuffer = function (worker) {
+    this._interruptBuffer = null;
+    if (!this.config.interruptibleRuns || typeof SharedArrayBuffer === 'undefined' || !window.crossOriginIsolated) return;
+    this._interruptBuffer = new Uint8Array(new SharedArrayBuffer(1));
+    worker.postMessage({ type: 'interruptBuffer', buffer: this._interruptBuffer });
+  };
+
+  /**
+   * `interruptibleRuns` only: interrupt the Run in flight. When the run ends within the grace period the worker is
+   * kept and its traceback (or the program's own message) stays in the output; otherwise `restart` runs.
+   * @returns {boolean} False when there is no run to interrupt, so the caller stops the old way.
+   */
+  TutorialCode.prototype._interruptPyodideRun = function (restart) {
+    var running = this._pyodideRunInFlight;
+    if (!this._interruptBuffer || !running) return false;
+    var self = this;
+    this._interruptBuffer[0] = 2;
+    var timer;
+    var ended = running.then(function () { return true; }, function () { return true; });
+    var waited = new Promise(function (resolve) {
+      timer = setTimeout(function () { resolve(false); }, PYODIDE_INTERRUPT_GRACE_MS);
+    });
+    Promise.race([ended, waited]).then(function (stopped) {
+      clearTimeout(timer);
+      if (stopped) self._appendOutput('Execution stopped.\n', 'info');
+      else if (self._pyodideRunInFlight === running) restart();
+    });
+    return true;
+  };
+
+  /** Read a file of the worker's /tutorial folder: its text, or null when it has none. */
+  TutorialCode.prototype._readWorkerFile = function (filename) {
+    return this._requestWorker({ type: 'read', path: '/tutorial/' + filename }, { timeoutMs: WORKER_REQUEST_TIMEOUT_MS })
+      .then(function (reply) { return reply && reply.type === 'read_ok' ? reply.content : null; }, function () { return null; });
+  };
+
   TutorialCode.prototype._initPyodide = function (setupCommandsOverride, loadingOptions) {
     var self = this;
     var setupCommands = Array.isArray(setupCommandsOverride)
@@ -5039,6 +5094,7 @@
           return;
         }
         if (msg.type === 'ready') {
+          self._shareInterruptBuffer(worker);
           // Run global setup (treated as Python code for pyodide backend)
           var setupCmds = setupCommands;
           var pythonSetup = setupCmds.length > 0
@@ -6400,7 +6456,7 @@
     var path = '/tutorial/' + filename;
 
     // Sync first, then run
-    var syncPromise = runAsPytest
+    var syncPromise = runAsPytest || self.config.syncFilesOnRun
       ? self._syncFilesToBackend(Object.keys(self.editorModels || {}))
       : self._syncFileToBackend(filename);
 
@@ -6441,15 +6497,23 @@
         args = matches.map(function (s) { return s.replace(/^"|"$/g, ''); });
       }
 
-      return self._runWorkerExecution(
+      if (self._interruptBuffer) self._interruptBuffer[0] = 0;
+      var execution = self._runWorkerExecution(
         { type: 'run', path: path, args: args },
         runningLabel
-      ).then(function (msg) {
+      );
+      self._pyodideRunInFlight = execution;
+      return execution.then(function (msg) {
         if (msg.exitCode === 0) {
           self._appendOutput('\n\u2713 Done\n', 'info');
         } else {
           self._appendOutput('\n\u2717 Exited with error\n', 'err');
         }
+        if (self.config.onRunComplete) {
+          self.config.onRunComplete({ exitCode: msg.exitCode, readFile: self._readWorkerFile.bind(self) });
+        }
+      }).finally(function () {
+        if (self._pyodideRunInFlight === execution) self._pyodideRunInFlight = null;
       });
     });
   };
@@ -7327,12 +7391,17 @@
     }
     if (this._isRestartableWorkerBackend(this.config.backend) && this._worker) {
       var workerStopBtn = this.root && this.root.querySelector('.tvm-stop-btn');
-      this._restoreRunFocusAfterWorkerRestart = document.activeElement === workerStopBtn;
-      this._appendOutput(
-        '\nExecution stopped; restarting the ' + backendLabel(this.config.backend) + ' runtime.\n',
-        'info'
-      );
-      this._restartWorkerBackend('Execution stopped by the learner').catch(function () {});
+      var self = this;
+      var restart = function () {
+        self._restoreRunFocusAfterWorkerRestart = document.activeElement === workerStopBtn;
+        self._appendOutput(
+          '\nExecution stopped; restarting the ' + backendLabel(self.config.backend) + ' runtime.\n',
+          'info'
+        );
+        self._restartWorkerBackend('Execution stopped by the learner').catch(function () {});
+      };
+      if (this.config.interruptibleRuns && this._interruptPyodideRun(restart)) return;
+      restart();
       return;
     }
     if (this._webcontainerRunProcess) {
@@ -14350,6 +14419,13 @@
   };
 
   // Pyodide — each test.command is run as Python code; exit 0 if no exception
+  /** `testDetails`: a failed check's detail, the last line of its error without the `AssertionError: ` prefix. */
+  TutorialCode.prototype._checkFailureDetail = function (errorText) {
+    var lines = String(errorText || '').split('\n').map(function (line) { return line.trim(); }).filter(Boolean);
+    var last = lines.length ? lines[lines.length - 1] : '';
+    return last.indexOf('AssertionError: ') === 0 ? last.slice('AssertionError: '.length) : last;
+  };
+
   TutorialCode.prototype._runTestsPyodide = function (run) {
     var self = this;
     var step = this.steps[run.stepIndex];
@@ -14361,11 +14437,19 @@
     function runNext(i) {
       if (i >= tests.length) { self._renderTestResults(tests, results, run); return; }
 
+      var check = { type: 'runCode', code: tests[i].command, silent: true };
+      if (self.config.testDetails) check.captureErrors = true;
+      // A Stop that came as a run ended must not interrupt a check.
+      if (self._interruptBuffer) self._interruptBuffer[0] = 0;
       self._requestWorker(
-        { type: 'runCode', code: tests[i].command, silent: true },
+        check,
         { timeoutMs: WORKER_EXECUTION_TIMEOUT_MS, restartOnTimeout: true }
       ).then(function (msg) {
         results[i] = (msg.exitCode === 0);
+        if (self.config.testDetails) {
+          run.pyodideDetails = run.pyodideDetails || [];
+          run.pyodideDetails[i] = results[i] ? '' : self._checkFailureDetail(msg.errorText);
+        }
         runNext(i + 1);
       }).catch(function (error) {
         console.warn('Pyodide test execution stopped:', error && error.message || error);
@@ -15131,7 +15215,7 @@
     var stepIndex = run.stepIndex;
 
     var details = run.reactFailure ? tests.map(function () { return run.reactFailure; })
-      : run.smalltalkResults ? this._smalltalkCheckDetails(run.smalltalkResults) : run.aadlDetails || run.tlaDetails || run.c4Details || run.javaDetails;
+      : run.smalltalkResults ? this._smalltalkCheckDetails(run.smalltalkResults) : run.aadlDetails || run.tlaDetails || run.c4Details || run.javaDetails || run.pyodideDetails;
     var html = this._buildTestResultsHTML(tests, results, details);
     if (run.smalltalkProgram) html = this._smalltalkCheckPanel(run, html);
     if (!silent) {

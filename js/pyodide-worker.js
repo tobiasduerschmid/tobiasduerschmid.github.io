@@ -6,7 +6,10 @@
  *
  * Inbound messages (main → worker):
  *   { type: 'run',      id, path }              Run a file by path (streams output)
- *   { type: 'runCode',  id, code, silent, captureOutput }       Run Python code string
+ *   { type: 'runCode',  id, code, silent, captureOutput, captureErrors }  Run Python code string
+ *   { type: 'interruptBuffer', buffer }          Opt-in (`interruptibleRuns`): a shared byte the page sets to 2 to
+ *                                                raise KeyboardInterrupt in the running Python (Pyodide's
+ *                                                setInterruptBuffer); never sent by other tutorials
  *   { type: 'write',    id, path, content }      Write a file to Pyodide FS
  *   { type: 'read',     id, path }               Read a file from Pyodide FS
  *
@@ -21,7 +24,8 @@
  *   { type: 'loading', message }                Progress during init
  *   { type: 'stdout', text }                    Streamed stdout (non-silent runs)
  *   { type: 'stderr', text }                    Streamed stderr (non-silent runs)
- *   { type: 'run_done',    id, exitCode }        Execution finished
+ *   { type: 'run_done',    id, exitCode }        Execution finished; a failed `captureErrors` run also has
+ *                                                `errorText`, the end of its error message
  *   { type: 'write_ok',   id }                   File written
  *   { type: 'write_error', id, message }         File write failed
  *   { type: 'read_ok',    id, content }          File content
@@ -153,6 +157,11 @@ self.onmessage = function (e) {
     return;
   }
 
+  if (msg.type === 'interruptBuffer') {
+    if (pyodide) pyodide.setInterruptBuffer(msg.buffer);
+    return;
+  }
+
   if (!pyodide) {
     self.postMessage({ type: 'run_done', id: msg.id, exitCode: 1,
       error: 'Pyodide not ready yet' });
@@ -162,7 +171,7 @@ self.onmessage = function (e) {
   if (msg.type === 'run') {
     runFile(msg.id, msg.path, msg.args || []);
   } else if (msg.type === 'runCode') {
-    runCode(msg.id, msg.code, !!msg.silent, !!msg.captureOutput);
+    runCode(msg.id, msg.code, !!msg.silent, !!msg.captureOutput, !!msg.captureErrors);
   } else if (msg.type === 'write') {
     writeFile(msg.id, msg.path, msg.content);
   } else if (msg.type === 'read') {
@@ -196,7 +205,7 @@ function runFile(id, path, args) {
   runCode(id, code, false);
 }
 
-function runCode(id, code, silent, captureOutput) {
+function runCode(id, code, silent, captureOutput, captureErrors) {
   if (_running) {
     // Queue up after current run (simple: reject with busy signal)
     self.postMessage({ type: 'stderr', text: 'Already running — please wait.\n' });
@@ -265,7 +274,10 @@ function runCode(id, code, silent, captureOutput) {
       if (!silent) {
         self.postMessage({ type: 'stderr', text: fullMsg + '\n' });
       }
-      self.postMessage({ type: 'run_done', id: id, exitCode: 1 });
+      var failed = { type: 'run_done', id: id, exitCode: 1 };
+      // Opt-in for checks whose assertion message is their feedback; bounded like captured output.
+      if (captureErrors) failed.errorText = fullMsg.slice(-4096);
+      self.postMessage(failed);
     });
 }
 
