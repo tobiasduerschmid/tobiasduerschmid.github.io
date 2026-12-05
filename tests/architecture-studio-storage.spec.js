@@ -1,10 +1,11 @@
 const { test, expect } = require('@playwright/test');
+const { openMenu } = require('./helpers/architecture-studio');
 
 const studioUrl = '/SEBook/tools/architecture-studio';
 
 async function openProject(page) {
   if (!await page.getByLabel('Design name', { exact: true }).isVisible()) {
-    await page.getByText('Project', { exact: true }).click();
+    await openMenu(page);
   }
 }
 

@@ -1,18 +1,25 @@
 const { test, expect } = require('@playwright/test');
-const { newDesign, openStudio, showAllMeasurements } = require('./helpers/architecture-studio');
+const { chooseView, newDesign, openStudio, paletteTool, showAllMeasurements } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 
 const featureAudit = { feature: 'architecture-studio', include: '[data-architecture-studio]' };
 const button = (area, name) => area.getByRole('button', { name, exact: typeof name === 'string' });
 const canvas = studio => studio.getByRole('region', { name: 'Diagram canvas', exact: true });
-const palette = studio => studio.getByRole('group', { name: 'Connectors', exact: true });
-const catalog = studio => studio.getByRole('group', { name: 'Connector catalog', exact: true });
+const palette = studio => studio.getByRole('region', { name: 'Connectors', exact: true });
+const catalog = studio => studio.getByRole('region', { name: 'Connector catalog', exact: true });
 // The diagram's status line says exactly what was made; the save notice repeats it with more after it.
 const status = (studio, text) => studio.getByRole('status')
   .filter({ hasText: new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) });
 
+/** Open the build bar's Connectors box, unless it is open. */
+async function openConnectors(studio) {
+  const category = button(studio.getByRole('group', { name: 'Add to Architecture', exact: true }), 'Connectors');
+  if (await category.getAttribute('aria-expanded') !== 'true') await category.press('Enter');
+  return palette(studio);
+}
+
 async function openCatalog(studio) {
-  const toggle = button(palette(studio), 'Connector catalog');
+  const toggle = button(await openConnectors(studio), 'Connector catalog');
   await toggle.press('Enter');
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   return catalog(studio);
@@ -54,7 +61,7 @@ test('a publish–subscribe bus added and attached by keyboard runs and creates 
   const bus = connectors.getByRole('row').filter({ has: page.getByRole('rowheader', { name: 'publishSubscribe1', exact: true }) });
   await expect(bus.getByRole('cell').first()).toHaveText(/^[1-9][\d,]*$/);
 
-  await button(studio, 'Library').click();
+  await chooseView(studio, 'Library');
   await expect(button(diagram, 'AlertPublishSubscribe')).toBeVisible();
   await expect(button(diagram, /^\w*PublishSubscribe\d*$/)).toHaveCount(1);
 });
@@ -64,7 +71,7 @@ test('a connector placed from the catalog on a new design gets a Library type of
   await newDesign(studio);
   await button(await openCatalog(studio), 'Add Asynchronous call–return').press('Enter');
   await expect(button(canvas(studio), 'asyncCallReturn1')).toBeVisible();
-  await button(studio, 'Library').click();
+  await chooseView(studio, 'Library');
   await expect(button(canvas(studio), 'AsyncCallReturn')).toBeVisible();
 });
 
@@ -105,7 +112,7 @@ test('changing a line to Publish–subscribe keeps both ends, explains the type,
   await expect(bus.getByRole('cell').first()).toHaveText(/^[1-9][\d,]*$/);
 
   await button(studio, 'Undo').click();
-  await button(studio, 'Architecture').click();
+  await chooseView(studio, 'Architecture');
   await expect(line).toBeVisible();
   await expect(button(diagram, 'live-alert')).toHaveCount(0);
 });
@@ -137,7 +144,7 @@ test('New connectors draws the chosen type, and a second receiver joins the same
   await page.keyboard.press('Delete');
   await expect(button(diagram, /forwarder\.alert to alerts\.notify/)).toHaveCount(0);
 
-  const drawWith = (await openCatalog(studio)).getByRole('combobox', { name: 'New connectors', exact: true });
+  const drawWith = (await openConnectors(studio)).getByRole('combobox', { name: 'New connectors', exact: true });
   await expect(drawWith).toHaveValue('direct:queue');
   await drawWith.selectOption({ label: 'Publish–subscribe' });
   await expect(studio.getByText('New connectors are drawn as Publish–subscribe.', { exact: true })).toBeVisible();
@@ -146,7 +153,7 @@ test('New connectors draws the chosen type, and a second receiver joins the same
   await expect(button(diagram, 'alertPublishSubscribe1')).toBeVisible();
   await expect(button(diagram, /forwarder\.alert to alertPublishSubscribe1\.publisher/)).toBeVisible();
 
-  await button(studio.getByRole('group', { name: 'Reuse a type', exact: true }), 'Add AlertReceiver').press('Enter');
+  await (await paletteTool(studio, 'AlertReceiver')).press('Enter');
   await expect(button(diagram, 'alertReceiver1')).toBeVisible();
   await button(diagram, /alert.*output on forwarder/).press('Enter');
   await button(diagram, /notify.*input on alertReceiver1/).press('Enter');

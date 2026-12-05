@@ -1,5 +1,5 @@
 const { expect, test } = require('@playwright/test');
-const { showAllMeasurements } = require('./helpers/architecture-studio');
+const { canvasTool, chooseView, closeMenu, openMenu, paletteTool, showAllMeasurements } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 
 const studioPath = '/SEBook/tools/architecture-studio';
@@ -25,12 +25,12 @@ async function drag(page, source, target) {
 
 async function readExport(studio) {
   const downloader = studio.page().waitForEvent('download');
-  await studio.getByText('Project', { exact: true }).click();
+  await openMenu(studio);
   await studio.getByRole('button', { name: 'Download JSON', exact: true }).click();
   const stream = await (await downloader).createReadStream();
   const buffers = [];
   for await (const chunk of stream) buffers.push(chunk);
-  await studio.getByText('Project', { exact: true }).click();
+  await closeMenu(studio);
   return JSON.parse(Buffer.concat(buffers).toString());
 }
 
@@ -57,9 +57,11 @@ test('the first screen supports dragging a library Decoder, wiring its typed por
   const { studio, canvas } = await openStudio(page);
   await expect(canvas.getByRole('button', { name: 'receiver', exact: true })).toBeVisible();
   await expect(studio.getByLabel('Component type to edit', { exact: true })).toBeHidden();
-  const tool = studio.getByRole('button', { name: 'Add Decoder', exact: true });
+  const tool = await paletteTool(studio, 'Decoder');
   const frame = await canvas.boundingBox();
-  await drag(page, tool, { x: frame.x + 232, y: frame.y + 215 });
+  // Onto open canvas below the open Types box, which a drop onto would refuse.
+  const box = await studio.getByRole('region', { name: 'Reuse a type', exact: true }).boundingBox();
+  await drag(page, tool, { x: frame.x + 232, y: box.y + box.height + 90 });
   const properties = studio.getByRole('region', { name: 'Properties', exact: true });
   const actorId = properties.getByLabel('Instance ID', { exact: true });
   await expect(actorId).toHaveValue(/^decoder/i);
@@ -88,13 +90,16 @@ test('the first screen supports dragging a library Decoder, wiring its typed por
   await expect.poll(async () => (await actor.boundingBox()).y).toBeGreaterThan(beforeMove.y + 20);
   await expect.poll(() => gapFromInput(canvas, edge, input)).toBeLessThan(2);
 
+  // The first screen fits the relay into the free canvas; Zoom in enlarges it by a fifth from there.
+  const zoom = studio.getByLabel('Diagram zoom', { exact: true });
+  const start = Number.parseFloat(await zoom.textContent());
   await studio.getByRole('button', { name: 'Zoom in', exact: true }).click();
-  await expect(studio.getByText('120%', { exact: true })).toBeVisible();
+  await expect.poll(async () => Number.parseFloat(await zoom.textContent())).toBeCloseTo(start * 1.2, -0.5);
   await studio.getByRole('button', { name: 'Fit diagram', exact: true }).click();
   await actor.click();
   await properties.getByRole('button', { name: 'Open behavior', exact: true }).click();
   await expect(canvas.getByRole('button', { name: 'decode', exact: true })).toBeVisible();
-  await studio.getByRole('button', { name: 'Back to Architecture', exact: true }).click();
+  await studio.getByRole('navigation', { name: 'Scope', exact: true }).getByRole('button', { name: 'Back to Architecture', exact: true }).click();
   const movedDesign = await readExport(studio);
   expect(movedDesign.instances.find(item => item.id === name)?.type).toBe('Decoder');
   expect(movedDesign.connections.find(item => item.to === `${name}.decode`)).toMatchObject({ from: 'receiver.dispatch', mode: 'dispatch', delayMs: 5, weight: 7 });
@@ -110,7 +115,7 @@ test('the first screen supports dragging a library Decoder, wiring its typed por
 
 test('native controls offer a no-drag connection and layout-only undo keeps the last simulation', async ({ page }) => {
   const { studio, canvas } = await openStudio(page);
-  await studio.getByRole('button', { name: 'Add Decoder', exact: true }).press('Enter');
+  await (await paletteTool(studio, 'Decoder')).press('Enter');
   const properties = studio.getByRole('region', { name: 'Properties', exact: true });
   const name = await properties.getByLabel('Instance ID', { exact: true }).inputValue();
   await port(canvas, 'dispatch', 'output', 'receiver').press('Enter');
@@ -120,7 +125,7 @@ test('native controls offer a no-drag connection and layout-only undo keeps the 
   await studio.getByRole('button', { name: 'Run simulation', exact: true }).click();
   await showAllMeasurements(studio);
   await expect(studio.getByRole('table', { name: 'Observed workload latency', exact: true })).toBeVisible();
-  await studio.getByRole('button', { name: 'Architecture', exact: true }).click();
+  await chooseView(studio, 'Architecture');
   const actor = canvas.getByRole('button', { name, exact: true });
   await actor.press('Enter');
   const before = await actor.boundingBox();
@@ -129,7 +134,7 @@ test('native controls offer a no-drag connection and layout-only undo keeps the 
   await expect.poll(async () => (await actor.boundingBox()).x).toBeGreaterThan(before.x);
   await studio.getByRole('button', { name: 'Undo', exact: true }).press('Enter');
   await expect.poll(async () => Math.round((await actor.boundingBox()).x)).toBe(Math.round(before.x));
-  await studio.getByRole('button', { name: 'Results', exact: true }).click();
+  await chooseView(studio, 'Results');
   await showAllMeasurements(studio);
   await expect(studio.getByRole('table', { name: 'Observed workload latency', exact: true })).toBeVisible();
   await expect(studio.getByText('Simulation complete.', { exact: true })).toBeVisible();
@@ -172,7 +177,7 @@ test('the Relay layout balances the decoder branches and keeps their wires clear
 test('fitting Relay deployment keeps the three physical hosts readable side by side', async ({ page }) => {
   await page.setViewportSize({ width: 1728, height: 1000 });
   const { studio, canvas } = await openStudio(page);
-  await studio.getByRole('button', { name: 'Deployment', exact: true }).click();
+  await chooseView(studio, 'Deployment');
   await studio.getByRole('button', { name: 'Fit diagram', exact: true }).click();
   const hosts = await Promise.all(['Antenna', 'Compute', 'Operations'].map(async name => {
     const host = canvas.getByRole('button', { name, exact: true });
@@ -183,7 +188,8 @@ test('fitting Relay deployment keeps the three physical hosts readable side by s
   expect(hosts[0].x).toBeLessThan(hosts[1].x);
   expect(hosts[1].x).toBeLessThan(hosts[2].x);
   const zoom = await studio.getByLabel('Diagram zoom', { exact: true }).textContent();
-  expect(Number.parseInt(zoom, 10)).toBeGreaterThanOrEqual(95);
+  // Fit uses the canvas the panels leave free: right of the build bar, about 1600 of the 1728 px (90 %).
+  expect(Number.parseInt(zoom, 10)).toBeGreaterThanOrEqual(90);
 });
 
 test('Forwarder activity keeps the save-only outcome distinct from the alert outcome', async ({ page }) => {
@@ -216,7 +222,7 @@ test('Forwarder activity keeps the save-only outcome distinct from the alert out
 test('the concert return attachments have distinct tracks on both sides of each call connector', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   const { studio, canvas } = await openStudio(page);
-  await studio.getByText('Project', { exact: true }).click();
+  await openMenu(studio);
   await studio.getByLabel('Example design', { exact: true }).selectOption('show-cue-call');
   await studio.getByRole('button', { name: 'Load example', exact: true }).click();
   await expect(studio.getByRole('heading', { name: 'Concert cues · call–return', exact: true })).toBeVisible();
@@ -246,22 +252,24 @@ test('the concert return attachments have distinct tracks on both sides of each 
 });
 
 for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }, { width: 320, height: 800 }]) {
-  test(`the ${viewport.width}px workspace opens with Add and the diagram in view`, async ({ page }) => {
+  test(`the ${viewport.width}px workspace opens with the build bar and the diagram in view`, async ({ page }) => {
     await page.setViewportSize(viewport);
     const { studio, canvas } = await openStudio(page);
-    await expect(studio.getByRole('group', { name: 'Add', exact: true }).getByRole('button').first()).toBeInViewport();
+    await expect(studio.getByRole('group', { name: 'Add to Architecture', exact: true }).getByRole('button').first()).toBeInViewport();
     await expect(canvas.getByRole('button', { name: 'receiver', exact: true })).toBeInViewport();
-    await expect(port(canvas, 'dispatch', 'output', 'receiver')).toBeInViewport({ ratio: 1 });
+    // Whole. At 1280×800 the first view fits the drawing at a fractional zoom (0.84), and for the scaled port, measured
+    // wholly inside the viewport (x 299–387, y 367–409), IntersectionObserver reports a ratio of 0.9999999.
+    await expect(port(canvas, 'dispatch', 'output', 'receiver')).toBeInViewport({ ratio: .999 });
     // Below 680 px the closed design path keeps one row between the view tabs and the canvas.
     const visibleCanvas = viewport.width < 680 ? 230 : 280;
     expect(viewport.height - (await canvas.boundingBox()).y).toBeGreaterThanOrEqual(visibleCanvas);
-    await page.getByText('Book contents', { exact: true }).press('Enter');
-    await expect(page.getByRole('navigation', { name: 'SE Book table of contents' })).toBeInViewport();
-    await expect(page.getByText('Dark Mode', { exact: true })).toBeInViewport();
+    await openMenu(studio);
+    await studio.getByText('Book contents', { exact: true }).press('Enter');
+    await expect(studio.getByRole('navigation', { name: 'SE Book table of contents' })).toBeInViewport();
+    await expect(studio.getByText('Dark Mode', { exact: true })).toBeInViewport();
     if (viewport.width < 680) {
-      await page.getByText('Book contents', { exact: true }).press('Enter');
-      await studio.getByText('Tools', { exact: true }).press('Enter');
-      await expect(studio.getByRole('button', { name: 'Fit diagram', exact: true })).toBeInViewport();
+      await closeMenu(studio);
+      await expect(await canvasTool(studio, 'Fit diagram')).toBeInViewport();
     }
   });
 }
@@ -270,32 +278,38 @@ for (const variant of [
   { viewport: { width: 320, height: 800 }, touch: false },
   { viewport: { width: 390, height: 844 }, touch: true },
 ]) {
-  test.describe(`compact palette at ${variant.viewport.width}px`, () => {
+  test.describe(`build bar at ${variant.viewport.width}px`, () => {
     test.use({ viewport: variant.viewport, hasTouch: variant.touch, isMobile: variant.touch });
 
-    test(`exposes the last element for ${variant.touch ? 'touch' : 'keyboard'} placement`, async ({ page }) => {
+    test(`exposes the last type for ${variant.touch ? 'touch' : 'keyboard'} placement`, async ({ page }) => {
       const { studio } = await openStudio(page);
-      const add = studio.getByRole('button', { name: 'Add elements', exact: true });
-      const alertReceiver = studio.getByRole('button', { name: 'Add AlertReceiver', exact: true });
+      // On a phone the bar is one Add button, whose sheet leads to the types.
+      const add = studio.getByRole('group', { name: 'Add to Architecture', exact: true }).getByRole('button', { name: 'Add', exact: true });
+      const types = studio.getByRole('dialog', { name: 'Add to Architecture', exact: true }).getByRole('button', { name: 'Types', exact: true });
+      const alertReceiver = studio.getByRole('dialog', { name: 'Reuse a type', exact: true })
+        .getByRole('button', { name: 'Add AlertReceiver', exact: true });
       await expect(add).toBeInViewport();
 
       const activate = control => variant.touch ? control.tap() : control.press('Enter');
       await activate(add);
       await expect(add).toHaveAttribute('aria-expanded', 'true');
+      await activate(types);
+      await alertReceiver.scrollIntoViewIfNeeded();
       await expect(alertReceiver).toBeInViewport({ ratio: 1 });
-      if (variant.touch) await a11yCheckpoint(page, 'Architecture Studio compact element palette', studioAudit);
+      if (variant.touch) await a11yCheckpoint(page, 'Architecture Studio build bar on a phone', studioAudit);
 
       await activate(alertReceiver);
-      await expect(studio.getByRole('region', { name: 'Properties', exact: true })
+      // Properties opens on demand from the selection toolbar.
+      await activate(studio.getByRole('group', { name: /actions$/ }).getByRole('button', { name: 'Properties', exact: true }));
+      await expect(studio.getByRole('dialog', { name: 'Properties', exact: true })
         .getByLabel('Component type', { exact: true })).toHaveValue('AlertReceiver');
-      await expect(add).toHaveAttribute('aria-expanded', 'false');
     });
   });
 }
 
 test('an applied tactic can be created, revised, and removed with typed controls', async ({ page }) => {
   const { studio } = await openStudio(page);
-  await studio.getByText('Analysis', { exact: true }).click();
+  await openMenu(studio);
   await studio.getByRole('button', { name: 'Styles and tactics', exact: true }).click();
   const tactics = studio.getByRole('region', { name: 'Styles and tactics', exact: true });
   await tactics.getByLabel('Target instance', { exact: true }).selectOption('decoder1');
@@ -326,7 +340,7 @@ test('an applied tactic can be created, revised, and removed with typed controls
 
 test('removing a selected style claim preserves the other claim', async ({ page }) => {
   const { studio } = await openStudio(page);
-  await studio.getByText('Analysis', { exact: true }).click();
+  await openMenu(studio);
   await studio.getByRole('button', { name: 'Styles and tactics', exact: true }).click();
   const panel = studio.getByRole('region', { name: 'Styles and tactics', exact: true });
   const saved = panel.getByLabel('Saved style claim', { exact: true });
@@ -369,12 +383,12 @@ test('editing a scoped style claim preserves generated role assignments and scop
       ingressConnectionId: 'left/ingress', replicas: [{ id: 'replica', host: 'machine' }], requireDistinctHosts: false } }],
     styleClaims: [claim('implicit'), claim('empty', { instances: [], boundary: 'closed' })],
   };
-  await studio.getByText('Project', { exact: true }).click();
+  await openMenu(studio);
   await studio.getByLabel('Open JSON design', { exact: true }).setInputFiles({
     name: 'scope.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(design)),
   });
   await expect(studio.getByRole('heading', { name: design.title, exact: true })).toBeVisible();
-  await studio.getByText('Analysis', { exact: true }).click();
+  await openMenu(studio);
   await studio.getByRole('button', { name: 'Styles and tactics', exact: true }).click();
   const panel = studio.getByRole('region', { name: 'Styles and tactics', exact: true });
   const saved = panel.getByLabel('Saved style claim', { exact: true });

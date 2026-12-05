@@ -1,4 +1,5 @@
 const { expect, test } = require('@playwright/test');
+const { chooseView, openMenu } = require('./helpers/architecture-studio');
 
 const button = (area, name) => area.getByRole('button', { name, exact: true });
 const allocation = (area, instance, host) => area.getByRole('button', {
@@ -9,7 +10,7 @@ async function deployment(page) {
   await page.setViewportSize({ width: 1728, height: 1000 });
   await page.goto('/SEBook/tools/architecture-studio');
   const studio = page.getByRole('region', { name: 'Architecture Studio workspace' });
-  await button(studio, 'Deployment').click();
+  await chooseView(studio, 'Deployment');
   await button(studio, 'Fit diagram').click();
   return { studio, canvas: studio.getByRole('region', { name: 'Diagram canvas' }) };
 }
@@ -50,7 +51,15 @@ test('dragging the allocation on top of another occurrence changes its host, per
   await decoder.click();
   const properties = studio.getByRole('region', { name: 'Properties', exact: true });
   await expect(properties.getByLabel('Assigned host')).toHaveValue('Operations');
+  // The keyboard reaches forwarder even where the Properties card now floats over it.
+  await receivingOccupant.press('Enter');
+  await expect(properties.getByLabel('Instance ID')).toHaveValue('forwarder');
+  // With the card collapsed to its heading, a pointer reaches both again.
+  const collapse = button(properties, 'Collapse properties');
+  await collapse.click();
+  await decoder.click();
   await receivingOccupant.click();
+  await collapse.click();
   await expect(properties.getByLabel('Instance ID')).toHaveValue('forwarder');
   await button(studio, 'Undo').click();
   await expect(allocation(canvas, 'decoder2', 'Compute')).toBeVisible();
@@ -59,7 +68,7 @@ test('dragging the allocation on top of another occurrence changes its host, per
   await expect(allocation(canvas, 'decoder2', 'Operations')).toBeVisible();
   await expect.poll(() => offset(decoder, operations)).toEqual(assigned);
   await page.reload();
-  await button(studio, 'Deployment').click();
+  await chooseView(studio, 'Deployment');
   await expect(allocation(canvas, 'decoder2', 'Operations')).toBeVisible();
   await decoder.press('Enter');
   await expect(properties.getByLabel('Assigned host')).toHaveValue('Operations');
@@ -91,12 +100,12 @@ test('moving a composite places its co-located roles together, while dragging on
   for (const occurrence of design.assemblies) occurrence.hosts.stamper = 'physical';
   design.hosts.push({ ...design.hosts[0], id: 'spare' });
   design.networkLinks = [{ id: 'uplink', from: 'physical', to: 'spare', bidirectional: true, latencyMs: 1, bandwidthMbps: 100 }];
-  await studio.getByText('Project', { exact: true }).click();
+  await openMenu(studio);
   await studio.getByLabel('Open JSON design').setInputFiles({
     name: 'two-role-links.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(design)),
   });
   await expect(studio.getByRole('heading', { name: design.title, exact: true })).toBeVisible();
-  await button(studio, 'Deployment').click();
+  await chooseView(studio, 'Deployment');
   await button(studio, 'Fit diagram').click();
   const binding = (instance, role, host) => button(canvas, `${role} on ${host}, resource allocation for ${instance}.role:${role}`);
   const dropOn = async (source, host) => {
@@ -123,15 +132,14 @@ test('moving a composite places its co-located roles together, while dragging on
   await expect(binding('left', 'stamper', 'spare')).toBeVisible();
   await expect(button(canvas, 'left · stamper')).toHaveCount(0);
   await page.reload();
-  await button(studio, 'Deployment').click();
+  await chooseView(studio, 'Deployment');
   await expect(binding('left', 'processor', 'spare')).toBeVisible();
   await expect(binding('right', 'stamper', 'physical')).toBeVisible();
 });
 
 test('older off-device coordinates reopen inside their assigned host and an occurrence can move to an earlier-painted device', async ({ page }) => {
   const { studio, canvas } = await deployment(page);
-  const project = studio.getByText('Project', { exact: true });
-  await project.click();
+  await openMenu(studio);
   const download = page.waitForEvent('download');
   await button(studio, 'Download JSON').click();
   const pieces = [];
@@ -143,9 +151,10 @@ test('older off-device coordinates reopen inside their assigned host and an occu
     name: 'older-relay.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(legacy)),
   });
   await expect(studio.getByRole('heading', { name: legacy.title, exact: true })).toBeVisible();
-  await button(studio, 'Deployment').click();
+  await chooseView(studio, 'Deployment');
   await button(studio, 'Fit diagram').click();
-  await expect(allocation(canvas, 'decoder3', 'Compute')).toBeInViewport({ ratio: 1 });
+  // The workspace scrolls inside itself, and its clip rounds the ratio of a wholly visible box to 0.9999995.
+  await expect(allocation(canvas, 'decoder3', 'Compute')).toBeInViewport({ ratio: 0.999 });
   const decoder = button(canvas, 'decoder3');
   const sibling = button(canvas, 'decoder1');
   const local = await offset(decoder, sibling);

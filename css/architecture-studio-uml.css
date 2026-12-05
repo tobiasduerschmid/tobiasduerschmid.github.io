@@ -157,6 +157,19 @@ html.dark-mode .post-content .architecture-studio svg { filter: none; }
 
 .architecture-studio .studio-uml-classifier { color: var(--studio-text); }
 
+/* The colon between an instance's name and its type is drawn after the name, joined to its last word, so it never sits
+   on a line alone; the type follows on the same line or the next. Screen readers get it from the hidden colon text. */
+.architecture-studio .studio-uml-instance-title .studio-diagram-node-label::after { content: "\00a0:" / ""; }
+.architecture-studio .studio-uml-classifier-colon {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.architecture-studio .studio-uml-classifier::before { content: "\00a0" / ""; }
+
 .architecture-studio .studio-uml-component-glyph {
   flex: 0 0 auto;
   inline-size: 1.25em;

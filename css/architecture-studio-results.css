@@ -152,7 +152,7 @@ html.dark-mode .architecture-studio {
 .architecture-studio .studio-finding {
   padding: .6em .8em;
   background: var(--studio-surface);
-  border: 1px solid var(--studio-divider);
+  border: 1px solid var(--studio-panel-edge);
   border-inline-start: .3em solid var(--studio-border);
   border-radius: .42em;
   min-inline-size: 0;

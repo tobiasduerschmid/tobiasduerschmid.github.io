@@ -495,12 +495,12 @@ info_nav_title: "Keyboard shortcuts"
         <td>Open Find with the workspace focused outside a text field. Enter in the search field opens the first match. Tab reaches individual matches, and Esc closes Find.</td>
       </tr>
       <tr>
-        <td class="shortcuts-keys-cell"><kbd>←</kbd> or <kbd>→</kbd></td>
-        <td>Switch between the diagram and the domain-specific language while its tab is focused.</td>
+        <td class="shortcuts-keys-cell"><kbd>Ctrl</kbd><span class="key-sep">+</span><kbd>\</kbd> or <kbd>Cmd</kbd><span class="key-sep">+</span><kbd>\</kbd></td>
+        <td>Hide or show the floating panels while the workspace has focus. Outside text fields only; Hide panels in the canvas panel and the Show panels button do the same.</td>
       </tr>
       <tr>
-        <td class="shortcuts-keys-cell"><kbd>Home</kbd> or <kbd>End</kbd></td>
-        <td>Open the first or last tab while a representation tab is focused.</td>
+        <td class="shortcuts-keys-cell"><kbd>Esc</kbd></td>
+        <td>When the views are folded into the View button, close the open list of views and return focus to the View button; a press outside the list also closes it.</td>
       </tr>
       <tr>
         <td class="shortcuts-keys-cell"><kbd>Ctrl</kbd><span class="key-sep">+</span><kbd>Space</kbd></td>
@@ -520,23 +520,35 @@ info_nav_title: "Keyboard shortcuts"
       </tr>
       <tr>
         <td class="shortcuts-keys-cell"><kbd>Esc</kbd></td>
-        <td>Cancel a pending palette placement and clear its outline. In the palette, close More component kinds or the Connector catalog panel and return focus to its button; a press outside the panel also closes it. In the diagram tools, close the Overlays list and return focus to Overlays.</td>
+        <td>Cancel dragging a part from the build bar or a parts box. While a parts box is open, Esc closes the innermost box, wherever focus is (on a part just placed, say), and returns focus to the button that opened it. On a phone, in the Add sheet, Esc leads up one level, to the row that led down, and at the first level closes the sheet onto Add; in the Properties sheet, Esc closes it and returns focus to the Properties button. While a popover is open (Version, Run readiness, Overlays, or More canvas actions), Esc closes it and returns focus to its button; a press outside it also closes it.</td>
       </tr>
       <tr>
         <td class="shortcuts-keys-cell">Two-finger scroll<br>Pinch or <kbd>Ctrl</kbd> / <kbd>Cmd</kbd> + scroll</td>
-        <td>Over a diagram, pan in either axis or zoom around the pointer. Pan buttons and Fit are also available in Diagram tools.</td>
+        <td>Over a diagram, pan in either axis or zoom around the pointer. Fit is also in the canvas panel, and the pan buttons under its More canvas actions.</td>
       </tr>
       <tr>
         <td class="shortcuts-keys-cell"><kbd>Shift</kbd><span class="key-sep">+</span><kbd>F10</kbd> or <kbd>Menu</kbd></td>
-        <td>With a component focused, open its action menu. You can also right-click it or choose its Actions button.</td>
+        <td>With a diagram element or connector focused, open its action menu (a component's Actions button opens it too). Right-clicking any element or connector opens the same menu, and a port opens its own menu, which renames the port; right-clicking bare canvas opens Canvas actions.</td>
+      </tr>
+      <tr>
+        <td class="shortcuts-keys-cell"><kbd>F2</kbd></td>
+        <td>With a diagram element, connector, or port focused, rename it in place. <kbd>Enter</kbd> saves the new name and <kbd>Esc</kbd> keeps the old one. Rename in the action menu does the same.</td>
       </tr>
       <tr>
         <td class="shortcuts-keys-cell"><kbd>↑</kbd>, <kbd>↓</kbd>, <kbd>Home</kbd>, <kbd>End</kbd>, and <kbd>Esc</kbd></td>
-        <td>In a component action menu, move between actions or close it and return focus.</td>
+        <td>In a diagram action menu, move between actions or close it and return focus.</td>
       </tr>
       <tr>
         <td class="shortcuts-keys-cell"><kbd>Esc</kbd></td>
-        <td>Leave full screen after choosing Full screen. An open menu, dialog, or gesture closes first; press Esc again to leave. Where the browser shows its own full screen, the browser handles Esc.</td>
+        <td>While the Menu is open, close it and return focus to the Menu button, wherever focus is, unless an open dialog or something inside the Menu uses Esc first. A press outside the Menu, or choosing a view from it, also closes it.</td>
+      </tr>
+      <tr>
+        <td class="shortcuts-keys-cell"><kbd>Esc</kbd></td>
+        <td>While the design path's steps are open above its chip, close them and return focus to the chip. Choosing a step or pressing outside the design path also closes them.</td>
+      </tr>
+      <tr>
+        <td class="shortcuts-keys-cell"><kbd>Esc</kbd></td>
+        <td>Leave full screen after choosing Full screen. Anything open closes first, the innermost first: a nested parts box, its parts box, the Menu or a popover, a dialog, or a gesture; press Esc again to leave. Where the browser shows its own full screen, the browser handles Esc.</td>
       </tr>
       <tr>
         <td class="shortcuts-keys-cell"><kbd>Ctrl</kbd><span class="key-sep">+</span><kbd>Z</kbd> or <kbd>Cmd</kbd><span class="key-sep">+</span><kbd>Z</kbd></td>

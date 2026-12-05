@@ -227,6 +227,11 @@ function withMonitoringAfter(architecture, drawn, nested) {
   return { nodes: [...drawn.nodes.filter(shown), ...drawn.nodes.filter(item => !shown(item))], edges: drawn.edges };
 }
 
+// What each top-level view shows. The Menu's About this view offers it, and an empty view shows it on its canvas.
+const architectureDescription = 'Architecture shows the runtime components of the design and the connections between their ports.';
+const deploymentDescription = 'Deployment places component instances on hosts. Instances on a host share its processing lanes and its failures.';
+const workloadDescription = 'Workloads set where requests arrive, which output completes them, and the experiment that measures them.';
+const libraryDescription = 'Library holds the component types, assemblies, and connector types the design reuses.';
 const availabilityHint = 'Availability shows the Architecture diagram with what concerns availability: failure and startup times, '
   + 'watchdogs, and their Ping/echo or Heartbeat connectors. Add a watchdog from the palette, then drag from its port onto a component.';
 
@@ -287,7 +292,8 @@ function topology(model, view) {
   const label = nested ? definitionLabel(scope) : 'Architecture';
   return { key: nested ? `topology:${view.assembly}` : 'topology', title: availability ? `${nested ? `${label} · ` : ''}Availability` : label,
     notation: 'component', internalStructure: nested, nodes: shown.nodes, edges: shown.edges,
-    palette: topologyPalette(model, scope, view, publicPorts), ...(availability && { description: availabilityHint }) };
+    palette: topologyPalette(model, scope, view, publicPorts),
+    ...(availability ? { description: availabilityHint } : !nested && { description: architectureDescription }) };
 }
 
 function deploymentMember(model, hostKind) {
@@ -363,6 +369,7 @@ function deployment(model, view) {
     title: view.assembly ? `Deployment roles for ${definitionLabel(scope)}` : 'Deployment',
     notation: 'deployment', nodes: [...members, ...resources, ...physical], edges,
     ...(physical.length && { settings: networkSettingsId, settingsLabel: 'Network settings' }),
+    ...(!view.assembly && { description: deploymentDescription }),
     palette: view.assembly ? [tool('host-role', 'Host role')] : [tool('host', 'Host'), ...(sites ? [tool('site', 'Site')] : [])],
   };
 }
@@ -409,9 +416,10 @@ function workload(model) {
   });
   const settings = node('experiment', model.experiment, { id: 'experiment:settings', label: 'Experiment', detail: experimentLine(model.experiment), notation: 'note', column: 0 });
   const canPlace = addresses('input').length > 0 && addresses('output').length > 0;
+  const prerequisite = 'Add a component with input and output ports before placing a workload.';
   return { key: 'workload', title: 'Workload', notation: 'activity', nodes: [...streams, settings, ...members], edges: [...context, ...edges],
-    palette: [tool('workload', 'Workload', !canPlace)],
-    description: canPlace ? undefined : 'Add a component with input and output ports before placing a workload.' };
+    palette: [tool('workload', 'Workload', !canPlace && prerequisite)], needsArchitecture: !canPlace,
+    description: canPlace ? workloadDescription : prerequisite };
 }
 
 function library(model) {
@@ -422,7 +430,7 @@ function library(model) {
   const connectors = (model.connectorTypes ?? []).map(record => node('connector-type', record, {
     notation: 'named-connector', detail: connectorTypeLabel(record), open: connectorView(record.id), openLabel: 'connector',
   }));
-  return { key: 'library', title: 'Library', nodes: [...types, ...assemblies, ...connectors], edges: [],
+  return { key: 'library', title: 'Library', description: libraryDescription, nodes: [...types, ...assemblies, ...connectors], edges: [],
     palette: [tool('component', 'Component type'), ...kindTools(), tool('assembly', 'Assembly'), tool('connector-type', 'Connector type'), tool('connector', 'Connector assembly')] };
 }
 

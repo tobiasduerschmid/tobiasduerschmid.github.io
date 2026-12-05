@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { newVersion, openVersion, showAllMeasurements } = require('./helpers/architecture-studio');
+const { chooseView, newVersion, openMenu, openVersion, showAllMeasurements, viewControl } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 
 const button = (area, name) => area.getByRole('button', { name, exact: typeof name === 'string' });
@@ -7,7 +7,7 @@ const field = (area, name) => area.getByLabel(name, { exact: true });
 const audit = { feature: 'architecture-studio', include: '[data-architecture-studio]' };
 
 async function openComparison(studio) {
-  await studio.getByText('Analysis', { exact: true }).click();
+  await openMenu(studio);
   await button(studio, 'Compare versions').click();
   return studio.getByRole('region', { name: 'Compare versions', exact: true });
 }
@@ -35,12 +35,12 @@ async function openDeployment(page, model) {
   await page.goto('/SEBook/tools/architecture-studio');
   const studio = page.getByRole('region', { name: 'Architecture Studio workspace', exact: true });
   await expect(button(studio, 'receiver')).toBeVisible();
-  await studio.getByText('Project', { exact: true }).click();
+  await openMenu(studio);
   await field(studio, 'Open JSON design').setInputFiles({
     name: 'two-devices.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(model)),
   });
   await expect(studio.getByRole('heading', { name: model.title, exact: true })).toBeVisible();
-  await button(studio, 'Deployment').click();
+  await chooseView(studio, 'Deployment');
   return {
     studio,
     canvas: studio.getByRole('region', { name: 'Diagram canvas', exact: true }),
@@ -67,7 +67,7 @@ test('deployment port wiring exposes link settings that determine application la
   await expect(button(canvas, /7 ms · 2 Mbps.*Edge.*to Core/)).toBeVisible();
   await a11yCheckpoint(page, 'physical network link properties', audit);
 
-  await button(studio, 'Network settings').click();
+  await (await viewControl(studio, 'Network settings')).click();
   await field(properties, 'Pulse size (bytes)').fill('250');
   await button(properties, 'Save properties').click();
   await button(studio, 'Run simulation').click();
@@ -93,7 +93,7 @@ test('Relay traffic stops when its antenna link is removed and resumes when the 
   const studio = page.getByRole('region', { name: 'Architecture Studio workspace', exact: true });
   const canvas = studio.getByRole('region', { name: 'Diagram canvas', exact: true });
   const properties = studio.getByRole('region', { name: 'Properties', exact: true });
-  await button(studio, 'Deployment').click();
+  await chooseView(studio, 'Deployment');
   const uplink = button(canvas, /Mbps.*Antenna.*to Compute/);
   await expect(uplink).toBeVisible();
   await expect(button(canvas, /Mbps.*Compute.*to Operations/)).toBeVisible();
@@ -117,11 +117,11 @@ test('Relay traffic stops when its antenna link is removed and resumes when the 
   await button(comparison, 'Run and compare').click();
   await expect(table).toBeVisible();
 
-  await button(studio, 'Deployment').click();
+  await chooseView(studio, 'Deployment');
   await uplink.press('Enter');
   await button(properties, 'Remove device link').click();
   await expect(uplink).toHaveCount(0);
-  await button(studio, 'Results').click();
+  await chooseView(studio, 'Results');
   await expect(studio.getByRole('table', { name: 'Physical network links', exact: true })).toHaveCount(0);
   await button(studio, 'Run simulation').click();
   await expect(studio.getByRole('alert').filter({ hasText: /Antenna.*Compute/ })).toBeVisible();
@@ -142,7 +142,7 @@ test('Relay traffic stops when its antenna link is removed and resumes when the 
 
   await openVersion(studio, 'no-uplink');
   await button(studio, 'Undo').click();
-  await button(studio, 'Deployment').click();
+  await chooseView(studio, 'Deployment');
   await expect(uplink).toBeVisible();
   await expectTraffic();
 });
@@ -179,7 +179,7 @@ test('a saved Relay without links reloads intact and runs on the site network', 
   await expect(studio.getByRole('table', { name: 'Physical network links', exact: true })
     .getByRole('rowheader', { name: /egress:Antenna · Antenna → Local/ })).toBeVisible();
   await expect(studio.getByRole('alert').filter({ hasText: /Antenna.*Compute/ })).toHaveCount(0);
-  await studio.getByText('Model forms', { exact: true }).click();
+  await openMenu(studio);
   await button(studio, 'Model JSON').click();
   expect(JSON.parse(await field(studio, 'Model JSON source').inputValue())).toEqual(archived);
 });

@@ -11,7 +11,7 @@
   flex: none;
 }
 
-.architecture-studio .studio-visual-header:has([data-studio-representation="dsl"][aria-selected="true"]) [data-studio-hint="diagram"] {
+.architecture-studio:has([data-studio-representation-toggle][aria-pressed="true"]) [data-studio-hint="diagram"] {
   display: none;
 }
 

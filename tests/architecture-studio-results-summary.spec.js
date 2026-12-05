@@ -1,8 +1,6 @@
 const { expect, test } = require('@playwright/test');
 const { a11yCheckpoint } = require('./a11y-helpers');
-const {
-  deleteOpenVersion, loadExample, newVersion, openStudio, openVersion, renameOpenVersion, showAllMeasurements,
-} = require('./helpers/architecture-studio');
+const { chooseView, deleteOpenVersion, loadExample, newVersion, openMenu, openStudio, openVersion, renameOpenVersion, showAllMeasurements, viewButton } = require('./helpers/architecture-studio');
 
 const audit = { feature: 'architecture-studio', include: '[data-architecture-studio]' };
 const button = (area, name) => area.getByRole('button', { name, exact: typeof name === 'string' });
@@ -26,7 +24,7 @@ async function tableValue(table, rowName, column) {
 
 /** Open a JSON design through the Project menu, replacing the open one. */
 async function openJson(studio, model, { replace = false } = {}) {
-  await studio.getByText('Project', { exact: true }).click();
+  await openMenu(studio);
   await studio.getByLabel('Open JSON design', { exact: true }).setInputFiles({
     name: 'design.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(model)),
   });
@@ -73,7 +71,7 @@ test('a finding selects its element on the diagram and opens the matching tactic
   await run(studio);
   const compute = finding(studio, 'Compute has the least headroom');
   await button(compute, 'Show on diagram').press('Enter');
-  await expect(button(studio, 'Deployment')).toHaveAttribute('aria-pressed', 'true');
+  await expect(viewButton(studio, 'Deployment')).toHaveAttribute('aria-pressed', 'true');
   await expect(button(canvas(studio), 'Compute')).toBeFocused();
 
   await button(studio, 'Back to request').click();
@@ -87,7 +85,7 @@ test('a finding selects its element on the diagram and opens the matching tactic
 
 /** Halve the relay's decoding: Decoder's service time becomes 400 ms. */
 async function fasterDecoder(studio) {
-  await studio.getByText('Model forms', { exact: true }).click();
+  await openMenu(studio);
   await button(studio, 'Components').click();
   await studio.getByLabel('Component type to edit', { exact: true }).selectOption('Decoder');
   await studio.getByText('Behavior for decode', { exact: true }).click();
@@ -107,7 +105,7 @@ test('a card compares with another version under this version’s settings', asy
   await newVersion(studio, 'slower');
   await fasterDecoder(studio);
   // Only slower ran under its own settings: main's run must be made, here with 2 runs instead of main's 8.
-  await button(studio, 'Workloads').click();
+  await chooseView(studio, 'Workloads');
   await button(canvas(studio), 'Experiment').press('Enter');
   const properties = studio.getByRole('region', { name: 'Properties', exact: true });
   await properties.getByLabel('Replications', { exact: true }).fill('2');
@@ -227,7 +225,7 @@ test('Test sensitivity compares each outcome with 20% more arrivals and leaves t
   await expect(contact).toContainText('Mean latency: 841 ms as tested, 841 ms with 20% more arrivals');
   await a11yCheckpoint(page, 'result summary with a sensitivity test', audit);
 
-  await button(studio, 'Workloads').click();
+  await chooseView(studio, 'Workloads');
   await button(canvas(studio), 'contact').press('Enter');
   await expect(studio.getByRole('region', { name: 'Properties', exact: true }).getByLabel('Interval (ms)', { exact: true }))
     .toHaveValue('250');

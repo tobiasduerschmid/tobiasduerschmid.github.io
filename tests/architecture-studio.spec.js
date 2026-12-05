@@ -1,5 +1,5 @@
 const { expect, test } = require('@playwright/test');
-const { showAllMeasurements } = require('./helpers/architecture-studio');
+const { chooseView, menuToggle, openMenu, showAllMeasurements, viewButton } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 
 const studioPath = '/SEBook/tools/architecture-studio';
@@ -16,14 +16,13 @@ function view(studio, label) {
 
 async function showView(studio, label) {
   const control = view(studio, label);
-  const analysis = ['Definitions', 'Styles and tactics', 'Scalability'];
-  if (!await control.isVisible()) await studio.getByText(analysis.includes(label) ? 'Analysis' : 'Model forms', { exact: true }).click();
+  if (!await control.isVisible()) await openMenu(studio);
   await control.click();
 }
 
 async function openProject(studio) {
   if (!await studio.getByRole('button', { name: 'Download JSON', exact: true }).isVisible()) {
-    await studio.getByText('Project', { exact: true }).press('Enter');
+    await menuToggle(studio).press('Enter');
   }
 }
 
@@ -108,7 +107,7 @@ async function expectMetric(table, rowLabel, metricLabel, expected) {
 
 async function runSimulation(studio) {
   await studio.getByRole('button', { name: 'Run simulation', exact: true }).click();
-  await view(studio, 'Results').click();
+  await chooseView(studio, 'Results');
   await showAllMeasurements(studio);
   await expect(latencyTable(studio)).toBeVisible();
 }
@@ -136,7 +135,7 @@ test('editing handler duration invalidates the existing run and changes the simu
   await studio.getByText('Behavior for execute', { exact: true }).click();
   await studio.getByLabel('Service time (ms)', { exact: true }).fill('35');
   await studio.getByRole('button', { name: 'Save component type', exact: true }).click();
-  await view(studio, 'Results').click();
+  await chooseView(studio, 'Results');
 
   await expect(latencyTable(studio)).toBeHidden();
   await expect(studio.getByRole('status').filter({ hasText: 'Design changed. Run the current design for fresh results.' })).toBeVisible();
@@ -178,6 +177,8 @@ test('a rejected import preserves the working design and its saved copy', async 
 });
 
 test('the studio views and design name can be operated with the keyboard', async ({ page }) => {
+  // Wide enough that the views stay a row of buttons rather than folding into the View menu.
+  await page.setViewportSize({ width: 1600, height: 900 });
   const studio = await openTimingDesign(page, 'Accessible model');
   await openProject(studio);
   const field = studio.getByRole('textbox', { name: 'Design name', exact: true });
@@ -194,7 +195,7 @@ test('the studio views and design name can be operated with the keyboard', async
   await expect(view(studio, 'Deployment')).toBeFocused();
   await page.keyboard.press('Enter');
 
-  await expect(view(studio, 'Deployment')).toHaveAttribute('aria-pressed', 'true');
+  await expect(viewButton(studio, 'Deployment')).toHaveAttribute('aria-pressed', 'true');
   await expect(studio.getByRole('region', { name: 'Deployment', exact: true })).toBeVisible();
 });
 

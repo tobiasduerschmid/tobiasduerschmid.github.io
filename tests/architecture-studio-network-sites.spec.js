@@ -1,7 +1,7 @@
 // A design without explicit links uses sites: every host belongs to a site, sites have a profile, and site links join
 // sites. A new design runs across devices with no network input.
 const { expect, test } = require('@playwright/test');
-const { newDesign, openStudio, showAllMeasurements } = require('./helpers/architecture-studio');
+const { chooseView, newDesign, openMenu, openStudio, showAllMeasurements, viewControl } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 
 const button = (area, name) => area.getByRole('button', { name, exact: typeof name === 'string' });
@@ -33,13 +33,13 @@ function design(extra = {}) {
 async function openDesign(page, model, { studio, replace = false } = {}) {
   await page.setViewportSize({ width: 1440, height: 1000 });
   studio ??= await openStudio(page);
-  await studio.getByText('Project', { exact: true }).click();
+  await openMenu(studio);
   await field(studio, 'Open JSON design').setInputFiles({
     name: 'sites.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(model)),
   });
   if (replace) await button(page, 'Replace design').click();
   await expect(studio.getByRole('heading', { name: model.title, exact: true })).toBeVisible();
-  await button(studio, 'Deployment').click();
+  await chooseView(studio, 'Deployment');
   return { studio, canvas: canvasOf(studio), properties: propertiesOf(studio) };
 }
 
@@ -62,7 +62,7 @@ const meanLatency = studio => cell(studio, 'Observed workload latency', 'pulse',
 test('a blank design with two hosts runs without touching the network', async ({ page }) => {
   const studio = await openStudio(page);
   await newDesign(studio);
-  await button(studio, 'Deployment').click();
+  await chooseView(studio, 'Deployment');
   await button(studio, 'Add Host').press('Enter');
   const canvas = canvasOf(studio);
   await expect(button(canvas, 'Local')).toBeVisible();
@@ -80,7 +80,7 @@ test('the Mobile profile raises the latency by its delay and serialization, and 
   await run(studio);
   await expect(await meanLatency(studio)).toHaveText('5.208');
 
-  await button(studio, 'Deployment').click();
+  await chooseView(studio, 'Deployment');
   await button(canvas, 'Local').click();
   const profile = field(properties, 'Profile');
   await expect(profile).toHaveValue('lan');
@@ -94,7 +94,7 @@ test('the Mobile profile raises the latency by its delay and serialization, and 
   // Mobile: 1,000 B at 10 Mbps is 0.8 ms, plus 80 ms; 80.592 ms more than the LAN's 0.208 ms.
   await expect(await meanLatency(studio)).toHaveText('85.8');
 
-  await button(studio, 'Deployment').click();
+  await chooseView(studio, 'Deployment');
   await button(canvas, 'Local').click();
   await field(properties, 'Delay (ms)').fill('81');
   await expect(profile).toHaveValue('custom');
@@ -136,7 +136,7 @@ test('the Document size class on a port changes the outgoing lane\'s busy share'
   // Record, 1,024 B at 100 Mbps: 0.08192 ms of the 20 ms window.
   await expect(await busy()).toHaveText('0.41%');
 
-  await button(studio, 'Library').click();
+  await chooseView(studio, 'Library');
   await button(canvas, 'Open Sender behavior').click();
   await button(canvas, 'out').click();
   await expect(field(properties, 'Payload size')).toHaveValue('record');
@@ -152,7 +152,7 @@ test('the Document size class on a port changes the outgoing lane\'s busy share'
 test('Explicit links restores the device-to-device drawing', async ({ page }) => {
   const { studio, canvas, properties } = await openDesign(page, design());
   await expect(button(canvas, 'Local')).toBeVisible();
-  await button(studio, 'Network settings').click();
+  await (await viewControl(studio, 'Network settings')).click();
   await expect(properties.getByText('Whole messages are forwarded: no packets, protocol overhead, loss, or congestion control.')).toBeVisible();
   await field(properties, 'Network model').selectOption({ label: 'Explicit links' });
   await button(properties, 'Save properties').click();

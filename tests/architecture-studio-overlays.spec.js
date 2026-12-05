@@ -1,7 +1,7 @@
 // Overlays: rows from Deployment, Workloads and Results on the Architecture and Deployment cards, on request.
 const { expect, test } = require('@playwright/test');
 const { a11yCheckpoint } = require('./a11y-helpers');
-const { loadExample, openStudio } = require('./helpers/architecture-studio');
+const { chooseView, loadExample, openStudio, viewButton } = require('./helpers/architecture-studio');
 
 const audit = { feature: 'architecture-studio', include: '[data-architecture-studio]' };
 const button = (area, name) => area.getByRole('button', { name, exact: true });
@@ -10,7 +10,10 @@ const overlayOn = (studio, element) => canvas(studio).getByRole('group', { name:
 const overlayChoice = (studio, name) => studio.getByRole('checkbox', { name, exact: true });
 
 async function openOverlays(studio) {
-  await studio.getByText('Overlays', { exact: true }).click();
+  // On a phone Overlays waits under More canvas actions.
+  const overlays = studio.getByText('Overlays', { exact: true });
+  if (!await overlays.isVisible()) await studio.getByLabel('More canvas actions', { exact: true }).click();
+  await overlays.click();
   await expect(overlayChoice(studio, 'Allocation')).toBeVisible();
 }
 
@@ -39,7 +42,7 @@ test('the Architecture diagram shows no host until Allocation is checked, and th
   await closeOverlays(studio);
 
   await button(canvas(studio), '{host = Compute}: Open decoder1 in Deployment').click();
-  await expect(button(studio, 'Deployment')).toHaveAttribute('aria-pressed', 'true');
+  await expect(viewButton(studio, 'Deployment')).toHaveAttribute('aria-pressed', 'true');
   await expect(button(canvas(studio), 'decoder1')).toBeFocused();
   await expect(button(canvas(studio), 'decoder1')).toHaveAttribute('aria-pressed', 'true');
 });
@@ -53,7 +56,7 @@ test('a workload row marks where the workload arrives and opens it in Workloads'
   await closeOverlays(studio);
 
   await button(canvas(studio), 'contact arrives at receive: Open workload contact').click();
-  await expect(button(studio, 'Workloads')).toHaveAttribute('aria-pressed', 'true');
+  await expect(viewButton(studio, 'Workloads')).toHaveAttribute('aria-pressed', 'true');
   await expect(button(canvas(studio), 'contact')).toBeFocused();
 });
 
@@ -65,7 +68,7 @@ test('Results waits for a run, and Show on diagram checks it and selects the ele
 
   await run(studio);
   await button(finding(studio, 'on average at alerts'), 'Show on diagram').click();
-  await expect(button(studio, 'Architecture')).toHaveAttribute('aria-pressed', 'true');
+  await expect(viewButton(studio, 'Architecture')).toHaveAttribute('aria-pressed', 'true');
   await expect(button(canvas(studio), 'alerts')).toBeFocused();
   // The same numbers as the time table: 160 services over the 8 runs, no waiting, 820 ms of processing.
   await expect(overlayOn(studio, 'decoder1')).toHaveText('160 served · wait 0 ms · work 820 ms');
@@ -73,14 +76,14 @@ test('Results waits for a run, and Show on diagram checks it and selects the ele
   await openOverlays(studio);
   await expect(overlayChoice(studio, 'Results')).toBeChecked();
 
-  await button(studio, 'Deployment').click();
+  await chooseView(studio, 'Deployment');
   await expect(overlayOn(studio, 'Compute')).toHaveText('71% busy');
 });
 
 test('editing the design or loading an example clears the result rows and unchecks Results', async ({ page }) => {
   const studio = await openStudio(page);
   await run(studio);
-  await button(studio, 'Architecture').click();
+  await chooseView(studio, 'Architecture');
   await openOverlays(studio);
   await overlayChoice(studio, 'Results').check();
   await expect(overlayOn(studio, 'decoder4')).toContainText('served');
@@ -94,7 +97,7 @@ test('editing the design or loading an example clears the result rows and unchec
   await expect(canvas(studio)).not.toContainText('served');
 
   await run(studio);
-  await button(studio, 'Architecture').click();
+  await chooseView(studio, 'Architecture');
   await openOverlays(studio);
   await overlayChoice(studio, 'Results').check();
   await expect(overlayOn(studio, 'decoder1')).toContainText('served');
@@ -107,7 +110,7 @@ test('editing the design or loading an example clears the result rows and unchec
 test('with every overlay on, the relay cards keep their ports clear and do not overlap', async ({ page }) => {
   const studio = await openStudio(page);
   await run(studio);
-  await button(studio, 'Architecture').click();
+  await chooseView(studio, 'Architecture');
   await openOverlays(studio);
   for (const name of ['Allocation', 'Workloads', 'Results']) await overlayChoice(studio, name).check();
   await expect(overlayOn(studio, 'receiver')).toHaveText(/^\{host = Antenna\}contact arrives at receive640 served/);
@@ -132,7 +135,6 @@ test('with every overlay on, the relay cards keep their ports clear and do not o
 test('the overlay control reflows at 320 px without horizontal scroll', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   const studio = await openStudio(page);
-  await studio.getByText('Tools', { exact: true }).click();
   await openOverlays(studio);
   await overlayChoice(studio, 'Workloads').check();
   await expect(overlayOn(studio, 'receiver')).toHaveText('contact arrives at receive');

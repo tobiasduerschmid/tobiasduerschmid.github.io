@@ -2,7 +2,7 @@
 // Each test asserts the property the student sees (line counts, intersections, viewport containment), not positions.
 const { expect, test } = require('@playwright/test');
 const { a11yCheckpoint } = require('./a11y-helpers');
-const { openStudio, showAllMeasurements } = require('./helpers/architecture-studio');
+const { chooseView, openMenu, openStudio, paletteTool, showAllMeasurements } = require('./helpers/architecture-studio');
 
 const audit = { feature: 'architecture-studio', include: '[data-architecture-studio]' };
 const button = (area, name) => area.getByRole('button', { name, exact: true });
@@ -21,7 +21,7 @@ const intersects = (a, b, clearance = 0) => a.x < b.x + b.width + clearance && b
 
 /** Saved diagram positions for the relay's Architecture view, applied through Model JSON. */
 async function applyLayout(studio, layout) {
-  await studio.getByText('Model forms', { exact: true }).click();
+  await openMenu(studio);
   await button(studio, 'Model JSON').click();
   const source = studio.getByLabel('Model JSON source', { exact: true });
   const design = JSON.parse(await source.inputValue());
@@ -29,7 +29,7 @@ async function applyLayout(studio, layout) {
   await source.fill(JSON.stringify(design));
   await button(studio, 'Apply JSON model').click();
   await expect(studio.locator('[data-studio-json-status]')).toHaveText('JSON model applied.');
-  await button(studio, 'Architecture').click();
+  await chooseView(studio, 'Architecture');
 }
 const column = (x, ids, y) => ids.map((id, index) => [`instance:${id}`, { x, y: y + index * 124 }]);
 const relayColumns = (sinkX, sinkY = 158) => Object.fromEntries([
@@ -39,7 +39,7 @@ const relayColumns = (sinkX, sinkY = 158) => Object.fromEntries([
 
 test('a workload card states its arrivals in at most two lines and keeps each handle label on one line', async ({ page }) => {
   const studio = await openStudio(page);
-  await button(studio, 'Workloads').click();
+  await chooseView(studio, 'Workloads');
   const card = canvas(studio).locator('[data-diagram-node="workload:contact"]');
   const detail = card.getByText('every 250 ms (4 requests/s) · within 1,200 ms', { exact: true });
   expect(await lineCount(detail)).toBeLessThanOrEqual(2);
@@ -78,53 +78,53 @@ test('a component’s type behavior comes directly under its component type, bef
   expect(order, 'Component type, then Behavior of Decoder, then Assigned host, then Waiting capacity').toEqual([true, true, true, true]);
 });
 
-for (const [name, item] of [['More component kinds', 'Add Router'], ['Connector catalog', 'Add Pipe']]) {
-  test(`${name} opens over the canvas without moving it, and Escape or a press outside closes it`, async ({ page }) => {
+for (const [category, name, item] of [['New', 'More component kinds', 'Add Router'], ['Connectors', 'Connector catalog', 'Add Pipe']]) {
+  test(`${name} opens beside its box over the canvas without moving it, and Escape closes it`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 1000 });
     const studio = await openStudio(page);
-    const toggle = button(studio, name);
-    const list = studio.getByRole('group', { name, exact: true });
+    const bar = studio.getByRole('group', { name: 'Add to Architecture', exact: true });
     const documentTop = locator => locator.evaluate(element => element.getBoundingClientRect().top + window.scrollY);
     const canvasTop = await documentTop(canvas(studio));
-    const addTop = await documentTop(studio.getByText('Add', { exact: true }).filter({ visible: true }));
+    const barTop = await documentTop(bar);
+    await button(bar, category).press('Enter');
+    const toggle = button(studio.getByRole('region', { name: category, exact: true }), name);
+    const list = studio.getByRole('region', { name, exact: true });
 
     await toggle.press('Enter');
     await expect(button(list, item)).toBeVisible();
     expect(await documentTop(canvas(studio)), 'the canvas stays where it was').toBe(canvasTop);
-    expect(await documentTop(studio.getByText('Add', { exact: true }).filter({ visible: true })), 'Add stays at the top').toBe(addTop);
-    expect(intersects(await list.boundingBox(), await canvas(studio).boundingBox()), 'the panel lies over the canvas').toBe(true);
+    expect(await documentTop(bar), 'the build bar stays where it was').toBe(barTop);
+    expect(intersects(await list.boundingBox(), await canvas(studio).boundingBox()), 'the box lies over the canvas').toBe(true);
     await a11yCheckpoint(page, `${name} open over the canvas`, audit);
+
+    // Boxes close only when asked: a press on the canvas leaves them open.
+    await canvas(studio).click({ position: { x: 1300, y: 600 } });
+    await expect(list).toBeVisible();
 
     await button(list, item).focus();
     await page.keyboard.press('Escape');
     await expect(list).toBeHidden();
     await expect(toggle).toBeFocused();
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-
-    await toggle.press('Enter');
-    await expect(list).toBeVisible();
-    await studio.getByRole('heading', { level: 2 }).first().click();
-    await expect(list).toBeHidden();
   });
 }
 
-test('a tool in the connector catalog panel places its connector from the keyboard', async ({ page }) => {
+test('a tool in the connector catalog places its connector from the keyboard and keeps the catalog open', async ({ page }) => {
   const studio = await openStudio(page);
-  await button(studio, 'Connector catalog').press('Enter');
-  await button(studio.getByRole('group', { name: 'Connector catalog', exact: true }), 'Add Pipe').press('Enter');
+  const catalog = await paletteTool(studio, 'Pipe').then(() => studio.getByRole('region', { name: 'Connector catalog', exact: true }));
+  await button(catalog, 'Add Pipe').press('Enter');
   await expect(button(canvas(studio), 'pipe1')).toBeVisible();
-  await expect(studio.getByRole('group', { name: 'Connector catalog', exact: true }), 'placing closes the panel').toBeHidden();
+  await expect(catalog, 'the catalog stays open for the next connector').toBeVisible();
 });
 
-test('at 320 px the open palette panels cause no horizontal page scroll', async ({ page }) => {
+test('at 320 px the open parts boxes cause no horizontal page scroll', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   const studio = await openStudio(page);
-  await button(studio, 'Add elements').press('Enter');
-  for (const name of ['More component kinds', 'Connector catalog']) {
-    await button(studio, name).press('Enter');
-    await expect(studio.getByRole('group', { name, exact: true })).toBeVisible();
+  for (const [part, name] of [['Router', 'More component kinds'], ['Pipe', 'Connector catalog']]) {
+    await expect(await paletteTool(studio, part)).toBeVisible();
+    // At 320 px each box is a level of the Add sheet, a modal dialog.
+    await expect(studio.getByRole('dialog', { name, exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth), `${name} fits 320 px`).toBeLessThanOrEqual(320);
-    await page.keyboard.press('Escape');
   }
 });
 
@@ -132,10 +132,10 @@ test('at 320 px the open palette panels cause no horizontal page scroll', async 
 async function openIncremental(page, width) {
   await page.setViewportSize({ width, height: 900 });
   const studio = await openStudio(page);
-  await studio.getByText('Project', { exact: true }).click();
+  await openMenu(studio);
   await studio.getByLabel('Example design', { exact: true }).selectOption('batch');
   await button(studio, 'Load example').click();
-  await button(studio, 'Library').click();
+  await chooseView(studio, 'Library');
   await button(canvas(studio), 'Open Incremental connector').click();
   await expect(studio.getByRole('heading', { name: 'Incremental connector', exact: true })).toBeVisible();
   const frame = await canvas(studio).boundingBox();
@@ -208,7 +208,7 @@ test('with overlays on, a card dragged right under another moves clear of the ca
   await applyLayout(studio, relayColumns(1035));
   await button(studio, 'Run simulation').click();
   await expect(studio.getByRole('status').filter({ hasText: 'Simulation complete.' })).toBeVisible();
-  await button(studio, 'Architecture').click();
+  await chooseView(studio, 'Architecture');
   await studio.getByText('Overlays', { exact: true }).click();
   for (const name of ['Allocation', 'Workloads', 'Results']) await studio.getByRole('checkbox', { name, exact: true }).check();
   await page.keyboard.press('Escape');

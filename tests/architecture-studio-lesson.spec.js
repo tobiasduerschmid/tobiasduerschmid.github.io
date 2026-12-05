@@ -1,4 +1,5 @@
 const { expect, test } = require('@playwright/test');
+const { openMenu } = require('./helpers/architecture-studio');
 const { loadLesson } = require('../scripts/narration/source');
 const { wordMarks } = require('../js/video-narration-marks');
 const { narrationPlayer } = require('./helpers/narration-player');
@@ -8,7 +9,7 @@ const { lesson, story } = entry;
 const button = (area, name) => area.getByRole('button', { name, exact: true });
 
 async function compareExample(studio, id, title, expected, { replace = false } = {}) {
-  await studio.getByText('Project', { exact: true }).click();
+  await openMenu(studio);
   await studio.getByLabel('Example design', { exact: true }).selectOption(id);
   await button(studio, 'Load example').click();
   if (replace) await button(studio.page(), 'Replace design').click();

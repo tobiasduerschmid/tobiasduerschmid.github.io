@@ -196,7 +196,7 @@ html.dark-mode .architecture-studio .studio-dsl-editor {
   max-inline-size: 100%;
   margin-block: .6em;
   padding: .75em .85em;
-  border: 1px solid var(--studio-divider);
+  border: 1px solid var(--studio-panel-edge);
   border-radius: .35em;
   background: var(--studio-surface);
   color: var(--studio-text);
@@ -224,7 +224,7 @@ html.dark-mode .architecture-studio .studio-dsl-editor {
    costs, and one action. It spans the panel, above the style and tactic forms, so the cards use the full width. */
 .architecture-studio .studio-tactic-catalog {
   margin-block: .6em 1em;
-  border: 1px solid var(--studio-divider);
+  border: 1px solid var(--studio-panel-edge);
   border-radius: .35em;
   padding: .5em .75em;
   background: var(--studio-bg);

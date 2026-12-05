@@ -2,31 +2,30 @@
 // component's port and a connector's port must still meet on one straight wire when the two cards are placed in a
 // row, on the grid lines nearest to each other.
 const { expect, test } = require('@playwright/test');
-const { loadExample, openStudio } = require('./helpers/architecture-studio');
+const { closeMenu, loadExample, openMenu, openStudio } = require('./helpers/architecture-studio');
 
 const button = (area, name) => area.getByRole('button', { name, exact: true });
 const canvas = studio => studio.getByRole('region', { name: 'Diagram canvas', exact: true });
 const grid = 10;
 
 async function exportedDesign(studio) {
-  const project = studio.getByText('Project', { exact: true });
-  await project.click();
+  await openMenu(studio);
   const pending = studio.page().waitForEvent('download');
   await button(studio, 'Download JSON').click();
   const pieces = [];
   for await (const piece of await (await pending).createReadStream()) pieces.push(piece);
-  await project.click();
+  await closeMenu(studio);
   return JSON.parse(Buffer.concat(pieces).toString());
 }
 
 /** Open a JSON design; pass replace when a draft is open, to confirm the replacement. */
 async function openDesign(studio, design, { replace = false } = {}) {
-  await studio.getByText('Project', { exact: true }).click();
+  await openMenu(studio);
   await studio.getByLabel('Open JSON design', { exact: true }).setInputFiles({
     name: 'design.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(design)),
   });
   if (replace) await button(studio.page(), 'Replace design').click();
-  await expect(studio.getByRole('status').first()).toHaveText(/^JSON design opened\./);
+  await expect(studio.getByRole('status').filter({ hasText: /^JSON design opened\./ })).toBeVisible();
   await expect(studio.getByRole('heading', { name: design.title, exact: true })).toBeVisible();
 }
 

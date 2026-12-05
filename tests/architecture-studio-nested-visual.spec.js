@@ -1,5 +1,5 @@
 const { expect, test } = require('@playwright/test');
-const { showAllMeasurements } = require('./helpers/architecture-studio');
+const { chooseView, closeMenu, openMenu, paletteTool, showAllMeasurements } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 
 const studioPath = '/SEBook/tools/architecture-studio';
@@ -18,7 +18,7 @@ async function openStudio(page) {
 }
 
 async function add(studio, item) {
-  await button(studio, `Add ${item}`).press('Enter');
+  await (await paletteTool(studio, item)).press('Enter');
 }
 
 async function saveFields(studio, fields) {
@@ -34,7 +34,7 @@ async function connect(canvas, output, input) {
 
 async function buildEcho(studio) {
   const canvas = canvasFor(studio);
-  await button(studio, 'Library').press('Enter');
+  await chooseView(studio, 'Library');
   await add(studio, 'Component type');
   await button(canvas, 'Component1').press('Enter');
   await saveFields(studio, { 'Component type ID': 'Echo' });
@@ -46,13 +46,13 @@ async function buildEcho(studio) {
   await saveFields(studio, { 'Service time (ms)': 2 });
   await connect(canvas, /^Emit event output on Outcome 1$/, /^Emit event input on send$/);
   await expect(button(canvas, /^Emits: Outcome 1\.emit to send\.emit$/)).toBeVisible();
-  await button(studio, 'Library').press('Enter');
+  await chooseView(studio, 'Library');
 }
 
 async function buildWrapper(studio) {
   const canvas = canvasFor(studio);
   await add(studio, 'Assembly');
-  await button(studio, 'Back to Library').press('Enter');
+  await button(studio.getByRole('navigation', { name: 'Scope', exact: true }), 'Back to Library').press('Enter');
   await button(canvas, 'Assembly1').press('Enter');
   await saveFields(studio, { 'Definition ID': 'Wrapper' });
   await button(propertiesFor(studio), 'Open assembly').press('Enter');
@@ -68,21 +68,21 @@ async function buildWrapper(studio) {
 
 async function configurePair(studio) {
   const canvas = canvasFor(studio);
-  await button(studio, 'Architecture').press('Enter');
+  await chooseView(studio, 'Architecture');
   await add(studio, 'Wrapper');
   await saveFields(studio, { 'Occurrence ID': 'first' });
   await add(studio, 'Wrapper');
   await saveFields(studio, { 'Occurrence ID': 'second' });
   await connect(canvas, 'out Out · Ping, output on first', 'in In · Ping, input on second');
   await saveFields(studio, { 'Transfer delay (ms)': 3 });
-  await button(studio, 'Deployment').press('Enter');
+  await chooseView(studio, 'Deployment');
   await expect(button(canvas, /processor on Shared.*allocation for first/)).toBeVisible();
   await expect(button(canvas, /processor on Shared.*allocation for second/)).toBeVisible();
 }
 
 async function configureExperiment(studio) {
   const canvas = canvasFor(studio);
-  await button(studio, 'Workloads').press('Enter');
+  await chooseView(studio, 'Workloads');
   await add(studio, 'Workload');
   await expect(propertiesFor(studio).getByLabel('Arrives at', { exact: true })).toHaveValue('first.in');
   await expect(propertiesFor(studio).getByLabel('Completes at', { exact: true })).toHaveValue('second.out');
@@ -110,7 +110,7 @@ async function expectLatency(studio, latency, onTime) {
 
 async function download(studio) {
   const waiting = studio.page().waitForEvent('download');
-  await studio.getByText('Project', { exact: true }).click();
+  await openMenu(studio);
   await button(studio, 'Download JSON').press('Enter');
   const stream = await (await waiting).createReadStream();
   const chunks = [];
@@ -121,10 +121,10 @@ async function download(studio) {
 test('a visually authored reusable assembly preserves its shared placement and serial timing after export and import', async ({ page, browser }) => {
   const studio = await openStudio(page);
   const canvas = canvasFor(studio);
-  await studio.getByText('Project', { exact: true }).click();
+  await openMenu(studio);
   await button(studio, 'New design').press('Enter');
   await expect(studio.getByRole('heading', { name: 'Untitled architecture', exact: true })).toBeVisible();
-  await button(studio, 'Deployment').press('Enter');
+  await chooseView(studio, 'Deployment');
   await add(studio, 'Host');
   await saveFields(studio, { 'Host ID': 'Shared', 'Processing lanes': 1 });
 
@@ -134,10 +134,10 @@ test('a visually authored reusable assembly preserves its shared placement and s
   await configureExperiment(studio);
   await expectLatency(studio, '7', '1');
 
-  await button(studio, 'Architecture').press('Enter');
+  await chooseView(studio, 'Architecture');
   await button(canvas, /first\.out to second\.in/).press('Enter');
   await saveFields(studio, { 'Transfer delay (ms)': 4 });
-  await button(studio, 'Results').press('Enter');
+  await chooseView(studio, 'Results');
   await expect(studio.getByRole('table', { name: 'Observed workload latency', exact: true })).toBeHidden();
   await expect(studio.getByText(/Results are stale/)).toBeVisible();
   await expectLatency(studio, '8', '0');
@@ -154,7 +154,7 @@ test('a visually authored reusable assembly preserves its shared placement and s
   const importedContext = await browser.newContext();
   try {
     const importedStudio = await openStudio(await importedContext.newPage());
-    await importedStudio.getByText('Project', { exact: true }).click();
+    await openMenu(importedStudio);
     await importedStudio.getByLabel('Open JSON design', { exact: true }).setInputFiles({
       name: 'wrapper.json', mimeType: 'application/json', buffer: exported,
     });
@@ -189,7 +189,7 @@ function statefulDesign() {
 test('a UML state transition exposes its trigger, guard and effects and edits the simulated behavior', async ({ page }) => {
   const studio = await openStudio(page);
   const canvas = canvasFor(studio);
-  await studio.getByText('Project', { exact: true }).click();
+  await openMenu(studio);
   await studio.getByLabel('Open JSON design', { exact: true }).setInputFiles({
     name: 'pulse.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(statefulDesign())),
   });
@@ -207,7 +207,7 @@ test('a UML state transition exposes its trigger, guard and effects and edits th
   await button(studio, 'State machine').press('Enter');
   await expect(button(canvas, /\[request class = burst\] \/ service 5 ms/)).toBeVisible();
   await a11yCheckpoint(page, 'Architecture Studio guarded state transition', visualAudit);
-  await button(studio, 'Back to Architecture').press('Enter');
+  await button(studio.getByRole('navigation', { name: 'Scope', exact: true }), 'Back to Architecture').press('Enter');
   await expectLatency(studio, '5', '0');
 });
 
@@ -220,7 +220,7 @@ test('dropping a loose typed port creates its element and connector in a single 
 
   const studio = await openStudio(page);
   const canvas = canvasFor(studio);
-  await studio.getByText('Project', { exact: true }).click();
+  await openMenu(studio);
   await studio.getByLabel('Open JSON design', { exact: true }).setInputFiles({
     name: 'relay-verification.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(model)),
   });
@@ -254,7 +254,7 @@ test('dropping a loose typed port creates its element and connector in a single 
   const exported = JSON.parse((await download(studio)).toString());
   expect(exported.instances.find(item => item.id === 'decoder5')?.type).toBe('Decoder');
   expect(exported.connections.find(item => item.to === 'decoder5.verify')).toMatchObject({ from: 'receiver.dispatch', mode: 'dispatch' });
-  await studio.getByText('Project', { exact: true }).click();
+  await closeMenu(studio);
   await button(studio, 'Undo').press('Enter');
   await expect(attached).toHaveCount(0);
   await expect(button(canvas, 'decoder5')).toHaveCount(0);

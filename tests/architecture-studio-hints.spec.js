@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { chooseView, menuToggle, openMenu, showText, viewControl } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 
 const button = (area, name) => area.getByRole('button', { name, exact: true });
@@ -47,19 +48,19 @@ test('workload, source and analysis help explain the choices next to their contr
     await trigger.press('Escape');
     await expect(advice(page)).toHaveCount(0);
   }
-  await button(studio, 'Workloads').click();
+  await chooseView(studio, 'Workloads');
   await button(studio, 'contact').click();
   await read('Help with completion deadlines', /horizon/i);
-  await studio.getByRole('tab', { name: 'DSL', exact: true }).click();
+  await showText(studio);
   await read('Help with DSL suggestions', /Apply text/i);
-  await studio.getByText('Analysis', { exact: true }).click();
+  await openMenu(studio);
   await button(studio, 'Styles and tactics').click();
   await read('Help with style checks', /roles/i);
   await read('Help with tactic experiments', /before.*after/i);
-  await studio.getByText('Analysis', { exact: true }).click();
+  await openMenu(studio);
   await button(studio, 'Compare versions').click();
   await read('Help with comparing versions', /reference version’s run settings/i);
-  await studio.getByText('Analysis', { exact: true }).click();
+  await openMenu(studio);
   await button(studio, 'Architecture review').click();
   await read('Help with architecture review records', /stakeholder.*measured output/i);
 });
@@ -68,6 +69,8 @@ test.describe('touchscreen help', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 320, height: 720 } });
   test('the first toolbar hint stays readable on screen after a tap, scrolling and a width change', async ({ page }) => {
     const studio = await open(page);
+    // On a phone the simulation help heads the Menu, beside Run readiness.
+    await menuToggle(studio).tap();
     const trigger = button(studio, 'Help with simulation');
     await trigger.tap();
     const hint = advice(page);
@@ -82,11 +85,12 @@ test.describe('touchscreen help', () => {
   test('physical link help fits a narrow screen and dismisses by tap, including in dark mode', async ({ page, baseURL }) => {
     await page.context().addCookies([{ name: 'dark-mode', value: 'true', url: baseURL }]);
     const studio = await open(page);
-    await studio.getByText('Project', { exact: true }).tap();
+    await menuToggle(studio).tap();
     await studio.getByLabel('Example design', { exact: true }).selectOption('network');
     await button(studio, 'Load example').tap();
-    await button(studio, 'Deployment').tap();
-    await button(studio, 'Network settings').tap();
+    await chooseView(studio, 'Deployment');
+    // On a phone the view's controls wait in the Menu; the settings open their Properties sheet.
+    await (await viewControl(studio, 'Network settings')).tap();
     const trigger = button(studio, 'Help with physical link timing');
     await trigger.tap();
     await expect(advice(page)).toContainText(/1,000 bytes.*1 Mbps.*8 ms/i);

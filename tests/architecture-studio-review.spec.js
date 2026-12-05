@@ -1,9 +1,10 @@
 const { expect, test } = require('@playwright/test');
+const { openMenu } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 
 async function review(page) {
   const studio = page.getByRole('region', { name: 'Architecture Studio workspace' });
-  await studio.getByText('Analysis', { exact: true }).click();
+  await openMenu(studio);
   await studio.getByRole('button', { name: 'Architecture review', exact: true }).click();
   return studio.getByRole('region', { name: 'Architecture review', exact: true });
 }
@@ -11,7 +12,7 @@ async function review(page) {
 async function openMuseum(page) {
   await page.goto('/SEBook/tools/architecture-studio');
   const studio = page.getByRole('region', { name: 'Architecture Studio workspace' });
-  await studio.getByText('Project', { exact: true }).click();
+  await openMenu(studio);
   await studio.getByLabel('Example design', { exact: true }).selectOption('museum-workflow');
   await studio.getByRole('button', { name: 'Load example', exact: true }).click();
   await expect(studio.getByRole('heading', { name: /Museum catalogue/ })).toBeVisible();
@@ -20,7 +21,7 @@ async function openMuseum(page) {
 
 test('a fork/join claim checks its two assigned branches and exposes the operative style definition', async ({ page }) => {
   const studio = await openMuseum(page);
-  await studio.getByText('Analysis', { exact: true }).click();
+  await openMenu(studio);
   await studio.getByRole('button', { name: 'Styles and tactics' }).click();
   const styles = studio.getByRole('region', { name: 'Styles and tactics', exact: true });
   await styles.getByLabel('Saved style claim').selectOption('fork-join');

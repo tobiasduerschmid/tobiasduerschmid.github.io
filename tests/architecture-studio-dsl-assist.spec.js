@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { showAllMeasurements } = require('./helpers/architecture-studio');
+const { chooseView, showAllMeasurements, showText } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 
 const audit = { feature: 'architecture-studio', include: '[data-architecture-studio]' };
@@ -8,8 +8,8 @@ const named = (root, role, name) => root.getByRole(role, { name, exact: true });
 async function openSource(page, view) {
   await page.goto('/SEBook/tools/architecture-studio');
   const studio = named(page, 'region', 'Architecture Studio workspace');
-  if (view) await named(studio, 'button', view).click();
-  await named(studio, 'tab', 'DSL').click();
+  if (view) await chooseView(studio, view);
+  await showText(studio);
   return { studio, source: studio.getByLabel('DSL source', { exact: true }), list: named(studio, 'listbox', 'Completion suggestions') };
 }
 
@@ -47,14 +47,14 @@ test('a typed host prefix completes from Deployment and keeps native source undo
   await page.keyboard.press('Enter');
   await expect(source).toHaveValue(/Allocate receiver To "Compute";/);
   await named(studio, 'button', 'Apply text').click();
-  await named(studio, 'tab', 'Diagram').click();
+  await showText(studio, false);
   const deployment = named(studio, 'region', 'Diagram canvas');
   await expect(named(deployment, 'button', 'Compute')).toBeVisible();
   await named(studio, 'button', 'Run simulation').click();
   await showAllMeasurements(studio);
   await expect(named(studio, 'table', 'Observed workload latency')).toBeVisible();
-  await named(studio, 'button', 'Deployment').click();
-  await named(studio, 'tab', 'DSL').click();
+  await chooseView(studio, 'Deployment');
+  await showText(studio);
   await named(studio, 'button', 'Undo').click();
   await expect(source).toHaveValue(original);
 });
@@ -70,8 +70,8 @@ test('workload completion follows port direction and keeps an incomplete draft o
   await page.keyboard.press('Escape');
   await expect(list).toBeHidden();
   await expect(source).toHaveValue(original.replace('receiver.receive', 'receiver.'));
-  await named(studio, 'tab', 'Diagram').click();
-  await named(studio, 'tab', 'DSL').click();
+  await showText(studio, false);
+  await showText(studio);
   await expect(source).toHaveValue(/Target receiver\.;/);
   await selectText(source, 'Completion archive.written', 'written'.length);
   await page.keyboard.press('Backspace');

@@ -1,4 +1,5 @@
 import { designPath } from './design-path.mjs';
+import { closesFirst, studioEscape } from './escape-order.mjs';
 
 const stateWords = new Map([
   ['todo', 'Not started'], ['attention', 'Needs attention'], ['defaults', 'Uses defaults'],
@@ -42,21 +43,23 @@ function navigationFor(action) {
 }
 
 /**
- * Render the design path under the view tabs and the start card on an empty Architecture canvas.
+ * Render the design path as a chip, *Step N of 7: <label>* beside a mark per step, with the next action as a button,
+ * and wire the calls to action of the empty Architecture canvas. Activating the chip opens the seven steps and the
+ * advice for the next one as a popover above it; Escape closes it, returning focus to the chip.
  * host.act(action) performs a design-path action; host.openProject() offers the example designs.
  */
 export function mountStudioGuide(root, host) {
   const document = root.ownerDocument;
   const guide = root.querySelector('[data-studio-guide]');
+  const overview = guide.querySelector('[data-studio-guide-overview]');
+  const chipText = guide.querySelector('[data-studio-guide-summary]');
+  const marks = guide.querySelector('[data-studio-guide-marks]');
   const list = guide.querySelector('[data-studio-guide-steps]');
   const advice = guide.querySelector('[data-studio-guide-advice]');
   const action = guide.querySelector('[data-studio-guide-action]');
   const start = root.querySelector('[data-studio-start]');
   const steps = new Map();
   let path;
-  // On phones and tablets the step overview starts closed, so the canvas begins on the first screen; the next action
-  // stays visible. Opened at 768 px, its seven steps take two rows and push the canvas below the fold.
-  if (document.defaultView.matchMedia('(max-width: 1023px)').matches) guide.querySelector('[data-studio-guide-overview]').open = false;
 
   const currentStep = id => path.steps.find(step => step.id === id);
 
@@ -74,7 +77,10 @@ export function mountStudioGuide(root, host) {
     const icon = stateIcon(document, state);
     // The space keeps the visible label and state two words, as the accessible name has them.
     button.append(icon, name, ' ', word);
-    button.addEventListener('click', () => host.act(navigationFor(currentStep(id).action)));
+    button.addEventListener('click', () => {
+      host.act(navigationFor(currentStep(id).action));
+      closeSteps();
+    });
     const item = document.createElement('li');
     item.append(button);
     list.append(item);
@@ -91,7 +97,29 @@ export function mountStudioGuide(root, host) {
     parts.icon = icon;
   }
 
+  const chip = overview.querySelector('summary');
+
+  /** Close the steps; focus left inside them returns to the chip. */
+  function closeSteps() {
+    const hadFocus = overview.contains(document.activeElement) && document.activeElement !== chip;
+    overview.open = false;
+    if (hadFocus) chip.focus();
+  }
+
+  function renderChip() {
+    const index = path.steps.findIndex(step => step.id === path.next);
+    chipText.textContent = `Step ${index + 1} of ${path.steps.length}: ${path.steps[index].label}`;
+    marks.replaceChildren(...path.steps.map(step => {
+      const mark = document.createElement('span');
+      mark.className = 'studio-guide-mark';
+      mark.dataset.state = step.state;
+      if (step.id === path.next) mark.dataset.current = '';
+      return mark;
+    }));
+  }
+
   function render() {
+    renderChip();
     for (const step of path.steps) {
       const parts = steps.get(step.id) ?? addStep(step);
       showState(parts, step.state);
@@ -110,16 +138,25 @@ export function mountStudioGuide(root, host) {
   }
 
   action.addEventListener('click', () => host.act(currentStep(path.next).action));
+  // On the document, wherever focus is (a pressed summary does not take focus in Safari), unless a dialog is open.
+  document.addEventListener('keydown', event => {
+    if (!overview.open || !studioEscape(root, event) || !closesFirst(root, overview)) return;
+    event.preventDefault();
+    overview.open = false;
+    chip.focus();
+  });
+  document.addEventListener('pointerdown', event => {
+    if (overview.open && event.target instanceof Node && !guide.contains(event.target)) overview.open = false;
+  });
   start.querySelector('[data-studio-start-component]').addEventListener('click', () => host.act(startAction));
   start.querySelector('[data-studio-start-example]').addEventListener('click', () => host.openProject());
 
   return {
-    /** issues come from run validation; run is 'none', 'current' or 'stale'; emptyCanvas shows the start card. */
-    update({ model, issues, run, emptyCanvas }) {
+    /** issues come from run validation; run is 'none', 'current' or 'stale'. */
+    update({ model, issues, run }) {
       path = designPath(model, { issues, run });
       render();
       guide.hidden = false;
-      start.hidden = !emptyCanvas;
     },
   };
 }

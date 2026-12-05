@@ -1,5 +1,5 @@
 const { expect, test } = require('@playwright/test');
-const { showAllMeasurements } = require('./helpers/architecture-studio');
+const { openMenu, showAllMeasurements } = require('./helpers/architecture-studio');
 
 function dispatchDesign() {
   return {
@@ -123,7 +123,7 @@ test('a timer authored on an outcome reaches the guarded handler and completes t
 test('rewiring a shared connector definition changes the path through both of its occurrences', async ({ page }) => {
   await page.goto('/SEBook/tools/architecture-studio');
   const studio = page.getByRole('region', { name: 'Architecture Studio workspace', exact: true });
-  await studio.getByText('Project', { exact: true }).click();
+  await openMenu(studio);
   await studio.getByLabel('Example design', { exact: true }).selectOption({ label: 'Nested processing links' });
   await studio.getByRole('button', { name: 'Load example', exact: true }).click();
   await expect(studio.getByRole('heading', { name: 'Nested processing links', exact: true })).toBeVisible();
@@ -136,7 +136,7 @@ test('rewiring a shared connector definition changes the path through both of it
   await properties.getByLabel('Bound input', { exact: true }).selectOption('marker.take');
   await properties.getByRole('button', { name: 'Save properties', exact: true }).click();
   await expect(canvas.getByRole('button', { name: /^Input binding:.*to marker\.take$/ })).toBeVisible();
-  await studio.getByRole('button', { name: 'Back to Architecture', exact: true }).click();
+  await studio.getByRole('navigation', { name: 'Scope', exact: true }).getByRole('button', { name: 'Back to Architecture', exact: true }).click();
 
   // Both occurrences now bypass verification. Each stamped parcel takes 2 ms at each occurrence.
   await expectLatency(studio, 'parcels', '4');

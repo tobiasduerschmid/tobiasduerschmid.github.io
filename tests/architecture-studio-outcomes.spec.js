@@ -1,5 +1,5 @@
 const { expect, test } = require('@playwright/test');
-const { loadExample, newVersion, showAllMeasurements } = require('./helpers/architecture-studio');
+const { chooseView, loadExample, newVersion, openMenu, showAllMeasurements } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 
 const button = (area, name) => area.getByRole('button', { name, exact: typeof name === 'string' });
@@ -26,7 +26,7 @@ async function openModel(page, model) {
   const canvas = studio.getByRole('region', { name: 'Diagram canvas', exact: true });
   const properties = studio.getByRole('region', { name: 'Properties', exact: true });
   await expect(button(canvas, 'receiver')).toBeVisible();
-  await studio.getByText('Project', { exact: true }).click();
+  await openMenu(studio);
   await field(studio, 'Open JSON design').setInputFiles({
     name: 'console.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(model)),
   });
@@ -44,7 +44,7 @@ async function tableValue(table, rowName, column) {
 
 test('an authored milestone measures its own deadline and respects its request class', async ({ page }) => {
   const { studio, canvas, properties } = await openModel(page, design());
-  await button(studio, 'Workloads').click();
+  await chooseView(studio, 'Workloads');
   await button(canvas, 'cues').click();
   await properties.getByText('Output milestones', { exact: true }).click();
   await button(properties, 'Add milestone').click();
@@ -68,7 +68,7 @@ test('an authored milestone measures its own deadline and respects its request c
   await a11yCheckpoint(page, 'Architecture Studio milestone results', feature);
 
   await page.reload();
-  await button(studio, 'Workloads').click();
+  await chooseView(studio, 'Workloads');
   await button(canvas, 'cues').click();
   await properties.getByText('Output milestones', { exact: true }).click();
   await expect(field(properties, 'Milestone ID')).toHaveValue('display');
@@ -78,17 +78,17 @@ test('an authored milestone measures its own deadline and respects its request c
   await expect(await tableValue(outcomes, 'cues · display', 'Offered')).toHaveText('1');
   await expect(await tableValue(outcomes, 'cues · display', 'Applicable')).toHaveText('0');
 
-  await button(studio, 'Architecture').click();
+  await chooseView(studio, 'Architecture');
   await button(canvas, 'console').click();
   await field(properties, 'Instance ID').fill('monitor');
-  await button(studio, 'Workloads').click();
+  await chooseView(studio, 'Workloads');
   await button(canvas, 'cues').click();
   await properties.getByText('Output milestones', { exact: true }).click();
   await expect(field(properties, 'Observed output')).toHaveValue('monitor.sent');
 });
 
 async function openComparison(studio) {
-  await studio.getByText('Analysis', { exact: true }).click();
+  await openMenu(studio);
   await button(studio, 'Compare versions').click();
   return studio.getByRole('region', { name: 'Compare versions', exact: true });
 }
@@ -105,7 +105,7 @@ const comparisonGroup = (table, name) => table.getByRole('rowgroup', { name, exa
 test('two versions of a design are simulated and aligned by milestone', async ({ page }) => {
   const { studio, canvas, properties } = await openModel(page, design([{ id: 'display', output: 'console.sent' }]));
   await newVersion(studio, 'direct');
-  await button(studio, 'Architecture').click();
+  await chooseView(studio, 'Architecture');
   await button(canvas, /sender\.sent to console\.take/).press('Enter');
   await field(properties, 'Transfer delay (ms)').fill('0');
 
@@ -119,7 +119,7 @@ test('two versions of a design are simulated and aligned by milestone', async ({
   await expect(studio.getByRole('heading', { name: 'Measured console', exact: true })).toBeVisible();
   await a11yCheckpoint(page, 'Architecture Studio side-by-side outcome evidence', feature);
 
-  await button(studio, 'Architecture').click();
+  await chooseView(studio, 'Architecture');
   await button(canvas, /sender\.sent to console\.take/).press('Enter');
   await field(properties, 'Transfer delay (ms)').fill('2');
   await openComparison(studio);
@@ -131,7 +131,7 @@ test('the two concert examples compare their common display and archive outcomes
   await page.goto('/SEBook/tools/architecture-studio');
   const studio = page.getByRole('region', { name: 'Architecture Studio workspace', exact: true });
   await loadExample(studio, 'show-cue-call', 'Concert cues · call–return');
-  await studio.getByText('Project', { exact: true }).click();
+  await openMenu(studio);
   await studio.getByLabel('Example design', { exact: true }).selectOption('show-cue-events');
   await button(studio, 'Add example as version').click();
   await expect(studio.getByRole('heading', { name: 'Concert cues · publish–subscribe', exact: true })).toBeVisible();

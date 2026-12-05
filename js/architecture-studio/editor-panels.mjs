@@ -1,0 +1,204 @@
+/**
+ * The floating panels (`[data-studio-float]`) that sit over the Studio's canvas.
+ *
+ * Measures every shown panel and reports the rectangles of those floating over the canvas, in CSS pixels of the client
+ * coordinate space, to `onChange` whenever they move, resize, show or hide, so the canvas can keep its work clear of
+ * them (fit, ensure visible, placement and drops). A panel open only for a moment, such as a parts box
+ * (`data-studio-float-transient`), is reported with `transient: true`, so the camera need not move for it. Panels laid out in the page flow, as on a phone or a short window,
+ * cover nothing and are not reported. A panel anchored to the drawing (`data-studio-float-anchored`, the selection
+ * toolbar) moves with the camera and keeps clear of the others itself, so it is not reported either, except on a phone
+ * (phoneQuery), where it docks across the canvas's top like any other panel. It is the one
+ * writer of the workspace's `--studio-inset-top` (the lowest bottom edge of a top-row panel), `--studio-inset-bottom`
+ * (the distance from the highest top edge of a bottom-row panel to the workspace's bottom), `--studio-inset-end` (the
+ * distance from the floating Properties card's start edge to the workspace's end, 0 without it) and
+ * `--studio-notation-block-size` (the notation key's height, open or closed), which the layout uses to keep content
+ * clear of them (css/architecture-studio-workspace.css, css/architecture-studio-parts.css).
+ *
+ * The panels float only where the window has room for them (the media query below) and the two rows leave at least
+ * `minimumBuildLines` lines of text between them for the build bar; otherwise, as at a large text size, it sets
+ * `.studio-panels-in-flow` on the Studio and the panels sit in the flow of the scrolling workspace, so none covers
+ * another. The rows' heights are the same in either layout, so the choice does not flip back and forth.
+ *
+ * A *Skip to canvas* link (`[data-studio-skip-link]`) comes first in the workspace and moves focus to the canvas.
+ *
+ * *Hide panels* and Ctrl+\ or Cmd+\ (while focus is in the workspace, outside text fields) hide every panel but one
+ * *Show panels* button, which takes focus; it, or the shortcut again, brings them back and returns focus to the control
+ * that was focused before.
+ */
+
+/** Where the panels may float over the canvas (css/architecture-studio-workspace.css). */
+export const floatingQuery = 'screen and (width > 680px) and (height >= 560px)';
+/**
+ * Where the Studio takes its phone layout (spec section 9, css/architecture-studio-phone.css): one top bar, Undo and
+ * Redo in the canvas panel, the parts in a bottom sheet behind *Add*, and Properties opened on demand.
+ */
+export const phoneQuery = 'screen and (width <= 680px)';
+/** The lines of text the build bar needs between the rows to float beside the canvas. */
+const minimumBuildLines = 6;
+
+/** A panel that floats over the canvas: one of its ancestors up to the workspace is taken out of the flow. */
+function floatsOverCanvas(element, workspace) {
+  const window = element.ownerDocument.defaultView;
+  for (let node = element; node && node !== workspace; node = node.parentElement) {
+    const { position } = window.getComputedStyle(node);
+    if (position === 'absolute' || position === 'fixed') return true;
+  }
+  return false;
+}
+
+const toRect = ({ left, top, width, height }, transient) => ({ left, top, width, height, transient });
+const sameRects = (first, second) => first.length === second.length && first.every((rect, index) =>
+  ['left', 'top', 'width', 'height', 'transient'].every(key => rect[key] === second[index][key]));
+
+/** Whether a keydown is Ctrl+\ or Cmd+\ with no other modifier. */
+function isPanelsShortcut(event) {
+  return event.key === '\\' && (event.ctrlKey !== event.metaKey) && !event.altKey && !event.shiftKey;
+}
+
+function isTextField(target) {
+  return target instanceof Element && (target.isContentEditable
+    || target.matches('textarea, select, input:not([type="button"], [type="checkbox"], [type="radio"], [type="submit"], [type="reset"], [type="file"])'));
+}
+
+export function mountStudioPanels(root, { onChange = () => {} } = {}) {
+  const document = root.ownerDocument;
+  const window = document.defaultView;
+  const workspace = root.querySelector('[data-studio-workspace]');
+  const hideButton = root.querySelector('[data-studio-hide-panels]');
+  const showButton = root.querySelector('[data-studio-show-panels]');
+  const panels = [...root.querySelectorAll('[data-studio-float]')];
+  const anchored = panels.filter(panel => panel.hasAttribute('data-studio-float-anchored'));
+  const properties = root.querySelector('[data-studio-float="properties"]');
+  const notation = root.querySelector('[data-studio-float="notation"]');
+  const floating = window.matchMedia(floatingQuery);
+  const phone = window.matchMedia(phoneQuery);
+  let reported = [];
+  // Whether the rows, as last measured with the panels shown, leave too little room for the build bar.
+  let tooCramped = false;
+  let scheduled = 0;
+  // The control focused before the panels were hidden, which gets focus back when they return.
+  let returnFocus;
+
+  /**
+   * Write the two row insets first: the scope panel, the build bar, the notation key and the Properties card are placed
+   * by them, and move (without resizing) when they change, so every other panel is read only after they are set. The
+   * Properties card's and the notation key's sizes follow, which the build area keeps clear of.
+   */
+  function setInsets(frame) {
+    let top = 0;
+    let bottom = 0;
+    for (const panel of panels) {
+      const rect = panel.getBoundingClientRect();
+      if (rect.width * rect.height <= 1) continue;
+      if (panel.closest('.studio-float-row-top')) top = Math.max(top, rect.bottom - frame.top);
+      if (panel.closest('.studio-float-row-bottom')) bottom = Math.max(bottom, frame.bottom - rect.top);
+    }
+    workspace.style.setProperty('--studio-inset-top', `${Math.max(0, top)}px`);
+    workspace.style.setProperty('--studio-inset-bottom', `${Math.max(0, bottom)}px`);
+    const card = properties?.getBoundingClientRect();
+    const end = card && card.width * card.height > 1 && floatsOverCanvas(properties, workspace) ? frame.right - card.left : 0;
+    workspace.style.setProperty('--studio-inset-end', `${Math.max(0, end)}px`);
+    const key = notation?.getBoundingClientRect();
+    workspace.style.setProperty('--studio-notation-block-size', `${key?.height ?? 0}px`);
+    // The bottom row starts after the key's closed summary, which sits in the bottom-left corner.
+    const summary = notation?.querySelector('summary')?.getBoundingClientRect();
+    const keyShown = key && key.width * key.height > 1 && floatsOverCanvas(notation, workspace);
+    const keyStyle = keyShown && window.getComputedStyle(notation);
+    const closedWidth = keyShown && (notation.open ? summary.width + parseFloat(keyStyle.paddingLeft) +
+      parseFloat(keyStyle.paddingRight) + parseFloat(keyStyle.borderLeftWidth) + parseFloat(keyStyle.borderRightWidth) : key.width);
+    workspace.style.setProperty('--studio-notation-inline-size', `${keyShown ? closedWidth : 0}px`);
+  }
+
+  /** Whether the rows leave less than `minimumBuildLines` lines of text between them in `frame`. */
+  function cramped(frame) {
+    const rowHeight = selector => workspace.querySelector(selector)?.getBoundingClientRect().height ?? 0;
+    const room = frame.height - rowHeight('.studio-float-row-top') - rowHeight('.studio-float-row-bottom');
+    const style = window.getComputedStyle(workspace);
+    const line = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.2;
+    return room < minimumBuildLines * line;
+  }
+
+  function measure() {
+    scheduled = 0;
+    const frame = workspace.getBoundingClientRect();
+    // With the panels hidden the rows are empty; the layout stays as it was until they return.
+    if (!hidden()) tooCramped = cramped(frame);
+    root.classList.toggle('studio-panels-in-flow', !floating.matches || tooCramped);
+    setInsets(workspace.getBoundingClientRect());
+    const rects = [];
+    for (const panel of phone.matches ? panels : panels.filter(panel => !anchored.includes(panel))) {
+      const rect = panel.getBoundingClientRect();
+      // A visually hidden live region (1 × 1 px) covers nothing.
+      if (rect.width * rect.height > 1 && floatsOverCanvas(panel, workspace)) {
+        rects.push(toRect(rect, panel.hasAttribute('data-studio-float-transient')));
+      }
+    }
+    if (sameRects(rects, reported)) return;
+    reported = rects;
+    onChange(rects);
+  }
+
+  // Many observers can fire for one change; the panels are measured once, before the next paint.
+  const schedule = () => {
+    if (!scheduled) scheduled = window.requestAnimationFrame(measure);
+  };
+
+  // Panels resize as they wrap, show, hide or grow; their rows and columns move them without resizing them.
+  const resizes = new window.ResizeObserver(schedule);
+  const toggles = new window.MutationObserver(schedule);
+  for (const panel of panels) {
+    resizes.observe(panel, { box: 'border-box' });
+    toggles.observe(panel, { attributes: true, attributeFilter: ['hidden', 'class'] });
+  }
+  for (const container of new Set(panels.map(panel => panel.parentElement))) resizes.observe(container, { box: 'border-box' });
+  resizes.observe(workspace, { box: 'border-box' });
+  toggles.observe(root, { attributes: true, attributeFilter: ['class'] });
+  window.addEventListener('resize', schedule);
+  floating.addEventListener('change', schedule);
+  phone.addEventListener('change', schedule);
+
+  const hidden = () => root.classList.contains('studio-panels-hidden');
+
+  function hide() {
+    if (hidden()) return;
+    returnFocus = document.activeElement !== document.body ? document.activeElement : null;
+    root.classList.add('studio-panels-hidden');
+    showButton.hidden = false;
+    showButton.focus();
+  }
+
+  function show() {
+    if (!hidden()) return;
+    const hadFocus = document.activeElement === showButton;
+    root.classList.remove('studio-panels-hidden');
+    showButton.hidden = true;
+    if (!hadFocus) return;
+    // Hide panels may wait under More canvas actions (on a phone), closed again now: then focus goes to More.
+    const laidOut = element => element?.isConnected && element.getClientRects().length > 0;
+    const target = [returnFocus, hideButton, hideButton.closest('details')?.querySelector('summary')].find(laidOut);
+    (target ?? hideButton).focus();
+  }
+
+  hideButton.addEventListener('click', hide);
+  showButton.addEventListener('click', show);
+  // Skip to canvas, first in the workspace, leads past the panels into the diagram without changing the page's address
+  // or scrolling the page. Caught on the way down (capture), so the site's handler for in-page links, bound on the link
+  // itself, never sees the click (Enter on the link is a click too).
+  const skipLink = workspace.querySelector('[data-studio-skip-link]');
+  workspace.addEventListener('click', event => {
+    if (event.target !== skipLink) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const canvas = document.getElementById(skipLink.hash.slice(1));
+    if (canvas?.getClientRects().length) canvas.focus();
+  }, { capture: true });
+  workspace.addEventListener('keydown', event => {
+    if (!isPanelsShortcut(event) || event.defaultPrevented || isTextField(event.target)) return;
+    event.preventDefault();
+    if (hidden()) show();
+    else hide();
+  });
+
+  measure();
+  return { obstacles: () => reported, hide, show, hidden };
+}

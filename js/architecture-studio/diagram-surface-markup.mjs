@@ -71,6 +71,13 @@ function componentGlyph(document) {
   return icon;
 }
 
+/** A decorative line icon of one path, drawn in the current color. */
+export function diagramIcon(document, path, className = 'studio-uml-palette-glyph') {
+  const icon = svgElement(document, 'svg', { viewBox: '0 0 24 21', class: className, 'aria-hidden': 'true', focusable: 'false' });
+  icon.append(svgElement(document, 'path', { d: path }));
+  return icon;
+}
+
 const palettePaths = {
   assembly: 'M2 7h8l3 3h9v9H2z M2 7V4h9l3 3h8v3',
   connector: 'M3 10h5m8 0h5 M8 7h8v6H8z',
@@ -103,10 +110,7 @@ export function diagramTool(document, item) {
   if (kind === 'component' || kind === 'component-kind' || kind === 'type') {
     button.prepend(componentGlyph(document));
   } else {
-    const icon = svgElement(document, 'svg', { viewBox: '0 0 24 21', class: 'studio-uml-palette-glyph',
-      'aria-hidden': 'true', focusable: 'false' });
-    icon.append(svgElement(document, 'path', { d: palettePaths[kind] ?? 'M3 4h18v12H3z M7 8h10M7 12h7' }));
-    button.prepend(icon);
+    button.prepend(diagramIcon(document, palettePaths[kind] ?? 'M3 4h18v12H3z M7 8h10M7 12h7'));
   }
   return button;
 }
@@ -133,61 +137,6 @@ export function diagramToolChoice(document, item, value) {
   select.append(...groups.values());
   field.append(textSpan(document, 'studio-palette-choice-label', item.label), select);
   return field;
-}
-
-/** A labeled group of palette tools. The group's name carries the label; the visible copy is hidden from the tree. */
-export function diagramToolGroup(document, label, tools) {
-  const group = document.createElement('div');
-  group.className = 'studio-palette-group';
-  group.setAttribute('role', 'group');
-  group.setAttribute('aria-label', label);
-  const visibleLabel = textSpan(document, 'studio-palette-group-label', label);
-  visibleLabel.setAttribute('aria-hidden', 'true');
-  group.append(visibleLabel, ...tools);
-  return group;
-}
-
-let toolMenus = 0;
-
-/**
- * Tools behind a disclosure button, each with its note. The button is a chevron beside the tool before it, so
- * the closed palette keeps its width; the open list shows the label. The surface owns the toggle. Component kinds
- * and the connector catalog use it, hence the data-studio-kinds hook.
- */
-export function diagramToolMenu(document, label, tools) {
-  const menu = document.createElement('div');
-  menu.className = 'studio-palette-more';
-  const list = document.createElement('div');
-  list.className = 'studio-palette-more-list';
-  list.id = `architecture-studio-palette-more-${++toolMenus}`;
-  list.setAttribute('role', 'group');
-  list.hidden = true;
-  const caption = textSpan(document, 'studio-palette-more-label', label);
-  caption.id = `${list.id}-label`;
-  list.setAttribute('aria-labelledby', caption.id);
-  list.append(caption);
-  const toggle = document.createElement('button');
-  toggle.type = 'button';
-  toggle.className = 'studio-palette-more-toggle';
-  toggle.setAttribute('aria-label', label);
-  toggle.title = label;
-  toggle.dataset.studioKinds = '';
-  toggle.setAttribute('aria-expanded', 'false');
-  toggle.setAttribute('aria-controls', list.id);
-  for (const { button, note } of tools) {
-    const item = document.createElement('div');
-    item.className = 'studio-palette-more-item';
-    item.append(button);
-    if (note) {
-      const text = textSpan(document, 'studio-palette-more-note', note);
-      text.id = `${list.id}-${button.dataset.diagramTool.replace(/[^A-Za-z0-9-]/g, '-')}`;
-      button.setAttribute('aria-describedby', text.id);
-      item.append(text);
-    }
-    list.append(item);
-  }
-  menu.append(toggle, list);
-  return menu;
 }
 
 function diagramPort(document, node, port) {
@@ -243,7 +192,11 @@ export function diagramNode(document, node) {
   } else if (occurrence) {
     const identity = document.createElement('div');
     identity.className = node.role ? 'studio-uml-instance-title studio-uml-role-title' : 'studio-uml-instance-title';
-    identity.append(label, textSpan(document, 'studio-uml-classifier', ` : ${node.detail}`));
+    // The colon is drawn at the end of the name (CSS, hidden from screen readers), so a long name never leaves it on a
+    // line of its own; screen readers hear it from the hidden text here, as "name : Type".
+    const classifier = textSpan(document, 'studio-uml-classifier', '');
+    classifier.append(textSpan(document, 'studio-uml-classifier-colon', ' : '), node.detail);
+    identity.append(label, classifier);
     header.append(identity);
   } else {
     header.append(label);

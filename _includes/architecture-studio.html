@@ -1,84 +1,23 @@
 <section class="architecture-studio" data-architecture-studio aria-label="Architecture Studio workspace">
-  <div class="studio-controls">
-    <div class="studio-toolbar">
-      <h2 data-studio-title>Design workspace</h2>
-      <details class="studio-popover studio-version" data-studio-version hidden>
-        <summary><span>Version: <span data-studio-version-name>main</span></span></summary>
-        <div class="studio-popover-body studio-version-body">
-          <fieldset class="studio-version-list" data-studio-version-list>
-            <legend>Versions</legend>
-          </fieldset>
-          <div class="studio-actions">
-            <button type="button" data-studio-version-action="branch">New version from this one</button>
-            <button type="button" data-studio-version-action="rename">Rename</button>
-            <button type="button" data-studio-version-action="note">Edit note</button>
-            <button type="button" data-studio-version-delete>Delete</button>
+  <div class="studio-workspace" data-studio-workspace>
+  <a class="studio-skip-link" href="#architecture-studio-canvas" data-studio-skip-link>Skip to canvas</a>
+  <div class="studio-float-row studio-float-row-top">
+      <div class="studio-float studio-menu-panel" data-studio-float="menu" role="group" aria-label="Design and menu">
+        <button type="button" class="studio-menu-toggle" data-studio-menu-toggle title="Menu" aria-expanded="false" aria-controls="architecture-studio-menu">
+          <svg class="studio-menu-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2 4h12M2 8h12M2 12h12"/></svg>
+          <span class="studio-icon-label">Menu<span data-studio-menu-count-label></span></span>
+          <span class="studio-menu-count" data-studio-menu-count aria-hidden="true" hidden></span>
+        </button>
+        <div id="architecture-studio-menu" class="studio-menu" data-studio-menu hidden>
+          <div class="studio-menu-head" data-studio-menu-head>
+            <button type="button" data-studio-find aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K">Find</button>
           </div>
-          <p class="studio-version-hint" id="architecture-studio-version-last" data-studio-version-last hidden>The last version cannot be deleted.</p>
-          <form class="studio-form studio-version-form" data-studio-version-form hidden>
-            <div class="studio-field" data-studio-version-field="name">
-              <label for="architecture-studio-version-name">Version name</label>
-              <input type="text" id="architecture-studio-version-name" autocomplete="off" spellcheck="false">
-              <p class="studio-version-error" id="architecture-studio-version-name-error" hidden></p>
-            </div>
-            <div class="studio-field" data-studio-version-field="note">
-              <label for="architecture-studio-version-note">Note (optional)</label>
-              <input type="text" id="architecture-studio-version-note" autocomplete="off">
-              <p class="studio-version-error" id="architecture-studio-version-note-error" hidden></p>
-            </div>
-            <div class="studio-actions">
-              <button type="submit" class="studio-primary" data-studio-version-submit>Create version</button>
-              <button type="button" data-studio-version-cancel>Cancel</button>
-            </div>
-          </form>
-          <div class="studio-actions studio-example-picker">
-            <div class="studio-field" data-studio-version-field="example">
-              <label for="architecture-studio-version-example">Example to add</label>
-              <select id="architecture-studio-version-example"></select>
-              <p class="studio-version-error" id="architecture-studio-version-example-error" hidden></p>
-            </div>
-            <button type="button" data-studio-add-example="example">Add example as version</button>
+          <div class="studio-menu-section" data-studio-menu-scope hidden>
+            <h2 id="architecture-studio-menu-scope">This view</h2>
+            <div class="studio-scope-controls" data-studio-menu-scope-controls></div>
           </div>
-          <button type="button" data-studio-view="comparison" aria-controls="architecture-studio-comparison" aria-pressed="false">Compare versions</button>
-        </div>
-      </details>
-      <button type="button" class="studio-full-screen-toggle" data-studio-full-screen>
-        <svg class="studio-full-screen-icon studio-full-screen-enter" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg>
-        <svg class="studio-full-screen-icon studio-full-screen-exit" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M6 2v4H2M10 2v4h4M14 10h-4v4M2 10h4v4"/></svg>
-        <span class="studio-full-screen-label" data-studio-full-screen-label>Full screen</span>
-      </button>
-      <div class="studio-actions">
-        <button type="button" data-studio-find aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K">Find</button>
-        <button type="button" class="studio-primary studio-run" aria-label="Run simulation" data-studio-run>Run<span class="studio-run-long-label"> simulation</span></button>
-        <span data-studio-hint="run"></span>
-        <button type="button" data-studio-cancel hidden>Cancel simulation</button>
-        <details class="studio-popover studio-run-readiness" data-studio-readiness role="group" aria-label="Run readiness">
-          <summary><span class="studio-desktop-label" data-studio-readiness-label>Run readiness</span><span class="studio-phone-label" data-studio-readiness-compact>Check run</span></summary>
-          <div class="studio-popover-body" data-studio-readiness-body></div>
-        </details>
-      </div>
-    </div>
-    <div class="studio-primary-bar">
-      <div class="studio-view-switch" role="group" aria-label="Studio views">
-        <button type="button" data-studio-view="topology" aria-controls="architecture-studio-visual" aria-pressed="true">Architecture</button>
-        <button type="button" data-studio-view="availability" aria-controls="architecture-studio-visual" aria-pressed="false">Availability</button>
-        <button type="button" data-studio-view="deployment-diagram" aria-controls="architecture-studio-visual" aria-pressed="false">Deployment</button>
-        <button type="button" data-studio-view="workload-diagram" aria-controls="architecture-studio-visual" aria-pressed="false">Workloads</button>
-        <button type="button" data-studio-view="library" aria-controls="architecture-studio-visual" aria-pressed="false">Library</button>
-        <button type="button" data-studio-view="results" aria-controls="architecture-studio-results" aria-pressed="false">Results</button>
-      </div>
-      <div class="studio-history" role="group" aria-label="Edit history">
-        <button type="button" data-studio-undo aria-disabled="true" aria-keyshortcuts="Control+Z Meta+Z">Undo</button>
-        <button type="button" data-studio-redo aria-disabled="true" aria-keyshortcuts="Control+Y Control+Shift+Z Meta+Shift+Z">Redo</button>
-      </div>
-      <div class="studio-actions studio-canvas-controls" data-studio-canvas-controls>
-        <button type="button" data-studio-diagram-fit aria-label="Fit diagram">Fit</button>
-      </div>
-      <div class="studio-actions studio-secondary-bar">
-        <details class="studio-popover" data-studio-project>
-          <summary>Project</summary>
-          <div class="studio-popover-body studio-project-body">
-            <a href="{{ '/SEBook/tools/architecture-studio-lesson' | relative_url }}">Watch the Studio tutorial</a>
+          <div class="studio-menu-section studio-project-body">
+            <h2 id="architecture-studio-menu-project">Project</h2>
             <p data-studio-counts></p>
             <form class="studio-form studio-name-form" data-studio-name-form>
               <div class="studio-field">
@@ -109,42 +48,127 @@
               <input type="file" accept=".json,application/json" id="architecture-studio-open" data-studio-open>
             </div>
           </div>
-        </details>
-        <details class="studio-popover">
-          <summary>Analysis</summary>
-          <div class="studio-popover-body studio-menu-choices" role="group" aria-label="Analysis views">
-            <button type="button" data-studio-view="definitions" aria-controls="architecture-studio-definitions" aria-pressed="false">Definitions</button>
-            <button type="button" data-studio-view="design" aria-controls="architecture-studio-design" aria-pressed="false">Styles and tactics</button>
+          <div class="studio-menu-section">
+            <h2 id="architecture-studio-menu-analysis">Analysis</h2>
+            <div class="studio-menu-choices" role="group" aria-labelledby="architecture-studio-menu-analysis">
+              <button type="button" data-studio-view="definitions" aria-controls="architecture-studio-definitions" aria-pressed="false">Definitions</button>
+              <button type="button" data-studio-view="design" aria-controls="architecture-studio-design" aria-pressed="false">Styles and tactics</button>
+              <button type="button" data-studio-view="comparison" aria-controls="architecture-studio-comparison" aria-pressed="false">Compare versions</button>
+              <button type="button" data-studio-view="scalability" aria-controls="architecture-studio-scalability" aria-pressed="false">Scalability</button>
+              <button type="button" data-studio-view="review" aria-controls="architecture-studio-review" aria-pressed="false">Architecture review</button>
+            </div>
+          </div>
+          <div class="studio-menu-section">
+            <h2 id="architecture-studio-menu-forms">Model forms</h2>
+            <div class="studio-menu-choices" role="group" aria-labelledby="architecture-studio-menu-forms">
+              <button type="button" data-studio-view="components" aria-controls="architecture-studio-components" aria-pressed="false">Components</button>
+              <button type="button" data-studio-view="connections" aria-controls="architecture-studio-connections" aria-pressed="false">Connections</button>
+              <button type="button" data-studio-view="deployment" aria-controls="architecture-studio-deployment" aria-pressed="false">Deployment forms</button>
+              <button type="button" data-studio-view="workload" aria-controls="architecture-studio-workload" aria-pressed="false">Workload forms</button>
+              <button type="button" data-studio-view="json" aria-controls="architecture-studio-json" aria-pressed="false">Model JSON</button>
+            </div>
+          </div>
+          <div class="studio-menu-section">
+            <h2 id="architecture-studio-menu-book">Book</h2>
+            <div class="studio-menu-book" data-studio-menu-book></div>
+          </div>
+          <div class="studio-menu-section">
+            <h2 id="architecture-studio-menu-help">Help</h2>
+            <div class="studio-menu-choices">
+              <button type="button" data-studio-menu-about aria-expanded="false" aria-controls="architecture-studio-menu-about">About this view</button>
+              <p class="studio-menu-about" id="architecture-studio-menu-about" data-studio-menu-about-text hidden></p>
+              <button type="button" data-studio-menu-notation>Diagram notation</button>
+              <a href="{{ '/SEBook/tools/architecture-studio-lesson' | relative_url }}">Watch the Studio tutorial</a>
+            </div>
+          </div>
+        </div>
+        <h2 class="studio-design-title" data-studio-title>Design workspace</h2>
+        <details class="studio-popover studio-version" data-studio-version hidden>
+          <summary><span>Version: <span data-studio-version-name>main</span></span></summary>
+          <div class="studio-popover-body studio-version-body">
+            <fieldset class="studio-version-list" data-studio-version-list>
+              <legend>Versions</legend>
+            </fieldset>
+            <div class="studio-actions">
+              <button type="button" data-studio-version-action="branch">New version from this one</button>
+              <button type="button" data-studio-version-action="rename">Rename</button>
+              <button type="button" data-studio-version-action="note">Edit note</button>
+              <button type="button" data-studio-version-delete>Delete</button>
+            </div>
+            <p class="studio-version-hint" id="architecture-studio-version-last" data-studio-version-last hidden>The last version cannot be deleted.</p>
+            <form class="studio-form studio-version-form" data-studio-version-form hidden>
+              <div class="studio-field" data-studio-version-field="name">
+                <label for="architecture-studio-version-name">Version name</label>
+                <input type="text" id="architecture-studio-version-name" autocomplete="off" spellcheck="false">
+                <p class="studio-version-error" id="architecture-studio-version-name-error" hidden></p>
+              </div>
+              <div class="studio-field" data-studio-version-field="note">
+                <label for="architecture-studio-version-note">Note (optional)</label>
+                <input type="text" id="architecture-studio-version-note" autocomplete="off">
+                <p class="studio-version-error" id="architecture-studio-version-note-error" hidden></p>
+              </div>
+              <div class="studio-actions">
+                <button type="submit" class="studio-primary" data-studio-version-submit>Create version</button>
+                <button type="button" data-studio-version-cancel>Cancel</button>
+              </div>
+            </form>
+            <div class="studio-actions studio-example-picker">
+              <div class="studio-field" data-studio-version-field="example">
+                <label for="architecture-studio-version-example">Example to add</label>
+                <select id="architecture-studio-version-example"></select>
+                <p class="studio-version-error" id="architecture-studio-version-example-error" hidden></p>
+              </div>
+              <button type="button" data-studio-add-example="example">Add example as version</button>
+            </div>
             <button type="button" data-studio-view="comparison" aria-controls="architecture-studio-comparison" aria-pressed="false">Compare versions</button>
-            <button type="button" data-studio-view="scalability" aria-controls="architecture-studio-scalability" aria-pressed="false">Scalability</button>
-            <button type="button" data-studio-view="review" aria-controls="architecture-studio-review" aria-pressed="false">Architecture review</button>
           </div>
         </details>
-        <details class="studio-popover">
-          <summary aria-label="Model forms"><span class="studio-desktop-label">Model forms</span><span class="studio-phone-label">Forms</span></summary>
-          <div class="studio-popover-body studio-menu-choices" role="group" aria-label="Form views">
-            <button type="button" data-studio-view="components" aria-controls="architecture-studio-components" aria-pressed="false">Components</button>
-            <button type="button" data-studio-view="connections" aria-controls="architecture-studio-connections" aria-pressed="false">Connections</button>
-            <button type="button" data-studio-view="deployment" aria-controls="architecture-studio-deployment" aria-pressed="false">Deployment forms</button>
-            <button type="button" data-studio-view="workload" aria-controls="architecture-studio-workload" aria-pressed="false">Workload forms</button>
-            <button type="button" data-studio-view="json" aria-controls="architecture-studio-json" aria-pressed="false">Model JSON</button>
-          </div>
+        <div class="studio-history" role="group" aria-label="Edit history">
+          <button type="button" data-studio-undo aria-disabled="true" aria-keyshortcuts="Control+Z Meta+Z" title="Undo">
+            <svg class="studio-float-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M5.5 3 2.5 6l3 3M3 6h6.5a4 4 0 0 1 0 8H7"/></svg>
+            <span class="studio-icon-label">Undo</span>
+          </button>
+          <button type="button" data-studio-redo aria-disabled="true" aria-keyshortcuts="Control+Y Control+Shift+Z Meta+Shift+Z" title="Redo">
+            <svg class="studio-float-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M10.5 3l3 3-3 3M13 6H6.5a4 4 0 0 0 0 8H9"/></svg>
+            <span class="studio-icon-label">Redo</span>
+          </button>
+        </div>
+      </div>
+      <div class="studio-float studio-views-panel" data-studio-float="views" role="group" aria-label="Views">
+        <button type="button" class="studio-view-back" data-studio-view-back aria-disabled="true" title="Back">
+          <svg class="studio-float-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M13 8H3m4-4L3 8l4 4"/></svg>
+          <span class="studio-icon-label" data-studio-view-back-label>Back</span>
+        </button>
+        <button type="button" class="studio-view-fold" data-studio-view-fold aria-expanded="false" aria-controls="architecture-studio-views" hidden><span class="studio-view-fold-prefix">View: </span><span data-studio-view-fold-name>Architecture</span></button>
+        <div class="studio-view-switch" id="architecture-studio-views" role="group" aria-label="Studio views">
+          <button type="button" data-studio-view="topology" aria-controls="architecture-studio-visual" aria-pressed="true">Architecture</button>
+          <button type="button" data-studio-view="availability" aria-controls="architecture-studio-visual" aria-pressed="false">Availability</button>
+          <button type="button" data-studio-view="deployment-diagram" aria-controls="architecture-studio-visual" aria-pressed="false">Deployment</button>
+          <button type="button" data-studio-view="workload-diagram" aria-controls="architecture-studio-visual" aria-pressed="false">Workloads</button>
+          <button type="button" data-studio-view="library" aria-controls="architecture-studio-visual" aria-pressed="false">Library</button>
+          <button type="button" data-studio-view="results" aria-controls="architecture-studio-results" aria-pressed="false">Results</button>
+        </div>
+      </div>
+      <div class="studio-float studio-run-panel" data-studio-float="run" role="group" aria-label="Run">
+        <button type="button" data-studio-find aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K">Find</button>
+        <button type="button" class="studio-primary studio-run" aria-label="Run simulation" data-studio-run>Run<span class="studio-run-long-label"> simulation</span></button>
+        <span data-studio-hint="run"></span>
+        <button type="button" data-studio-cancel hidden>Cancel simulation</button>
+        <details class="studio-popover studio-run-readiness" data-studio-readiness role="group" aria-label="Run readiness">
+          <summary><span class="studio-desktop-label" data-studio-readiness-label>Run readiness</span><span class="studio-phone-label" data-studio-readiness-compact>Check run</span></summary>
+          <div class="studio-popover-body" data-studio-readiness-body></div>
         </details>
+        <button type="button" class="studio-theme-toggle" data-studio-theme-toggle aria-pressed="false" title="Dark mode">
+          <svg class="studio-float-icon studio-theme-light" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="2.75"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1"/></svg>
+          <svg class="studio-float-icon studio-theme-dark" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M13.6 10.1A5.9 5.9 0 0 1 5.9 2.4a5.9 5.9 0 1 0 7.7 7.7z"/></svg>
+          <span class="studio-theme-label">Dark mode</span>
+        </button>
+        <button type="button" class="studio-full-screen-toggle" data-studio-full-screen title="Full screen">
+          <svg class="studio-full-screen-icon studio-full-screen-enter" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg>
+          <svg class="studio-full-screen-icon studio-full-screen-exit" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M6 2v4H2M10 2v4h4M14 10h-4v4M2 10h4v4"/></svg>
+          <span class="studio-full-screen-label" data-studio-full-screen-label>Full screen</span>
+        </button>
       </div>
-    </div>
-    <nav class="studio-guide" data-studio-guide aria-label="Design path" hidden>
-      <details open data-studio-guide-overview>
-        <summary>Design path</summary>
-        <ol class="studio-guide-steps" data-studio-guide-steps></ol>
-      </details>
-      <div class="studio-guide-next">
-        <p class="studio-guide-advice" data-studio-guide-advice></p>
-        <button type="button" class="studio-guide-action" data-studio-guide-action></button>
-      </div>
-    </nav>
-    <p class="studio-notice" data-studio-save-status role="status"></p>
-    <p class="studio-notice" data-studio-run-status role="status"></p>
-    <div class="studio-diagnostics" data-studio-diagnostics role="alert"></div>
   </div>
 
   <dialog class="studio-find-dialog" data-studio-find-dialog aria-labelledby="architecture-studio-find-title">
@@ -162,104 +186,114 @@
   </dialog>
 
   <section class="studio-panel studio-visual-panel" data-studio-panel="diagram" id="architecture-studio-visual" aria-labelledby="architecture-studio-visual-title">
-    <div class="studio-visual-header">
-      <div class="studio-visual-heading">
-        <button type="button" data-studio-diagram-back hidden>Back</button>
-        <h2 id="architecture-studio-visual-title" data-studio-diagram-title tabindex="-1">Architecture</h2>
-      </div>
-      <button type="button" data-studio-return-to-request hidden>Back to request</button>
-      <div class="studio-presentation-tabs" role="tablist" aria-label="Model representation">
-        <button type="button" role="tab" id="architecture-studio-diagram-tab" aria-controls="architecture-studio-diagram-pane" aria-selected="true" data-studio-representation="diagram">Diagram</button>
-        <button type="button" role="tab" id="architecture-studio-dsl-tab" aria-controls="architecture-studio-dsl-pane" aria-selected="false" tabindex="-1" data-studio-representation="dsl">DSL</button>
-      </div>
-      <span data-studio-hint="diagram"></span>
-      <button type="button" data-studio-diagram-alternate hidden></button>
-      <button type="button" class="studio-diagram-settings" data-studio-diagram-settings hidden>Component settings</button>
-      <button type="button" class="studio-component-actions" data-studio-component-actions aria-haspopup="menu" aria-expanded="false" aria-controls="architecture-studio-component-menu" hidden>Actions</button>
-      <button type="button" data-studio-properties-toggle aria-controls="architecture-studio-properties" aria-expanded="false" hidden>Properties</button>
-      <details class="studio-diagram-commands" data-studio-diagram-commands open>
-        <summary aria-label="Diagram tools">Tools</summary>
-        <div class="studio-actions studio-diagram-tools" role="group" aria-label="Diagram tools">
+    <div class="studio-float-column studio-float-column-start">
+      <div class="studio-float studio-scope-panel" data-studio-float="scope">
+        <div class="studio-scope-crumbs studio-view-title-compact" data-studio-scope-crumbs>
+          <button type="button" data-studio-diagram-back hidden>Back</button>
+          <span class="studio-scope-separator" aria-hidden="true">›</span>
+          <h2 id="architecture-studio-visual-title" data-studio-diagram-title tabindex="-1">Architecture</h2>
+        </div>
+        <button type="button" data-studio-return-to-request hidden>Back to request</button>
+        <div class="studio-scope-controls" data-studio-scope-controls>
+          <button type="button" data-studio-diagram-alternate hidden></button>
+          <button type="button" class="studio-diagram-settings" data-studio-diagram-settings hidden>Component settings</button>
           <span class="studio-style-status" aria-live="polite"><button type="button" data-studio-style-status aria-describedby="architecture-studio-style-status-help" hidden>Style: none declared</button></span>
           <span class="sr-only" id="architecture-studio-style-status-help">Opens the style claim in Styles and tactics.</span>
-          <div class="studio-zoom" role="group" aria-label="Zoom">
-            <button type="button" data-studio-diagram-zoom-out aria-label="Zoom out">−</button>
-            <output data-studio-diagram-zoom aria-label="Diagram zoom">100%</output>
-            <button type="button" data-studio-diagram-zoom-in aria-label="Zoom in">+</button>
-          </div>
-          <button type="button" data-studio-diagram-reset-layout aria-disabled="true">Reset layout</button>
-          <details class="studio-popover studio-overlays" data-studio-overlays>
-            <summary>Overlays</summary>
-            <fieldset class="studio-popover-body studio-overlay-choices">
-              <legend>Show from other views</legend>
-              <p class="studio-help">Overlay rows appear at the end of each card. The diagram itself stays one view.</p>
-              <label class="studio-overlay-choice"><input type="checkbox" value="allocation" aria-describedby="architecture-studio-overlay-allocation"> Allocation</label>
-              <p class="studio-help" id="architecture-studio-overlay-allocation" data-studio-overlay-reason="allocation" hidden></p>
-              <label class="studio-overlay-choice"><input type="checkbox" value="workloads"> Workloads</label>
-              <label class="studio-overlay-choice"><input type="checkbox" value="results" aria-describedby="architecture-studio-overlay-results"> Results</label>
-              <p class="studio-help" id="architecture-studio-overlay-results" data-studio-overlay-reason="results" hidden></p>
-            </fieldset>
-          </details>
-          <details class="studio-popover">
-            <summary>Pan</summary>
-            <div class="studio-popover-body studio-menu-choices" role="group" aria-label="Pan diagram">
-              <button type="button" data-studio-diagram-pan="left">Pan left</button>
-              <button type="button" data-studio-diagram-pan="right">Pan right</button>
-              <button type="button" data-studio-diagram-pan="up">Pan up</button>
-              <button type="button" data-studio-diagram-pan="down">Pan down</button>
-            </div>
-          </details>
+          <button type="button" class="studio-diagram-prerequisite" data-studio-workload-prerequisite aria-describedby="architecture-studio-prerequisite-reason" hidden>Open Architecture</button>
         </div>
-      </details>
-    </div>
-    <p class="studio-connector-contract" data-studio-connector-contract aria-live="polite" hidden></p>
-    <div class="studio-connector-preset" data-studio-connector-preset hidden>
-      <p data-studio-connector-preset-line></p>
-      <button type="button" data-studio-connector-customize>Customize</button>
-    </div>
-    <div id="architecture-studio-diagram-pane" role="tabpanel" aria-labelledby="architecture-studio-diagram-tab" data-studio-representation-pane="diagram">
-      <div id="architecture-studio-component-menu" class="studio-component-menu" data-studio-component-menu role="menu" popover="manual" hidden></div>
-      <div class="studio-palette-frame" data-studio-diagram-add>
-        <span id="architecture-studio-palette-label">Add</span>
-        <button type="button" class="studio-palette-toggle" data-studio-palette-toggle aria-label="Add elements" aria-controls="architecture-studio-palette" aria-expanded="false" hidden>Add</button>
-        <div id="architecture-studio-palette" class="studio-palette" data-studio-palette role="group" aria-labelledby="architecture-studio-palette-label"></div>
+        <p class="studio-connector-contract" data-studio-connector-contract aria-live="polite" hidden></p>
+        <div class="studio-connector-preset" data-studio-connector-preset hidden>
+          <p data-studio-connector-preset-line></p>
+          <button type="button" data-studio-connector-customize>Customize</button>
+        </div>
+        <p class="studio-scope-reason" id="architecture-studio-prerequisite-reason" data-studio-workload-reason hidden></p>
       </div>
-      <p class="studio-diagram-description" data-studio-diagram-description></p>
-      <button type="button" class="studio-diagram-prerequisite" data-studio-workload-prerequisite hidden>Open Architecture</button>
-      <div class="studio-diagram-workspace" data-studio-diagram-workspace>
-        <div class="studio-diagram-board">
-          <div class="studio-gesture-hud">
-            <p class="studio-notice studio-diagram-status" data-studio-diagram-status role="status"></p>
-            <div class="studio-actions studio-gesture-actions">
-              <button type="button" data-studio-diagram-connect-new hidden>Create connected element</button>
-              <button type="button" data-studio-diagram-cancel hidden>Cancel gesture</button>
-            </div>
-          </div>
-          <div class="studio-start-card" data-studio-start hidden>
-            <h3>Start your architecture</h3>
-            <p>Add the first runtime component of your system, or explore a finished design.</p>
-            <div class="studio-actions">
-              <button type="button" class="studio-primary" data-studio-start-component>Add first component</button>
-              <button type="button" data-studio-start-example>Open an example</button>
-            </div>
-            <a href="{{ '/SEBook/tools/architecture-studio-lesson' | relative_url }}">Watch the tutorial</a>
-          </div>
-          <div class="studio-diagram-viewport" aria-label="Diagram canvas" role="region" data-studio-viewport></div>
+      <div class="studio-build" data-studio-build>
+        <div class="studio-float studio-build-bar" data-studio-float="build" role="group" aria-labelledby="architecture-studio-build-label architecture-studio-visual-title">
+          <span id="architecture-studio-build-label" hidden>Add to</span>
+          <button type="button" class="studio-build-button studio-parts-add" data-studio-parts-add aria-expanded="false" aria-controls="architecture-studio-parts-box">
+            <svg class="studio-build-icon" viewBox="0 0 24 21" aria-hidden="true" focusable="false"><path d="M12 3v15M4.5 10.5h15"/></svg>Add
+          </button>
+          <div class="studio-build-categories" data-studio-build-categories></div>
+          <button type="button" class="studio-build-button" data-studio-parts-search aria-expanded="false" aria-controls="architecture-studio-parts-box">
+            <svg class="studio-build-icon" viewBox="0 0 24 21" aria-hidden="true" focusable="false"><path d="M10 3.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 1 0 0-13z M15 14.5l5.5 5"/></svg>Search
+          </button>
+          <span class="studio-build-separator" aria-hidden="true"></span>
+          <button type="button" class="studio-build-button" data-studio-representation-toggle aria-controls="architecture-studio-dsl-pane" aria-pressed="false">
+            <svg class="studio-build-icon" viewBox="0 0 24 21" aria-hidden="true" focusable="false"><path d="M8 4.5l-6 6 6 6 M16 4.5l6 6-6 6"/></svg>Text
+          </button>
         </div>
-        <section class="studio-diagram-properties" id="architecture-studio-properties" aria-labelledby="architecture-studio-properties-title" data-studio-properties-panel hidden>
-          <div class="studio-properties-heading">
-            <h3 id="architecture-studio-properties-title" tabindex="-1">Properties</h3>
-            <button type="button" data-studio-properties-close>Close properties</button>
+        <section class="studio-float studio-parts-box" id="architecture-studio-parts-box" data-studio-float="parts-box" data-studio-float-transient data-studio-parts-box="category" aria-labelledby="architecture-studio-parts-box-title" hidden>
+          <div class="studio-parts-heading">
+            <button type="button" class="studio-parts-back" data-studio-parts-back hidden><svg class="studio-parts-chevron" viewBox="0 0 24 21" aria-hidden="true" focusable="false"><path d="M15 5l-6 5.5 6 5.5"/></svg></button>
+            <h3 id="architecture-studio-parts-box-title" data-studio-parts-title tabindex="-1"></h3>
+            <button type="button" class="studio-parts-close" data-studio-parts-close>×</button>
           </div>
-          <div data-studio-properties></div>
+          <div class="studio-parts-search" data-studio-parts-search-field hidden>
+            <label for="architecture-studio-parts-query">Search parts</label>
+            <input type="search" id="architecture-studio-parts-query" data-studio-parts-query autocomplete="off" spellcheck="false">
+            <p class="studio-parts-matches" role="status" data-studio-parts-matches></p>
+          </div>
+          <div class="studio-parts-list" data-studio-parts-list></div>
+          <p class="studio-parts-hint">Drag a part onto the canvas, or press Enter to place it in view.</p>
+        </section>
+        <section class="studio-float studio-parts-box" id="architecture-studio-parts-nested" data-studio-float="parts-box" data-studio-float-transient data-studio-parts-box="nested" aria-labelledby="architecture-studio-parts-nested-title" hidden>
+          <div class="studio-parts-heading">
+            <button type="button" class="studio-parts-back" data-studio-parts-back hidden><svg class="studio-parts-chevron" viewBox="0 0 24 21" aria-hidden="true" focusable="false"><path d="M15 5l-6 5.5 6 5.5"/></svg></button>
+            <h3 id="architecture-studio-parts-nested-title" data-studio-parts-title tabindex="-1"></h3>
+            <button type="button" class="studio-parts-close" data-studio-parts-close>×</button>
+          </div>
+          <div class="studio-parts-list" data-studio-parts-list></div>
         </section>
       </div>
-      <details class="studio-notation-key" data-studio-notation hidden>
+    </div>
+    <div id="architecture-studio-diagram-pane" data-studio-representation-pane="diagram">
+      <div id="architecture-studio-component-menu" class="studio-component-menu" data-studio-component-menu role="menu" popover="manual" hidden></div>
+      <div class="studio-diagram-workspace" data-studio-diagram-workspace>
+        <div class="studio-diagram-board">
+          <div class="studio-start-card" data-studio-empty-canvas hidden>
+            <h3 data-studio-empty-canvas-title>Start your architecture</h3>
+            <p id="architecture-studio-view-description" data-studio-diagram-description></p>
+            <div class="studio-start-actions" data-studio-start>
+              <div class="studio-actions">
+                <button type="button" class="studio-primary" data-studio-start-component>Add first component</button>
+                <button type="button" data-studio-start-example>Open an example</button>
+              </div>
+              <a href="{{ '/SEBook/tools/architecture-studio-lesson' | relative_url }}">Watch the tutorial</a>
+            </div>
+          </div>
+          <div class="studio-diagram-viewport" id="architecture-studio-canvas" aria-label="Diagram canvas" role="region" data-studio-viewport></div>
+        </div>
+        <div class="studio-float studio-selection-toolbar" role="group" data-studio-float="selection" data-studio-float-anchored data-studio-selection-toolbar hidden>
+          <button type="button" data-studio-selection-open hidden></button>
+          <button type="button" data-studio-selection-duplicate>Duplicate</button>
+          <button type="button" data-studio-selection-delete>Delete</button>
+          <button type="button" class="studio-component-actions" data-studio-component-actions aria-haspopup="menu" aria-expanded="false" aria-controls="architecture-studio-component-menu" hidden>Actions</button>
+          <button type="button" data-studio-properties-toggle aria-controls="architecture-studio-properties" aria-expanded="false" hidden>Properties</button>
+        </div>
+        <section class="studio-float studio-diagram-properties" id="architecture-studio-properties" aria-labelledby="architecture-studio-properties-title" data-studio-float="properties" data-studio-properties-panel hidden>
+          <div class="studio-properties-heading">
+            <h3 id="architecture-studio-properties-title" tabindex="-1">Properties</h3>
+            <button type="button" class="studio-properties-collapse" data-studio-properties-collapse aria-expanded="true" aria-controls="architecture-studio-properties-body" title="Collapse properties">
+              <svg class="studio-float-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 6l4 4 4-4"/></svg><span class="studio-icon-label">Collapse properties</span>
+            </button>
+            <button type="button" class="studio-properties-close" data-studio-properties-close title="Close properties">
+              <svg class="studio-float-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 4l8 8M12 4l-8 8"/></svg><span class="studio-icon-label">Close properties</span>
+            </button>
+          </div>
+          <div id="architecture-studio-properties-body" data-studio-properties></div>
+        </section>
+      </div>
+      <details class="studio-float studio-notation-key" data-studio-float="notation" data-studio-notation hidden>
         <summary>Diagram notation</summary>
         <p data-studio-notation-description></p>
       </details>
     </div>
-    <div id="architecture-studio-dsl-pane" class="studio-dsl-pane" role="tabpanel" aria-labelledby="architecture-studio-dsl-tab" data-studio-representation-pane="dsl" hidden>
+    <section id="architecture-studio-dsl-pane" class="studio-dsl-pane" aria-labelledby="architecture-studio-dsl-title" data-studio-representation-pane="dsl" hidden>
+      <div class="studio-sheet-heading">
+        <h3 id="architecture-studio-dsl-title" tabindex="-1">Text</h3>
+        <button type="button" class="studio-sheet-back" data-studio-sheet-back>Back to the diagram</button>
+      </div>
       <p class="studio-help" id="architecture-studio-dsl-help">Edit the domain-specific language for this view. Apply changes to update the diagram and the executable model.</p>
       <form class="studio-form" data-studio-dsl-form>
         <div class="studio-field studio-dsl-source-frame">
@@ -293,7 +327,7 @@
           <button type="button" data-studio-dsl-rebase>Continue editing against current design</button>
         </details>
       </form>
-    </div>
+    </section>
     <section class="studio-code" id="architecture-studio-code" aria-labelledby="architecture-studio-code-title" data-studio-code hidden>
       <div class="studio-code-header">
         <h3 id="architecture-studio-code-title" tabindex="-1" data-studio-code-title>Code</h3>
@@ -314,19 +348,28 @@
   </section>
 
   <section class="studio-panel" data-studio-panel="components" id="architecture-studio-components" aria-labelledby="architecture-studio-components-title" hidden>
-    <h2 id="architecture-studio-components-title" tabindex="-1">Components and behavior</h2>
+    <div class="studio-sheet-heading">
+      <h2 id="architecture-studio-components-title" tabindex="-1">Components and behavior</h2>
+      <button type="button" class="studio-sheet-back" data-studio-sheet-back>Back to the diagram</button>
+    </div>
     <p>Define a component once, then add its running instances under Deployment.</p>
     <div data-studio-editor="types"></div>
   </section>
 
   <section class="studio-panel" data-studio-panel="connections" id="architecture-studio-connections" aria-labelledby="architecture-studio-connections-title" hidden>
-    <h2 id="architecture-studio-connections-title" tabindex="-1">Connections</h2>
+    <div class="studio-sheet-heading">
+      <h2 id="architecture-studio-connections-title" tabindex="-1">Connections</h2>
+      <button type="button" class="studio-sheet-back" data-studio-sheet-back>Back to the diagram</button>
+    </div>
     <p>Connect outputs to inputs that accept the same event type.</p>
     <div data-studio-editor="connections"></div>
   </section>
 
   <section class="studio-panel" data-studio-panel="deployment" id="architecture-studio-deployment" aria-labelledby="architecture-studio-deployment-title" hidden>
-    <h2 id="architecture-studio-deployment-title" tabindex="-1">Deployment</h2>
+    <div class="studio-sheet-heading">
+      <h2 id="architecture-studio-deployment-title" tabindex="-1">Deployment</h2>
+      <button type="button" class="studio-sheet-back" data-studio-sheet-back>Back to the diagram</button>
+    </div>
     <p>Place component instances on hosts. Instances on a host share its processing lanes and its failures.</p>
     <div class="studio-editor-grid">
       <div data-studio-editor="hosts"></div>
@@ -335,7 +378,10 @@
   </section>
 
   <section class="studio-panel" data-studio-panel="workload" id="architecture-studio-workload" aria-labelledby="architecture-studio-workload-title" hidden>
-    <h2 id="architecture-studio-workload-title" tabindex="-1">Workload and experiment</h2>
+    <div class="studio-sheet-heading">
+      <h2 id="architecture-studio-workload-title" tabindex="-1">Workload and experiment</h2>
+      <button type="button" class="studio-sheet-back" data-studio-sheet-back>Back to the diagram</button>
+    </div>
     <p>Choose the input where requests arrive and the output that completes them.</p>
     <div class="studio-editor-grid">
       <div data-studio-editor="workloads"></div>
@@ -344,7 +390,10 @@
   </section>
 
   <section class="studio-panel" data-studio-panel="review" id="architecture-studio-review" aria-labelledby="architecture-studio-review-title" hidden>
-    <h2 id="architecture-studio-review-title" tabindex="-1">Architecture review</h2>
+    <div class="studio-sheet-heading">
+      <h2 id="architecture-studio-review-title" tabindex="-1">Architecture review</h2>
+      <button type="button" class="studio-sheet-back" data-studio-sheet-back>Back to the diagram</button>
+    </div>
     <form class="studio-form" data-studio-review-form>
       <div class="studio-field-grid">
         <div class="studio-field"><div class="studio-hint-label"><label for="studio-review-kind">Record kind</label><span data-studio-hint="review"></span></div>
@@ -362,7 +411,10 @@
   </section>
 
   <section class="studio-panel" data-studio-panel="definitions" id="architecture-studio-definitions" aria-labelledby="architecture-studio-definitions-title" hidden>
-    <h2 id="architecture-studio-definitions-title" tabindex="-1">Definitions</h2>
+    <div class="studio-sheet-heading">
+      <h2 id="architecture-studio-definitions-title" tabindex="-1">Definitions</h2>
+      <button type="button" class="studio-sheet-back" data-studio-sheet-back>Back to the diagram</button>
+    </div>
     <p>Follow a definition through its bindings, actors, deployment, and execution rules.</p>
     <div class="studio-field">
       <label for="architecture-studio-definition-select">Definition to inspect</label>
@@ -372,7 +424,10 @@
   </section>
 
   <section class="studio-panel" data-studio-panel="json" id="architecture-studio-json" aria-labelledby="architecture-studio-json-title" hidden>
-    <h2 id="architecture-studio-json-title" tabindex="-1">Model JSON</h2>
+    <div class="studio-sheet-heading">
+      <h2 id="architecture-studio-json-title" tabindex="-1">Model JSON</h2>
+      <button type="button" class="studio-sheet-back" data-studio-sheet-back>Back to the diagram</button>
+    </div>
     <p>Edit the complete design, including assembly definitions, routing programs, and measurement assertions. Applying valid JSON updates the same model used by the other views.</p>
     <form class="studio-form" data-studio-json-form>
       <div class="studio-field">
@@ -388,7 +443,10 @@
   </section>
 
   <section class="studio-panel" data-studio-panel="design" id="architecture-studio-design" aria-labelledby="architecture-studio-design-title" hidden>
-    <h2 id="architecture-studio-design-title" tabindex="-1">Styles and tactics</h2>
+    <div class="studio-sheet-heading">
+      <h2 id="architecture-studio-design-title" tabindex="-1">Styles and tactics</h2>
+      <button type="button" class="studio-sheet-back" data-studio-sheet-back>Back to the diagram</button>
+    </div>
     <details class="studio-tactic-catalog" data-studio-tactic-catalog>
       <summary>Tactic catalog</summary>
       <p class="studio-help">The performance and availability tactics of <cite>Software Architecture in Practice</cite>, by quality and category. Three run here as recorded tactics you can preview, compare, and remove; three add a watchdog that watches a component; others are a property you change on an element; the rest the Studio cannot express.</p>
@@ -489,8 +547,11 @@
   </section>
 
   <section class="studio-panel" data-studio-panel="comparison" id="architecture-studio-comparison" aria-labelledby="architecture-studio-comparison-title" hidden>
-    <div class="studio-hint-label"><h2 id="architecture-studio-comparison-title" tabindex="-1">Compare versions</h2><span data-studio-hint="compare"></span></div>
-    <p data-studio-comparison-single>Save another version to compare: open Project and choose New version from this one.</p>
+    <div class="studio-sheet-heading">
+      <div class="studio-hint-label"><h2 id="architecture-studio-comparison-title" tabindex="-1">Compare versions</h2><span data-studio-hint="compare"></span></div>
+      <button type="button" class="studio-sheet-back" data-studio-sheet-back>Back to the diagram</button>
+    </div>
+    <p data-studio-comparison-single>Save another version to compare: in the Menu, choose New version from this one.</p>
     <form class="studio-form studio-form-card" data-studio-comparison-form hidden>
       <p class="studio-help">Every chosen version runs with the reference version’s run settings, so the differences come from the designs.</p>
       <fieldset class="studio-subgroup studio-comparison-versions" data-studio-comparison-versions>
@@ -509,7 +570,10 @@
   </section>
 
   <section class="studio-panel" data-studio-panel="scalability" id="architecture-studio-scalability" aria-labelledby="architecture-studio-scalability-title" hidden>
-    <h2 id="architecture-studio-scalability-title" tabindex="-1">Scalability</h2>
+    <div class="studio-sheet-heading">
+      <h2 id="architecture-studio-scalability-title" tabindex="-1">Scalability</h2>
+      <button type="button" class="studio-sheet-back" data-studio-sheet-back>Back to the diagram</button>
+    </div>
     <p>Compare fixed deployments under different offered rates. The sweep uses the same seed and observation window for every cell.</p>
     <form class="studio-form studio-form-card" data-studio-sweep-form>
       <fieldset class="studio-subgroup">
@@ -596,7 +660,91 @@
 
   <div class="studio-print-summary" data-studio-print-summary></div>
   <section class="studio-panel" data-studio-panel="results" id="architecture-studio-results" aria-labelledby="architecture-studio-results-title" hidden>
-    <h2 id="architecture-studio-results-title" tabindex="-1">Results</h2>
+    <div class="studio-sheet-heading">
+      <h2 id="architecture-studio-results-title" tabindex="-1">Results</h2>
+      <button type="button" data-studio-sheet-overlay hidden>Show on the diagram</button>
+      <button type="button" class="studio-sheet-back" data-studio-sheet-back>Back to the diagram</button>
+    </div>
     <div data-studio-results></div>
   </section>
+
+  <div class="studio-float-row studio-float-row-bottom">
+    <nav class="studio-float studio-guide" data-studio-float="path" data-studio-guide aria-label="Design path" hidden>
+      <details class="studio-guide-overview" data-studio-guide-overview>
+        <summary class="studio-guide-chip"><span data-studio-guide-summary>Design path</span><span class="studio-guide-marks" data-studio-guide-marks aria-hidden="true"></span></summary>
+        <div class="studio-guide-popover">
+          <p class="studio-guide-advice" id="architecture-studio-guide-advice" data-studio-guide-advice></p>
+          <ol class="studio-guide-steps" data-studio-guide-steps></ol>
+        </div>
+      </details>
+      <button type="button" class="studio-guide-action" data-studio-guide-action aria-describedby="architecture-studio-guide-advice"></button>
+    </nav>
+    <div class="studio-float-stack">
+      <div class="studio-float studio-gesture-panel" data-studio-float="gesture">
+        <p class="studio-notice studio-diagram-status" data-studio-diagram-status role="status"></p>
+        <div class="studio-actions studio-gesture-actions">
+          <button type="button" data-studio-diagram-connect-new hidden>Create connected element</button>
+          <button type="button" data-studio-diagram-cancel hidden>Cancel gesture</button>
+        </div>
+      </div>
+      <div class="studio-float studio-diagnostics-panel" data-studio-float="diagnostics">
+        <div class="studio-diagnostics" data-studio-diagnostics role="alert"></div>
+      </div>
+      <div class="studio-float studio-status-panel" data-studio-float="status" role="group" aria-label="Status">
+        <!-- One space between the messages keeps them two sentences for screen readers. View results stays outside the
+             live region, so a new message does not announce the button again. -->
+        <div class="studio-status-line" role="status"><span data-studio-save-status></span> <span data-studio-run-status></span></div>
+        <button type="button" data-studio-view-results hidden>View results</button>
+      </div>
+    </div>
+    <div class="studio-float studio-canvas-panel" data-studio-float="canvas" data-studio-canvas-controls role="group" aria-label="Canvas">
+      <div class="studio-history studio-canvas-history" role="group" aria-label="Edit history">
+        <button type="button" data-studio-undo aria-disabled="true" aria-keyshortcuts="Control+Z Meta+Z" title="Undo">
+          <svg class="studio-float-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M5.5 3 2.5 6l3 3M3 6h6.5a4 4 0 0 1 0 8H7"/></svg>
+          <span class="studio-icon-label">Undo</span>
+        </button>
+        <button type="button" data-studio-redo aria-disabled="true" aria-keyshortcuts="Control+Y Control+Shift+Z Meta+Shift+Z" title="Redo">
+          <svg class="studio-float-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M10.5 3l3 3-3 3M13 6H6.5a4 4 0 0 0 0 8H9"/></svg>
+          <span class="studio-icon-label">Redo</span>
+        </button>
+      </div>
+      <details class="studio-popover studio-overlays" data-studio-overlays>
+        <summary>Overlays</summary>
+        <fieldset class="studio-popover-body studio-overlay-choices">
+          <legend>Show from other views</legend>
+          <p class="studio-help">Overlay rows appear at the end of each card. The diagram itself stays one view.</p>
+          <label class="studio-overlay-choice"><input type="checkbox" value="allocation" aria-describedby="architecture-studio-overlay-allocation"> Allocation</label>
+          <p class="studio-help" id="architecture-studio-overlay-allocation" data-studio-overlay-reason="allocation" hidden></p>
+          <label class="studio-overlay-choice"><input type="checkbox" value="workloads"> Workloads</label>
+          <label class="studio-overlay-choice"><input type="checkbox" value="results" aria-describedby="architecture-studio-overlay-results"> Results</label>
+          <p class="studio-help" id="architecture-studio-overlay-results" data-studio-overlay-reason="results" hidden></p>
+        </fieldset>
+      </details>
+      <div class="studio-zoom" role="group" aria-label="Zoom">
+        <button type="button" data-studio-diagram-zoom-out aria-label="Zoom out">−</button>
+        <output data-studio-diagram-zoom aria-label="Diagram zoom">100%</output>
+        <button type="button" data-studio-diagram-zoom-in aria-label="Zoom in">+</button>
+      </div>
+      <button type="button" data-studio-diagram-fit aria-label="Fit diagram">Fit</button>
+      <details class="studio-popover studio-canvas-more" data-studio-canvas-more>
+        <summary aria-label="More canvas actions">More</summary>
+        <div class="studio-popover-body studio-menu-choices">
+          <button type="button" data-studio-diagram-reset-layout aria-disabled="true">Reset layout</button>
+          <div class="studio-menu-choices" role="group" aria-label="Pan diagram">
+            <button type="button" data-studio-diagram-pan="left">Pan left</button>
+            <button type="button" data-studio-diagram-pan="right">Pan right</button>
+            <button type="button" data-studio-diagram-pan="up">Pan up</button>
+            <button type="button" data-studio-diagram-pan="down">Pan down</button>
+          </div>
+        </div>
+      </details>
+      <span data-studio-hint="diagram"></span>
+      <button type="button" class="studio-hide-panels" data-studio-hide-panels title="Hide panels">
+        <svg class="studio-float-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/><path d="M2.5 13.5l11-11"/></svg>
+        <span class="studio-icon-label">Hide panels</span>
+      </button>
+    </div>
+  </div>
+  <button type="button" class="studio-float studio-show-panels" data-studio-float="show-panels" data-studio-show-panels hidden>Show panels</button>
+  </div>
 </section>

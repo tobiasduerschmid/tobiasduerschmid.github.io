@@ -1,3 +1,7 @@
+import { openThings } from './escape-order.mjs';
+import { setTooltip } from './editor-tooltip.mjs';
+
+
 /**
  * Full screen for the whole workspace, in every view. The Studio asks the browser for element full screen; where the
  * browser has none or refuses (Safari on iPhone), the same layout covers the window instead and Escape leaves it.
@@ -14,7 +18,9 @@ export function mountStudioFullScreen(root, { onChange = () => {} } = {}) {
     if (next === active) return;
     active = next;
     root.classList.toggle('studio-full-screen', active);
+    // The toggle shows only its icon in the run panel; its tooltip names it as its label does.
     label.textContent = active ? 'Exit full screen' : 'Full screen';
+    setTooltip(toggle, label.textContent);
     onChange(active);
   }
 
@@ -46,10 +52,12 @@ export function mountStudioFullScreen(root, { onChange = () => {} } = {}) {
     show(false);
   });
 
-  // Over the window, Escape leaves full screen once nothing open inside the Studio has used it.
-  document.addEventListener('keydown', event => {
+  // Over the window, Escape leaves full screen last (spec section 8): on the window, so it runs after every handler on
+  // the document and below that closes a box, the Menu, a popover or a dialog first. Anything such still open (focus
+  // elsewhere, nothing closed it) keeps the full screen too.
+  document.defaultView.addEventListener('keydown', event => {
     if (!active || browserFullScreen || event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return;
-    if (event.target instanceof Element && event.target.closest('dialog[open], details.studio-popover[open]')) return;
+    if (document.querySelector('dialog[open]') || root.querySelector(openThings)) return;
     event.preventDefault();
     leave();
   });

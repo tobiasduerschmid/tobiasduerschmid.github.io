@@ -1,4 +1,5 @@
 const { expect, test } = require('@playwright/test');
+const { openCanvasCorner, paletteTool } = require('./helpers/architecture-studio');
 
 async function startPaletteDrag(page) {
   await page.setViewportSize({ width: 1440, height: 960 });
@@ -7,11 +8,15 @@ async function startPaletteDrag(page) {
   const canvas = studio.getByRole('region', { name: 'Diagram canvas', exact: true });
   const decoder = canvas.getByRole('button', { name: 'decoder5', exact: true });
   const outline = canvas.locator('.studio-diagram-placement-preview');
-  const tool = studio.getByRole('button', { name: 'Add Decoder', exact: true });
+  await expect(canvas.getByRole('button', { name: 'receiver', exact: true })).toBeVisible();
+  const tool = await paletteTool(studio, 'Decoder');
   await expect(tool).toBeVisible();
   await studio.getByRole('button', { name: 'Zoom out', exact: true }).click();
   const start = await tool.boundingBox();
-  const frame = await canvas.boundingBox();
+  // The canvas runs under the panels; the drag moves over its open part below them.
+  const canvasBox = await canvas.boundingBox();
+  const corner = await openCanvasCorner(studio);
+  const frame = { x: canvasBox.x + corner.x, y: canvasBox.y + corner.y };
   await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
   await page.mouse.down();
   await page.mouse.move(frame.x + 420, frame.y + 180, { steps: 10 });

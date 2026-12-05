@@ -7,8 +7,11 @@ const dirty = draft => draft.text !== draft.baseline;
 /** Keep unapplied source by scope and only write the canonical model on a successful apply. */
 export function mountStudioDsl(root, commit, beforeSelect) {
   const get = name => root.querySelector(`[data-studio-dsl-${name}]`);
-  const tabs = [...root.querySelectorAll('[data-studio-representation]')];
-  const panels = [...root.querySelectorAll('[data-studio-representation-pane]')];
+  const diagramPane = root.querySelector('[data-studio-representation-pane="diagram"]');
+  const textPane = root.querySelector('[data-studio-representation-pane="dsl"]');
+  // The build bar's Text button is the one switch between the diagram and the text, which opens as a sheet over the
+  // diagram: the diagram stays drawn beneath it, inert, so neither the keyboard nor a screen reader reaches it.
+  const textToggle = root.querySelector('[data-studio-representation-toggle]');
   const source = get('source');
   const current = get('current');
   const reference = get('reference');
@@ -60,12 +63,9 @@ export function mountStudioDsl(root, commit, beforeSelect) {
 
   function show() {
     const active = representations.get(key) ?? 'diagram';
-    for (const tab of tabs) {
-      const selected = tab.dataset.studioRepresentation === active;
-      tab.setAttribute('aria-selected', String(selected));
-      tab.tabIndex = selected ? 0 : -1;
-    }
-    for (const panel of panels) panel.hidden = panel.dataset.studioRepresentationPane !== active;
+    textPane.hidden = active !== 'dsl';
+    diagramPane.inert = active === 'dsl';
+    textToggle.setAttribute('aria-pressed', String(active === 'dsl'));
     if (active === 'diagram') {
       assistant.hide();
       return;
@@ -82,28 +82,21 @@ export function mountStudioDsl(root, commit, beforeSelect) {
     showDraft();
   }
 
-  function select(tab) {
+  function selectRepresentation(representation) {
     beforeSelect?.();
-    representations.set(key, tab.dataset.studioRepresentation);
+    representations.set(key, representation);
     show();
   }
 
-  for (const [index, tab] of tabs.entries()) {
-    tab.addEventListener('click', () => select(tab));
-    tab.addEventListener('keydown', event => {
-      const destinations = {
-        ArrowLeft: (index + tabs.length - 1) % tabs.length,
-        ArrowRight: (index + 1) % tabs.length,
-        Home: 0,
-        End: tabs.length - 1,
-      };
-      if (!Object.hasOwn(destinations, event.key)) return;
-      event.preventDefault();
-      const destination = tabs[destinations[event.key]];
-      select(destination);
-      destination.focus();
-    });
-  }
+  textToggle.addEventListener('click', () => {
+    selectRepresentation(textToggle.getAttribute('aria-pressed') === 'true' ? 'diagram' : 'dsl');
+  });
+
+  // Back to the diagram leaves the text as Text does, and hands focus to Text, which leads back to it.
+  textPane.querySelector('[data-studio-sheet-back]').addEventListener('click', () => {
+    selectRepresentation('diagram');
+    textToggle.focus();
+  });
 
   source.addEventListener('input', event => {
     Object.assign(draft, { text: source.value, error: '', status: '' });
