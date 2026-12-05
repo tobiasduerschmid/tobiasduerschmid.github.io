@@ -414,7 +414,7 @@ info_nav_title: "Browser storage"
   </table>
   <p class="cookies-prefix-note">
     <em>Prefixes:</em>
-    <code>tutorial-progress-&lt;id&gt;</code> &mdash; saved code (including separate lesson drafts for files that reuse a name and per-step shell pipeline commands), current step, completion records, and lesson identities used to match progress after tutorial updates. Diagram challenge steps add your answers there: what you chose from the code and with the diagram, your sentences and pinned file lines, your confidence, and how long each part took while the step was shown. Design review steps save your comment, the results of optional model checks, and the points you checked after the expert comparison. For a case-specific checklist, the saved check includes the wording you confirmed. Stakeholder interview entries (<code>tutorial-progress-interview-&lt;scenario&gt;</code>) contain the selected speaker, the people you’ve met, conversation history, pinned evidence, your formatted notebook draft, and your debrief answers. Smalltalk includes accepted code and unaccepted drafts; live objects and terminal variables are not saved &middot;
+    <code>tutorial-progress-&lt;id&gt;</code> &mdash; saved code (including separate lesson drafts for files that reuse a name and per-step shell pipeline commands), current step, completion records, and lesson identities used to match progress after tutorial updates. Diagram challenge steps add your answers there: what you chose from the code and with the diagram, your sentences and pinned file lines, your confidence, and how long each part took while the step was shown. Design review steps save your comment, the results of optional model checks, and the points you checked after the expert comparison. For a case-specific checklist, the saved check includes the wording you confirmed. Write and run in Python entries (<code>tutorial-progress-architecture-studio-run-&lt;fingerprint&gt;</code>) hold the Python code you wrote for an Architecture Studio design; the fingerprint follows the design's component types and wiring, so a changed design starts a new entry and the old one stays. Stakeholder interview entries (<code>tutorial-progress-interview-&lt;scenario&gt;</code>) contain the selected speaker, the people you’ve met, conversation history, pinned evidence, your formatted notebook draft, and your debrief answers. Smalltalk includes accepted code and unaccepted drafts; live objects and terminal variables are not saved &middot;
     <code>tutorial-editor-split-&lt;id&gt;</code> &mdash; split-pane editor on/off &middot;
     <code>tutorial-cooldown-&lt;id&gt;</code> &mdash; per-step "Test My Work" cooldown end times &middot;
     <code>tutorial-time-practice-&lt;id&gt;</code> &mdash; timed-practice deadlines and lockout windows &middot;
@@ -599,7 +599,7 @@ info_nav_title: "Browser storage"
     <i class="fa fa-trash" aria-hidden="true"></i> Delete the C4 editor draft
   </button>
 
-  <h3 id="architecture-studio">Architecture Studio draft</h3>
+  <h3 id="architecture-studio">Architecture Studio draft and Python work</h3>
   <table class="storage-table" data-category="architecture-studio" aria-labelledby="architecture-studio">
     <thead>
       <tr>
@@ -613,6 +613,12 @@ info_nav_title: "Browser storage"
       <tr data-storage="localStorage" data-key="architecture-studio-draft">
         <td class="storage-key">architecture-studio-draft</td>
         <td>One draft from <a href="{{ '/SEBook/tools/architecture-studio' | relative_url }}">Architecture Studio</a>, saved when you change the design, move a diagram element, or create, rename or delete a version. It includes the architecture, experiment inputs, diagram positions, and every saved version with its name and note.</td>
+        <td class="status-cell"></td>
+        <td class="action-cell"></td>
+      </tr>
+      <tr data-storage="localStorage" data-key="architecture-studio-run-designs">
+        <td class="storage-key">architecture-studio-run-designs</td>
+        <td>The designs you opened with Write and run in Python, up to the 20 most recent, saved when the Python tutorial opens: each design's name, when you last opened it, and a short fingerprint of each component type. When you change a design, the tutorial uses it to carry over your code for the component types that did not change. Your code itself is saved under <code>tutorial-progress-architecture-studio-run-&lt;fingerprint&gt;</code>, listed with the other tutorial progress above.</td>
         <td class="status-cell"></td>
         <td class="action-cell"></td>
       </tr>
@@ -634,6 +640,11 @@ info_nav_title: "Browser storage"
       also receives or mirrors that same temporary payload in the popup window name
       for browsers that detach opener storage during the isolation transition. Both
       copies are removed as soon as the workspace starts.
+      Write and run in Python keeps the design it was opened with in
+      <code>architecture-studio-run-payload</code> in its own tab, so that reloading the tab rebuilds the same
+      tutorial; the browser removes it when you close the tab. Architecture Studio also passes the design once in
+      that tab's window name, which the page clears as soon as it reads it. The page reads its kept copy only when the tab reloads,
+      so a new tab never takes an older design copied from the Studio's tab.
     </li>
     <li>
       <strong><code>IndexedDB</code></strong> &mdash; v86 tutorials may store compressed VM
@@ -978,6 +989,7 @@ info_nav_title: "Browser storage"
   // -------- Render dynamic per-tutorial keys --------
   var DYNAMIC_PREFIXES = [
     { prefix: 'tutorial-progress-interview-', label: 'Stakeholder interview history, pinned sources, and notebook draft' },
+    { prefix: 'tutorial-progress-architecture-studio-run-', label: 'Python code written for an Architecture Studio design (Write and run in Python)' },
     { prefix: 'tutorial-progress-',                       label: 'Saved tutorial work (code, command drafts, diagram challenge answers and times, design review comments, current lesson, completion records &amp; lesson identities)' },
     { prefix: 'tutorial-editor-split-',                   label: 'Tutorial split-pane editor preference' },
     { prefix: 'tutorial-cooldown-',                       label: '"Test My Work" cooldown end times (per step)' },

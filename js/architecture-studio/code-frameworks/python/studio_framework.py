@@ -14,6 +14,10 @@ It needs Python 3.11 or later, whose `asyncio.wait_for` raises the builtin `Time
 from __future__ import annotations
 
 import asyncio
+import contextlib
+import contextvars
+import itertools
+import math
 import random
 from collections import deque
 from contextvars import ContextVar
@@ -24,6 +28,8 @@ T = TypeVar("T")
 C = TypeVar("C", bound="Component")
 
 _running: set[asyncio.Future[Any]] = set()
+# Numbers the items components admit, in the order admitted.
+_admissions = itertools.count()
 
 
 def spawn(work: Awaitable[Any]) -> asyncio.Future[Any]:
@@ -57,15 +63,26 @@ class Component:
     It handles one item at a time. It admits an item while it has room: for the item it handles, and
     for the waiting places its host gives it. The host that runs it gives it its `platform`, and the
     platform says when it begins serving (`began`: once the system is built and wired, and after each
-    restart) and when it stops (`stopped`)."""
+    restart) and when it stops (`stopped`).
 
-    def __init__(self) -> None:
+    It fails as the engine models it: created with a mean time to failure (`mttf_ms`; none: it never
+    crashes), it serves for a random time of that mean before it crashes, and once restarted it serves
+    again after its startup time (`startup_ms`)."""
+
+    def __init__(self, *, mttf_ms: float | None = None, startup_ms: float = 0) -> None:
+        self.mttf_ms = mttf_ms
+        self.startup_ms = startup_ms
         self.state: Any = None
         self.waiting_places = 0
         self.admitted = 0
+        # The admission number of the item it handles, by which a platform may give out its host's lanes.
+        self.admission_order = 0
+        self._handling = False
         self.platform: Platform | None = None
         self.serving: object | None = None
-        self._turn = asyncio.Lock()
+        # The turn of the handler that runs, if one does, and the turns of those waiting for it.
+        self._turn: asyncio.Future[None] | None = None
+        self._waiting: list[tuple[asyncio.Future[None], bool, int]] = []
         self._room = asyncio.Condition()
 
     def began(self) -> None:
@@ -100,32 +117,108 @@ class Component:
     def can_admit(self) -> bool:
         return self.admitted <= self.waiting_places
 
+    @property
+    def queued(self) -> int:
+        """The items it admitted that wait for their turn."""
+        return len(self._waiting)
+
     def may_send_over(self, connector: Connector, phase: str = "request") -> bool:
         """Whether an output of this component may be bound to `connector`. A plain component
         may send over any connector; a component in a style role narrows this (`SendsOnlyOver`)."""
         return True
 
-    def admit(self, handler: Input[T], item: T) -> asyncio.Future[Any]:
-        """Take an item. Its handler runs after those of the items admitted before it; the task ends
-        when it has."""
+    def admit(self, handler: Input[T], item: T, resumes: bool = False) -> asyncio.Future[Any]:
+        """Take an item. Its handler runs after those of the items admitted before it, except that a
+        reply that resumes a call (`resumes`) runs before the items waiting that do not; the task
+        ends when it has."""
         self.admitted += 1
-        return spawn(self._handle(handler, item))
+        order = next(_admissions)
+        turn = self._line_up(resumes, order)
+        job = spawn(self._handle(handler, item, turn, order))
+        job.add_done_callback(lambda _: self._leave(turn))
+        return job
 
     async def room(self) -> None:
         """Wait until the component can admit an item."""
         async with self._room:
             await self._room.wait_for(self.can_admit)
 
-    def after(self, ms: float, handler: Input[Any]) -> None:
-        """A timer: `handler` gets an item after `ms` milliseconds."""
-        asyncio.get_running_loop().call_later(ms / 1000, self.admit, handler, None)
+    async def work(self, ms: float) -> None:
+        """Processing time: `ms` milliseconds on the platform's clock. Where the platform shares its
+        host's processor slots (`slot`), the component holds one while it works."""
+        slot = getattr(self.platform, "slot", None)
+        async with slot(self) if slot else contextlib.nullcontext():
+            done = asyncio.get_running_loop().create_future()
+            self.platform.clock.after(ms, lambda: done.cancelled() or done.set_result(None))
+            await done
 
-    async def _handle(self, handler: Input[T], item: T) -> None:
+    def pick(self, *weights: float) -> int:
+        """A weighted choice among outcomes: the index of the one drawn, with a chance proportional
+        to its weight. A single outcome is taken without a draw."""
+        if not sum(weights) > 0:
+            raise ValueError("pick needs weights whose sum is above 0.")
+        if len(weights) == 1:
+            return 0
+        drawn = self.platform.random_for(self)() * sum(weights)
+        for index, weight in enumerate(weights):
+            drawn -= weight
+            if drawn < 0:
+                return index
+        return len(weights) - 1
+
+    def after(self, ms: float, handler: Input[Any]) -> None:
+        """A timer: `handler` gets an item after `ms` milliseconds, on the platform's clock where the
+        component has a platform. A timer set in an earlier serving period does nothing."""
+        clock = getattr(self.platform, "clock", None)
+        serving = self.serving
+
+        def fire() -> None:
+            if self.serving is serving:
+                self.admit(handler, None)
+        if clock is None:
+            asyncio.get_running_loop().call_later(ms / 1000, fire)
+        else:
+            clock.after(ms, fire)
+
+    def next_admission(self) -> int | None:
+        """The admission number of the item it handles next, while it handles none and one waits."""
+        if self._handling:
+            return None
+        return next((order for turn, _, order in self._waiting if not turn.done()), None)
+
+    def _line_up(self, resumes: bool, order: int) -> asyncio.Future[None]:
+        """A handler's place in line: a future done when its turn comes, at once when no handler
+        runs; else after those waiting, or, for a reply that resumes a call, after the replies
+        waiting only."""
+        turn = asyncio.get_running_loop().create_future()
+        if self._turn is None:
+            self._turn = turn
+            turn.set_result(None)
+        else:
+            place = sum(ahead for _, ahead, _ in self._waiting) if resumes else len(self._waiting)
+            self._waiting.insert(place, (turn, resumes, order))
+        return turn
+
+    def _leave(self, turn: asyncio.Future[None]) -> None:
+        """A handler ended, or was stopped before its turn: the next one waiting takes the turn."""
+        if self._turn is not turn:
+            self._waiting = [entry for entry in self._waiting if entry[0] is not turn]
+            return
+        self._turn = None
+        while self._waiting and self._turn is None:
+            waiting, _, _ = self._waiting.pop(0)
+            if not waiting.done():  # one stopped while it waited has left the line
+                self._turn = waiting
+                waiting.set_result(None)
+
+    async def _handle(self, handler: Input[T], item: T, turn: asyncio.Future[None], order: int) -> None:
         try:
-            async with self._turn:
-                handling.set(self)
-                await handler(item)
+            await turn
+            self.admission_order, self._handling = order, True
+            handling.set(self)
+            await handler(item)
         finally:
+            self._handling = False
             async with self._room:
                 self.admitted -= 1
                 self._room.notify_all()
@@ -162,7 +255,7 @@ class Output(Generic[T]):
         if line not in (Queued, BlockingCall, Dispatch):
             raise TypeError(f"{line.__name__} is no line: connect takes Queued, BlockingCall or Dispatch.")
         if line not in self.lines:
-            created = Dispatch(self.routing) if line is Dispatch else line()
+            created = Dispatch(self.routing, self.owner) if line is Dispatch else line()
             self.bind_over(created)
             self.lines[line] = created
             self.sinks.append(created.offer)
@@ -211,13 +304,38 @@ class Join:
 
 
 # region studio:element:buffer Buffer
+def _future() -> asyncio.Future[None]:
+    return asyncio.get_running_loop().create_future()
+
+
 @dataclass
 class Held:
-    """An item a buffer holds, with the call whose request it belongs to: a buffer is handed on by
-    one task for every item, so each item keeps its own call."""
+    """An item a buffer holds. It keeps the context it was sent in (the call whose request it
+    belongs to, the component that sent it), since one task hands on every item of a buffer. Its
+    Transfer begins when the buffer accepts it (`crossing`), so that the transfers of the items a
+    buffer holds overlap; it leaves the buffer in its turn once it has arrived."""
 
     item: Any
-    call: Call | None
+    context: contextvars.Context = field(default_factory=contextvars.copy_context)
+    arrived: asyncio.Future[None] = field(default_factory=lambda: _future())
+    left: asyncio.Future[None] = field(default_factory=lambda: _future())
+
+    def crossing(self, transfer: Awaitable[Any] | None) -> None:
+        """Begin its Transfer, in a task that works for its request until it leaves the buffer."""
+        async def held() -> None:
+            if transfer is not None:
+                await transfer
+            self.arrived.done() or self.arrived.set_result(None)
+            await self.left
+        spawn(held())
+
+    def leave(self) -> None:
+        """It was handed on, or dropped."""
+        self.left.done() or self.left.set_result(None)
+
+    def run(self, work: Awaitable[T]) -> asyncio.Future[T]:
+        """Run `work` for this item, in the context it was sent in."""
+        return self.context.run(spawn, work)
 
 
 class Buffer:
@@ -240,7 +358,8 @@ class Buffer:
         async with self._changed:
             full = self.held >= self.capacity
             if full and self.when_full == "drop-oldest" and self.waiting:
-                self.waiting.popleft()
+                dropped = self.waiting.popleft()
+                getattr(dropped, "leave", lambda: None)()
                 self.held -= 1
             elif full and self.when_full != "block":
                 return False
@@ -328,6 +447,14 @@ class Transfer:
     async def carry(self, item: T) -> T:
         await asyncio.sleep(self.delay_ms / 1000)
         return item
+
+
+async def cross(sender: Component | None, receiver: Component, item: Any) -> None:
+    """Between the hosts of two components, the network's time for `item`, which a platform with a
+    network adds (`transit`); None stands for a control frame, which carries no event."""
+    transit = getattr(getattr(receiver, "platform", None), "transit", None)
+    if transit is not None:
+        await transit(sender, receiver, item)
 # endregion
 
 
@@ -375,11 +502,12 @@ class CallFailed(Exception):
 
 @dataclass
 class Call:
-    """One request: who called, when, and the reply it waits for."""
+    """One request: who called, when, the reply it waits for, and who replied."""
 
     caller: Component | None
     opened: float = field(default_factory=lambda: asyncio.get_running_loop().time())
     reply: asyncio.Future[Any] = field(default_factory=asyncio.Future)
+    replier: Component | None = None
 
 
 class Reply:
@@ -405,6 +533,7 @@ class Reply:
         """A reply settles the call whose request the replying handler is handling."""
         call = calling.get()
         if call is not None and not call.reply.done():
+            call.replier = handling.get()
             call.reply.set_result(reply)
 
     async def wait(self, settled: Awaitable[T], since: float | None = None) -> T:
@@ -419,8 +548,9 @@ class Reply:
         return result
 
     async def returned(self, call: Call, returns: list[Attachment]) -> None:
-        """The reply goes to the caller's return port only. A waiting caller resumes once it has
-        arrived; a caller that continued gets it later, or nothing after a timeout."""
+        """The reply goes to the caller's return port only, over the network from the component that
+        replied, and resumes the caller ahead of the items waiting there. A waiting caller resumes
+        once it has arrived; a caller that continued gets it later, or nothing after a timeout."""
         if self.caller_waits:
             await self._return(call, returns)
         else:
@@ -433,9 +563,10 @@ class Reply:
             if self.caller_waits:
                 raise
             return
+        await cross(call.replier, call.caller, reply)
         for attachment in returns:
             if component_of(attachment.port) is call.caller:
-                call.caller.admit(attachment.port, reply)
+                call.caller.admit(attachment.port, reply, resumes=True)
 # endregion
 
 
@@ -531,7 +662,9 @@ class Connector:
                 raise TypeError("An item that reaches a join carries the request_id of its request.")
             spawn(self._branch(sender, item))
         elif self._shared:
-            if await self._shared.put(Held(item, calling.get())):
+            held = Held(item)
+            if await self._shared.put(held):
+                held.crossing(self._front_transfer(item))
                 self._keep_handing_on(self._shared, self._from_shared)
         else:
             for receiver in self._chosen(item):
@@ -550,31 +683,59 @@ class Connector:
             return self._receivers[:1]
         return self._distribute.choose(self._receivers, item)
 
-    async def _hand_over(self, receiver: Attachment, item: Any) -> asyncio.Future[Any] | None:
-        """One item's way to one receiver: into its own Buffer, if it has one, or else Transfer and
-        Deliver. It returns the task that handles the item, or None."""
+    async def _hand_over(self, receiver: Attachment, item: Any,
+                         delayed: bool = True) -> asyncio.Future[Any] | None:
+        """One item's way to one receiver: into its own Buffer, if it has one, where its Transfer
+        begins, or else Transfer and Deliver (without Transfer's delay once the item has had it,
+        `delayed`). It returns the task that handles the item, or None."""
         if receiver.buffer is None:
-            return await self._carry(receiver, item)
-        if await receiver.buffer.put(Held(item, calling.get())):
+            return await self._carry(receiver, item, delayed)
+        held = Held(item)
+        if await receiver.buffer.put(held):
+            held.crossing(self._travel(receiver, item))
+
             def ready(_: Any) -> list[Attachment]:
                 return [receiver] if component_of(receiver.port).can_admit() else []
 
+            def room() -> Awaitable[None] | None:
+                return self._room_in([receiver])
+
             def hand_on() -> Awaitable[None]:
-                own = receiver.buffer
-                return self._in_turn(own, ready, self._bind, lambda: self._room_in([receiver]))
+                return self._in_turn(receiver.buffer, ready, self._bind_arrived, room)
             self._keep_handing_on(receiver.buffer, hand_on)
         return None
 
-    async def _carry(self, receiver: Attachment, item: Any) -> asyncio.Future[Any] | None:
+    async def _carry(self, receiver: Attachment, item: Any,
+                     delayed: bool = True) -> asyncio.Future[Any] | None:
         """Transfer, then Deliver: the task that handles the item, or None when it is dropped."""
-        carried = await (receiver.transfer or self._transfer).carry(item)
+        carried = await self._travel(receiver, item, delayed=delayed)
         return await self._deliver(receiver.port, carried)
 
+    async def _travel(self, receiver: Attachment, item: Any, sender: Component | None = None, *,
+                      delayed: bool = True) -> Any:
+        """Transfer's delay to the receiver (unless the item has had it), then, between two hosts,
+        the network's time. The sender is the component whose handler sent the item, unless one is
+        named."""
+        carried = await (receiver.transfer or self._transfer).carry(item) if delayed else item
+        await cross(sender or handling.get(), component_of(receiver.port), carried)
+        return carried
+
+    def _front_transfer(self, item: Any) -> Awaitable[Any] | None:
+        """The Transfer an item begins as the shared buffer accepts it: to its one receiver, network
+        included; with several receivers to choose from, Transfer's delay, and the network once one
+        is chosen; none when the receivers have buffers of their own, where it begins instead."""
+        if self._receiver is not None:
+            return None
+        if len(self._receivers) == 1:
+            return self._travel(self._receivers[0], item)
+        return self._transfer.carry(item)
+
     def _keep_handing_on(self, buffer: Buffer, hand_on: Callable[[], Awaitable[None]]) -> None:
-        """Keep one task that hands on the items of `buffer`."""
+        """Keep one task that hands on the items of `buffer`. It works for no request itself: it
+        hands on each item in the context the item was sent in."""
         if buffer not in self._forwarding:
             self._forwarding.add(buffer)
-            spawn(hand_on())
+            contextvars.Context().run(spawn, hand_on())
 
     def _from_shared(self) -> Awaitable[None]:
         """One ready receiver in turn takes each item of the shared buffer: a receiver that can
@@ -585,7 +746,8 @@ class Connector:
         if self._receiver is None:
             def room() -> Awaitable[None] | None:
                 return self._room_in(self._receivers)
-            return self._in_turn(self._shared, self._chosen, self._bind, room)
+            bind = self._bind_arrived if len(self._receivers) == 1 else self._bind
+            return self._in_turn(self._shared, self._chosen, bind, room)
         return self._in_turn(self._shared, self._next_lane, self._into_lane, self._lane_room)
 
     def _room_in(self, receivers: list[Attachment]) -> Awaitable[None] | None:
@@ -598,23 +760,23 @@ class Connector:
     async def _in_turn(self, buffer: Buffer, choose: Callable[[Any], list[Attachment]],
                        bind: Callable[[Attachment, Any], Awaitable[bool]],
                        wait: Callable[[], Awaitable[None] | None]) -> None:
-        """Items leave the buffer one at a time, oldest first. While no receiver is ready for the
-        head, it stays held until `wait` ends, or is dropped when there is nothing to wait for
-        (Deliver "reject"). An item binds to a receiver only when `bind` says the receiver took it;
-        a refusal puts it back at the head."""
+        """Items leave the buffer one at a time, oldest first, once they have arrived. While no
+        receiver is ready for the head, it stays held until `wait` ends, or is dropped when there is
+        nothing to wait for (Deliver "reject"). An item binds to a receiver only when `bind` says the
+        receiver took it; a refusal puts it back at the head."""
         while True:
             held = await buffer.oldest()
-            item = held.item
-            calling.set(held.call)  # what is handed on from here belongs to the item's own call
-            chosen = choose(item)
+            await held.arrived
+            chosen = choose(held.item)
             waiting = None if chosen else wait()
             if waiting is not None:
                 await waiting
                 continue
             buffer.take()
-            if chosen and not await bind(chosen[0], item):
+            if chosen and not await held.run(bind(chosen[0], held.item)):
                 buffer.put_back(held)
                 continue
+            held.leave()
             await buffer.release()
 
     def _next_lane(self, _: Any) -> list[Attachment]:
@@ -644,44 +806,64 @@ class Connector:
             room.cancel()
 
     async def _bind(self, receiver: Attachment, item: Any) -> bool:
-        """Carry the item to the receiver; it binds there only if the receiver admits it on arrival
-        (with "reject", Deliver drops what it cannot admit). False when the receiver refused it."""
-        carried = await (receiver.transfer or self._transfer).carry(item)
+        """Carry the item, which has had Transfer's delay, over the network to the receiver it was
+        given; it binds there only if the receiver admits it on arrival (with "reject", Deliver
+        drops what it cannot admit). False when the receiver refused it."""
+        await cross(handling.get(), component_of(receiver.port), item)
+        return await self._bind_arrived(receiver, item)
+
+    async def _bind_arrived(self, receiver: Attachment, item: Any) -> bool:
+        """Hand an item that has arrived to its receiver, if it admits it now (with "reject",
+        Deliver drops what it cannot admit). False when the receiver refused it."""
         if self._deliver.when_busy != "reject" and not component_of(receiver.port).can_admit():
             return False
-        await self._deliver(receiver.port, carried)
+        await self._deliver(receiver.port, item)
         return True
 
     async def _at_once(self) -> None:
-        """Each item leaves the shared buffer for every receiver Distribute chooses; it counts until
-        each copy is delivered, and an item nobody is chosen for is settled at once."""
+        """Each item leaves the shared buffer, once it has arrived, for every receiver Distribute
+        chooses, over the network or into its receiver buffer; it counts until each copy is
+        delivered, and an item nobody is chosen for is settled at once."""
         while True:
             held = await self._shared.oldest()
+            await held.arrived
             self._shared.take()
-            item = held.item
-            calling.set(held.call)  # what is handed on from here belongs to the item's own call
-            copies = [self._hand_over(each, item) for each in self._chosen(item)]
-            spawn(self._release_after(self._shared, copies))
+            chosen = self._chosen(held.item)
+            copies = [self._hand_over(each, held.item, delayed=False) for each in chosen]
+            held.run(self._release_after(self._shared, held, copies))
 
-    async def _release_after(self, buffer: Buffer, deliveries: list[Awaitable[Any]]) -> None:
+    async def _release_after(self, buffer: Buffer, held: Held,
+                             deliveries: list[Awaitable[Any]]) -> None:
         try:
             await asyncio.gather(*deliveries)
         finally:
+            held.leave()
             await buffer.release()
 
     async def _branch(self, sender: Output[Any] | None, item: Any) -> None:
-        """Each branch is carried to the join at the receiver; once every branch is there, the item
-        that completed the set goes on."""
-        complete = self._join.arrive(sender, await self._transfer.carry(item), self._senders)
+        """Each branch is carried to the join at the receiver, network included; once every branch
+        is there, the item that completed the set goes on."""
+        owner = sender.owner if sender is not None else None
+        carried = await (self._travel(self._receivers[0], item, owner) if self._receivers
+                         else self._transfer.carry(item))
+        complete = self._join.arrive(sender, carried, self._senders)
         if complete is not None:
             for receiver in self._chosen(complete):
                 await self._deliver(receiver.port, complete)
 
     async def _call(self, request: Any) -> None:
-        """The request goes out with its call. Every task started from here, the callee's handler
-        among them, inherits `calling`, which is how the callee's reply finds this call. The caller
-        then waits for the reply or continues."""
+        """The request goes out with its call. The caller then waits for the reply, or continues at
+        once."""
         call = self._reply.open()
+        if self._reply.caller_waits:
+            await self._request(call, request)
+        else:
+            spawn(self._request(call, request))
+
+    async def _request(self, call: Call, request: Any) -> None:
+        """The request's way to its callees, then the reply's way back. Every task started on the
+        way there, the callee's handler among them, inherits `calling`, which is how the callee's
+        reply finds this call; the reply returns in the caller's own call."""
         token = calling.set(call)
         try:
             callees = self._chosen(request)
@@ -715,8 +897,8 @@ class Queued(Connector):
 # region studio:line:call BlockingCall
 class BlockingCall(Connector):
     """A blocking call: the caller waits until the callee has handled the item, and the settlement
-    returns over the same delay. Only the output's first connection is called; a callee that cannot
-    admit the call fails it."""
+    returns over the same delay and the network. Only the output's first connection is called; a
+    callee that cannot admit the call fails it."""
 
     def __init__(self) -> None:
         super().__init__(
@@ -731,10 +913,12 @@ class BlockingCall(Connector):
             self._transfer.delay_ms = self._reply.reply_delay_ms = delay_ms
 
     async def offer(self, item: Any, sender: Output[Any] | None = None) -> None:
-        handled = await self._hand_over(self._receivers[0], item)
+        callee = self._receivers[0]
+        handled = await self._hand_over(callee, item)
         if handled is None:
             raise CallFailed("The callee could not admit the call.")
         await self._reply.wait(handled)
+        await cross(component_of(callee.port), handling.get(), None)
 # endregion
 
 
@@ -742,10 +926,14 @@ class BlockingCall(Connector):
 class Dispatch(Connector):
     """A dispatch: the output's routing policy hands each item to one of the receivers, after that
     connection's delay; one that cannot admit it rejects it. The sender continues at once, and the
-    policy hears when the receiver is done."""
+    policy hears, over the network, when the receiver is done or refused it. Without a policy of
+    its own, the output dispatches by capacity, and decides only once its first connection's delay
+    has passed."""
 
-    def __init__(self, routing: RoutingPolicy | None = None) -> None:
+    def __init__(self, routing: RoutingPolicy | None = None, owner: Component | None = None) -> None:
+        self.implicit = routing is None
         self.routing = routing or CapacityAware()
+        self.owner = owner
         super().__init__(
             Distribute(self.routing),  # studio:uses element:distribute
             Transfer(),  # studio:uses element:transfer
@@ -757,11 +945,38 @@ class Dispatch(Connector):
         self._receivers.append(Attachment(receiver, transfer=Transfer(delay_ms)))
         self.routing.bound(receiver, weight)
 
-    async def _hand_over(self, receiver: Attachment, item: Any) -> asyncio.Future[Any] | None:
-        handled = await super()._hand_over(receiver, item)
-        if handled is not None:
-            handled.add_done_callback(lambda _: self.routing.settled(receiver.port))
+    async def offer(self, item: Any, sender: Output[Any] | None = None) -> None:
+        if self.implicit and self._receivers:
+            spawn(self._decide_later(item))
+        else:
+            await super().offer(item, sender)
+
+    async def _decide_later(self, item: Any) -> None:
+        await self._receivers[0].transfer.carry(item)
+        for receiver in self._chosen(item):
+            await self._hand_over(receiver, item, delayed=False)
+
+    async def _hand_over(self, receiver: Attachment, item: Any,
+                         delayed: bool = True) -> asyncio.Future[Any] | None:
+        handled = await super()._hand_over(receiver, item, delayed)
+        if not self.routing.hears_settled:
+            return handled
+        serving = getattr(self.owner, "serving", None)
+
+        def feedback(_: Any = None) -> None:  # feedback is the platform's work, not the request's
+            contextvars.Context().run(spawn, self._feedback(receiver, serving))
+        if handled is None:
+            feedback()
+        else:
+            handled.add_done_callback(feedback)
         return handled
+
+    async def _feedback(self, receiver: Attachment, serving: object | None) -> None:
+        """The policy hears that the receiver settled an item, unless its component stopped since."""
+        await asyncio.sleep(self.routing.observed.feedback_ms / 1000)
+        await cross(component_of(receiver.port), self.owner, None)
+        if getattr(self.owner, "serving", None) is serving:
+            self.routing.settled(receiver.port)
 # endregion
 
 
@@ -952,6 +1167,7 @@ class PingEcho(Connector):
 
     async def _ping(self, check: Check) -> None:
         call = Call(self._watching)
+        handling.set(self._watching)  # the ping travels from the watchdog
         token = calling.set(call)  # the component's echo settles this call
         try:
             receivers = [each for each in self._chosen(check.ping) if component_of(each.port) is check.component]
@@ -1013,7 +1229,7 @@ class Heartbeat(Connector):
             spawn(self._beat(receiver, item, sender))
 
     async def _beat(self, receiver: Attachment, item: Any, sender: Output[Any] | None) -> None:
-        await self._transfer.carry(item)
+        await self._travel(receiver, item, sender.owner if sender is not None else None)
         watchdog = component_of(receiver.port)
         if isinstance(watchdog, HeartbeatWatchdog) and sender is not None and sender.owner is not None:
             watchdog.heard(sender.owner)
@@ -1021,9 +1237,37 @@ class Heartbeat(Connector):
 
 
 # region studio:policy-interface RoutingPolicy
+class Observed:
+    """What a routing policy observes of its receivers, as its telemetry reports it: here, each
+    receiver as it is now, every one of them eligible. A platform may observe otherwise."""
+
+    # The time a receiver's finished item takes to reach the policy as feedback, besides the network.
+    feedback_ms: float = 0
+
+    def eligible(self, receiver: Input[Any]) -> bool:
+        return True
+
+    def admissible(self, receiver: Input[Any]) -> bool:
+        return component_of(receiver).can_admit()
+
+    def queue_length(self, receiver: Input[Any]) -> float | None:
+        """The items waiting at the receiver, None when unknown."""
+        return component_of(receiver).queued
+
+    def load(self, receiver: Input[Any]) -> float | None:
+        """The items the receiver handles and holds waiting, None when unknown."""
+        return component_of(receiver).admitted
+
+
 class RoutingPolicy:
     """How a Dispatch chooses the one receiver of an item; an inline policy of a design fills this
-    in. Every receiver counts as eligible here: failures are what the simulator assumes."""
+    in. It chooses among the receivers it observes as eligible (`observed`). A random policy draws
+    a number from 0 up to 1 with `draw`, which a platform may give a seed."""
+
+    draw: Callable[[], float] = staticmethod(random.random)
+    observed: Observed = Observed()
+    # Whether it asks to hear when a receiver settles an item (`settled`).
+    hears_settled = False
 
     def choose(self, receivers: list[Input[Any]], item: Any) -> Input[Any] | None:
         raise NotImplementedError
@@ -1035,37 +1279,48 @@ class RoutingPolicy:
     def settled(self, receiver: Input[Any]) -> None:
         """Hears that `receiver` finished an item it was given. Only a policy that asks for feedback
         uses it."""
+
+    def reset(self) -> None:
+        """Forgets what it remembered: its component stopped."""
+
+    def eligible(self, receivers: list[Input[Any]]) -> list[Input[Any]]:
+        return [each for each in receivers if self.observed.eligible(each)]
 # endregion
 
 
 # region studio:policy:round-robin RoundRobin
 class RoundRobin(RoutingPolicy):
-    """Each receiver in turn, starting after the last one chosen."""
+    """Each eligible receiver in turn, starting after the last one chosen."""
 
     def __init__(self) -> None:
         self.last = -1
 
     def choose(self, receivers: list[Input[Any]], item: Any) -> Input[Any] | None:
-        if not receivers:
-            return None
-        self.last = (self.last + 1) % len(receivers)
-        return receivers[self.last]
+        turn = receivers[self.last + 1:] + receivers[:self.last + 1]
+        chosen = next(iter(self.eligible(turn)), None)
+        if chosen is not None:
+            self.last = receivers.index(chosen)
+        return chosen
+
+    def reset(self) -> None:
+        self.last = -1
 # endregion
 
 
 # region studio:policy:uniform-random UniformRandom
 class UniformRandom(RoutingPolicy):
-    """Any receiver, each as likely as the others."""
+    """Any eligible receiver, each as likely as the others."""
 
     def choose(self, receivers: list[Input[Any]], item: Any) -> Input[Any] | None:
-        return random.choice(receivers) if receivers else None
+        candidates = self.eligible(receivers)
+        return candidates[int(self.draw() * len(candidates))] if candidates else None
 # endregion
 
 
 # region studio:policy:weighted-random WeightedRandom
 class WeightedRandom(RoutingPolicy):
-    """Any receiver with a positive weight, as likely as its share of the weights. Each weight is
-    its connection's, which the wiring binds (`weight=`)."""
+    """Any eligible receiver with a positive weight, as likely as its share of the weights. Each
+    weight is its connection's, which the wiring binds (`weight=`)."""
 
     def __init__(self) -> None:
         self.weights: dict[Input[Any], float] = {}
@@ -1074,41 +1329,55 @@ class WeightedRandom(RoutingPolicy):
         self.weights[receiver] = weight
 
     def choose(self, receivers: list[Input[Any]], item: Any) -> Input[Any] | None:
-        weighted = [(each, self.weights.get(each, 1)) for each in receivers]
+        weighted = [(each, self.weights.get(each, 1)) for each in self.eligible(receivers)]
         weighted = [(each, weight) for each, weight in weighted if weight > 0]
         if not weighted:
             return None
-        candidates, weights = zip(*weighted)
-        return random.choices(candidates, weights)[0]
+        drawn = self.draw() * sum(weight for _, weight in weighted)
+        for each, weight in weighted:
+            drawn -= weight
+            if drawn < 0:
+                return each
+        return weighted[-1][0]
 # endregion
 
 
 # region studio:policy:least-outstanding LeastOutstanding
 class LeastOutstanding(RoutingPolicy):
-    """The receiver with the fewest items it was given and has not finished; it hears when one is
-    finished."""
+    """The eligible receiver with the fewest items it was given and has not finished; it hears when
+    one is finished."""
+
+    hears_settled = True
 
     def __init__(self) -> None:
         self.outstanding: dict[Input[Any], int] = {}
 
     def choose(self, receivers: list[Input[Any]], item: Any) -> Input[Any] | None:
-        if not receivers:
+        candidates = self.eligible(receivers)
+        if not candidates:
             return None
-        chosen = min(receivers, key=lambda receiver: self.outstanding.get(receiver, 0))
+        chosen = min(candidates, key=lambda receiver: self.outstanding.get(receiver, 0))
         self.outstanding[chosen] = self.outstanding.get(chosen, 0) + 1
         return chosen
 
     def settled(self, receiver: Input[Any]) -> None:
-        self.outstanding[receiver] -= 1
+        if self.outstanding.get(receiver, 0) > 0:
+            self.outstanding[receiver] -= 1
+
+    def reset(self) -> None:
+        self.outstanding.clear()
 # endregion
 
 
 # region studio:policy:least-reported-queue LeastReportedQueue
 class LeastReportedQueue(RoutingPolicy):
-    """The receiver that reports the shortest queue."""
+    """The eligible receiver that reports the shortest queue; one that reports none counts last."""
 
     def choose(self, receivers: list[Input[Any]], item: Any) -> Input[Any] | None:
-        return min(receivers, key=lambda receiver: component_of(receiver).admitted, default=None)
+        def queue(receiver: Input[Any]) -> float:
+            length = self.observed.queue_length(receiver)
+            return math.inf if length is None else length
+        return min(self.eligible(receivers), key=queue, default=None)
 # endregion
 
 
@@ -1118,9 +1387,9 @@ class CapacityAware(RoutingPolicy):
 
     def choose(self, receivers: list[Input[Any]], item: Any) -> Input[Any] | None:
         def load(receiver: Input[Any]) -> float:
-            component = component_of(receiver)
-            return component.admitted / (1 + component.waiting_places)
-        admissible = [receiver for receiver in receivers if component_of(receiver).can_admit()]
+            value = self.observed.load(receiver)
+            return math.inf if value is None else value
+        admissible = [receiver for receiver in receivers if self.observed.admissible(receiver)]
         return min(admissible, key=load, default=None)
 # endregion
 
@@ -1128,19 +1397,28 @@ class CapacityAware(RoutingPolicy):
 # region studio:platform Platform
 class Platform(Protocol):
     """The platform a design runs on. It is named here and not written out: it gives each host by
-    its name, restarts a component (`restart`), and keeps the time (`clock`)."""
+    its name, restarts a component (`restart`), keeps the time (`clock`), and gives each component
+    its own seeded random stream (`random_for`). A platform that shares a host's processor slots
+    also offers `slot(component)`, held while the component works; one with a network offers
+    `transit(sender, receiver, item)`, the time an item takes between their hosts."""
 
     restart: Restart
     clock: Clock
 
     def host(self, name: str) -> Host: ...
+
+    def random_for(self, component: Component) -> Callable[[], float]: ...
 # endregion
 
 
 # region studio:host Host
 class Host(Protocol):
     """A host of the platform: it runs a component with `queue` waiting places, and gives it the
-    platform. Named, not written out."""
+    platform. With a mean time to failure and to repair (`mttf_ms`, `mttr_ms`; none: it never
+    fails), it fails and is repaired at random times of those means. Named, not written out."""
+
+    mttf_ms: float | None
+    mttr_ms: float | None
 
     def run(self, component: C, queue: int = 0) -> C: ...
 # endregion
@@ -1504,8 +1782,8 @@ class PingEchoWatchdog(Component):
     next echo in time. The Watch sends and takes in its messages itself: its input has no handler."""
 
     def __init__(self, ping: Callable[[], Any], interval_ms: float, timeout_ms: float,
-                 on_failure: str = "restart") -> None:
-        super().__init__()
+                 on_failure: str = "restart", **life_cycle: Any) -> None:
+        super().__init__(**life_cycle)
         self.interval_ms, self.timeout_ms, self.on_failure = interval_ms, timeout_ms, on_failure
         self.suspected: set[Component] = set()
         self._ping, self._watched, self._grace = ping, [], {}
@@ -1580,8 +1858,8 @@ class HeartbeatWatchdog(Component):
     and trusts the component after its next heartbeat. The interval is the one its watched
     components' Heartbeat routines send at."""
 
-    def __init__(self, interval_ms: float, timeout_ms: float, on_failure: str = "restart") -> None:
-        super().__init__()
+    def __init__(self, interval_ms: float, timeout_ms: float, on_failure: str = "restart", **life_cycle: Any) -> None:
+        super().__init__(**life_cycle)
         self.interval_ms, self.timeout_ms, self.on_failure = interval_ms, timeout_ms, on_failure
         self.suspected: set[Component] = set()
         self._watched: list[Component] = []

@@ -1283,6 +1283,36 @@ project_search: boolean                # Default false. "Search files" panel in
 # Monaco 0.44 has no TOML grammar: give .toml files `language: ini` and
 # `print_language: toml`.
 
+# === Opt-in Pyodide run options (TutorialCode options, not YAML) ===
+# Set only by the generated Architecture Studio tutorial
+# (js/architecture-studio/code-run-tutorial.mjs + run-page.mjs). Without
+# them every Pyodide tutorial runs exactly as before; each has a test of
+# both paths in scripts/tests/tutorial-pyodide-run-options.test.js.
+#   syncFilesOnRun: true     Run writes every editor file to the worker
+#                            before it runs, not only run_file (other
+#                            edits otherwise arrive 800 ms after the
+#                            last keystroke).
+#   testDetails: true        Each check is sent with captureErrors; a
+#                            failed row shows the last line of its error,
+#                            "AssertionError: " removed (§4.8).
+#   interruptibleRuns: true  On worker ready, a one-byte SharedArrayBuffer
+#                            is shared (pyodide.setInterruptBuffer; needs
+#                            cross-origin isolation). Stop during a Run
+#                            sets it to 2 (KeyboardInterrupt); if the run
+#                            ends within 2 s the worker is kept and
+#                            "Execution stopped." follows its traceback,
+#                            otherwise the usual terminate-and-restart.
+#                            Stop while files sync, or during checks,
+#                            restarts as before. A KeyboardInterrupt that
+#                            leaves the run's top level escapes Pyodide's
+#                            browser loop as a worker error (the runtime
+#                            then restarts the worker), so the program
+#                            should turn it into an ordinary error, as
+#                            studio_platform.py's `Stopped` does.
+#   onRunComplete: fn        Called after each Pyodide Run with
+#                            { exitCode, readFile(name) → text | null }
+#                            (reads /tutorial/<name> through the worker).
+
 # === Setup / lifecycle hooks ===
 setup_commands: [string]               # Run once at tutorial load for
                                        # single-backend tutorials only.
@@ -3081,6 +3111,54 @@ COOP detaches the opener during that transition, then removes both copies as
 soon as the workspace starts. Any
 detached panes it opens reuse the normal `ttsync-<path>` tutorial popout
 channel.
+
+**Runtime-generated Architecture Studio tutorial.** The Studio's "Write and
+run in Python" opens `/SEBook/tools/architecture-studio-run`, which builds a
+`pyodide` tutorial in the browser from the design, on the
+`uml-python-workspace.html` precedent; what the page and its generated config
+contain is specified in
+`docs/superpowers/specs/2026-12-05-architecture-studio-write-and-run-design.md`.
+The runtime has no Studio-specific path: the program's files
+(`studio_framework.py`, `studio_platform.py`, `studio_checks.py`, the design's
+classes, `system.py`, `main.py`, `design.json`, `expected_results.json`) are
+written to `/tutorial/` with the ordinary `write` message, Run sends `main.py`
+through the ordinary `run` message, and each handler check is an ordinary
+Pyodide test `command`. The platform drives the whole system on its own
+simulated-time asyncio loop inside that run, setting Pyodide's browser loop
+aside only for the run and restoring it afterwards, so later scripts in the
+same worker see the browser loop as usual. Contracts the generated tutorial
+relies on: the worker's working directory is `/tutorial` (set once at worker
+start; `main.py` reads `design.json` and `expected_results.json` by relative
+path, and `__file__` is not defined for a `run`), and `/tutorial` must be on
+`sys.path`, so the config carries the usual setup command
+`import sys; sys.path.insert(0, '/tutorial')` (check commands add it
+themselves). `scripts/tests/pyodide-worker.test.js` runs a generated program,
+a check and a stub through the production worker and guards that ordinary
+scripts afterwards behave exactly as in a fresh worker. The config comes from
+the pure `js/architecture-studio/code-run-tutorial.mjs` (`buildRunTutorial`,
+`runTutorialId`, `typeSignatures`, `carriedFiles`; unit tests in
+`scripts/tests/architecture-studio-code-run-tutorial.test.js`): one step per
+component type with handlers, then "Run the system"; every step lists the whole
+program (type files editable, everything else `readonly`), `open_file` is the
+step's type file, `run_file` is `main.py`, `tests` are the type's handler checks
+(the final step's are every handler check, then the full-run comparison),
+`solution.files` the reference solution; top level `backend: pyodide`,
+`requireTests`, `autosaveType: files`, `debugger`, `linter`, `fileTree`,
+`disableQuiz`. The page (`SEBook/tools/architecture-studio-run.html` +
+`js/architecture-studio/run-page.mjs`) receives the design by `postMessage`
+(`run-handover.mjs`), keeps it in `sessionStorage`
+(`architecture-studio-run-payload`) for reloads of that tab (read only on a reload or
+the isolation reload, so a copy inherited from the opener is never taken), runs the engine in
+the Studio's `worker.mjs`, and before the first open of a changed design copies
+the files of unchanged types from the most recent earlier tutorial of the same
+design name (index `architecture-studio-run-designs`) into the new
+`tutorial-progress-<id>`. Print is a copy the page builds on `beforeprint`
+(instructions, editable files, last output, last comparison). The config sets
+the opt-in options `syncFilesOnRun`, `testDetails` and `interruptibleRuns`
+(§3.1); the page adds `onRunComplete`, reads `comparison.json` (written by
+`main.py` after each compared run, removed at its start) and shows it as a
+table (Metric, Python run, Simulator, Verdict, Reason).
+`tests/architecture-studio-run.spec.js` covers the page.
 
 ### 4.5 JavaScript runtime
 
@@ -5562,6 +5640,12 @@ under the same prefix family as other tutorial state so the global
   the current source files with the student's Run. Harnesses are C++ programs,
   not shell commands, JavaScript assertions, or Python fragments. Keep manual
   reasoning prompts separate when code execution cannot assess them.
+- **python** (pyodide), opt-in `testDetails` (TutorialCode option): each
+  check's `runCode` carries `captureErrors: true`; the worker then adds
+  `errorText` (the end of the error message, at most 4 KB) to a failed
+  check's `run_done`, and the row shows its last line without the
+  `AssertionError: ` prefix (`run.pyodideDetails`). Without the option the
+  request and reply are as below and rows show pass/fail only.
 - **python** (pyodide): `command:` is Python with the helper
   `__run_capture('/path/to/script.py')` returning captured stdout. Use
   `assert <expected> in output, "<friendly fail message>"`.

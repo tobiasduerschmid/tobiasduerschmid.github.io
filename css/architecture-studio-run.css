@@ -1,0 +1,367 @@
+/*
+ * architecture-studio-run.css
+ *
+ * The page where a student writes a design from Architecture Studio in Python and runs it
+ * (SEBook/tools/architecture-studio-run.html): a header with the page title and a status line, notices above the
+ * tutorial workspace, and a printed copy built at print time. The tutorial runtime styles its own workspace
+ * (css/tutorial.css). Light mode, dark mode (html.dark-mode) and print sit together for each part. Text sizes inherit
+ * or use em: 1rem is 10px on this site.
+ */
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  font: 16px/1.5 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  background: #f6f8fb;
+  color: #162536;
+}
+
+html.dark-mode body {
+  background: #0f1720;
+  color: #edf4fb;
+}
+
+/* Skip link: off screen until focused. */
+.studio-run-skip,
+.studio-run-skip:visited {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 2000;
+  min-height: 32px;
+  padding: 8px 12px;
+  border-radius: 4px;
+  background: #ffd100;
+  color: #111;
+  font-weight: 700;
+  transform: translateY(-160%);
+  transition: transform 0.15s ease;
+}
+
+.studio-run-skip:focus,
+.studio-run-skip:focus-visible {
+  transform: translateY(0);
+  outline: 3px solid #005587;
+  outline-offset: 2px;
+}
+
+html.dark-mode .studio-run-skip:focus,
+html.dark-mode .studio-run-skip:focus-visible {
+  outline-color: #ffffff;
+}
+
+/* Header: title, the design's name, and the status line. */
+.studio-run-header {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding: 8px 18px;
+  background: #ffffff;
+  border-bottom: 1px solid #b8c7d6;
+}
+
+html.dark-mode .studio-run-header {
+  background: #121c28;
+  border-bottom-color: #35536f;
+}
+
+.studio-run-title-group {
+  min-width: 0;
+}
+
+.studio-run-title-group h1 {
+  margin: 0;
+  color: #10263a;
+  font-size: 1.7em;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+html.dark-mode .studio-run-title-group h1 {
+  color: #ffffff;
+}
+
+.studio-run-context,
+.studio-run-status {
+  margin: 0;
+  font-size: 0.95em;
+  line-height: 1.3;
+}
+
+.studio-run-context {
+  color: #51677c;
+  overflow-wrap: anywhere;
+}
+
+html.dark-mode .studio-run-context {
+  color: #b7cadc;
+}
+
+.studio-run-status {
+  margin-left: auto;
+  color: #26465f;
+  font-weight: 600;
+}
+
+html.dark-mode .studio-run-status {
+  color: #d9e7f4;
+}
+
+.studio-run-status.is-error {
+  color: #a91919;
+}
+
+html.dark-mode .studio-run-status.is-error {
+  color: #ffb4b4;
+}
+
+/* The workspace fills the rest of the window; the notices sit above it. */
+.studio-run-main {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.studio-run-workspace {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.studio-run-workspace:focus {
+  outline: none;
+}
+
+.studio-run-notice {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 10px 18px;
+  border-bottom: 1px solid #b8c7d6;
+  background: #eef4fa;
+  color: #162536;
+}
+
+html.dark-mode .studio-run-notice {
+  border-bottom-color: #35536f;
+  background: #16222f;
+  color: #edf4fb;
+}
+
+.studio-run-notice h2 {
+  margin: 0 0 4px;
+  font-size: 1.4em;
+  line-height: 1.25;
+}
+
+.studio-run-notice p {
+  margin: 0;
+}
+
+.studio-run-notice a {
+  color: #005587;
+  text-decoration: underline;
+}
+
+html.dark-mode .studio-run-notice a {
+  color: #8cc8ff;
+}
+
+/* The last run's comparison with the simulator: a table that scrolls inside its notice. */
+.studio-run-comparison summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.studio-run-comparison p {
+  margin: 4px 0;
+}
+
+.studio-run-table-scroll {
+  max-height: 35vh;
+  overflow: auto;
+}
+
+.studio-run-table-scroll:focus-visible {
+  outline: 3px solid #005587;
+  outline-offset: 2px;
+}
+
+html.dark-mode .studio-run-table-scroll:focus-visible {
+  outline-color: #ffd100;
+}
+
+.studio-run-comparison table {
+  border-collapse: collapse;
+}
+
+.studio-run-comparison caption {
+  text-align: left;
+  font-weight: 600;
+}
+
+.studio-run-comparison th,
+.studio-run-comparison td {
+  padding: 2px 8px;
+  border: 1px solid #b8c7d6;
+  text-align: left;
+  vertical-align: top;
+}
+
+html.dark-mode .studio-run-comparison th,
+html.dark-mode .studio-run-comparison td {
+  border-color: #35536f;
+}
+
+.studio-run-comparison tbody th {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-weight: 400;
+}
+
+/* The verdict is its word; "differs" is also bold, so it stands out without color. */
+.studio-run-verdict.is-differs {
+  font-weight: 700;
+}
+
+/* The printed copy exists only on paper. */
+@media screen {
+  .studio-run-print {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .studio-run-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .studio-run-status {
+    margin-left: 0;
+  }
+}
+
+/* Narrow or short windows: the page scrolls, so the header and notices never crowd out the workspace, which keeps
+   the window's height. */
+@media (max-width: 640px), (max-height: 600px) {
+  html,
+  body {
+    height: auto;
+    overflow: auto;
+  }
+
+  body,
+  .studio-run-main {
+    display: block;
+  }
+
+  .studio-run-workspace {
+    height: 100vh;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-run-skip {
+    transition: none;
+  }
+}
+
+@media print {
+  html,
+  body {
+    height: auto;
+    overflow: visible;
+  }
+
+  body {
+    display: block;
+    background: #ffffff;
+    color: #111111;
+  }
+
+  .studio-run-header {
+    display: block;
+    padding: 0 0 8px;
+    background: #ffffff;
+    border-bottom: 1px solid #555555;
+  }
+
+  .studio-run-title-group h1,
+  .studio-run-context,
+  .studio-run-notice {
+    color: #111111;
+  }
+
+  .studio-run-status,
+  .studio-run-skip,
+  .studio-run-workspace,
+  .studio-run-comparison {
+    display: none;
+  }
+
+  .studio-run-main {
+    display: block;
+  }
+
+  .studio-run-notice {
+    padding: 8px 0;
+    background: #ffffff;
+    border-bottom-color: #555555;
+  }
+
+  .studio-run-notice a {
+    color: #00466e;
+  }
+
+  .studio-run-print {
+    display: block;
+    color: #111111;
+  }
+
+  .studio-run-print h2 {
+    margin: 1.2em 0 0.4em;
+    font-size: 1.4em;
+    break-after: avoid;
+  }
+
+  .studio-run-print h3 {
+    margin: 1em 0 0.3em;
+    font-size: 1.2em;
+    break-after: avoid;
+  }
+
+  .studio-run-print pre {
+    margin: 0.4em 0;
+    padding: 8px;
+    border: 1px solid #888888;
+    background: #ffffff;
+    color: #111111;
+    font-size: 0.9em;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .studio-run-print code {
+    color: #111111;
+  }
+
+  .studio-run-print table {
+    border-collapse: collapse;
+  }
+
+  .studio-run-print th,
+  .studio-run-print td {
+    padding: 2px 8px;
+    border: 1px solid #888888;
+    text-align: left;
+  }
+}

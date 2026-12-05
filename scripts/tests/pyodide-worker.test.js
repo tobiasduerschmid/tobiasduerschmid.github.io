@@ -137,3 +137,211 @@ test('pytest status is preserved for passing and failing toolbar runs', async t 
   assert.match(output(worker, 'stdout'), /1 passed/);
   assert.match(output(worker, 'stdout'), /1 failed/);
 });
+
+// ---- Opt-in options of the generated Studio tutorial ------------------------
+// Only a tutorial that sets them uses these; without them the worker answers exactly as before.
+
+for (const captureErrors of [false, true]) {
+  test(`a silent check that fails ${captureErrors ? 'returns' : 'does not return'} its error text ${
+    captureErrors ? 'when asked' : 'by default'}`, async t => {
+    const worker = createPyodideWorker(t);
+    const result = await worker.request({ type: 'runCode', silent: true, ...(captureErrors ? { captureErrors } : {}),
+      code: 'assert 1 == 2, "Sent on retry; the specification sends on decoded."' });
+    assert.equal(result.exitCode, 1);
+    assert.equal(output(worker, 'stderr'), '', 'a silent check streams nothing');
+    if (captureErrors) assert.match(result.errorText, /AssertionError: Sent on retry; the specification sends on decoded\./);
+    else assert.equal('errorText' in result, false);
+    const passing = await worker.request({ type: 'runCode', silent: true, captureErrors, code: 'assert True' });
+    assert.equal(passing.exitCode, 0);
+    assert.equal(passing.errorText, undefined);
+  });
+}
+
+test('an interrupt buffer the page shares raises KeyboardInterrupt in a run that never returns', async t => {
+  const worker = createPyodideWorker(t);
+  // The page sets the shared byte to 2 (SIGINT) while the run loops; here a helper thread does, a second later.
+  await worker.send({ type: 'interruptBuffer', interruptAfterMs: 1000 });
+  // The Studio's platform turns the interrupt into an ordinary error naming the handler, as this code does: a
+  // KeyboardInterrupt that left the run's top level would escape Pyodide's browser loop instead of failing the run.
+  const stopped = await worker.request({ type: 'runCode', code: [
+    'try:',
+    '    while True:',
+    '        pass',
+    'except KeyboardInterrupt:',
+    '    raise RuntimeError("stopped in the loop") from None',
+  ].join('\n') });
+  assert.equal(stopped.exitCode, 1);
+  assert.match(output(worker, 'stderr'), /RuntimeError: stopped in the loop/);
+  const next = await worker.request({ type: 'runCode', code: 'print("runs again")' });
+  assert.equal(next.exitCode, 0, 'the interrupt is spent; the next run is not interrupted');
+  assert.match(output(worker, 'stdout'), /runs again/);
+});
+
+// ---- Architecture Studio programs on the ordinary worker -------------------
+// A Studio design's generated Python program runs in a Pyodide tutorial with no change to the runtime: the tutorial
+// writes its files to /tutorial/ through the ordinary write protocol, Run sends main.py through the ordinary run path,
+// and each handler check is an ordinary Python test command. The platform runs its simulated loop inside that run and
+// sets the browser's loop aside only for its duration, so a worker that ran a Studio program runs every other script
+// exactly as a fresh worker does.
+
+const studioFramework = path.resolve(__dirname, '../../js/architecture-studio/code-frameworks/python');
+
+/** The setup command of a Pyodide tutorial whose files import one another; the Studio tutorial runs it too. */
+const tutorialSetup = "import sys; sys.path.insert(0, '/tutorial')";
+
+/** The relay example's program (`bodies`: stub or solution) with its injected files, and its handler checks. */
+async function studioProgram(bodies) {
+  const { inspectArchitecture, analyzeArchitecture } = await import('../../js/architecture-studio/analysis.mjs');
+  const { studioExamples } = await import('../../js/architecture-studio/examples.mjs');
+  const { buildCodeModel } = await import('../../js/architecture-studio/code-model.mjs');
+  const { codeNames } = await import('../../js/architecture-studio/code-printers/index.mjs');
+  const { printPythonProgram } = await import('../../js/architecture-studio/code-printers/python-program.mjs');
+  const { expectedResults } = await import('../../js/architecture-studio/code-run-results.mjs');
+  const { handlerChecks } = await import('../../js/architecture-studio/code-run-checks.mjs');
+  const model = structuredClone(studioExamples.find(entry => entry.id === 'relay').model);
+  const inspection = inspectArchitecture(model);
+  const code = buildCodeModel(model, inspection);
+  const naming = codeNames('python', code);
+  const files = printPythonProgram(code, naming, model, { bodies, inspection }).files.map(file => ({
+    path: file.path,
+    content: file.injected ? fs.readFileSync(path.join(studioFramework, file.path), 'utf8') : file.content,
+  }));
+  files.push(
+    { path: 'studio_checks.py', content: fs.readFileSync(path.join(studioFramework, 'studio_checks.py'), 'utf8') },
+    { path: 'expected_results.json', content: JSON.stringify(expectedResults(model, analyzeArchitecture(model))) },
+  );
+  return { files, checks: handlerChecks(code, naming) };
+}
+
+async function writeTutorialFiles(worker, files) {
+  for (const file of files) {
+    const reply = await worker.request({ type: 'write', path: `/tutorial/${file.path}`, content: file.content });
+    assert.equal(reply.type, 'write_ok', file.path);
+  }
+}
+
+/** One request's exit code and the output it streamed. */
+async function ran(worker, message) {
+  const start = worker.messages.length;
+  const reply = await worker.request(message);
+  const streamed = type => worker.messages.slice(start).filter(each => each.type === type).map(each => each.text).join('');
+  return { exitCode: reply.exitCode, stdout: streamed('stdout'), stderr: streamed('stderr') };
+}
+
+/** The rows of main.py's comparison table, below its header. */
+function comparisonRows(stdout) {
+  const lines = stdout.split('\n');
+  const header = lines.findIndex(line => /^metric +simulator +this run +verdict +reason$/.test(line));
+  assert.notEqual(header, -1, `no comparison table in:\n${stdout}`);
+  const end = lines.indexOf('', header);
+  return lines.slice(header + 1, end === -1 ? undefined : end);
+}
+
+test('a Studio solution program run through the ordinary Run path matches the simulator on every metric', async t => {
+  const worker = createPyodideWorker(t);
+  const { files } = await studioProgram('solution');
+  assert.equal((await ran(worker, { type: 'runCode', code: tutorialSetup, silent: true })).exitCode, 0);
+  await writeTutorialFiles(worker, files);
+  const run = await ran(worker, { type: 'run', path: '/tutorial/main.py' });
+  assert.equal(run.exitCode, 0, run.stderr);
+  assert.match(run.stdout, /^Ran \d+ of \d+ runs\. /m);
+  const rows = comparisonRows(run.stdout);
+  assert.ok(rows.length > 0, 'the run compared no metric');
+  for (const row of rows) assert.match(row, /  matches(  |$)/, row);
+});
+
+test('a generated handler check runs as a Pyodide tutorial test: the solution passes it and the stub fails it', async t => {
+  const worker = createPyodideWorker(t);
+  const solution = await studioProgram('solution');
+  const stub = await studioProgram('stub');
+  const [check] = solution.checks;
+  assert.ok(check, 'the relay design has no handler check');
+  await writeTutorialFiles(worker, solution.files);
+  const passing = await ran(worker, { type: 'runCode', code: check.command, silent: true });
+  assert.equal(passing.exitCode, 0, `${check.description} failed against the reference solution`);
+  await writeTutorialFiles(worker, stub.files);
+  const failing = await ran(worker, { type: 'runCode', code: check.command, silent: true });
+  assert.notEqual(failing.exitCode, 0, `${check.description} passed against a stub`);
+});
+
+test('a Studio stub program run in the worker stops at its first unwritten handler, naming its file and step', async t => {
+  const worker = createPyodideWorker(t);
+  const { files } = await studioProgram('stub');
+  await ran(worker, { type: 'runCode', code: tutorialSetup, silent: true });
+  await writeTutorialFiles(worker, files);
+  const run = await ran(worker, { type: 'run', path: '/tutorial/main.py' });
+  assert.notEqual(run.exitCode, 0);
+  assert.match(run.stderr, /NotWritten: Receiver\.on_receive is not written yet\. Write it in receiver\.py \(step 1\)\./);
+});
+
+/**
+ * Scripts as ordinary Pyodide tutorials write them, each after the tutorial's setup command: plain output, top-level
+ * await, a task on the running loop, a tutorial module whose name a Studio program also uses, and a snapshot of the
+ * interpreter state a run could leave behind.
+ */
+const ordinaryScripts = [
+  { files: [], code: 'print("hello", 6 * 7)' },
+  { files: [], code: [
+    'import asyncio',
+    'finished = []',
+    'async def work():',
+    '    await asyncio.sleep(0)',
+    '    finished.append("task")',
+    'task = asyncio.create_task(work())',
+    'await asyncio.sleep(0)',
+    'await task',
+    'loop = asyncio.get_running_loop()',
+    'print(type(loop).__name__, finished, asyncio.get_event_loop() is loop, asyncio.current_task() is not None)',
+  ].join('\n') },
+  // The relay program's events.py defines Frame; this tutorial's events.py does not.
+  { files: [{ path: 'events.py', content: 'WHERE = "the ordinary tutorial"\n' }], code: [
+    'import events',
+    'print(getattr(events, "WHERE", None), hasattr(events, "Frame"))',
+  ].join('\n') },
+  { files: [], code: [
+    'import asyncio, os, sys',
+    'print("dont_write_bytecode", sys.dont_write_bytecode)',
+    'print("recursion limit", sys.getrecursionlimit())',
+    'print("other tasks on the running loop", len(asyncio.all_tasks()) - 1)',
+    'print("path", sys.path)',
+    'print("cwd", os.getcwd())',
+  ].join('\n') },
+];
+
+/** Each ordinary script's exit code and output, in a worker that has run the tutorial's setup command. */
+async function ordinaryOutputs(worker) {
+  const outputs = [];
+  for (const { files, code } of ordinaryScripts) {
+    await writeTutorialFiles(worker, files);
+    outputs.push(await ran(worker, { type: 'runCode', code }));
+  }
+  return outputs;
+}
+
+test('ordinary scripts behave in a worker that ran Studio programs exactly as in a fresh worker', async t => {
+  const freshWorker = createPyodideWorker(t);
+  assert.equal((await ran(freshWorker, { type: 'runCode', code: tutorialSetup, silent: true })).exitCode, 0);
+  const fresh = await ordinaryOutputs(freshWorker);
+  assert.deepEqual(fresh.map(output => output.exitCode), ordinaryScripts.map(() => 0), JSON.stringify(fresh));
+
+  const worker = createPyodideWorker(t);
+  const solution = await studioProgram('solution');
+  const stub = await studioProgram('stub');
+  assert.equal((await ran(worker, { type: 'runCode', code: tutorialSetup, silent: true })).exitCode, 0);
+  await writeTutorialFiles(worker, solution.files);
+  assert.equal((await ran(worker, { type: 'run', path: '/tutorial/main.py' })).exitCode, 0);
+  assert.equal((await ran(worker, { type: 'runCode', code: solution.checks[0].command, silent: true })).exitCode, 0);
+  await writeTutorialFiles(worker, stub.files);
+  assert.notEqual((await ran(worker, { type: 'run', path: '/tutorial/main.py' })).exitCode, 0, 'the stub run must stop');
+
+  assert.deepEqual(await ordinaryOutputs(worker), fresh);
+});
+
+test('the Pyodide tutorial runtime has no run path of its own for Studio programs', () => {
+  // The Studio's programs run through the ordinary run, runCode and write messages (tests above); a branch for them in
+  // the runtime would be a path ordinary tutorials could reach. Studio programs are recognisable by their modules.
+  for (const file of ['js/pyodide-worker.js', 'js/tutorial-code.js']) {
+    const source = fs.readFileSync(path.resolve(__dirname, '../..', file), 'utf8');
+    assert.doesNotMatch(source, /studio_(?:platform|framework|checks)|SimulatedLoop|run_experiment/, file);
+  }
+});

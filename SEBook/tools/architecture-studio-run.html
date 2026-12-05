@@ -1,0 +1,90 @@
+---
+title: "Write and run in Python"
+permalink: /SEBook/tools/architecture-studio-run
+---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Write and run in Python · Architecture Studio</title>
+  {% include ai-training-opt-out-meta.html %}
+  {% include print-light-controller.html %}
+  <script>
+    // Apply the Studio's theme before paint: the Studio opens this page with `?dark=0|1`.
+    (function () {
+      var params = new URLSearchParams(window.location.search);
+      if (params.get('dark') === '1') document.documentElement.classList.add('dark-mode');
+    })();
+  </script>
+  <link rel="stylesheet" href="{{ '/css/tutorial.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/css/tutorial-file-tree.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/css/refactoring-dialogs.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/css/architecture-studio-run.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/css/print-light.css' | relative_url }}">
+</head>
+<body>
+  <a class="studio-run-skip" href="#studio-run-workspace">Skip to the tutorial workspace</a>
+  <header class="studio-run-header">
+    <div class="studio-run-title-group">
+      <h1 id="studio-run-title">Write and run in Python</h1>
+      <p class="studio-run-context" data-studio-run-design>A design from Architecture Studio</p>
+    </div>
+    <p class="studio-run-status" role="status" data-studio-run-status>Waiting for the design from Architecture Studio…</p>
+  </header>
+
+  <main id="main-content" class="studio-run-main">
+    <p class="studio-run-notice" data-studio-run-direct hidden>This page writes and runs a design that is open in
+      <a href="{{ '/SEBook/tools/architecture-studio' | relative_url }}">Architecture Studio</a>. Open your design there,
+      show any element as Code, and choose Write and run in Python.</p>
+    <section class="studio-run-notice" data-studio-run-carried aria-labelledby="studio-run-carried-title" hidden>
+      <h2 id="studio-run-carried-title">Your earlier work on this design</h2>
+      <p data-studio-run-carried-text></p>
+    </section>
+    <details class="studio-run-notice studio-run-comparison" data-studio-run-comparison hidden>
+      <summary data-studio-run-comparison-summary>Last run compared with the simulator</summary>
+      <p data-studio-run-comparison-tolerance></p>
+      <div class="studio-run-table-scroll" role="region" tabindex="0" aria-labelledby="studio-run-comparison-caption">
+        <table>
+          <caption id="studio-run-comparison-caption">Last run compared with the simulator</caption>
+          <thead>
+            <tr>
+              <th scope="col">Metric</th>
+              <th scope="col">Python run</th>
+              <th scope="col">Simulator</th>
+              <th scope="col">Verdict</th>
+              <th scope="col">Reason</th>
+            </tr>
+          </thead>
+          <tbody data-studio-run-comparison-rows></tbody>
+        </table>
+      </div>
+    </details>
+    <div id="studio-run-workspace" class="studio-run-workspace" tabindex="-1"
+         data-worker-path="{{ '/js/pyodide-worker.js' | relative_url }}"
+         data-isolation-worker="{{ '/coi-serviceworker.js' | relative_url }}"
+         data-tab-popup="{{ '/tutorial-tab-popup.html' | relative_url }}"
+         data-instructions-popup="{{ '/tutorial-instructions-popup.html' | relative_url }}"
+         data-pane-popup="{{ '/tutorial-pane-popup.html' | relative_url }}"
+         data-output-popup="{{ '/tutorial-output-popup.html' | relative_url }}"
+         data-debugger-popup="{{ '/tutorial-debugger-popup.html' | relative_url }}"></div>
+    <div class="studio-run-print" data-studio-run-print></div>
+  </main>
+
+  <script src="{{ '/js/monaco-sebook-langs.js' | relative_url }}"></script>
+  <script src="{{ '/js/monaco-focus-exit.js' | relative_url }}"></script>
+  <script src="{{ '/js/python-ast-service.js' | relative_url }}"></script>
+  <script src="{{ '/js/tutorial-refactorings.js' | relative_url }}"></script>
+  <script src="{{ '/js/tutorial-popout-manager.js' | relative_url }}"></script>
+  <script src="{{ '/js/tutorial-instructions-rail.js' | relative_url }}"></script>
+  <script src="{{ '/js/parsons-grading.js' | relative_url }}"></script>
+  <script src="{{ '/js/tutorial-quiz.js' | relative_url }}"></script>
+  <script src="{{ '/js/tutorial-inline-markdown.js' | relative_url }}"></script>
+  <script src="{{ '/js/keyboard-shortcut-labels.js' | relative_url }}"></script>
+  <script src="{{ '/js/monaco-loader.js' | relative_url }}"></script>
+  <script src="{{ '/js/tutorial-file-tree.js' | relative_url }}"></script>
+  <script src="{{ '/js/tutorial-code.js' | relative_url }}"></script>
+  <script src="{{ '/js/coi-serviceworker-client.js' | relative_url }}"></script>
+  <script type="module" src="{{ '/js/architecture-studio/run-page.mjs' | relative_url }}"></script>
+</body>
+</html>

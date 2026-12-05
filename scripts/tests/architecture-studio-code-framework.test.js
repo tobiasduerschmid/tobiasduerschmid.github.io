@@ -421,6 +421,12 @@ const casesOfSomeLanguages = {
     why: 'only C++ frees a component while the platform clock still holds its actions; the others collect garbage' },
   'the overflow setting drop means drop newest and block means block': { in: ['cpp'],
     why: 'the looped settings table above checks it for every language' },
+  ...Object.fromEntries([
+    'work advances simulated time', 'work holds the host slot while it waits', 'pick with one weight draws nothing',
+    'pick follows weights', 'pick without positive weights raises', 'component takes failure parameters',
+    'after runs on the platform clock', 'watchdogs take failure parameters',
+  ].map(name => [name, { in: ['python'],
+    why: 'only Python runs a design, so only its framework has the handler vocabulary and the failure parameters' }])),
 };
 
 const caseName = name => name.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
