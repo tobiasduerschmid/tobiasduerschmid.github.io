@@ -3,11 +3,12 @@ import '../vendor/dompurify/3.4.17/purify.min.js';
 
 const escaped = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 const markdown = new Marked({ renderer: {
-  html: ({ text }) => escaped(text),
+  // Markdown has no underline syntax, so accept only the exact tags the editor writes.
+  html: ({ text }) => text === '<u>' || text === '</u>' ? text : escaped(text),
   image: ({ text }) => escaped(text),
 } });
 const allowed = ['a', 'blockquote', 'br', 'code', 'del', 'em', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hr',
-  'li', 'ol', 'p', 'pre', 'strong', 'table', 'thead', 'tbody', 'th', 'td', 'tr', 'ul'];
+  'li', 'ol', 'p', 'pre', 'strong', 'table', 'thead', 'tbody', 'th', 'td', 'tr', 'u', 'ul'];
 
 export function formattedText(text) {
   const fragment = window.DOMPurify.sanitize(markdown.parse(text), {

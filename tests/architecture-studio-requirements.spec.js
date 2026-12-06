@@ -203,12 +203,14 @@ test('a user story combines structured criteria and rich free text across reload
   await prose.fill('Explain missing frames.');
   await prose.selectText();
   await prose.press('Control+i');
+  await prose.press('Meta+u');
   await a11yCheckpoint(page, 'Writing a user story with two kinds of acceptance criteria', { feature: 'architecture-studio', include: '[data-architecture-studio]' });
   await button(panel, 'Save functional requirement').click();
   await expect(panel).toContainText('As a mission operator, I want to retrieve a frame so that I can investigate a signal loss.');
   await page.reload();
   await chooseView(studio, 'Requirements');
   await expect(panel.getByText('Explain missing frames.', { exact: true })).toHaveCSS('font-style', 'italic');
+  await expect(panel.locator('u').filter({ hasText: 'Explain missing frames.' })).toBeVisible();
   await expect(panel.getByText('I see its timestamp', { exact: true })).toBeVisible();
   await button(panel, 'Edit').click();
   await expect(panel.getByRole('textbox', { name: 'When', exact: true })).toHaveValue('I search for its identifier');

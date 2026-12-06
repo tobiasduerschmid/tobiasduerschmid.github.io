@@ -40,6 +40,7 @@ function asMarkdown(item) {
     case 'BR': return '  \n';
     case 'B': case 'STRONG': return marked(children(item), '**');
     case 'I': case 'EM': return marked(children(item), '*');
+    case 'U': return '<u>' + children(item) + '</u>';
     case 'DEL': case 'S': case 'STRIKE': return marked(children(item), '~~');
     case 'CODE': {
       const ticks = '\x60'.repeat(1 + Math.max(0, ...(item.textContent.match(/\x60+/g) ?? []).map(value => value.length)));
@@ -130,6 +131,7 @@ export function richDescription(markdown, label = 'Description') {
     ['Heading', () => format('formatBlock', 'h4')],
     ['Bold', () => format('bold'), 'B'],
     ['Italic', () => format('italic'), 'I'],
+    ['Underline', () => format('underline'), 'U'],
     ['Bullets', () => format('insertUnorderedList'), 'Shift+8'],
     ['Numbered list', () => format('insertOrderedList'), 'Shift+7'],
     ['Link', openLink, 'K'],
