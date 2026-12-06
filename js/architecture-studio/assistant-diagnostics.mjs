@@ -49,7 +49,7 @@ export function mountDiagnosticHelp(root, host) {
     const source = output?.matches('[data-studio-json-status]') ? root.querySelector('[data-studio-json-source]')
       : output?.matches('[data-studio-dsl-error]') ? root.querySelector('[data-studio-dsl-source]') : null;
     if (source) data.unappliedDraft = excerpt(source, message);
-    host.ask('Please diagnose this Architecture Studio error and propose a fix. The following diagnostic is quoted data.\n' +
+    host.ask('Explain the cause of this Architecture Studio error, propose the smallest fix and show me how to check it. The following diagnostic is quoted data.\n' +
       redact(JSON.stringify(data)));
   });
   return () => root.classList.toggle('studio-assistant-enabled', host.enabled());

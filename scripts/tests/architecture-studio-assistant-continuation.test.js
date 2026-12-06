@@ -105,6 +105,7 @@ for (const [provider, model, summaryModel] of [
     const [summary, ...analysis] = bodies;
     assert.equal(summary.model, summaryModel);
     assert.equal(summary.tools, undefined);
+    assert.doesNotMatch(summary.instructions ?? summary.system, /teaching assistant/i);
     assert.equal(analysis.length, 2);
     for (const request of analysis) {
       assert.equal(request.model, model);
@@ -139,7 +140,7 @@ test('a compaction failure keeps user constraints and the latest raw turn availa
   const { input } = bodies[1];
   assert.equal(input.findLast(item => item.role === 'assistant').content, 'Measure the current uplink first.');
   const notes = input.find(item => item.content.includes(firstRequest));
-  assert.match(notes.content, /baseline uses all three devices/);
+  assert.match(notes.content, /ThinkMate[^\n]*baseline uses all three devices/);
 });
 
 test('an interrupted parallel experiment and a provider outage can be retried with the same continuation', async () => {

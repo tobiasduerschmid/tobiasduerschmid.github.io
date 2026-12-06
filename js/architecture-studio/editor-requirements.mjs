@@ -92,7 +92,7 @@ export function mountRequirements(root, host) {
       content.append(heading,
         node('p', 'Start with a functional requirement. Add a quality scenario to describe how well the system should respond. You can connect it to a model later.'));
       if (host.enabled()) content.append(button('Draft with assistant', () => host.ask(
-        'Propose functional requirements and measurable six-part quality scenarios for this idea. Explain the targets and assumptions. My idea is ')));
+        'Draft one user story and a linked six-part quality scenario for review. Explain the proposed target and give me one assumption to check. My idea is ')));
     } else {
       const { kind, id } = selected;
       const functional = kind === 'requirements';
@@ -108,7 +108,7 @@ export function mountRequirements(root, host) {
         }
         links.append(button('Add linked scenario', () => start('scenarios', { requirement: id })));
         if (host.enabled()) links.append(button('Suggest scenarios', () => host.ask(
-          'Propose six-part quality scenarios for ' + id + ', with measurable targets and the rationale for each threshold.')));
+          'Suggest two risks for ' + id + '. Draft one measurable six-part quality scenario for review. Show me how to choose a target for the other risk.')));
         content.append(links);
       } else {
         content.append(node('p', scenarioSentence(item), 'studio-scenario-sentence'), scenarioDetails(model, item));

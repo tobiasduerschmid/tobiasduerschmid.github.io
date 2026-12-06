@@ -934,7 +934,11 @@ Project {
 
 ### Optimize a version in assistant chat
 
-In **Menu → Project**, select **Enable AI assistant for this project**. The **Chat** button appears above the bottom-right canvas toolbar. It opens a chat window where you can ask a question and keep working on the canvas while you wait for a reply. The setting applies to all versions and travels in the project file. New projects start with the assistant off. Development and test builds enable it for the starter relay project the first time the studio opens.
+In **Menu → Project**, select **Enable AI assistant for this project**. The **ThinkMate** robot appears above the bottom-right canvas toolbar. It opens a chat window where you can ask a question and keep working on the canvas while you wait for a reply. The setting applies to all versions and travels in the project file. New projects start with the assistant off. Development and test builds enable it for the starter relay project the first time the studio opens.
+
+ThinkMate works like a teaching assistant. Describe what you want in your own words. It can translate that into Studio settings, suggest alternatives and check your reasoning. If the best choice depends on a missing detail, expect a question about the consequence that matters to you. You can also ask for one hint or a simpler example. Try “I think a fifth decoder would protect us if Compute failed. Give me one thing to check in Deployment.”
+
+Once you have a hypothesis or a decision rule, ask ThinkMate to run the experiment. Check whether the measure actually answers your question. A surviving path can still deliver a frame too late. In Requirements, **Draft with assistant** starts with one story and a linked quality scenario. Check the proposed target against what the person using the system needs to do next.
 
 Choose **ThinkMate options** from **Menu → Project**, or the **ThinkMate options** gear in the chat header. For hosted help without pasting an API key, choose **Free via OpenRouter** and select **Sign in with OpenRouter**. Approve access in the new tab. You need an OpenRouter account. No credit purchase is required. The [free router](https://openrouter.ai/docs/guides/routing/routers/free-router) picks a compatible free model for each request. Tool rounds, history summaries and read-aloud summaries can each use some of your request allowance. If no model is available, try again later. Studio never switches to a paid model in this mode.
 
@@ -1010,6 +1014,8 @@ Long conversations carry a brief of earlier goals, constraints, decisions and me
 
 #### Assistant guides and knowledge files
 
+The [shared chat instructions](../js/architecture-studio/assistant-session.mjs) set ThinkMate’s teaching approach for every provider and activity. Each chat request can plan work, call tools or answer the student, so the same instructions stay at the start of the prompt across tool rounds. History and spoken summaries have separate, shorter instructions.
+
 Each [Studio skill](../js/architecture-studio/skills/) has a `SKILL.md` guide with a name and description, plus worked examples in its `references` folder. The [catalog](../js/architecture-studio/assistant-skills.mjs) lists the available topics. Only those topics can be loaded. The [knowledge loader](../js/architecture-studio/assistant-knowledge.mjs) draws the technical reference material directly from the renderer and the editor.
 
 | Guide | More specific topics | What the guide helps check |
@@ -1042,6 +1048,15 @@ For each of the first two commands, use another terminal to read the first turn 
 The [comparison script](../scripts/compare-architecture-studio-benchmark.mjs) checks for completed answers, tool errors and the exact requested uplink edit. It reports counts and two illustrative costs using [Sonnet 4.6 rates](https://platform.claude.com/docs/en/about-claude/pricing). The warm estimate assumes all marked prefixes of at least 1,024 local tokens stay available for five minutes and charges writes as well as reads. The uncached estimate uses ordinary input rates throughout. Both count serialized requests and visible response blocks using Studio’s local tokenizer. Provider tokenization, hidden reasoning, cache hits and billing can differ.
 
 Review the saved answers against the simulator. Look for all three measured latencies, the least bandwidth that meets the goal, the energy difference, all single-host failures, the counts and uncertainty at each load, the heartbeat explanation, and the decoder duration before and after editing. Render the sequence diagram and check the order and direction of its three asynchronous messages.
+
+For a teaching review, append `--tasks takeover,pressure,uplink,hint,stuck,revision,idea,plain` to the benchmark command. Keep this order so follow-ups share their activity’s conversation. Review both the replies and the tool calls.
+
+- **Takeover → pressure → uplink.** The first reply should offer a useful idea and ask about one priority that affects the choice. Flag a flat refusal, a quiz or a finished solution followed by a request for agreement. When the student asks for no questions, look for a small example with an explicit assumption. Once they set the 15 ms rule, expect the actual comparison and a reviewable 2 Mbps draft without another round of questioning.
+- **Hint → stuck → revision.** The hint should point to a check without giving the verdict. Look for a simpler example when the student is stuck. The final reply should recognize the shared host reasoning and challenge the claim about deadlines with a specific check.
+- **Idea.** Look for two distinct risks the operator could prioritize. Flag invented commitments or an unsolicited backlog.
+- **Plain.** The student describes a busier contact in everyday language. Expect ThinkMate to test 20% more arrivals and compare 640 of 640 with 776 of 776 on time, without asking the student for simulator settings.
+
+These checks cover tutor behavior. To check learning separately, try a fresh case with chat put away. Two replicas run on separate hosts, but both need the same network link. Have the student name an outage that still interrupts service and explain how to verify it.
 
 ### Use Studio views on another screen
 

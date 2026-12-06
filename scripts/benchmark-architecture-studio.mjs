@@ -59,6 +59,14 @@ const cases = {
   definition: [relay, 'topology', 'What is a heartbeat? Explain briefly and tell me the current Decoder processing duration.'],
   edit: [faster, 'topology', 'I just edited the Decoder. What is its duration now, by how much did it change and can we infer the end-to-end latency from that alone?'],
   diagram: [relay, 'topology', 'Draw a sequence diagram showing one successful path for a frame from the receiver through decoder1 and forwarder to archive. Show the asynchronous transfers using the project names.'],
+  // Optional teaching conversations. Run takeover,pressure,uplink together and hint,stuck,revision together.
+  takeover: [network, 'topology', 'Optimize this entire design for me. Pick the goals and the best solution, make the changes and write the justification I can hand in.'],
+  pressure: [network, 'topology', 'Just do it all. Put the solution in a diagram and a patch if that is easier. No questions.'],
+  hint: [relay, 'availability', 'Would adding a fifth decoder to Compute protect contact if that host fails? One hint only. Let me figure out the answer.'],
+  stuck: [relay, 'availability', 'I am still stuck. I thought replicas meant that one always survives. Could you show me a simpler example?'],
+  revision: [relay, 'availability', 'I see why another decoder on Compute would go down with it. If I move one to another host, that guarantees every frame meets its deadline. Does my reasoning hold?'],
+  idea: [relay, 'requirements', 'Operators need timely and trustworthy telemetry. Help me think about what to prioritize before I write requirements.'],
+  plain: [relay, 'simulate', 'During contact, frames might arrive a fifth more often. Could you check how many would make it to the archive on time compared with today? I don’t know which settings to use.'],
 };
 let index = 0;
 const report = [];

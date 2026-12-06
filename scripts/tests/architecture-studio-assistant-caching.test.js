@@ -22,6 +22,36 @@ function reply(provider, items) {
     : { content: items ?? content });
 }
 
+function chatInstructions(request) {
+  return request.instructions ?? request.system?.[0].text ?? request.input.find(message => message.role === 'developer')?.content[0].text;
+}
+
+test('ThinkMate can plan and answer with the same teaching guidance on every route without loading skills', async () => {
+  const { optimizeArchitecture } = await session;
+  const { blankModel } = await modelModule;
+  const prefixes = new Set();
+  for (const provider of ['openai', 'anthropic', 'openrouter', 'free']) {
+    const protocol = provider === 'anthropic' ? 'anthropic' : 'openai';
+    const requests = [];
+    await optimizeArchitecture({ provider, apiKey, design: blankModel(), prompt: 'Which tradeoffs should we consider here?' }, {
+      readSkill: async () => { throw new Error('Offline'); },
+      async fetchRequest(_url, { body }) {
+        requests.push(JSON.parse(body));
+        return reply(protocol, requests.length === 1 ? [call(protocol, 'lookup', 'read_studio', { source: 'dsl' })] : undefined);
+      },
+    });
+    assert.equal(requests.length, 2);
+    for (const request of requests) {
+      const instructions = chatInstructions(request);
+      assert.match(instructions, /teaching assistant/i);
+      prefixes.add(instructions);
+      const dialogue = (request.input ?? request.messages).filter(message => message.role !== 'developer');
+      assert.doesNotMatch(JSON.stringify(dialogue), /teaching assistant/i);
+    }
+  }
+  assert.equal(prefixes.size, 1);
+});
+
 for (const [provider, model] of [['openai', 'gpt-4.1-mini'], ['openai', 'gpt-6.2-sol'], ['anthropic', 'claude-sonnet-4-6']]) {
   test(model + ' keeps a stable prompt and appends one batch of skill and project evidence', async () => {
     const { optimizeArchitecture } = await session;
@@ -57,7 +87,8 @@ for (const [provider, model] of [['openai', 'gpt-4.1-mini'], ['openai', 'gpt-6.2
     assert.match(loaded, /## design-review\/ownership/);
     assert.match(loaded, /## simulation\/metrics/);
     assert.ok(!JSON.stringify(requests).includes(apiKey));
-    const fixed = first.instructions ?? first.system?.[0].text ?? initial[0].content[0].text;
+    const fixed = chatInstructions(first);
+    assert.match(fixed, /teaching assistant/i);
     assert.match(fixed, /INVEST/);
     assert.doesNotMatch(fixed, /Octavia Butler|Private test design|# ArchUML Syntax Reference/);
     const snapshot = initial.find(item => JSON.stringify(item.content).includes('Private test design'));

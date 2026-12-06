@@ -143,6 +143,7 @@ test('a DSL error only goes to an enabled assistant on request and preserves an 
   await button(studio, 'Ask assistant to fix').click();
   await expect(chat).toContainText('Restore the missing System declaration.');
   await expect(field(chat, 'Message')).toHaveValue('Question in progress');
+  await expect(chat).toContainText(/cause.*fix.*check/i);
   expect(body).toContain('broken source');
   expect(body).not.toContain('sk-test-private-key');
   expect(body).not.toContain('private-test-credential');
@@ -222,6 +223,7 @@ test('assistant-created stories are reviewed as formatted requirements and can b
   const panel = requirements(studio);
   await button(panel, 'Draft with assistant').click();
   const chat = studio.getByRole('region', { name: 'ThinkMate', exact: true });
+  await expect(field(chat, 'Message')).toHaveValue(/one user story.*linked.*scenario.*assumption to check/i);
   await button(chat, 'ThinkMate options').click();
   const dialog = page.getByRole('dialog', { name: 'ThinkMate options' });
   await field(dialog, 'API key').fill('private-test-credential');
@@ -240,6 +242,9 @@ test('assistant-created stories are reviewed as formatted requirements and can b
   await button(review, 'Apply accepted changes').click();
   await expect(panel.getByRole('heading', { name: 'Receive telemetry' })).toBeVisible();
   await expect(panel).not.toContainText('Transmit telemetry');
+  await button(chat, 'Minimize chat').click();
+  await button(panel, 'Suggest scenarios').click();
+  await expect(field(chat, 'Message')).toHaveValue(/FR-1.*one measurable.*scenario.*choose a target/i);
   await button(chat, 'Minimize chat').click();
   await button(panel, 'Edit').click();
   await expect(field(panel, 'As a')).toHaveValue('mission operator');

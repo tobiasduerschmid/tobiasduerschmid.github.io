@@ -78,6 +78,7 @@ for (const [provider, model, expectedModel] of [
     assert.deepEqual(spending.record.mock.calls.map(call => call.arguments.slice(0, 2)), [[provider, expectedModel]]);
     assert.deepEqual(payload.input || payload.messages, [{ role: 'user', content: text }]);
     assert.equal(payload.tools, undefined);
+    assert.doesNotMatch(payload.instructions ?? payload.system, /teaching assistant/i);
     assert.ok((payload.max_tokens || payload.max_output_tokens) <= 512);
     assert.equal(requests[0].body.includes(common.apiKey), false);
   });
