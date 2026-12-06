@@ -6,6 +6,22 @@ const button = (area, name) => area.getByRole('button', { name, exact: true });
 const requirements = area => area.getByRole('region', { name: 'Requirements', exact: true });
 const field = (area, name) => area.getByLabel(name, { exact: true });
 
+test('bold combines with italic before typing and persists after saving', async ({ page }) => {
+  const studio = await openStudio(page);
+  await chooseView(studio, 'Requirements');
+  const panel = requirements(studio);
+  await button(panel, '+ Functional requirement').click();
+  await field(panel, 'Title').fill('Archive retention');
+  const editor = panel.getByRole('textbox', { name: 'Description' });
+  await editor.press('Meta+b');
+  await editor.press('Meta+i');
+  await page.keyboard.insertText('Keep every frame.');
+  await button(panel, 'Save functional requirement').click();
+  const description = panel.getByText('Keep every frame.', { exact: true });
+  await expect(description).toHaveCSS('font-weight', '700');
+  await expect(description).toHaveCSS('font-style', 'italic');
+});
+
 test('requirement formatting shortcuts preserve the selection, focus and saved formatting', async ({ page }) => {
   const studio = await openStudio(page);
   await chooseView(studio, 'Requirements');

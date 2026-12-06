@@ -93,6 +93,8 @@ export function richDescription(markdown, label = 'Description') {
   function restoreSelection() {
     linkTools.hidden = address.disabled = true;
     notice.textContent = '';
+    // Resetting a live caret would clear the browser's pending typing styles.
+    if (body.ownerDocument.activeElement === body) return;
     body.focus();
     if (range && body.contains(range.commonAncestorContainer)) {
       const selection = window.getSelection();
