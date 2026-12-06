@@ -84,6 +84,8 @@ test('Results waits for a run, and Show on diagram checks it and selects the ele
 });
 
 test('editing the design or loading an example clears the result rows, and Results stays on for the next run', async ({ page }) => {
+  // With Auto-run off (it is on by default), an edit leaves the results stale until the next run.
+  await page.addInitScript(() => localStorage.setItem('architecture-studio-auto-run', '0'));
   const studio = await openStudio(page);
   await run(studio);
   await chooseView(studio, 'Architecture');
@@ -145,4 +147,25 @@ test('the overlay control reflows at 320 px without horizontal scroll', async ({
   await expect(overlayOn(studio, 'receiver')).toHaveText('contact arrives at receive');
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
     { message: 'the page must not scroll sideways' }).toBeLessThanOrEqual(0);
+});
+
+test('the overlays a student checks are remembered across a reload', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const studio = await openStudio(page);
+  await openOverlays(studio);
+  await overlayChoice(studio, 'Workloads').check();
+  await overlayChoice(studio, 'Results').check();
+  await page.reload();
+  await expect(button(canvas(studio), 'receiver')).toBeVisible();
+  await openOverlays(studio);
+  await expect(overlayChoice(studio, 'Workloads')).toBeChecked();
+  await expect(overlayChoice(studio, 'Results')).toBeChecked();
+  await expect(overlayChoice(studio, 'Allocation')).not.toBeChecked();
+  // Unchecking is remembered too.
+  await overlayChoice(studio, 'Workloads').uncheck();
+  await page.reload();
+  await expect(button(canvas(studio), 'receiver')).toBeVisible();
+  await openOverlays(studio);
+  await expect(overlayChoice(studio, 'Workloads')).not.toBeChecked();
+  await expect(overlayChoice(studio, 'Results')).toBeChecked();
 });

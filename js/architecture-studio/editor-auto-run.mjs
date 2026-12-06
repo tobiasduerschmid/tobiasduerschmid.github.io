@@ -3,25 +3,25 @@
  * simulation in the background, a moment after the edits pause, so the results update where they are shown (Results,
  * the Results overlay) without pressing Run or leaving the diagram.
  *
- * The switch shows once the open design has run (`offered`), and always while it is on, so it can be turned off. Its
- * state is a preference in this browser: `architecture-studio-auto-run` holds "1" while it is on and is absent while it
- * is off (listed on /cookies/ and /settings/).
+ * Auto-run is on by default. The switch shows once the open design has run (`offered`), and always while it is on, so
+ * it can be turned off. Its state is a preference in this browser: `architecture-studio-auto-run` holds "0" after the
+ * student turned it off and is absent while it is on, the default (listed on /cookies/ and /settings/).
  */
 export const autoRunStorageKey = 'architecture-studio-auto-run';
 export const autoRunDelay = 600;
 
 function readPreference(storage) {
   try {
-    return storage.getItem(autoRunStorageKey) === '1';
+    return storage.getItem(autoRunStorageKey) !== '0';
   } catch {
-    return false;
+    return true;
   }
 }
 
 function writePreference(storage, on) {
   try {
-    if (on) storage.setItem(autoRunStorageKey, '1');
-    else storage.removeItem(autoRunStorageKey);
+    if (on) storage.removeItem(autoRunStorageKey);
+    else storage.setItem(autoRunStorageKey, '0');
   } catch {
     // Without storage the switch still works for this visit.
   }
@@ -40,8 +40,11 @@ export function mountStudioAutoRun(root, host, { delay = autoRunDelay } = {}) {
   let offered = false;
   let timer;
 
+  // Once shown, the switch stays for the visit: turning it off before any run must not make it vanish under focus.
+  let shown = false;
   function render() {
-    button.hidden = !on && !offered;
+    shown = shown || on || offered;
+    button.hidden = !shown;
     button.setAttribute('aria-pressed', String(on));
   }
 
