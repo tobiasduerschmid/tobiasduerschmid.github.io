@@ -3,6 +3,7 @@
 // tokens, and knows no element kind: which lines are in focus comes from `codeFocus`, where a link leads from the line
 // map, and where Show in diagram goes from `diagramLocationOf`. The design's code shows at once; the framework classes
 // a focus names show when the framework source has loaded.
+import { showStudioError } from './assistant-diagnostics.mjs';
 import { buildCodeModel, codeFocus } from './code-model.mjs';
 import { frameworkClassNames, loadFramework } from './code-framework.mjs';
 import { codeLanguages, codeLiteral, codeNames, printUnit, syntaxTokens } from './code-printers/index.mjs';
@@ -258,7 +259,7 @@ export function mountCodeView(root, host) {
       shownFramework.forEach((shownClass, index) => {
         const region = regions.get(shownClass.concept);
         if (!region) {
-          slots[index].lastChild.textContent = unloadedMessage;
+          showStudioError(slots[index].lastChild, unloadedMessage);
           return;
         }
         const inFocus = line => Boolean(line.part && shownClass.focus?.includes(line.part));
@@ -269,7 +270,7 @@ export function mountCodeView(root, host) {
       });
     }, () => {
       if (shownIn !== rendering) return;
-      for (const slot of slots) slot.lastChild.textContent = unloadedMessage;
+      for (const slot of slots) showStudioError(slot.lastChild, unloadedMessage);
     });
     return slots;
   }
@@ -372,7 +373,7 @@ export function mountCodeView(root, host) {
       await navigator.clipboard.writeText(copyParts.join('\n\n'));
       status.textContent = 'Code copied.';
     } catch {
-      status.textContent = 'The code could not be copied. Select it in the code block and copy it there.';
+      showStudioError(status, 'The code could not be copied. Select it in the code block and copy it there.');
     }
   });
   runButton.addEventListener('click', () => {
@@ -381,9 +382,9 @@ export function mountCodeView(root, host) {
     const opened = openRunPage(host.getModel(), {
       url: runButton.dataset.studioCodeRunUrl,
       dark: document.documentElement.classList.contains('dark-mode'),
-      onError: message => { status.textContent = message; },
+      onError: message => showStudioError(status, message),
     });
-    if (!opened) status.textContent = popupBlockedMessage;
+    if (!opened) showStudioError(status, popupBlockedMessage);
   });
   language.addEventListener('change', () => {
     pageLanguage = language.value;

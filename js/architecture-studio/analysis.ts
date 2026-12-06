@@ -20,6 +20,7 @@ import { monitoringExpectations } from './watch.ts';
 import type { WatchExpectation } from './watch.ts';
 export { detectionBounds, isMonitoringKind } from './watch.ts';
 export type { WatchExpectation } from './watch.ts';
+export { checkScenario, scenarioChecks } from './scenario-checks.mjs';
 export { assessArchitectureReview } from './architecture-review.ts';
 export type * from './architecture-review.ts';
 

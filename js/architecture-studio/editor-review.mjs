@@ -1,6 +1,8 @@
+import { showStudioError, fixButton } from './assistant-diagnostics.mjs';
 import { assessArchitectureReview } from './analysis.mjs';
 import { fieldGrid, node, numberField, readFields, wrapField } from './editor-forms.mjs';
 import { number } from './editor-results.mjs';
+import { checkScenario, scenarioTarget } from './scenario-checks.mjs';
 import { reviewSections } from './review-schema.mjs';
 
 function reviewField(spec, value, options) {
@@ -56,10 +58,14 @@ export function mountArchitectureReview(root, host) {
         milestone: [] }[spec.type];
       fields[spec.key] = reviewField(spec, record[spec.key], options);
     }
+    if (record.metric && record.metric !== 'manual') {
+      fields.measure.control.readOnly = true;
+      fields.measure.control.value = scenarioTarget(record);
+    }
     bindMilestones(record.milestone);
     fields.workload?.control.addEventListener('change', () => bindMilestones());
     const help = { modules: 'List module and component type IDs separated by commas. Layer 1 is the base. A module may use peers and the layer immediately below.',
-      scenarios: 'Describe the six parts of a quality scenario. A workload or output milestone can supply measurements from the current run.',
+      scenarios: 'Describe the six parts of a quality scenario. Open Requirements to set a numeric target and check its evidence.',
       decisions: 'Record the driver, alternatives and choice. Include observed evidence, assumptions, risks and a condition for revisiting the choice.' };
     get('fields').replaceChildren(node('p', help[kind.value], 'studio-help'), fieldGrid(fields));
     remove.disabled = !record.id;
@@ -75,13 +81,23 @@ export function mountArchitectureReview(root, host) {
     const listed = Object.values(model.review ?? {}).some(rows => rows.length);
     if (!listed) { findings.replaceChildren(); return; }
     const issues = assessArchitectureReview(model);
-    const rows = issues.map(item => node('li', `${item.id} — ${item.message}`));
+    const rows = issues.map(item => {
+      const row = node('li', item.id + ' — ' + item.message);
+      row.append(' ', fixButton(row.textContent));
+      return row;
+    });
     const list = node('ul');
     list.append(...rows);
     const content = [node('h3', 'Review checks'), rows.length ? list : node('p', 'Record references and layer rules pass.')];
     for (const scenario of model.review?.scenarios ?? []) {
       if (!scenario.workload) continue;
-      const run = evidence?.find(item => item.id === scenario.workload);
+      if (scenario.metric && scenario.metric !== 'manual') {
+        const check = checkScenario(model, scenario, evidence);
+        const outcome = check.actual == null ? '' : ' · ' + number(check.actual) + ' ' + check.unit;
+        content.push(node('p', scenario.id + ' · ' + scenarioTarget(scenario) + ' · ' + check.status + outcome));
+        continue;
+      }
+      const run = evidence?.simulated.workloads.find(item => item.id === scenario.workload);
       const outcome = scenario.milestone ? run?.observations?.find(item => item.id === scenario.milestone) : run;
       const message = outcome ? `${outcome.onTime} of ${outcome.eligible} eligible originals on time; observed mean ${number(outcome.latency.meanMs)} ms.`
         : 'Run the current design to see measurements for this reference.';
@@ -101,8 +117,12 @@ export function mountArchitectureReview(root, host) {
     const values = Object.fromEntries(Object.entries(readFields(fields)).filter(([, value]) =>
       value !== '' && value !== null && (!Array.isArray(value) || value.length)));
     if (!saved.value && records().some(item => item.id === values.id)) {
-      status.textContent = 'This record ID already exists. Select the saved record to edit it.';
+      showStudioError(status, 'This record ID already exists. Select the saved record to edit it.');
       return;
+    }
+    const original = records().find(item => item.id === saved.value);
+    for (const { key } of reviewSections[kind.value].extensions ?? []) {
+      if (original?.[key] !== undefined) values[key] = original[key];
     }
     save(saved.value ? records().map(item => item.id === saved.value ? values : item) : [...records(), values], values.id);
   });
@@ -116,6 +136,6 @@ export function mountArchitectureReview(root, host) {
       refreshRecords(reset ? '' : saved.value);
       refreshFindings();
     },
-    evidence(workloads) { evidence = workloads; if (model) refreshFindings(); },
+    evidence(result) { evidence = result; if (model) refreshFindings(); },
   };
 }

@@ -833,6 +833,7 @@ export function mountDiagramSurface(viewport, callbacks, { readOnly = false } = 
     const placement = point ?? diagramPlacement(geometry, boxes, preferred);
     endConnection();
     showAttachmentChooser(document, definition, {
+      studio: viewport.closest('[data-architecture-studio]'),
       commit: choice => callbacks.createAttached(endpoint, choice, placement),
       close: added => {
         if (typeof added === 'string') {

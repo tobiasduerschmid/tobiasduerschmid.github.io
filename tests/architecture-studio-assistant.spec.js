@@ -373,6 +373,41 @@ test('an assistant reply uses semantic Markdown and an accessible inline archite
   await a11yCheckpoint(page, 'Formatted chat reply with a sequence diagram', { feature: 'architecture-studio', include: '[data-assistant-chat]' });
 });
 
+test('chat repairs mixed sequence notation and sends the diagram and design guidance', async ({ page }) => {
+  const studio = await openStudio(page);
+  const chat = await openChat(studio);
+  await useTestKey(chat);
+  const caption = 'The monitor sends a ping and the outbox sends an echo on a separate connector.';
+  const reply = [
+    '```archuml-component',
+    '@startuml',
+    'caption: ' + caption,
+    'component marsMonitor: marsMonitor',
+    'component marsOutbox: marsOutbox',
+    'marsMonitor ->> marsOutbox : marsPing (Ping)',
+    'marsOutbox ->> marsMonitor : marsEcho (Echo)',
+    '@enduml',
+    '```',
+  ].join('\n');
+  let instructions;
+  await page.route(providerUrl, route => {
+    instructions = route.request().postDataJSON().instructions;
+    return route.fulfill({ json: { output: [answer(reply)] } });
+  });
+  await send(chat, 'Show the monitor ping and echo.');
+
+  const figure = chat.getByRole('figure');
+  await expect(figure.getByRole('img')).toHaveAccessibleName(/marsMonitor.*marsOutbox/i);
+  await expect(figure.locator('svg')).toContainText('marsPing (Ping)');
+  await expect(figure.locator('svg')).toContainText('marsEcho (Echo)');
+  await expect(figure.locator('figcaption')).toHaveText(caption);
+  await figure.getByText('Diagram source (ArchUML)', { exact: true }).click();
+  await expect(figure.locator('pre')).toContainText('participant marsMonitor: marsMonitor');
+  expect(instructions).toContain('ArchUML notation reference');
+  expect(instructions).toContain('A ->> B : event is asynchronous');
+  expect(instructions).toContain('Software Design Toolkit (Studio summary)');
+});
+
 test('an incomplete diagram leaves its source readable and external markup stays inert', async ({ page }) => {
   const studio = await openStudio(page);
   const chat = await openChat(studio);

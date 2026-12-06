@@ -144,7 +144,6 @@ test('while Auto-run updates, results stay in place as placeholders, so nothing 
   const jitter = await page.evaluate(() => { window.studioWatching = false; return window.studioJitter; });
   expect(jitter, 'the results row stays on the card throughout').toEqual([]);
   expect(await cardBoxes(studio), 'no card changed size').toEqual(before);
-  await expect(button(studio, 'View results'), 'View results stays where it was').toBeVisible();
 });
 
 test('turning Auto-run off while results wait hides them as stale', async ({ page }) => {

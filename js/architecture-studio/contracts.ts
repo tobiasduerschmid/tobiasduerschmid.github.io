@@ -396,6 +396,7 @@ export interface SimulatedWorkload {
   successfulOnTime?: number;
   successfulDeadlineProbability?: MeanEstimate;
   observations?: SimulatedObservation[];
+  scenarioDeadlines?: SimulatedObservation[];
   assertions?: {
     output: string;
     count: number;

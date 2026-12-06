@@ -1,3 +1,5 @@
+import { showStudioError } from './assistant-diagnostics.mjs';
+
 const typingDelay = 220;
 const editableFields = 'input:not([type="button"]):not([type="submit"]), select, textarea';
 
@@ -71,7 +73,7 @@ export function mountLiveDiagramProperties(root, host) {
     if (!root.contains(form)) return;
     const invalid = form.querySelector(':is(input, select, textarea):invalid');
     if (invalid) {
-      status.textContent = `${fieldName(invalid)}. ${invalid.validationMessage}`;
+      showStudioError(status, `${fieldName(invalid)}. ${invalid.validationMessage}`);
       return;
     }
     status.textContent = '';
@@ -88,7 +90,7 @@ export function mountLiveDiagramProperties(root, host) {
     }
     if (!committed) {
       const reverted = revertChoices(form);
-      status.textContent = reverted ? 'Edit refused. The field shows the saved value again.' : 'Edit rejected. The field still shows your draft.';
+      showStudioError(status, reverted ? 'Edit refused. The field shows the saved value again.' : 'Edit rejected. The field still shows your draft.');
       return;
     }
     const fresh = root.querySelector('form');

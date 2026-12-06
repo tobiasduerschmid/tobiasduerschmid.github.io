@@ -2,6 +2,7 @@
 // version the difference from the reference and whether the runs support it. Pure: designs, inspections and results
 // in, plain data out. A difference counts as clear only when the run-to-run intervals do not overlap; a measure of a
 // run with randomness that has no interval is not judged, so the comparison never claims more than the runs show.
+import { scenarioChecks } from './scenario-checks.mjs';
 import { canonicalJson } from './comparison-runs.mjs';
 import { hostRows, workloadOutcome } from './result-findings.mjs';
 import { levelWords } from './workload-summary.mjs';
@@ -332,6 +333,23 @@ function workloadNotes(workloadId, entries, columns) {
   });
 }
 
+/** Compare each version against its own target. Different goals cannot be judged as a gain or loss. */
+function scenarioGroup(entries) {
+  const versions = entries.map(({ design, result }) =>
+    new Map(scenarioChecks(design, result).map(check => [check.id, check])));
+  const ids = new Set(versions.flatMap(checks => [...checks.keys()]));
+  if (!ids.size) return [];
+  const rows = [...ids].map(id => ({
+    id, label: id, measure: id,
+    cells: versions.map(checks => {
+      const check = checks.get(id);
+      const observed = check?.actual == null ? '' : ' · ' + Number(check.actual.toPrecision(6)) + ' ' + check.unit;
+      return { display: check ? check.target + ' · ' + check.status + observed : NOT_IN_VERSION, change: null, judgement: null };
+    }),
+  }));
+  return [{ id: 'scenarios', label: 'Quality scenarios', notes: versions.map(() => null), rows }];
+}
+
 /**
  * The comparison of `entries` ([{ name, design, inspection, result }], the reference first), grouped by quality
  * attribute: performance per workload (the reference's workloads first), availability and resource use. Every cell
@@ -345,6 +363,7 @@ export function comparisonTable(entries) {
   return {
     runs: entries[0].result.experiment.replications,
     groups: [
+      ...scenarioGroup(entries),
       ...workloadIds.map(id => ({
         id: `performance:${id}`, label: `Performance · ${id}`, notes: workloadNotes(id, entries, columns), rows: rowsOf(performanceRows(id, columns)),
       })),

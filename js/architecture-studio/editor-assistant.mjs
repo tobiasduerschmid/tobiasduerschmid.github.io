@@ -27,6 +27,9 @@ export function mountStudioAssistant(root, host) {
   const compose = find('compose');
   const message = compose.elements.message;
   const continueButton = find('continue');
+  const pending = document.createElement('div');
+  pending.className = 'studio-actions studio-pending-errors';
+  compose.prepend(pending);
   const speech = mountAssistantSpeech(root, async (text, signal) => {
     const account = credentials.get();
     const { summarizeForSpeech } = await import('./assistant-session.mjs');
@@ -81,6 +84,7 @@ export function mountStudioAssistant(root, host) {
     history.length = 0;
     memory = {};
     retryButton = undefined;
+    pending.replaceChildren();
     transcript.clear();
     showActivity();
     if (!keepDraft) message.value = '';
@@ -118,6 +122,7 @@ export function mountStudioAssistant(root, host) {
     const evidence = [];
     for (const [label, run] of [['Baseline', draft.baseline], ['Candidate', draft.candidate]]) {
       const readings = run.available ? run.outcomes.map(({ id, headline }) => id + ' — ' + headline) : [];
+      for (const check of run.checks ?? []) readings.push(check.id + ' · ' + check.target + ' · ' + check.status);
       for (const reading of readings.length ? readings : [run.available ? 'No workload outcomes.' : 'No completed run.']) {
         const item = document.createElement('li');
         item.textContent = label + ' · ' + reading;
@@ -128,7 +133,7 @@ export function mountStudioAssistant(root, host) {
     find('proposal').hidden = false;
   }
 
-  async function runTurn({ prompt, retry, resume }) {
+  async function runTurn({ prompt, retry, resume, preserveDraft = false }) {
     if (request || !host.enabled() || chat.hidden) return;
     if (!resume && !prompt) { message.focus(); return; }
     let account;
@@ -153,7 +158,7 @@ export function mountStudioAssistant(root, host) {
       setContinuation();
       if (!retry) {
         transcript.addMessage('You', prompt, true);
-        message.value = '';
+        if (!preserveDraft) message.value = '';
       }
     }
     message.focus({ preventScroll: true });
@@ -223,7 +228,7 @@ export function mountStudioAssistant(root, host) {
     const current = proposal;
     if (!current || !host.enabled()) return false;
     if (host.hasDraft()) {
-      status.textContent = 'Apply or discard your unapplied source text before applying this proposal.';
+      status.textContent = 'Apply or discard your unapplied source text or requirement edits before applying this proposal.';
       return false;
     }
     if (host.snapshot().design !== current.base) {
@@ -311,6 +316,36 @@ export function mountStudioAssistant(root, host) {
     });
   });
 
+  function ask(prompt, draftOnly = false) {
+    if (!host.enabled()) return;
+    review.back(false);
+    opener.click();
+    if (draftOnly) {
+      if (!message.value.trim()) message.value = prompt;
+      message.focus();
+      return;
+    }
+    if (!request && !find('connected').hidden) {
+      void runTurn({ prompt, preserveDraft: true });
+      return;
+    }
+    // Preserve an in-flight turn and anything already typed. Let the user send after unlocking or finishing.
+    if (!message.value) message.value = prompt;
+    else if (message.value !== prompt) {
+      const send = document.createElement('button');
+      send.type = 'button';
+      send.textContent = 'Send reported error';
+      send.addEventListener('click', () => {
+        if (request || find('connected').hidden) return;
+        send.remove();
+        void runTurn({ prompt, preserveDraft: true });
+      });
+      pending.append(send);
+    }
+    if (find('connected').hidden) openOptions(message, true);
+    else message.focus();
+  }
+
   function minimizeChat() {
     const returnFocus = chat.contains(root.ownerDocument.activeElement);
     chat.hidden = true;
@@ -332,7 +367,7 @@ export function mountStudioAssistant(root, host) {
   });
   window.addEventListener('pagehide', reset);
   return {
-    reset,
+    reset, ask,
     attachToWindow(slot) {
       closeOptions();
       detached = true;

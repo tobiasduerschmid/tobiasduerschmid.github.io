@@ -60,7 +60,7 @@ test('a press outside the Menu closes it', async ({ page }) => {
 const panel = (studio, name) => studio.locator(`[data-studio-float="${name}"]`);
 const intersects = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
-test('one status line reports saving and the run, and offers the results', async ({ page }) => {
+test('the status line reports saving and the run while Results is available from the view bar', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const studio = await openStudio(page);
   await setAutoRun(studio, false);
@@ -68,31 +68,26 @@ test('one status line reports saving and the run, and offers the results', async
   const viewResults = button(statusPanel, 'View results');
   await button(studio, 'Run simulation').click();
   await expect(statusPanel.getByRole('status').filter({ hasText: 'Simulation complete.' })).toBeVisible();
-  await expect(viewResults, 'the Results view is already open').toBeHidden();
 
   await chooseView(studio, 'Architecture');
-  await expect(viewResults).toBeVisible();
-  await expect(statusPanel.getByRole('status').getByRole('button'),
-    'View results sits outside the live region, so a new message does not announce it again').toHaveCount(0);
-  await viewResults.click();
+  await expect(viewResults).toHaveCount(0);
+  await chooseView(studio, 'Results');
   await expect(studio.getByRole('heading', { name: 'Results', exact: true })).toBeVisible();
-  await expect(viewResults).toBeHidden();
 
   await chooseView(studio, 'Architecture');
   await (await paletteTool(studio, 'Decoder')).click();
   // Saving and the run share the one live region.
   await expect(studio.getByRole('status').filter({ hasText: 'Draft saved in this browser.' })
     .filter({ hasText: 'Design changed. Run the current design for fresh results.' })).toHaveCount(1);
-  await expect(viewResults, 'stale results are not offered').toBeHidden();
 });
 
 test('the design path is a chip that opens its steps', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const studio = await openStudio(page);
   const path = studio.getByRole('navigation', { name: 'Design path', exact: true });
-  const chip = path.getByText('Step 6 of 7: Simulate', { exact: true });
+  const chip = path.getByText('Step 7 of 8: Simulate', { exact: true });
   const step = name => button(path, new RegExp(`^${name} `));
-  const stepNames = ['Components', 'Connectors', 'Behavior', 'Deployment', 'Workload', 'Simulate', 'Improve'];
+  const stepNames = ['Requirements', 'Components', 'Connectors', 'Behavior', 'Deployment', 'Workload', 'Simulate', 'Improve'];
   await expect(chip).toBeVisible();
   await expect(button(path, 'Run simulation, next step')).toBeVisible();
   await expect(step('Components'), 'the steps start closed').toBeHidden();
@@ -1211,7 +1206,7 @@ test('each panel is a named group a screen reader can find', async ({ page }) =>
   }
   // The status line shows once it has something to say; its panel is named all along.
   await expect(studio.getByRole('group', { name: 'Status', exact: true }).getByRole('status')).toBeAttached();
-  // At 1280 px the six views wait folded behind View: Architecture, inside the Views panel.
+  // At 1280 px the views wait folded behind View: Architecture, inside the Views panel.
   await expect(button(studio.getByRole('group', { name: 'Views', exact: true }), 'View: Architecture')).toBeVisible();
   await expect(studio.getByRole('navigation', { name: 'Design path', exact: true })).toBeVisible();
   await expect(studio.getByRole('region', { name: 'Diagram canvas', exact: true })).toBeVisible();
@@ -1284,7 +1279,7 @@ test('Esc closes the innermost thing first, full screen last', async ({ page }) 
   // The design path's steps.
   await enterFullScreen();
   const path = studio.getByRole('navigation', { name: 'Design path', exact: true });
-  await path.getByText(/^Step \d of 7: /).click();
+  await path.getByText(/^Step \d of 8: /).click();
   await expect(path.getByRole('list')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(path.getByRole('list')).toBeHidden();

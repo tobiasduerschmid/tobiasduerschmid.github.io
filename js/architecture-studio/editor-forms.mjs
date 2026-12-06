@@ -1,5 +1,6 @@
 import { createLoadBalancerType } from './analysis.mjs';
 import { connectorMemberEndpoints } from './diagram-connectors.mjs';
+import { updateWorkloadReferences } from './diagram-references.mjs';
 import { renameNetworkHost } from './diagram-network.mjs';
 import { arrivalPatternLabels, defaultIntervalMs } from './workload-summary.mjs';
 
@@ -49,6 +50,16 @@ function wrapField(label, control, read = () => control.value) {
   labelNode.htmlFor = control.id;
   wrapper.append(labelNode, control);
   return { wrapper, control, read };
+}
+
+export function textEntry(label, value, placeholder = '', required = false) {
+  const control = node('input');
+  control.value = value ?? '';
+  control.maxLength = 2000;
+  control.required = required;
+  if (required) control.pattern = '.*\\S.*';
+  control.placeholder = placeholder;
+  return wrapField(label, control, () => control.value.trim());
 }
 
 function textField(label, value, { optional = false } = {}) {
@@ -570,6 +581,8 @@ function replaceRecord(model, key, original, replacement, portChanges) {
   next[key][index] = replacement;
   if (key === 'types') {
     updateTypeReferences(next, original, replacement, portChanges);
+  } else if (key === 'workloads') {
+    updateWorkloadReferences(next, original.id, replacement.id);
   } else if (key === 'hosts') {
     renameNetworkHost(next, original.id, replacement.id);
     for (const instance of next.instances.filter(instance => instance.host === original.id)) instance.host = replacement.id;

@@ -1,3 +1,8 @@
+.architecture-studio:not(.studio-assistant-enabled) .studio-assistant-fix { display: none; }
+.architecture-studio .studio-assistant-fix { font: inherit; overflow-wrap: anywhere; }
+
+.architecture-studio .studio-pending-errors:empty { display: none; }
+
 .architecture-studio .studio-assistant-switch {
   display: flex;
   align-items: center;

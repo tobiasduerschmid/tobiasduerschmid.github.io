@@ -7,7 +7,7 @@ const keyed = list => list.every(item => record(item) && typeof item.id === 'str
 const pathName = part => record(part) ? part.id : String(part);
 
 // These records are dictionaries of independent named values, even when one side omits the dictionary.
-const dictionaryKeys = new Set(['eventSizes', 'weights', 'hosts']);
+const dictionaryKeys = new Set(['eventSizes', 'weights', 'hosts', 'review']);
 
 /** An existing anonymous item moving to a different position makes index-by-index field edits ambiguous. */
 function movedItems(before, after, name) {
@@ -47,7 +47,10 @@ export function proposalChanges(baseline, candidate) {
     const kind = segments[0];
     const id = record(segments[1]) ? segments[1].id : null;
     const path = segments.slice(id === null ? 1 : 2).map(pathName).join('.');
-    const field = [differenceSubject(kind, id), path].filter(Boolean).join(' · ');
+    const section = { requirements: 'Functional requirement', scenarios: 'Quality scenario' }[segments[1]];
+    const field = kind === 'review' && section && record(segments[2])
+      ? [section + ' ' + segments[2].id, ...segments.slice(3).map(pathName)].join(' · ')
+      : [differenceSubject(kind, id), path].filter(Boolean).join(' · ');
     const change = before === undefined ? 'added' : after === undefined ? 'removed' : 'changed';
     const index = changes.push({ kind, id, path, segments, before, after, change,
       label: order ? field + ' · order' : field }) - 1;
@@ -56,6 +59,11 @@ export function proposalChanges(baseline, candidate) {
 
   function compare(before, after, path) {
     if (before === after) return () => before;
+    // Switching a criterion between prose and Given/When/Then is a single decision.
+    if (path.at(-2) === 'criteria' && record(before) && record(after) &&
+        Object.hasOwn(before, 'markdown') !== Object.hasOwn(after, 'markdown')) {
+      return hunk(before, after, path);
+    }
     const start = changes.length;
     const optionalDictionary = dictionaryKeys.has(path.at(-1)) && (
       (before === undefined && record(after) && Object.keys(after).length > 0) ||

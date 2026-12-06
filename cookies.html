@@ -612,7 +612,7 @@ info_nav_title: "Browser storage"
     <tbody>
       <tr data-storage="localStorage" data-key="architecture-studio-draft">
         <td class="storage-key">architecture-studio-draft</td>
-        <td>The current <a href="{{ '/SEBook/tools/architecture-studio' | relative_url }}">Architecture Studio</a> project, saved in the Studio language when you edit it. The project includes its architecture, experiment inputs, diagram positions, named versions and notes, and whether its assistant is enabled. You can export and import these project settings with the design. Saved provider keys stay in the separate encrypted store described below.</td>
+        <td>The current <a href="{{ '/SEBook/tools/architecture-studio' | relative_url }}">Architecture Studio</a> project, saved in the Studio language when you edit it. The project includes its architecture, functional requirements, quality scenarios and model links, experiment inputs, diagram positions, named versions and notes, and whether its assistant is enabled. You can export and import these project settings with the design. Saved provider keys stay in the separate encrypted store described below.</td>
         <td class="status-cell"></td>
         <td class="action-cell"></td>
       </tr>
@@ -689,7 +689,7 @@ info_nav_title: "Browser storage"
       database holds a passphrase-encrypted record for that provider in the <code>providers</code> store.
       Opening chat after a reload prompts for the saved provider’s passphrase. Minimizing chat keeps an unlocked key in this tab.
       When you ask the assistant for help, the browser
-      sends the conversation context, design and requested simulation evidence directly to the provider you select.
+      sends the conversation context, design (including requirements), errors you choose to share and requested simulation evidence directly to the provider you select.
       Listing models authenticates with that provider using your key. Reading a reply with an online
       browser voice may send the reply text to that voice service.
       Deleting the encrypted copies here affects this browser. Close open Studio tabs to release

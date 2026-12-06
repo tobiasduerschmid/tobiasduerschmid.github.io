@@ -59,11 +59,16 @@ function outputMilestones(form, record, outputs) {
   const milestones = editRows(section, {
     label: 'milestone', initial: record.observations ?? [], onChange: updateLimit,
     createDefault: rows => ({ id: unusedId('milestone', rows.map(row => row.read().id)), output: record.completion }),
-    make: (group, milestone) => ({ read: milestoneProperties(group, milestone, outputs) }),
+    make: (group, milestone, isNew) => ({ originalId: isNew ? undefined : milestone.id, read: milestoneProperties(group, milestone, outputs) }),
   });
   updateLimit();
   form.append(section);
-  return () => milestones.rows.length ? milestones.rows.map(row => row.read()) : undefined;
+  return () => {
+    const observations = milestones.rows.map(row => row.read());
+    const milestoneRenames = milestones.rows.flatMap((row, index) =>
+      row.originalId && row.originalId !== observations[index].id ? [[row.originalId, observations[index].id]] : []);
+    return { observations: observations.length ? observations : undefined, milestoneRenames };
+  };
 }
 
 function linkRateAndInterval(rate, interval) {
@@ -163,7 +168,7 @@ function arrivalProperties(form, record, endpoints, host) {
   return () => ({
     id: id.read(), ...draft(),
     assertions: rows.length ? rows.map(row => row.read()) : undefined,
-    observations: readMilestones(),
+    ...readMilestones(),
   });
 }
 

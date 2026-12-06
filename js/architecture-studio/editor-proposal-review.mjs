@@ -1,3 +1,7 @@
+import { fixButton, showStudioError } from './assistant-diagnostics.mjs';
+import { functionalText } from './functional-requirement.mjs';
+import { scenarioDetails } from './scenario-editor.mjs';
+import { node } from './editor-forms.mjs';
 import { proposalChanges } from './proposal-changes.mjs';
 import { mountProposalPatch } from './proposal-patch.mjs';
 
@@ -22,12 +26,33 @@ export function mountProposalReview(root, host, { onApply, onDiscard }) {
   const launcher = root.querySelector('[data-studio-review-proposal]');
   const patchPanel = find('patch-panel');
   const patch = mountProposalPatch(patchPanel);
+  const requirementPreview = node('div', null, 'studio-reviewed-requirements');
+  find('drawing').before(requirementPreview);
   let decisions = [];
   let plan, baseline, candidate, index, invoker;
   let selection;
 
   function optionLabel(i) {
     return (i + 1) + '. ' + plan.changes[i].label + ' · ' + decisions[i];
+  }
+
+  function showRequirement(change, design) {
+    const [section, kind, record] = change.segments;
+    const show = section === 'review' && ['requirements', 'scenarios'].includes(kind) && record?.id;
+    requirementPreview.hidden = !show || !patchPanel.hidden;
+    find('drawing').hidden = Boolean(show) || !patchPanel.hidden;
+    requirementPreview.replaceChildren();
+    if (requirementPreview.hidden) return;
+    for (const [label, model] of [['Current', baseline], ['Selected changes', design]]) {
+      const row = model.review?.[kind]?.find(item => item.id === record.id);
+      const article = node('div');
+      article.append(node('h3', label + ' · ' + record.id));
+      if (row) {
+        if (row.title) article.append(node('strong', row.title));
+        article.append(kind === 'scenarios' ? scenarioDetails(model, row) : functionalText(row));
+      } else article.append(node('p', 'Absent'));
+      requirementPreview.append(article);
+    }
   }
 
   function render() {
@@ -43,7 +68,7 @@ export function mountProposalReview(root, host, { onApply, onDiscard }) {
     const { design } = selection;
     const issues = [...selection.issues];
     const valid = !issues.length;
-    if (host.hasDraft()) issues.push('Return to the studio and apply or discard your unapplied source text before applying these changes.');
+    if (host.hasDraft()) issues.push('Return to the studio and apply or discard your unapplied source text or requirement edits before applying these changes.');
     find('progress').textContent = 'Change ' + (index + 1) + ' of ' + decisions.length;
     find('label').textContent = current.label;
     find('decision').textContent = ({ added: 'Addition', changed: 'Modification', removed: 'Removal' })[current.change]
@@ -63,11 +88,12 @@ export function mountProposalReview(root, host, { onApply, onDiscard }) {
       const list = document.createElement('ul');
       for (const issue of issues) {
         const item = document.createElement('li');
-        item.textContent = issue;
+        item.append(issue, ' ', fixButton(issue));
         list.append(item);
       }
       problems.append(list);
     }
+    showRequirement(current, design);
     host.showPreview({ baseline, design, candidate, change: current, valid });
     if (!patchPanel.hidden) {
       if (find('scope').value === 'selection') patch.show(baseline, design);
@@ -141,10 +167,10 @@ export function mountProposalReview(root, host, { onApply, onDiscard }) {
       return;
     }
     const applied = onApply(selected, decisions.filter(value => value === 'Accepted').length, plan.changes.length);
-    if (!applied && plan) find('status').textContent = 'The studio could not apply this selection.';
+    if (!applied && plan) showStudioError(find('status'), 'The studio could not apply this selection.');
   });
   return {
-    open,
+    open, back,
     busy(value) { launcher.disabled = value; },
     offer(base, draft) {
       if (baseline !== base || candidate !== draft.design) {
@@ -173,6 +199,7 @@ export function mountProposalReview(root, host, { onApply, onDiscard }) {
       decisions.length = 0;
       find('jump').replaceChildren();
       patch.clear();
+      requirementPreview.replaceChildren();
       find('reason').textContent = '';
       find('old').querySelector('pre').textContent = '';
       find('new').querySelector('pre').textContent = '';

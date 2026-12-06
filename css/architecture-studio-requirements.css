@@ -1,0 +1,225 @@
+.architecture-studio [data-studio-panel="requirements"] {
+  container-type: inline-size;
+}
+
+.architecture-studio .studio-requirements {
+  display: grid;
+  gap: 1.5em;
+  grid-template-columns: minmax(14em, 22em) minmax(0, 1fr);
+  margin-block-start: 1em;
+}
+
+.architecture-studio .studio-requirements-index {
+  min-inline-size: 0;
+  padding-inline-end: 1em;
+  border-inline-end: 1px solid var(--studio-divider);
+}
+
+.architecture-studio [data-studio-requirements-list] h3 {
+  margin-block: 1em .5em;
+}
+
+.architecture-studio button.studio-requirement-item {
+  display: grid;
+  text-align: start;
+  inline-size: 100%;
+  padding: .55em .8em;
+  border: 0;
+  border-inline-start: .25em solid transparent;
+  border-radius: 0 .4em .4em 0;
+  overflow-wrap: anywhere;
+}
+
+.architecture-studio .studio-requirement-item[aria-pressed="true"] {
+  background: var(--studio-emphasis);
+  border-color: var(--studio-accent);
+  color: var(--studio-emphasis-text);
+}
+
+.architecture-studio .studio-requirements-detail {
+  min-inline-size: 0;
+  max-inline-size: 60em;
+  padding-block-end: 1em;
+}
+
+.architecture-studio .studio-requirements-detail :is(h3, h4) {
+  color: var(--studio-text);
+  margin-block: .3em .6em;
+}
+
+.architecture-studio .studio-requirement-meta {
+  color: var(--studio-accent);
+  font-weight: 600;
+  margin-block: 0;
+}
+
+.architecture-studio .studio-requirements-detail .studio-field-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(14em, 100%), 1fr));
+  align-items: end;
+  gap: .8em;
+}
+
+.architecture-studio .studio-requirements-detail .studio-field-grid:first-of-type {
+  grid-template-columns: minmax(6em, 10em) minmax(0, 1fr);
+}
+
+.architecture-studio .studio-description {
+  display: grid;
+  gap: .4em;
+}
+
+.architecture-studio .studio-description .studio-actions { gap: .3em; }
+.architecture-studio .studio-description button { padding: .2em .55em; }
+.architecture-studio .studio-description button:nth-child(3) { font-weight: bold; }
+.architecture-studio .studio-description button:nth-child(4) { font-style: italic; }
+
+.architecture-studio .studio-requirement-text {
+  color: var(--studio-text);
+  overflow-wrap: anywhere;
+  margin-block: 1em;
+  line-height: 1.6;
+}
+
+.architecture-studio .studio-requirement-text[contenteditable] {
+  padding: .8em 1em;
+  min-block-size: 12em;
+  margin-block: 0;
+  border: 1px solid var(--studio-border);
+  border-radius: .4em;
+  background: var(--studio-bg);
+  cursor: text;
+}
+
+.architecture-studio .studio-requirement-text[contenteditable]:focus-visible {
+  outline: .15em solid var(--studio-focus);
+  outline-offset: .15em;
+}
+
+.architecture-studio .studio-requirement-text :is(p, li, code, pre, table, th, td) {
+  font-size: inherit;
+  color: inherit;
+}
+
+.architecture-studio .studio-requirement-text pre { white-space: pre-wrap; }
+.architecture-studio .studio-requirement-text table { table-layout: fixed; inline-size: 100%; }
+.architecture-studio .studio-requirement-text a { color: var(--studio-accent); text-decoration: underline; }
+.architecture-studio .studio-requirement-text :first-child { margin-block-start: 0; }
+.architecture-studio .studio-requirement-text :last-child { margin-block-end: 0; }
+
+.architecture-studio .studio-requirements-detail .studio-scenario-sentence {
+  margin-block: 1em;
+  padding: .8em 1em;
+  background: var(--studio-emphasis);
+  color: var(--studio-emphasis-text);
+  border-inline-start: .25em solid var(--studio-accent);
+}
+
+.architecture-studio .studio-scenario-parts {
+  display: grid;
+  grid-template-columns: minmax(10em, 25%) minmax(0, 1fr);
+  margin-block: .6em;
+}
+
+.architecture-studio .studio-scenario-parts :is(dt, dd) {
+  border-block-end: 1px solid var(--studio-divider);
+  padding-block: .55em;
+  margin: 0;
+}
+
+.architecture-studio .studio-scenario-parts dt { font-weight: 600; padding-inline-end: .6em; }
+.architecture-studio .studio-model-link { display: block; color: var(--studio-accent); }
+.architecture-studio .studio-scenario-links,
+.architecture-studio .studio-scenario-verdict {
+  background: var(--studio-surface);
+  color: var(--studio-text);
+  padding: .8em 1em;
+  border-radius: .5em;
+}
+
+.architecture-studio .studio-scenario-links p { margin-block: .4em; }
+.architecture-studio .studio-scenario-verdict { display: grid; margin-block: .8em; }
+.architecture-studio .studio-scenario-verdict strong { color: var(--studio-accent); }
+.architecture-studio .studio-scenario-verdict .studio-target-missed,
+.architecture-studio [data-studio-requirements-error] { color: var(--studio-error); }
+.architecture-studio [data-studio-scenario-results]:not(:empty) { margin-block: 1em 2em; }
+.architecture-studio .studio-scenario-result {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(14em, 100%), 1fr));
+  align-items: center;
+  gap: .7em;
+  border-block-end: 1px solid var(--studio-divider);
+}
+
+.architecture-studio .studio-reviewed-requirements {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(22em, 100%), 1fr));
+  gap: 1.2em;
+  container-type: inline-size;
+}
+
+.architecture-studio .studio-reviewed-requirements > div {
+  min-inline-size: 0;
+  border-block-start: .2em dashed var(--proposal-removed-ink);
+  padding-block-start: .6em;
+}
+
+.architecture-studio .studio-reviewed-requirements > div + div {
+  border-block-start: .2em solid var(--proposal-added-ink);
+}
+
+.architecture-studio .studio-requirement-phrases,
+.architecture-studio .studio-acceptance-criteria .studio-subgroup {
+  display: grid;
+  gap: .7em;
+  min-inline-size: 0;
+  margin-block: .75em;
+}
+
+.architecture-studio .studio-requirement-phrases .studio-field,
+.architecture-studio .studio-criterion-steps {
+  display: grid;
+  grid-template-columns: 5.5em minmax(0, 1fr);
+  align-items: baseline;
+  gap: .35em .7em;
+  margin-block: .5em;
+}
+
+.architecture-studio .studio-criterion-steps dt,
+.architecture-studio .studio-requirement-phrases label {
+  color: var(--studio-emphasis-text);
+  font-weight: 650;
+}
+
+.architecture-studio .studio-criterion-steps dd { margin: 0; }
+.architecture-studio .studio-functional-text > ol { padding-inline-start: 1.5em; }
+.architecture-studio .studio-functional-text > ol > li { padding-block: .35em; border-block-end: 1px solid var(--studio-divider); }
+.architecture-studio .studio-acceptance-criteria [contenteditable] { min-block-size: 5em; }
+.architecture-studio .studio-requirements-detail summary { cursor: pointer; color: var(--studio-accent); padding-block: .3em; }
+.architecture-studio .studio-requirements-detail .studio-field :is(input, textarea)::placeholder { color: var(--studio-muted); opacity: 1; }
+
+@container (max-width: 52em) {
+  .architecture-studio .studio-requirements { grid-template-columns: minmax(0, 1fr); gap: .8em; }
+  .architecture-studio .studio-requirements-index {
+    padding-inline-end: 0;
+    border-inline-end: 0;
+    border-block-end: 1px solid var(--studio-divider);
+    padding-block-end: .7em;
+  }
+  .architecture-studio [data-studio-requirements-list] { max-block-size: 12em; overflow: auto; padding: .3em; }
+}
+
+@container (max-width: 31em) {
+  .architecture-studio .studio-scenario-parts,
+  .architecture-studio .studio-requirement-phrases .studio-field,
+  .architecture-studio .studio-criterion-steps,
+  .architecture-studio .studio-requirements-detail .studio-field-grid:first-of-type {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .architecture-studio .studio-scenario-parts dt { padding-block-end: 0; border: 0; }
+}
+
+@media print {
+  .architecture-studio .studio-scenario-result { break-inside: avoid; }
+  .architecture-studio .studio-scenario-result button { color: inherit; background: transparent; border: 0; }
+}

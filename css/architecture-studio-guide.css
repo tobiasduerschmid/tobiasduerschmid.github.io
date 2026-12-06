@@ -1,10 +1,10 @@
 /* The editor's guidance: the design path chip in the bottom-left panel, its steps in a popover above it, and the card
    on an empty canvas. Colors come from the --studio-* tokens, so html.dark-mode and print follow them. */
 
-.architecture-studio .studio-guide { flex: 0 1 auto; }
+.architecture-studio .studio-guide { flex: 0 1 auto; flex-wrap: wrap; }
 .architecture-studio .studio-guide-overview { position: static; margin: 0; min-inline-size: 0; max-inline-size: 100%; }
 
-/* The chip: Step N of 7 and a mark per step. The disclosure chevron is the shared one in architecture-studio-diagram.css. */
+/* The chip shows the current step, the total and one mark per step. The disclosure chevron is the shared one in architecture-studio-diagram.css. */
 .architecture-studio .studio-guide-chip {
   display: flex;
   align-items: center;
@@ -165,6 +165,7 @@
 .architecture-studio .studio-guide-action {
   flex: 0 1 auto;
   min-inline-size: 0;
+  max-inline-size: 100%;
   border-color: var(--studio-accent);
   background: var(--studio-emphasis);
   color: var(--studio-emphasis-text);
@@ -200,7 +201,15 @@
 .architecture-studio .studio-start-actions > * + * { margin-block-start: .65em; }
 
 @media (max-width: 680px) {
-  .architecture-studio .studio-guide { flex-wrap: wrap; }
+  /* The phone layout places the guide at the top. Expand it in the scrolling workspace. */
+  .architecture-studio .studio-guide-popover {
+    position: static;
+    inline-size: auto;
+    max-block-size: none;
+    padding: .55em .25em;
+    border: 0;
+    box-shadow: none;
+  }
 
   .architecture-studio .studio-guide-steps { grid-template-columns: minmax(0, 1fr); gap: .2em; }
 

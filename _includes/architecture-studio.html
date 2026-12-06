@@ -150,6 +150,7 @@
         </button>
         <button type="button" class="studio-view-fold" data-studio-view-fold aria-expanded="false" aria-controls="architecture-studio-views" aria-keyshortcuts="Shift+F10 ContextMenu" hidden><span class="studio-view-fold-prefix">View: </span><span data-studio-view-fold-name>Architecture</span></button>
         <div class="studio-view-switch" id="architecture-studio-views" role="group" aria-label="Studio views">
+          <button type="button" data-studio-view="requirements" aria-controls="architecture-studio-requirements" aria-pressed="false" aria-keyshortcuts="Shift+F10 ContextMenu">Requirements</button>
           <button type="button" data-studio-view="topology" aria-controls="architecture-studio-visual" aria-pressed="true" aria-keyshortcuts="Shift+F10 ContextMenu">Architecture</button>
           <button type="button" data-studio-view="availability" aria-controls="architecture-studio-visual" aria-pressed="false" aria-keyshortcuts="Shift+F10 ContextMenu">Availability</button>
           <button type="button" data-studio-view="deployment-diagram" aria-controls="architecture-studio-visual" aria-pressed="false" aria-keyshortcuts="Shift+F10 ContextMenu">Deployment</button>
@@ -272,7 +273,8 @@
             <p id="architecture-studio-view-description" data-studio-diagram-description></p>
             <div class="studio-start-actions" data-studio-start>
               <div class="studio-actions">
-                <button type="button" class="studio-primary" data-studio-start-component>Add first component</button>
+                <button type="button" class="studio-primary" data-studio-start-requirements>Define requirements</button>
+                <button type="button" data-studio-start-component>Add first component</button>
                 <button type="button" data-studio-start-example>Open an example</button>
               </div>
               <a href="{{ '/SEBook/tools/architecture-studio-lesson' | relative_url }}">Watch the tutorial</a>
@@ -410,6 +412,26 @@
     <div class="studio-editor-grid">
       <div data-studio-editor="workloads"></div>
       <div data-studio-editor="experiment"></div>
+    </div>
+  </section>
+
+  <section class="studio-panel" data-studio-panel="requirements" id="architecture-studio-requirements" aria-labelledby="architecture-studio-requirements-title" hidden>
+    <div class="studio-sheet-heading">
+      <h2 id="architecture-studio-requirements-title" tabindex="-1">Requirements</h2>
+      <button type="button" data-studio-new-requirement>+ Functional requirement</button>
+      <button type="button" data-studio-new-scenario>+ Quality scenario</button>
+      <button type="button" class="studio-sheet-back" data-studio-sheet-back>Back to the diagram</button>
+    </div>
+    <div class="studio-requirements">
+      <div class="studio-requirements-index">
+        <label class="studio-field">Search requirements<input type="search" data-studio-requirements-search></label>
+        <div data-studio-requirements-list></div>
+      </div>
+      <div class="studio-requirements-detail">
+        <div data-studio-requirements-content></div>
+        <p role="status" class="studio-notice" data-studio-requirements-status></p>
+        <p role="alert" class="studio-notice" data-studio-requirements-error></p>
+      </div>
     </div>
   </section>
 
@@ -689,6 +711,7 @@
       <button type="button" data-studio-sheet-overlay hidden>Show on the diagram</button>
       <button type="button" class="studio-sheet-back" data-studio-sheet-back>Back to the diagram</button>
     </div>
+    <div data-studio-scenario-results></div>
     <div data-studio-results></div>
   </section>
 
@@ -715,10 +738,8 @@
         <div class="studio-diagnostics" data-studio-diagnostics role="alert"></div>
       </div>
       <div class="studio-float studio-status-panel" data-studio-float="status" role="group" aria-label="Status">
-        <!-- One space between the messages keeps them two sentences for screen readers. View results stays outside the
-             live region, so a new message does not announce the button again. -->
+        <!-- One space keeps the messages separate for screen readers. -->
         <div class="studio-status-line" role="status"><span data-studio-save-status></span> <span data-studio-run-status></span></div>
-        <button type="button" data-studio-view-results hidden>View results</button>
       </div>
     </div>
     <div class="studio-float studio-canvas-panel" data-studio-float="canvas" data-studio-canvas-controls role="group" aria-label="Canvas">

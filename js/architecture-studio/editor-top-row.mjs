@@ -8,8 +8,8 @@ import { contextMenuKey, mountStudioContextMenu } from './editor-context-menu.mj
  * Fit the top row of panels (Menu panel, views, run panel) to the room it has, by measurement rather than a window
  * width, so no two panels overlap and nothing clips, whatever the window, the text size or the panels' contents.
  *
- * In order of priority, with about 12em kept for the design name:
- * 1. the six view buttons, after Back to the previous view; without room they fold into one *View: <current view>*
+ * In order of priority, with a shorter design name when this lets all views stay on screen:
+ * 1. the view buttons, after Back to the previous view; without room they fold into one *View: <current view>*
  *    button that opens them as a list, and Back stays beside it;
  * 2. the current view's own controls (`[data-studio-scope-controls]`: the alternate view, settings, the style chip,
  *    Open Architecture) beside the design name, as many as fit; the rest, last first, wait in the Menu under *This
@@ -195,7 +195,9 @@ export function mountStudioTopRow(root, popOutView) {
     const rowStyle = window.getComputedStyle(row);
     const available = row.clientWidth - px(rowStyle.paddingInlineStart) - px(rowStyle.paddingInlineEnd);
     const gaps = 2 * px(rowStyle.columnGap);
-    const nameRoom = nameRoomEm * px(window.getComputedStyle(menuPanel).fontSize);
+    const em = px(window.getComputedStyle(menuPanel).fontSize);
+    // Keep a readable short title beside the full view bar. Once folded, give the name its usual room.
+    let nameRoom = 7 * em;
     // The Menu button grows with its count, so every width is measured with the count the candidate would show, never
     // with the one the previous pass left: a count left over would decide the fold and then change, and so on forever.
     const menuWidth = () => intrinsicWidth(menuPanel, [title]) + nameRoom;
@@ -215,6 +217,7 @@ export function mountStudioTopRow(root, popOutView) {
     // 1. The views, unless even the Menu panel's own controls leave them no room.
     const fold = menuWithout + viewsWide + run + gaps > available;
     setFolded(fold);
+    if (fold) nameRoom = nameRoomEm * em;
     if (!fold) setOpen(false);
     const views = fold ? intrinsicWidth(viewsPanel) : viewsWide;
 

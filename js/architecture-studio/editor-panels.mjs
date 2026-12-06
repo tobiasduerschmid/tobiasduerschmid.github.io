@@ -71,6 +71,7 @@ export function mountStudioPanels(root, { onChange = () => {} } = {}) {
   const properties = root.querySelector('[data-studio-float="properties"]');
   const propertiesTitle = properties.querySelector('h3');
   const assistantDock = root.querySelector('.studio-assistant-dock');
+  const notices = root.querySelector('.studio-float-stack');
   const notation = root.querySelector('[data-studio-float="notation"]');
   const canvasTools = root.querySelector('[data-studio-canvas-controls]');
   const topRow = workspace.querySelector('.studio-float-row-top');
@@ -92,12 +93,17 @@ export function mountStudioPanels(root, { onChange = () => {} } = {}) {
     const bar = canvasTools.getBoundingClientRect();
     const header = topRow.getBoundingClientRect();
     const visible = bar.width > 0 && bar.top < bottom && bar.bottom > top;
+    // On a sheet the canvas toolbar disappears. The status and error actions can then reach the right edge.
+    const stack = notices.getBoundingClientRect();
+    const aboveNotices = !visible && stack.width > 0 && stack.right > right - gap - assistantDock.offsetWidth &&
+      stack.top < bottom && stack.bottom > top;
+    const usableBottom = aboveNotices ? Math.min(bottom, stack.top) : bottom;
     const headerBottom = header.top <= top + gap && header.bottom > top ? header.bottom : top;
     // In the scrolling layout an offscreen toolbar gives way to the workspace edge.
     return {
       left: left + gap, top: headerBottom + gap,
       right: visible ? Math.min(right - gap, bar.right) : right - gap,
-      bottom: (visible ? Math.min(bottom, bar.top) : bottom) - gap,
+      bottom: (visible ? Math.min(usableBottom, bar.top) : usableBottom) - gap,
     };
   }
 

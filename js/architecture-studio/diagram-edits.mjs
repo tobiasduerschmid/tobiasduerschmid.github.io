@@ -16,7 +16,7 @@ import {
 } from './diagram-network.mjs';
 import {
   amendHostRoles, authoredScopes, changeHostId, connectorSiblings, memberConnections, renameConnection, renameDefinitionPort, renameMember,
-  requireUnusedConnection, requireUnusedMember, requireUnusedPort,
+  requireUnusedConnection, requireUnusedMember, requireUnusedPort, updateWorkloadReferences,
 } from './diagram-references.mjs';
 
 const record = (rows, id) => rows.find(item => item.id === id);
@@ -113,12 +113,10 @@ function updateHost(model, scope, entry, patch) {
   return selected(entry, `host:${host.id}`);
 }
 
-function updateWorkload(model, entry, patch) {
+function updateWorkload(model, entry, { milestoneRenames, ...patch }) {
   const stream = entry.record;
   const oldSchedule = stream.schedule;
-  if (patch.id !== undefined && patch.id !== stream.id) {
-    for (const { request } of model.tacticApplications ?? []) if (request.workloadId === stream.id) request.workloadId = patch.id;
-  }
+  updateWorkloadReferences(model, stream.id, patch.id ?? stream.id, milestoneRenames);
   replace(stream, patch);
   if (stream.schedule === 'once') stream.intervalMs = null;
   else if (oldSchedule === 'once' && stream.intervalMs === null) stream.intervalMs = 1000;

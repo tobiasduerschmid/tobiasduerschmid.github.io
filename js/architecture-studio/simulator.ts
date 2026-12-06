@@ -18,6 +18,7 @@ import { NetworkTransport, summarizeNetwork } from './network.ts';
 import type { NetworkSamples, PhysicalNetwork } from './network.ts';
 import { physicalPorts } from './network-bindings.ts';
 import type { PhysicalPorts } from './network-bindings.ts';
+import { scenarioDeadlines } from './scenario-checks.mjs';
 import { ObservationMeasurements, ObservationRun } from './observation-measurements.ts';
 import { appendExecutionMessage, ExecutionRecorder } from './execution-sequences.ts';
 import { availabilityTimeline, AvailabilityMeasurements, ComponentLifecycle, PoolServing } from './component-lifecycle.ts';
@@ -473,9 +474,14 @@ class WorkloadMeasurements {
   assertions: AssertionMeasurements[];
   readonly observations: ObservationMeasurements[];
 
-  constructor(workload: Workload) {
+  private readonly authoredCount: number;
+
+  constructor(workload: Workload, review: ArchitectureModel['review']) {
     this.assertions = (workload.assertions ?? []).map(assertion => new AssertionMeasurements(assertion));
-    this.observations = (workload.observations ?? []).map(observation => new ObservationMeasurements(observation, workload.deadlineMs));
+    const milestones = workload.observations ?? [];
+    this.authoredCount = milestones.length;
+    this.observations = [...milestones, ...scenarioDeadlines(workload, review?.scenarios)]
+      .map(observation => new ObservationMeasurements(observation, workload.deadlineMs));
   }
 
   addRun(workload: RunWorkload, horizon: Ticks, window: ObservationWindow): void {
@@ -526,7 +532,10 @@ class WorkloadMeasurements {
       firstFailures: this.firstFailures, censoredFirstFailures: this.censoredFirstFailures,
       mttrMs, repairs, censoredRepairs: this.censoredRepairs, assertions: this.assertions.map(assertion => assertion.summary()),
       ...(meanLatency.n > 0 && { meanLatency }),
-      ...(this.observations.length > 0 && { observations: this.observations.map(observation => observation.summary(sampling)) }),
+      ...(this.authoredCount > 0 && { observations: this.observations.slice(0, this.authoredCount).map(item => item.summary(sampling)) }),
+      ...(this.observations.length > this.authoredCount && {
+        scenarioDeadlines: this.observations.slice(this.authoredCount).map(item => item.summary(sampling)),
+      }),
     };
   }
 }
@@ -648,7 +657,7 @@ class Measurements {
       .map(members => new PoolMeasurements(members));
     this.connectors = new Map(namedConnectors.map(connector => [connector.reference,
       new ConnectorMeasurements(connector.elements)]));
-    this.workloads = new Map(model.workloads.map(workload => [workload.id, new WorkloadMeasurements(workload)]));
+    this.workloads = new Map(model.workloads.map(workload => [workload.id, new WorkloadMeasurements(workload, model.review)]));
   }
 
   addRun(hosts: Iterable<HostRuntime>, workloads: RunWorkload[], horizon: Ticks, window: ObservationWindow): void {
@@ -1267,7 +1276,10 @@ class SimulationRun {
     const { definition, counts, observations, latency } = packet.workload;
     if (packet.cohort && observations) {
       const observed = observations.observe(address, packet, this.now);
-      if (output && observed) output.observations = observed;
+      if (output && observed) {
+        const milestones = observed.filter(item => !item.id.startsWith('@'));
+        if (milestones.length) output.observations = milestones;
+      }
     }
     if (packet.assertionMatches) {
       for (const [index, assertion] of definition.assertions!.entries()) {

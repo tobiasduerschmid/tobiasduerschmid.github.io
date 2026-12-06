@@ -13,7 +13,7 @@ The diagram fills the Studio edge to edge, below the site's top bar, and every c
 | Panel | Place | What it holds |
 | --- | --- | --- |
 | Design and menu | top left | **Menu**, the design name with the open view's style chip beside it, the **Version** control (with two or more versions), **Undo**, **Redo** |
-| Views | top centre | The view **Back** button and the six views: *Architecture*, *Availability*, *Deployment*, *Workloads*, *Library*, *Results* |
+| Views | top centre | The view **Back** button and seven views — *Requirements*, *Architecture*, *Availability*, *Deployment*, *Workloads*, *Library*, *Results* |
 | Run | top right | **Find**, **Run simulation** with **Help with simulation**, **Auto-run simulation** (in the Menu on phones), **Run readiness**, **Cancel simulation** while a run lasts, **Dark mode**, **Full screen** |
 | Scope | below the top left | Inside an assembly or a behavior, a breadcrumb back to the enclosing scope; the view's own controls when the top row has no room for them |
 | Add to *view* | left edge | The current view's part categories, **Search**, and **Text** |
@@ -32,7 +32,7 @@ Three controls go back, each to a different place:
 - The breadcrumb in the scope panel, shown inside an assembly or a behavior, has a button named after the enclosing scope, such as *Back to Architecture*, that leads there.
 - **Back to request** appears after a jump from a message in Results and returns to that exact message.
 
-**Auto-run simulation** is on by default. Find its switch beside Run on a larger screen or in the Menu on a phone. If you previously turned it off, running the design makes the switch available again. While it is on, a change that makes the results stale re-runs the simulation in the background a moment after the edits pause: Results and the Results overlay update where they are shown, without pressing Run, opening Results, or moving focus; the status line says *Updating results…* and then *Results updated.* While the update is on its way nothing jumps: each Results overlay row keeps its size with an *Updating…* placeholder in place of its numbers, the Results sheet keeps its layout under an *Updating the results…* note (marked busy for screen readers), and *View results* stays where it is; if the update cannot happen (the design cannot run, the run is cancelled, or the switch is turned off) the results are hidden as stale. A design that cannot run yet waits quietly until it can, and pressing Run replaces a background run. The switch is remembered in this browser (`architecture-studio-auto-run`, listed on the cookies and settings pages). **Dark mode**, in the Run panel, switches the site's theme; it and the switch under *Menu → Book* stay in step. The canvas's dotted grid moves with the diagram when you pan or zoom.
+**Auto-run simulation** is on by default. Find its switch beside Run on a larger screen or in the Menu on a phone. If you previously turned it off, running the design makes the switch available again. While it is on, a change that makes the results stale re-runs the simulation in the background a moment after the edits pause: Results and the Results overlay update where they are shown, without pressing Run, opening Results, or moving focus; the status line says *Updating results…* and then *Results updated.* While the update is on its way nothing jumps: each Results overlay row keeps its size with an *Updating…* placeholder in place of its numbers, the Results sheet keeps its layout under an *Updating the results…* note (marked busy for screen readers). If the update cannot happen because the design cannot run, the run is cancelled, or the switch is turned off, the results are hidden as stale. A design that cannot run yet waits quietly until it can, and pressing Run replaces a background run. The switch is remembered in this browser (`architecture-studio-auto-run`, listed on the cookies and settings pages). **Dark mode**, in the Run panel, switches the site's theme; it and the switch under *Menu → Book* stay in step. The canvas's dotted grid moves with the diagram when you pan or zoom.
 
 ### Add parts
 
@@ -46,7 +46,7 @@ Selecting an element opens its **Properties** card on the right. **Collapse prop
 
 ### Sheets
 
-Results, the analysis views, the model forms, Model DSL and **Text** open as a sheet between the top and bottom panels. The panels stay where they are, and the canvas behind the sheet cannot be reached with Tab. A sheet's heading row holds its title and **Back to the diagram**; the Results sheet also offers **Show on the diagram**, which turns on the Results overlay, once a run has results. A sheet opened from the Menu moves focus to its heading; one opened from the views leaves focus on its button. **Run simulation** opens Results as soon as the run starts, and **View results** in the status line opens it again later.
+Results, the analysis views, the model forms, Model DSL and **Text** open as a sheet between the top and bottom panels. The panels stay where they are, and the canvas behind the sheet cannot be reached with Tab. A sheet's heading row holds its title and **Back to the diagram**; the Results sheet also offers **Show on the diagram**, which turns on the Results overlay, once a run has results. A sheet opened from the Menu moves focus to its heading; one opened from the views leaves focus on its button. **Run simulation** opens Results as soon as the run starts. To return later, choose **Results** in the view bar.
 
 ### Keep the diagram in view
 
@@ -64,16 +64,18 @@ Where the window is shorter than 560 px, or the text is so large that the build 
 
 ### Follow the design path
 
-The **Design path** chip at the bottom left shows the method's progress and the current step, such as *Step 6 of 7: Simulate*, and the button beside it does the next action, such as *Run simulation*. Activate the chip to open the steps above it, in order: Components, Connectors, Behavior, Deployment, Workload, Simulate, and Improve, with one sentence on what to do next. Each step reads *Not started*, *Needs attention*, *Uses defaults*, or *Done*. Improve reads *After the first run* until a run has results. A step's button opens the view where that step is done. Escape or a press outside closes the steps.
+The **Design path** starts with **Requirements** and continues through **Components**, **Connectors**, **Behavior**, **Deployment**, **Workload**, **Simulate**, and **Improve**. The chip shows your current step. The button beside it performs the suggested action. Open the chip to see all eight steps and guidance for the current one. Each step reads *Not started*, *Needs attention*, *Uses defaults*, or *Done*. Improve reads *After the first run* until a run has results. A step's button opens the view where that step is done. Escape or a press outside closes the steps.
 
 *Uses defaults* marks a step that works only because the Studio supplied a value: a new component's starter behavior of 10 ms, or the one automatic host that runs every new component. Once a run has results, the next step points at those defaults, for example *Open Component1 behavior*, so that you replace each assumption with your own. *Needs attention* marks a step with a problem that blocks a run, and Simulate reads *Needs attention* when the design changed after the last run.
 
-A new design reaches its first result in four actions:
+To follow the path from a blank design to your first result, start with a user goal.
 
-1. Choose **Menu → New design**. The empty Architecture canvas shows *Start your architecture* with *Add first component*, *Open an example*, and *Watch the tutorial*.
-2. Choose *Add first component*. The Studio adds a component of a new component type, Component1, with an input port `receive`, an output port `send`, and a handler that works for 10 ms and emits on `send`. The component runs on the automatic host Host1.
+1. Choose **Menu → New design**, then **Define requirements**. Save a functional requirement, user story, or quality scenario to advance to Components. You can link scenarios to model elements later.
+2. Choose **Add component** beside the design path chip. The Studio adds a component of a new component type, Component1, with an input port `receive`, an output port `send`, and a handler that works for 10 ms and emits on `send`. The component runs on the automatic host Host1.
 3. Choose *Add workload* beside the design path chip. The Studio opens Workloads and adds a workload that offers one request at the component's input at 0 ms and expects it at the output within 1,000 ms.
 4. Choose *Run simulation*. Results reports that all 8 requests finished within 1,000 ms. The experiment repeats the run 8 times by default, with one request in each run.
+
+You can also choose **Add first component** directly on the empty canvas. Once the design has components, the guide follows the model’s progress. You can return to **Requirements** at any time.
 
 ### Add components and connectors
 

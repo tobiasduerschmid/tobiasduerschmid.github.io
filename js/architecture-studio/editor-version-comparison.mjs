@@ -20,6 +20,7 @@
  *   runs,                                  // the editor's run cache: get(design, settings), put(design, settings, result)
  * }
  */
+import { showStudioError } from './assistant-diagnostics.mjs';
 import { inspectArchitecture, validateArchitecture } from './analysis.mjs';
 import { canonicalJson, runKey } from './comparison-runs.mjs';
 import { designDifferences, differenceText } from './design-differences.mjs';
@@ -173,14 +174,15 @@ export function mountVersionComparison(root, host) {
     current = undefined;
     results.replaceChildren();
     results.removeAttribute('data-studio-comparison-ready');
-    status.textContent = message;
+    if (message === statuses.tooFew || message === statuses.noReference) showStudioError(status, message);
+    else status.textContent = message;
   }
 
   const versionNamed = (project, name) => project.versions.find(version => version.name === name);
   /** The run key of each of `names` under `settings`; a missing version has none. */
   const runKeys = (project, names, settings) => JSON.stringify(names.map(name => {
     const version = versionNamed(project, name);
-    return version ? runKey(version.design, settings) : null;
+    return version ? [runKey(version.design, settings), version.design.review?.scenarios] : null;
   }));
 
   /** One checkbox per version, keeping the choices made; a new version starts checked. */

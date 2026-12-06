@@ -1,3 +1,5 @@
+import { measurementInputs } from './scenario-checks.mjs';
+
 // Comparison runs kept for the page session. A run is identified by what decides its numbers: the design without its
 // diagram positions and review, and the run settings it ran with. Pure: no DOM, no storage.
 
@@ -16,10 +18,10 @@ export function comparableResult({ experiment, stochastic, exact, simulated }) {
   return { experiment, stochastic, exact, simulated };
 }
 
-/** What a run of `design` under `settings` depends on: diagram positions and the review do not change a run. */
+/** Numeric targets can reuse measurements. A new observation deadline needs fresh evidence. */
 export function runKey(design, settings) {
   const { diagramLayout, review, ...rest } = design;
-  return canonicalJson({ ...rest, experiment: settings });
+  return canonicalJson({ ...rest, experiment: settings, deadlines: measurementInputs(design) });
 }
 
 /** Comparison runs by run key, at most `limit`; putting one more drops the oldest. Kept runs carry no trace. */

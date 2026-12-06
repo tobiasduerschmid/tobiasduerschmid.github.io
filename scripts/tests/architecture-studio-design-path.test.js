@@ -11,7 +11,7 @@ const models = import('../../js/architecture-studio/model.mjs');
 const topology = { kind: 'topology' };
 const library = { kind: 'library' };
 const workload = { kind: 'workload' };
-const stepOrder = ['components', 'connectors', 'behavior', 'deployment', 'workload', 'simulate', 'improve'];
+const stepOrder = ['requirements', 'components', 'connectors', 'behavior', 'deployment', 'workload', 'simulate', 'improve'];
 
 async function setup() {
   const api = await designPathModule;
@@ -39,23 +39,38 @@ function starterDesign(api) {
   return api.diagramAdd(api.blankModel(), topology, 'component').model;
 }
 
-test('a blank design starts at Components and locks Improve', async () => {
+test('a blank design starts at Requirements and locks Improve', async () => {
   const api = await setup();
   const path = pathFor(api, api.blankModel());
   assert.deepEqual(path.steps.map(item => item.id), stepOrder);
-  assert.equal(path.next, 'components');
+  assert.equal(path.next, 'requirements');
+  assert.equal(step(path, 'requirements').state, 'todo');
+  assert.deepEqual(step(path, 'requirements').action, { label: 'Define requirements', kind: 'view', view: 'requirements' });
   assert.equal(step(path, 'components').state, 'todo');
-  assert.equal(step(path, 'components').advice,
-    'Start with the runtime components of your system. Each component is an instance of a component type.');
   assert.deepEqual(step(path, 'components').action, { label: 'Add component', kind: 'add', view: 'topology', tool: 'component' });
   assert.equal(step(path, 'improve').state, 'locked');
+});
+
+test('a functional requirement or a conceptual scenario advances a blank design to Components', async () => {
+  const api = await setup();
+  const model = api.blankModel();
+  for (const review of [
+    { requirements: [{ id: 'FR-1', title: 'Archive frames' }] },
+    { scenarios: [{ id: 'QS-1', source: 'Spacecraft', stimulus: 'A frame arrives', environment: 'During contact',
+      artifact: 'Relay', response: 'Archive the frame', measure: 'Within one second' }] },
+  ]) {
+    const path = pathFor(api, { ...model, review });
+    assert.equal(step(path, 'requirements').state, 'done');
+    assert.equal(step(path, 'requirements').action.view, 'requirements');
+    assert.equal(path.next, 'components');
+  }
 });
 
 test('one starter component is runnable but marks Behavior and Deployment as defaults', async () => {
   const api = await setup();
   const path = pathFor(api, starterDesign(api));
   assert.deepEqual(states(path), {
-    components: 'done', connectors: 'done', behavior: 'defaults', deployment: 'defaults',
+    requirements: 'todo', components: 'done', connectors: 'done', behavior: 'defaults', deployment: 'defaults',
     workload: 'todo', simulate: 'todo', improve: 'locked',
   });
   assert.equal(path.next, 'workload');
@@ -98,7 +113,8 @@ test('a workload makes Simulate next, and a current run moves next to the first 
 test('the relay example with current results points at Improve', async () => {
   const api = await setup();
   const path = pathFor(api, example(api, 'relay'), 'current');
-  for (const id of stepOrder.slice(0, -1)) assert.equal(step(path, id).state, 'done', `${id} is done`);
+  assert.equal(step(path, 'requirements').state, 'todo');
+  for (const id of stepOrder.slice(1, -1)) assert.equal(step(path, id).state, 'done', `${id} is done`);
   assert.equal(path.next, 'improve');
   assert.equal(step(path, 'improve').advice, 'Save a version, change one thing, and compare the versions.');
   assert.deepEqual(step(path, 'improve').action, { label: 'Open styles and tactics', kind: 'view', view: 'design' });

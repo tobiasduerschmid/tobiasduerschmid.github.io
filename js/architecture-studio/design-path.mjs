@@ -8,6 +8,7 @@ import { memberDefinition } from './diagram-projection.mjs';
  */
 
 const stepLabels = new Map([
+  ['requirements', 'Requirements'],
   ['components', 'Components'], ['connectors', 'Connectors'], ['behavior', 'Behavior'], ['deployment', 'Deployment'],
   ['workload', 'Workload'], ['simulate', 'Simulate'], ['improve', 'Improve'],
 ]);
@@ -98,10 +99,23 @@ function firstOutputPort({ model, members }) {
 
 /** What each step says, and offers to do, in each of its states. */
 const guidance = {
+  requirements: {
+    todo: () => ({
+      status: 'no requirements yet',
+      advice: 'Describe what a user needs or how well the system should respond. You can link a scenario to the model later.',
+      action: open('Define requirements', 'requirements'),
+    }),
+    done: ({ model: { review } }) => ({
+      status: count(review.requirements?.length ?? 0, 'functional requirement') + ' and ' +
+        count(review.scenarios?.length ?? 0, 'quality scenario'),
+      advice: 'Review the requirements and link quality scenarios to your workloads.',
+      action: open('Open Requirements', 'requirements'),
+    }),
+  },
   components: {
     todo: () => ({
       status: 'no components yet',
-      advice: 'Start with the runtime components of your system. Each component is an instance of a component type.',
+      advice: 'Add a runtime component that helps fulfill a requirement. Each component is an instance of a component type.',
       action: add('Add component', 'topology', 'component'),
     }),
     done: facts => ({
@@ -194,6 +208,7 @@ const guidance = {
 
 /** Each step's state; Needs attention means a run-blocking problem points at the step. */
 const stateRules = {
+  requirements: ({ model: { review } }) => review?.requirements?.length || review?.scenarios?.length ? 'done' : 'todo',
   components: ({ members }) => (members.length ? 'done' : 'todo'),
   connectors({ members, attached, problems }) {
     if (problems.has('connectors')) return 'attention';
@@ -229,5 +244,7 @@ export function designPath(model, { issues = [], run: runState = 'none' } = {}) 
     const state = stateRules[id](facts);
     return { id, label, state, ...guidance[id][state](facts) };
   });
-  return { steps, next: nextStep(steps) };
+  // Keep the first step available without interrupting a design that already has runtime components.
+  const suggestions = facts.members.length ? steps.filter(step => step.id !== 'requirements') : steps;
+  return { steps, next: nextStep(suggestions) };
 }

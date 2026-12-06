@@ -476,6 +476,7 @@ html.dark-mode .architecture-studio {
   text-align: start;
 }
 .architecture-studio .studio-views-panel .studio-view-switch button { padding-inline: .32em; }
+.architecture-studio .studio-views-panel:not(.studio-views-folded) .studio-view-switch button { padding-inline: .16em; }
 
 .architecture-studio .studio-float-row > .studio-run-panel {
   flex: 1 1 0;
@@ -685,7 +686,7 @@ html.dark-mode .architecture-studio {
   box-shadow: none;
 }
 
-/* The status line, then View results beside it (outside the live region). */
+/* Status messages and their diagnostic actions. */
 .architecture-studio .studio-status-panel {
   display: flex;
   flex-wrap: wrap;
@@ -715,7 +716,7 @@ html.dark-mode .architecture-studio {
   }
 }
 .architecture-studio :is(.studio-status-line, .studio-diagram-status).is-fading,
-.architecture-studio .studio-status-panel:has(> .studio-status-line.is-fading):not(:has(> button:not([hidden]))),
+.architecture-studio .studio-status-panel:has(> .studio-status-line.is-fading):not(:has(button:not([hidden]))),
 .architecture-studio .studio-gesture-panel:has(> .studio-diagram-status.is-fading):not(:has(button:not([hidden]))) {
   opacity: 0;
 }
@@ -733,7 +734,7 @@ html.dark-mode .architecture-studio {
   white-space: nowrap;
 }
 
-/* A rule between the messages; the View results button keeps its own border. */
+/* A rule between the messages. */
 .architecture-studio .studio-status-line > span:not(:empty) ~ span:not(:empty) {
   padding-inline-start: .5em;
   border-inline-start: 1px solid var(--studio-divider);

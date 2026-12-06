@@ -4,6 +4,16 @@ import { addHost, unusedId } from './diagram-edit-utils.mjs';
 import { connectorMemberEndpoints } from './diagram-connectors.mjs';
 import { renameNetworkHost } from './diagram-network.mjs';
 
+export function updateWorkloadReferences(model, before, after, milestoneRenames = []) {
+  const renamed = new Map(milestoneRenames);
+  for (const scenario of model.review?.scenarios ?? []) {
+    if (scenario.workload !== before) continue;
+    scenario.workload = after;
+    if (renamed.has(scenario.milestone)) scenario.milestone = renamed.get(scenario.milestone);
+  }
+  for (const { request } of model.tacticApplications ?? []) if (request.workloadId === before) request.workloadId = after;
+}
+
 export const authoredScopes = model => [model, ...(model.assemblyLibrary ?? [])];
 
 function allOccurrences(model) {

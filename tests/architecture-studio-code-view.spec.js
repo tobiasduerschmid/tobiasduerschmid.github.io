@@ -598,7 +598,7 @@ test('the Code view is a sheet like Results: the same surface, the same side mar
   expect(code).toEqual(results);
 
   const top = await studio.getByRole('group', { name: 'Design and menu', exact: true }).boundingBox();
-  const path = await studio.getByText(/^Step \d of 7:/).first().boundingBox();
+  const path = await studio.getByText(/^Step \d of 8:/).first().boundingBox();
   const box = await codeRegion.boundingBox();
   expect(box.y, 'the sheet starts below the top row').toBeGreaterThanOrEqual(top.y + top.height);
   expect(box.y + box.height, 'the sheet ends above the bottom row').toBeLessThanOrEqual(path.y);

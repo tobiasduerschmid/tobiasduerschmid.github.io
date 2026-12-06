@@ -1,3 +1,5 @@
+import { fixButton } from './assistant-diagnostics.mjs';
+
 /** Keep diagnostics adjacent to Run and link the affected drawing controls to their explanation. */
 export function mountStudioProblems(container, navigate) {
   const document = container.ownerDocument;
@@ -22,19 +24,20 @@ export function mountStudioProblems(container, navigate) {
     message.append(problem.message);
     section.append(message);
     const secondary = problem.actions.filter(action => action.label);
-    if (secondary.length) {
-      const actions = document.createElement('div');
-      actions.className = 'studio-problem-actions';
-      for (const action of secondary) {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.textContent = action.label;
-        button.setAttribute('aria-describedby', problem.id);
-        button.addEventListener('click', () => navigate(action.target));
-        actions.append(button);
-      }
-      section.append(actions);
+    const actions = document.createElement('div');
+    actions.className = 'studio-problem-actions';
+    for (const action of secondary) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = action.label;
+      button.setAttribute('aria-describedby', problem.id);
+      button.addEventListener('click', () => navigate(action.target));
+      actions.append(button);
     }
+    const help = fixButton(message.textContent, primary?.target);
+    if (problem.id) help.setAttribute('aria-describedby', problem.id);
+    actions.append(help);
+    section.append(actions);
     return section;
   }
 
@@ -92,6 +95,7 @@ export function mountStudioReadiness(root, navigate) {
         button.addEventListener('click', () => navigate(target));
         item.append(button);
       } else item.textContent = text;
+      item.append(' ', fixButton(text, target));
       list.append(item);
     }
     body.replaceChildren(list);

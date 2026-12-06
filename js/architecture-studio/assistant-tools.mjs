@@ -1,4 +1,6 @@
-import { inspectArchitecture } from './analysis.mjs';
+import { criterionParts, reviewSections, storyParts } from './review-schema.mjs';
+import { scenarioChecks, scenarioMetrics } from './scenario-checks.mjs';
+import { inspectArchitecture, validateArchitecture } from './analysis.mjs';
 import { canonicalJson } from './comparison-runs.mjs';
 import { estimate, finePercent } from './result-numbers.mjs';
 import { parseDesignDsl, printDesignDsl } from './studio-dsl.mjs';
@@ -9,14 +11,30 @@ import { simulateInWorker } from './assistant-simulation.mjs';
 
 const designId = { type: 'string', description: 'baseline or a candidate ID returned by edit_design.' };
 const object = (properties, required) => ({ type: 'object', properties, required, additionalProperties: false });
-const sources = ['dsl', 'language', 'definitions', 'assumptions', 'result', 'comparison'];
+const sources = ['dsl', 'language', 'requirements', 'definitions', 'assumptions', 'result', 'comparison'];
 const string = { type: 'string' };
 const pageSize = 6000;
+
+function requirementRecords(section) {
+  const { fields, extensions = [] } = reviewSections[section];
+  const properties = { id: string };
+  for (const { key, type, label } of [...fields, ...extensions]) {
+    properties[key] = { type: type === 'number' ? 'number' : 'string', description: label };
+    if (type === 'metric') properties[key].enum = Object.keys(scenarioMetrics);
+  }
+  if (section === 'requirements') {
+    const textFields = parts => Object.fromEntries(parts.map(({ key }) => [key, string]));
+    properties.story = object(textFields(storyParts), storyParts.map(({ key }) => key));
+    properties.criteria = { type: 'array', maxItems: 64,
+      items: object({ id: string, ...textFields(criterionParts), markdown: string }, ['id']) };
+  }
+  return { type: 'array', maxItems: 64, items: object(properties, ['id']) };
+}
 
 export const assistantTools = [
   {
     name: 'read_studio',
-    description: 'Read project DSL, its language reference, executable definitions ({roots, nodes} keyed by node ID), failure assumptions, complete simulation result, or candidate comparison. An optional path selects object keys or array indexes, e.g. ["simulated","workloads","0"]. Read subsequent pages at nextOffset.',
+    description: 'Read project DSL, requirements (functional requirements, quality scenarios and checks), its language reference, executable definitions ({roots, nodes} keyed by node ID), failure assumptions, complete simulation result, or candidate comparison. An optional path selects object keys or array indexes, e.g. ["simulated","workloads","0"]. Read subsequent pages at nextOffset.',
     parameters: object({
       source: { type: 'string', enum: sources }, designId,
       path: { type: 'array', items: string }, offset: { type: 'integer', minimum: 0 },
@@ -28,6 +46,11 @@ export const assistantTools = [
     parameters: object({
       designId, edits: { type: 'array', minItems: 1, maxItems: 32, items: object({ find: string, replace: string }, ['find', 'replace']) },
     }, ['designId', 'edits']),
+  },
+  {
+    name: 'edit_requirements',
+    description: 'Add or update requirements and scenarios by ID in a separate DSL draft. Omitted fields are preserved. New requirements need title and can use markdown or story {asA,iWant,soThat}. Supply the full criteria array to replace it. Each criterion has its own stable id and either given, when, then or markdown. New scenarios need source, stimulus, environment, artifact, response, measure. Supply metric and threshold in %, ms, requests/s or J, and deadlineMs for on-time. Workload maps the stimulus and artifact input. Omit milestone for the completion output. Use propose_design for review.',
+    parameters: object({ designId, requirements: requirementRecords('requirements'), scenarios: requirementRecords('scenarios') }, ['designId']),
   },
   {
     name: 'simulate_design',
@@ -71,11 +94,34 @@ function editedSource(source, edits) {
   return source;
 }
 
+function editRequirements(design, edits) {
+  if (!edits.requirements?.length && !edits.scenarios?.length) throw new Error('Supply at least one requirement or scenario.');
+  const review = { ...design.review };
+  for (const kind of ['requirements', 'scenarios']) {
+    const changes = edits[kind];
+    if (changes === undefined) continue;
+    if (!Array.isArray(changes) || changes.length > 64 || new Set(changes.map(row => row?.id)).size !== changes.length) {
+      throw new Error('Provide up to 64 distinct records per section.');
+    }
+    const rows = new Map((review[kind] ?? []).map(item => [item.id, item]));
+    const schema = requirementRecords(kind).items.properties;
+    for (const row of changes) {
+      if (!row?.id || Object.keys(row).some(key => !Object.hasOwn(schema, key))) throw new Error('Check the ' + kind + ' fields and ID.');
+      rows.set(row.id, { ...rows.get(row.id), ...row });
+    }
+    if (changes.length) review[kind] = [...rows.values()];
+  }
+  const next = { ...design, review };
+  const issues = validateArchitecture(next);
+  if (issues.length) throw new Error(issues.map(issue => issue.path + ' ' + issue.message).join(' '));
+  return printDesignDsl(next);
+}
+
 function simulationSummary({ design, result }) {
   if (!result) return { available: false };
   return {
     available: true, experiment: result.experiment, stochastic: result.stochastic,
-    sections: Object.keys(result), outcomes: versionOutcomes(result, design),
+    checks: scenarioChecks(design, result), sections: Object.keys(result), outcomes: versionOutcomes(result, design),
     availability: result.simulated.workloads.map(workload => ({
       id: workload.id, simulatedReadiness: workload.availability, runsWithServiceLoss: workload.firstFailures,
       exactService: result.exact.services?.find(service => service.id === workload.id),
@@ -114,6 +160,10 @@ function recordedFindings(name, entry) {
 
 function sourceFor(name, entry, baseline) {
   if (name === 'dsl') return entry.dsl;
+  if (name === 'requirements') {
+    const { requirements = [], scenarios = [] } = entry.design.review ?? {};
+    return { requirements, scenarios, checks: scenarioChecks(entry.design, entry.result) };
+  }
   if (name === 'language') return studioDslReference();
   if (name === 'assumptions') return failureAssumptions(entry);
   if (name === 'definitions') {
@@ -139,6 +189,7 @@ function contextSummary(baseline) {
   const run = simulationSummary(baseline);
   const limit = 12;
   return {
+    requirements: { functional: baseline.design.review?.requirements?.length ?? 0, scenarios: baseline.design.review?.scenarios?.length ?? 0 },
     failureAssumptions: {
       ...failures,
       hostsWithFailureLaws: failures.hostsWithFailureLaws.slice(0, limit),
@@ -147,7 +198,7 @@ function contextSummary(baseline) {
       additionalComponentLaws: Math.max(0, failures.componentsWithFailureLaws.length - limit),
     },
     run: !run.available ? run : {
-      ...run, outcomes: run.outcomes.slice(0, limit), availability: run.availability.slice(0, limit),
+      ...run, checks: run.checks.slice(0, limit), outcomes: run.outcomes.slice(0, limit), availability: run.availability.slice(0, limit),
       additionalWorkloads: Math.max(0, run.outcomes.length - limit),
     },
   };
@@ -166,8 +217,9 @@ export function createAssistantWorkspace({ design, result, simulate = simulateIn
     const entry = entries.get(id);
     if (!entry) throw new Error('Choose baseline or an existing candidate ID.');
     if (name === 'read_studio') return page(sourceFor(args.source, entry, baseline), args.path, args.offset);
-    if (name === 'edit_design') {
-      const next = parseDesignDsl(editedSource(entry.dsl, args.edits));
+    if (name === 'edit_design' || name === 'edit_requirements') {
+      const source = name === 'edit_requirements' ? editRequirements(entry.design, args) : editedSource(entry.dsl, args.edits);
+      const next = parseDesignDsl(source);
       const dsl = printDesignDsl(next);
       if (dsl === entry.dsl) throw new Error('The edits leave the architecture unchanged.');
       for (const [existingId, existing] of entries) {

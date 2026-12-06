@@ -43,8 +43,8 @@ function navigationFor(action) {
 }
 
 /**
- * Render the design path as a chip, *Step N of 7: <label>* beside a mark per step, with the next action as a button,
- * and wire the calls to action of the empty Architecture canvas. Activating the chip opens the seven steps and the
+ * Render the design path as a chip showing the current step and a mark per step, with the next action as a button,
+ * and wire the calls to action of the empty Architecture canvas. Activating the chip opens the steps and the
  * advice for the next one as a popover above it; Escape closes it, returning focus to the chip.
  * host.act(action) performs a design-path action; host.openProject() offers the example designs.
  */
@@ -58,6 +58,8 @@ export function mountStudioGuide(root, host) {
   const advice = guide.querySelector('[data-studio-guide-advice]');
   const action = guide.querySelector('[data-studio-guide-action]');
   const start = root.querySelector('[data-studio-start]');
+  const startRequirements = start.querySelector('[data-studio-start-requirements]');
+  const startComponent = start.querySelector('[data-studio-start-component]');
   const steps = new Map();
   let path;
 
@@ -131,13 +133,18 @@ export function mountStudioGuide(root, host) {
       else parts.button.removeAttribute('aria-current');
     }
     const next = currentStep(path.next);
+    startRequirements.hidden = next.id !== 'requirements';
+    startComponent.classList.toggle('studio-primary', startRequirements.hidden);
     advice.textContent = next.advice;
     action.textContent = next.action.label;
     // The toolbar keeps the bare name Run simulation; this one says it is the path's suggestion.
     action.setAttribute('aria-label', `${next.action.label}, next step`);
   }
 
-  action.addEventListener('click', () => host.act(currentStep(path.next).action));
+  action.addEventListener('click', () => {
+    closeSteps();
+    host.act(currentStep(path.next).action);
+  });
   // On the document, wherever focus is (a pressed summary does not take focus in Safari), unless a dialog is open.
   document.addEventListener('keydown', event => {
     if (!overview.open || !studioEscape(root, event) || !closesFirst(root, overview)) return;
@@ -148,7 +155,8 @@ export function mountStudioGuide(root, host) {
   document.addEventListener('pointerdown', event => {
     if (overview.open && event.target instanceof Node && !guide.contains(event.target)) overview.open = false;
   });
-  start.querySelector('[data-studio-start-component]').addEventListener('click', () => host.act(startAction));
+  startRequirements.addEventListener('click', () => host.act(currentStep('requirements').action));
+  startComponent.addEventListener('click', () => host.act(startAction));
   start.querySelector('[data-studio-start-example]').addEventListener('click', () => host.openProject());
 
   return {
