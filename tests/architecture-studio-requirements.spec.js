@@ -6,6 +6,39 @@ const button = (area, name) => area.getByRole('button', { name, exact: true });
 const requirements = area => area.getByRole('region', { name: 'Requirements', exact: true });
 const field = (area, name) => area.getByLabel(name, { exact: true });
 
+test('requirement formatting shortcuts preserve the selection, focus and saved formatting', async ({ page }) => {
+  const studio = await openStudio(page);
+  await chooseView(studio, 'Requirements');
+  const panel = requirements(studio);
+  await button(panel, '+ Functional requirement').click();
+  const title = field(panel, 'Title');
+  await title.fill('Archive retention');
+  await title.press('Control+k');
+  await expect(field(panel, 'Link address')).toBeHidden();
+  const editor = panel.getByRole('textbox', { name: 'Description' });
+  await editor.fill('Read the archive policy');
+  await editor.selectText();
+  await editor.press('Control+b');
+  await editor.press('Meta+i');
+  await editor.press('Control+Shift+7');
+  await expect(editor.getByRole('listitem')).toHaveText('Read the archive policy');
+  await editor.press('Meta+Shift+8');
+  await expect(editor.getByRole('list')).toHaveCSS('list-style-type', 'disc');
+  await editor.selectText();
+  await editor.press('Meta+k');
+  const address = field(panel, 'Link address');
+  await expect(address).toBeFocused();
+  await address.fill('https://example.com/policy');
+  const apply = button(panel, 'Apply link');
+  await apply.press('Enter');
+  await expect(editor).toBeFocused();
+  await button(panel, 'Save functional requirement').click();
+  const link = panel.getByRole('link', { name: 'Read the archive policy' });
+  await expect(link).toHaveAttribute('href', 'https://example.com/policy');
+  await expect(link).toHaveCSS('font-weight', '700');
+  await expect(link).toHaveCSS('font-style', 'italic');
+});
+
 async function createRequirement(panel) {
   await button(panel, '+ Functional requirement').click();
   await field(panel, 'Title').fill('Archive frames');
@@ -169,7 +202,7 @@ test('a user story combines structured criteria and rich free text across reload
   const prose = other.getByRole('textbox', { name: 'Acceptance criterion' });
   await prose.fill('Explain missing frames.');
   await prose.selectText();
-  await button(other, 'Italic').click();
+  await prose.press('Control+i');
   await a11yCheckpoint(page, 'Writing a user story with two kinds of acceptance criteria', { feature: 'architecture-studio', include: '[data-architecture-studio]' });
   await button(panel, 'Save functional requirement').click();
   await expect(panel).toContainText('As a mission operator, I want to retrieve a frame so that I can investigate a signal loss.');

@@ -115,11 +115,7 @@ export function richDescription(markdown, label = 'Description') {
     format('createLink', address.value);
     address.value = '';
   }
-  for (const [label, command, value] of [
-    ['Paragraph', 'formatBlock', 'p'], ['Heading', 'formatBlock', 'h4'], ['Bold', 'bold'], ['Italic', 'italic'],
-    ['Bullets', 'insertUnorderedList'], ['Numbered list', 'insertOrderedList'], ['Remove link', 'unlink'],
-  ]) tools.append(button(label, () => format(command, value)));
-  tools.insertBefore(button('Link', () => {
+  function openLink() {
     if (!range || range.collapsed) {
       notice.textContent = 'Select the words you want to link first.';
       body.focus();
@@ -127,7 +123,37 @@ export function richDescription(markdown, label = 'Description') {
     }
     linkTools.hidden = address.disabled = false;
     address.focus();
-  }), tools.lastChild);
+  }
+  const shortcuts = new Map();
+  for (const [name, apply, shortcut] of [
+    ['Paragraph', () => format('formatBlock', 'p')],
+    ['Heading', () => format('formatBlock', 'h4')],
+    ['Bold', () => format('bold'), 'B'],
+    ['Italic', () => format('italic'), 'I'],
+    ['Bullets', () => format('insertUnorderedList'), 'Shift+8'],
+    ['Numbered list', () => format('insertOrderedList'), 'Shift+7'],
+    ['Link', openLink, 'K'],
+    ['Remove link', () => format('unlink')],
+  ]) {
+    const control = button(name, apply);
+    if (shortcut) {
+      shortcuts.set(shortcut, apply);
+      control.setAttribute('aria-keyshortcuts', 'Control+' + shortcut + ' Meta+' + shortcut);
+      control.title = name + ' (Ctrl+' + shortcut + ' / Cmd+' + shortcut + ')';
+    }
+    tools.append(control);
+  }
+  body.addEventListener('keydown', event => {
+    if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey === event.metaKey) return;
+    // Shift+number produces punctuation on many layouts.
+    const key = event.shiftKey ? 'Shift+' + event.code.replace(/^Digit/, '') : event.key.toUpperCase();
+    const apply = shortcuts.get(key);
+    if (!apply) return;
+    event.preventDefault();
+    if (event.repeat) return;
+    remember();
+    apply();
+  });
   tools.addEventListener('mousedown', event => {
     remember();
     event.preventDefault();
