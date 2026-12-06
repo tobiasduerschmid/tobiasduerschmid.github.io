@@ -1,5 +1,6 @@
 /** One user-initiated optimization request. Provider transcripts live only for this call. */
 import { canonicalJson } from './comparison-runs.mjs';
+import { startAssistantTranscript } from './assistant-context.mjs';
 
 export const DEFAULT_MODELS = Object.freeze({ openai: 'gpt-4.1-mini', anthropic: 'claude-sonnet-4-6' });
 const maxToolRounds = 24;
@@ -61,21 +62,6 @@ function providerForRequest(provider, apiKey) {
   return adapter;
 }
 
-function recentExchanges(history = []) {
-  const messages = [];
-  let bytesLeft = 64 * 1024;
-  const utf8 = new TextEncoder();
-  for (let end = history.length; end >= 2 && messages.length < 24; end -= 2) {
-    const [question, answer] = history.slice(end - 2, end);
-    if (question.role !== 'user' || answer.role !== 'assistant'
-        || typeof question.content !== 'string' || typeof answer.content !== 'string') break;
-    bytesLeft -= utf8.encode(question.content).length + utf8.encode(answer.content).length;
-    if (bytesLeft < 0) break;
-    messages.unshift({ role: 'user', content: question.content }, { role: 'assistant', content: answer.content });
-  }
-  return messages;
-}
-
 function requestError(status) {
   if (status === 401 || status === 403) return 'Check the provider key and its permissions.';
   if (status === 429) return 'The provider rate or spending limit was reached.';
@@ -94,10 +80,10 @@ async function requestTurn(adapter, options, history, fetchRequest) {
 }
 
 /** A single text request with no workspace, tool definitions, transcript, or follow-up requests. */
-export async function requestBriefText({ provider, model, apiKey, instructions, prompt, signal }, fetchRequest = globalThis.fetch) {
+export async function requestBriefText({ provider, model, apiKey, instructions, prompt, signal, maxOutputTokens = 384 }, fetchRequest = globalThis.fetch) {
   signal?.throwIfAborted();
   const adapter = providerForRequest(provider, apiKey);
-  const settings = { model: model || DEFAULT_MODELS[provider], apiKey, instructions, signal, maxOutputTokens: 384 };
+  const settings = { model: model || DEFAULT_MODELS[provider], apiKey, instructions, signal, maxOutputTokens };
   const reply = await requestTurn(adapter, settings, [{ role: 'user', content: prompt }], fetchRequest);
   signal?.throwIfAborted();
   if (reply.calls.length || !reply.text?.trim()) throw new Error('The provider returned no spoken summary.');
@@ -185,36 +171,6 @@ async function summarize(adapter, settings, history, fetchRequest) {
   }
   if (settings.localSummary) return settings.localSummary('The provider returned no final text.');
   throw new Error('The provider returned no final answer.');
-}
-
-export function startAssistantTranscript({ history, prompt }) {
-  const opening = [...recentExchanges(history), { role: 'user', content: prompt }];
-  const exchanges = [];
-  const messages = () => opening.concat(...exchanges);
-  const add = items => exchanges.push(items);
-  const byteLength = items => new TextEncoder().encode(JSON.stringify(items)).length;
-  return {
-    messages, add,
-    continueFrom(text, request, describeWorkspace) {
-      const user = { role: 'user', content: request };
-      const last = [{ role: 'assistant', content: text }, user];
-      add(last);
-      // Keep an allowance for the next segment's tool outputs. This is a local byte budget, not a model token limit.
-      const resumeBytes = 192 * 1024;
-      if (byteLength(messages()) <= resumeBytes) return;
-      user.content += '\nEarlier tool exchanges were compacted. All original results remain available through read_studio. Current workspace:\n'
-        + JSON.stringify(describeWorkspace());
-      let room = resumeBytes - byteLength(opening) - byteLength(last);
-      let firstKept = exchanges.length - 1;
-      while (firstKept > 0) {
-        room -= byteLength(exchanges[firstKept - 1]);
-        if (room < 0) break;
-        firstKept--;
-      }
-      // Each exchange keeps its reasoning, calls and linked outputs together for both provider protocols.
-      exchanges.splice(0, firstKept);
-    },
-  };
 }
 
 /** Append completed tool exchanges to this transcript so an explicit continuation can reuse their evidence. */

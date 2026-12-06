@@ -11,7 +11,7 @@ export function mountAssistantTranscript(chat) {
     latest.hidden = true;
   }
   function reveal(entry) {
-    if (chat.hidden) return;
+    if (!chat.getClientRects().length) return;
     viewport.scrollTop += entry.getBoundingClientRect().top - viewport.getBoundingClientRect().top;
     markRead();
   }
@@ -23,7 +23,7 @@ export function mountAssistantTranscript(chat) {
     reveal(entry);
   });
   viewport.addEventListener('scroll', () => {
-    if (!unreadEntry || chat.hidden || latest === document.activeElement) return;
+    if (!unreadEntry || !chat.getClientRects().length || latest === chat.ownerDocument.activeElement) return;
     const y = unreadEntry.getBoundingClientRect().top;
     const bounds = viewport.getBoundingClientRect();
     if (y >= bounds.top - 2 && y < bounds.bottom - 16) markRead();
@@ -106,6 +106,11 @@ export function mountAssistantTranscript(chat) {
     progress(text) { if (pending) pending.indicator.textContent = text; },
     hasUnread: () => Boolean(unreadEntry),
     reopen() { if (unreadEntry) reveal(unreadEntry); },
+    moveTo(move) {
+      const scroll = viewport.scrollTop;
+      move();
+      viewport.scrollTop = scroll;
+    },
     clear() { pending = undefined; log.replaceChildren(); markRead(); },
   };
 }

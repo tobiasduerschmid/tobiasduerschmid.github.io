@@ -269,7 +269,9 @@ export function mountTacticExperiment(root, host, openDefinition) {
     const beforeRun = plan;
     comparison.replaceChildren();
     host.runAux('compare-tactic', { plan }, result => {
-      if (plan === beforeRun) showTacticComparison(comparison, result);
+      if (plan === beforeRun) host.shareEvidence('tactic', {
+        result, application: plan.applicationId, tacticName: tacticDefinitions[tactic.value].label,
+      });
     });
   });
 
@@ -291,6 +293,10 @@ export function mountTacticExperiment(root, host, openDefinition) {
   }
 
   return {
+    showResult({ result, application, tacticName }) {
+      showTacticComparison(comparison, result);
+      comparison.prepend(element('p', `Results for ${tacticName} (${application}).`));
+    },
     refresh(current) {
       const draft = fields?.read();
       inspection = current;
@@ -414,12 +420,11 @@ export function mountScalabilitySweep(root, host) {
     results.replaceChildren();
     host.runAux('sweep', { specification }, result => {
       if (model !== submitted) return;
-      showSweepResults(results, result);
-      status.textContent = `Sweep completed with ${result.rows.length} experiment ${result.rows.length === 1 ? 'cell' : 'cells'}.`;
+      host.shareEvidence('sweep', { result, workload: specification.workloadId });
     });
   });
 
-  return current => {
+  function refresh(current) {
     model = current;
     setOptions(workload, model.workloads.map(item => [item.id, item.id]));
     setOptions(instance, model.instances.map(item => [item.id, item.id]), 'Keep installed replicas');
@@ -433,5 +438,14 @@ export function mountScalabilitySweep(root, host) {
     get('seed').value = experiment.seed;
     results.replaceChildren();
     status.textContent = '';
+  }
+
+  return {
+    refresh,
+    showResult({ result, workload }) {
+      showSweepResults(results, result);
+      results.prepend(element('p', `Results for workload ${workload}.`));
+      status.textContent = `Sweep completed with ${result.rows.length} experiment ${result.rows.length === 1 ? 'cell' : 'cells'}.`;
+    },
   };
 }

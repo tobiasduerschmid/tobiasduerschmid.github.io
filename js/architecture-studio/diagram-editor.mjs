@@ -863,6 +863,15 @@ export function mountDiagramEditor(root, host) {
       return { key: JSON.stringify(chain), title: graph.title };
     },
     restoreScope,
+    popupPresentation: () => ({ selection, text: dsl.isTextShown(), code: code.target() }),
+    restorePopupPresentation(presentation) {
+      if (selectedItem(graph, presentation.selection)) {
+        select(presentation.selection);
+        propertiesDrawer.expand();
+      }
+      if (presentation.text) dsl.showText();
+      if (presentation.code && code.canShow(presentation.code)) showCode(presentation.code);
+    },
     /** Whether every view in the scope `key` (as `scope()` named it) still exists in the design. */
     scopeExists: key => JSON.parse(key).every(scope => Boolean(graphFor(scope))),
     show(key) {

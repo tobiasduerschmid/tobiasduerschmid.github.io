@@ -1,4 +1,10 @@
 <section class="architecture-studio" data-architecture-studio{% if jekyll.environment == 'development' or jekyll.environment == 'test' %} data-assistant-demo{% endif %} aria-label="Architecture Studio workspace">
+  <div class="studio-window-bar" data-studio-window-bar hidden>
+    <p role="status" data-studio-window-status></p>
+    <a href="{{ '/SEBook/tools/architecture-studio' | relative_url }}" data-studio-window-reopen hidden>Open Architecture Studio</a>
+    <button type="button" data-studio-window-close>Close window</button>
+  </div>
+  <div class="studio-window-chat" data-studio-window-chat hidden></div>
   <div class="studio-workspace" data-studio-workspace>
   <a class="studio-skip-link" href="#architecture-studio-canvas" data-studio-skip-link>Skip to canvas</a>
   <div class="studio-float-row studio-float-row-top">
@@ -53,6 +59,7 @@
           <div class="studio-menu-section">
             <h2 id="architecture-studio-menu-analysis">Analysis</h2>
             <div class="studio-menu-choices" role="group" aria-labelledby="architecture-studio-menu-analysis">
+              <button type="button" data-studio-popout-view>Pop out current view</button>
               <button type="button" data-studio-view="definitions" aria-controls="architecture-studio-definitions" aria-pressed="false">Definitions</button>
               <button type="button" data-studio-view="design" aria-controls="architecture-studio-design" aria-pressed="false">Styles and tactics</button>
               <button type="button" data-studio-view="comparison" aria-controls="architecture-studio-comparison" aria-pressed="false">Compare versions</button>
@@ -283,6 +290,9 @@
         <section class="studio-float studio-diagram-properties" id="architecture-studio-properties" aria-labelledby="architecture-studio-properties-title" data-studio-float="properties" data-studio-properties-panel hidden>
           <div class="studio-properties-heading">
             <h3 id="architecture-studio-properties-title" tabindex="-1">Properties</h3>
+            <button type="button" data-studio-popout-properties aria-label="Pop out Properties" title="Pop out Properties">
+              <svg class="studio-float-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 3h7v7m0-7-9 9m6 1v7a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h7"/></svg>
+            </button>
             <button type="button" class="studio-properties-collapse" data-studio-properties-collapse aria-expanded="true" aria-controls="architecture-studio-properties-body" title="Collapse properties">
               <svg class="studio-float-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 6l4 4 4-4"/></svg><span class="studio-icon-label">Collapse properties</span>
             </button>

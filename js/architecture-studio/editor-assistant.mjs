@@ -16,8 +16,11 @@ export function mountStudioAssistant(root, host) {
   const opener = root.querySelector('[data-assistant-open]');
   const chat = root.querySelector('[data-assistant-chat]');
   const options = root.querySelector('[data-assistant-options]');
+  const dock = chat.parentElement;
+  const optionsParent = options.parentElement;
+  const afterOptions = options.nextSibling;
   const optionsButtons = root.querySelectorAll('[data-assistant-options-open]');
-  const find = name => root.querySelector('[data-chat-' + name + ']');
+  const find = name => chat.querySelector('[data-chat-' + name + ']') ?? options.querySelector('[data-chat-' + name + ']');
   const transcript = mountAssistantTranscript(chat);
   mountAssistantWindowSize(root);
   const status = find('status');
@@ -30,12 +33,14 @@ export function mountStudioAssistant(root, host) {
     return summarizeForSpeech({ ...account, text, signal });
   });
   const history = [];
+  let memory = {};
   let request;
   let continuation;
   let retryButton;
   let proposal;
   let optionsInvoker;
   let unlockingForChat = false;
+  let detached = false;
   const review = mountProposalReview(root, host, { onApply: applyReviewed, onDiscard: discardProposal });
 
   function setContinuation(next) {
@@ -74,6 +79,7 @@ export function mountStudioAssistant(root, host) {
     setContinuation();
     dropProposal();
     history.length = 0;
+    memory = {};
     retryButton = undefined;
     transcript.clear();
     showActivity();
@@ -170,7 +176,7 @@ export function mountStudioAssistant(root, host) {
       };
       const reply = resume
         ? await resume.run(active)
-        : await startAnalysis({ ...active, provider: account.provider, model: account.model, prompt, history, design, result });
+        : await startAnalysis({ ...active, provider: account.provider, model: account.model, prompt, history, memory, design, result });
       if (request !== controller || !host.enabled() || host.snapshot().design !== design) return;
       const reading = await transcript.showReply(reply.text, controller.signal);
       if (request !== controller) return;
@@ -209,7 +215,10 @@ export function mountStudioAssistant(root, host) {
     endRequest('Request cancelled.');
     message.focus();
   });
-  find('review').addEventListener('click', event => review.open(event.currentTarget));
+  find('review').addEventListener('click', event => {
+    if (detached) root.ownerDocument.defaultView.focus();
+    review.open(event.currentTarget);
+  });
   function applyReviewed(design, accepted, total) {
     const current = proposal;
     if (!current || !host.enabled()) return false;
@@ -255,8 +264,8 @@ export function mountStudioAssistant(root, host) {
   function showControls() {
     showActivity();
     enabled.checked = host.enabled();
-    opener.hidden = !enabled.checked || !chat.hidden;
-    opener.setAttribute('aria-expanded', String(!chat.hidden));
+    opener.hidden = !enabled.checked || (!chat.hidden && !detached);
+    opener.setAttribute('aria-expanded', String(!chat.hidden && !detached));
     for (const button of optionsButtons) button.hidden = !enabled.checked;
   }
 
@@ -290,6 +299,7 @@ export function mountStudioAssistant(root, host) {
   });
 
   opener.addEventListener('click', () => {
+    if (host.focusChat?.()) return;
     if (!host.enabled() || !chat.hidden) return;
     chat.hidden = false;
     showControls();
@@ -297,7 +307,7 @@ export function mountStudioAssistant(root, host) {
     transcript.reopen();
     message.focus({ preventScroll: true });
     void credentials.promptForSavedKey(() => {
-      if (!chat.hidden && !options.open && host.enabled()) openOptions(message, true);
+      if (chat.getClientRects().length && !options.open && host.enabled()) openOptions(message, true);
     });
   });
 
@@ -309,19 +319,37 @@ export function mountStudioAssistant(root, host) {
   }
   function reset() {
     closeOptions();
-    minimizeChat();
+    if (!detached) minimizeChat();
     credentials.lock();
     clearConversation();
   }
+  find('popout').addEventListener('click', () => host.popOutChat());
   find('minimize').addEventListener('click', minimizeChat);
   chat.addEventListener('keydown', event => {
-    if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return;
+    if (detached || event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return;
     event.preventDefault();
     minimizeChat();
   });
   window.addEventListener('pagehide', reset);
   return {
     reset,
+    attachToWindow(slot) {
+      closeOptions();
+      detached = true;
+      transcript.moveTo(() => slot.append(chat, options));
+      showControls();
+      message.focus({ preventScroll: true });
+      return () => {
+        closeOptions();
+        detached = false;
+        transcript.moveTo(() => {
+          dock.append(chat);
+          optionsParent.insertBefore(options, afterOptions);
+        });
+        chat.hidden = !host.enabled();
+        showControls();
+      };
+    },
     changed() {
       if (continuation) {
         setContinuation();
@@ -335,7 +363,10 @@ export function mountStudioAssistant(root, host) {
     },
     update() {
       if (host.enabled()) showControls();
-      else reset();
+      else {
+        if (detached) host.closeChat();
+        reset();
+      }
     },
   };
 }

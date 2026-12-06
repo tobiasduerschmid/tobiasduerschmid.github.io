@@ -78,6 +78,64 @@ for (const provider of ['openai', 'anthropic']) {
   });
 }
 
+for (const provider of ['openai', 'anthropic']) {
+  test(provider + ' keeps the original goal and recent dialogue when older turns become a reusable brief', async () => {
+    const { optimizeArchitecture, design } = await fixture();
+    const firstRequest = 'Keep the 30 ms deadline and the existing device count.';
+    const history = Array.from({ length: 13 }, (_, index) => [
+      { role: 'user', content: index ? 'Check experiment ' + index : firstRequest },
+      { role: 'assistant', content: 'Result from experiment ' + index },
+    ]).flat();
+    const original = structuredClone(history);
+    const memory = {};
+    const bodies = [];
+    const brief = 'The latency limit is 30 ms under the original arrival rate. Experiment 1 reused all three devices.';
+    const mock = async (_url, { body }) => {
+      const request = JSON.parse(body);
+      bodies.push(request);
+      return reply(provider, request.tools ? 'The design is ready to compare.' : brief);
+    };
+    for (const prompt of ['Can we change uplink bandwidth?', 'Which workload crosses the uplink?']) {
+      await optimizeArchitecture({ design, provider, history, memory, prompt, apiKey: 'test-key' }, { fetchRequest: mock });
+    }
+    assert.deepEqual(history, original);
+    const [summary, ...analysis] = bodies;
+    assert.equal(summary.tools, undefined);
+    assert.equal(analysis.length, 2);
+    for (const request of analysis) {
+      const messages = request.input ?? request.messages;
+      assert.equal(messages.at(-2).content, 'Result from experiment 12');
+      assert.match(messages.at(-1).content, /historical evidence/);
+      assert.ok(messages.at(-1).content.includes(firstRequest) && messages.at(-1).content.includes(brief));
+      assert.ok(!messages.some(message => message.content === 'Result from experiment 1'));
+    }
+  });
+}
+
+test('a compaction failure keeps user constraints and the latest raw turn available to the assistant', async () => {
+  const { optimizeArchitecture, design } = await fixture();
+  const firstRequest = 'Keep the device budget at three.';
+  const history = [
+    { role: 'user', content: firstRequest },
+    { role: 'assistant', content: 'The baseline uses all three devices. '.repeat(3000) },
+    { role: 'user', content: 'Could the uplink be faster?' },
+    { role: 'assistant', content: 'Measure the current uplink first.' },
+  ];
+  const bodies = [];
+  await optimizeArchitecture({ design, provider: 'openai', history, apiKey: 'test-key', prompt: 'What capacity did we assume?' }, {
+    async fetchRequest(_url, { body }) {
+      const request = JSON.parse(body);
+      bodies.push(request);
+      return request.tools ? reply('openai', 'Keep three devices.') : new Response('', { status: 503 });
+    },
+  });
+  assert.equal(bodies.length, 2);
+  const { input } = bodies[1];
+  assert.equal(input.at(-2).content, 'Measure the current uplink first.');
+  assert.ok(input.at(-1).content.includes(firstRequest));
+  assert.match(input.at(-1).content, /baseline uses all three devices/);
+});
+
 test('an interrupted parallel experiment and a provider outage can be retried with the same continuation', async () => {
   const { optimizeArchitecture, analyzeArchitecture, design } = await fixture();
   const provider = 'openai';
@@ -120,7 +178,7 @@ test('an interrupted parallel experiment and a provider outage can be retried wi
 });
 
 for (const provider of ['openai', 'anthropic']) {
-  test(provider + ' compacts long transcripts at a pause without losing the question, linked results or candidate data', async () => {
+  test(provider + ' compacts oversized tool exchanges before the next request and can reread their evidence', async () => {
     const { optimizeArchitecture, analyzeArchitecture, design } = await fixture();
     const detail = { source: 'result', designId: 'candidate-1', path: ['simulated', 'workloads', '0', 'latency', 'meanMs'] };
     const bulk = Array.from({ length: 40 }, (_, offset) => call(provider, 'bulk-' + offset, 'read_studio', {
@@ -142,7 +200,8 @@ for (const provider of ['openai', 'anthropic']) {
     const last = await first.continueAnalysis({ apiKey: 'key' });
     assert.match(last.text, /14\.5/);
     const next = requests[6];
-    assert.ok(next.length < requests[5].length / 2);
+    assert.ok(requests.every(body => Buffer.byteLength(body) < 200 * 1024));
+    assert.match(requests[3], /Earlier tool exchanges were compacted/);
     assert.ok(next.includes(prompt) && next.includes('candidate-1') && next.includes(first.text));
     assert.ok(!next.includes('bulk-0'));
     const body = JSON.parse(next);

@@ -69,6 +69,8 @@ export function mountStudioPanels(root, { onChange = () => {} } = {}) {
   const panels = [...root.querySelectorAll('[data-studio-float]')];
   const anchored = panels.filter(panel => panel.hasAttribute('data-studio-float-anchored'));
   const properties = root.querySelector('[data-studio-float="properties"]');
+  const propertiesTitle = properties.querySelector('h3');
+  const assistantDock = root.querySelector('.studio-assistant-dock');
   const notation = root.querySelector('[data-studio-float="notation"]');
   const canvasTools = root.querySelector('[data-studio-canvas-controls]');
   const topRow = workspace.querySelector('.studio-float-row-top');
@@ -81,9 +83,7 @@ export function mountStudioPanels(root, { onChange = () => {} } = {}) {
   // The control focused before the panels were hidden, which gets focus back when they return.
   let returnFocus;
 
-  // Keep the dock against the visible toolbar. In the scrolling layout the toolbar
-  // can leave the screen, so the visible workspace edge takes its place.
-  function positionAssistant(frame, gap) {
+  function assistantRoom(frame, gap) {
     const view = window.visualViewport;
     const top = Math.max(frame.top, view?.offsetTop ?? 0);
     const left = Math.max(frame.left, view?.offsetLeft ?? 0);
@@ -92,13 +92,29 @@ export function mountStudioPanels(root, { onChange = () => {} } = {}) {
     const bar = canvasTools.getBoundingClientRect();
     const header = topRow.getBoundingClientRect();
     const visible = bar.width > 0 && bar.top < bottom && bar.bottom > top;
-    const x = visible ? Math.min(right - gap, bar.right) : right - gap;
-    const y = visible ? Math.min(bottom, bar.top) - gap : bottom - gap;
-    workspace.style.setProperty('--studio-chat-end', Math.max(0, frame.right - x) + 'px');
-    workspace.style.setProperty('--studio-chat-bottom', Math.max(0, frame.bottom - y) + 'px');
-    workspace.style.setProperty('--studio-chat-room-width', Math.max(1, x - left - gap) + 'px');
     const headerBottom = header.top <= top + gap && header.bottom > top ? header.bottom : top;
-    workspace.style.setProperty('--studio-chat-room-height', Math.max(1, y - headerBottom - gap) + 'px');
+    // In the scrolling layout an offscreen toolbar gives way to the workspace edge.
+    return {
+      left: left + gap, top: headerBottom + gap,
+      right: visible ? Math.min(right - gap, bar.right) : right - gap,
+      bottom: (visible ? Math.min(bottom, bar.top) : bottom) - gap,
+    };
+  }
+
+  function positionAssistant(frame, card, gap, fontSize) {
+    const room = assistantRoom(frame, gap);
+    const propertiesInRoom = card.width > 0 && card.height > 0 && card.left < room.right &&
+      card.right > room.left && card.top < room.bottom && card.bottom > room.top;
+    if (propertiesInRoom) room.right = card.left - gap;
+    const covered = propertiesInRoom && room.right - room.left < 16 * fontSize;
+    const hadFocus = covered && assistantDock.contains(document.activeElement);
+    assistantDock.hidden = covered;
+    if (hadFocus) propertiesTitle.focus({ preventScroll: true });
+    if (covered) return;
+    workspace.style.setProperty('--studio-chat-end', Math.max(0, frame.right - room.right) + 'px');
+    workspace.style.setProperty('--studio-chat-bottom', Math.max(0, frame.bottom - room.bottom) + 'px');
+    workspace.style.setProperty('--studio-chat-room-width', Math.max(1, room.right - room.left) + 'px');
+    workspace.style.setProperty('--studio-chat-room-height', Math.max(1, room.bottom - room.top) + 'px');
   }
 
   /**
@@ -131,8 +147,9 @@ export function mountStudioPanels(root, { onChange = () => {} } = {}) {
     workspace.style.setProperty('--studio-notation-inline-size', `${keyShown ? closedWidth : 0}px`);
     // Where the key starts: one gap right of the design path, which keeps that room free.
     const path = workspace.querySelector('[data-studio-float="path"]')?.getBoundingClientRect();
-    const gap = parseFloat(window.getComputedStyle(workspace).getPropertyValue('--studio-float-gap')) || 6;
-    positionAssistant(frame, gap);
+    const workspaceStyle = window.getComputedStyle(workspace);
+    const gap = parseFloat(workspaceStyle.getPropertyValue('--studio-float-gap')) || 6;
+    positionAssistant(frame, card, gap, parseFloat(workspaceStyle.fontSize));
     if (path && path.width) workspace.style.setProperty('--studio-notation-x', `${path.right - frame.left + gap}px`);
     else workspace.style.removeProperty('--studio-notation-x');
   }
@@ -155,6 +172,7 @@ export function mountStudioPanels(root, { onChange = () => {} } = {}) {
     setInsets(workspace.getBoundingClientRect());
     const rects = [];
     for (const panel of phone.matches ? panels : panels.filter(panel => !anchored.includes(panel))) {
+      if (!workspace.contains(panel)) continue;
       const rect = panel.getBoundingClientRect();
       // A visually hidden live region (1 × 1 px) covers nothing.
       if (rect.width * rect.height > 1 && floatsOverCanvas(panel, workspace)) {

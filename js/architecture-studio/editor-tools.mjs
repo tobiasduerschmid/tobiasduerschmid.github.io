@@ -386,7 +386,7 @@ export function mountStudioTools(root, host) {
     catalogEntries.openCategory(tacticCategoryFor({ tactic: chosenTactic, selection: host.selection(), model: host.getModel() }));
     chosenTactic = undefined;
   });
-  const refreshSweep = mountScalabilitySweep(root, host);
+  const sweep = mountScalabilitySweep(root, host);
   let lastModel;
 
   function refresh(reset = false) {
@@ -398,7 +398,7 @@ export function mountStudioTools(root, host) {
     modelSource.refresh(reset);
     styleClaims.refresh(inspection, model);
     tactics.refresh(inspection);
-    refreshSweep(model);
+    sweep.refresh(model);
   }
 
   function refreshLayout() {
@@ -409,6 +409,10 @@ export function mountStudioTools(root, host) {
   return {
     hasUnappliedSource: modelSource.hasUnappliedSource,
     refresh, refreshLayout, openDefinition, useTactic,
+    showEvidence(kind, evidence) {
+      if (kind === 'sweep') sweep.showResult(evidence);
+      if (kind === 'tactic') tactics.showResult(evidence);
+    },
     /** Open Styles and tactics on the design's declared style, as the Architecture toolbar's Style control does. */
     openStyles() {
       host.openView('design', { focus: true });

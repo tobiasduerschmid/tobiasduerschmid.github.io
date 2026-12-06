@@ -148,6 +148,8 @@ export function mountStudioDsl(root, commit, beforeSelect) {
       show();
     },
     hasDraft,
+    isTextShown: () => !textPane.hidden,
+    showText: () => selectRepresentation('dsl'),
     showDiagram() {
       representations.set(key, 'diagram');
       show();

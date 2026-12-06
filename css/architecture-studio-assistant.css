@@ -22,6 +22,11 @@
   max-inline-size: var(--chat-max-width);
 }
 .studio-panels-hidden :is(.studio-assistant-dock, .studio-assistant-launcher) { display: none; }
+@media screen and (width <= 680px) {
+  .architecture-studio.studio-properties-open:not(.studio-sheet-open, :has([data-studio-representation-pane="diagram"][hidden])) .studio-assistant-dock {
+    display: none;
+  }
+}
 .architecture-studio .studio-assistant-launcher {
   flex: none;
   border-radius: 2em;
@@ -210,6 +215,7 @@ dialog.studio-assistant > * + *, .studio-assistant details > * + * { margin-bloc
   overflow: auto;
 }
 .studio-assistant-transcript {
+  position: relative;
   flex: 1 1 auto;
   min-inline-size: 0;
   /* Keep the conversation scrollable even when text enlargement needs the outer window to scroll. */
@@ -361,6 +367,24 @@ body.sebook-layout #main-content .studio-chat-table th { background: var(--studi
 @container studio-chat (max-width: 18em) {
   .architecture-studio .studio-chat-icon-button { min-inline-size: 1.8em; }
 }
+.studio-window-chat {
+  display: flex;
+  flex: 1;
+  min-block-size: 0;
+}
+.architecture-studio .studio-window-chat > .studio-assistant-window {
+  inline-size: 100%;
+  min-inline-size: 0;
+  max-inline-size: none;
+  block-size: auto;
+  min-block-size: 0;
+  max-block-size: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.architecture-studio .studio-window-chat .studio-assistant-header { padding-inline-start: 0; }
+.studio-window-chat :is([data-chat-resize], [data-chat-size-controls], [data-chat-popout], [data-chat-minimize]) { display: none; }
 @media print {
-  .architecture-studio :is(.studio-assistant-launcher, .studio-assistant-dock, .studio-assistant) { display: none !important; }
+  .architecture-studio :is(.studio-assistant-launcher, .studio-assistant-dock, .studio-assistant, .studio-window-chat) { display: none !important; }
 }

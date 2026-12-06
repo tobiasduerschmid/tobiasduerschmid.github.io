@@ -2,9 +2,9 @@ import { readAssistantPreferences, saveAssistantPreferences } from './assistant-
 
 /** Speak only assistant replies. Reuse the book player's short utterances for long replies in Chrome. */
 export function mountAssistantSpeech(root, summarize) {
-  const find = name => root.querySelector('[data-chat-' + name + ']');
   const chat = root.querySelector('[data-assistant-chat]');
   const options = root.querySelector('[data-assistant-options]');
+  const find = name => chat.querySelector('[data-chat-' + name + ']') ?? options.querySelector('[data-chat-' + name + ']');
   const select = find('voice');
   const read = find('read');
   const stopButton = find('stop');
@@ -20,7 +20,7 @@ export function mountAssistantSpeech(root, summarize) {
 
   function showPlaybackAction() {
     const active = playing || Boolean(summaryRequest);
-    const focused = root.ownerDocument.activeElement;
+    const focused = chat.ownerDocument.activeElement;
     read.hidden = active;
     read.disabled = !latest || active;
     stopButton.hidden = !active;

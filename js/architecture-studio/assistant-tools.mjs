@@ -9,14 +9,14 @@ import { simulateInWorker } from './assistant-simulation.mjs';
 
 const designId = { type: 'string', description: 'baseline or a candidate ID returned by edit_design.' };
 const object = (properties, required) => ({ type: 'object', properties, required, additionalProperties: false });
-const sources = ['dsl', 'language', 'definitions', 'result', 'comparison'];
+const sources = ['dsl', 'language', 'definitions', 'assumptions', 'result', 'comparison'];
 const string = { type: 'string' };
 const pageSize = 6000;
 
 export const assistantTools = [
   {
     name: 'read_studio',
-    description: 'Read project DSL, its language reference, executable definitions ({roots, nodes} keyed by node ID), complete simulation result, or candidate comparison. An optional path selects object keys or array indexes, e.g. ["simulated","workloads","0"]. Read subsequent pages at nextOffset.',
+    description: 'Read project DSL, its language reference, executable definitions ({roots, nodes} keyed by node ID), failure assumptions, complete simulation result, or candidate comparison. An optional path selects object keys or array indexes, e.g. ["simulated","workloads","0"]. Read subsequent pages at nextOffset.',
     parameters: object({
       source: { type: 'string', enum: sources }, designId,
       path: { type: 'array', items: string }, offset: { type: 'integer', minimum: 0 },
@@ -115,6 +115,7 @@ function recordedFindings(name, entry) {
 function sourceFor(name, entry, baseline) {
   if (name === 'dsl') return entry.dsl;
   if (name === 'language') return studioDslReference();
+  if (name === 'assumptions') return failureAssumptions(entry);
   if (name === 'definitions') {
     const { roots, nodes } = inspection(entry);
     return { roots, nodes: Object.fromEntries(nodes.map(node => [node.id, node])) };
@@ -131,6 +132,25 @@ function sourceFor(name, entry, baseline) {
     return comparisonTable([baseline, entry].map(item => ({ ...item, inspection: inspection(item) })));
   }
   throw new Error('Choose a declared studio source.');
+}
+
+function contextSummary(baseline) {
+  const failures = failureAssumptions(baseline);
+  const run = simulationSummary(baseline);
+  const limit = 12;
+  return {
+    failureAssumptions: {
+      ...failures,
+      hostsWithFailureLaws: failures.hostsWithFailureLaws.slice(0, limit),
+      componentsWithFailureLaws: failures.componentsWithFailureLaws.slice(0, limit),
+      additionalHostLaws: Math.max(0, failures.hostsWithFailureLaws.length - limit),
+      additionalComponentLaws: Math.max(0, failures.componentsWithFailureLaws.length - limit),
+    },
+    run: !run.available ? run : {
+      ...run, outcomes: run.outcomes.slice(0, limit), availability: run.availability.slice(0, limit),
+      additionalWorkloads: Math.max(0, run.outcomes.length - limit),
+    },
+  };
 }
 
 /** One request owns these drafts and evidence. Only the editor can commit a returned proposal. */
@@ -190,17 +210,20 @@ export function createAssistantWorkspace({ design, result, simulate = simulateIn
     },
     context: () => ({
       dsl: page(baseline.dsl), language: page(studioDslReference()),
-      failureAssumptions: failureAssumptions(baseline), run: simulationSummary(baseline),
+      ...contextSummary(baseline),
     }),
     resumeOverview() {
-      const measured = [...entries].reverse().find(([id, entry]) => id !== 'baseline' && entry.result);
+      const measured = [...entries].filter(([id, entry]) => id !== 'baseline' && entry.result).slice(-4);
+      const reviewed = new Map([['baseline', baseline], ...measured]);
+      if (proposal) reviewed.set(proposal.designId, proposal.entry);
       return {
         designIds: entries.size === 1 ? 'baseline' : 'baseline, candidate-1 through candidate-' + (entries.size - 1),
         proposedDesignId: proposal?.designId ?? null,
-        simulations: [['baseline', baseline], ...(measured ? [measured] : [])].map(([id, entry]) => {
+        simulations: [...reviewed].map(([id, entry]) => {
           if (!entry.result) return { id, measured: false };
           const summary = simulationSummary(entry);
-          return { id, measured: true, experiment: summary.experiment, workloads: summary.outcomes.map((outcome, index) => ({
+          return { id, measured: true, experiment: summary.experiment, additionalWorkloads: Math.max(0, summary.outcomes.length - 8),
+            workloads: summary.outcomes.slice(0, 8).map((outcome, index) => ({
             id: outcome.id, meanLatencyMs: outcome.latency.typicalMs, onTimeShare: outcome.onTimeShare,
             simulatedReadiness: estimate(summary.availability[index].simulatedReadiness),
           })) };

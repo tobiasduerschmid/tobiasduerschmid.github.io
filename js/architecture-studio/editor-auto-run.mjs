@@ -57,8 +57,8 @@ export function mountStudioAutoRun(root, host, { delay = autoRunDelay } = {}) {
     }, delay);
   }
 
-  button.addEventListener('click', () => {
-    on = !on;
+  function setOn(next) {
+    on = next;
     writePreference(storage, on);
     render();
     if (on) schedule();
@@ -67,11 +67,18 @@ export function mountStudioAutoRun(root, host, { delay = autoRunDelay } = {}) {
       timer = undefined;
       host.stop?.();
     }
+    host.changed?.();
+  }
+  button.addEventListener('click', () => {
+    if (host.request) host.request(!on);
+    else setOn(!on);
   });
   render();
 
   return {
     isOn: () => on,
+    setOn,
+    reflect(next) { on = next; render(); },
     /** Whether the open design has run, so the switch has something to keep current. */
     offer(next) {
       offered = Boolean(next);

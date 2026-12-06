@@ -954,7 +954,17 @@ Replies can include formatted comparisons, code, and ArchUML diagrams. A diagram
 
 In **Assistant options**, choose a reading voice and whether to read new replies aloud. The studio remembers both choices for your next visit. Chrome’s Google US English voice is preferred when available. Read aloud speaks conversational replies directly. For a list, table, code sample, or diagram it speaks the takeaway. If the reply starts with supporting detail, playback requests a short summary of that reply from the selected provider and reuses it on replay. Online voices may send the spoken text to their speech service. Use **Read latest reply** or **Stop reading** in the chat window to control playback.
 
-Drag the upper-left resize control to adjust the width and height, or select **Resize chat** to change them individually. The window keeps its size when minimized. **Minimize** hides the chat window while the current analysis and any reading aloud continue. Choose **Chat** to return to your conversation, draft, proposals and unlocked key. Messages stay in this tab until you switch projects or versions, change provider, disable the assistant, or reload.
+Drag the upper-left resize control to adjust the width and height, or select **Resize chat** to change them individually. Chat moves beside Properties and steps out of the way in smaller windows. Your conversation and draft stay with the current version as you switch Studio views. **Minimize** keeps the current analysis and any reading aloud running. Choose **Chat** to resume. Chat history lasts for the Studio session.
+
+Use **Pop out chat** in the chat header to move the live conversation to another window. The in-progress answer, draft and unlocked key stay available. **Return chat to Studio** or closing the chat window moves it back.
+
+Long conversations carry a brief of earlier goals, constraints, decisions and measurements alongside the latest exchanges. The visible conversation stays complete. During a long analysis, the assistant can look up earlier tool results in the Studio after their full text is removed from its prompt.
+
+### Use Studio views on another screen
+
+Choose a view and select **Menu → Analysis → Pop out current view**. The window opens on that view, including its current diagram scope, text, or code. **Pop out Properties** opens the selected element in another window. You can move these windows to another display and keep several open while you work.
+
+Linked windows keep their own navigation and share the current project, active version, Undo and Redo, and simulation results. Run a simulation in any window to see the result in every Results view. Completed sweeps, tactic comparisons and version comparisons appear in their corresponding views as well. A committed edit updates every window and marks affected results stale. Each text editor keeps its own unapplied source, and it prompts you to review it if the underlying design changes. The original Studio window keeps the project session open.
 
 ### Compare versions
 
