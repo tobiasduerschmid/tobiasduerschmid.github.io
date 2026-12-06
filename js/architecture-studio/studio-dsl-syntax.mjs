@@ -1,4 +1,8 @@
 export const maximumSourceLength = 2 * 1024 * 1024;
+// Versioned project files contain several complete, indented System blocks.
+export const maximumFileLength = 8 * 1024 * 1024;
+export const maximumDesignBytes = 512 * 1024;
+export const byteLength = text => new TextEncoder().encode(text).length;
 export const maximumBlockDepth = 32;
 const referencePattern = /^[A-Za-z_@][A-Za-z0-9_.@-]*(?:\/[A-Za-z0-9_.@-]+)*$/;
 
@@ -14,7 +18,7 @@ export class ArchitectureDslError extends Error {
 }
 
 /** Scan the language for both the strict parser and incomplete editor drafts. */
-export function scanDsl(source, { tolerateEdits = false } = {}) {
+export function scanDsl(source, { tolerateEdits = false, skipTrivia = false } = {}) {
   const tokens = [];
   let offset = 0;
   let line = 1;
@@ -43,7 +47,7 @@ export function scanDsl(source, { tolerateEdits = false } = {}) {
     const start = offset;
     function push(kind, text, value = text) {
       advance(text);
-      tokens.push({ kind, value, at, start, end: offset });
+      if (!skipTrivia || (kind !== 'space' && kind !== 'comment')) tokens.push({ kind, value, at, start, end: offset });
     }
     const space = match(whitespace);
     const lineComment = !space && match(comment);
@@ -80,11 +84,11 @@ export function scanDsl(source, { tolerateEdits = false } = {}) {
 }
 
 /** Parse the common statement syntax shared by all architecture views. */
-export function parseDslSyntax(source) {
-  if (typeof source !== 'string' || source.length > maximumSourceLength) {
-    throw new ArchitectureDslError('Enter an architecture source file below 2 MB.');
+export function parseDslSyntax(source, limit = maximumSourceLength) {
+  if (typeof source !== 'string' || source.length > limit) {
+    throw new ArchitectureDslError(`Enter an architecture source file below ${limit / 1024 / 1024} MB.`);
   }
-  const tokens = scanDsl(source).filter(token => !['space', 'comment'].includes(token.kind));
+  const tokens = scanDsl(source, { skipTrivia: true });
   let index = 0;
   const peek = () => tokens[index];
   const take = () => tokens[index++];

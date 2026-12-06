@@ -1,3 +1,5 @@
+import { loadStudioUml } from './studio-uml-assets.mjs';
+
 const elapsedFormat = new Intl.NumberFormat('en', { maximumFractionDigits: 6 });
 const messageTypes = {
   arrival: { arrow: '->>', label: 'Workload arrival' },
@@ -8,7 +10,6 @@ const messageTypes = {
   output: { label: 'Unbound output' },
 };
 const usageId = '«workload»';
-let rendererLoad;
 let sequenceCount = 0;
 
 function create(tag, text, className) {
@@ -79,23 +80,6 @@ export function projectExecutionSequence(sample, participants) {
     ...declarations, ...interactions, '@enduml'].join('\n'), rows, devices };
 }
 
-function sequenceRenderer() {
-  if (window.UMLSequenceDiagram) return Promise.resolve(window.UMLSequenceDiagram);
-  if (!rendererLoad) {
-    const script = create('script');
-    script.src = new URL('../ArchUML/uml-bundle.js', import.meta.url).href;
-    rendererLoad = new Promise((resolve, reject) => {
-      script.addEventListener('load', () => resolve(window.UMLSequenceDiagram), { once: true });
-      script.addEventListener('error', reject, { once: true });
-      document.head.append(script);
-    }).catch(error => {
-      script.remove();
-      rendererLoad = undefined;
-      throw error;
-    });
-  }
-  return rendererLoad;
-}
 
 function sampleNavigator(samples, id, show) {
   const form = create('div', null, 'studio-sequence-navigation');
@@ -197,9 +181,9 @@ function sequenceDrawing(projected, sample, id) {
   diagram.dataset.umlFit = 'off';
   diagram.append(create('p', 'Loading sequence diagram…', 'studio-sequence-note'));
   figure.append(legend, diagram);
-  sequenceRenderer().then(renderer => {
+  loadStudioUml().then(() => {
     if (!figure.isConnected) return;
-    renderer.render(diagram, projected.source);
+    window.UMLSequenceDiagram.render(diagram, projected.source);
     window.UMLShared.applySvgAccessibility(diagram, 'sequence', projected.source,
       `Recorded sequence for ${sample.request}, replication ${sample.replication}. The message timeline follows.`);
     diagram.querySelector('svg').setAttribute('aria-describedby', legend.id);

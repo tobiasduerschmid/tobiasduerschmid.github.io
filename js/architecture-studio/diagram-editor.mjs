@@ -1,5 +1,5 @@
 import {
-  diagramAdd, diagramConnect, diagramConnectionIssue, diagramCreateAttached, diagramCreationChoices, diagramRemove, diagramSnapshot, diagramUpdate,
+  diagramAdd, diagramConnect, diagramConnectionIssue, diagramCreateAttached, diagramCreationChoices, diagramRemove, diagramUpdate,
   diagramWatchWith,
 } from './diagram-model.mjs';
 import { canRemoveDiagramItem, mountDiagramProperties } from './diagram-properties.mjs';
@@ -17,7 +17,7 @@ import { combineRows, mountStudioOverlays, overlayRows } from './diagram-overlay
 import { appliedTacticRows } from './tactic-catalog.mjs';
 import { drawChoices } from './connector-catalog.mjs';
 import { isWatchPort, watchIssue } from './watch-edits.mjs';
-import { diagramScope } from './diagram-projection.mjs';
+import { availableDiagramSnapshot, diagramScope } from './diagram-projection.mjs';
 import { availabilityViewOf, isAvailabilityView, isMonitoringElement } from './monitoring-filter.mjs';
 import { watchWithField } from './diagram-properties-watch.mjs';
 import { styleStatus, styleStatusText } from './style-guidance.mjs';
@@ -51,7 +51,7 @@ const notationHelp = {
   connector: 'Each card between the roles is one element of the connector, in the order the simulator applies them: Join, shared Buffer, Distribute, receiver Buffer, Transfer, Deliver. Arrows follow an item from the input role on the left to the output role on the right. With Reply, the lower row carries the reply back from the callee’s role on the right to the caller’s role on the left.',
 };
 
-function positionsFor(model, key) {
+export function positionsFor(model, key) {
   return Object.fromEntries(Object.entries(model.diagramLayout?.[key] ?? {}).filter(([, position]) =>
     position && Number.isFinite(position.x) && Number.isFinite(position.y) &&
     Math.abs(position.x) <= diagramCoordinateLimit && Math.abs(position.y) <= diagramCoordinateLimit));
@@ -321,10 +321,7 @@ export function mountDiagramEditor(root, host) {
   }
 
   function graphFor(current, architecture = model) {
-    if ((current.assembly && !architecture.assemblyLibrary?.some(item => item.id === current.assembly)) ||
-      (current.kind === 'behavior' && !architecture.types.some(type => type.id === current.typeId)) ||
-      (current.kind === 'connector' && !architecture.connectorTypes?.some(type => type.id === current.typeId))) return null;
-    return diagramSnapshot(architecture, current);
+    return availableDiagramSnapshot(architecture, current);
   }
 
   function counterpart(key, item = selectedItem(graph, selection)) {
@@ -866,6 +863,19 @@ export function mountDiagramEditor(root, host) {
       return { key: JSON.stringify(chain), title: graph.title };
     },
     restoreScope,
+    popupPresentation() {
+      const text = dsl.isTextShown();
+      const target = code.target();
+      return selection || text || target ? { selection, text, code: target } : undefined;
+    },
+    restorePopupPresentation(presentation) {
+      if (selectedItem(graph, presentation.selection)) {
+        select(presentation.selection);
+        propertiesDrawer.expand();
+      }
+      if (presentation.text) dsl.showText();
+      if (presentation.code && code.canShow(presentation.code)) showCode(presentation.code);
+    },
     /** Whether every view in the scope `key` (as `scope()` named it) still exists in the design. */
     scopeExists: key => JSON.parse(key).every(scope => Boolean(graphFor(scope))),
     show(key) {

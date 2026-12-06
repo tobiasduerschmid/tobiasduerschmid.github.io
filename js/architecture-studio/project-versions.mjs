@@ -8,11 +8,13 @@
  * return `{ project }` or `{ issue }`, `issue` being a sentence to show; asking for a
  * version the project does not list is a programming error and throws.
  */
-import { ArchitectureModelError, validateArchitecture } from './analysis.mjs';
+import { ArchitectureModelError, printDesignDsl, validateArchitecture } from './analysis.mjs';
+import { designStatement, readDesignStatement } from './studio-dsl-codec.mjs';
+import { alternatives, keyword, property, record, slot, text as dslText } from './studio-dsl-schema.mjs';
+import { ArchitectureDslError, byteLength, DslLocations, formatDsl, maximumDesignBytes, maximumFileLength, parseDslSyntax } from './studio-dsl-syntax.mjs';
 
 export const MAXIMUM_VERSIONS = 12;
-export const MAXIMUM_PROJECT_BYTES = 2 * 1024 * 1024;
-const MAXIMUM_DESIGN_BYTES = 512 * 1024;
+const MAXIMUM_PROJECT_BYTES = 2 * 1024 * 1024;
 const MAXIMUM_NAME_CHARACTERS = 40;
 const MAXIMUM_NOTE_CHARACTERS = 200;
 const FIRST_VERSION = 'main';
@@ -26,8 +28,8 @@ const sentences = {
   note: 'Enter a note of one line and at most 200 characters.',
   lastVersion: 'The last version cannot be deleted.',
   notJson: 'This file is not valid JSON.',
-  projectTooLarge: 'Choose a JSON design smaller than 2 MB.',
-  designTooLarge: 'Choose a JSON design smaller than 512 KB.',
+  projectTooLarge: 'Choose a design smaller than 2 MB.',
+  designTooLarge: 'Choose a design smaller than 512 KB.',
   format: 'This project file has a format this Studio cannot open.',
   versionCount: 'A project file lists 1 to 12 versions.',
   repeated: name => `Version names in a project must be unique: “${name}” appears twice.`,
@@ -37,7 +39,6 @@ const sentences = {
   inVersion: (name, sentence) => `Version “${name}”: ${sentence}`,
 };
 
-const byteLength = text => new TextEncoder().encode(text).length;
 const characterCount = text => [...text].length;
 const sameName = (a, b) => a.toLowerCase() === b.toLowerCase();
 
@@ -176,37 +177,70 @@ function withoutFrom({ from: _origin, ...version }) {
   return version;
 }
 
-/**
- * What a project is stored and downloaded as: the plain design when the project is one
- * unnamed, unannotated version `main`, so such a file stays byte for byte as before
- * versions existed; otherwise the project wrapper.
- */
-export function projectDocument(project) {
+const completeSystem = {
+  read: note => readDesignStatement(note, validateArchitecture),
+  write: (_name, model) => designStatement(model),
+};
+const versionGrammar = record([['name', dslText]], [
+  property('From', 'from', dslText), property('Note', 'note', dslText),
+  slot('System', 'design', completeSystem, { required: true }),
+]);
+const projectGrammar = record([], [
+  property('Open', 'open', dslText, { required: true }),
+  property('Assistant', 'assistantEnabled', alternatives(true, false)),
+  slot('Version', 'versions', {
+    ...versionGrammar,
+    read(note, context, path) {
+      try {
+        return versionGrammar.read(note, context, path);
+      } catch (error) {
+        throw new Error(sentences.inVersion(note.args[0]?.value ?? '', error.message));
+      }
+    },
+  }, { repeat: true, required: true }),
+]);
+
+/** A sole unannotated main can travel as a standalone System. Project settings travel in a Project. */
+export function printProjectDsl(project) {
+  // Check the same limits at output so a failed autosave cannot replace the last readable draft.
+  const encoded = JSON.stringify(project);
+  if (byteLength(encoded) > MAXIMUM_PROJECT_BYTES) {
+    throw new RangeError('This project exceeds 2 MB. Download individual versions or remove a version to save the project.');
+  }
+  for (const { name, design } of project.versions) {
+    if (byteLength(JSON.stringify(design)) > maximumDesignBytes) throw new RangeError(sentences.versionTooLarge(name));
+  }
   const [only] = project.versions;
-  if (project.versions.length === 1 && only.name === FIRST_VERSION && !only.note) return only.design;
-  return {
-    project: 1,
-    open: project.open,
-    versions: project.versions.map(({ name, from, note, design }) => ({
-      name, ...(from ? { from } : {}), ...(note ? { note } : {}), design,
-    })),
-  };
+  if (project.versions.length === 1 && only.name === FIRST_VERSION && only.from === undefined && !only.note && project.assistantEnabled === undefined) {
+    return printDesignDsl(only.design);
+  }
+  const source = formatDsl(projectGrammar.write('Project', project));
+  if (byteLength(source) > maximumFileLength) throw new RangeError('The formatted project exceeds 8 MB. Download individual versions.');
+  return source;
 }
 
-/**
- * The project in a file's text. A plain design opens as the version `main` and is refused
- * exactly as before versions existed; a project wrapper is refused with the first problem,
- * naming its version. Throws an Error whose message is that sentence.
- */
+/** Read a standalone System or versioned Project. Previously saved JSON opens through the same validation. */
 export function parseProject(text) {
-  if (typeof text !== 'string' || byteLength(text) > MAXIMUM_PROJECT_BYTES) throw new Error(sentences.projectTooLarge);
-  let value;
-  try {
-    value = JSON.parse(text);
-  } catch {
-    throw new Error(sentences.notJson);
+  if (typeof text !== 'string' || byteLength(text) > maximumFileLength) throw new Error('Choose a file smaller than 8 MB.');
+  if (text.trimStart().startsWith('{')) {
+    if (byteLength(text) > MAXIMUM_PROJECT_BYTES) throw new Error(sentences.projectTooLarge);
+    let value;
+    try {
+      value = JSON.parse(text);
+    } catch {
+      throw new Error(sentences.notJson);
+    }
+    return isProjectWrapper(value) ? readProject(value) : projectOf(readPlainDesign(value, text));
   }
-  return isProjectWrapper(value) ? readProject(value) : projectOf(readPlainDesign(value, text));
+  const [root, extra] = parseDslSyntax(text, maximumFileLength);
+  if (extra) throw new ArchitectureDslError('Keep one System or Project in a file.', extra.at);
+  if (keyword(root?.name, 'System')) {
+    return projectOf(readDesignStatement(root, validateArchitecture));
+  }
+  if (!keyword(root?.name, 'Project')) throw new ArchitectureDslError('Start the file with System or Project.', root?.at);
+  const project = { project: 1, ...projectGrammar.read(root, { locations: new DslLocations() }, '') };
+  if (byteLength(JSON.stringify(project)) > MAXIMUM_PROJECT_BYTES) throw new Error(sentences.projectTooLarge);
+  return readProject(project);
 }
 
 function isProjectWrapper(value) {
@@ -214,7 +248,7 @@ function isProjectWrapper(value) {
 }
 
 function readPlainDesign(design, text) {
-  if (byteLength(text) > MAXIMUM_DESIGN_BYTES) throw new Error(sentences.designTooLarge);
+  if (byteLength(text) > maximumDesignBytes) throw new Error(sentences.designTooLarge);
   const issues = validateArchitecture(design);
   if (issues.length) throw new ArchitectureModelError(issues);
   return design;
@@ -226,12 +260,14 @@ function readProject(file) {
   return {
     project: 1,
     open: file.open,
+    ...(file.assistantEnabled !== undefined && { assistantEnabled: file.assistantEnabled }),
     versions: file.versions.map(({ name, from, note, design }) => withNote({ name, ...(from ? { from } : {}), design }, note)),
   };
 }
 
 /** The first problem of a project wrapper, or null; cheap checks of the whole come before each design. */
 function projectFileIssue(file) {
+  if (file.assistantEnabled !== undefined && typeof file.assistantEnabled !== 'boolean') return 'Assistant must be true or false.';
   if (file.project !== 1) return sentences.format;
   const { versions } = file;
   if (!Array.isArray(versions) || versions.length < 1 || versions.length > MAXIMUM_VERSIONS) return sentences.versionCount;
@@ -256,7 +292,7 @@ function projectFileIssue(file) {
 
 function versionContentIssue({ name, note, design }) {
   if (note !== undefined && (typeof note !== 'string' || noteIssue(note))) return sentences.inVersion(name, sentences.note);
-  if (byteLength(JSON.stringify(design) ?? '') > MAXIMUM_DESIGN_BYTES) return sentences.versionTooLarge(name);
+  if (byteLength(JSON.stringify(design) ?? '') > maximumDesignBytes) return sentences.versionTooLarge(name);
   const [first] = validateArchitecture(design);
   return first ? sentences.inVersion(name, `${first.path}: ${first.message}`) : null;
 }

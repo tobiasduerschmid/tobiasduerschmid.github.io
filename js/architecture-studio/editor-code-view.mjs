@@ -400,6 +400,7 @@ export function mountCodeView(root, host) {
     /** Hide the view without moving focus; the caller decides where focus goes. */
     close,
     isOpen: () => !root.hidden,
+    target: () => root.hidden ? null : current,
     /** Recompute the open view from the current design, as after undo or redo. */
     refresh() {
       if (root.hidden) return;

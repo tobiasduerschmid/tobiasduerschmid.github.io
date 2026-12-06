@@ -26,6 +26,34 @@
   --studio-sheet-margin: 12px;
 }
 
+@media screen {
+  .architecture-studio.studio-linked-window {
+    display: flex;
+    flex-direction: column;
+  }
+  .architecture-studio.studio-linked-window > .studio-workspace {
+    flex: 1;
+    min-block-size: 0;
+    block-size: auto;
+  }
+  .studio-window-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--studio-float-gap);
+    padding: var(--studio-float-gap);
+    border-block-end: 1px solid var(--studio-panel-edge);
+    background: var(--studio-bg);
+    color: var(--studio-text);
+  }
+  .architecture-studio .studio-window-bar p { margin: 0; }
+}
+
+@media print {
+  .architecture-studio .studio-window-bar { display: none; }
+}
+
 html.dark-mode .architecture-studio {
   /* A dark canvas needs a deeper shadow for the panels to stand off it. */
   --studio-float-shadow: 0 .25em 1em #000000c2;
@@ -96,6 +124,11 @@ html.dark-mode .architecture-studio {
   .architecture-studio .studio-float-row-bottom {
     align-items: flex-end;
     margin-block-start: auto;
+  }
+
+  .architecture-studio .studio-diagram-properties {
+    position: relative;
+    z-index: 8;
   }
 }
 
@@ -203,7 +236,6 @@ html.dark-mode .architecture-studio {
 
   .architecture-studio:where(:not(.studio-panels-in-flow)) .studio-diagram-properties {
     position: absolute;
-    z-index: 2;
     inset-block-start: calc(var(--studio-inset-top, 0px) + var(--studio-float-gap));
     inset-inline-end: var(--studio-float-gap);
     box-sizing: border-box;

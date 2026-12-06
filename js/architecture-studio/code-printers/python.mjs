@@ -204,6 +204,11 @@ export function pythonLiteral(value) {
   if (value === true) return 'True';
   if (value === false) return 'False';
   if (value === null || value === undefined) return 'None';
+  if (Array.isArray(value)) return `[${value.map(pythonLiteral).join(', ')}]`;
+  if (typeof value === 'object') {
+    const pairs = Object.entries(value).filter(([, item]) => item !== undefined);
+    return `{${pairs.map(([key, item]) => `${JSON.stringify(key)}: ${pythonLiteral(item)}`).join(', ')}}`;
+  }
   return JSON.stringify(value);
 }
 

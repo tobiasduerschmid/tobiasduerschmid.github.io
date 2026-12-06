@@ -24,6 +24,8 @@ async function draft() {
 test('a valid design round trips and a disconnected observation can be simulated', async () => {
   const { api, model } = await draft();
   assert.deepEqual(api.validateModel(model, { forRun: true }), []);
+  const { printDesignDsl } = await import('../../js/architecture-studio/studio-dsl.mjs');
+  assert.deepEqual(api.parseModel(printDesignDsl(model)), model);
   assert.deepEqual(api.parseModel(JSON.stringify(model)), model);
   assert.throws(() => api.parseModel('{"version":2}'), /version/i);
 });

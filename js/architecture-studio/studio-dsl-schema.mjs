@@ -54,13 +54,20 @@ export const watts = measured(number, 'W');
 
 /** A share written as a percentage with an optional `%`: `95 %` reads as 0.95. */
 export const percentage = {
-  syntax: number.syntax.flatMap(sequence => [sequence, [...sequence, literalSyntax('%')]]),
+  syntax: number.syntax.flatMap(sequence => [sequence, [...sequence, literalSyntax('%')], [...sequence, literalSyntax('fraction')]]),
   read(cursor, path) {
     const value = number.read(cursor, path);
+    if (keyword(cursor.peek()?.value, 'fraction')) {
+      cursor.take();
+      return value;
+    }
     if (cursor.peek()?.kind === 'symbol' && cursor.peek().value === '%') cursor.take();
     return value / 100;
   },
-  write: value => [String(Number((value * 100).toPrecision(12))), '%'],
+  write(value) {
+    const percent = Number((value * 100).toPrecision(15));
+    return percent / 100 === value ? [String(percent), '%'] : [String(value), 'fraction'];
+  },
 };
 
 export function nullable(type, nullWord) {

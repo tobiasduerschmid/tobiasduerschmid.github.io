@@ -1,6 +1,7 @@
 // The Code view: a selected element opens as a code skeleton in place of the diagram, its names link to the code of
 // other elements, and Back, Show in diagram and Copy return the student to where they were.
 const { expect, test } = require('@playwright/test');
+const studioFiles = require('./helpers/architecture-studio-files');
 const { a11yCheckpoint } = require('./a11y-helpers');
 const { chooseView, loadExample, openMenu, openStudio, viewButton, viewControl } = require('./helpers/architecture-studio');
 
@@ -308,9 +309,7 @@ test('a role of a customized connector type shows its line in the type\'s class 
   model.connectorTypes[0].elements = [{ element: 'distribute', to: 'matching' }, { element: 'transfer', delayMs: 3 },
     { element: 'deliver', whenBusy: 'reject' }];
   await openMenu(studio);
-  await studio.getByLabel('Open JSON design', { exact: true }).setInputFiles({
-    name: 'customized.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(model)),
-  });
+  await studio.getByLabel('Open DSL design', { exact: true }).setInputFiles(await studioFiles.file(model, 'customized.arch'));
   await expect(studio.getByRole('heading', { name: model.title, exact: true })).toBeVisible();
   await canvas(studio).getByRole('button', { name: /notifications\.deliver to console\.receive/ }).click();
   await button(properties(studio), 'Show attachment notifications#1 as code').click();
@@ -354,7 +353,6 @@ test('an applied tactic shows the design\'s code before and after it, with its l
 test('a saved style claim shows its roles with their base classes and whether each rule holds in the code', async ({ page }) => {
   const studio = await openStudio(page);
   await loadExample(studio, 'checkout', 'Checkout microservices');
-  // The style chip sits beside the design name, or in the Menu when the top row lacks room.
   await (await viewControl(studio, /^Style: Microservices/)).click();
   await button(studio, 'Show style claim checkout-services as code').click();
   await expect(codeHeading(studio)).toHaveText('Code for style claim checkout-services');

@@ -1,4 +1,5 @@
 const { expect, test } = require('@playwright/test');
+const studioFiles = require('./helpers/architecture-studio-files');
 const { chooseView, openMenu } = require('./helpers/architecture-studio');
 
 const button = (area, name) => area.getByRole('button', { name, exact: true });
@@ -101,9 +102,7 @@ test('moving a composite places its co-located roles together, while dragging on
   design.hosts.push({ ...design.hosts[0], id: 'spare' });
   design.networkLinks = [{ id: 'uplink', from: 'physical', to: 'spare', bidirectional: true, latencyMs: 1, bandwidthMbps: 100 }];
   await openMenu(studio);
-  await studio.getByLabel('Open JSON design').setInputFiles({
-    name: 'two-role-links.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(design)),
-  });
+  await studio.getByLabel('Open DSL design').setInputFiles(await studioFiles.file(design, 'two-role-links.arch'));
   await expect(studio.getByRole('heading', { name: design.title, exact: true })).toBeVisible();
   await chooseView(studio, 'Deployment');
   await button(studio, 'Fit diagram').click();
@@ -141,13 +140,14 @@ test('older off-device coordinates reopen inside their assigned host and an occu
   const { studio, canvas } = await deployment(page);
   await openMenu(studio);
   const download = page.waitForEvent('download');
-  await button(studio, 'Download JSON').click();
+  await button(studio, 'Download DSL').click();
   const pieces = [];
   for await (const piece of await (await download).createReadStream()) pieces.push(piece);
-  const legacy = JSON.parse(Buffer.concat(pieces).toString());
+  const legacy = await studioFiles.readDesign(Buffer.concat(pieces).toString());
   legacy.title = 'Older Relay layout';
   legacy.diagramLayout = { deployment: { 'instance:decoder3': { x: 8400, y: 4200 } } };
-  await studio.getByLabel('Open JSON design').setInputFiles({
+  // Existing files with pre-DSL coordinates still open through the migration path.
+  await studio.getByLabel('Open DSL design').setInputFiles({
     name: 'older-relay.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(legacy)),
   });
   await expect(studio.getByRole('heading', { name: legacy.title, exact: true })).toBeVisible();

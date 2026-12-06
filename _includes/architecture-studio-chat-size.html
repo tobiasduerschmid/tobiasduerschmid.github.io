@@ -1,0 +1,17 @@
+<button type="button" class="studio-chat-resize" data-chat-resize aria-label="Resize chat" title="Resize chat"
+        aria-controls="studio-chat-size-controls" aria-expanded="false">
+  <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false">
+    <path d="M3.5 9V3.5H9m7.5 7.5v5.5H11m-7.5-13 13 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+</button>
+<fieldset id="studio-chat-size-controls" class="studio-chat-size-controls" data-chat-size-controls hidden>
+  <legend>Chat size</legend>
+  <label for="studio-chat-width">Chat width</label>
+  <input type="range" id="studio-chat-width" data-chat-dimension="width" step="1">
+  <label for="studio-chat-height">Chat height</label>
+  <input type="range" id="studio-chat-height" data-chat-dimension="height" step="1">
+  <div class="studio-actions">
+    <button type="button" data-chat-size-reset>Reset size</button>
+    <button type="button" data-chat-size-done>Done resizing</button>
+  </div>
+</fieldset>

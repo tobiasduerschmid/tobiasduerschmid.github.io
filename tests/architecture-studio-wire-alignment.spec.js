@@ -2,6 +2,7 @@
 // component's port and a connector's port must still meet on one straight wire when the two cards are placed in a
 // row, on the grid lines nearest to each other.
 const { expect, test } = require('@playwright/test');
+const studioFiles = require('./helpers/architecture-studio-files');
 const { closeMenu, loadExample, openMenu, openStudio } = require('./helpers/architecture-studio');
 
 const button = (area, name) => area.getByRole('button', { name, exact: true });
@@ -11,21 +12,19 @@ const grid = 10;
 async function exportedDesign(studio) {
   await openMenu(studio);
   const pending = studio.page().waitForEvent('download');
-  await button(studio, 'Download JSON').click();
+  await button(studio, 'Download DSL').click();
   const pieces = [];
   for await (const piece of await (await pending).createReadStream()) pieces.push(piece);
   await closeMenu(studio);
-  return JSON.parse(Buffer.concat(pieces).toString());
+  return studioFiles.readDesign(Buffer.concat(pieces).toString());
 }
 
-/** Open a JSON design; pass replace when a draft is open, to confirm the replacement. */
+/** Open a DSL design; pass replace when a draft is open, to confirm the replacement. */
 async function openDesign(studio, design, { replace = false } = {}) {
   await openMenu(studio);
-  await studio.getByLabel('Open JSON design', { exact: true }).setInputFiles({
-    name: 'design.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(design)),
-  });
+  await studio.getByLabel('Open DSL design', { exact: true }).setInputFiles(await studioFiles.file(design));
   if (replace) await button(studio.page(), 'Replace design').click();
-  await expect(studio.getByRole('status').filter({ hasText: /^JSON design opened\./ })).toBeVisible();
+  await expect(studio.getByRole('status').filter({ hasText: /^DSL design opened\./ })).toBeVisible();
   await expect(studio.getByRole('heading', { name: design.title, exact: true })).toBeVisible();
 }
 

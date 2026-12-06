@@ -235,6 +235,7 @@ export function mountVersionComparison(root, host) {
     );
     results.setAttribute('data-studio-comparison-ready', '');
     status.textContent = `Compared ${number(compared.length)} versions.`;
+    return true;
   }
 
   /** The first version of `names` that cannot run under `settings`, reported; true when every one can run. */
@@ -266,7 +267,10 @@ export function mountVersionComparison(root, host) {
     const pending = names.filter(name => !host.runs.get(versionNamed(project, name).design, settings));
     const runNext = index => {
       if (submitted !== generation) return;
-      if (index === pending.length) return showComparison(host.getProject());
+      if (index === pending.length) {
+        if (showComparison(host.getProject())) host.shareEvidence('versions', current);
+        return;
+      }
       const name = pending[index];
       const { design } = versionNamed(project, name);
       // Two versions with one design need one run.
@@ -291,5 +295,15 @@ export function mountVersionComparison(root, host) {
     compare();
   });
 
-  return { update };
+  return {
+    update,
+    showLinked(evidence, project) {
+      if (running) return;
+      if (runKeys(project, evidence.names, evidence.settings) !== evidence.keys) return;
+      if (current?.keys === evidence.keys && current.names.join('\n') === evidence.names.join('\n') &&
+          results.hasAttribute('data-studio-comparison-ready')) return;
+      current = evidence;
+      showComparison(project);
+    },
+  };
 }

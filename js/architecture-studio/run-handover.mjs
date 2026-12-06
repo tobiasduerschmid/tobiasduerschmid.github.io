@@ -3,6 +3,8 @@
 // page says it has it; the page announces that it is ready, takes the design from the first message of its opener's
 // origin, and keeps it in its tab for a reload. Only the design document travels; the page generates the rest.
 
+import { printDesignDsl } from './studio-dsl.mjs';
+
 /** The messages of the handover, all of them `postMessage`d to the same origin only. */
 export const runMessages = Object.freeze({
   design: 'architecture-studio-run-design',
@@ -28,12 +30,13 @@ const offers = 80;
 export function openRunPage(model, { url, dark, onError }) {
   const address = new URL(url, window.location.href);
   address.searchParams.set('dark', dark ? '1' : '0');
-  const payload = { type: runMessages.design, model };
+  const source = printDesignDsl(model);
+  const payload = { type: runMessages.design, source };
   const opened = window.open('about:blank', '_blank');
   if (!opened) return false;
   // A cross-origin-isolation reload of the page can detach it from its opener; the window name survives it.
   try {
-    opened.name = runPayloadWindowPrefix + JSON.stringify(payload);
+    opened.name = runPayloadWindowPrefix + source;
   } catch {
     // The name is a fallback; the message below is the handover.
   }

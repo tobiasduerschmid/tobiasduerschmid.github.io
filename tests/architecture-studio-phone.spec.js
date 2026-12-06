@@ -246,6 +246,23 @@ for (const touch of [false, true]) {
 }
 
 test.describe('turning a phone', () => {
+  test('keeps Auto-run reachable from the Menu when the Run panel folds', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const studio = await openStudio(page);
+    const autoRun = button(studio, 'Auto-run simulation');
+    await autoRun.focus();
+    await page.setViewportSize({ width: 320, height: 720 });
+    await expect(menuToggle(studio)).toBeFocused();
+    await openMenu(studio);
+    await autoRun.click();
+    await expect(autoRun).toHaveAttribute('aria-pressed', 'false');
+    await a11yCheckpoint(page, 'Auto-run in the phone Menu', audit);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const switchInRun = button(studio.getByRole('group', { name: 'Run', exact: true }), 'Auto-run simulation');
+    await expect(switchInRun).toBeFocused();
+    await expect(switchInRun).toHaveAttribute('aria-pressed', 'false');
+  });
+
   test('with the Add sheet open hands focus to the same category on the wider bar', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     const studio = await openStudio(page);

@@ -1,4 +1,5 @@
 const { expect, test } = require('@playwright/test');
+const studioFiles = require('./helpers/architecture-studio-files');
 const { openMenu, showAllMeasurements } = require('./helpers/architecture-studio');
 
 function dispatchDesign() {
@@ -37,9 +38,7 @@ function dispatchDesign() {
 async function openDesign(page, design) {
   await page.goto('/SEBook/tools/architecture-studio');
   const studio = page.getByRole('region', { name: 'Architecture Studio workspace' });
-  await studio.getByLabel('Open JSON design', { exact: true }).setInputFiles({
-    name: 'design.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(design)),
-  });
+  await studio.getByLabel('Open DSL design', { exact: true }).setInputFiles(await studioFiles.file(design));
   await expect(studio.getByRole('heading', { name: design.title, exact: true })).toBeVisible();
   return studio;
 }

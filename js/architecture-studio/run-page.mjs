@@ -3,7 +3,7 @@
 // on it in the Studio's worker, builds the tutorial (code-run-tutorial.mjs) and starts the tutorial runtime with it.
 // It carries over the work of an earlier tutorial of the same design, and prints the instructions, the student's files
 // and the last results. Opened without a design, it says how to open it from the Studio.
-import { validateArchitecture } from './analysis.mjs';
+import { parseDesignDsl, printDesignDsl, validateArchitecture } from './analysis.mjs';
 import { comparisonRows } from './code-run-results.mjs';
 import { buildRunTutorial, carriedFiles, typeSignatures } from './code-run-tutorial.mjs';
 import { runMessages, runPayloadKey, runPayloadWindowPrefix } from './run-handover.mjs';
@@ -49,6 +49,12 @@ function reloaded() {
     || new URL(window.location.href).searchParams.has('sebook-coi');
 }
 
+/** Existing run tabs may still have a JSON envelope from an earlier Studio build. */
+function decodeKeptDesign(source) {
+  if (!source) return null;
+  return source.trimStart().startsWith('{') ? JSON.parse(source).model : parseDesignDsl(source);
+}
+
 /**
  * The design handed to this tab in its window name, else, on a reload, the one this tab kept. A tab opened with
  * window.open starts with a copy of its opener's session storage, which may hold an older design: a first load never
@@ -58,7 +64,7 @@ function storedDesign() {
   const name = String(window.name || '');
   if (name.startsWith(runPayloadWindowPrefix)) {
     try {
-      return JSON.parse(name.slice(runPayloadWindowPrefix.length)).model ?? null;
+      return decodeKeptDesign(name.slice(runPayloadWindowPrefix.length));
     } catch {
       return null;
     } finally {
@@ -67,7 +73,7 @@ function storedDesign() {
   }
   if (!reloaded()) return null;
   try {
-    return JSON.parse(sessionStorage.getItem(runPayloadKey) ?? 'null')?.model ?? null;
+    return decodeKeptDesign(sessionStorage.getItem(runPayloadKey));
   } catch {
     return null;
   }
@@ -76,7 +82,7 @@ function storedDesign() {
 /** Keep the design in this tab's session storage, so that a reload rebuilds the same tutorial. */
 function keepDesign(model) {
   try {
-    sessionStorage.setItem(runPayloadKey, JSON.stringify({ model }));
+    sessionStorage.setItem(runPayloadKey, printDesignDsl(model));
     return true;
   } catch {
     return false;
@@ -341,7 +347,11 @@ function awaitDesign() {
     }
     received = true;
     window.clearInterval(ready);
-    boot(event.data.model);
+    try {
+      boot(typeof event.data.source === 'string' ? parseDesignDsl(event.data.source) : event.data.model);
+    } catch (error) {
+      fail(error);
+    }
   });
   announce(runMessages.ready);
   if (!window.opener) {

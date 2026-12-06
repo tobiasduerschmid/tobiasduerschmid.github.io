@@ -3,6 +3,7 @@ const test = require('node:test');
 
 const versions = import('../../js/architecture-studio/project-versions.mjs')
   .catch(error => ({ loadError: error.message }));
+const dsl = import('../../js/architecture-studio/studio-dsl.mjs');
 const analysis = import('../../js/architecture-studio/analysis.mjs');
 const model = import('../../js/architecture-studio/model.mjs');
 
@@ -60,29 +61,40 @@ test('a plain design opens as the version main', async () => {
   assert.equal('note' in project.versions[0], false);
 });
 
-test('one unchanged version is written as the plain design', async () => {
-  const { projectOf, projectDocument } = await load();
+test('a design without version metadata downloads as a standalone DSL system', async () => {
+  const { projectOf, printProjectDsl } = await load();
+  const { parseDesignDsl } = await dsl;
   const plain = await design('Checkout');
-  assert.equal(JSON.stringify(projectDocument(projectOf(plain))), JSON.stringify(plain));
+  const saved = printProjectDsl(projectOf(plain));
+  assert.match(saved, /^System "Checkout"/);
+  assert.deepEqual(parseDesignDsl(saved), plain);
 });
 
-test('a renamed or annotated sole version keeps the wrapper', async () => {
-  const { projectOf, projectDocument, renameVersion, setNote } = await load();
-  const plain = await design('Checkout');
-  const { project: renamed } = renameVersion(projectOf(plain), 'main', 'first');
-  assert.deepEqual(projectDocument(renamed), { project: 1, open: 'first', versions: [{ name: 'first', design: plain }] });
-  const { project: annotated } = setNote(projectOf(plain), 'main', 'the starting point');
-  assert.deepEqual(projectDocument(annotated), {
-    project: 1, open: 'main', versions: [{ name: 'main', note: 'the starting point', design: plain }],
-  });
-});
-
-test('a project round-trips', async () => {
-  const { parseProject, projectDocument } = await load();
+test('version ancestry, notes, open selection and the project assistant setting survive DSL exchange', async () => {
+  const { parseProject, printProjectDsl, projectOf, renameVersion, setNote, branchVersion } = await load();
   const file = await threeVersions();
-  const project = parseProject(JSON.stringify(file));
-  assert.deepEqual(project, file);
-  assert.deepEqual(parseProject(JSON.stringify(projectDocument(project))), project);
+  for (const setting of [true, false, undefined]) {
+    const project = { ...file, ...(setting !== undefined && { assistantEnabled: setting }) };
+    const text = printProjectDsl(project);
+    assert.match(text, /^Project/);
+    assert.deepEqual(parseProject(text), project);
+    const sole = { ...projectOf(await design('One')), ...(setting !== undefined && { assistantEnabled: setting }) };
+    if (setting !== undefined) {
+      assert.equal(parseProject(printProjectDsl(sole)).assistantEnabled, setting);
+      assert.equal(branchVersion(sole, { name: 'trial' }).project.assistantEnabled, setting);
+    }
+    const renamed = setNote(renameVersion(sole, 'main', 'first').project, 'first', 'the starting point').project;
+    assert.deepEqual(parseProject(printProjectDsl(renamed)), renamed);
+  }
+});
+
+test('an invalid DSL version identifies the failing version and an invalid project flag is rejected', async () => {
+  const { parseProject, printProjectDsl } = await load();
+  const source = printProjectDsl({ ...await threeVersions(), assistantEnabled: true });
+  assert.throws(() => parseProject(source.replace('Assistant true;', 'Assistant enabled;')), /true or false/);
+  assert.throws(() => parseProject(source.replace('System "Watched" {', 'System "Watched" { Unrecognized;')), /Version “watched”.*Line .*Unrecognized/);
+  assert.throws(() => parseProject(source.replace('Open "replicated";', 'Open "missing";')), /opens version “missing”/);
+  assert.throws(() => parseProject(JSON.stringify({ project: 1, assistantEnabled: 'yes' })), /Assistant must be true or false/);
 });
 
 test('every file problem names its version', async t => {
@@ -93,7 +105,7 @@ test('every file problem names its version', async t => {
   const firstIssue = validateArchitecture(broken)[0];
   const cases = [
     ['not JSON', async () => '{ "project": 1,', 'This file is not valid JSON.'],
-    ['too large', async () => ' '.repeat(2 * 1024 * 1024 + 1), 'Choose a JSON design smaller than 2 MB.'],
+    ['too large', async () => '{' + ' '.repeat(2 * 1024 * 1024), 'Choose a design smaller than 2 MB.'],
     ['another format', async () => ({ ...(await threeVersions()), project: 2 }), 'This project file has a format this Studio cannot open.'],
     ['no versions', async () => ({ ...(await threeVersions()), versions: [] }), 'A project file lists 1 to 12 versions.'],
     ['versions not a list', async () => ({ ...(await threeVersions()), versions: {} }), 'A project file lists 1 to 12 versions.'],
@@ -274,4 +286,19 @@ test('suggestions are free names', async () => {
   assert.ok([...suggestion].length <= 40, `“${suggestion}” has at most 40 characters`);
   assert.ok(suggestion.endsWith(' 2'));
   assert.equal(entry(withLong, suggestion), undefined);
+});
+
+test('DSL layout formatting overhead does not make an existing design too large to reopen', async () => {
+  const { parseProject, printProjectDsl } = await load();
+  const large = await design('Large layout');
+  large.diagramLayout = { topology: Object.fromEntries(Array.from({ length: 14000 }, (_, i) => [
+    `id${i}`, { x: i, y: 2 * i },
+  ])) };
+  const project = parseProject(JSON.stringify(large));
+  const source = printProjectDsl(project);
+  assert.ok(Buffer.byteLength(source) > 512 * 1024);
+  assert.deepEqual(parseProject(source), project);
+  assert.deepEqual((await analysis).parseArchitecture(source), large);
+  const oversized = { ...project, versions: Array.from({ length: 6 }, (_, i) => ({ name: `v${i}`, design: large })) };
+  assert.throws(() => printProjectDsl(oversized), /exceeds 2 MB/);
 });

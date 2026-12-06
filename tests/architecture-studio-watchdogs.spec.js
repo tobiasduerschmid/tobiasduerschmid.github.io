@@ -2,6 +2,7 @@
 // and by keyboard, undoing and redoing those edits, and the refusals. Monitoring is shown and edited in the
 // Availability view (spec section 6), so each of these tests opens it after opening its design.
 const { expect, test } = require('@playwright/test');
+const studioFiles = require('./helpers/architecture-studio-files');
 const { chooseView, expectDesignName, loadExample, openMenu, openStudio, paletteTool, showProperties, viewButton } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 
@@ -40,9 +41,7 @@ function practiceDesign({ monitor = true } = {}) {
 
 async function importDesign(studio, model) {
   await openMenu(studio);
-  await studio.getByLabel('Open JSON design', { exact: true }).setInputFiles({
-    name: 'watchdogs.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(model)),
-  });
+  await studio.getByLabel('Open DSL design', { exact: true }).setInputFiles(await studioFiles.file(model, 'watchdogs.arch'));
   await expectDesignName(studio, model.title);
 }
 

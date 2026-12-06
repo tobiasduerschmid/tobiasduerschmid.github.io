@@ -260,6 +260,8 @@
   {% endif %}
   {% if page.architecture_studio %}
   <link rel="stylesheet" href="{{ '/css/architecture-studio.css' | relative_url }}?v={{ asset_version }}">
+  <link rel="stylesheet" href="{{ '/css/architecture-studio-assistant.css' | relative_url }}?v={{ asset_version }}">
+  <link rel="stylesheet" href="{{ '/css/architecture-studio-proposal-review.css' | relative_url }}?v={{ asset_version }}">
   <link rel="stylesheet" href="{{ '/css/architecture-studio-tools.css' | relative_url }}?v={{ asset_version }}">
   <link rel="stylesheet" href="{{ '/css/architecture-studio-diagram.css' | relative_url }}?v={{ asset_version }}">
   <link rel="stylesheet" href="{{ '/css/architecture-studio-uml.css' | relative_url }}?v={{ asset_version }}">
@@ -273,6 +275,7 @@
   <link rel="stylesheet" href="{{ '/css/architecture-studio-workspace.css' | relative_url }}?v={{ asset_version }}">
   <link rel="stylesheet" href="{{ '/css/architecture-studio-parts.css' | relative_url }}?v={{ asset_version }}">
   <link rel="stylesheet" href="{{ '/css/architecture-studio-phone.css' | relative_url }}?v={{ asset_version }}">
+  <link rel="stylesheet" href="{{ '/css/architecture-studio-proposal.css' | relative_url }}?v={{ asset_version }}">
   <script src="{{ '/js/ArchUML/diagram-editor/de-geometry.js' | relative_url }}?v={{ asset_version }}" defer></script>
   {% endif %}
   {% if page.layout == 'sebook' or page.layout == 'sebook-combined' or page.url contains '/SEBook/' %}

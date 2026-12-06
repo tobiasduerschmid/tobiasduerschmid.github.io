@@ -1,6 +1,6 @@
 # Architecture Studio
 
-Architecture Studio, under **SEBook → Tools → Architecture Studio**, is where you model a component-and-connector architecture, deploy it on hosts, state workloads as quality attribute scenarios, simulate it, and improve it with styles and tactics. Architecture, Availability, Deployment, Workloads, and Library are five views of one versioned model; Availability is the Architecture diagram of the same scope, at the same positions, with the watchdogs, their monitoring connectors and ports, and the failure and startup times that Architecture leaves out. Results shows the latest run. The run executes in a browser worker, and any edit to an analysis input marks the results stale. Diagram positions are saved with the design and can change without invalidating a run. A design can keep several named versions, each continued separately like a branch; see [Keep versions of a design](#keep-versions-of-a-design). The browser keeps one local draft, which holds every version. **Menu → Download JSON** saves a named copy for re-entry or transfer.
+Architecture Studio, under **SEBook → Tools → Architecture Studio**, is where you model a component-and-connector architecture, deploy it on hosts, state workloads as quality attribute scenarios, simulate it, and improve it with styles and tactics. Architecture, Availability, Deployment, Workloads, and Library are five views of one versioned model; Availability is the Architecture diagram of the same scope, at the same positions, with the watchdogs, their monitoring connectors and ports, and the failure and startup times that Architecture leaves out. Results shows the latest run. The run executes in a browser worker, and any edit to an analysis input marks the results stale. Diagram positions are saved with the design and can change without invalidating a run. A design can keep several named versions, each continued separately like a branch; see [Keep versions of a design](#keep-versions-of-a-design). The browser keeps one local draft, which holds every version. **Menu → Download DSL** saves a named copy for re-entry or transfer.
 
 **Menu → Example design** lists editable models; **Load example** opens the selected one. **Menu → Watch the Studio tutorial** opens a narrated walkthrough that compares call–return with publish–subscribe for a concert cue service. Its screens were captured from an earlier version of the editor, so some controls look different, and its call–return timings predate the current engine. [Example and measured results](studio-show-cue-narration.md) gives the current values.
 
@@ -14,7 +14,7 @@ The diagram fills the Studio edge to edge, below the site's top bar, and every c
 | --- | --- | --- |
 | Design and menu | top left | **Menu**, the design name with the open view's style chip beside it, the **Version** control (with two or more versions), **Undo**, **Redo** |
 | Views | top centre | The view **Back** button and the six views: *Architecture*, *Availability*, *Deployment*, *Workloads*, *Library*, *Results* |
-| Run | top right | **Find**, **Run simulation** with **Help with simulation**, **Auto-run simulation** once the design has run, **Run readiness**, **Cancel simulation** while a run lasts, **Dark mode**, **Full screen** |
+| Run | top right | **Find**, **Run simulation** with **Help with simulation**, **Auto-run simulation** (in the Menu on phones), **Run readiness**, **Cancel simulation** while a run lasts, **Dark mode**, **Full screen** |
 | Scope | below the top left | Inside an assembly or a behavior, a breadcrumb back to the enclosing scope; the view's own controls when the top row has no room for them |
 | Add to *view* | left edge | The current view's part categories, **Search**, and **Text** |
 | Properties | right | The selected element's properties |
@@ -22,7 +22,7 @@ The diagram fills the Studio edge to edge, below the site's top bar, and every c
 | Status | bottom centre | One status line; problems above it |
 | Canvas | bottom right | **Overlays**, **Zoom out**, the zoom level, **Zoom in**, **Fit**, **More canvas actions** (*Reset layout*, the pan buttons), **Help with diagram connections**, and **Hide panels** |
 
-**Menu** opens a list with, from the top: *This view*, holding the open view's controls that did not fit beside the design name; *Project* (the design name, *Example design*, *Load example*, *New design*, *Download JSON*, *Open JSON design*, *New version from this one*); *Analysis* (*Definitions*, *Styles and tactics*, *Compare versions*, *Scalability*, *Architecture review*); *Model forms* (*Components*, *Connections*, *Deployment forms*, *Workload forms*, *Model JSON*); *Book* (the book's contents and its display switches); and *Help* (*About this view*, *Diagram notation*, *Watch the Studio tutorial*). On a phone, *Find* and the design name head the list. When controls of the open view wait under *This view*, the Menu button shows their number in a badge and its name says so, for example *Menu, 1 view control inside*. Escape or a press outside closes the Menu.
+**Menu** opens a list with, from the top: *This view*, holding the open view's controls that did not fit beside the design name; *Project* (the design name, *Example design*, *Load example*, *New design*, *Download DSL*, *Open DSL design*, *New version from this one*); *Analysis* (*Definitions*, *Styles and tactics*, *Compare versions*, *Scalability*, *Architecture review*); *Model forms* (*Components*, *Connections*, *Deployment forms*, *Workload forms*, *Model DSL*); *Book* (the book's contents and its display switches); and *Help* (*About this view*, *Diagram notation*, *Watch the Studio tutorial*). On a phone, *Find* and the design name head the list. When controls of the open view wait under *This view*, the Menu button shows their number in a badge and its name says so, for example *Menu, 1 view control inside*. Escape or a press outside closes the Menu.
 
 The top row fits itself to the room it has, by measuring rather than by window width. The view buttons come first: without room they fold into one **View: Architecture** button that opens them as a list. Next come the open view's own controls (the alternate view, *Component settings*, the style chip, *Open Architecture*) beside the design name, as many as fit; the rest wait in the Menu under *This view*. Then the long labels *Run simulation* and *Dark mode*; without room these show as *Run* and an icon. The design name keeps at least 6em of width. With little room it may take two lines, broken only between words; a word wider than its room keeps it on one line, cut short with an ellipsis, and its tooltip shows it whole. Each candidate is measured with the Menu button's count as that candidate would show it, never the count the last pass left, so the row settles on one layout at every width (`editor-top-row.mjs`; `tests/architecture-studio-floating.spec.js` sweeps 1100–1700 px).
 
@@ -32,7 +32,7 @@ Three controls go back, each to a different place:
 - The breadcrumb in the scope panel, shown inside an assembly or a behavior, has a button named after the enclosing scope, such as *Back to Architecture*, that leads there.
 - **Back to request** appears after a jump from a message in Results and returns to that exact message.
 
-**Auto-run simulation**, a small switch beside Run, appears once the open design has run (and always while it is on). While it is on, a change that makes the results stale re-runs the simulation in the background a moment after the edits pause: Results and the Results overlay update where they are shown, without pressing Run, opening Results, or moving focus; the status line says *Updating results…* and then *Results updated.* While the update is on its way nothing jumps: each Results overlay row keeps its size with an *Updating…* placeholder in place of its numbers, the Results sheet keeps its layout under an *Updating the results…* note (marked busy for screen readers), and *View results* stays where it is; if the update cannot happen (the design cannot run, the run is cancelled, or the switch is turned off) the results are hidden as stale. A design that cannot run yet waits quietly until it can, and pressing Run replaces a background run. The switch is remembered in this browser (`architecture-studio-auto-run`, listed on the cookies and settings pages). **Dark mode**, in the Run panel, switches the site's theme; it and the switch under *Menu → Book* stay in step. The canvas's dotted grid moves with the diagram when you pan or zoom.
+**Auto-run simulation** is on by default. Find its switch beside Run on a larger screen or in the Menu on a phone. If you previously turned it off, running the design makes the switch available again. While it is on, a change that makes the results stale re-runs the simulation in the background a moment after the edits pause: Results and the Results overlay update where they are shown, without pressing Run, opening Results, or moving focus; the status line says *Updating results…* and then *Results updated.* While the update is on its way nothing jumps: each Results overlay row keeps its size with an *Updating…* placeholder in place of its numbers, the Results sheet keeps its layout under an *Updating the results…* note (marked busy for screen readers), and *View results* stays where it is; if the update cannot happen (the design cannot run, the run is cancelled, or the switch is turned off) the results are hidden as stale. A design that cannot run yet waits quietly until it can, and pressing Run replaces a background run. The switch is remembered in this browser (`architecture-studio-auto-run`, listed on the cookies and settings pages). **Dark mode**, in the Run panel, switches the site's theme; it and the switch under *Menu → Book* stay in step. The canvas's dotted grid moves with the diagram when you pan or zoom.
 
 ### Add parts
 
@@ -46,7 +46,7 @@ Selecting an element opens its **Properties** card on the right. **Collapse prop
 
 ### Sheets
 
-Results, the analysis views, the model forms, Model JSON and **Text** open as a sheet between the top and bottom panels. The panels stay where they are, and the canvas behind the sheet cannot be reached with Tab. A sheet's heading row holds its title and **Back to the diagram**; the Results sheet also offers **Show on the diagram**, which turns on the Results overlay, once a run has results. A sheet opened from the Menu moves focus to its heading; one opened from the views leaves focus on its button. **Run simulation** opens Results as soon as the run starts, and **View results** in the status line opens it again later.
+Results, the analysis views, the model forms, Model DSL and **Text** open as a sheet between the top and bottom panels. The panels stay where they are, and the canvas behind the sheet cannot be reached with Tab. A sheet's heading row holds its title and **Back to the diagram**; the Results sheet also offers **Show on the diagram**, which turns on the Results overlay, once a run has results. A sheet opened from the Menu moves focus to its heading; one opened from the views leaves focus on its button. **Run simulation** opens Results as soon as the run starts, and **View results** in the status line opens it again later.
 
 ### Keep the diagram in view
 
@@ -212,7 +212,7 @@ Workloads {
 
 The request takes `2 + 3 + 2 = 7 ms` and meets its deadline. Change the wire delay to `4 ms` in the diagram or the text. The same request now completes at `8 ms` and misses its deadline.
 
-`OnTime 95 %;` inside a workload states the share of requests that must finish within the deadline (`onTimeTarget: 0.95` in JSON). Omitted, every request must. The share must be above 0% and at most 100%, and the text prints it only when it is below 100%. In the workload form it is **Response measure → On time at least (%)**; the workload card then reads `95% within 1,200 ms`.
+`OnTime 95 %;` inside a workload states the share of requests that must finish within the deadline. Omitted, every request must. The share must be above 0% and at most 100%, and the text preserves an explicitly written 100% target. In the workload form it is **Response measure → On time at least (%)**; the workload card then reads `95% within 1,200 ms`.
 
 ### Behavior inside a component
 
@@ -348,7 +348,7 @@ The button is offered only for a design the simulator can run (`validateArchitec
 **Steps.** There is one step, *Write {Class}*, per component type that has handlers, in the order of the design. Each step opens that type's file. Its instructions list the type's ports (input → method, output → `self.{name}`), its states, and each handler's specification as a checklist. The first step also explains how a handler is written. The last step is *Run the system*. Every step lists the whole program:
 
 - one editable file per component type, named as in the Code view's Files;
-- read-only files: `events.py`, `system.py`, the framework, `studio_platform.py`, `studio_checks.py`, `design.json`, `expected_results.json`, and `main.py`.
+- read-only files: `events.py`, `system.py`, the framework, `studio_platform.py`, `studio_checks.py`, the original `design.arch`, `expected_results.json`, and `main.py`. Reopen `design.arch` in the Studio to edit the architecture and regenerate the Python program.
 
 Each handler starts as a stub. The stub keeps its signature, states its specification as a comment, and raises. **Run** runs `main.py`, which is the whole design. The run stops at the first handler that is not written yet and names its file and step: "Decoder.on_decode is not written yet. Write it in decoder.py (step 2)." Any other error stops the run with its traceback.
 
@@ -902,22 +902,69 @@ A version is a name, a complete design, and optionally a one-line note and the n
 - **Example to add** and **Add example as version** add an example design as a version, so that an example can be compared with your own design. **Menu → Add example as version** does the same.
 - **Compare versions** opens the comparison.
 
-Each version keeps its own undo history and its latest run for the page session. A version whose design has not changed since its last run shows that run again when it is opened. **New design**, **Load example** and **Open JSON design** replace the whole project and, with more than one version, ask first and say how many versions they replace.
+Each version keeps its own undo history and its latest run for the page session. A version whose design has not changed since its last run shows that run again when it is opened. **New design**, **Load example** and **Open DSL design** replace the whole project and, with more than one version, ask first and say how many versions they replace.
 
-**Saving and file forms.** The draft in the browser is saved after every change and every version operation. A project whose only version is *main* without a note is stored and downloaded as a plain design, byte for byte as before versions existed. Any other project is stored and downloaded as one file that lists its versions:
+**Saving and file formats.** The studio saves the applied DSL after each design edit, version change, or change to the project’s assistant setting. **Download DSL** writes a UTF-8 `.arch` file. A standalone design starts with `System` and includes its library, deployment, workloads, experiment, and saved diagram layout. The plain design opens as version `main`. **Model DSL** edits the complete open version.
 
-```json
-{
-  "project": 1,
-  "open": "replicated",
-  "versions": [
-    { "name": "main", "design": { "version": 1, "title": "Checkout" } },
-    { "name": "replicated", "from": "main", "note": "three workers behind a balancer", "design": { "version": 1, "title": "Checkout" } }
-  ]
+A project with named versions, notes, or an explicit assistant setting uses a `Project` block. `Open` names its selected version. Each `Version` contains one full `System` and can record its originating version with `From` and a note with `Note`. For example, this file opens a blank project with assistant chat enabled.
+
+```text
+Project {
+  Open "main";
+  Assistant true;
+  Version "main" {
+    System "Checkout" {
+      Library {}
+      Deployment {}
+      Workloads {
+        Experiment {
+          Horizon 10000 ms;
+          Replications 8;
+          Seed 17;
+        }
+      }
+    }
+  }
 }
 ```
 
-**Open JSON design** accepts both forms, up to 2 MB, with each design up to 512 KB; a plain design opens as the version *main*. A project file is checked on opening, and a file that fails opens nothing and names the version with the first problem. **Download this version**, in the Menu with two or more versions, downloads the open version as a plain design for other tools and the analysis API. When the browser cannot store the draft, every version stays in this tab and the status says to download JSON.
+**Open DSL design** accepts both forms and migrates older JSON designs and projects. Formatted DSL files may use up to 8 MB. The decoded design limit is 512 KB per version and the decoded project limit is 2 MB. An invalid import leaves the existing project open. For a project with multiple versions, **Download this version** exports the selected design as a standalone `System`.
+
+### Optimize a version in assistant chat
+
+In **Menu → Project**, select **Enable AI assistant for this project**. The **Chat** button appears above the bottom-right canvas toolbar. It opens a chat window where you can ask a question and keep working on the canvas while you wait for a reply. The setting applies to all versions and travels in the project file. New projects start with the assistant off. Development and test builds enable it for the starter relay project the first time the studio opens.
+
+Choose **Assistant options** from **Menu → Project**, or the **Assistant options** gear in the chat header. Choose OpenAI or Anthropic and enter your provider API key. **Load available models** lists the IDs your account can access. Choose a model that supports tool calls, or select **Enter a custom model ID**. **Done** returns you to the control that opened the options. Use **Send message** in the chat window when you are ready to ask a question.
+
+The default key option keeps your key in this tab’s memory. You can lock it at any time in **Options**. To keep it across visits, choose encrypted storage and supply a unique passphrase of at least 16 characters. The browser stores an authenticated, encrypted record in IndexedDB. When you next open chat, the studio restores your selected provider and model. If you saved the key, enter its passphrase to unlock it. While the key is in use, the page and browser must be trusted. **Forget saved key** removes the encrypted record.
+
+Send a goal such as “Can we reduce checkout latency while keeping the arrival rate and deadline fixed?” The selected provider receives the current version’s DSL, its language reference, recent chat messages, and simulation evidence as needed. Usage is billed to the provider account. The assistant can inspect individual traces and definition nodes and run edited DSL in a separate worker. **Simulation evidence** gives the measured workload outcomes for the full candidate under its experiment settings.
+
+Choose **Review changes** in chat, or **Review proposal** in the main toolbar, to inspect each change in order. The visual editor shows added elements and routes in green and removed ones in red. Patterns, symbols and text labels distinguish them in either theme. Select an element to inspect its properties, or switch to **DSL patch** to see the same edit in source with context lines. **Patch scope** switches between the current change and the combined selection.
+
+**Accept change** and **Reject change** advance to the next edit. Pending changes appear in the preview so you can inspect them. Use **Previous change**, **Next change**, or the numbered **Go to change** list to revisit a decision. **Back to studio** keeps your place while you inspect the original or ask a follow-up question. A new proposal starts its own review. Once all changes have a decision, **Apply accepted changes** validates the complete selection and applies it to the open version as one undoable edit. If a rejected change supplies a dependency, the review shows what is missing. Run a simulation after applying a partial selection to measure its own outcomes.
+
+The assistant can make up to 64 tool calls across 24 rounds before summarizing what it found. It also summarizes if the model repeats the same lookup. Choose **Continue analysis** to give it another round of work on the same question, with the earlier simulation results and candidate designs available. Sending a new question starts a fresh analysis of the current design.
+
+Press **Enter** to send and **Shift+Enter** to start a new line. **Send** is also available beside the message field. A checkmark beside the gear means the key is unlocked. The assistant’s reply starts below your message and shows its progress there until the answer arrives. If you are reading an earlier message when an answer arrives, **Latest reply** takes you to it.
+
+If a provider request fails, choose **Retry message** under the failed response. You can keep typing your next question while the assistant retries.
+
+Replies can include formatted comparisons, code, and ArchUML diagrams. A diagram appears beside its explanation. Expand **Diagram source (ArchUML)** to inspect the drawing.
+
+In **Assistant options**, choose a reading voice and whether to read new replies aloud. The studio remembers both choices for your next visit. Chrome’s Google US English voice is preferred when available. Read aloud speaks conversational replies directly. For a list, table, code sample, or diagram it speaks the takeaway. If the reply starts with supporting detail, playback requests a short summary of that reply from the selected provider and reuses it on replay. Online voices may send the spoken text to their speech service. Use **Read latest reply** or **Stop reading** in the chat window to control playback.
+
+Drag the upper-left resize control to adjust the width and height, or select **Resize chat** to change them individually. Chat moves beside Properties and steps out of the way in smaller windows. Your conversation and draft stay with the current version as you switch Studio views. **Minimize** keeps the current analysis and any reading aloud running. Choose **Chat** to resume. Chat history lasts for the Studio session.
+
+Use **Pop out chat** in the chat header to move the live conversation to another window. The in-progress answer, draft and unlocked key stay available. **Return chat to Studio** or closing the chat window moves it back.
+
+Long conversations carry a brief of earlier goals, constraints, decisions and measurements alongside the latest exchanges. The visible conversation stays complete. During a long analysis, the assistant can look up earlier tool results in the Studio after their full text is removed from its prompt.
+
+### Use Studio views on another screen
+
+Right-click a button in the view bar and choose **Pop out view** to open that view on another screen. The current window keeps its place. With the keyboard, focus the view button and press **Shift+F10** or the **Menu** key to open the same menu. For the currently displayed view, **Menu → Analysis → Pop out current view** also works and preserves its diagram scope, text, or code. **Pop out Properties** opens the selected element in another window.
+
+Linked windows keep their own navigation and share the current project, active version, Undo and Redo, and simulation results. Run a simulation in any window to see the result in every Results view. Completed sweeps, tactic comparisons and version comparisons appear in their corresponding views as well. A committed edit updates every window and marks affected results stale. Each text editor keeps its own unapplied source, and it prompts you to review it if the underlying design changes. The original Studio window keeps the project session open.
 
 ### Compare versions
 
@@ -950,7 +997,7 @@ node --test scripts/tests/architecture-studio-*.test.js
 Run this from the repository root to analyze any exported design.
 
 ```sh
-node --input-type=module - design.json <<'NODE'
+node --input-type=module - design.arch <<'NODE'
 import { readFile } from 'node:fs/promises';
 import {
   analyzeArchitecture, inspectArchitecture, parseArchitecture, traceDefinitionIds,

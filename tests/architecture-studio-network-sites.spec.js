@@ -1,6 +1,7 @@
 // A design without explicit links uses sites: every host belongs to a site, sites have a profile, and site links join
 // sites. A new design runs across devices with no network input.
 const { expect, test } = require('@playwright/test');
+const studioFiles = require('./helpers/architecture-studio-files');
 const { chooseView, newDesign, openMenu, openStudio, showAllMeasurements, viewControl } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 
@@ -34,9 +35,7 @@ async function openDesign(page, model, { studio, replace = false } = {}) {
   await page.setViewportSize({ width: 1440, height: 1000 });
   studio ??= await openStudio(page);
   await openMenu(studio);
-  await field(studio, 'Open JSON design').setInputFiles({
-    name: 'sites.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(model)),
-  });
+  await field(studio, 'Open DSL design').setInputFiles(await studioFiles.file(model, 'sites.arch'));
   if (replace) await button(page, 'Replace design').click();
   await expect(studio.getByRole('heading', { name: model.title, exact: true })).toBeVisible();
   await chooseView(studio, 'Deployment');

@@ -1,0 +1,114 @@
+<div class="studio-assistant-dock">
+  <button type="button" class="studio-primary studio-assistant-launcher" data-assistant-open data-studio-float="assistant-launcher"
+          aria-controls="studio-assistant-chat" aria-label="Open assistant chat" title="Open assistant chat" aria-expanded="false" hidden>Chat</button>
+  <section id="studio-assistant-chat" class="studio-assistant studio-assistant-window" role="region"
+           data-assistant-chat data-studio-float="assistant-chat" data-studio-float-transient aria-labelledby="studio-assistant-title" hidden>
+    {% include architecture-studio-chat-size.html %}
+    <header class="studio-assistant-header">
+      <h2 id="studio-assistant-title" tabindex="-1" aria-label="Architecture assistant"><span class="studio-chat-app-name">Architecture </span>assistant</h2>
+      <div class="studio-actions studio-chat-header-actions">
+        <span class="studio-chat-connection">
+          <button type="button" class="studio-chat-icon-button" data-assistant-options-open aria-haspopup="dialog" aria-controls="studio-assistant-options" aria-label="Assistant options" title="Assistant options">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M10.6 2.1h2.8l.6 2.4 1.7.7 2.1-1.2 2 2-1.2 2.1.7 1.7 2.4.6v2.8l-2.4.6-.7 1.7 1.2 2.1-2 2-2.1-1.2-1.7.7-.6 2.4h-2.8l-.6-2.4-1.7-.7-2.1 1.2-2-2 1.2-2.1-.7-1.7-2.4-.6v-2.8l2.4-.6.7-1.7-1.2-2.1 2-2 2.1 1.2 1.7-.7z"/>
+              <circle cx="12" cy="12" r="3.3"/>
+            </svg>
+          </button>
+          <span class="studio-chat-connected" data-chat-connected role="img" aria-label="API key ready" title="API key ready" hidden>✓</span>
+        </span>
+        <button type="button" class="studio-chat-icon-button" data-chat-popout aria-label="Pop out chat" title="Pop out chat">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 3h7v7m0-7-9 9m6 1v7a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h7"/></svg>
+        </button>
+        <button type="button" class="studio-chat-icon-button" data-chat-minimize aria-label="Minimize chat" title="Minimize chat">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 13h14"/></svg>
+        </button>
+      </div>
+    </header>
+    <div class="studio-assistant-transcript" data-chat-transcript role="region" aria-label="Conversation and proposals" tabindex="0">
+      <div role="log" aria-label="Chat messages" aria-live="polite" aria-relevant="additions" data-chat-log></div>
+      <p class="studio-notice studio-assistant-status" data-chat-status role="status" aria-atomic="true"></p>
+      <section data-chat-proposal aria-labelledby="studio-proposal-title" hidden>
+        <h3 id="studio-proposal-title">Proposed changes</h3>
+        <p data-chat-reason></p>
+        <ul data-chat-changes></ul>
+        <details><summary>Simulation evidence</summary><p>These measurements compare the current design and the full proposal. Run a new simulation to measure a partial selection.</p><ul data-chat-evidence></ul></details>
+        <details><summary>Proposed design DSL</summary><pre data-chat-dsl tabindex="0" aria-label="Proposed design DSL"></pre></details>
+        <div class="studio-actions">
+          <button type="button" data-chat-review aria-controls="studio-proposal-review">Review changes</button>
+          <button type="button" data-chat-discard>Discard proposal</button>
+        </div>
+      </section>
+    </div>
+    <form class="studio-chat-compose" data-chat-compose>
+      <div class="studio-chat-input-row">
+        <label class="sr-only" for="studio-assistant-message">Message</label>
+        <textarea name="message" id="studio-assistant-message" rows="1" maxlength="8000" required
+                  enterkeyhint="send" aria-describedby="studio-chat-send-hint" placeholder="Ask about your architecture…"></textarea>
+        <button type="submit" class="studio-primary" data-chat-send aria-label="Send message">Send</button>
+        <button type="button" data-chat-cancel aria-label="Cancel request" hidden>Cancel</button>
+      </div>
+      <div class="studio-actions studio-chat-secondary">
+        <span class="studio-chat-send-hint" id="studio-chat-send-hint">Enter to send · Shift+Enter for a new line</span>
+        <button type="button" data-chat-latest hidden>Latest reply</button>
+        <button type="button" data-chat-continue aria-label="Continue analysis" hidden>Continue<span class="studio-chat-action-detail"> analysis</span></button>
+        <span class="studio-actions studio-assistant-playback" data-chat-playback hidden>
+          <button type="button" data-chat-read aria-label="Read latest reply" disabled>Read<span class="studio-chat-action-detail"> latest reply</span></button>
+          <button type="button" data-chat-stop aria-label="Stop reading" disabled>Stop<span class="studio-chat-action-detail"> reading</span></button>
+          <span role="status" data-chat-speech-status></span>
+        </span>
+      </div>
+    </form>
+  </section>
+</div>
+
+<dialog id="studio-assistant-options" class="studio-assistant studio-find-dialog" data-assistant-options aria-labelledby="studio-assistant-options-title">
+  <div class="studio-find-header">
+    <h2 id="studio-assistant-options-title" tabindex="-1">Assistant options</h2>
+    <button type="button" data-chat-options-done>Done</button>
+  </div>
+  <details data-chat-connection open>
+    <summary>Provider, model and API key</summary>
+    <form class="studio-form studio-form-card" method="dialog" data-chat-credentials>
+      <div class="studio-field-grid">
+        <label class="studio-field">Provider
+          <select name="provider"><option value="openai">OpenAI</option><option value="anthropic">Anthropic</option></select>
+        </label>
+        <label class="studio-field">Model
+          <select name="model"></select>
+        </label>
+      </div>
+      <label class="studio-field" data-chat-custom-field hidden>Custom model ID
+        <input name="custom" type="text" autocomplete="off" spellcheck="false" maxlength="200">
+      </label>
+      <button type="button" data-chat-models>Load available models</button>
+      <p>This browser remembers your provider and model. With a saved key, open chat after a reload and enter your vault passphrase to reconnect.</p>
+      <p>Sending a message shares this version’s design, requested simulation evidence, and chat history with the selected provider using your account.</p>
+      <label class="studio-field" data-chat-mode-field>Key storage
+        <select name="mode">
+          <option value="session">Keep key in this tab</option>
+          <option value="save">Save a passphrase-encrypted key in this browser</option>
+          <option value="unlock">Unlock a saved key</option>
+        </select>
+      </label>
+      <label class="studio-field" data-chat-key-field>API key
+        <input type="password" name="secret" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+      </label>
+      <label class="studio-field" data-chat-pass-field hidden>Vault passphrase
+        <input type="password" name="passphrase" autocomplete="off" spellcheck="false" aria-describedby="studio-pass-help">
+        <span id="studio-pass-help">Use at least 16 characters. You will need this passphrase to unlock the saved key.</span>
+      </label>
+      <div class="studio-actions">
+        <button type="submit" data-chat-connect>Use key</button>
+        <button type="button" data-chat-lock hidden>Lock key</button>
+        <button type="button" data-chat-forget hidden>Forget saved key</button>
+      </div>
+    </form>
+    <p data-chat-key-status role="status"></p>
+  </details>
+  <details data-chat-speech hidden>
+    <summary>Read aloud</summary>
+    <label class="studio-assistant-switch"><input type="checkbox" data-chat-auto-read> Read new replies aloud</label>
+    <label class="studio-field">Reading voice<select data-chat-voice></select></label>
+    <p class="studio-notice">Structured replies are summarized aloud. When a reply needs a spoken summary, playback can request one from your provider. Online voices may send the spoken text to the voice service.</p>
+  </details>
+</dialog>

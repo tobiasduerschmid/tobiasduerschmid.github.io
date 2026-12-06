@@ -1,6 +1,7 @@
 const { expect, test } = require('@playwright/test');
+const studioFiles = require('./helpers/architecture-studio-files');
 const { a11yCheckpoint } = require('./a11y-helpers');
-const { canvasTool, chooseView, menuToggle, newDesign, openMenu, openStudio, paletteTool, viewButton, withAutoRunOff } = require('./helpers/architecture-studio');
+const { canvasTool, chooseView, menuToggle, newDesign, openMenu, openStudio, paletteTool, setAutoRun, viewButton } = require('./helpers/architecture-studio');
 
 const audit = { feature: 'architecture-studio', include: '[data-architecture-studio]' };
 const button = (root, name) => root.getByRole('button', { name, exact: true });
@@ -28,7 +29,7 @@ test('the Menu holds the project, the analysis views, the forms and the book', a
 
   await openMenu(studio);
   await expect(menuButton(studio)).toHaveAttribute('aria-expanded', 'true');
-  for (const name of ['Load example', 'Styles and tactics', 'Model JSON']) await expect(button(studio, name)).toBeVisible();
+  for (const name of ['Load example', 'Styles and tactics', 'Model DSL']) await expect(button(studio, name)).toBeVisible();
   await expect(studio.getByText('Book contents', { exact: true })).toBeVisible();
   await expect(studio.getByRole('checkbox', { name: 'Toggle dark mode' })).toBeAttached();
   await expect(studio.getByText('Dark Mode', { exact: true })).toBeVisible();
@@ -60,9 +61,9 @@ const panel = (studio, name) => studio.locator(`[data-studio-float="${name}"]`);
 const intersects = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
 test('one status line reports saving and the run, and offers the results', async ({ page }) => {
-  await withAutoRunOff(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   const studio = await openStudio(page);
+  await setAutoRun(studio, false);
   const statusPanel = panel(studio, 'status');
   const viewResults = button(statusPanel, 'View results');
   await button(studio, 'Run simulation').click();
@@ -200,13 +201,13 @@ test('a problem names its element and shows it, above the status line', async ({
   const empty = await diagnostics.boundingBox();
   expect(empty === null || empty.width * empty.height === 0, 'no problems, no panel').toBe(true);
 
-  await openMenu(studio, 'Model JSON');
-  const source = studio.getByLabel('Model JSON source', { exact: true });
-  const model = JSON.parse(await source.inputValue());
+  await openMenu(studio, 'Model DSL');
+  const source = studio.getByLabel('Model DSL source', { exact: true });
+  const model = await studioFiles.readDesign(await source.inputValue());
   model.types.find(type => type.id === 'Decoder').inputs.push({ id: 'input1', event: 'Frame' });
   model.connections.push({ id: 'spare', from: 'receiver.dispatch', to: 'decoder4.input1', mode: 'dispatch', delayMs: 0 });
-  await source.fill(JSON.stringify(model));
-  await button(studio, 'Apply JSON model').click();
+  await source.fill(await studioFiles.writeDesign(model));
+  await button(studio, 'Apply DSL model').click();
   await chooseView(studio, 'Architecture');
   await button(studio, 'Run simulation').click();
 
@@ -450,13 +451,13 @@ test('the views fold into a View menu when the top panels have no room', async (
 
 /** Break the relay so a run reports a problem in the diagnostics panel above the status line. */
 async function showAProblem(studio) {
-  await openMenu(studio, 'Model JSON');
-  const source = studio.getByLabel('Model JSON source', { exact: true });
-  const model = JSON.parse(await source.inputValue());
+  await openMenu(studio, 'Model DSL');
+  const source = studio.getByLabel('Model DSL source', { exact: true });
+  const model = await studioFiles.readDesign(await source.inputValue());
   model.types.find(type => type.id === 'Decoder').inputs.push({ id: 'input1', event: 'Frame' });
   model.connections.push({ id: 'spare', from: 'receiver.dispatch', to: 'decoder4.input1', mode: 'dispatch', delayMs: 0 });
-  await source.fill(JSON.stringify(model));
-  await button(studio, 'Apply JSON model').click();
+  await source.fill(await studioFiles.writeDesign(model));
+  await button(studio, 'Apply DSL model').click();
   await chooseView(studio, 'Architecture');
   await button(studio, 'Run simulation').click();
   await expect(panel(studio, 'diagnostics').getByRole('alert')).toContainText('decoder4.input1');
@@ -533,7 +534,7 @@ test('the views unfold again when the window widens, ahead of the long Run label
   const studio = await openStudio(page);
   const views = studio.getByRole('group', { name: 'Studio views', exact: true });
   await expect(button(studio, 'View: Architecture')).toBeVisible();
-  await page.setViewportSize({ width: 1680, height: 900 });
+  await page.setViewportSize({ width: 1600, height: 900 });
   for (const name of ['Architecture', 'Availability', 'Deployment', 'Workloads', 'Library', 'Results']) {
     await expect(button(views, name)).toBeVisible();
   }
@@ -577,7 +578,7 @@ test('with the panels hidden the status line still speaks and problems still sho
 });
 
 test('the top panels sit close to the top, with the style chip beside the design name', async ({ page }) => {
-  await page.setViewportSize({ width: 1680, height: 900 });
+  await page.setViewportSize({ width: 1760, height: 900 });
   const studio = await openStudio(page);
   const frame = await studio.boundingBox();
   const menu = await panel(studio, 'menu').boundingBox();
@@ -621,12 +622,12 @@ test('view controls waiting in the Menu are counted on the Menu button', async (
   await expect(popover.getByRole('heading', { level: 2 }).first(), 'This view comes first in the Menu').toHaveText('This view');
   await expect(button(popover, 'Style: none declared')).toBeVisible();
 
-  await page.setViewportSize({ width: 1680, height: 900 });
+  await page.setViewportSize({ width: 1760, height: 900 });
   await expect(button(studio, 'Menu'), 'with room the chip is beside the name, and nothing is counted').toBeVisible();
 });
 
 test('a view keeps as many controls beside the name as fit, before the long labels', async ({ page }) => {
-  await page.setViewportSize({ width: 1680, height: 900 });
+  await page.setViewportSize({ width: 1600, height: 900 });
   const studio = await openStudio(page);
   await chooseView(studio, 'Deployment');
   const settings = await button(studio, 'Network settings').boundingBox();
@@ -676,7 +677,7 @@ const idleTopRow = page => page.evaluate(async () => {
 
 test('the top row settles at every window width, whatever the design name', async ({ page }) => {
   test.setTimeout(120_000);
-  await page.setViewportSize({ width: 1680, height: 900 });
+  await page.setViewportSize({ width: 1600, height: 900 });
   const studio = await openStudio(page);
   const sweep = async nameLength => {
     for (let width = 1100; width <= 1700; width += 10) {
@@ -699,7 +700,7 @@ test('the top row settles at every window width, whatever the design name', asyn
 });
 
 test('a focused control that moves into the closed Menu hands focus to the Menu button', async ({ page }) => {
-  await page.setViewportSize({ width: 1680, height: 900 });
+  await page.setViewportSize({ width: 1760, height: 900 });
   const studio = await openStudio(page);
   const chip = button(studio, 'Style: none declared');
   await chip.focus();
@@ -1100,9 +1101,9 @@ test('Text shows the design as text and back', async ({ page }) => {
 test('a sheet opened from the Menu focuses its heading, one from the views keeps focus on its button', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   const studio = await openStudio(page);
-  await openMenu(studio, 'Model JSON');
-  await expect(studio.getByRole('heading', { name: 'Model JSON', exact: true })).toBeFocused();
-  await button(studio.getByRole('region', { name: 'Model JSON', exact: true }), 'Back to the diagram').click();
+  await openMenu(studio, 'Model DSL');
+  await expect(studio.getByRole('heading', { name: 'Model DSL', exact: true })).toBeFocused();
+  await button(studio.getByRole('region', { name: 'Model DSL', exact: true }), 'Back to the diagram').click();
   await chooseView(studio, 'Results');
   await expect(viewButtonNamed(studio, 'Results')).toBeFocused();
 });
@@ -1853,7 +1854,7 @@ test('Rename in the context menu, or F2, renames an element in place', async ({ 
 });
 
 for (const size of [{ width: 1280, height: 800 }, { width: 1600, height: 1000 }]) {
-  test(`at ${size.width} × ${size.height} the Text and Model JSON editors fill their sheets`, async ({ page }) => {
+  test(`at ${size.width} × ${size.height} the Text and Model DSL editors fill their sheets`, async ({ page }) => {
     await page.setViewportSize(size);
     const studio = await openStudio(page);
     const fills = async (sheet, editor, after) => {
@@ -1866,9 +1867,9 @@ for (const size of [{ width: 1280, height: 800 }, { width: 1600, height: 1000 }]
     const text = studio.getByRole('region', { name: 'Text', exact: true });
     await fills(text, studio.getByRole('textbox', { name: 'DSL source', exact: true }), button(text, 'Apply text'));
     await button(text, 'Back to the diagram').click();
-    await openMenu(studio, 'Model JSON');
-    const json = studio.getByRole('region', { name: 'Model JSON', exact: true });
-    await fills(json, studio.getByRole('textbox', { name: 'Model JSON source', exact: true }), button(json, 'Apply JSON model'));
+    await openMenu(studio, 'Model DSL');
+    const model = studio.getByRole('region', { name: 'Model DSL', exact: true });
+    await fills(model, studio.getByRole('textbox', { name: 'Model DSL source', exact: true }), button(model, 'Apply DSL model'));
   });
 }
 

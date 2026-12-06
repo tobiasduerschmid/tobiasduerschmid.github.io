@@ -3,11 +3,12 @@
 // assembly, connector and policy classes are printed as the Code view prints them (python.mjs), with their imports;
 // only what running needs differs: each input port's method is a stub (its specification as a comment, then a raise)
 // or the reference solution, a component's life-cycle times are arguments of its creation, and the wiring returns its
-// occurrences. Beside them: the event types (`events.py`), the design as the simulator runs it (`design.json`), and
+// occurrences. Beside them: the event types (`events.py`), the authored design (`design.arch`), and
 // `main.py`, which runs the experiment, compares its results with the simulator's and writes that comparison to
 // `comparison.json` for the page to show as a table. The framework and the platform
 // are listed for the caller to fill in. Names come from the design's naming table; files are named as the Code view's
 // Files list names them.
+import { printDesignDsl } from '../studio-dsl.mjs';
 import { frameworkClassNames } from '../code-framework.mjs';
 import { unhandledTimerComment } from '../code-comments.mjs';
 import { specificationLines } from '../code-specification.mjs';
@@ -26,12 +27,12 @@ export { specificationComment } from '../code-specification.mjs';
  */
 
 /** The files every program has besides the design's own classes, and the modules a design file must not hide. */
-const fixedFiles = { events: 'events', system: 'system', main: 'main', design: 'design.json',
+const fixedFiles = { events: 'events', system: 'system', main: 'main', design: 'design.arch',
   framework: 'studio_framework', platform: 'studio_platform' };
 
 /** The module of the design's event types. */
 export const eventsModule = fixedFiles.events;
-const reservedModules = [...Object.values(fixedFiles).map(name => name.replace(/\.json$/, '')), 'studio_checks',
+const reservedModules = [...Object.values(fixedFiles).map(name => name.replace(/\.arch$/, '')), 'studio_checks',
   'expected_results', '__future__', 'abc', 'asyncio', 'builtins', 'codecs', 'collections', 'contextlib', 'contextvars',
   'copy', 'dataclasses', 'enum', 'functools', 'heapq', 'inspect', 'io', 'itertools', 'js', 'json', 'keyword', 'logging',
   'math', 'numbers', 'operator', 'os', 'pathlib', 'pyodide', 'random', 're', 'selectors', 'signal', 'socket', 'string',
@@ -287,12 +288,24 @@ function dictLiteral(entries, value) {
 const hostLiteral = ({ slots, mttfMs, mttrMs }) => `{"slots": ${pythonNumber(slots ?? 1)}, "mttf_ms": ${
   mttfMs == null ? 'None' : pythonNumber(mttfMs)}, "mttr_ms": ${mttrMs == null ? 'None' : pythonNumber(mttrMs)}}`;
 
+/** The host, workload, connectivity and behavior records the Python platform uses at run time. */
+function runtimeLiteral(model) {
+  const fields = ['hosts', 'sites', 'siteLinks', 'networkLinks', 'eventSizes', 'types', 'instances', 'connections',
+    'connectorTypes', 'connectorInstances', 'workloads', 'experiment'];
+  return dictLiteral(fields.filter(key => model[key] !== undefined).map(key => [key, model[key]]), value => {
+    if (!Array.isArray(value) || !value.length) return pythonLiteral(value);
+    return `[\n${value.map(row => `        ${pythonLiteral(row)},`).join('\n')}\n    ]`;
+  });
+}
+
 /** `main.py`: declares the hosts, the steps and where the run finds what it measures, runs, and prints. */
 function mainFile({ executable, steps, names }) {
   return `"""Runs the design's experiment on the simulated platform and prints its results, then compares them with the
 simulator's results for the same experiment, which the Studio writes to expected_results.json.
 
-The Run button runs this file. It is read-only: write the handlers in the files of the component types."""
+The Studio compiles design.arch into the wiring and experiment in this program. Edit the DSL in the Studio
+and regenerate the program when the architecture changes. Run starts this file.
+Write the handlers in the files for the component types."""
 from __future__ import annotations
 
 import json
@@ -313,6 +326,13 @@ COMPONENTS = ${dictLiteral(Object.entries(names.components), JSON.stringify)}
 # The ports where the workloads' requests arrive and complete, as the code names them.
 PORTS = ${dictLiteral(Object.entries(names.ports), JSON.stringify)}
 
+# Executable occurrences and experiment inputs compiled from design.arch.
+_RUNTIME = ${runtimeLiteral(executable)}
+
+
+def run_design() -> dict:
+    return run_experiment(build_system, _RUNTIME, hosts=HOSTS, steps=STEPS, components=COMPONENTS, ports=PORTS)
+
 
 def shown(value: object) -> str:
     if value is None:
@@ -332,10 +352,9 @@ def table(header: list[str], rows: list[list[object]]) -> None:
 def main() -> None:
     comparison = Path("comparison.json")
     comparison.unlink(missing_ok=True)  # the page shows the comparison of this run only
-    design = json.loads(Path("${fixedFiles.design}").read_text())
-    results = run_experiment(build_system, design, hosts=HOSTS, steps=STEPS, components=COMPONENTS, ports=PORTS)
+    results = run_design()
     early = ", stopped early at the event budget" if results["stoppedEarly"] else ""
-    print(f"Ran {results['runs']} of {design['experiment']['replications']} runs{early}. Each number is a mean over the runs.")
+    print(f"Ran {results['runs']} of ${executable.experiment.replications} runs{early}. Each number is a mean over the runs.")
     print()
     table(["workload", "completed", "throughput/s", "mean latency ms", "lost", "availability"],
           [[name, each["completed"], each["throughputPerSecond"], each["meanLatencyMs"], each["lost"], each["availability"]]
@@ -395,7 +414,7 @@ export function programModules(codeModel, naming) {
  * @param {object} model The authored design document.
  * @param {{ bodies: 'stub'|'solution', inspection: { model: object } }} options `bodies`: whether each input port's
  *   method is a stub or the reference solution. `inspection` is `inspectArchitecture(model)`, whose executable design
- *   `design.json` holds and whose instances the run measures.
+ *   provides the lowered runtime records for the generated Python runner.
  * @returns {{ files: ProgramFile[] }}
  */
 export function printPythonProgram(codeModel, naming, model, { bodies, inspection }) {
@@ -424,7 +443,7 @@ export function printPythonProgram(codeModel, naming, model, { bodies, inspectio
       ...files,
       { path: `${fixedFiles.framework}.py`, content: '', readonly: true, injected: true },
       { path: `${fixedFiles.platform}.py`, content: '', readonly: true, injected: true },
-      { path: fixedFiles.design, content: `${JSON.stringify(executable, null, 2)}\n`, readonly: true },
+      { path: fixedFiles.design, content: printDesignDsl(model), readonly: true },
       { path: `${fixedFiles.main}.py`, content: mainFile({ executable, steps, names }), readonly: true },
     ],
   };

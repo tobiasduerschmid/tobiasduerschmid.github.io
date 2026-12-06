@@ -1,4 +1,5 @@
 const { expect, test } = require('@playwright/test');
+const studioFiles = require('./helpers/architecture-studio-files');
 const { a11yCheckpoint } = require('./a11y-helpers');
 const { chooseView, deleteOpenVersion, loadExample, newVersion, openMenu, openStudio, openVersion, renameOpenVersion, showAllMeasurements, viewButton } = require('./helpers/architecture-studio');
 
@@ -22,12 +23,10 @@ async function tableValue(table, rowName, column) {
     .getByRole('cell').nth(headings.indexOf(column) - 1);
 }
 
-/** Open a JSON design through the Project menu, replacing the open one. */
-async function openJson(studio, model, { replace = false } = {}) {
+/** Open a DSL design through the Project menu, replacing the open one. */
+async function openDesign(studio, model, { replace = false } = {}) {
   await openMenu(studio);
-  await studio.getByLabel('Open JSON design', { exact: true }).setInputFiles({
-    name: 'design.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(model)),
-  });
+  await studio.getByLabel('Open DSL design', { exact: true }).setInputFiles(await studioFiles.file(model));
   if (replace) await button(studio.page(), 'Replace design').click();
   await expect(studio.getByRole('heading', { name: model.title, exact: true })).toBeVisible();
 }
@@ -164,7 +163,7 @@ test('Compare with follows a rename and a delete', async ({ page }) => {
 
 test('a run with no arrivals explains itself', async ({ page }) => {
   const studio = await openStudio(page);
-  await openJson(studio, {
+  await openDesign(studio, {
     version: 1, title: 'Late arrivals',
     types: [{ id: 'Work', inputs: [{ id: 'take', event: 'Item' }], outputs: [{ id: 'done', event: 'Item' }],
       handlers: [{ input: 'take', outcomes: [{ probability: 1, durationMs: 10, emit: ['done'] }] }] }],

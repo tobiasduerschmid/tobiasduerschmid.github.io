@@ -3,7 +3,7 @@
    The workspace scrolls with the panels in its flow (editor-panels.mjs sets .studio-panels-in-flow), arranged so the
    canvas takes the rest of the screen:
    - one top bar: Menu, the View menu (the views always folded, editor-top-row.mjs), Run and Full screen; the design
-     name, Find, the Version control, Run readiness and the simulation help head the Menu (editor-phone-layout.mjs);
+     name, Find, the Version control, Auto-run, Run readiness and the simulation help head the Menu (editor-phone-layout.mjs);
    - the design path below the bar;
    - the canvas, with Add and Text at its bottom left (Add opens the parts as a bottom sheet, diagram-parts.mjs) and,
      while something is selected, its toolbar at its top with Properties; the notation key below it;
@@ -88,7 +88,7 @@
 
   .architecture-studio .studio-menu { inline-size: calc(100vw - 2 * var(--studio-float-gap)); }
 
-  /* The head of the Menu: Find, then the Version control, Run readiness and the simulation help; an open disclosure
+  /* The head of the Menu: Find, the Version control, Auto-run, Run readiness and the simulation help; an open disclosure
      spreads below them, in the Menu's flow. */
   .architecture-studio .studio-menu-head {
     display: flex;
@@ -101,6 +101,15 @@
   }
 
   .architecture-studio .studio-menu-head > details[open] { flex: 1 1 100%; }
+
+  .architecture-studio .studio-menu-head .studio-auto-run-toggle .studio-icon-label {
+    position: static;
+    inline-size: auto;
+    block-size: auto;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+  }
 
   .architecture-studio .studio-menu-head > .studio-design-title {
     flex: 1 1 100%;

@@ -1,3 +1,5 @@
+import { parseDocument } from './studio-dsl-codec.mjs';
+
 const VERSION = 1;
 const MAX_TIME_MS = 1e12;
 /** Simulation time runs in whole nanoseconds; beyond 8e9 ms a nanosecond count is no longer exact in a double. */
@@ -391,9 +393,10 @@ export function validateModel(model, { forRun = false } = {}) {
   return issues;
 }
 
-/** Read a validated, editable version 1 snapshot from JSON. */
+/** Read a flat version 1 design from DSL or a saved legacy JSON file. */
 export function parseModel(text) {
-  if (typeof text !== 'string' || text.length > MAX_FILE_LENGTH) throw new Error('Choose a JSON design smaller than 512 KB.');
+  if (typeof text !== 'string' || !text.trimStart().startsWith('{')) return parseDocument(text, validateModel);
+  if (text.length > MAX_FILE_LENGTH) throw new Error('Choose a design smaller than 512 KB.');
   let model;
   try {
     model = JSON.parse(text);

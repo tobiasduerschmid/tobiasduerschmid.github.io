@@ -34,15 +34,15 @@ function named(rows2, report) {
 }
 function portEvents(ports, report) {
   const result = /* @__PURE__ */ new Map();
-  for (const [id2, { row: row3, path: path2 }] of ports) {
-    if (isId(row3.event)) result.set(id2, row3.event);
+  for (const [id3, { row: row3, path: path2 }] of ports) {
+    if (isId(row3.event)) result.set(id3, row3.event);
     else report(`${path2}.event`, "Enter a valid event type.");
   }
   return result;
 }
 function primitiveSignatures(model) {
   const signature = /* @__PURE__ */ new Map();
-  const eventMap = (ports) => new Map((Array.isArray(ports) ? ports : []).filter(isRow).flatMap((port) => isId(port.id) && isId(port.event) ? [[port.id, port.event]] : []));
+  const eventMap = (ports) => new Map((Array.isArray(ports) ? ports : []).filter(isRow).flatMap((port2) => isId(port2.id) && isId(port2.event) ? [[port2.id, port2.event]] : []));
   for (const type of (Array.isArray(model.types) ? model.types : []).filter(isRow)) {
     if (isId(type.id)) signature.set(type.id, { input: eventMap(type.inputs), output: eventMap(type.outputs) });
   }
@@ -51,17 +51,17 @@ function primitiveSignatures(model) {
 function readRoleNames(value, path2, report) {
   const roles = /* @__PURE__ */ new Set();
   if (!Array.isArray(value)) report(path2, "List the assembly host roles.");
-  else value.forEach((role2, index) => {
-    if (!isId(role2) || roles.has(role2)) report(`${path2}[${index}]`, "Enter a unique host role identifier.");
-    else roles.add(role2);
+  else value.forEach((role3, index) => {
+    if (!isId(role3) || roles.has(role3)) report(`${path2}[${index}]`, "Enter a unique host role identifier.");
+    else roles.add(role3);
   });
   return roles;
 }
 function readScope({ row: row3, path: path2 }, report) {
   const inputs = named(records(row3.inputs, `${path2}.inputs`, report), report);
   const outputs = named(records(row3.outputs, `${path2}.outputs`, report), report);
-  for (const [id2, item] of outputs) {
-    if (inputs.has(id2)) report(`${item.path}.id`, "Use distinct input and output names.");
+  for (const [id3, item] of outputs) {
+    if (inputs.has(id3)) report(`${item.path}.id`, "Use distinct input and output names.");
   }
   return {
     hostRoles: readRoleNames(row3.hostRoles, `${path2}.hostRoles`, report),
@@ -73,65 +73,65 @@ function readScope({ row: row3, path: path2 }, report) {
     connections: named(records(row3.connections, `${path2}.connections`, report), report)
   };
 }
-function checkHostBindings(occurrence, enclosing, desired, report) {
-  const { hosts } = occurrence.row;
-  const path2 = `${occurrence.path}.hosts`;
+function checkHostBindings(occurrence2, enclosing, desired, report) {
+  const { hosts } = occurrence2.row;
+  const path2 = `${occurrence2.path}.hosts`;
   if (!isRow(hosts)) {
     report(path2, "Map each declared role to a host in the enclosing scope.");
     return;
   }
-  for (const role2 of desired) {
-    const host = hosts[role2];
-    if (!Object.hasOwn(hosts, role2) || typeof host !== "string" || !enclosing.has(host)) {
-      report(`${path2}.${role2}`, "Choose a host in the enclosing scope for this role.");
+  for (const role3 of desired) {
+    const host2 = hosts[role3];
+    if (!Object.hasOwn(hosts, role3) || typeof host2 !== "string" || !enclosing.has(host2)) {
+      report(`${path2}.${role3}`, "Choose a host in the enclosing scope for this role.");
     }
   }
-  for (const role2 of Object.keys(hosts)) {
-    if (!desired.has(role2)) report(`${path2}.${role2}`, "This assembly does not declare that host role.");
+  for (const role3 of Object.keys(hosts)) {
+    if (!desired.has(role3)) report(`${path2}.${role3}`, "This assembly does not declare that host role.");
   }
 }
 function memberPorts(scope, scopes, types, report) {
   const result = /* @__PURE__ */ new Map();
-  for (const [id2, { row: row3, path: path2 }] of scope.instances) {
+  for (const [id3, { row: row3, path: path2 }] of scope.instances) {
     if (!isId(row3.type) || !types.has(row3.type)) report(`${path2}.type`, "Choose an existing component type.");
-    else result.set(id2, types.get(row3.type));
+    else result.set(id3, types.get(row3.type));
     if (typeof row3.host !== "string" || !scope.hostRoles.has(row3.host)) report(`${path2}.host`, "Choose a host role in this scope.");
     if (typeof row3.queue !== "number" || !Number.isInteger(row3.queue) || row3.queue < 0 || row3.queue > 1e4) {
       report(`${path2}.queue`, "Enter a queue capacity from 0 to 10000.");
     }
   }
-  for (const [id2, occurrence] of scope.occurrences) {
-    if (scope.instances.has(id2)) report(`${occurrence.path}.id`, "An instance or occurrence already uses this identifier.");
-    const definition = occurrence.row.definition;
+  for (const [id3, occurrence2] of scope.occurrences) {
+    if (scope.instances.has(id3)) report(`${occurrence2.path}.id`, "An instance or occurrence already uses this identifier.");
+    const definition = occurrence2.row.definition;
     const nested = isId(definition) && scopes.get(definition);
-    if (!nested) report(`${occurrence.path}.definition`, "Choose an existing assembly definition.");
+    if (!nested) report(`${occurrence2.path}.definition`, "Choose an existing assembly definition.");
     else {
-      result.set(id2, nested.ports);
-      checkHostBindings(occurrence, scope.hostRoles, nested.hostRoles, report);
+      result.set(id3, nested.ports);
+      checkHostBindings(occurrence2, scope.hostRoles, nested.hostRoles, report);
     }
   }
   return result;
 }
-function endpointEvent(address, direction2, members, path2, report) {
+function endpointEvent(address, direction2, members2, path2, report) {
   if (typeof address === "string" && ADDRESS.test(address)) {
-    const [member, port] = address.split(".");
-    const event = members.get(member)?.[direction2].get(port);
+    const [member, port2] = address.split(".");
+    const event = members2.get(member)?.[direction2].get(port2);
     if (event !== void 0) return event;
   }
   report(path2, `Choose a ${direction2} port in this scope.`);
   return void 0;
 }
-function checkBoundary(ports, direction2, members, report) {
+function checkBoundary(ports, direction2, members2, report) {
   const field2 = direction2 === "input" ? "to" : "from";
   for (const { row: row3, path: path2 } of ports.values()) {
-    const event = endpointEvent(row3[field2], direction2, members, `${path2}.${field2}`, report);
+    const event = endpointEvent(row3[field2], direction2, members2, `${path2}.${field2}`, report);
     if (event && isId(row3.event) && event !== row3.event) report(`${path2}.event`, "The boundary and bound port must carry the same event type.");
   }
 }
-function checkConnections(connections, members, report) {
+function checkConnections(connections, members2, report) {
   for (const { row: row3, path: path2 } of connections.values()) {
-    const from = endpointEvent(row3.from, "output", members, `${path2}.from`, report);
-    const to = endpointEvent(row3.to, "input", members, `${path2}.to`, report);
+    const from = endpointEvent(row3.from, "output", members2, `${path2}.from`, report);
+    const to = endpointEvent(row3.to, "input", members2, `${path2}.to`, report);
     if (from && to && from !== to) report(path2, "Both ports must carry the same event type.");
     if (row3.mode !== "queue" && row3.mode !== "call" && row3.mode !== "dispatch") report(`${path2}.mode`, "Choose queued, blocking call, or dispatch.");
     if (typeof row3.delayMs !== "number" || !Number.isFinite(row3.delayMs) || row3.delayMs < 0 || row3.delayMs > 1e12) {
@@ -145,19 +145,19 @@ function checkConnections(connections, members, report) {
 function checkRecursion(scopes, report) {
   const complete = /* @__PURE__ */ new Set();
   const chain = /* @__PURE__ */ new Set();
-  function visit(id2) {
-    if (complete.has(id2)) return;
-    chain.add(id2);
-    for (const { row: row3, path: path2 } of scopes.get(id2).occurrences.values()) {
+  function visit(id3) {
+    if (complete.has(id3)) return;
+    chain.add(id3);
+    for (const { row: row3, path: path2 } of scopes.get(id3).occurrences.values()) {
       const next = row3.definition;
       if (typeof next !== "string" || !scopes.has(next)) continue;
       if (chain.has(next)) report(`${path2}.definition`, "An assembly library cannot recursively contain itself.");
       else visit(next);
     }
-    chain.delete(id2);
-    complete.add(id2);
+    chain.delete(id3);
+    complete.add(id3);
   }
-  for (const id2 of scopes.keys()) visit(id2);
+  for (const id3 of scopes.keys()) visit(id3);
 }
 function checkAssemblySource(model) {
   const issues = [];
@@ -169,30 +169,30 @@ function checkAssemblySource(model) {
   const scopes = /* @__PURE__ */ new Map();
   if (declared.size > 96) report("assemblyLibrary", "Keep the library within 96 definitions.");
   if (issues.some((issue) => issue.path === "assemblyLibrary")) return { issues, definitions };
-  for (const [id2, item] of declared) {
+  for (const [id3, item] of declared) {
     const { row: row3, path: path2 } = item;
     if (row3.kind !== "component" && row3.kind !== "connector") report(`${path2}.kind`, "Choose a component or connector definition.");
     if (row3.label !== void 0 && typeof row3.label !== "string") report(`${path2}.label`, "Enter a text label.");
-    scopes.set(id2, readScope(item, report));
-    definitions.set(id2, { definition: row3, path: path2 });
+    scopes.set(id3, readScope(item, report));
+    definitions.set(id3, { definition: row3, path: path2 });
   }
   checkRecursion(scopes, report);
   const types = primitiveSignatures(model);
   for (const scope of scopes.values()) {
-    const members = memberPorts(scope, scopes, types, report);
-    checkBoundary(scope.inputs, "input", members, report);
-    checkBoundary(scope.outputs, "output", members, report);
-    checkConnections(scope.connections, members, report);
+    const members2 = memberPorts(scope, scopes, types, report);
+    checkBoundary(scope.inputs, "input", members2, report);
+    checkBoundary(scope.outputs, "output", members2, report);
+    checkConnections(scope.connections, members2, report);
   }
   const rootOccurrences = named(records(model.assemblies, "assemblies", report, true), report);
   const rootInstances = new Set((Array.isArray(model.instances) ? model.instances : []).filter(isRow).map((instance) => instance.id));
-  const hosts = new Set((Array.isArray(model.hosts) ? model.hosts : []).filter(isRow).map((host) => host.id).filter(isId));
-  for (const [id2, occurrence] of rootOccurrences) {
-    if (rootInstances.has(id2)) report(`${occurrence.path}.id`, "A top-level instance already uses this identifier.");
-    const definition = occurrence.row.definition;
+  const hosts = new Set((Array.isArray(model.hosts) ? model.hosts : []).filter(isRow).map((host2) => host2.id).filter(isId));
+  for (const [id3, occurrence2] of rootOccurrences) {
+    if (rootInstances.has(id3)) report(`${occurrence2.path}.id`, "A top-level instance already uses this identifier.");
+    const definition = occurrence2.row.definition;
     const scope = isId(definition) && scopes.get(definition);
-    if (!scope) report(`${occurrence.path}.definition`, "Choose an existing assembly definition.");
-    else checkHostBindings(occurrence, hosts, scope.hostRoles, report);
+    if (!scope) report(`${occurrence2.path}.definition`, "Choose an existing assembly definition.");
+    else checkHostBindings(occurrence2, hosts, scope.hostRoles, report);
   }
   return { issues, definitions };
 }
@@ -223,47 +223,47 @@ function allocateMemberId(scope, local, allocated) {
   const parts = [...scope, local];
   const expanded = parts.join("--");
   const preferred = expanded.length <= IDENTIFIER_LENGTH ? expanded : `${expanded.slice(0, IDENTIFIER_LENGTH - 9)}-${pathHash(parts.join("/"))}`;
-  let id2 = preferred;
-  for (let suffix = 2; allocated.has(id2); suffix += 1) {
+  let id3 = preferred;
+  for (let suffix = 2; allocated.has(id3); suffix += 1) {
     const ending = `--${suffix}`;
-    id2 = `${preferred.slice(0, IDENTIFIER_LENGTH - ending.length)}${ending}`;
+    id3 = `${preferred.slice(0, IDENTIFIER_LENGTH - ending.length)}${ending}`;
   }
-  allocated.add(id2);
-  return id2;
+  allocated.add(id3);
+  return id3;
 }
 function memberOrigin(origin, localId) {
   return { ...origin, localId, reference: [...origin.scope, localId].join("/") };
 }
-function boundAddress(address, direction2, members, path2) {
+function boundAddress(address, direction2, members2, path2) {
   if (typeof address !== "string") fail(path2, "Choose a member and a port in this scope.");
-  const [member, port, extra] = address.split(".");
-  if (!member || !port || extra !== void 0) fail(path2, "Choose a member and a port in this scope.");
-  const instance = members.instances.get(member);
-  if (instance !== void 0) return `${instance}.${port}`;
-  const boundary = members.occurrences.get(member)?.[direction2].find((candidate) => candidate.id === port);
-  if (!boundary) fail(path2, `Choose an ${direction2 === "inputs" ? "input" : "output"} exposed by an assembly or instance in this scope.`);
-  return boundary.address;
+  const [member, port2, extra] = address.split(".");
+  if (!member || !port2 || extra !== void 0) fail(path2, "Choose a member and a port in this scope.");
+  const instance = members2.instances.get(member);
+  if (instance !== void 0) return `${instance}.${port2}`;
+  const boundary2 = members2.occurrences.get(member)?.[direction2].find((candidate) => candidate.id === port2);
+  if (!boundary2) fail(path2, `Choose an ${direction2 === "inputs" ? "input" : "output"} exposed by an assembly or instance in this scope.`);
+  return boundary2.address;
 }
 function expandInstance(instance, roles, origin, state) {
   const { scope, path: path2 } = origin;
   if (state.instances.length >= INSTANCE_LIMIT) fail(path2, `The expanded design exceeds ${INSTANCE_LIMIT} component instances.`);
-  const id2 = allocateMemberId(scope, instance.id, state.allocatedInstances);
-  const host = roles.get(instance.host);
+  const id3 = allocateMemberId(scope, instance.id, state.allocatedInstances);
+  const host2 = roles.get(instance.host);
   const streamId = [...scope, instance.streamId ?? instance.id].join("/");
-  const result = { ...instance, id: id2, host, streamId };
+  const result = { ...instance, id: id3, host: host2, streamId };
   state.instances.push(result);
-  state.records.instances[id2] = memberOrigin(origin, instance.id);
-  return id2;
+  state.records.instances[id3] = memberOrigin(origin, instance.id);
+  return id3;
 }
-function expandConnection(connection, members, origin, state) {
+function expandConnection(connection, members2, origin, state) {
   const { scope, path: path2 } = origin;
   if (state.connections.length >= CONNECTION_LIMIT) fail(path2, `The expanded design exceeds ${CONNECTION_LIMIT} connections.`);
-  const id2 = scope.length ? allocateMemberId(scope, connection.id, state.allocatedConnections) : connection.id;
-  const from = boundAddress(connection.from, "outputs", members, `${path2}.from`);
-  const to = boundAddress(connection.to, "inputs", members, `${path2}.to`);
-  const weight = connection.weight ?? dispatchWeight(connection, from, state);
-  state.connections.push({ ...connection, id: id2, from, to, ...weight !== void 0 && { weight } });
-  state.records.connections[id2] = { ...memberOrigin(origin, connection.id), from: connection.from, to: connection.to };
+  const id3 = scope.length ? allocateMemberId(scope, connection.id, state.allocatedConnections) : connection.id;
+  const from = boundAddress(connection.from, "outputs", members2, `${path2}.from`);
+  const to = boundAddress(connection.to, "inputs", members2, `${path2}.to`);
+  const weight2 = connection.weight ?? dispatchWeight(connection, from, state);
+  state.connections.push({ ...connection, id: id3, from, to, ...weight2 !== void 0 && { weight: weight2 } });
+  state.records.connections[id3] = { ...memberOrigin(origin, connection.id), from: connection.from, to: connection.to };
 }
 function dispatchWeight(connection, from, state) {
   if (connection.mode !== "dispatch") return void 0;
@@ -271,76 +271,76 @@ function dispatchWeight(connection, from, state) {
   const instance = state.instances.find((item) => item.id === owner2);
   const routes = instance && state.types.get(instance.type)?.routes;
   if (!Array.isArray(routes)) return void 0;
-  const weight = routes.find((route2) => route2?.output === output)?.weights?.[connection.to];
-  return typeof weight === "number" && weight > 0 && weight <= 1e12 ? weight : void 0;
+  const weight2 = routes.find((route3) => route3?.output === output)?.weights?.[connection.to];
+  return typeof weight2 === "number" && weight2 > 0 && weight2 <= 1e12 ? weight2 : void 0;
 }
-function expandBoundary(definition, members) {
+function expandBoundary(definition, members2) {
   const { path: path2 } = definition;
   const { inputs, outputs } = definition.definition;
   return {
-    inputs: inputs.map(({ id: id2, event, to }, i) => ({
-      id: id2,
+    inputs: inputs.map(({ id: id3, event, to }, i) => ({
+      id: id3,
       event,
-      address: boundAddress(to, "inputs", members, `${path2}.inputs[${i}].to`),
+      address: boundAddress(to, "inputs", members2, `${path2}.inputs[${i}].to`),
       path: `${path2}.inputs[${i}]`
     })),
-    outputs: outputs.map(({ id: id2, event, from }, i) => ({
-      id: id2,
+    outputs: outputs.map(({ id: id3, event, from }, i) => ({
+      id: id3,
       event,
-      address: boundAddress(from, "outputs", members, `${path2}.outputs[${i}].from`),
+      address: boundAddress(from, "outputs", members2, `${path2}.outputs[${i}].from`),
       path: `${path2}.outputs[${i}]`
     }))
   };
 }
-function expandOccurrence(occurrence, enclosing, origin, state) {
+function expandOccurrence(occurrence2, enclosing, origin, state) {
   const { scope, path: path2 } = origin;
   state.entered += 1;
   if (state.entered > OCCURRENCE_LIMIT) fail(path2, `The expanded design exceeds ${OCCURRENCE_LIMIT} assembly occurrences.`);
-  const template2 = state.definitions.get(occurrence.definition);
+  const template2 = state.definitions.get(occurrence2.definition);
   const { definition } = template2;
-  const roles = new Map(definition.hostRoles.map((role2) => [role2, enclosing.get(occurrence.hosts[role2])]));
-  const members = { instances: /* @__PURE__ */ new Map(), occurrences: /* @__PURE__ */ new Map() };
+  const roles = new Map(definition.hostRoles.map((role3) => [role3, enclosing.get(occurrence2.hosts[role3])]));
+  const members2 = { instances: /* @__PURE__ */ new Map(), occurrences: /* @__PURE__ */ new Map() };
   for (const [index, instance] of definition.instances.entries()) {
-    const id3 = expandInstance(instance, roles, { scope, path: `${template2.path}.instances[${index}]` }, state);
-    members.instances.set(instance.id, id3);
+    const id4 = expandInstance(instance, roles, { scope, path: `${template2.path}.instances[${index}]` }, state);
+    members2.instances.set(instance.id, id4);
   }
   for (const [index, child] of (definition.assemblies ?? []).entries()) {
     const childOrigin = { scope: [...scope, child.id], path: `${template2.path}.assemblies[${index}]` };
-    members.occurrences.set(child.id, expandOccurrence(child, roles, childOrigin, state));
+    members2.occurrences.set(child.id, expandOccurrence(child, roles, childOrigin, state));
   }
   for (const [index, connection] of definition.connections.entries()) {
-    expandConnection(connection, members, { scope, path: `${template2.path}.connections[${index}]` }, state);
+    expandConnection(connection, members2, { scope, path: `${template2.path}.connections[${index}]` }, state);
   }
-  const id2 = scope.join("/");
+  const id3 = scope.join("/");
   const result = {
     ...origin,
-    id: id2,
+    id: id3,
     definition: definition.id,
     kind: definition.kind,
     ...definition.label !== void 0 && { label: definition.label },
     hosts: Object.fromEntries(roles),
-    ...expandBoundary(template2, members)
+    ...expandBoundary(template2, members2)
   };
   state.occurrences.push(result);
-  state.records.occurrences[id2] = origin;
+  state.records.occurrences[id3] = origin;
   return result;
 }
-function expandWorkload(workload, members, path2) {
+function expandWorkload(workload2, members2, path2) {
   return {
-    ...workload,
-    target: boundAddress(workload.target, "inputs", members, `${path2}.target`),
-    completion: boundAddress(workload.completion, "outputs", members, `${path2}.completion`),
-    ...Array.isArray(workload.assertions) && {
-      assertions: workload.assertions.map((assertion, index) => assertion && typeof assertion === "object" ? {
-        ...assertion,
-        output: boundAddress(assertion.output, "outputs", members, `${path2}.assertions[${index}].output`)
-      } : assertion)
+    ...workload2,
+    target: boundAddress(workload2.target, "inputs", members2, `${path2}.target`),
+    completion: boundAddress(workload2.completion, "outputs", members2, `${path2}.completion`),
+    ...Array.isArray(workload2.assertions) && {
+      assertions: workload2.assertions.map((assertion2, index) => assertion2 && typeof assertion2 === "object" ? {
+        ...assertion2,
+        output: boundAddress(assertion2.output, "outputs", members2, `${path2}.assertions[${index}].output`)
+      } : assertion2)
     },
-    ...Array.isArray(workload.observations) && {
-      observations: workload.observations.map((observation, index) => observation && typeof observation === "object" ? {
-        ...observation,
-        output: boundAddress(observation.output, "outputs", members, `${path2}.observations[${index}].output`)
-      } : observation)
+    ...Array.isArray(workload2.observations) && {
+      observations: workload2.observations.map((observation2, index) => observation2 && typeof observation2 === "object" ? {
+        ...observation2,
+        output: boundAddress(observation2.output, "outputs", members2, `${path2}.observations[${index}].output`)
+      } : observation2)
     }
   };
 }
@@ -370,16 +370,16 @@ function elaborateAssemblies(model) {
   const { issues, definitions } = checkAssemblySource(model);
   if (issues.length) throw new AssemblyModelError(issues);
   if (!assemblies?.length) return { model: remaining, occurrences: [], sourceMap };
-  const { instances, hosts, connections, workloads } = remaining;
-  if (!Array.isArray(instances) || !Array.isArray(hosts) || !Array.isArray(connections) || !Array.isArray(workloads)) {
+  const { instances, hosts, connections, workloads: workloads2 } = remaining;
+  if (!Array.isArray(instances) || !Array.isArray(hosts) || !Array.isArray(connections) || !Array.isArray(workloads2)) {
     fail("assemblies", "Provide the top-level instance, host, connection, and workload lists.");
   }
-  const members = { instances: /* @__PURE__ */ new Map(), occurrences: /* @__PURE__ */ new Map() };
+  const members2 = { instances: /* @__PURE__ */ new Map(), occurrences: /* @__PURE__ */ new Map() };
   for (const [index, instance] of instances.entries()) {
     if (!instance || typeof instance.id !== "string") fail(`instances[${index}]`, "Enter a component instance with an identifier.");
-    members.instances.set(instance.id, instance.id);
+    members2.instances.set(instance.id, instance.id);
   }
-  const roles = new Map(hosts.filter((host) => host && typeof host.id === "string").map((host) => [host.id, host.id]));
+  const roles = new Map(hosts.filter((host2) => host2 && typeof host2.id === "string").map((host2) => [host2.id, host2.id]));
   const state = {
     definitions,
     types: new Map(Array.isArray(remaining.types) ? remaining.types.filter((type) => type && typeof type.id === "string").map((type) => [type.id, type]) : []),
@@ -387,27 +387,1315 @@ function elaborateAssemblies(model) {
     instances: [...instances],
     connections: [],
     occurrences: [],
-    allocatedInstances: new Set(members.instances.keys()),
-    allocatedConnections: new Set(connections.filter((link) => link && typeof link.id === "string").map((link) => link.id)),
+    allocatedInstances: new Set(members2.instances.keys()),
+    allocatedConnections: new Set(connections.filter((link2) => link2 && typeof link2.id === "string").map((link2) => link2.id)),
     entered: 0
   };
-  for (const [index, occurrence] of assemblies.entries()) {
-    const origin = { scope: [occurrence.id], path: `assemblies[${index}]` };
-    members.occurrences.set(occurrence.id, expandOccurrence(occurrence, roles, origin, state));
+  for (const [index, occurrence2] of assemblies.entries()) {
+    const origin = { scope: [occurrence2.id], path: `assemblies[${index}]` };
+    members2.occurrences.set(occurrence2.id, expandOccurrence(occurrence2, roles, origin, state));
   }
   for (const [index, connection] of connections.entries()) {
     if (!connection || typeof connection.id !== "string") fail(`connections[${index}]`, "Enter a connection with an identifier.");
-    expandConnection(connection, members, { scope: [], path: `connections[${index}]` }, state);
+    expandConnection(connection, members2, { scope: [], path: `connections[${index}]` }, state);
   }
-  const inputs = workloads.map((workload, index) => {
-    if (!workload || typeof workload !== "object") fail(`workloads[${index}]`, "Enter a workload object.");
-    return expandWorkload(workload, members, `workloads[${index}]`);
+  const inputs = workloads2.map((workload2, index) => {
+    if (!workload2 || typeof workload2 !== "object") fail(`workloads[${index}]`, "Enter a workload object.");
+    return expandWorkload(workload2, members2, `workloads[${index}]`);
   });
   return {
     model: { ...remaining, instances: state.instances, connections: state.connections, workloads: inputs },
     occurrences: state.occurrences,
     sourceMap
   };
+}
+
+// js/architecture-studio/studio-dsl-syntax.mjs
+var maximumSourceLength = 2 * 1024 * 1024;
+var maximumFileLength = 8 * 1024 * 1024;
+var maximumDesignBytes = 512 * 1024;
+var byteLength = (text2) => new TextEncoder().encode(text2).length;
+var maximumBlockDepth = 32;
+var referencePattern = /^[A-Za-z_@][A-Za-z0-9_.@-]*(?:\/[A-Za-z0-9_.@-]+)*$/;
+var ArchitectureDslError = class extends Error {
+  constructor(message, location = { line: 1, column: 1 }, path2) {
+    const { line, column } = location;
+    super(`Line ${line}, column ${column}: ${message}`);
+    this.name = "ArchitectureDslError";
+    this.line = line;
+    this.column = column;
+    if (path2) this.path = path2;
+  }
+};
+function scanDsl(source, { tolerateEdits = false, skipTrivia = false } = {}) {
+  const tokens = [];
+  let offset = 0;
+  let line = 1;
+  let column = 1;
+  const position = () => ({ line, column });
+  const whitespace = /\s+/y;
+  const comment = /\/\/[^\r\n]*/y;
+  const string = /"(?:[^"\\\r\n]|\\[^\r\n])*(?:"|\\)?/y;
+  const name = /[A-Za-z_@][A-Za-z0-9_.@-]*(?:\/[A-Za-z0-9_.@-]+)*/y;
+  const number2 = /[+-]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?/y;
+  function advance(text2) {
+    offset += text2.length;
+    const lines = text2.split(/\r\n?|\n/);
+    line += lines.length - 1;
+    column = lines.length === 1 ? column + text2.length : lines.at(-1).length + 1;
+  }
+  function match(pattern) {
+    pattern.lastIndex = offset;
+    return pattern.exec(source)?.[0];
+  }
+  while (offset < source.length) {
+    let push2 = function(kind2, text2, value = text2) {
+      advance(text2);
+      if (!skipTrivia || kind2 !== "space" && kind2 !== "comment") tokens.push({ kind: kind2, value, at, start, end: offset });
+    };
+    var push = push2;
+    const at = position();
+    const start = offset;
+    const space = match(whitespace);
+    const lineComment = !space && match(comment);
+    if (space) push2("space", space);
+    else if (lineComment) push2("comment", lineComment);
+    else if (source.startsWith("/*", offset)) {
+      const end = source.indexOf("*/", offset + 2);
+      if (end < 0 && !tolerateEdits) throw new ArchitectureDslError("Close this comment with */.", at);
+      push2("comment", source.slice(offset, end < 0 ? source.length : end + 2));
+    } else if ("{}[]:;=,%".includes(source[offset])) push2("symbol", source[offset]);
+    else if (source[offset] === '"') {
+      const raw = match(string);
+      try {
+        push2("string", raw, JSON.parse(raw));
+      } catch {
+        const closed = raw.length > 1 && /(?:^|[^\\])(?:\\\\)*"$/.test(raw);
+        if (!tolerateEdits) throw new ArchitectureDslError(closed ? "Use valid escapes in quoted text." : "Close this quoted text on the same line.", at);
+        push2("string", raw, raw.slice(1, closed ? -1 : void 0));
+        tokens.at(-1).incomplete = true;
+        tokens.at(-1).unterminated = !closed;
+      }
+    } else {
+      let word = match(name);
+      if (tolerateEdits && word && source[offset + word.length] === "/" && !"/*".includes(source[offset + word.length + 1] ?? " ")) word += "/";
+      const numeric = !word && match(number2);
+      if (word) push2("word", word);
+      else if (numeric) push2("number", numeric, Number(numeric));
+      else if (tolerateEdits) push2("invalid", source[offset]);
+      else throw new ArchitectureDslError(`Unexpected character ${JSON.stringify(source[offset])}.`, at);
+    }
+  }
+  tokens.push({ kind: "end", value: "", at: position(), start: offset, end: offset });
+  return tokens;
+}
+function parseDslSyntax(source, limit = maximumSourceLength) {
+  if (typeof source !== "string" || source.length > limit) {
+    throw new ArchitectureDslError(`Enter an architecture source file below ${limit / 1024 / 1024} MB.`);
+  }
+  const tokens = scanDsl(source, { skipTrivia: true });
+  let index = 0;
+  const peek = () => tokens[index];
+  const take = () => tokens[index++];
+  const is = (symbol) => peek().kind === "symbol" && peek().value === symbol;
+  function argument() {
+    if (!is("[")) return take();
+    const start = take();
+    const value = [];
+    while (!is("]")) {
+      const item = peek();
+      if (!["word", "string", "number"].includes(item.kind)) {
+        throw new ArchitectureDslError("Use values separated by commas inside brackets.", item.at);
+      }
+      value.push(take());
+      if (is("]")) break;
+      if (!is(",")) throw new ArchitectureDslError("Use a comma between list values.", peek().at);
+      take();
+    }
+    take();
+    return { kind: "list", value, at: start.at };
+  }
+  function statement(depth) {
+    const keyword2 = take();
+    if (keyword2.kind !== "word") throw new ArchitectureDslError("Start with a declaration keyword.", keyword2.at);
+    const args = [];
+    while (peek().kind !== "end" && !["{", "}", ";"].some(is)) args.push(argument());
+    const end = peek().at;
+    let body;
+    if (is("{")) {
+      if (depth >= maximumBlockDepth) throw new ArchitectureDslError("Use fewer nested blocks.", end);
+      take();
+      body = statements(depth + 1);
+      if (!is("}")) throw new ArchitectureDslError(`Close ${keyword2.value} with }.`, peek().at);
+      take();
+      if (is(";")) take();
+    } else {
+      if (!is(";")) throw new ArchitectureDslError(`End ${keyword2.value} with ;.`, end);
+      take();
+    }
+    return { name: keyword2.value, at: keyword2.at, end, args, ...body && { body } };
+  }
+  function statements(depth) {
+    const result = [];
+    while (peek().kind !== "end" && !is("}")) result.push(statement(depth));
+    return result;
+  }
+  const statementsAtRoot = statements(0);
+  if (peek().kind !== "end") throw new ArchitectureDslError("This closing brace has no opening block.", peek().at);
+  return statementsAtRoot;
+}
+var referenceText = (value) => referencePattern.test(value) ? value : JSON.stringify(value);
+var dslStatement = (name, args = [], body) => ({ name, args, body });
+function formatDsl(statement) {
+  const lines = [];
+  function write2({ name, args, body }, depth) {
+    const line = `${"  ".repeat(depth)}${[name, ...args].join(" ")}`;
+    if (body === void 0) lines.push(`${line};`);
+    else if (!body.length) lines.push(`${line} {}`);
+    else {
+      lines.push(`${line} {`);
+      for (const child of body) write2(child, depth + 1);
+      lines.push(`${"  ".repeat(depth)}}`);
+    }
+  }
+  write2(statement, 0);
+  return `${lines.join("\n")}
+`;
+}
+var DslLocations = class {
+  #positions = /* @__PURE__ */ new Map();
+  #aliases = /* @__PURE__ */ new Map();
+  set(path2, location) {
+    this.#positions.set(path2, location);
+  }
+  copyPrefix(from, to) {
+    if (from !== to) this.#aliases.set(to, from);
+  }
+  get(path2) {
+    return this.#locate(path2) ?? this.#positions.get("");
+  }
+  #locate(path2) {
+    let candidate = path2;
+    while (candidate) {
+      const alias = this.#aliases.get(candidate);
+      if (alias !== void 0) {
+        const position = this.#locate(`${alias}${path2.slice(candidate.length)}`);
+        if (position) return position;
+      }
+      if (this.#positions.has(candidate)) return this.#positions.get(candidate);
+      const parent = candidate.replace(/(?:\.[^.\[]+|\[\d+\]|^[^.\[]+)$/, "");
+      if (parent === candidate) break;
+      candidate = parent;
+    }
+    return void 0;
+  }
+};
+
+// js/architecture-studio/studio-dsl-schema.mjs
+function keyword(value, expected) {
+  return typeof value === "string" && value.toLowerCase() === expected.toLowerCase();
+}
+function fail2(message, location, path2) {
+  throw new ArchitectureDslError(message, location, path2);
+}
+var syntaxArgument = (kind2, details = {}) => [[{ kind: kind2, ...details }]];
+var literalSyntax = (value) => ({ kind: /^[A-Za-z]/.test(value) ? "keyword" : "symbol", choices: [value] });
+function argumentType(syntax, description, accepts, encode, decode = (token) => token.value) {
+  return {
+    syntax,
+    read(cursor, path2) {
+      const token = cursor.peek();
+      if (!token || !accepts(token)) fail2(`Expected ${description}.`, token?.at ?? cursor.end, path2);
+      cursor.take();
+      return decode(token);
+    },
+    write: (value) => [encode(value)]
+  };
+}
+var textToken = (token) => token.kind === "word" || token.kind === "string";
+var reference = argumentType(syntaxArgument("reference"), "an identifier or reference", textToken, referenceText);
+var symbolReference = (domain) => ({ ...reference, syntax: syntaxArgument("reference", { domain }) });
+var text = argumentType(syntaxArgument("text"), "text", textToken, JSON.stringify);
+var number = argumentType(syntaxArgument("number"), "a finite number", (token) => token.kind === "number" && Number.isFinite(token.value), String);
+function alternatives(...values) {
+  const bySpelling = new Map(values.map((value) => [String(value).toLowerCase(), value]));
+  return argumentType(
+    syntaxArgument("choice", { choices: values.map(String) }),
+    values.map(String).join(" or "),
+    (token) => textToken(token) && bySpelling.has(token.value.toLowerCase()),
+    String,
+    (token) => bySpelling.get(token.value.toLowerCase())
+  );
+}
+function measured(type, unit) {
+  return {
+    syntax: [...type.syntax, ...type.syntax.map((sequence) => [...sequence, { ...literalSyntax(unit), kind: "unit" }])],
+    read(cursor, path2) {
+      const value = type.read(cursor, path2);
+      if (cursor.peek()?.kind === "word" && keyword(cursor.peek().value, unit)) cursor.take();
+      return value;
+    },
+    write: (value) => [...type.write(value), unit]
+  };
+}
+var milliseconds = measured(number, "ms");
+var watts = measured(number, "W");
+var percentage = {
+  syntax: number.syntax.flatMap((sequence) => [sequence, [...sequence, literalSyntax("%")], [...sequence, literalSyntax("fraction")]]),
+  read(cursor, path2) {
+    const value = number.read(cursor, path2);
+    if (keyword(cursor.peek()?.value, "fraction")) {
+      cursor.take();
+      return value;
+    }
+    if (cursor.peek()?.kind === "symbol" && cursor.peek().value === "%") cursor.take();
+    return value / 100;
+  },
+  write(value) {
+    const percent = Number((value * 100).toPrecision(15));
+    return percent / 100 === value ? [String(percent), "%"] : [String(value), "fraction"];
+  }
+};
+function nullable(type, nullWord) {
+  return {
+    syntax: [...type.syntax, [literalSyntax(nullWord)]],
+    read(cursor, path2) {
+      if (cursor.peek()?.kind === "word" && keyword(cursor.peek().value, nullWord)) {
+        cursor.take();
+        return null;
+      }
+      return type.read(cursor, path2);
+    },
+    write: (value) => value === null ? [nullWord] : type.write(value)
+  };
+}
+function cursorFor(tokens, end) {
+  let offset = 0;
+  return { peek: () => tokens[offset], take: () => tokens[offset++], end };
+}
+function listOf(type) {
+  return {
+    syntax: syntaxArgument("list", { item: type.syntax[0][0] }),
+    read(cursor, path2) {
+      const token = cursor.peek();
+      if (token?.kind !== "list") fail2("Expected a list in brackets.", token?.at ?? cursor.end, path2);
+      cursor.take();
+      return token.value.map((value, index) => type.read(cursorFor([value], value.at), `${path2}[${index}]`));
+    },
+    write: (values) => [`[${values.map((value) => type.write(value).join(" ")).join(", ")}]`]
+  };
+}
+function fieldPath(path2, key) {
+  return path2 ? `${path2}.${key}` : key;
+}
+function argsOf(note, signature, context, path2) {
+  const cursor = cursorFor(note.args, note.end);
+  const values = {};
+  for (const part of signature) {
+    if (typeof part === "string") {
+      const token = cursor.peek();
+      if (!token || token.kind === "string" || !keyword(token.value, part)) fail2(`Expected ${part}.`, token?.at ?? cursor.end, path2);
+      cursor.take();
+    } else {
+      const [key, type] = part;
+      const field2 = fieldPath(path2, key);
+      context.locations.set(field2, cursor.peek()?.at ?? note.end);
+      values[key] = type.read(cursor, field2);
+    }
+  }
+  if (cursor.peek()) fail2(`Unexpected value in ${note.name}.`, cursor.peek().at, path2);
+  return values;
+}
+function printArgs(signature, values) {
+  return signature.flatMap((part) => typeof part === "string" ? [part] : part[1].write(values[part[0]]));
+}
+function id(key = "id", domain) {
+  return [key, domain ? symbolReference(domain) : reference];
+}
+function record(signature = [], slots2, { optionalBody = false } = {}) {
+  return {
+    forms: [{ signature, slots: slots2 }],
+    read(note, context, path2) {
+      context.locations.set(path2, note.at);
+      const header = argsOf(note, signature, context, path2);
+      if (!slots2) {
+        if (note.body !== void 0) fail2(`${note.name} is a single declaration.`, note.end, path2);
+        return header;
+      }
+      if (note.body === void 0 && !optionalBody) fail2(`${note.name} needs a block in braces.`, note.end, path2);
+      return { ...header, ...readBody(note, slots2, context, path2) };
+    },
+    write(name, value) {
+      const body = slots2 ? writeBody(value, slots2) : void 0;
+      return dslStatement(name, printArgs(signature, value), body);
+    }
+  };
+}
+function slot(name, key, codec, { required: required5 = false, repeat: repeat3 = false, empty } = {}) {
+  return { name, key, codec, required: required5, repeat: repeat3, empty };
+}
+function property(name, key, type = reference, options) {
+  const leaf = record([["value", type]]);
+  const codec = {
+    forms: leaf.forms,
+    read(note, context, path2) {
+      const { value } = leaf.read(note, context, path2);
+      context.locations.set(path2, note.args[0]?.at ?? note.at);
+      return value;
+    },
+    write: (name2, value) => leaf.write(name2, { value })
+  };
+  return slot(name, key, codec, options);
+}
+function mapped(codec, decode, encode) {
+  return {
+    forms: codec.forms,
+    read: (note, context, path2) => decode(codec.read(note, context, path2), note, context, path2),
+    write: (name, value) => codec.write(name, encode(value))
+  };
+}
+function readBody(note, slots2, context, path2) {
+  const descriptors = /* @__PURE__ */ new Map();
+  for (const definition of slots2) {
+    descriptors.set(definition.name.toLowerCase(), definition);
+    if (definition.empty) descriptors.set(definition.empty.toLowerCase(), definition);
+  }
+  const result = {};
+  const explicitEmpty = /* @__PURE__ */ new Set();
+  for (const statement of note.body ?? []) {
+    const definition = descriptors.get(statement.name.toLowerCase());
+    if (!definition) fail2(`${statement.name} cannot appear inside ${note.name}.`, statement.at, path2);
+    const { name, key, codec, repeat: repeat3, empty } = definition;
+    const field2 = fieldPath(path2, key);
+    const present = Object.hasOwn(result, key);
+    if (!repeat3 && present || explicitEmpty.has(key)) fail2(`Enter ${name} only once here.`, statement.at, field2);
+    if (!present) context.locations.set(field2, statement.at);
+    if (empty && keyword(statement.name, empty)) {
+      const values = record([["values", listOf(reference)]]).read(statement, context, field2).values;
+      if (present || values.length) fail2(`Use ${empty} [] only for an empty list.`, statement.at, field2);
+      explicitEmpty.add(key);
+      result[key] = [];
+    } else if (repeat3) {
+      const list = result[key] ??= [];
+      list.push(codec.read(statement, context, `${field2}[${list.length}]`));
+    } else result[key] = codec.read(statement, context, field2);
+  }
+  for (const { name, key, required: required5, repeat: repeat3 } of slots2) {
+    if (!required5 || Object.hasOwn(result, key)) continue;
+    if (repeat3) result[key] = [];
+    else fail2(`Add ${name} inside ${note.name}.`, note.end, fieldPath(path2, key));
+  }
+  return result;
+}
+function writeBody(value, slots2) {
+  const result = [];
+  for (const { name, key, codec, repeat: repeat3, empty } of slots2) {
+    const field2 = value[key];
+    if (field2 === void 0) continue;
+    if (repeat3) {
+      if (!field2.length && empty) result.push(dslStatement(empty, ["[]"]));
+      for (const entry of field2) result.push(codec.write(name, entry));
+    } else result.push(codec.write(name, field2));
+  }
+  return result;
+}
+
+// js/architecture-studio/studio-dsl-behavior.mjs
+var many = { required: true, repeat: true };
+var repeat = (empty) => ({ repeat: true, empty });
+var required = { required: true };
+var port = record([id(), ["direction", alternatives("Input", "Output")], id("event", "event")]);
+var timer = record([id("input", "localInput"), "After", ["delayMs", milliseconds]]);
+var outcome = record([], [
+  property("Probability", "probability", number, required),
+  property("Duration", "durationMs", milliseconds, required),
+  property("Emit", "emit", symbolReference("localOutput"), many),
+  property("NextState", "nextState", symbolReference("state")),
+  slot("Timer", "timers", timer, repeat("Timers"))
+]);
+var handler = record([id("input", "localInput")], [
+  property("InState", "state", symbolReference("state")),
+  property("RequestClass", "requestClass", symbolReference("requestClass")),
+  slot("Outcome", "outcomes", outcome, many)
+]);
+var routePredicates = alternatives("eligible", "admissible", "known-queue", "positive-weight");
+var routeScores = alternatives("queueLength", "load", "weight");
+var minimize = mapped(
+  record(["Minimize", ["field", routeScores]]),
+  ({ field: field2 }) => ({ op: "minimize", by: { field: field2 } }),
+  (value) => value.by
+);
+var outstanding = mapped(
+  record(["Minimize", ["field", alternatives("outstanding")], "Ledger", id("ledger", "ledger")]),
+  (by) => ({ op: "minimize", by }),
+  (value) => value.by
+);
+var random = mapped(record(["Random"]), () => ({ op: "random" }), () => ({}));
+var weighted = mapped(record(["Random", ["weight", alternatives("weight")]]), (item) => ({ op: "random", ...item }), (value) => value);
+function operation(name, signature = []) {
+  return mapped(record([name, ...signature]), (result) => ({ op: name.toLowerCase(), ...result }), (value) => value);
+}
+var instruction = (codec, other, useOther) => ({
+  forms: [...codec.forms, ...other?.forms ?? []],
+  choose: (value) => useOther?.(value) ? other : codec
+});
+function instructions(variants) {
+  return {
+    forms: Object.values(variants).flatMap((variant) => variant.forms),
+    read(note, context, path2) {
+      const name = note.args[0];
+      const variant = variants[name?.value?.toLowerCase?.()];
+      if (!variant || name.kind !== "word" || !Object.hasOwn(variants, name.value.toLowerCase())) {
+        fail2(`Choose ${Object.keys(variants).join(", ")} after ${note.name}.`, name?.at ?? note.end, path2);
+      }
+      return variant.choose(note).read(note, context, path2);
+    },
+    write(name, value) {
+      return variants[value.op].choose(value).write(name, value);
+    }
+  };
+}
+var stepVariants = {
+  filter: instruction(operation("Filter", [["field", routePredicates]])),
+  rotate: instruction(operation("Rotate", [id("cursor", "cursor")])),
+  minimize: instruction(minimize, outstanding, (value) => keyword(value.args?.[1]?.value ?? value.by?.field, "outstanding")),
+  first: instruction(operation("First")),
+  random: instruction(random, weighted, (value) => value.args?.[1] || value.weight)
+};
+var chooseVariants = {
+  advance: instruction(operation("Advance", [id("cursor", "cursor")])),
+  reserve: instruction(operation("Reserve", [id("ledger", "ledger")]))
+};
+var settleVariants = { release: instruction(operation("Release", [id("ledger", "ledger")])) };
+var policy = mapped(record([], [
+  property("Version", "version", number),
+  property("Label", "label", text),
+  slot("Step", "steps", instructions(stepVariants), many),
+  slot("OnChoose", "onChoose", instructions(chooseVariants), repeat("SelectionActions")),
+  slot("OnSettle", "onSettle", instructions(settleVariants), repeat("TerminalActions"))
+]), (value) => ({ version: 1, ...value }), (value) => value);
+var telemetry = record([["kind", alternatives("blind", "live", "sampled")]], [
+  property("Period", "periodMs", milliseconds),
+  property("Delay", "delayMs", milliseconds),
+  property("MaximumAge", "maxAgeMs", milliseconds),
+  property("TerminalDelay", "terminalDelayMs", milliseconds)
+], { optionalBody: true });
+var weight = record([id("destination", "routeDestination"), ["weight", number]]);
+var routeFields = record([id("output", "localOutput")], [
+  property("Use", "preset", symbolReference("policy")),
+  slot("Policy", "policy", policy),
+  slot("Telemetry", "telemetry", telemetry),
+  slot("Weight", "weights", weight, repeat("Weights"))
+]);
+var route = mapped(routeFields, ({ preset, policy: policy2, weights, ...value }, note, { locations }, path2) => {
+  if (preset === void 0 === (policy2 === void 0)) fail2("Choose one library policy with Use or define a Policy block.", note.at, `${path2}.policy`);
+  if (preset !== void 0) locations.copyPrefix(`${path2}.preset`, `${path2}.policy`);
+  if (!weights) return { ...value, policy: preset ?? policy2 };
+  const byDestination = /* @__PURE__ */ new Map();
+  for (const [index, item] of weights.entries()) {
+    const weightPath = `${path2}.weights[${index}]`;
+    if (byDestination.has(item.destination)) fail2(`Give ${item.destination} only one destination weight.`, locations.get(weightPath), weightPath);
+    byDestination.set(item.destination, item.weight);
+    locations.copyPrefix(`${weightPath}.weight`, `${path2}.weights.${item.destination}`);
+  }
+  return { ...value, policy: preset ?? policy2, weights: Object.fromEntries(byDestination) };
+}, ({ policy: policy2, weights, ...value }) => ({
+  ...value,
+  ...typeof policy2 === "string" ? { preset: policy2 } : { policy: policy2 },
+  ...weights !== void 0 && { weights: Object.entries(weights).map(([destination, weight2]) => ({ destination, weight: weight2 })) }
+}));
+var methodSpellings = { pingEcho: "ping-echo", heartbeat: "heartbeat" };
+var watchMethod = mapped(
+  record([["method", alternatives(...Object.keys(methodSpellings))]]),
+  ({ method }) => methodSpellings[method],
+  (method) => ({ method: Object.keys(methodSpellings).find((key) => methodSpellings[key] === method) ?? method })
+);
+var watch = record([], [
+  slot("Method", "method", watchMethod, required),
+  property("Interval", "intervalMs", milliseconds, required),
+  property("Timeout", "timeoutMs", milliseconds, required),
+  property("OnFailure", "onFailure", alternatives("restart", "report"), required),
+  property("Output", "output", symbolReference("localOutput")),
+  property("Input", "input", symbolReference("localInput"), required)
+]);
+var heartbeatRoutine = record([id("output", "localOutput")]);
+var componentFields = record([id()], [
+  slot("Port", "ports", port, many),
+  property("State", "states", void 0, repeat("States")),
+  property("Initial", "initialState", symbolReference("state")),
+  slot("On", "handlers", handler, many),
+  slot("Route", "routes", route, repeat("Routes")),
+  slot("Watch", "watch", watch),
+  slot("Heartbeat", "heartbeats", heartbeatRoutine, repeat("Heartbeats"))
+]);
+var behavior = mapped(componentFields, ({ ports, ...value }, _note, { locations }, path2) => {
+  const directions = { Input: "inputs", Output: "outputs" };
+  const typedPorts = { inputs: [], outputs: [] };
+  for (const [index, { direction: direction2, ...port2 }] of ports.entries()) {
+    const list = directions[direction2];
+    const target = `${fieldPath(path2, list)}[${typedPorts[list].length}]`;
+    locations.copyPrefix(`${fieldPath(path2, "ports")}[${index}]`, target);
+    typedPorts[list].push(port2);
+  }
+  return { ...value, ...typedPorts };
+}, ({ inputs, outputs, ...value }) => ({
+  ...value,
+  ports: [...inputs.map((port2) => ({ ...port2, direction: "Input" })), ...outputs.map((port2) => ({ ...port2, direction: "Output" }))]
+}));
+
+// js/architecture-studio/studio-dsl-connectors.mjs
+var many2 = { required: true, repeat: true };
+var required2 = { required: true };
+var settings = record([], [
+  property("Delay", "delayMs", milliseconds),
+  property("ReplyDelay", "replyDelayMs", milliseconds),
+  property("Timeout", "timeoutMs", milliseconds),
+  property("Capacity", "capacity", number),
+  property("Overflow", "overflow", alternatives("drop", "block")),
+  property("Blocking", "blocking", alternatives(true, false)),
+  property("Retry", "retryMs", milliseconds)
+]);
+function withTail(signature, optionalTail) {
+  const base = record(signature);
+  const extended = record([...signature, ...optionalTail]);
+  return {
+    forms: [...base.forms, ...extended.forms],
+    read: (note, context, path2) => (note.args.length > signature.length ? extended : base).read(note, context, path2),
+    write: (name, value) => (value[optionalTail.at(-1)[0]] === void 0 ? base : extended).write(name, value)
+  };
+}
+var role = withTail([
+  id(),
+  ["direction", alternatives("input", "output")],
+  id("event", "event")
+], ["Phase", ["phase", alternatives("request", "reply")]]);
+var elementBlocks = {
+  join: record(["join"], [property("Timeout", "timeoutMs", milliseconds, required2)]),
+  buffer: record(["buffer", ["scope", alternatives("shared", "receiver")]], [
+    property("Capacity", "capacity", number, required2),
+    property("WhenFull", "whenFull", alternatives("block", "drop-newest", "drop-oldest"), required2)
+  ]),
+  distribute: record(["distribute"], [property("To", "to", alternatives("all", "matching", "one-ready"), required2)]),
+  transfer: record(["transfer"], [property("Delay", "delayMs", milliseconds, required2)]),
+  deliver: record(["deliver"], [
+    property("WhenBusy", "whenBusy", alternatives("reject", "wait", "poll"), required2),
+    property("Retry", "retryMs", milliseconds)
+  ]),
+  reply: record(["reply"], [
+    property("Timeout", "timeoutMs", milliseconds, required2),
+    property("ReplyDelay", "replyDelayMs", milliseconds, required2),
+    property("CallerWaits", "callerWaits", alternatives(true, false), required2)
+  ])
+};
+var connectorElement = {
+  forms: Object.values(elementBlocks).flatMap((block) => block.forms),
+  read(note, context, path2) {
+    const [name] = note.args;
+    const element = Object.keys(elementBlocks).find((candidate) => name?.kind === "word" && keyword(name.value, candidate));
+    if (!element) fail2(`Name an element: ${Object.keys(elementBlocks).join(", ")}.`, name?.at ?? note.end, path2);
+    return { element, ...elementBlocks[element].read(note, context, path2) };
+  },
+  write: (name, { element, ...value }) => elementBlocks[element].write(name, value)
+};
+var connectorDefinition = record([id()], [
+  property("Protocol", "kind", { ...symbolReference("connectorProtocol"), read: (cursor, path2) => reference.read(cursor, path2).toLowerCase() }, required2),
+  slot("Role", "roles", role, many2),
+  slot("Settings", "settings", settings),
+  slot("Element", "elements", connectorElement, { repeat: true, empty: "Elements" })
+]);
+var connectorAttachment = withTail([
+  id("endpoint", "attachmentEndpoint"),
+  "To",
+  id("role", "connectorRole")
+], ["Match", id("match", "requestClass")]);
+var namedFields = record([id(), ":", id("type", "connectorType")], [
+  slot("Settings", "settings", settings),
+  slot("Attachment", "attachments", connectorAttachment, many2)
+], { optionalBody: true });
+var namedConnector = mapped(namedFields, ({ id: id3, attachments, ...value }, _note, { locations }, path2) => ({
+  id: id3,
+  ...value,
+  attachments: attachments.map((attachment2, index) => {
+    if (!attachment2.role.startsWith(`${id3}.`)) {
+      const field2 = `${path2}.attachments[${index}].role`;
+      fail2(`Refer to a role owned by ${id3}.`, locations.get(field2), field2);
+    }
+    return { ...attachment2, role: attachment2.role.slice(id3.length + 1) };
+  })
+}), ({ id: id3, attachments, ...value }) => ({
+  id: id3,
+  ...value,
+  attachments: attachments.map((attachment2) => ({ ...attachment2, role: `${id3}.${attachment2.role}` }))
+}));
+function connectorDeclarations(legacy) {
+  const connector2 = {
+    forms: [...legacy.forms, ...namedConnector.forms],
+    read: (note, context, path2) => (note.args.length > 1 ? namedConnector : legacy).read(note, context, path2),
+    write: (name, value) => (value.type === void 0 ? legacy : namedConnector).write(name, value)
+  };
+  return [
+    slot("Connector", "connectorDeclarations", connector2, many2),
+    property("ConnectorInstances", "clearConnectors", listOf(reference))
+  ];
+}
+function splitConnectorDeclarations(codec) {
+  return mapped(codec, ({ connectorDeclarations: connectorDeclarations2, clearConnectors, ...rest }, _note, { locations }, path2) => {
+    const connections = [];
+    const connectorInstances = [];
+    for (const [index, item] of connectorDeclarations2.entries()) {
+      const list = item.type === void 0 ? connections : connectorInstances;
+      const field2 = list === connections ? "connections" : "connectorInstances";
+      locations.copyPrefix(fieldPath(path2, `connectorDeclarations[${index}]`), fieldPath(path2, `${field2}[${list.length}]`));
+      list.push(item);
+    }
+    const clearPath = fieldPath(path2, "clearConnectors");
+    if (clearConnectors && (clearConnectors.length || connectorInstances.length)) {
+      fail2("Use ConnectorInstances [] only for an empty list of named connectors.", locations.get(clearPath), clearPath);
+    }
+    return { ...rest, connections, ...(connectorInstances.length || clearConnectors) && { connectorInstances } };
+  }, ({ connections, connectorInstances, ...rest }) => ({
+    ...rest,
+    connectorDeclarations: [...connections, ...connectorInstances ?? []],
+    ...connectorInstances?.length === 0 && { clearConnectors: [] }
+  }));
+}
+
+// js/architecture-studio/review-schema.mjs
+var field = (key, label, type = "text", required5 = false) => ({ key, label, type, required: required5 });
+var reviewSections = {
+  modules: { noun: "Module", fields: [
+    field("layer", "Logical layer (1 is the base)", "integer"),
+    field("uses", "Uses modules", "list"),
+    field("parent", "Part of module", "id"),
+    field("specializes", "Specializes module", "id"),
+    field("realizes", "Component types implemented here", "list"),
+    field("file", "Implementation location"),
+    field("team", "Responsible team")
+  ] },
+  scenarios: { noun: "Scenario", fields: [
+    field("source", "Source of stimulus", "text", true),
+    field("stimulus", "Stimulus", "text", true),
+    field("environment", "Environment", "text", true),
+    field("artifact", "Affected artifact", "text", true),
+    field("response", "Expected response", "text", true),
+    field("measure", "Response measure", "text", true),
+    field("workload", "Workload for evidence", "workload"),
+    field("milestone", "Output milestone", "milestone"),
+    field("parent", "Parent utility goal", "id"),
+    field("priority", "Stakeholder priority"),
+    field("difficulty", "Estimated difficulty")
+  ] },
+  decisions: { noun: "Decision", fields: [
+    field("driver", "Driving quality scenario", "scenario"),
+    field("alternatives", "Alternatives considered", "text", true),
+    field("choice", "Decision", "text", true),
+    field("evidence", "Evidence and assumptions"),
+    field("consequences", "Tradeoffs and risks"),
+    field("owner", "Decision owner"),
+    field("revisit", "When to revisit")
+  ] }
+};
+
+// js/architecture-studio/studio-dsl-review.mjs
+var codecs = { integer: number, list: listOf(reference), text };
+var capitalized = (key) => key[0].toUpperCase() + key.slice(1);
+var reviewGrammar = record([], Object.entries(reviewSections).map(([key, { noun, fields }]) => slot(
+  noun,
+  key,
+  record([id()], fields.map((field2) => property(capitalized(field2.key), field2.key, codecs[field2.type] ?? reference, { required: field2.required }))),
+  { repeat: true, empty: capitalized(key) }
+)));
+
+// js/architecture-studio/studio-dsl-structure.mjs
+var many3 = { required: true, repeat: true };
+var repeated = (empty) => ({ repeat: true, empty });
+var required3 = { required: true };
+var typedId = (key, domain) => [id(), ":", id(key, domain)];
+var component = record(typedId("type", "componentType"), [
+  property("Host", "host", symbolReference("host")),
+  property("WaitingCapacity", "queue", number),
+  property("Stream", "streamId", text),
+  property("MeanFailure", "mttfMs", nullable(milliseconds, "never")),
+  property("Startup", "startupMs", milliseconds)
+], { optionalBody: true });
+var binding = record([id("role", "assemblyHostRole"), "To", id("host", "host")]);
+var occurrence = mapped(
+  record(typedId("definition", "representation"), [slot("Bind", "bindings", binding, many3)], { optionalBody: true }),
+  ({ bindings, ...value }, _note, { locations }, path2) => {
+    const hosts = /* @__PURE__ */ new Map();
+    for (const [index, { role: role3, host: host2 }] of bindings.entries()) {
+      const authored2 = `${path2}.bindings[${index}]`;
+      if (hosts.has(role3)) fail2(`Bind ${role3} only once for this occurrence.`, locations.get(authored2), `${path2}.hosts.${role3}`);
+      hosts.set(role3, host2);
+      locations.copyPrefix(`${authored2}.host`, `${path2}.hosts.${role3}`);
+    }
+    return { ...value, hosts: Object.fromEntries(hosts) };
+  },
+  ({ hosts, ...value }) => ({ ...value, bindings: Object.entries(hosts).map(([role3, host2]) => ({ role: role3, host: host2 })) })
+);
+var attachment = record([id("endpoint", "attachmentEndpoint"), "To", id("role", "connectorRole")]);
+function scopedAttachments(codec) {
+  return {
+    forms: codec.forms.map((form) => ({ ...form, slots: [...form.slots, slot("Attachment", "scopeAttachments", connectorAttachment, many3)] })),
+    read(note, context, path2) {
+      const direct = note.body?.filter((statement) => keyword(statement.name, "Attachment")) ?? [];
+      if (!direct.length) return codec.read(note, context, path2);
+      const connectors = new Map(note.body.filter((statement) => keyword(statement.name, "Connector")).map((statement) => [statement.args[0]?.value, statement]));
+      const pending = /* @__PURE__ */ new Map();
+      for (const [index, statement] of direct.entries()) {
+        const authored2 = `${fieldPath(path2, "scopeAttachments")}[${index}]`;
+        const { role: role3 } = connectorAttachment.read(statement, context, authored2);
+        const connector2 = connectors.get(role3.slice(0, role3.lastIndexOf(".")));
+        if (!connector2) fail2(`No connector in this scope declares ${role3}.`, context.locations.get(`${authored2}.role`), authored2);
+        const queued = pending.get(connector2) ?? [];
+        queued.push(statement);
+        pending.set(connector2, queued);
+      }
+      const body = note.body.filter((statement) => !keyword(statement.name, "Attachment")).map((statement) => {
+        if (!pending.has(statement)) return statement;
+        return { ...statement, body: [...statement.body ?? [], ...pending.get(statement)] };
+      });
+      return codec.read({ ...note, body }, context, path2);
+    },
+    write: codec.write
+  };
+}
+var connectorFields = record([id()], [
+  property("Role", "roles", alternatives("source", "destination"), many3),
+  property("Mode", "mode", alternatives("queue", "call", "dispatch"), required3),
+  property("Delay", "delayMs", milliseconds, required3),
+  property("Weight", "weight", number),
+  slot("Attachment", "attachments", attachment, many3)
+]);
+var connector = mapped(connectorFields, ({ id: id3, roles, attachments, ...value }, note, { locations }, path2) => {
+  if (roles.length !== 2 || !roles.includes("source") || !roles.includes("destination")) {
+    fail2("Declare Role source and Role destination exactly once on this connector.", note.at, `${path2}.roles`);
+  }
+  const endpoints = {};
+  for (const [index, { endpoint, role: role3 }] of attachments.entries()) {
+    const authored2 = `${path2}.attachments[${index}]`;
+    const field2 = role3 === `${id3}.source` ? "from" : role3 === `${id3}.destination` ? "to" : null;
+    if (!field2) fail2(`Attach to ${id3}.source or ${id3}.destination.`, locations.get(`${authored2}.role`), authored2);
+    if (Object.hasOwn(endpoints, field2)) fail2(`The role ${role3} already has an attachment.`, locations.get(authored2), authored2);
+    endpoints[field2] = endpoint;
+    locations.copyPrefix(`${authored2}.endpoint`, `${path2}.${field2}`);
+  }
+  if (endpoints.from === void 0 || endpoints.to === void 0) {
+    fail2(`Attach an output to ${id3}.source and an input to ${id3}.destination.`, note.at, `${path2}.attachments`);
+  }
+  return { id: id3, ...endpoints, ...value };
+}, ({ from, to, ...value }) => ({
+  ...value,
+  roles: ["source", "destination"],
+  attachments: [{ endpoint: from, role: `${value.id}.source` }, { endpoint: to, role: `${value.id}.destination` }]
+}));
+var inputBoundary = record([id(), "Input", id("event", "event"), "To", id("to", "boundaryInput")]);
+var outputBoundary = record([id(), "Output", id("event", "event"), "From", id("from", "boundaryOutput")]);
+var boundary = {
+  forms: [...inputBoundary.forms, ...outputBoundary.forms],
+  read(note, context, path2) {
+    const direction2 = note.args[1];
+    if (keyword(direction2?.value, "Input")) return inputBoundary.read(note, context, path2);
+    if (keyword(direction2?.value, "Output")) return outputBoundary.read(note, context, path2);
+    fail2("Choose Input or Output for this boundary.", direction2?.at ?? note.end, path2);
+  },
+  write(name, value) {
+    return (Object.hasOwn(value, "to") ? inputBoundary : outputBoundary).write(name, value);
+  }
+};
+var members = [
+  slot("Component", "instances", component, many3),
+  slot("Assembly", "assemblies", occurrence, repeated("Assemblies")),
+  ...connectorDeclarations(connector)
+];
+var assemblyFields = record([id()], [
+  property("Kind", "kind", alternatives("component", "connector"), required3),
+  property("Label", "label", text),
+  property("HostRole", "hostRoles", void 0, many3),
+  slot("Boundary", "boundaries", boundary, many3),
+  ...members
+]);
+var representation = scopedAttachments(splitConnectorDeclarations(mapped(assemblyFields, ({ boundaries, ...value }, _note, { locations }, path2) => {
+  const ports = { inputs: [], outputs: [] };
+  for (const [index, port2] of boundaries.entries()) {
+    const list = Object.hasOwn(port2, "to") ? "inputs" : "outputs";
+    const canonical = `${fieldPath(path2, list)}[${ports[list].length}]`;
+    locations.copyPrefix(`${fieldPath(path2, "boundaries")}[${index}]`, canonical);
+    ports[list].push(port2);
+  }
+  return { ...value, ...ports };
+}, ({ inputs, outputs, ...value }) => ({ ...value, boundaries: [...inputs, ...outputs] }))));
+var styleRole = record([id("role", "styleRole"), ["members", listOf(symbolReference("styleMember"))]]);
+var scopedRoleMembers = record([], [
+  property("Members", "instances", listOf(symbolReference("styleMember")), required3),
+  property("Boundary", "boundary", alternatives("open", "closed"))
+]);
+var styleFields = record(typedId("profile", "styleProfile"), [
+  property("Version", "version", number),
+  property("InAssembly", "inAssembly", symbolReference("occurrencePath")),
+  property("Members", "simpleScope", listOf(symbolReference("styleMember"))),
+  slot("Scope", "scope", scopedRoleMembers),
+  slot("Role", "roles", styleRole, many3)
+]);
+var style = mapped(styleFields, ({ simpleScope, scope, roles, ...value }, note, { locations }, path2) => {
+  if (simpleScope !== void 0 && scope !== void 0) fail2("Choose Members or a Scope block for this style.", note.at, `${path2}.scope`);
+  const roleMap = /* @__PURE__ */ new Map();
+  for (const [index, role3] of roles.entries()) {
+    if (roleMap.has(role3.role)) fail2(`Set the style role ${role3.role} only once.`, locations.get(`${path2}.roles[${index}]`), `${path2}.roles`);
+    roleMap.set(role3.role, role3.members);
+  }
+  const scopeValue = scope ?? simpleScope;
+  return { ...value, ...scopeValue !== void 0 && { scope: scopeValue }, roles: Object.fromEntries(roleMap) };
+}, ({ scope, roles, ...value }) => ({
+  ...value,
+  ...Array.isArray(scope) ? { simpleScope: scope } : { scope },
+  roles: Object.entries(roles).map(([role3, members2]) => ({ role: role3, members: members2 }))
+}));
+var replica = record([id(), "On", id("host", "physicalHost")]);
+var tacticFields = {
+  "increase-waiting-capacity": [property("Instance", "instanceId", symbolReference("instancePath"), required3), property("Capacity", "capacity", number, required3)],
+  "replicate-and-distribute": [
+    property("Instance", "instanceId", symbolReference("instancePath"), required3),
+    property("Ingress", "ingressConnectionId", symbolReference("ingressPath"), required3),
+    slot("Replica", "replicas", replica, many3),
+    property("DistinctHosts", "requireDistinctHosts", alternatives(true, false))
+  ],
+  "decouple-blocking": [
+    property("Connection", "connectionId", symbolReference("callPath"), required3),
+    property("Delay", "delayMs", milliseconds, required3),
+    property("Capacity", "capacity", number, required3),
+    property("Workload", "workloadId", symbolReference("workload"), required3),
+    property("Branch", "branchCompletion", symbolReference("outputEndpoint"), required3),
+    property("BranchDeadline", "branchDeadlineMs", milliseconds, required3)
+  ]
+};
+function tacticCodec(name) {
+  return record([id(), ":", ["tactic", alternatives(name)]], tacticFields[name]);
+}
+var tactic = {
+  forms: Object.keys(tacticFields).flatMap((name) => tacticCodec(name).forms),
+  read(note, context, path2) {
+    const name = note.args[2]?.value;
+    if (typeof name !== "string" || !Object.hasOwn(tacticFields, name.toLowerCase())) {
+      fail2("Choose increase-waiting-capacity, replicate-and-distribute, or decouple-blocking.", note.args[2]?.at ?? note.end, `${path2}.request.id`);
+    }
+    const { id: id3, tactic: tactic2, ...fields } = tacticCodec(name.toLowerCase()).read(note, context, path2);
+    context.locations.copyPrefix(`${path2}.tactic`, `${path2}.request.id`);
+    for (const key of Object.keys(fields)) context.locations.copyPrefix(`${path2}.${key}`, `${path2}.request.${key}`);
+    return { id: id3, request: { id: tactic2, ...fields } };
+  },
+  write(name, { id: id3, request }) {
+    const { id: tactic2, ...fields } = request;
+    return tacticCodec(tactic2).write(name, { id: id3, tactic: tactic2, ...fields });
+  }
+};
+var systemStructure = [
+  ...members,
+  slot("Style", "styleClaims", style, repeated("Styles")),
+  slot("Review", "review", reviewGrammar),
+  slot("Tactic", "tacticApplications", tactic, repeated("Tactics"))
+];
+
+// js/architecture-studio/studio-dsl-views.mjs
+var required4 = { required: true };
+var many4 = { required: true, repeat: true };
+var repeat2 = (empty) => ({ repeat: true, empty });
+var host = record([id()], [
+  property("Lanes", "slots", number, required4),
+  property("MeanFailure", "mttfMs", nullable(milliseconds, "never"), required4),
+  property("MeanRepair", "mttrMs", nullable(milliseconds, "never"), required4),
+  property("IdlePower", "idleW", watts, required4),
+  property("ActivePower", "activeW", watts, required4),
+  property("DownPower", "downW", watts, required4),
+  property("Site", "site", symbolReference("site"))
+]);
+var placement = record([id("instance", "instance"), "To", id("host", "host")]);
+var roleBinding = record([id("memberRole", "memberHostRole"), "To", id("host", "host")]);
+var allocations = [slot("Allocate", "allocations", placement, many4), slot("Bind", "bindings", roleBinding, many4)];
+var link = record([id()], [
+  property("From", "from", symbolReference("physicalHost"), required4),
+  property("To", "to", symbolReference("networkDestination"), required4),
+  property("Latency", "latencyMs", milliseconds, required4),
+  property("Bandwidth", "bandwidthMbps", measured(number, "Mbps"), required4),
+  property("Bidirectional", "bidirectional", alternatives(true, false))
+]);
+var bandwidth = measured(number, "Mbps");
+var site = record([id()], [
+  property("Latency", "latencyMs", milliseconds, required4),
+  property("Bandwidth", "bandwidthMbps", bandwidth, required4)
+]);
+var siteLink = record([id()], [
+  property("From", "from", symbolReference("site"), required4),
+  property("To", "to", symbolReference("siteDestination"), required4),
+  property("Latency", "latencyMs", milliseconds, required4),
+  property("Bandwidth", "bandwidthMbps", bandwidth, required4)
+]);
+var eventSize = record([id("event", "event"), ["bytes", measured(number, "B")]]);
+var deploymentFields = record([], [
+  slot("Host", "hosts", host, many4),
+  slot("Site", "sites", site, repeat2("Sites")),
+  slot("SiteLink", "siteLinks", siteLink, repeat2("SiteLinks")),
+  slot("Link", "networkLinks", link, repeat2("Links")),
+  slot("EventSize", "eventSizeRecords", eventSize, repeat2("EventSizes")),
+  ...allocations
+]);
+var deployment = mapped(deploymentFields, ({ eventSizeRecords, ...design }, _note, { locations }, path2) => {
+  if (eventSizeRecords === void 0) return design;
+  const sizes = /* @__PURE__ */ new Map();
+  for (const [index, { event, bytes }] of eventSizeRecords.entries()) {
+    const source = fieldPath(path2, `eventSizeRecords[${index}]`);
+    const target = fieldPath(path2, `eventSizes.${event}`);
+    if (sizes.has(event)) fail2(`Give ${event} one payload size.`, locations.get(source), target);
+    sizes.set(event, bytes);
+    locations.copyPrefix(`${source}.bytes`, target);
+  }
+  return { ...design, eventSizes: Object.fromEntries(sizes) };
+}, ({ eventSizes, ...design }) => ({
+  ...design,
+  ...eventSizes !== void 0 && { eventSizeRecords: Object.entries(eventSizes).map(([event, bytes]) => ({ event, bytes })) }
+}));
+var scopedDeployment = record([id()], [property("HostRole", "hostRoles", void 0, many4), ...allocations]);
+var assertion = record([id("output", "outputEndpoint")], [
+  property("Count", "count", number, required4),
+  property("Within", "withinMs", milliseconds)
+]);
+var observation = record([id(), "At", id("output", "outputEndpoint")], [
+  property("Deadline", "deadlineMs", milliseconds),
+  property("RequestClasses", "requestClasses", listOf(symbolReference("requestClass")))
+], { optionalBody: true });
+var workload = record([id()], [
+  property("Target", "target", symbolReference("inputEndpoint"), required4),
+  property("Completion", "completion", symbolReference("outputEndpoint"), required4),
+  property("Schedule", "schedule", alternatives("once", "periodic", "poisson"), required4),
+  property("RequestClass", "requestClass", symbolReference("requestClass")),
+  property("Start", "startMs", milliseconds, required4),
+  property("Interval", "intervalMs", nullable(milliseconds, "none")),
+  property("Until", "untilMs", nullable(milliseconds, "none")),
+  property("Deadline", "deadlineMs", milliseconds, required4),
+  property("OnTime", "onTimeTarget", percentage),
+  slot("Assert", "assertions", assertion, repeat2("Assertions")),
+  slot("Observe", "observations", observation, repeat2("Observations"))
+]);
+var experiment = record([], [
+  property("Horizon", "horizonMs", milliseconds, required4),
+  property("Replications", "replications", number, required4),
+  property("Seed", "seed", number, required4),
+  property("ObserveFrom", "observationStartMs", milliseconds),
+  property("ObserveUntil", "observationEndMs", milliseconds)
+]);
+var workloads = record([], [
+  slot("Workload", "workloads", workload, many4),
+  slot("Experiment", "experiment", experiment, required4)
+]);
+var library = record([], [
+  slot("ComponentType", "types", behavior, many4),
+  slot("ConnectorType", "connectorTypes", connectorDefinition, repeat2("ConnectorTypes")),
+  slot("Representation", "assemblyLibrary", representation, repeat2("Representations"))
+]);
+var systemSections = [
+  slot("Library", "librarySection", library),
+  slot("Deployment", "deploymentSection", deployment),
+  slot("Workloads", "workloadsSection", workloads)
+];
+var systemSectionNames = systemSections.map((section) => section.name);
+var point = record([["name", text], "At", ["x", number], ["y", number]]);
+var positions = mapped(
+  record([["name", text]], [slot("Position", "positions", point, many4)]),
+  ({ name, positions: positions2 }, _note, { locations }, path2) => {
+    const points = /* @__PURE__ */ new Map();
+    for (const [index, { name: member, x, y }] of positions2.entries()) {
+      if (points.has(member)) fail2("Position a member only once per view.", locations.get(`${path2}.positions[${index}]`), path2);
+      points.set(member, { x, y });
+    }
+    return { name, points: Object.fromEntries(points) };
+  },
+  ({ name, points }) => ({ name, positions: Object.entries(points).map(([name2, point2]) => ({ name: name2, ...point2 })) })
+);
+var layout = mapped(record([], [slot("View", "views", positions, many4)]), ({ views }, _note, { locations }, path2) => {
+  const result = /* @__PURE__ */ new Map();
+  for (const [index, { name, points }] of views.entries()) {
+    if (result.has(name)) fail2("Declare a layout view only once.", locations.get(`${path2}.views[${index}]`), path2);
+    result.set(name, points);
+  }
+  return Object.fromEntries(result);
+}, (value) => ({ views: Object.entries(value).map(([name, points]) => ({ name, points })) }));
+var system = scopedAttachments(splitConnectorDeclarations(record([["title", text]], [...systemStructure, ...systemSections, slot("Layout", "diagramLayout", layout)])));
+function viewGrammar({ kind: kind2, assembly }) {
+  if (kind2 === "topology") return assembly ? ["Representation", representation] : ["System", system];
+  if (kind2 === "deployment") return ["Deployment", assembly ? scopedDeployment : deployment];
+  if (kind2 === "behavior") return ["Behavior", behavior];
+  if (kind2 === "connector") return ["ConnectorType", connectorDefinition];
+  if (kind2 === "workload") return ["Workloads", workloads];
+  if (kind2 === "library") return ["Library", library];
+  return void 0;
+}
+
+// js/architecture-studio/studio-dsl-codec.mjs
+var rootView = { kind: "topology" };
+var possibleExtraSection = new RegExp(`\\b(?:${systemSectionNames.join("|")})\\b`, "i");
+function ownerOf(model, view) {
+  if (view.assembly === void 0) return { owner: model, path: "" };
+  const position = (model.assemblyLibrary ?? []).findIndex((item) => item.id === view.assembly);
+  if (position < 0) throw new ArchitectureDslError(`The assembly definition ${view.assembly} is unavailable.`);
+  return { owner: model.assemblyLibrary[position], path: `assemblyLibrary[${position}]` };
+}
+function typeIndex(model, view) {
+  const position = model.types.findIndex((type) => type.id === view.typeId);
+  if (position < 0) throw new ArchitectureDslError(`The component type ${view.typeId} is unavailable.`);
+  return position;
+}
+function connectorTypeIndex(model, view) {
+  const position = (model.connectorTypes ?? []).findIndex((type) => type.id === view.typeId);
+  if (position < 0) throw new ArchitectureDslError(`The connector type ${view.typeId} is unavailable.`);
+  return position;
+}
+function definitionOf(model, view) {
+  if (view.kind === "behavior") return { collection: "types", position: typeIndex(model, view), declaration: "Behavior", noun: "component" };
+  if (view.kind === "connector") {
+    return { collection: "connectorTypes", position: connectorTypeIndex(model, view), declaration: "ConnectorType", noun: "connector type" };
+  }
+  return null;
+}
+function deploymentData(model, view) {
+  const { owner: owner2 } = ownerOf(model, view);
+  const resources = owner2 === model ? {
+    hosts: model.hosts,
+    sites: model.sites,
+    siteLinks: model.siteLinks,
+    networkLinks: model.networkLinks,
+    eventSizes: model.eventSizes
+  } : { id: owner2.id, hostRoles: owner2.hostRoles };
+  return {
+    ...resources,
+    allocations: owner2.instances.map(({ id: id3, host: host2 }) => ({ instance: id3, host: host2 })),
+    bindings: (owner2.assemblies ?? []).flatMap(({ id: id3, hosts }) => Object.entries(hosts).map(([role3, host2]) => ({ memberRole: `${id3}.${role3}`, host: host2 })))
+  };
+}
+function sourceData(model, view) {
+  const definition = definitionOf(model, view);
+  if (definition) return model[definition.collection][definition.position];
+  if (view.kind === "deployment") return deploymentData(model, view);
+  if (view.kind === "topology" && view.assembly) return ownerOf(model, view).owner;
+  if (view.kind === "topology" && view.notation === "document") {
+    return {
+      ...model,
+      instances: model.instances.map((instance) => ({ ...instance, host: void 0 })),
+      assemblies: model.assemblies?.map((assembly) => ({ ...assembly, hosts: {} })),
+      librarySection: model,
+      deploymentSection: deploymentData(model, {}),
+      workloadsSection: model
+    };
+  }
+  if (view.kind === "topology") return { ...model, diagramLayout: void 0 };
+  return model;
+}
+function grammarFor(view) {
+  const grammar = viewGrammar(view);
+  if (!grammar) throw new ArchitectureDslError("Choose Architecture, Deployment, Behavior, Workloads, or Library.");
+  return grammar;
+}
+function printArchitectureDsl(model, view = rootView) {
+  const [declaration, grammar] = grammarFor(view);
+  return formatDsl(grammar.write(declaration, sourceData(model, view)));
+}
+function architectureDslUsesFullDocument(view, source) {
+  if (view?.kind !== "topology" || view.assembly !== void 0 || typeof source !== "string" || !possibleExtraSection.test(source)) return false;
+  try {
+    const [system2, extra] = parseDslSyntax(source);
+    return !extra && keyword(system2?.name, "System") && Boolean(system2.body?.some((declaration) => systemSectionNames.some((section) => keyword(declaration.name, section))));
+  } catch (error) {
+    if (!(error instanceof ArchitectureDslError)) throw error;
+    return false;
+  }
+}
+function setOptional(owner2, key, value) {
+  if (value === void 0) delete owner2[key];
+  else owner2[key] = value;
+}
+function initializeInstances(owner2, previous, firstHost) {
+  const oldInstances = new Map(previous.map((item) => [item.id, item]));
+  for (const item of owner2.instances) {
+    const old = oldInstances.get(item.id);
+    item.host ??= old?.host ?? firstHost;
+    item.queue ??= old?.queue ?? 8;
+  }
+}
+function applyRepresentation(model, view, parsed, locations) {
+  const { owner: owner2, path: path2 } = ownerOf(model, view);
+  if (parsed.id !== view.assembly) {
+    fail2(`This view edits Representation ${view.assembly}. Rename definitions in the Library or the diagram.`, locations.get(`${path2}.id`), `${path2}.id`);
+  }
+  const oldInstances = owner2.instances;
+  for (const key of ["id", "kind", "label", "hostRoles", "inputs", "outputs", "instances", "connections", "assemblies", "connectorInstances"]) {
+    setOptional(owner2, key, parsed[key]);
+  }
+  initializeInstances(owner2, oldInstances, owner2.hostRoles[0]);
+}
+function applyLibrary(model, { types, assemblyLibrary, connectorTypes }) {
+  const oldDefinitions = new Map((model.assemblyLibrary ?? []).map((item) => [item.id, item]));
+  model.types = types;
+  setOptional(model, "connectorTypes", connectorTypes);
+  setOptional(model, "assemblyLibrary", assemblyLibrary);
+  for (const definition of model.assemblyLibrary ?? []) {
+    const old = oldDefinitions.get(definition.id);
+    initializeInstances(definition, old?.instances ?? [], definition.hostRoles[0]);
+  }
+}
+function applyWorkloads(model, parsed) {
+  model.workloads = parsed.workloads.map((workload2) => ({ intervalMs: null, untilMs: null, ...workload2 }));
+  model.experiment = parsed.experiment;
+}
+function applyAllocations(owner2, rows2, locations, parsePath, ownerPath) {
+  const indexOf = new Map(owner2.instances.map((item, index) => [item.id, index]));
+  const seen = /* @__PURE__ */ new Set();
+  for (const [position, { instance, host: host2 }] of rows2.entries()) {
+    const authored2 = `${parsePath}allocations[${position}]`;
+    const index = indexOf.get(instance);
+    if (index === void 0) fail2(`No component ${instance} is declared in this scope.`, locations.get(`${authored2}.instance`), authored2);
+    if (seen.has(instance)) fail2(`Allocate ${instance} only once.`, locations.get(authored2), authored2);
+    seen.add(instance);
+    owner2.instances[index].host = host2;
+    locations.copyPrefix(`${authored2}.host`, `${ownerPath}instances[${index}].host`);
+  }
+}
+function applyBindings(model, owner2, rows2, locations, parsePath, ownerPath) {
+  const indexOf = new Map((owner2.assemblies ?? []).map((item, index) => [item.id, index]));
+  const seen = /* @__PURE__ */ new Set();
+  for (const [position, { memberRole, host: host2 }] of rows2.entries()) {
+    const authored2 = `${parsePath}bindings[${position}]`;
+    const [member, role3, extra] = memberRole.split(".");
+    const index = indexOf.get(member);
+    const occurrence2 = owner2.assemblies?.[index];
+    const definition = model.assemblyLibrary?.find((item) => item.id === occurrence2?.definition);
+    if (!role3 || extra !== void 0 || !definition?.hostRoles.includes(role3)) {
+      fail2(`No assembly host role ${memberRole} is declared in this scope.`, locations.get(`${authored2}.memberRole`), authored2);
+    }
+    if (seen.has(memberRole)) fail2(`Bind ${memberRole} only once.`, locations.get(authored2), authored2);
+    seen.add(memberRole);
+    occurrence2.hosts[role3] = host2;
+    locations.copyPrefix(`${authored2}.host`, `${ownerPath}assemblies[${index}].hosts.${role3}`);
+  }
+}
+function applyDeployment(model, view, parsed, locations, embeddedPath) {
+  const { owner: owner2, path: path2 } = ownerOf(model, view);
+  if (view.assembly && parsed.id !== view.assembly) {
+    fail2(`This view edits Deployment ${view.assembly}.`, locations.get(`${path2}.id`), `${path2}.id`);
+  }
+  const authoredPath = embeddedPath ?? path2;
+  const parsePath = authoredPath ? `${authoredPath}.` : "";
+  const ownerPath = path2 ? `${path2}.` : "";
+  if (view.assembly) owner2.hostRoles = parsed.hostRoles;
+  else {
+    owner2.hosts = parsed.hosts;
+    for (const key of ["sites", "siteLinks", "networkLinks", "eventSizes"]) setOptional(owner2, key, parsed[key]);
+  }
+  applyAllocations(owner2, parsed.allocations, locations, parsePath, ownerPath);
+  applyBindings(model, owner2, parsed.bindings, locations, parsePath, ownerPath);
+}
+function rejectConflictingPlacements(structure, deployment2, locations) {
+  const inlineHosts = /* @__PURE__ */ new Map();
+  for (const [index, { id: id3, host: host2 }] of structure.instances.entries()) {
+    if (host2 !== void 0) inlineHosts.set(id3, { host: host2, path: `instances[${index}].host` });
+  }
+  for (const [index, occurrence2] of (structure.assemblies ?? []).entries()) {
+    for (const [role3, host2] of Object.entries(occurrence2.hosts)) {
+      inlineHosts.set(`${occurrence2.id}.${role3}`, { host: host2, path: `assemblies[${index}].hosts.${role3}` });
+    }
+  }
+  const placed = [
+    ...deployment2.allocations.map(({ instance, host: host2 }, index) => ({ key: instance, host: host2, path: `deploymentSection.allocations[${index}].host` })),
+    ...deployment2.bindings.map(({ memberRole, host: host2 }, index) => ({ key: memberRole, host: host2, path: `deploymentSection.bindings[${index}].host` }))
+  ];
+  for (const { key, host: host2, path: path2 } of placed) {
+    const earlier2 = inlineHosts.get(key);
+    if (earlier2 && earlier2.host !== host2) {
+      const { line } = locations.get(earlier2.path);
+      fail2(`${key} is assigned to ${earlier2.host} on line ${line} and to ${host2} here. Use one declaration or make the hosts agree.`, locations.get(path2), path2);
+    }
+  }
+}
+function applySystem(model, parsed, locations, completeDocument) {
+  const { librarySection, deploymentSection, workloadsSection } = parsed;
+  if (completeDocument || parsed.diagramLayout !== void 0) setOptional(model, "diagramLayout", parsed.diagramLayout);
+  if (deploymentSection) rejectConflictingPlacements(parsed, deploymentSection, locations);
+  if (librarySection) {
+    locations.copyPrefix("librarySection.types", "types");
+    locations.copyPrefix("librarySection.connectorTypes", "connectorTypes");
+    locations.copyPrefix("librarySection.assemblyLibrary", "assemblyLibrary");
+    applyLibrary(model, librarySection);
+  }
+  const oldInstances = model.instances;
+  for (const key of ["title", "instances", "connections", "assemblies", "styleClaims", "tacticApplications", "connectorInstances", "review"]) {
+    setOptional(model, key, parsed[key]);
+  }
+  initializeInstances(model, oldInstances, (deploymentSection?.hosts ?? model.hosts)[0]?.id);
+  if (deploymentSection) {
+    locations.copyPrefix("deploymentSection.hosts", "hosts");
+    for (const key of ["sites", "siteLinks", "networkLinks"]) locations.copyPrefix(`deploymentSection.${key}`, key);
+    locations.copyPrefix("deploymentSection.eventSizes", "eventSizes");
+    applyDeployment(model, rootView, deploymentSection, locations, "deploymentSection");
+  }
+  if (workloadsSection) {
+    locations.copyPrefix("workloadsSection.workloads", "workloads");
+    locations.copyPrefix("workloadsSection.experiment", "experiment");
+    applyWorkloads(model, workloadsSection);
+  }
+}
+function applyView(model, view, parsed, locations) {
+  if (view.kind === "deployment") applyDeployment(model, view, parsed, locations);
+  else if (view.kind === "workload") applyWorkloads(model, parsed);
+  else if (view.kind === "library") applyLibrary(model, parsed);
+  else if (definitionOf(model, view)) {
+    const { collection, position, declaration, noun } = definitionOf(model, view);
+    if (parsed.id !== view.typeId) {
+      const path2 = `${collection}[${position}].id`;
+      fail2(`This view edits ${declaration} ${view.typeId}. Rename the ${noun} in the Library or the diagram.`, locations.get(path2), path2);
+    }
+    model[collection][position] = parsed;
+  } else if (view.assembly) applyRepresentation(model, view, parsed, locations);
+  else applySystem(model, parsed, locations, view.notation === "document");
+}
+function sameDesign(left, right) {
+  if (Object.is(left, right)) return true;
+  if (!left || !right || typeof left !== "object" || typeof right !== "object" || Array.isArray(left) !== Array.isArray(right)) return false;
+  if (Array.isArray(left)) return left.length === right.length && left.every((value, index) => sameDesign(value, right[index]));
+  const keys = /* @__PURE__ */ new Set([...Object.keys(left), ...Object.keys(right)]);
+  return [...keys].every((key) => sameDesign(left[key], right[key]));
+}
+function applyViewSource(model, view = rootView, source, validate) {
+  return readView(model, view, parseDslSyntax(source), validate);
+}
+function readDesignStatement(root, validate) {
+  for (const name of systemSectionNames) {
+    if (!root?.body?.some((child) => keyword(child.name, name))) {
+      throw new ArchitectureDslError(`A complete System needs a ${name} block.`, root?.at);
+    }
+  }
+  const model = readView({ version: 1, instances: [] }, documentView, [root], validate);
+  if (byteLength(JSON.stringify(model)) > maximumDesignBytes) throw new ArchitectureDslError("Choose a design smaller than 512 KB.", root.at);
+  return model;
+}
+var documentView = { kind: "topology", notation: "document" };
+function parseDocument(source, validate) {
+  const [root, extra] = parseDslSyntax(source, maximumFileLength);
+  if (extra) throw new ArchitectureDslError("Keep one System block in a design file.", extra.at);
+  return readDesignStatement(root, validate);
+}
+function readView(model, view, statements, validate) {
+  const [declaration, grammar] = grammarFor(view);
+  const root = statements[0];
+  if (!root || !keyword(root.name, declaration)) throw new ArchitectureDslError(`Start this view with ${declaration}.`, root?.at);
+  if (statements.length > 1) throw new ArchitectureDslError(`Keep one ${declaration} block in this view.`, statements[1].at);
+  const definition = definitionOf(model, view);
+  const path2 = definition ? `${definition.collection}[${definition.position}]` : ownerOf(model, view).path;
+  const locations = new DslLocations();
+  locations.set("", root.at);
+  const parsed = grammar.read(root, { locations }, path2);
+  const next = structuredClone(model);
+  applyView(next, view, parsed, locations);
+  const [issue] = validate(next);
+  if (issue) fail2(issue.message, locations.get(issue.path), issue.path);
+  return sameDesign(model, next) ? model : next;
 }
 
 // js/architecture-studio/model.mjs
@@ -462,32 +1750,32 @@ function checkQuantity(value, path2, report, { positive = false, max = MAX_TIME_
 }
 function checkPorts(list, path2, report) {
   const ports = rows(list, path2, report);
-  for (const [port, portPath] of ports) {
-    if (!isId2(port.event)) report(`${portPath}.event`, "Enter a valid event type identifier.");
+  for (const [port2, portPath] of ports) {
+    if (!isId2(port2.event)) report(`${portPath}.event`, "Enter a valid event type identifier.");
   }
   return indexById(ports, report);
 }
-function checkHandler(handler, path2, definition, report) {
-  const alternatives = rows(handler.outcomes, `${path2}.outcomes`, report, 24);
+function checkHandler(handler2, path2, definition, report) {
+  const alternatives2 = rows(handler2.outcomes, `${path2}.outcomes`, report, 24);
   let mass = 0;
-  for (const [outcome, item] of alternatives) {
-    checkQuantity(outcome.probability, `${item}.probability`, report, { max: 1 });
-    checkQuantity(outcome.durationMs, `${item}.durationMs`, report);
-    mass += typeof outcome.probability === "number" ? outcome.probability : 0;
-    if (outcome.nextState !== void 0 && !definition.states.has(outcome.nextState)) {
+  for (const [outcome2, item] of alternatives2) {
+    checkQuantity(outcome2.probability, `${item}.probability`, report, { max: 1 });
+    checkQuantity(outcome2.durationMs, `${item}.durationMs`, report);
+    mass += typeof outcome2.probability === "number" ? outcome2.probability : 0;
+    if (outcome2.nextState !== void 0 && !definition.states.has(outcome2.nextState)) {
       report(`${item}.nextState`, "Choose a declared component state.");
     }
-    if (outcome.timers !== void 0) {
-      for (const [timer, timerPath] of rows(outcome.timers, `${item}.timers`, report)) {
-        if (!definition.inputs.has(timer.input)) report(`${timerPath}.input`, "Choose a local input port.");
-        checkQuantity(timer.delayMs, `${timerPath}.delayMs`, report);
+    if (outcome2.timers !== void 0) {
+      for (const [timer2, timerPath] of rows(outcome2.timers, `${item}.timers`, report)) {
+        if (!definition.inputs.has(timer2.input)) report(`${timerPath}.input`, "Choose a local input port.");
+        checkQuantity(timer2.delayMs, `${timerPath}.delayMs`, report);
       }
     }
-    if (!Array.isArray(outcome.emit) || outcome.emit.length > 32) {
+    if (!Array.isArray(outcome2.emit) || outcome2.emit.length > 32) {
       report(`${item}.emit`, "Enter a list of up to 32 output port identifiers.");
       continue;
     }
-    for (const output of outcome.emit) {
+    for (const output of outcome2.emit) {
       if (!definition.outputs.has(output)) report(`${item}.emit`, "Each emission must name an output port on this component type.");
     }
   }
@@ -509,19 +1797,19 @@ function checkStates(type, path2, report) {
   return states;
 }
 var isTime = (value, minimum) => Number.isFinite(value) && value >= minimum && value <= MAX_TIME_MS;
-function checkPortChoice(ports, id2, event, path2, message, report) {
-  if (ports.get(id2)?.event !== event) report(path2, message);
+function checkPortChoice(ports, id3, event, path2, message, report) {
+  if (ports.get(id3)?.event !== event) report(path2, message);
 }
-function checkWatch(watch, path2, { inputs, outputs }, report) {
-  if (!isRecord(watch)) {
+function checkWatch(watch2, path2, { inputs, outputs }, report) {
+  if (!isRecord(watch2)) {
     report(path2, "Enter the watchdog's Watch settings.");
     return;
   }
-  const { method, intervalMs, timeoutMs } = watch;
+  const { method, intervalMs, timeoutMs } = watch2;
   if (!WATCH_METHODS.includes(method)) report(`${path2}.method`, "Choose ping/echo or heartbeat.");
-  if (!ON_FAILURE.includes(watch.onFailure)) report(`${path2}.onFailure`, "Choose to restart the component or to report only.");
+  if (!ON_FAILURE.includes(watch2.onFailure)) report(`${path2}.onFailure`, "Choose to restart the component or to report only.");
   const timed = ["intervalMs", "timeoutMs"].filter((key) => {
-    if (isTime(watch[key], Number.MIN_VALUE)) return true;
+    if (isTime(watch2[key], Number.MIN_VALUE)) return true;
     report(`${path2}.${key}`, "Enter a time above 0 ms.");
     return false;
   });
@@ -532,11 +1820,11 @@ function checkWatch(watch, path2, { inputs, outputs }, report) {
     report(`${path2}.timeoutMs`, "For heartbeat, enter a timeout longer than the interval.");
   }
   if (method === "ping-echo") {
-    checkPortChoice(outputs, watch.output, monitoringEvents.ping, `${path2}.output`, "Choose an output with event Ping.", report);
-    checkPortChoice(inputs, watch.input, monitoringEvents.echo, `${path2}.input`, "Choose an input with event Echo.", report);
+    checkPortChoice(outputs, watch2.output, monitoringEvents.ping, `${path2}.output`, "Choose an output with event Ping.", report);
+    checkPortChoice(inputs, watch2.input, monitoringEvents.echo, `${path2}.input`, "Choose an input with event Echo.", report);
   } else if (method === "heartbeat") {
-    if (watch.output !== void 0) report(`${path2}.output`, "A heartbeat watchdog only receives. Remove its output.");
-    checkPortChoice(inputs, watch.input, monitoringEvents.heartbeat, `${path2}.input`, "Choose an input with event Heartbeat.", report);
+    if (watch2.output !== void 0) report(`${path2}.output`, "A heartbeat watchdog only receives. Remove its output.");
+    checkPortChoice(inputs, watch2.input, monitoringEvents.heartbeat, `${path2}.input`, "Choose an input with event Heartbeat.", report);
   }
 }
 function checkHeartbeats(list, path2, outputs, report) {
@@ -553,23 +1841,23 @@ function checkTypes(types, report) {
   for (const [type, path2] of types) {
     const inputs = checkPorts(type.inputs, `${path2}.inputs`, report);
     const outputs = checkPorts(type.outputs, `${path2}.outputs`, report);
-    for (const id2 of inputs.keys()) {
-      if (outputs.has(id2)) report(`${path2}.outputs`, `Use distinct identifiers for inputs and outputs. Both have ${id2}.`);
+    for (const id3 of inputs.keys()) {
+      if (outputs.has(id3)) report(`${path2}.outputs`, `Use distinct identifiers for inputs and outputs. Both have ${id3}.`);
     }
     const states = checkStates(type, path2, report);
     const handlers = /* @__PURE__ */ new Set();
     const guards = /* @__PURE__ */ new Set();
-    for (const [handler, item] of rows(type.handlers, `${path2}.handlers`, report)) {
-      if (!inputs.has(handler.input)) report(`${item}.input`, "Choose an input port on this component type.");
-      if (handler.state !== void 0 && !states.has(handler.state)) report(`${item}.state`, "Choose a declared guard state.");
-      if (handler.requestClass !== void 0 && !isId2(handler.requestClass)) {
+    for (const [handler2, item] of rows(type.handlers, `${path2}.handlers`, report)) {
+      if (!inputs.has(handler2.input)) report(`${item}.input`, "Choose an input port on this component type.");
+      if (handler2.state !== void 0 && !states.has(handler2.state)) report(`${item}.state`, "Choose a declared guard state.");
+      if (handler2.requestClass !== void 0 && !isId2(handler2.requestClass)) {
         report(`${item}.requestClass`, "Enter a valid request class identifier.");
       }
-      const guard = JSON.stringify([handler.input, handler.state, handler.requestClass]);
+      const guard = JSON.stringify([handler2.input, handler2.state, handler2.requestClass]);
       if (guards.has(guard)) report(`${item}.input`, "Use one handler for each input and guard. Put its alternatives in that handler.");
       guards.add(guard);
-      checkHandler(handler, item, { inputs, outputs, states }, report);
-      handlers.add(handler.input);
+      checkHandler(handler2, item, { inputs, outputs, states }, report);
+      handlers.add(handler2.input);
     }
     if (type.watch !== void 0) checkWatch(type.watch, `${path2}.watch`, { inputs, outputs }, report);
     if (type.heartbeats !== void 0) checkHeartbeats(type.heartbeats, `${path2}.heartbeats`, outputs, report);
@@ -578,14 +1866,14 @@ function checkTypes(types, report) {
   return definitions;
 }
 function checkHosts(hosts, report) {
-  for (const [host, path2] of hosts) {
-    checkInteger(host.slots, 1, 64, `${path2}.slots`, report);
-    if (host.mttfMs !== null || host.mttrMs !== null) {
-      checkQuantity(host.mttfMs, `${path2}.mttfMs`, report, { positive: true });
-      checkQuantity(host.mttrMs, `${path2}.mttrMs`, report, { positive: true });
+  for (const [host2, path2] of hosts) {
+    checkInteger(host2.slots, 1, 64, `${path2}.slots`, report);
+    if (host2.mttfMs !== null || host2.mttrMs !== null) {
+      checkQuantity(host2.mttfMs, `${path2}.mttfMs`, report, { positive: true });
+      checkQuantity(host2.mttrMs, `${path2}.mttrMs`, report, { positive: true });
     }
     for (const field2 of ["idleW", "activeW", "downW"]) {
-      checkQuantity(host[field2], `${path2}.${field2}`, report, { max: 1e9 });
+      checkQuantity(host2[field2], `${path2}.${field2}`, report, { max: 1e9 });
     }
   }
   return indexById(hosts, report);
@@ -612,10 +1900,10 @@ function indexPorts(instances, types, hosts, report) {
     }
     streams.add(stream);
     if (!definition || !isId2(instance.id)) continue;
-    for (const [id2, port] of definition.inputs) {
-      inputs.set(`${instance.id}.${id2}`, { event: port.event, typeId: instance.type, hasHandler: definition.handlers.has(id2) });
+    for (const [id3, port2] of definition.inputs) {
+      inputs.set(`${instance.id}.${id3}`, { event: port2.event, typeId: instance.type, hasHandler: definition.handlers.has(id3) });
     }
-    for (const [id2, port] of definition.outputs) outputs.set(`${instance.id}.${id2}`, port);
+    for (const [id3, port2] of definition.outputs) outputs.set(`${instance.id}.${id3}`, port2);
   }
   return { inputs, outputs };
 }
@@ -627,13 +1915,13 @@ function missingHandlerIssue(path2, endpoint, typeId, portId, event) {
   };
 }
 function checkEndpoint(ports, address, path2, direction2, report, requireHandler = false) {
-  const port = typeof address === "string" && ADDRESS2.test(address) && ports.get(address);
-  if (!port) report(path2, `Choose an existing instance ${direction2} port.`);
-  else if (requireHandler && !port.hasHandler) {
-    const issue = missingHandlerIssue(path2, address, port.typeId, address.split(".")[1], port.event);
+  const port2 = typeof address === "string" && ADDRESS2.test(address) && ports.get(address);
+  if (!port2) report(path2, `Choose an existing instance ${direction2} port.`);
+  else if (requireHandler && !port2.hasHandler) {
+    const issue = missingHandlerIssue(path2, address, port2.typeId, address.split(".")[1], port2.event);
     report(path2, issue.message, { missingHandler: issue.missingHandler });
   }
-  return port;
+  return port2;
 }
 function hasCallCycle(graph) {
   const current = /* @__PURE__ */ new Set();
@@ -653,28 +1941,28 @@ function checkConnections2(connections, ports, report, forRun) {
   indexById(connections, report);
   const routes = /* @__PURE__ */ new Map();
   const calls2 = /* @__PURE__ */ new Map();
-  for (const [link, path2] of connections) {
-    const output = checkEndpoint(ports.outputs, link.from, `${path2}.from`, "output", report);
-    const input = checkEndpoint(ports.inputs, link.to, `${path2}.to`, "input", report, forRun);
+  for (const [link2, path2] of connections) {
+    const output = checkEndpoint(ports.outputs, link2.from, `${path2}.from`, "output", report);
+    const input = checkEndpoint(ports.inputs, link2.to, `${path2}.to`, "input", report, forRun);
     if (output && input && output.event !== input.event) report(path2, "Both ports must have the same event type.");
-    if (!MODES.includes(link.mode)) report(`${path2}.mode`, "Choose queued, blocking call, or dispatch.");
-    checkQuantity(link.delayMs, `${path2}.delayMs`, report);
-    if (link.weight !== void 0) {
-      if (link.mode !== "dispatch") report(`${path2}.weight`, "Weights apply to dispatch connections.");
-      checkQuantity(link.weight, `${path2}.weight`, report, { positive: true });
+    if (!MODES.includes(link2.mode)) report(`${path2}.mode`, "Choose queued, blocking call, or dispatch.");
+    checkQuantity(link2.delayMs, `${path2}.delayMs`, report);
+    if (link2.weight !== void 0) {
+      if (link2.mode !== "dispatch") report(`${path2}.weight`, "Weights apply to dispatch connections.");
+      checkQuantity(link2.weight, `${path2}.weight`, report, { positive: true });
     }
     if (!output || !input) continue;
-    if (!routes.has(link.from)) routes.set(link.from, { mode: link.mode, delayMs: link.delayMs, targets: /* @__PURE__ */ new Set() });
-    const route2 = routes.get(link.from);
-    if (route2.targets.has(link.to)) report(`${path2}.to`, "This output already connects to that input.");
-    if (route2.mode !== link.mode) report(`${path2}.mode`, "Use one routing mode for each output.");
-    if (route2.mode === "call" && route2.targets.size) report(`${path2}.mode`, "A blocking call output has exactly one destination.");
-    if (route2.mode === "dispatch" && route2.delayMs !== link.delayMs) report(`${path2}.delayMs`, "Targets of a dispatch output must share the same delay.");
-    route2.targets.add(link.to);
-    if (link.mode === "call") {
-      const sender = link.from.split(".")[0];
+    if (!routes.has(link2.from)) routes.set(link2.from, { mode: link2.mode, delayMs: link2.delayMs, targets: /* @__PURE__ */ new Set() });
+    const route3 = routes.get(link2.from);
+    if (route3.targets.has(link2.to)) report(`${path2}.to`, "This output already connects to that input.");
+    if (route3.mode !== link2.mode) report(`${path2}.mode`, "Use one routing mode for each output.");
+    if (route3.mode === "call" && route3.targets.size) report(`${path2}.mode`, "A blocking call output has exactly one destination.");
+    if (route3.mode === "dispatch" && route3.delayMs !== link2.delayMs) report(`${path2}.delayMs`, "Targets of a dispatch output must share the same delay.");
+    route3.targets.add(link2.to);
+    if (link2.mode === "call") {
+      const sender = link2.from.split(".")[0];
       if (!calls2.has(sender)) calls2.set(sender, []);
-      calls2.get(sender).push(link.to.split(".")[0]);
+      calls2.get(sender).push(link2.to.split(".")[0]);
     }
   }
   if (hasCallCycle(calls2)) report("connections", "Blocking calls contain a cycle. Use a queued connector for feedback.");
@@ -682,63 +1970,63 @@ function checkConnections2(connections, ports, report, forRun) {
 function checkWorkloadObservations(value, outputs, path2, report) {
   const entries = rows(value, path2, report, 16);
   indexById(entries, report);
-  for (const [observation, item] of entries) {
-    checkEndpoint(outputs, observation.output, `${item}.output`, "output", report);
-    if (observation.deadlineMs !== void 0) checkQuantity(observation.deadlineMs, `${item}.deadlineMs`, report, { positive: true });
-    const { requestClasses } = observation;
+  for (const [observation2, item] of entries) {
+    checkEndpoint(outputs, observation2.output, `${item}.output`, "output", report);
+    if (observation2.deadlineMs !== void 0) checkQuantity(observation2.deadlineMs, `${item}.deadlineMs`, report, { positive: true });
+    const { requestClasses } = observation2;
     if (requestClasses !== void 0 && (!Array.isArray(requestClasses) || requestClasses.length > 32 || requestClasses.some((value2) => !isId2(value2)) || new Set(requestClasses).size !== requestClasses.length)) {
       report(`${item}.requestClasses`, "Use up to 32 distinct request class identifiers.");
     }
   }
 }
-function checkWorkloads(workloads, ports, report, forRun, hasWatchdog) {
-  indexById(workloads, report);
-  if (forRun && workloads.length === 0 && !hasWatchdog) report("workloads", "Add at least one workload to run the simulation.");
-  for (const [workload, path2] of workloads) {
-    checkEndpoint(ports.inputs, workload.target, `${path2}.target`, "input", report, forRun);
-    checkEndpoint(ports.outputs, workload.completion, `${path2}.completion`, "output", report);
-    if (workload.requestClass !== void 0 && !isId2(workload.requestClass)) {
+function checkWorkloads(workloads2, ports, report, forRun, hasWatchdog) {
+  indexById(workloads2, report);
+  if (forRun && workloads2.length === 0 && !hasWatchdog) report("workloads", "Add at least one workload to run the simulation.");
+  for (const [workload2, path2] of workloads2) {
+    checkEndpoint(ports.inputs, workload2.target, `${path2}.target`, "input", report, forRun);
+    checkEndpoint(ports.outputs, workload2.completion, `${path2}.completion`, "output", report);
+    if (workload2.requestClass !== void 0 && !isId2(workload2.requestClass)) {
       report(`${path2}.requestClass`, "Enter a valid request class identifier.");
     }
-    if (workload.assertions !== void 0) {
-      for (const [assertion, item] of rows(workload.assertions, `${path2}.assertions`, report)) {
-        checkEndpoint(ports.outputs, assertion.output, `${item}.output`, "output", report);
-        checkInteger(assertion.count, 0, 1e4, `${item}.count`, report);
-        if (assertion.withinMs !== void 0) checkQuantity(assertion.withinMs, `${item}.withinMs`, report);
+    if (workload2.assertions !== void 0) {
+      for (const [assertion2, item] of rows(workload2.assertions, `${path2}.assertions`, report)) {
+        checkEndpoint(ports.outputs, assertion2.output, `${item}.output`, "output", report);
+        checkInteger(assertion2.count, 0, 1e4, `${item}.count`, report);
+        if (assertion2.withinMs !== void 0) checkQuantity(assertion2.withinMs, `${item}.withinMs`, report);
       }
     }
-    if (workload.observations !== void 0) checkWorkloadObservations(workload.observations, ports.outputs, `${path2}.observations`, report);
-    if (!SCHEDULES.includes(workload.schedule)) report(`${path2}.schedule`, "Choose once, periodic, or Poisson arrivals.");
-    if (workload.schedule === "once") {
-      if (workload.intervalMs !== null) report(`${path2}.intervalMs`, "A one-time input has no interval.");
+    if (workload2.observations !== void 0) checkWorkloadObservations(workload2.observations, ports.outputs, `${path2}.observations`, report);
+    if (!SCHEDULES.includes(workload2.schedule)) report(`${path2}.schedule`, "Choose once, periodic, or Poisson arrivals.");
+    if (workload2.schedule === "once") {
+      if (workload2.intervalMs !== null) report(`${path2}.intervalMs`, "A one-time input has no interval.");
     } else {
-      checkQuantity(workload.intervalMs, `${path2}.intervalMs`, report, { positive: true });
+      checkQuantity(workload2.intervalMs, `${path2}.intervalMs`, report, { positive: true });
     }
-    checkQuantity(workload.startMs, `${path2}.startMs`, report);
-    if (workload.untilMs !== null) {
-      checkQuantity(workload.untilMs, `${path2}.untilMs`, report);
-      if (workload.untilMs < workload.startMs) report(`${path2}.untilMs`, "End the input window at or after its start.");
+    checkQuantity(workload2.startMs, `${path2}.startMs`, report);
+    if (workload2.untilMs !== null) {
+      checkQuantity(workload2.untilMs, `${path2}.untilMs`, report);
+      if (workload2.untilMs < workload2.startMs) report(`${path2}.untilMs`, "End the input window at or after its start.");
     }
-    checkQuantity(workload.deadlineMs, `${path2}.deadlineMs`, report, { positive: true });
-    const share = workload.onTimeTarget;
+    checkQuantity(workload2.deadlineMs, `${path2}.deadlineMs`, report, { positive: true });
+    const share = workload2.onTimeTarget;
     if (share !== void 0 && !(Number.isFinite(share) && share > 0 && share <= 1)) {
       report(`${path2}.onTimeTarget`, "Enter a share above 0% and at most 100%.");
     }
   }
 }
-function checkExperiment(experiment, report) {
-  if (!isRecord(experiment)) {
+function checkExperiment(experiment2, report) {
+  if (!isRecord(experiment2)) {
     report("experiment", "Enter the experiment settings.");
     return;
   }
-  checkQuantity(experiment.horizonMs, "experiment.horizonMs", report, { positive: true, max: MAX_HORIZON_MS });
-  checkInteger(experiment.replications, 1, 200, "experiment.replications", report);
-  checkInteger(experiment.seed, 0, 4294967295, "experiment.seed", report);
-  const { observationStartMs = 0, observationEndMs = experiment.horizonMs } = experiment;
-  if (experiment.observationStartMs !== void 0 || experiment.observationEndMs !== void 0) {
+  checkQuantity(experiment2.horizonMs, "experiment.horizonMs", report, { positive: true, max: MAX_HORIZON_MS });
+  checkInteger(experiment2.replications, 1, 200, "experiment.replications", report);
+  checkInteger(experiment2.seed, 0, 4294967295, "experiment.seed", report);
+  const { observationStartMs = 0, observationEndMs = experiment2.horizonMs } = experiment2;
+  if (experiment2.observationStartMs !== void 0 || experiment2.observationEndMs !== void 0) {
     checkQuantity(observationStartMs, "experiment.observationStartMs", report);
     checkQuantity(observationEndMs, "experiment.observationEndMs", report, { positive: true });
-    if (observationEndMs <= observationStartMs || observationEndMs > experiment.horizonMs) {
+    if (observationEndMs <= observationStartMs || observationEndMs > experiment2.horizonMs) {
       report("experiment.observationWindow", "The observation window needs positive length within the experiment horizon.");
     }
   }
@@ -803,13 +2091,13 @@ var routingLibrary = immutable({
 });
 var legacyDispatchDefinition = routingLibrary["capacity-aware"];
 var legacyDispatchTelemetry = immutable({ kind: "live" });
-function resolveRoutingPolicy(policy = legacyDispatchDefinition) {
-  const definition = typeof policy === "string" && Object.hasOwn(routingLibrary, policy) ? routingLibrary[policy] : policy;
+function resolveRoutingPolicy(policy2 = legacyDispatchDefinition) {
+  const definition = typeof policy2 === "string" && Object.hasOwn(routingLibrary, policy2) ? routingLibrary[policy2] : policy2;
   if (typeof definition === "string") throw new Error(`Unknown routing policy ${definition}.`);
   return JSON.parse(JSON.stringify(definition));
 }
-function resolveRoutingTelemetry(telemetry = { kind: "blind" }) {
-  return { ...telemetry };
+function resolveRoutingTelemetry(telemetry2 = { kind: "blind" }) {
+  return { ...telemetry2 };
 }
 function reserve(ledger, attemptId, workerId) {
   if (ledger.attempts.has(attemptId)) return;
@@ -840,7 +2128,7 @@ function rotate(candidates, pool, last) {
   const available = new Set(candidates);
   return [...pool.slice(pivot + 1), ...pool.slice(0, pivot + 1)].filter((target) => available.has(target));
 }
-function minimize(candidates, score) {
+function minimize2(candidates, score) {
   let lowest = Infinity;
   const winners = [];
   for (const target of candidates) {
@@ -853,14 +2141,14 @@ function minimize(candidates, score) {
   }
   return winners;
 }
-function draw(candidates, weighted, value) {
-  if (!weighted) return candidates[Math.floor(value * candidates.length)];
+function draw(candidates, weighted2, value) {
+  if (!weighted2) return candidates[Math.floor(value * candidates.length)];
   const total = candidates.reduce((mass, target) => mass + target.weight, 0);
   const sample2 = value * total;
-  let boundary = 0;
+  let boundary2 = 0;
   for (const target of candidates) {
-    boundary += target.weight;
-    if (sample2 < boundary) return target;
+    boundary2 += target.weight;
+    if (sample2 < boundary2) return target;
   }
   return candidates[candidates.length - 1];
 }
@@ -871,7 +2159,7 @@ function createRoutingRuntime(definition) {
     if (metric.field === "outstanding") return ledgers.get(metric.ledger)?.counts.get(target.id) ?? 0;
     return target[metric.field] ?? Infinity;
   }
-  function select(pool, random, evidence) {
+  function select(pool, random2, evidence) {
     let candidates = pool;
     for (const step of definition.steps) {
       if (!candidates.length) return void 0;
@@ -889,7 +2177,7 @@ function createRoutingRuntime(definition) {
         case "minimize": {
           const scores2 = [];
           const evaluatedCount = candidates.length;
-          candidates = minimize(candidates, (target) => {
+          candidates = minimize2(candidates, (target) => {
             const value = score(step.by, target);
             if (evidence && scores2.length < EVIDENCE_LIMIT) scores2.push({ id: target.id, value: Number.isFinite(value) ? value : null });
             return value;
@@ -901,20 +2189,20 @@ function createRoutingRuntime(definition) {
           evidence?.push({ ...step, order: endpointSample(candidates) });
           return candidates[0];
         case "random": {
-          const weighted = step.weight === "weight";
-          const drawable = weighted ? candidates.filter(predicates["positive-weight"]) : candidates;
-          const value = drawable.length ? random() : null;
-          evidence?.push({ op: step.op, order: endpointSample(drawable), draw: value, weighted });
-          return value === null ? void 0 : draw(drawable, weighted, value);
+          const weighted2 = step.weight === "weight";
+          const drawable = weighted2 ? candidates.filter(predicates["positive-weight"]) : candidates;
+          const value = drawable.length ? random2() : null;
+          evidence?.push({ op: step.op, order: endpointSample(drawable), draw: value, weighted: weighted2 });
+          return value === null ? void 0 : draw(drawable, weighted2, value);
         }
       }
     }
     return void 0;
   }
   return {
-    choose(targets, attemptId, random, explain) {
+    choose(targets, attemptId, random2, explain) {
       const steps = explain ? [] : void 0;
-      const chosen = select(targets, random, steps);
+      const chosen = select(targets, random2, steps);
       if (steps && explain) {
         explain({
           selected: chosen?.id ?? null,
@@ -954,7 +2242,7 @@ var ADDRESS3 = /^[A-Za-z][A-Za-z0-9_-]{0,39}\.[A-Za-z][A-Za-z0-9_-]{0,39}$/;
 var predicates2 = /* @__PURE__ */ new Set(["eligible", "admissible", "known-queue", "positive-weight"]);
 var scores = /* @__PURE__ */ new Set(["queueLength", "load", "weight", "outstanding"]);
 var MAX_TIME_MS2 = 1e12;
-function record(value) {
+function record2(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 function isIdentifier(value) {
@@ -970,7 +2258,7 @@ function validateSelector(step, path2, report) {
       break;
     case "minimize": {
       const { by } = step;
-      if (!record(by) || typeof by.field !== "string" || !scores.has(by.field)) {
+      if (!record2(by) || typeof by.field !== "string" || !scores.has(by.field)) {
         report(`${path2}.by`, "Choose a supported routing score.");
       } else if (by.field === "outstanding" && !isIdentifier(by.ledger)) {
         report(`${path2}.by.ledger`, "Name an outstanding-offer ledger with a valid identifier.");
@@ -993,7 +2281,7 @@ function validateSteps(steps, path2, report) {
   }
   for (const [index, step] of steps.entries()) {
     const item = `${path2}[${index}]`;
-    if (!record(step)) {
+    if (!record2(step)) {
       report(item, "Enter a routing step object.");
       continue;
     }
@@ -1011,7 +2299,7 @@ function actionNames(actions, path2, operations, report) {
   }
   for (const [index, action] of actions.entries()) {
     const item = `${path2}[${index}]`;
-    if (!record(action) || typeof action.op !== "string" || !Object.hasOwn(operations, action.op)) {
+    if (!record2(action) || typeof action.op !== "string" || !Object.hasOwn(operations, action.op)) {
       report(item, `Choose ${Object.keys(operations).join(" or ")}.`);
       continue;
     }
@@ -1022,28 +2310,28 @@ function actionNames(actions, path2, operations, report) {
   }
   return ledgers;
 }
-function validatePolicy(policy, path2, report) {
-  if (typeof policy === "string" && Object.hasOwn(routingLibrary, policy)) return;
-  if (!record(policy) || policy.version !== 1) {
+function validatePolicy(policy2, path2, report) {
+  if (typeof policy2 === "string" && Object.hasOwn(routingLibrary, policy2)) return;
+  if (!record2(policy2) || policy2.version !== 1) {
     report(path2, "Choose a library policy or enter a version 1 routing definition.");
     return;
   }
-  validateSteps(policy.steps, `${path2}.steps`, report);
-  const reserved = actionNames(policy.onChoose, `${path2}.onChoose`, { advance: "cursor", reserve: "ledger" }, report);
-  const released2 = actionNames(policy.onSettle, `${path2}.onSettle`, { release: "ledger" }, report);
+  validateSteps(policy2.steps, `${path2}.steps`, report);
+  const reserved = actionNames(policy2.onChoose, `${path2}.onChoose`, { advance: "cursor", reserve: "ledger" }, report);
+  const released2 = actionNames(policy2.onSettle, `${path2}.onSettle`, { release: "ledger" }, report);
   if ([...reserved].some((ledger) => !released2.has(ledger))) {
     report(`${path2}.onSettle`, "Release each reserved ledger on terminal status.");
   }
 }
-function validateTelemetry(telemetry, path2, report) {
-  if (telemetry === void 0) return;
-  if (!record(telemetry) || typeof telemetry.kind !== "string" || !["blind", "live", "sampled"].includes(telemetry.kind)) {
+function validateTelemetry(telemetry2, path2, report) {
+  if (telemetry2 === void 0) return;
+  if (!record2(telemetry2) || typeof telemetry2.kind !== "string" || !["blind", "live", "sampled"].includes(telemetry2.kind)) {
     report(path2, "Choose blind, live, or sampled routing telemetry.");
     return;
   }
   for (const field2 of ["periodMs", "delayMs", "maxAgeMs", "terminalDelayMs"]) {
-    const value = telemetry[field2];
-    const requiresPeriod = field2 === "periodMs" && telemetry.kind === "sampled";
+    const value = telemetry2[field2];
+    const requiresPeriod = field2 === "periodMs" && telemetry2.kind === "sampled";
     if (value === void 0 && !requiresPeriod) continue;
     const positive = field2 === "periodMs";
     if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || positive && value === 0 || value > MAX_TIME_MS2) {
@@ -1053,7 +2341,7 @@ function validateTelemetry(telemetry, path2, report) {
 }
 function validateWeights(weights, path2, report) {
   if (weights === void 0) return;
-  if (!record(weights)) {
+  if (!record2(weights)) {
     report(path2, "Enter weights keyed by destination port.");
     return;
   }
@@ -1064,13 +2352,13 @@ function validateWeights(weights, path2, report) {
   }
 }
 function otherConnectionModes(model) {
-  const instances = (Array.isArray(model.instances) ? model.instances : []).filter(record);
+  const instances = (Array.isArray(model.instances) ? model.instances : []).filter(record2);
   const byId = new Map(instances.map((instance) => [instance.id, instance.type]));
   const result = /* @__PURE__ */ new Map();
-  const connections = (Array.isArray(model.connections) ? model.connections : []).filter(record);
-  for (const link of connections) {
-    if (link.mode === "dispatch" || typeof link.from !== "string") continue;
-    const [instance, output] = link.from.split(".");
+  const connections = (Array.isArray(model.connections) ? model.connections : []).filter(record2);
+  for (const link2 of connections) {
+    if (link2.mode === "dispatch" || typeof link2.from !== "string") continue;
+    const [instance, output] = link2.from.split(".");
     if (!byId.has(instance) || !output) continue;
     const type = byId.get(instance);
     const ports = result.get(type) ?? /* @__PURE__ */ new Set();
@@ -1081,34 +2369,34 @@ function otherConnectionModes(model) {
 }
 function validateRouting(model) {
   const issues = [];
-  if (!record(model) || !Array.isArray(model.types)) return issues;
+  if (!record2(model) || !Array.isArray(model.types)) return issues;
   const report = (path2, message) => {
     issues.push({ path: path2, message });
   };
   const otherModes = otherConnectionModes(model);
-  for (const [typeIndex, type] of model.types.entries()) {
-    if (!record(type) || type.routes === void 0) continue;
-    const path2 = `types[${typeIndex}].routes`;
+  for (const [typeIndex2, type] of model.types.entries()) {
+    if (!record2(type) || type.routes === void 0) continue;
+    const path2 = `types[${typeIndex2}].routes`;
     if (!Array.isArray(type.routes) || type.routes.length > 32) {
       report(path2, "Enter up to 32 routing attachments.");
       continue;
     }
-    const outputs = new Set((Array.isArray(type.outputs) ? type.outputs : []).filter(record).map((port) => port.id));
+    const outputs = new Set((Array.isArray(type.outputs) ? type.outputs : []).filter(record2).map((port2) => port2.id));
     const attached = /* @__PURE__ */ new Set();
-    for (const [routeIndex, route2] of type.routes.entries()) {
+    for (const [routeIndex, route3] of type.routes.entries()) {
       const item = `${path2}[${routeIndex}]`;
-      if (!record(route2)) {
+      if (!record2(route3)) {
         report(item, "Enter a routing attachment object.");
         continue;
       }
-      const { output } = route2;
+      const { output } = route3;
       if (!isIdentifier(output) || !outputs.has(output)) report(`${item}.output`, "Choose an output on this component type.");
       else if (attached.has(output)) report(`${item}.output`, "Each output can have one routing attachment.");
       else if (otherModes.get(type.id)?.has(output)) report(`${item}.output`, "A routed output must use dispatch connections.");
       if (typeof output === "string") attached.add(output);
-      validatePolicy(route2.policy, `${item}.policy`, report);
-      validateTelemetry(route2.telemetry, `${item}.telemetry`, report);
-      validateWeights(route2.weights, `${item}.weights`, report);
+      validatePolicy(route3.policy, `${item}.policy`, report);
+      validateTelemetry(route3.telemetry, `${item}.telemetry`, report);
+      validateWeights(route3.weights, `${item}.weights`, report);
     }
   }
   return issues;
@@ -1204,8 +2492,8 @@ var Samples = class {
     const span = this.#max - this.#min;
     if (!span) return [{ minMs: this.#min, maxMs: this.#max, count: this.#count }];
     const size = Math.min(limit, this.#count);
-    const boundary = (i) => this.#min + span * (i / size);
-    const bins = Array.from({ length: size }, (_, i) => ({ minMs: boundary(i), maxMs: boundary(i + 1), count: 0 }));
+    const boundary2 = (i) => this.#min + span * (i / size);
+    const bins = Array.from({ length: size }, (_, i) => ({ minMs: boundary2(i), maxMs: boundary2(i + 1), count: 0 }));
     for (const duration2 of this.#durations) {
       const index = Math.min(size - 1, Math.floor((duration2 - this.#min) / span * size));
       bins[index].count += 1;
@@ -1231,12 +2519,12 @@ var ReplicationRatio = class {
   /** The ratio of sums with a linearized replication interval, or `agreedBounds` when every replication has the same ratio. */
   interval(sampling, bounds) {
     const n = this.#observations.length;
-    const denominator = this.#observations.reduce((total, observation) => total + observation.denominator, 0);
+    const denominator = this.#observations.reduce((total, observation2) => total + observation2.denominator, 0);
     if (!denominator) return { n: 0, mean: null, low: null, high: null };
-    const numerator = this.#observations.reduce((total, observation) => total + observation.numerator, 0);
+    const numerator = this.#observations.reduce((total, observation2) => total + observation2.numerator, 0);
     const mean = numerator / denominator;
-    const residuals = this.#observations.map((observation) => observation.numerator - mean * observation.denominator);
-    const availableRuns = this.#observations.filter((observation) => observation.denominator > 0).length;
+    const residuals = this.#observations.map((observation2) => observation2.numerator - mean * observation2.denominator);
+    const availableRuns = this.#observations.filter((observation2) => observation2.denominator > 0).length;
     const residualSquares = residuals.reduce((total, residual) => total + residual ** 2, 0);
     const agreed = residualSquares <= (Number.EPSILON * denominator) ** 2;
     if (!sampling.stochastic || availableRuns < 2 || agreed) return { n, mean, ...agreedBounds(mean, availableRuns, sampling, bounds) };
@@ -1244,34 +2532,34 @@ var ReplicationRatio = class {
     return { n, mean, ...withBounds(mean, criticalValue(n - 1) * standardError, bounds) };
   }
 };
-function handlerStatistics(type, handler) {
-  const outcomes = handler.outcomes.filter((outcome) => outcome.probability > 0);
-  const weight = outcomes.reduce((sum, outcome) => sum + outcome.probability, 0);
-  const meanMs = outcomes.reduce((sum, outcome) => sum + outcome.probability * outcome.durationMs, 0) / weight;
-  const varianceMs2 = outcomes.reduce((sum, outcome) => {
-    return sum + outcome.probability * (outcome.durationMs - meanMs) ** 2;
-  }, 0) / weight;
-  const times = outcomes.map((outcome) => outcome.durationMs);
+function handlerStatistics(type, handler2) {
+  const outcomes = handler2.outcomes.filter((outcome2) => outcome2.probability > 0);
+  const weight2 = outcomes.reduce((sum, outcome2) => sum + outcome2.probability, 0);
+  const meanMs = outcomes.reduce((sum, outcome2) => sum + outcome2.probability * outcome2.durationMs, 0) / weight2;
+  const varianceMs2 = outcomes.reduce((sum, outcome2) => {
+    return sum + outcome2.probability * (outcome2.durationMs - meanMs) ** 2;
+  }, 0) / weight2;
+  const times = outcomes.map((outcome2) => outcome2.durationMs);
   const minMs = Math.min(...times);
   const maxMs = Math.max(...times);
   return {
     type,
-    input: handler.input,
+    input: handler2.input,
     minMs,
     maxMs,
     meanMs,
     varianceMs2,
-    ...handler.state === void 0 ? {} : { state: handler.state },
-    ...handler.requestClass === void 0 ? {} : { requestClass: handler.requestClass },
+    ...handler2.state === void 0 ? {} : { state: handler2.state },
+    ...handler2.requestClass === void 0 ? {} : { requestClass: handler2.requestClass },
     rangeMs: maxMs - minMs,
     jitterMs: Math.sqrt(varianceMs2)
   };
 }
 function analyzeExact(model) {
   return {
-    handlers: model.types.flatMap((type) => type.handlers.map((handler) => handlerStatistics(type.id, handler))),
-    hosts: model.hosts.map(({ id: id2, mttfMs, mttrMs }) => ({
-      id: id2,
+    handlers: model.types.flatMap((type) => type.handlers.map((handler2) => handlerStatistics(type.id, handler2))),
+    hosts: model.hosts.map(({ id: id3, mttfMs, mttrMs }) => ({
+      id: id3,
       mttfMs,
       mttrMs,
       availability: mttfMs === null ? 1 : mttfMs / (mttfMs + mttrMs),
@@ -1285,7 +2573,7 @@ var ticksPerMillisecond = 1e6;
 function ticks(ms) {
   return Math.round(ms * ticksPerMillisecond);
 }
-function milliseconds(time) {
+function milliseconds2(time) {
   return time / ticksPerMillisecond;
 }
 
@@ -1311,7 +2599,7 @@ function serializationMs(bytes, bandwidthMbps) {
 }
 
 // js/architecture-studio/network.ts
-var hopHosts = (hop) => [hop.device, hop.receiver].filter((host) => host !== void 0);
+var hopHosts = (hop) => [hop.device, hop.receiver].filter((host2) => host2 !== void 0);
 var pairKey = (from, to) => `${from}>${to}`;
 var defaultBytes = defaultSizeClass.bytes;
 var idPattern = /^[A-Za-z][A-Za-z0-9_-]{0,39}$/;
@@ -1321,29 +2609,29 @@ var isRecord2 = (value) => Boolean(value) && typeof value === "object" && !Array
 var usesSites = (model) => model.networkLinks === void 0;
 function siteTable(model) {
   const table = /* @__PURE__ */ new Map([[implicitSiteId, { id: implicitSiteId, latencyMs: defaultProfile.latencyMs, bandwidthMbps: defaultProfile.bandwidthMbps }]]);
-  for (const site of Array.isArray(model.sites) ? model.sites : []) if (isRecord2(site)) table.set(site.id, site);
+  for (const site2 of Array.isArray(model.sites) ? model.sites : []) if (isRecord2(site2)) table.set(site2.id, site2);
   return table;
 }
-var siteOf = (host) => host.site ?? implicitSiteId;
+var siteOf = (host2) => host2.site ?? implicitSiteId;
 function siteIssues({ hosts, sites, siteLinks }, report) {
   const declared = /* @__PURE__ */ new Set();
   if (sites !== void 0) {
     if (!Array.isArray(sites) || sites.length > 64) report("sites", "Enter up to 64 sites.");
-    else for (const [index, site] of sites.entries()) {
+    else for (const [index, site2] of sites.entries()) {
       const path2 = `sites[${index}]`;
-      if (!isRecord2(site)) {
+      if (!isRecord2(site2)) {
         report(path2, "Enter a site.");
         continue;
       }
-      if (typeof site.id !== "string" || !idPattern.test(site.id) || declared.has(site.id)) report(`${path2}.id`, "Enter a unique site identifier.");
-      declared.add(site.id);
-      if (!amount(site.latencyMs, 0, 1e12)) report(`${path2}.latencyMs`, "Use a delay from zero to one trillion milliseconds.");
-      if (!amount(site.bandwidthMbps, 1e-3, 1e9)) report(`${path2}.bandwidthMbps`, "Use a bandwidth from 0.001 to one billion megabits per second.");
+      if (typeof site2.id !== "string" || !idPattern.test(site2.id) || declared.has(site2.id)) report(`${path2}.id`, "Enter a unique site identifier.");
+      declared.add(site2.id);
+      if (!amount(site2.latencyMs, 0, 1e12)) report(`${path2}.latencyMs`, "Use a delay from zero to one trillion milliseconds.");
+      if (!amount(site2.bandwidthMbps, 1e-3, 1e9)) report(`${path2}.bandwidthMbps`, "Use a bandwidth from 0.001 to one billion megabits per second.");
     }
   }
-  const known = (id2) => id2 === implicitSiteId || typeof id2 === "string" && declared.has(id2);
-  for (const [index, host] of hosts.entries()) {
-    if (host.site !== void 0 && !known(host.site)) report(`hosts[${index}].site`, "Choose a declared site.");
+  const known = (id3) => id3 === implicitSiteId || typeof id3 === "string" && declared.has(id3);
+  for (const [index, host2] of hosts.entries()) {
+    if (host2.site !== void 0 && !known(host2.site)) report(`hosts[${index}].site`, "Choose a declared site.");
   }
   if (siteLinks === void 0) return;
   if (!Array.isArray(siteLinks) || siteLinks.length > 192) {
@@ -1352,21 +2640,21 @@ function siteIssues({ hosts, sites, siteLinks }, report) {
   }
   const ids = /* @__PURE__ */ new Set();
   const joined = /* @__PURE__ */ new Set();
-  for (const [index, link] of siteLinks.entries()) {
+  for (const [index, link2] of siteLinks.entries()) {
     const path2 = `siteLinks[${index}]`;
-    if (!isRecord2(link)) {
+    if (!isRecord2(link2)) {
       report(path2, "Enter a site link.");
       continue;
     }
-    if (typeof link.id !== "string" || !idPattern.test(link.id) || ids.has(link.id)) report(`${path2}.id`, "Enter a unique site link identifier.");
-    ids.add(link.id);
-    if (!amount(link.latencyMs, 0, 1e12)) report(`${path2}.latencyMs`, "Use a delay from zero to one trillion milliseconds.");
-    if (!amount(link.bandwidthMbps, 1e-3, 1e9)) report(`${path2}.bandwidthMbps`, "Use a bandwidth from 0.001 to one billion megabits per second.");
-    if (!known(link.from)) report(`${path2}.from`, "Choose a site.");
-    if (!known(link.to) || link.to === link.from) report(`${path2}.to`, "Choose a different site.");
-    else if (known(link.from)) {
-      const pair = [link.from, link.to].sort().join(">");
-      if (joined.has(pair)) report(path2, `A site link already joins ${link.from} and ${link.to}.`);
+    if (typeof link2.id !== "string" || !idPattern.test(link2.id) || ids.has(link2.id)) report(`${path2}.id`, "Enter a unique site link identifier.");
+    ids.add(link2.id);
+    if (!amount(link2.latencyMs, 0, 1e12)) report(`${path2}.latencyMs`, "Use a delay from zero to one trillion milliseconds.");
+    if (!amount(link2.bandwidthMbps, 1e-3, 1e9)) report(`${path2}.bandwidthMbps`, "Use a bandwidth from 0.001 to one billion megabits per second.");
+    if (!known(link2.from)) report(`${path2}.from`, "Choose a site.");
+    if (!known(link2.to) || link2.to === link2.from) report(`${path2}.to`, "Choose a different site.");
+    else if (known(link2.from)) {
+      const pair = [link2.from, link2.to].sort().join(">");
+      if (joined.has(pair)) report(path2, `A site link already joins ${link2.from} and ${link2.to}.`);
       joined.add(pair);
     }
   }
@@ -1392,7 +2680,7 @@ function networkIssues(model) {
     report("networkLinks", "Enter up to 192 physical links.");
     return faults;
   }
-  const hostIds = new Set(hosts.map((host) => host.id));
+  const hostIds = new Set(hosts.map((host2) => host2.id));
   const ids = /* @__PURE__ */ new Set();
   const connected = /* @__PURE__ */ new Set();
   function addDirection(from, to, path2) {
@@ -1400,26 +2688,26 @@ function networkIssues(model) {
     if (connected.has(key)) report(path2, `A link already supplies the direction ${from} to ${to}.`);
     connected.add(key);
   }
-  for (const [index, link] of networkLinks.entries()) {
+  for (const [index, link2] of networkLinks.entries()) {
     const path2 = `networkLinks[${index}]`;
-    if (!link || typeof link !== "object" || Array.isArray(link)) {
+    if (!link2 || typeof link2 !== "object" || Array.isArray(link2)) {
       report(path2, "Enter a physical link.");
       continue;
     }
-    if (typeof link.id !== "string" || !idPattern.test(link.id) || ids.has(link.id)) {
+    if (typeof link2.id !== "string" || !idPattern.test(link2.id) || ids.has(link2.id)) {
       report(`${path2}.id`, "Enter a unique link identifier.");
     }
-    ids.add(link.id);
-    if (!amount(link.latencyMs, 0, 1e12)) report(`${path2}.latencyMs`, "Use a propagation delay from zero to one trillion milliseconds.");
-    if (!amount(link.bandwidthMbps, 1e-3, 1e9)) report(`${path2}.bandwidthMbps`, "Use a bandwidth from 0.001 to one billion megabits per second.");
-    if (link.bidirectional !== void 0 && typeof link.bidirectional !== "boolean") {
+    ids.add(link2.id);
+    if (!amount(link2.latencyMs, 0, 1e12)) report(`${path2}.latencyMs`, "Use a propagation delay from zero to one trillion milliseconds.");
+    if (!amount(link2.bandwidthMbps, 1e-3, 1e9)) report(`${path2}.bandwidthMbps`, "Use a bandwidth from 0.001 to one billion megabits per second.");
+    if (link2.bidirectional !== void 0 && typeof link2.bidirectional !== "boolean") {
       report(`${path2}.bidirectional`, "Choose one-way or bidirectional delivery.");
     }
-    if (!hostIds.has(link.from)) report(`${path2}.from`, "Choose a source device.");
-    if (!hostIds.has(link.to) || link.to === link.from) report(`${path2}.to`, "Choose a different destination device.");
-    if (hostIds.has(link.from) && hostIds.has(link.to) && link.from !== link.to) {
-      addDirection(link.from, link.to, path2);
-      if (link.bidirectional) addDirection(link.to, link.from, path2);
+    if (!hostIds.has(link2.from)) report(`${path2}.from`, "Choose a source device.");
+    if (!hostIds.has(link2.to) || link2.to === link2.from) report(`${path2}.to`, "Choose a different destination device.");
+    if (hostIds.has(link2.from) && hostIds.has(link2.to) && link2.from !== link2.to) {
+      addDirection(link2.from, link2.to, path2);
+      if (link2.bidirectional) addDirection(link2.to, link2.from, path2);
     }
   }
   return faults;
@@ -1428,7 +2716,7 @@ var PhysicalNetwork = class _PhysicalNetwork {
   /** Site ids and host ids may coincide, so only connections between sites enter the routing graph in site mode. */
   constructor(links = [], sizes = {}, sites) {
     this.sizes = sizes;
-    const graph = sites?.connections ?? links.flatMap(({ bidirectional, ...link }) => bidirectional ? [{ ...link, device: link.from, receiver: link.to }, { ...link, from: link.to, to: link.from, device: link.to, receiver: link.from }] : [{ ...link, device: link.from, receiver: link.to }]);
+    const graph = sites?.connections ?? links.flatMap(({ bidirectional, ...link2 }) => bidirectional ? [{ ...link2, device: link2.from, receiver: link2.to }, { ...link2, from: link2.to, to: link2.from, device: link2.to, receiver: link2.from }] : [{ ...link2, device: link2.from, receiver: link2.to }]);
     this.directions = sites ? [...sites.egress.values(), ...graph] : graph;
     if (sites) this.#sites = { of: sites.of, egress: sites.egress };
     for (const direction2 of graph) {
@@ -1447,21 +2735,21 @@ var PhysicalNetwork = class _PhysicalNetwork {
   }
   static #siteNetwork(model) {
     const table = siteTable(model);
-    const of = new Map(model.hosts.map((host) => [host.id, siteOf(host)]));
-    const egress = new Map(model.hosts.map((host) => {
-      const site = table.get(siteOf(host));
-      return [host.id, {
-        id: `egress:${host.id}`,
-        from: host.id,
-        to: site.id,
-        latencyMs: site.latencyMs,
-        bandwidthMbps: site.bandwidthMbps,
-        device: host.id
+    const of = new Map(model.hosts.map((host2) => [host2.id, siteOf(host2)]));
+    const egress = new Map(model.hosts.map((host2) => {
+      const site2 = table.get(siteOf(host2));
+      return [host2.id, {
+        id: `egress:${host2.id}`,
+        from: host2.id,
+        to: site2.id,
+        latencyMs: site2.latencyMs,
+        bandwidthMbps: site2.bandwidthMbps,
+        device: host2.id
       }];
     }));
-    const connections = (model.siteLinks ?? []).flatMap(({ id: id2, from, to, latencyMs, bandwidthMbps }) => [
-      { id: `${id2}:${from}>${to}`, from, to, latencyMs, bandwidthMbps },
-      { id: `${id2}:${to}>${from}`, from: to, to: from, latencyMs, bandwidthMbps }
+    const connections = (model.siteLinks ?? []).flatMap(({ id: id3, from, to, latencyMs, bandwidthMbps }) => [
+      { id: `${id3}:${from}>${to}`, from, to, latencyMs, bandwidthMbps },
+      { id: `${id3}:${to}>${from}`, from: to, to: from, latencyMs, bandwidthMbps }
     ]);
     return new _PhysicalNetwork([], model.eventSizes, { connections, of, egress });
   }
@@ -1554,9 +2842,9 @@ var NetworkTransport = class {
     lane.waiting.length = 0;
     lane.head = 0;
   }
-  deviceRepaired(host, now) {
+  deviceRepaired(host2, now) {
     for (const direction2 of this.network.directions) {
-      if (direction2.device === host) this.#startWaiting(direction2, now);
+      if (direction2.device === host2) this.#startWaiting(direction2, now);
     }
   }
   send({ fromHost, toHost, event, time }, deliver, observe) {
@@ -1573,8 +2861,8 @@ var NetworkTransport = class {
         const finishes = begins + ticks(duration(bytes, direction2.bandwidthMbps));
         const reaches = finishes + ticks(direction2.latencyMs);
         lane.sample.busy += Math.max(0, Math.min(finishes, windowEnd) - Math.max(begins, windowStart));
-        const { id: id2, from, to } = direction2;
-        observe?.({ id: id2, from, to, enqueued: arrival, starts: begins, finishes, arrives: reaches, bytes });
+        const { id: id3, from, to } = direction2;
+        observe?.({ id: id3, from, to, enqueued: arrival, starts: begins, finishes, arrives: reaches, bytes });
         this.schedule(reaches, () => {
           if (reaches >= windowStart && reaches < windowEnd) {
             lane.sample.deliveredFrames += 1;
@@ -1608,14 +2896,14 @@ function summarizeNetwork(network, window, runs, sampling) {
       for (const run of runs) {
         const sample2 = run.get(direction2);
         rate.add(sample2.deliveredBytes * 8 / (width * 1e3));
-        busy.add(milliseconds(sample2.busy) / width);
-        latency.add(milliseconds(sample2.totalLatency), sample2.deliveredFrames);
+        busy.add(milliseconds2(sample2.busy) / width);
+        latency.add(milliseconds2(sample2.totalLatency), sample2.deliveredFrames);
         deliveredFrames += sample2.deliveredFrames;
         deliveredBytes += sample2.deliveredBytes;
       }
-      const { id: id2, from, to, latencyMs, bandwidthMbps } = direction2;
+      const { id: id3, from, to, latencyMs, bandwidthMbps } = direction2;
       return {
-        id: id2,
+        id: id3,
         from,
         to,
         propagationMs: latencyMs,
@@ -1635,7 +2923,7 @@ function messageTransit(model, fromHost, toHost, event) {
   if (!path2) return null;
   const bytes = network.bytes(event);
   const time = path2.reduce((sum, hop) => sum + ticks(duration(bytes, hop.bandwidthMbps)) + ticks(hop.latencyMs), 0);
-  return { bytes, ms: milliseconds(time), hops: path2.map(({ id: id2, from, to }) => ({ id: id2, from, to })) };
+  return { bytes, ms: milliseconds2(time), hops: path2.map(({ id: id3, from, to }) => ({ id: id3, from, to })) };
 }
 
 // js/architecture-studio/watch.ts
@@ -1654,48 +2942,48 @@ var watchRules = Object.freeze({
 });
 var memberOf = (endpoint) => endpoint.split(".")[0];
 var portOf = (endpoint) => endpoint.split(".")[1];
-var authored = (binding) => binding.authoredEndpoint ?? binding.endpoint;
-var byExpandedEndpoint = (attachments) => attachments.map((binding) => ({ ...binding, authoredEndpoint: binding.endpoint }));
-function onWatchdogSide(kind2, binding) {
-  if (kind2 === "heartbeat") return binding.direction === "output";
-  return binding.phase === "request" === (binding.direction === "input");
+var authored = (binding2) => binding2.authoredEndpoint ?? binding2.endpoint;
+var byExpandedEndpoint = (attachments) => attachments.map((binding2) => ({ ...binding2, authoredEndpoint: binding2.endpoint }));
+function onWatchdogSide(kind2, binding2) {
+  if (kind2 === "heartbeat") return binding2.direction === "output";
+  return binding2.phase === "request" === (binding2.direction === "input");
 }
-function isWatchedAttachment(kind2, binding) {
-  return isMonitoringKind(kind2) && !onWatchdogSide(kind2, binding);
+function isWatchedAttachment(kind2, binding2) {
+  return isMonitoringKind(kind2) && !onWatchdogSide(kind2, binding2);
 }
-function monitoringSides(connector) {
-  const watchdog = connector.attachments.filter((binding) => onWatchdogSide(connector.kind, binding));
+function monitoringSides(connector2) {
+  const watchdog = connector2.attachments.filter((binding2) => onWatchdogSide(connector2.kind, binding2));
   const watched = /* @__PURE__ */ new Map();
-  for (const binding of connector.attachments) {
-    if (onWatchdogSide(connector.kind, binding)) continue;
-    const member = memberOf(authored(binding));
-    watched.set(member, [...watched.get(member) ?? [], binding]);
+  for (const binding2 of connector2.attachments) {
+    if (onWatchdogSide(connector2.kind, binding2)) continue;
+    const member = memberOf(authored(binding2));
+    watched.set(member, [...watched.get(member) ?? [], binding2]);
   }
   return { watchdog, watched };
 }
-function expandedMonitoringSides(connector) {
-  return monitoringSides({ kind: connector.kind, attachments: byExpandedEndpoint(connector.attachments) });
+function expandedMonitoringSides(connector2) {
+  return monitoringSides({ kind: connector2.kind, attachments: byExpandedEndpoint(connector2.attachments) });
 }
 function soleWatchdog(watchdog) {
-  const members = new Set(watchdog.map((binding) => memberOf(authored(binding))));
-  return members.size === 1 ? [...members][0] : void 0;
+  const members2 = new Set(watchdog.map((binding2) => memberOf(authored(binding2))));
+  return members2.size === 1 ? [...members2][0] : void 0;
 }
-function watchPortFor(kind2, binding, watch) {
-  return kind2 === "ping-echo" && binding.phase === "request" ? watch.output : watch.input;
+function watchPortFor(kind2, binding2, watch2) {
+  return kind2 === "ping-echo" && binding2.phase === "request" ? watch2.output : watch2.input;
 }
-function watchPortsMatch(kind2, watchdog, watch) {
-  if (!watch || watch.method !== kind2 || watchdog.length !== (kind2 === "ping-echo" ? 2 : 1)) return false;
-  return watchdog.every((binding) => portOf(authored(binding)) === watchPortFor(kind2, binding, watch));
+function watchPortsMatch(kind2, watchdog, watch2) {
+  if (!watch2 || watch2.method !== kind2 || watchdog.length !== (kind2 === "ping-echo" ? 2 : 1)) return false;
+  return watchdog.every((binding2) => portOf(authored(binding2)) === watchPortFor(kind2, binding2, watch2));
 }
 function watchedPortsMatch(kind2, bindings, type) {
   if (kind2 === "heartbeat") {
-    return bindings.every((binding) => type?.heartbeats?.some((routine) => routine.output === portOf(authored(binding))) === true);
+    return bindings.every((binding2) => type?.heartbeats?.some((routine) => routine.output === portOf(authored(binding2))) === true);
   }
-  return bindings.length === 2 && bindings.some((binding) => binding.phase === "request") && bindings.some((binding) => binding.phase === "reply");
+  return bindings.length === 2 && bindings.some((binding2) => binding2.phase === "request") && bindings.some((binding2) => binding2.phase === "reply");
 }
-function monitoringIssues(connector, typeOf, forRun) {
-  const { kind: kind2 } = connector;
-  const { watchdog, watched } = monitoringSides(connector);
+function monitoringIssues(connector2, typeOf, forRun) {
+  const { kind: kind2 } = connector2;
+  const { watchdog, watched } = monitoringSides(connector2);
   const issues = /* @__PURE__ */ new Set();
   const owner2 = soleWatchdog(watchdog);
   if (watchdog.length ? owner2 === void 0 : forRun) issues.add(watchRules.oneWatchdog);
@@ -1708,56 +2996,56 @@ function monitoringIssues(connector, typeOf, forRun) {
   }
   return [...issues];
 }
-function monitoringLegs(connector) {
-  const { watchdog, watched } = monitoringSides(connector);
+function monitoringLegs(connector2) {
+  const { watchdog, watched } = monitoringSides(connector2);
   const legs = [];
   for (const bindings of watched.values()) {
-    for (const binding of bindings) {
-      const partner = watchdog.find((candidate) => candidate.phase === binding.phase);
+    for (const binding2 of bindings) {
+      const partner = watchdog.find((candidate) => candidate.phase === binding2.phase);
       if (!partner) continue;
-      legs.push(binding.direction === "output" ? { from: partner, to: binding } : { from: binding, to: partner });
+      legs.push(binding2.direction === "output" ? { from: partner, to: binding2 } : { from: binding2, to: partner });
     }
   }
   return legs;
 }
-function withWatchdogTimeout(connector, typeOf) {
-  if (connector.kind !== "ping-echo") return connector;
-  const owner2 = soleWatchdog(monitoringSides({ kind: connector.kind, attachments: byExpandedEndpoint(connector.attachments) }).watchdog);
+function withWatchdogTimeout(connector2, typeOf) {
+  if (connector2.kind !== "ping-echo") return connector2;
+  const owner2 = soleWatchdog(monitoringSides({ kind: connector2.kind, attachments: byExpandedEndpoint(connector2.attachments) }).watchdog);
   const timeoutMs = owner2 === void 0 ? void 0 : typeOf(owner2)?.watch?.timeoutMs;
-  if (timeoutMs === void 0) return connector;
-  const elements = connector.elements.map((element) => element.element === "reply" ? { ...element, timeoutMs } : element);
-  return { ...connector, elements };
+  if (timeoutMs === void 0) return connector2;
+  const elements = connector2.elements.map((element) => element.element === "reply" ? { ...element, timeoutMs } : element);
+  return { ...connector2, elements };
 }
-function detectionBounds(watch, travelMs, answerMs = 0) {
-  const [interval, timeout, travel, answer] = [watch.intervalMs, watch.timeoutMs, travelMs, answerMs].map(ticks);
-  const bounds = watch.method === "ping-echo" ? [Math.max(0, timeout - travel - answer), interval + timeout] : [timeout + travel - interval, timeout + travel];
-  return { minMs: milliseconds(bounds[0]), maxMs: milliseconds(bounds[1]) };
+function detectionBounds(watch2, travelMs, answerMs = 0) {
+  const [interval, timeout, travel, answer] = [watch2.intervalMs, watch2.timeoutMs, travelMs, answerMs].map(ticks);
+  const bounds = watch2.method === "ping-echo" ? [Math.max(0, timeout - travel - answer), interval + timeout] : [timeout + travel - interval, timeout + travel];
+  return { minMs: milliseconds2(bounds[0]), maxMs: milliseconds2(bounds[1]) };
 }
 function monitoringExpectations(model, connectors) {
   const types = new Map(model.types.map((type) => [type.id, type]));
   const instances = new Map(model.instances.map((instance) => [instance.id, instance]));
   const typeOf = (member) => types.get(instances.get(member)?.type ?? "");
-  return connectors.flatMap((connector) => {
-    if (!isMonitoringKind(connector.kind)) return [];
-    const method = connector.kind;
-    const { watchdog: sides, watched } = monitoringSides({ kind: method, attachments: byExpandedEndpoint(connector.attachments) });
+  return connectors.flatMap((connector2) => {
+    if (!isMonitoringKind(connector2.kind)) return [];
+    const method = connector2.kind;
+    const { watchdog: sides, watched } = monitoringSides({ kind: method, attachments: byExpandedEndpoint(connector2.attachments) });
     const watchdog = soleWatchdog(sides);
-    const watch = watchdog === void 0 ? void 0 : typeOf(watchdog)?.watch;
-    if (watchdog === void 0 || !watch) return [];
-    const delay = connector.elements.find((element) => element.element === "transfer")?.delayMs ?? 0;
-    return [...watched].flatMap(([component, bindings]) => {
-      const request = bindings.find((binding) => binding.phase !== "reply");
-      const [from, to] = method === "ping-echo" ? [watchdog, component] : [component, watchdog];
+    const watch2 = watchdog === void 0 ? void 0 : typeOf(watchdog)?.watch;
+    if (watchdog === void 0 || !watch2) return [];
+    const delay = connector2.elements.find((element) => element.element === "transfer")?.delayMs ?? 0;
+    return [...watched].flatMap(([component2, bindings]) => {
+      const request = bindings.find((binding2) => binding2.phase !== "reply");
+      const [from, to] = method === "ping-echo" ? [watchdog, component2] : [component2, watchdog];
       const transit = messageTransit(model, instances.get(from).host, instances.get(to).host, request.event);
       if (!transit) return [];
-      const travelMs = milliseconds(ticks(delay) + ticks(transit.ms));
-      const answerMs = method === "ping-echo" ? longestAnswer(typeOf(component), portOf(request.endpoint)) : 0;
-      return [{ watchdog, component, method, travelMs, answerMs, ...detectionBounds(watch, travelMs, answerMs) }];
+      const travelMs = milliseconds2(ticks(delay) + ticks(transit.ms));
+      const answerMs = method === "ping-echo" ? longestAnswer(typeOf(component2), portOf(request.endpoint)) : 0;
+      return [{ watchdog, component: component2, method, travelMs, answerMs, ...detectionBounds(watch2, travelMs, answerMs) }];
     });
   });
 }
 function longestAnswer(type, input) {
-  const durations = (type?.handlers ?? []).filter((handler) => handler.input === input).flatMap((handler) => handler.outcomes.map((outcome) => outcome.durationMs));
+  const durations = (type?.handlers ?? []).filter((handler2) => handler2.input === input).flatMap((handler2) => handler2.outcomes.map((outcome2) => outcome2.durationMs));
   return Math.max(0, ...durations);
 }
 
@@ -1837,20 +3125,20 @@ function renameOwner(address, newOwner) {
   return `${newOwner}.${address.split(".")[1]}`;
 }
 function findConnection(model, args, parameter) {
-  return model.connections.find((link) => link.id === args[parameter]);
+  return model.connections.find((link2) => link2.id === args[parameter]);
 }
-function findInstance(model, args, reference) {
-  const id2 = "named" in reference ? args[reference.named] : findConnection(model, args, reference.receiverOf)?.to.split(".")[0];
-  return model.instances.find((instance) => instance.id === id2);
+function findInstance(model, args, reference2) {
+  const id3 = "named" in reference2 ? args[reference2.named] : findConnection(model, args, reference2.receiverOf)?.to.split(".")[0];
+  return model.instances.find((instance) => instance.id === id3);
 }
 function replicaPool(model, ingress) {
-  const routes = model.connections.filter((link) => link.from === ingress.from);
+  const routes = model.connections.filter((link2) => link2.from === ingress.from);
   const instances = new Map(model.instances.map((instance) => [instance.id, instance]));
-  return { routes, participants: routes.map((link) => instances.get(instanceOwner(link.to))) };
+  return { routes, participants: routes.map((link2) => instances.get(instanceOwner(link2.to))) };
 }
 function validatePlacements(model, ingress, placements, distinct) {
   const { participants } = replicaPool(model, ingress);
-  const hosts = new Set(model.hosts.map((host) => host.id));
+  const hosts = new Set(model.hosts.map((host2) => host2.id));
   const allocated = new Set(participants.map((instance) => instance.host));
   if (!Array.isArray(placements) || placements.length === 0) {
     return { path: "replicas", message: "Name at least one new replica and its existing host." };
@@ -1859,31 +3147,31 @@ function validatePlacements(model, ingress, placements, distinct) {
     return { path: "replicas", message: "The existing pool already shares a physical host." };
   }
   const names = new Set(model.instances.map((instance) => instance.id));
-  for (const placement of placements) {
-    if (!placement || typeof placement.id !== "string" || names.has(placement.id) || !hosts.has(placement.host)) {
+  for (const placement2 of placements) {
+    if (!placement2 || typeof placement2.id !== "string" || names.has(placement2.id) || !hosts.has(placement2.host)) {
       return { path: "replicas", message: "Each replica needs an unused identifier and an existing host." };
     }
-    if (distinct && allocated.has(placement.host)) {
-      return { path: "replicas", message: `Host ${placement.host} already carries a replica. Choose a distinct host or allow co-location explicitly.` };
+    if (distinct && allocated.has(placement2.host)) {
+      return { path: "replicas", message: `Host ${placement2.host} already carries a replica. Choose a distinct host or allow co-location explicitly.` };
     }
-    names.add(placement.id);
-    allocated.add(placement.host);
+    names.add(placement2.id);
+    allocated.add(placement2.host);
   }
 }
 function outputExists(model, address) {
   if (typeof address !== "string") return false;
-  const [id2, port, extra] = address.split(".");
-  const type = model.instances.find((instance) => instance.id === id2)?.type;
-  return extra === void 0 && !!model.types.find((item) => item.id === type)?.outputs.some((output) => output.id === port);
+  const [id3, port2, extra] = address.split(".");
+  const type = model.instances.find((instance) => instance.id === id3)?.type;
+  return extra === void 0 && !!model.types.find((item) => item.id === type)?.outputs.some((output) => output.id === port2);
 }
 function checkPredicate(model, args, predicate, namedBindings2) {
   switch (predicate.kind) {
     case "point-bindings-only": {
       const instance = findInstance(model, args, predicate.instance);
-      const connector = instance && namedBindings2.get(instance.id);
-      if (connector) return {
+      const connector2 = instance && namedBindings2.get(instance.id);
+      if (connector2) return {
         path: "instanceId",
-        message: `The named connector ${connector} attaches to this instance. This tactic copies point bindings. Place and attach replicas explicitly for this protocol.`
+        message: `The named connector ${connector2} attaches to this instance. This tactic copies point bindings. Place and attach replicas explicitly for this protocol.`
       };
       break;
     }
@@ -1895,7 +3183,7 @@ function checkPredicate(model, args, predicate, namedBindings2) {
       const ingress = findConnection(model, args, predicate.ingress);
       if (!ingress || !instance) return { path: predicate.ingress, message: "Choose an existing incoming connection to the template instance." };
       const { participants, routes } = replicaPool(model, ingress);
-      if (instanceOwner(ingress.to) !== instance.id || participants.some((item) => item.type !== instance.type) || routes.some((link) => link.to.split(".")[1] !== ingress.to.split(".")[1]) || participants.some((item) => item.id === instanceOwner(ingress.from)) || ingress.mode !== "dispatch" && routes.length !== 1) {
+      if (instanceOwner(ingress.to) !== instance.id || participants.some((item) => item.type !== instance.type) || routes.some((link2) => link2.to.split(".")[1] !== ingress.to.split(".")[1]) || participants.some((item) => item.id === instanceOwner(ingress.from)) || ingress.mode !== "dispatch" && routes.length !== 1) {
         return { path: predicate.ingress, message: "Choose a direct single-delivery ingress from outside the pool to the template input." };
       }
       break;
@@ -1906,8 +3194,8 @@ function checkPredicate(model, args, predicate, namedBindings2) {
       break;
     }
     case "no-self-binding": {
-      const id2 = findInstance(model, args, predicate.instance)?.id;
-      if (id2 && model.connections.some((link) => instanceOwner(link.from) === id2 && instanceOwner(link.to) === id2)) {
+      const id3 = findInstance(model, args, predicate.instance)?.id;
+      if (id3 && model.connections.some((link2) => instanceOwner(link2.from) === id3 && instanceOwner(link2.to) === id3)) {
         return { path: "instanceId", message: "The template has a self-connection. Bind that feedback explicitly before replicating." };
       }
       break;
@@ -1923,17 +3211,17 @@ function checkPredicate(model, args, predicate, namedBindings2) {
       break;
     }
     case "blocking-branch": {
-      const link = findConnection(model, args, predicate.link);
-      if (link?.mode !== "call" || instanceOwner(link.from) === instanceOwner(link.to)) {
+      const link2 = findConnection(model, args, predicate.link);
+      if (link2?.mode !== "call" || instanceOwner(link2.from) === instanceOwner(link2.to)) {
         return { path: predicate.link, message: "Choose a blocking call to a separate consumer." };
       }
       break;
     }
     case "observation-exists": {
-      const workload = model.workloads.find((item) => item.id === args[predicate.workload]);
-      if (!workload) return { path: predicate.workload, message: "Choose the workload that records the original obligation." };
+      const workload2 = model.workloads.find((item) => item.id === args[predicate.workload]);
+      if (!workload2) return { path: predicate.workload, message: "Choose the workload that records the original obligation." };
       const output = args[predicate.output];
-      if (output === workload.completion || !outputExists(model, output)) {
+      if (output === workload2.completion || !outputExists(model, output)) {
         return { path: predicate.output, message: "Choose a valid branch output different from the original completion output." };
       }
       const deadline = args[predicate.deadline];
@@ -1952,79 +3240,79 @@ function snapshot(value) {
 function copyModel(model) {
   return JSON.parse(JSON.stringify(model));
 }
-function uniqueConnectionId(model, original, replica) {
-  const used = new Set(model.connections.map((link) => link.id));
-  const stem = `${original}-${replica}`;
-  let id2 = stem.slice(0, 40);
-  for (let i = 2; used.has(id2); i += 1) {
+function uniqueConnectionId(model, original, replica2) {
+  const used = new Set(model.connections.map((link2) => link2.id));
+  const stem = `${original}-${replica2}`;
+  let id3 = stem.slice(0, 40);
+  for (let i = 2; used.has(id3); i += 1) {
     const suffix = `-${i}`;
-    id2 = `${stem.slice(0, 40 - suffix.length)}${suffix}`;
+    id3 = `${stem.slice(0, 40 - suffix.length)}${suffix}`;
   }
-  return id2;
+  return id3;
 }
-function addConnection(model, edits, copied, replica, endpoint) {
-  const id2 = uniqueConnectionId(model, copied.id, replica.id);
-  const link = { ...copied, id: id2, [endpoint]: renameOwner(copied[endpoint], replica.id) };
-  model.connections.push(link);
-  edits.push({ kind: "add", collection: "connections", id: id2, after: link, copiedFrom: { sourceId: copied.id, replicaId: replica.id } });
-  return link;
+function addConnection(model, edits, copied, replica2, endpoint) {
+  const id3 = uniqueConnectionId(model, copied.id, replica2.id);
+  const link2 = { ...copied, id: id3, [endpoint]: renameOwner(copied[endpoint], replica2.id) };
+  model.connections.push(link2);
+  edits.push({ kind: "add", collection: "connections", id: id3, after: link2, copiedFrom: { sourceId: copied.id, replicaId: replica2.id } });
+  return link2;
 }
 function carryDispatchWeights(model, edits, original, copies) {
   const from = model.instances.find((instance) => instance.id === instanceOwner(original.from));
   const type = model.types.find((item) => item.id === from?.type);
-  const routing = type?.routes?.find((route2) => route2.output === original.from.split(".")[1]);
+  const routing = type?.routes?.find((route3) => route3.output === original.from.split(".")[1]);
   const weights = routing?.weights;
   if (!type || !routing || !weights || !Object.hasOwn(weights, original.to)) return;
-  routing.weights = { ...weights, ...Object.fromEntries(copies.map((link) => [link.to, weights[original.to]])) };
+  routing.weights = { ...weights, ...Object.fromEntries(copies.map((link2) => [link2.to, weights[original.to]])) };
   edits.push({ kind: "replace", collection: "types", id: type.id, field: "routing weights", before: weights, after: routing.weights });
 }
 function copyMonitoringAttachments(model, edits, source, replicas) {
   const connectorTypes = new Map((model.connectorTypes ?? []).map((type) => [type.id, type]));
-  for (const connector of model.connectorInstances ?? []) {
-    const type = connectorTypes.get(connector.type);
-    const roles = new Map(type?.roles.map((role2) => [role2.id, role2]));
-    const watched = connector.attachments.filter((binding) => {
-      const role2 = roles.get(binding.role);
-      return instanceOwner(binding.endpoint) === source.id && role2 !== void 0 && isWatchedAttachment(type.kind, role2);
+  for (const connector2 of model.connectorInstances ?? []) {
+    const type = connectorTypes.get(connector2.type);
+    const roles = new Map(type?.roles.map((role3) => [role3.id, role3]));
+    const watched = connector2.attachments.filter((binding2) => {
+      const role3 = roles.get(binding2.role);
+      return instanceOwner(binding2.endpoint) === source.id && role3 !== void 0 && isWatchedAttachment(type.kind, role3);
     });
     if (watched.length === 0) continue;
-    const before = connector.attachments;
-    connector.attachments = [
+    const before = connector2.attachments;
+    connector2.attachments = [
       ...before,
-      ...replicas.flatMap((replica) => watched.map((binding) => ({ ...binding, endpoint: renameOwner(binding.endpoint, replica.id) })))
+      ...replicas.flatMap((replica2) => watched.map((binding2) => ({ ...binding2, endpoint: renameOwner(binding2.endpoint, replica2.id) })))
     ];
-    edits.push({ kind: "replace", collection: "connectorInstances", id: connector.id, field: "attachments", before, after: connector.attachments });
+    edits.push({ kind: "replace", collection: "connectorInstances", id: connector2.id, field: "attachments", before, after: connector2.attachments });
   }
 }
-function applyOperation(model, args, operation, edits) {
-  switch (operation.kind) {
+function applyOperation(model, args, operation2, edits) {
+  switch (operation2.kind) {
     case "copy-instances": {
-      const source = findInstance(model, args, operation.source);
+      const source = findInstance(model, args, operation2.source);
       const streams = new Set(model.instances.map((instance) => instance.streamId ?? instance.id));
-      for (const replica of args[operation.placements]) {
-        const preferredStream = replica.streamId ?? replica.id;
+      for (const replica2 of args[operation2.placements]) {
+        const preferredStream = replica2.streamId ?? replica2.id;
         let streamId = preferredStream;
         for (let suffix = 2; streams.has(streamId); suffix += 1) streamId = `replica/${preferredStream}/${suffix}`;
         streams.add(streamId);
-        const instance = { ...source, id: replica.id, host: replica.host, streamId };
+        const instance = { ...source, id: replica2.id, host: replica2.host, streamId };
         model.instances.push(instance);
-        edits.push({ kind: "add", collection: "instances", id: instance.id, after: instance, copiedFrom: { sourceId: source.id, replicaId: replica.id } });
+        edits.push({ kind: "add", collection: "instances", id: instance.id, after: instance, copiedFrom: { sourceId: source.id, replicaId: replica2.id } });
       }
       break;
     }
     case "copy-outgoing-bindings": {
-      const source = findInstance(model, args, operation.source);
-      const outgoing = model.connections.filter((link) => instanceOwner(link.from) === source.id);
-      for (const replica of args[operation.placements]) {
-        for (const link of outgoing) addConnection(model, edits, link, replica, "from");
+      const source = findInstance(model, args, operation2.source);
+      const outgoing = model.connections.filter((link2) => instanceOwner(link2.from) === source.id);
+      for (const replica2 of args[operation2.placements]) {
+        for (const link2 of outgoing) addConnection(model, edits, link2, replica2, "from");
       }
       break;
     }
     case "copy-monitoring-attachments":
-      copyMonitoringAttachments(model, edits, findInstance(model, args, operation.source), args[operation.placements]);
+      copyMonitoringAttachments(model, edits, findInstance(model, args, operation2.source), args[operation2.placements]);
       break;
     case "set-dispatch-mode": {
-      const ingress = findConnection(model, args, operation.ingress);
+      const ingress = findConnection(model, args, operation2.ingress);
       if (ingress.mode !== "dispatch") {
         edits.push({ kind: "replace", collection: "connections", id: ingress.id, field: "mode", before: ingress.mode, after: "dispatch" });
         ingress.mode = "dispatch";
@@ -2032,26 +3320,26 @@ function applyOperation(model, args, operation, edits) {
       break;
     }
     case "copy-dispatch-bindings": {
-      const ingress = findConnection(model, args, operation.ingress);
-      const copies = args[operation.placements].map((replica) => addConnection(model, edits, ingress, replica, "to"));
+      const ingress = findConnection(model, args, operation2.ingress);
+      const copies = args[operation2.placements].map((replica2) => addConnection(model, edits, ingress, replica2, "to"));
       carryDispatchWeights(model, edits, ingress, copies);
       break;
     }
     case "set-waiting-capacity": {
-      const instance = findInstance(model, args, operation.instance);
-      const value = args[operation.value];
+      const instance = findInstance(model, args, operation2.instance);
+      const value = args[operation2.value];
       if (instance.queue === value) break;
       edits.push({ kind: "replace", collection: "instances", id: instance.id, field: "queue", before: instance.queue, after: value });
       instance.queue = value;
       break;
     }
     case "replace-connection-mode": {
-      const link = findConnection(model, args, operation.link);
-      const delay = args[operation.delay];
-      edits.push({ kind: "replace", collection: "connections", id: link.id, field: "mode", before: link.mode, after: operation.mode });
-      if (link.delayMs !== delay) edits.push({ kind: "replace", collection: "connections", id: link.id, field: "delayMs", before: link.delayMs, after: delay });
-      link.mode = operation.mode;
-      link.delayMs = delay;
+      const link2 = findConnection(model, args, operation2.link);
+      const delay = args[operation2.delay];
+      edits.push({ kind: "replace", collection: "connections", id: link2.id, field: "mode", before: link2.mode, after: operation2.mode });
+      if (link2.delayMs !== delay) edits.push({ kind: "replace", collection: "connections", id: link2.id, field: "delayMs", before: link2.delayMs, after: delay });
+      link2.mode = operation2.mode;
+      link2.delayMs = delay;
       break;
     }
   }
@@ -2060,14 +3348,14 @@ function materializeConsequences(model, args, definition) {
   return definition.consequences.flatMap(({ scope, ...consequence }) => {
     switch (scope) {
       case "workloads":
-        return model.workloads.map((workload) => ({ ...consequence, workloadId: workload.id }));
+        return model.workloads.map((workload2) => ({ ...consequence, workloadId: workload2.id }));
       case "named-instance":
         return [{ ...consequence, instanceId: args.instanceId }];
       case "selected-workload":
         return [{ ...consequence, workloadId: args.workloadId }];
       case "replica-ingress": {
         const ingress = findConnection(model, args, "ingressConnectionId");
-        return [{ ...consequence, destinations: args.replicas.map((replica) => renameOwner(ingress.to, replica.id)) }];
+        return [{ ...consequence, destinations: args.replicas.map((replica2) => renameOwner(ingress.to, replica2.id)) }];
       }
       case "observed-branch":
         return [{
@@ -2090,26 +3378,26 @@ function planTactic(model, request, namedBindings2 = /* @__PURE__ */ new Map()) 
   if (issues.length) throw new TacticApplicationError(issues);
   const after = copyModel(model);
   const edits = [];
-  for (const operation of definition.operations) applyOperation(after, request, operation, edits);
+  for (const operation2 of definition.operations) applyOperation(after, request, operation2, edits);
   const postconditions = [...validateModel(after), ...validateRouting(after)];
   if (postconditions.length) throw new TacticApplicationError(postconditions);
   return snapshot({ id: request.id, before: copyModel(model), after, edits, consequences: materializeConsequences(model, request, definition) });
 }
-function branchEvidence(result, observation) {
+function branchEvidence(result, observation2) {
   if (result.traceTruncated) return { value: null };
   const arrivals = /* @__PURE__ */ new Map();
   const emissions = /* @__PURE__ */ new Map();
   for (const entry of result.trace) {
     if (entry.request === null) continue;
-    if (entry.event === "Arrival" && (entry.definition === observation.workloadId || entry.detail === `Workload ${observation.workloadId}`)) {
+    if (entry.event === "Arrival" && (entry.definition === observation2.workloadId || entry.detail === `Workload ${observation2.workloadId}`)) {
       const start = result.experiment.observationStartMs ?? 0;
       const end = result.experiment.observationEndMs ?? result.experiment.horizonMs;
-      if (entry.timeMs >= start && entry.timeMs < end && entry.timeMs + observation.withinMs <= result.experiment.horizonMs) {
+      if (entry.timeMs >= start && entry.timeMs < end && entry.timeMs + observation2.withinMs <= result.experiment.horizonMs) {
         arrivals.set(entry.request, entry.timeMs);
       }
-    } else if (entry.event === "Output" && entry.subject === observation.output) {
+    } else if (entry.event === "Output" && entry.subject === observation2.output) {
       const start = arrivals.get(entry.request);
-      if (start !== void 0 && entry.timeMs - start <= observation.withinMs) {
+      if (start !== void 0 && entry.timeMs - start <= observation2.withinMs) {
         emissions.set(entry.request, (emissions.get(entry.request) ?? 0) + 1);
       }
     }
@@ -2136,11 +3424,11 @@ function recordedWaiting(result, instanceId) {
   }
   return waitTimes.length ? waitTimes.reduce((total, value) => total + value, 0) / waitTimes.length : null;
 }
-function matchingDispatch(entry, observation) {
-  return entry.event === "Dispatched" && (observation.destinations?.includes(entry.subject) ?? false);
+function matchingDispatch(entry, observation2) {
+  return entry.event === "Dispatched" && (observation2.destinations?.includes(entry.subject) ?? false);
 }
 function measuredConsequence(result, definition) {
-  const workload = result.simulated.workloads.find((item) => item.id === definition.workloadId);
+  const workload2 = result.simulated.workloads.find((item) => item.id === definition.workloadId);
   switch (definition.metric) {
     case "dispatch-attempts":
       return { value: result.traceTruncated ? null : result.trace.filter((entry) => matchingDispatch(entry, definition)).length };
@@ -2151,9 +3439,9 @@ function measuredConsequence(result, definition) {
     case "mean-energy-j":
       return { value: result.simulated.energyJ.mean };
     case "p95-latency-ms":
-      return { value: workload?.latency.p95Ms ?? null };
+      return { value: workload2?.latency.p95Ms ?? null };
     case "deadline-fraction":
-      return { value: (workload?.successfulDeadlineProbability ?? workload?.deadlineProbability)?.mean ?? null };
+      return { value: (workload2?.successfulDeadlineProbability ?? workload2?.deadlineProbability)?.mean ?? null };
     case "branch-completions":
       return definition.observation ? branchEvidence(result, definition.observation) : { value: null };
   }
@@ -2250,28 +3538,28 @@ function settingTargets(elements) {
   if (reply) keys.add("replyDelayMs").add("blocking");
   return keys;
 }
-function applySettings(elements, settings = {}) {
+function applySettings(elements, settings2 = {}) {
   return elements.map((element) => {
     switch (element.element) {
       case "transfer":
-        return settings.delayMs === void 0 ? { ...element } : { ...element, delayMs: settings.delayMs };
+        return settings2.delayMs === void 0 ? { ...element } : { ...element, delayMs: settings2.delayMs };
       case "buffer":
         if (element.scope !== "shared") return { ...element };
         return {
           ...element,
-          ...settings.capacity !== void 0 && { capacity: settings.capacity },
-          ...settings.overflow !== void 0 && { whenFull: settings.overflow === "drop" ? "drop-newest" : "block" }
+          ...settings2.capacity !== void 0 && { capacity: settings2.capacity },
+          ...settings2.overflow !== void 0 && { whenFull: settings2.overflow === "drop" ? "drop-newest" : "block" }
         };
       case "deliver":
-        return element.whenBusy === "poll" && settings.retryMs !== void 0 ? { ...element, retryMs: settings.retryMs } : { ...element };
+        return element.whenBusy === "poll" && settings2.retryMs !== void 0 ? { ...element, retryMs: settings2.retryMs } : { ...element };
       case "join":
-        return settings.timeoutMs === void 0 ? { ...element } : { ...element, timeoutMs: settings.timeoutMs };
+        return settings2.timeoutMs === void 0 ? { ...element } : { ...element, timeoutMs: settings2.timeoutMs };
       case "reply":
         return {
           ...element,
-          ...settings.timeoutMs !== void 0 && { timeoutMs: settings.timeoutMs },
-          ...settings.replyDelayMs !== void 0 && { replyDelayMs: settings.replyDelayMs },
-          ...settings.blocking !== void 0 && { callerWaits: settings.blocking }
+          ...settings2.timeoutMs !== void 0 && { timeoutMs: settings2.timeoutMs },
+          ...settings2.replyDelayMs !== void 0 && { replyDelayMs: settings2.replyDelayMs },
+          ...settings2.blocking !== void 0 && { callerWaits: settings2.blocking }
         };
       default:
         return { ...element };
@@ -2340,25 +3628,25 @@ function checkElement(value, index) {
 }
 function orderIssues(elements) {
   const issues = [];
-  const rank = (slot) => slots.findIndex(([name]) => name === slot);
+  const rank = (slot2) => slots.findIndex(([name]) => name === slot2);
   const seen = /* @__PURE__ */ new Set();
   let furthest = -1;
   for (const [index, element] of elements.entries()) {
-    const slot = slotOf(element);
-    const [, name] = slots[rank(slot)];
-    if (seen.has(slot)) {
+    const slot2 = slotOf(element);
+    const [, name] = slots[rank(slot2)];
+    if (seen.has(slot2)) {
       issues.push({ index, message: `Use one ${name}.` });
       continue;
     }
-    seen.add(slot);
-    if (rank(slot) < furthest) {
+    seen.add(slot2);
+    if (rank(slot2) < furthest) {
       issues.push({ index, message: `${name} is out of order: place it before ${slots[furthest][1]}. ${orderSentence}` });
       continue;
     }
-    furthest = rank(slot);
+    furthest = rank(slot2);
   }
-  for (const slot of ["distribute", "transfer", "deliver"]) {
-    if (!seen.has(slot)) issues.push({ message: elementRules.required.replace("{name}", slots[rank(slot)][1]) });
+  for (const slot2 of ["distribute", "transfer", "deliver"]) {
+    if (!seen.has(slot2)) issues.push({ message: elementRules.required.replace("{name}", slots[rank(slot2)][1]) });
   }
   return issues;
 }
@@ -2385,8 +3673,8 @@ function elementIssues(value, callRoles) {
 }
 
 // js/architecture-studio/named-connectors.ts
-function role(id2, direction2, event = "Event", phase2) {
-  return { id: id2, direction: direction2, event, ...phase2 && { phase: phase2 } };
+function role2(id3, direction2, event = "Event", phase2) {
+  return { id: id3, direction: direction2, event, ...phase2 && { phase: phase2 } };
 }
 function protocol(definition) {
   const roles = definition.roles.map((entry) => Object.freeze(entry));
@@ -2401,47 +3689,47 @@ var fanout2 = { input: 64, output: 64 };
 var namedConnectorProtocols = Object.freeze({
   broadcast: protocol({
     label: "Broadcast",
-    roles: [role("sender", "input"), role("receiver", "output")],
+    roles: [role2("sender", "input"), role2("receiver", "output")],
     defaults: { delayMs: 0 },
     maximum: fanout2
   }),
   "publish-subscribe": protocol({
     label: "Publish\u2013subscribe",
-    roles: [role("publisher", "input"), role("subscriber", "output")],
+    roles: [role2("publisher", "input"), role2("subscriber", "output")],
     defaults: { delayMs: 0 },
     maximum: fanout2
   }),
   pipe: protocol({
     label: "Pipe",
-    roles: [role("writer", "input"), role("reader", "output")],
+    roles: [role2("writer", "input"), role2("reader", "output")],
     defaults: { delayMs: 0, capacity: 8 },
     maximum: { input: 1, output: 1 }
   }),
   "message-queue": protocol({
     label: "Message queue",
-    roles: [role("producer", "input"), role("consumer", "output")],
+    roles: [role2("producer", "input"), role2("consumer", "output")],
     defaults: { delayMs: 0, capacity: 8, overflow: "drop", retryMs: 1 },
     maximum: { input: 64, output: 1 }
   }),
   "competing-queue": protocol({
     label: "Competing consumers",
-    roles: [role("producer", "input"), role("consumer", "output")],
+    roles: [role2("producer", "input"), role2("consumer", "output")],
     defaults: { delayMs: 0, capacity: 8, overflow: "drop", retryMs: 1 },
     maximum: fanout2
   }),
   "correlated-join": protocol({
     label: "Join",
-    roles: [role("branch", "input"), role("complete", "output")],
+    roles: [role2("branch", "input"), role2("complete", "output")],
     defaults: { delayMs: 0, timeoutMs: 1e3 },
     maximum: { input: 64, output: 1 }
   }),
   "call-return": protocol({
     label: "Call\u2013return",
     roles: [
-      role("caller", "input", "Request", "request"),
-      role("callee", "output", "Request", "request"),
-      role("response", "input", "Reply", "reply"),
-      role("return", "output", "Reply", "reply")
+      role2("caller", "input", "Request", "request"),
+      role2("callee", "output", "Request", "request"),
+      role2("response", "input", "Reply", "reply"),
+      role2("return", "output", "Reply", "reply")
     ],
     defaults: { delayMs: 0, replyDelayMs: 0, timeoutMs: 1e3, blocking: true },
     maximum: fanout2
@@ -2450,23 +3738,23 @@ var namedConnectorProtocols = Object.freeze({
   "ping-echo": protocol({
     label: "Ping/echo",
     roles: [
-      role("watchdog", "input", "Ping", "request"),
-      role("monitored", "output", "Ping", "request"),
-      role("answer", "input", "Echo", "reply"),
-      role("report", "output", "Echo", "reply")
+      role2("watchdog", "input", "Ping", "request"),
+      role2("monitored", "output", "Ping", "request"),
+      role2("answer", "input", "Echo", "reply"),
+      role2("report", "output", "Echo", "reply")
     ],
     defaults: { delayMs: 0, replyDelayMs: 0 },
     maximum: fanout2
   }),
   heartbeat: protocol({
     label: "Heartbeat",
-    roles: [role("monitored", "input", "Heartbeat"), role("watchdog", "output", "Heartbeat")],
+    roles: [role2("monitored", "input", "Heartbeat"), role2("watchdog", "output", "Heartbeat")],
     defaults: { delayMs: 0 },
     maximum: fanout2
   })
 });
 var identifier = /^[A-Za-z][A-Za-z0-9_-]{0,39}$/;
-var id = (value) => typeof value === "string" && identifier.test(value);
+var id2 = (value) => typeof value === "string" && identifier.test(value);
 var row2 = (value) => Boolean(value && typeof value === "object" && !Array.isArray(value));
 var kind = (value) => typeof value === "string" && Object.hasOwn(namedConnectorProtocols, value);
 var direction = (value) => value === "input" || value === "output";
@@ -2477,9 +3765,9 @@ function records2(value, path2, report, limit = 64) {
     report(path2, `Enter a list of up to ${limit} records.`);
     return [];
   }
-  return value.flatMap((record2, index) => {
+  return value.flatMap((record3, index) => {
     const field2 = `${path2}[${index}]`;
-    if (row2(record2)) return [[record2, field2]];
+    if (row2(record3)) return [[record3, field2]];
     report(field2, "Enter an object.");
     return [];
   });
@@ -2489,18 +3777,18 @@ function settingProblem(key, setting, elements, kind2) {
   if (isMonitoringKind(kind2) && key === "timeoutMs") return watchRules.watchdogTimeout;
   if (isMonitoringKind(kind2) && key === "blocking") return "This setting is unavailable for the selected protocol.";
   if (!settingTargets(elements).has(key)) return "This setting is unavailable for the selected protocol.";
-  const number = typeof setting === "number" && Number.isFinite(setting);
+  const number2 = typeof setting === "number" && Number.isFinite(setting);
   switch (key) {
     case "capacity":
-      if (number && Number.isInteger(setting) && setting === 0) return "A buffered connector holds at least one item.";
-      return number && Number.isInteger(setting) && setting >= 1 && setting <= 1e4 ? void 0 : "Enter a capacity from 1 to 10000 items.";
+      if (number2 && Number.isInteger(setting) && setting === 0) return "A buffered connector holds at least one item.";
+      return number2 && Number.isInteger(setting) && setting >= 1 && setting <= 1e4 ? void 0 : "Enter a capacity from 1 to 10000 items.";
     case "overflow":
       return setting === "drop" || setting === "block" ? void 0 : "Choose drop or block.";
     case "blocking":
       return typeof setting === "boolean" ? void 0 : "Enter true or false.";
     default: {
       const minimum = key === "retryMs" || key === "timeoutMs" ? Number.MIN_VALUE : 0;
-      return number && setting >= minimum && setting <= 1e12 ? void 0 : "Enter a finite time in milliseconds within the supported range.";
+      return number2 && setting >= minimum && setting <= 1e12 ? void 0 : "Enter a finite time in milliseconds within the supported range.";
     }
   }
 }
@@ -2521,27 +3809,27 @@ function checkSettings(value, elements, kind2, path2, report) {
 function checkRoles(value, protocol2, path2, report) {
   const roles = [];
   const names = /* @__PURE__ */ new Set();
-  for (const [role2, field2] of records2(value, path2, report, protocol2.roles.length)) {
-    const { id: name, direction: orientation, event, phase: stage } = role2;
-    if (!id(name) || names.has(name)) report(`${field2}.id`, "Use a unique role identifier.");
+  for (const [role3, field2] of records2(value, path2, report, protocol2.roles.length)) {
+    const { id: name, direction: orientation, event, phase: stage } = role3;
+    if (!id2(name) || names.has(name)) report(`${field2}.id`, "Use a unique role identifier.");
     else names.add(name);
     if (!direction(orientation)) report(`${field2}.direction`, "Choose input or output from the connector\u2019s perspective.");
-    if (!id(event)) report(`${field2}.event`, "Name an event type.");
+    if (!id2(event)) report(`${field2}.event`, "Name an event type.");
     if (!protocol2.roles.some((candidate) => candidate.phase === stage)) report(`${field2}.phase`, "Choose a phase used by this protocol.");
-    if (id(name) && direction(orientation) && id(event)) roles.push({ id: name, direction: orientation, event, ...phase(stage) && { phase: stage } });
+    if (id2(name) && direction(orientation) && id2(event)) roles.push({ id: name, direction: orientation, event, ...phase(stage) && { phase: stage } });
   }
   for (const expected of protocol2.roles) {
-    const count = roles.filter((role2) => role2.direction === expected.direction && role2.phase === expected.phase).length;
+    const count = roles.filter((role3) => role3.direction === expected.direction && role3.phase === expected.phase).length;
     if (count !== 1) report(path2, `Declare one ${expected.phase ? `${expected.phase} ` : ""}${expected.direction} role.`);
   }
-  for (const input of roles.filter((role2) => role2.direction === "input")) {
-    const output = roles.find((role2) => role2.direction === "output" && role2.phase === input.phase);
+  for (const input of roles.filter((role3) => role3.direction === "input")) {
+    const output = roles.find((role3) => role3.direction === "output" && role3.phase === input.phase);
     if (output && output.event !== input.event) report(path2, "The input and output for the same phase must carry the same event type.");
   }
   return roles;
 }
 function checkElements(value, protocol2, path2, report) {
-  const issues = elementIssues(value, protocol2.roles.some((role2) => role2.phase !== void 0));
+  const issues = elementIssues(value, protocol2.roles.some((role3) => role3.phase !== void 0));
   for (const { index, field: field2, message } of issues) {
     report(index === void 0 ? path2 : `${path2}[${index}]${field2 === void 0 ? "" : `.${field2}`}`, message);
   }
@@ -2549,9 +3837,9 @@ function checkElements(value, protocol2, path2, report) {
 }
 function readTypes(value, report) {
   const result = /* @__PURE__ */ new Map();
-  for (const [record2, path2] of records2(value === void 0 ? [] : value, "connectorTypes", report)) {
-    const { id: name, kind: program, roles, settings, elements } = record2;
-    if (!id(name) || result.has(name)) {
+  for (const [record3, path2] of records2(value === void 0 ? [] : value, "connectorTypes", report)) {
+    const { id: name, kind: program, roles, settings: settings2, elements } = record3;
+    if (!id2(name) || result.has(name)) {
       report(`${path2}.id`, "Use a unique connector type identifier.");
       continue;
     }
@@ -2564,7 +3852,7 @@ function readTypes(value, report) {
     if (elements !== void 0 && isMonitoringKind(program)) report(`${path2}.elements`, watchRules.fixedElements);
     const authored2 = elements !== void 0 && !isMonitoringKind(program) && checkElements(elements, descriptor, `${path2}.elements`, report) ? elements : void 0;
     const pipeline = authored2 ?? presetElements(program);
-    const defaults = settings !== void 0 && checkSettings(settings, pipeline, program, `${path2}.settings`, report) ? settings : void 0;
+    const defaults = settings2 !== void 0 && checkSettings(settings2, pipeline, program, `${path2}.settings`, report) ? settings2 : void 0;
     result.set(name, { id: name, kind: program, roles: fields, settings: defaults, ...authored2 && { elements: authored2 } });
   }
   return result;
@@ -2573,7 +3861,7 @@ function signatures(model) {
   const groups = [...model.types, ...model.assemblyLibrary ?? []].map((template2) => {
     const ports = /* @__PURE__ */ new Map();
     for (const direction2 of ["input", "output"]) {
-      for (const { id: id2, event } of template2[`${direction2}s`]) ports.set(id2, { direction: direction2, event });
+      for (const { id: id3, event } of template2[`${direction2}s`]) ports.set(id3, { direction: direction2, event });
     }
     return [template2, ports];
   });
@@ -2584,85 +3872,85 @@ function signatures(model) {
     ...(scope.assemblies ?? []).map((item) => [item.id, compound.get(item.definition)])
   ]);
 }
-function attachmentPort(members, endpoint) {
+function attachmentPort(members2, endpoint) {
   if (typeof endpoint !== "string") return void 0;
-  const [member, port, extra] = endpoint.split(".");
-  return extra === void 0 ? members.get(member)?.get(port) : void 0;
+  const [member, port2, extra] = endpoint.split(".");
+  return extra === void 0 ? members2.get(member)?.get(port2) : void 0;
 }
-function readAttachments(value, type, members, connector, report) {
-  const roles = new Map(type.roles.map((role2) => [role2.id, role2]));
+function readAttachments(value, type, members2, connector2, report) {
+  const roles = new Map(type.roles.map((role3) => [role3.id, role3]));
   const subscribes = elementPipeline(connectorElements(type)).distribute.to === "matching";
   const attachments = [];
   const endpoints = /* @__PURE__ */ new Set();
-  for (const [binding, field2] of records2(value, connector.path, report, 128)) {
-    const { role: name, endpoint, match } = binding;
-    const role2 = typeof name === "string" ? roles.get(name) : void 0;
-    if (!role2) {
+  for (const [binding2, field2] of records2(value, connector2.path, report, 128)) {
+    const { role: name, endpoint, match } = binding2;
+    const role3 = typeof name === "string" ? roles.get(name) : void 0;
+    if (!role3) {
       report(`${field2}.role`, "Choose a role on the selected connector type.");
       continue;
     }
-    const port = attachmentPort(members, endpoint);
-    const required = role2.direction === "input" ? "output" : "input";
-    const roleName = `${connector.name}.${role2.id}`;
-    if (typeof endpoint !== "string" || !port) {
-      report(`${field2}.endpoint`, `Connect ${roleName} to an existing component ${required} that carries ${role2.event}.`);
+    const port2 = attachmentPort(members2, endpoint);
+    const required5 = role3.direction === "input" ? "output" : "input";
+    const roleName = `${connector2.name}.${role3.id}`;
+    if (typeof endpoint !== "string" || !port2) {
+      report(`${field2}.endpoint`, `Connect ${roleName} to an existing component ${required5} that carries ${role3.event}.`);
       continue;
     }
-    if (port.direction !== required || port.event !== role2.event) {
-      report(`${field2}.endpoint`, `${roleName} requires a component ${required} carrying ${role2.event}. ${endpoint} is an ${port.direction} carrying ${port.event}. Choose a matching port for this attachment.`);
+    if (port2.direction !== required5 || port2.event !== role3.event) {
+      report(`${field2}.endpoint`, `${roleName} requires a component ${required5} carrying ${role3.event}. ${endpoint} is an ${port2.direction} carrying ${port2.event}. Choose a matching port for this attachment.`);
       continue;
     }
     if (endpoints.has(endpoint)) report(`${field2}.endpoint`, "Attach this member port only once to this connector.");
     endpoints.add(endpoint);
-    if (match !== void 0 && (!subscribes || role2.direction !== "output" || !id(match))) {
+    if (match !== void 0 && (!subscribes || role3.direction !== "output" || !id2(match))) {
       report(`${field2}.match`, "Match one topic identifier on a subscriber attachment, or omit the match.");
     }
     attachments.push({
-      role: role2.id,
+      role: role3.id,
       endpoint,
       authoredEndpoint: endpoint,
-      direction: role2.direction,
-      event: role2.event,
-      ...role2.phase && { phase: role2.phase },
+      direction: role3.direction,
+      event: role3.event,
+      ...role3.phase && { phase: role3.phase },
       ...typeof match === "string" && { match },
       path: field2
     });
   }
   return attachments;
 }
-function checkedCounts(connector, roles, report, forRun) {
-  const { id: name, kind: kind2, attachments, path: path2 } = connector;
+function checkedCounts(connector2, roles, report, forRun) {
+  const { id: name, kind: kind2, attachments, path: path2 } = connector2;
   const field2 = `${path2}.attachments`;
-  const { join: join2, distribute, reply } = elementPipeline(connector.elements);
+  const { join: join2, distribute, reply } = elementPipeline(connector2.elements);
   if (!reply) {
     const limits = namedConnectorProtocols[kind2].maximum;
     const maximum = { input: limits.input, output: join2 ? 1 : limits.output };
     for (const direction2 of ["input", "output"]) {
-      const count = attachments.filter((binding) => binding.direction === direction2).length;
+      const count = attachments.filter((binding2) => binding2.direction === direction2).length;
       if (count > maximum[direction2]) report(field2, `This protocol accepts up to ${maximum[direction2]} ${direction2} attachment(s).`);
       const minimum = join2 && direction2 === "input" ? 2 : 1;
       if (forRun && count < minimum) {
-        const role2 = roles.find((item) => item.direction === direction2);
+        const role3 = roles.find((item) => item.direction === direction2);
         const memberDirection = direction2 === "input" ? "output" : "input";
         const ports = minimum === 1 ? `a component ${memberDirection} port` : `two distinct component ${memberDirection} ports`;
         const participants = distribute.to === "matching" ? direction2 === "input" ? " publisher" : " subscriber" : "";
         report(
           field2,
-          `Connect ${name}.${role2.id} to ${ports} carrying ${role2.event}.${participants ? ` The bus needs a${participants} before it can run.` : ""}`,
-          { connectorRole: role2.id }
+          `Connect ${name}.${role3.id} to ${ports} carrying ${role3.event}.${participants ? ` The bus needs a${participants} before it can run.` : ""}`,
+          { connectorRole: role3.id }
         );
       }
     }
     return;
   }
-  const service2 = attachments.filter((binding) => binding.phase === "request" && binding.direction === "output");
-  const response = attachments.filter((binding) => binding.phase === "reply" && binding.direction === "input");
+  const service2 = attachments.filter((binding2) => binding2.phase === "request" && binding2.direction === "output");
+  const response = attachments.filter((binding2) => binding2.phase === "reply" && binding2.direction === "input");
   if (service2.length > 1 || response.length > 1) report(field2, "A call\u2013return connector has one callee request and one callee reply attachment.");
-  const senders = attachments.filter((binding) => binding.phase === "request" && binding.direction === "input");
-  const receivers = attachments.filter((binding) => binding.phase === "reply" && binding.direction === "output");
-  for (const alternatives of [senders, receivers]) {
-    if (alternatives.length > namedConnectorProtocols[kind2].maximum.input - 1) report(field2, "Use at most 63 calling members.");
-    const memberNames = alternatives.map((binding) => owner(binding.authoredEndpoint));
+  const senders = attachments.filter((binding2) => binding2.phase === "request" && binding2.direction === "input");
+  const receivers = attachments.filter((binding2) => binding2.phase === "reply" && binding2.direction === "output");
+  for (const alternatives2 of [senders, receivers]) {
+    if (alternatives2.length > namedConnectorProtocols[kind2].maximum.input - 1) report(field2, "Use at most 63 calling members.");
+    const memberNames = alternatives2.map((binding2) => owner(binding2.authoredEndpoint));
     if (new Set(memberNames).size < memberNames.length) report(field2, "Use one request and one return port for each calling member.");
   }
   if (!forRun) return;
@@ -2670,18 +3958,18 @@ function checkedCounts(connector, roles, report, forRun) {
 }
 function checkCallPairing(name, field2, roles, { service: service2, response, senders, receivers }, report) {
   const roleFor = (phase2, direction2) => roles.find((arm) => arm.phase === phase2 && arm.direction === direction2);
-  const missing = (role2, guidance) => report(
+  const missing = (role3, guidance) => report(
     field2,
-    `Connect ${name}.${role2.id} ${guidance}`,
-    { connectorRole: role2.id }
+    `Connect ${name}.${role3.id} ${guidance}`,
+    { connectorRole: role3.id }
   );
   if (!service2) {
-    const role2 = roleFor("request", "output");
-    missing(role2, `to the callee\u2019s input port carrying ${role2.event}.`);
+    const role3 = roleFor("request", "output");
+    missing(role3, `to the callee\u2019s input port carrying ${role3.event}.`);
   }
   if (!response) {
-    const role2 = roleFor("reply", "input");
-    missing(role2, service2 ? `to a ${role2.event} output on ${owner(service2.authoredEndpoint)}, the member receiving the request.` : `to the callee\u2019s output port carrying ${role2.event}.`);
+    const role3 = roleFor("reply", "input");
+    missing(role3, service2 ? `to a ${role3.event} output on ${owner(service2.authoredEndpoint)}, the member receiving the request.` : `to the callee\u2019s output port carrying ${role3.event}.`);
   } else if (service2 && owner(response.authoredEndpoint) !== owner(service2.authoredEndpoint)) {
     report(
       `${response.path}.endpoint`,
@@ -2702,30 +3990,30 @@ function checkCallPairing(name, field2, roles, { service: service2, response, se
     return;
   }
   for (const arm of strayReturns) {
-    const role2 = roleFor("request", "input");
+    const role3 = roleFor("request", "input");
     report(
       `${arm.path}.endpoint`,
-      `${name}.${arm.role} returns to ${arm.authoredEndpoint}, whose member has no request attachment. Move this reply to a member that calls through ${name}.${role2.id}, or attach a request output from ${owner(arm.authoredEndpoint)}.`
+      `${name}.${arm.role} returns to ${arm.authoredEndpoint}, whose member has no request attachment. Move this reply to a member that calls through ${name}.${role3.id}, or attach a request output from ${owner(arm.authoredEndpoint)}.`
     );
   }
   if (!senders.length && !receivers.length) {
-    const role2 = roleFor("request", "input");
-    missing(role2, `to a caller\u2019s output port carrying ${role2.event}.`);
+    const role3 = roleFor("request", "input");
+    missing(role3, `to a caller\u2019s output port carrying ${role3.event}.`);
   }
   for (const arm of missingReturns) {
-    const role2 = roleFor("reply", "output");
-    missing(role2, `to a ${role2.event} input on ${owner(arm.authoredEndpoint)} so the reply returns to the member calling from ${arm.authoredEndpoint}.`);
+    const role3 = roleFor("reply", "output");
+    missing(role3, `to a ${role3.event} input on ${owner(arm.authoredEndpoint)} so the reply returns to the member calling from ${arm.authoredEndpoint}.`);
   }
 }
-function readScope2(scope, members, types, path2, report, componentTypes, forRun) {
+function readScope2(scope, members2, types, path2, report, componentTypes, forRun) {
   const memberTypes = new Map(scope.instances.map((instance) => [instance.id, componentTypes.get(instance.type)]));
-  const names = /* @__PURE__ */ new Set([...members.keys(), ...scope.connections.map((connection) => connection.id)]);
+  const names = /* @__PURE__ */ new Set([...members2.keys(), ...scope.connections.map((connection) => connection.id)]);
   const outputs = new Set(scope.connections.map((connection) => connection.from));
   const list = [];
   const authored2 = scope.connectorInstances === void 0 ? [] : scope.connectorInstances;
-  for (const [record2, item] of records2(authored2, `${path2}connectorInstances`, report)) {
-    const { id: name, type: typeId, attachments, settings } = record2;
-    if (!id(name) || names.has(name)) {
+  for (const [record3, item] of records2(authored2, `${path2}connectorInstances`, report)) {
+    const { id: name, type: typeId, attachments, settings: settings2 } = record3;
+    if (!id2(name) || names.has(name)) {
       report(`${item}.id`, "Choose a connector instance identifier unused in this scope.");
       continue;
     }
@@ -2735,26 +4023,26 @@ function readScope2(scope, members, types, path2, report, componentTypes, forRun
       report(`${item}.type`, "Choose a connector type declared in the library.");
       continue;
     }
-    const overrides = settings !== void 0 && checkSettings(settings, connectorElements(type), type.kind, `${item}.settings`, report) ? settings : void 0;
-    const connector = {
+    const overrides = settings2 !== void 0 && checkSettings(settings2, connectorElements(type), type.kind, `${item}.settings`, report) ? settings2 : void 0;
+    const connector2 = {
       id: name,
       type: type.id,
       kind: type.kind,
       path: item,
       elements: connectorElements(type, overrides),
-      attachments: readAttachments(attachments, type, members, { name, path: `${item}.attachments` }, report)
+      attachments: readAttachments(attachments, type, members2, { name, path: `${item}.attachments` }, report)
     };
     if (isMonitoringKind(type.kind)) {
-      for (const message of monitoringIssues(connector, (member) => memberTypes.get(member), forRun)) report(`${item}.attachments`, message);
-    } else checkedCounts(connector, type.roles, report, false);
-    for (const binding of connector.attachments) if (binding.direction === "input") claimOutput(outputs, binding, report);
-    list.push(connector);
+      for (const message of monitoringIssues(connector2, (member) => memberTypes.get(member), forRun)) report(`${item}.attachments`, message);
+    } else checkedCounts(connector2, type.roles, report, false);
+    for (const binding2 of connector2.attachments) if (binding2.direction === "input") claimOutput(outputs, binding2, report);
+    list.push(connector2);
   }
   return list;
 }
-function claimOutput(outputs, binding, report) {
-  if (outputs.has(binding.endpoint)) report(`${binding.path}.endpoint`, `${binding.authoredEndpoint} already sends through another connector. Choose a free output or detach its existing connection.`);
-  outputs.add(binding.endpoint);
+function claimOutput(outputs, binding2, report) {
+  if (outputs.has(binding2.endpoint)) report(`${binding2.path}.endpoint`, `${binding2.authoredEndpoint} already sends through another connector. Choose a free output or detach its existing connection.`);
+  outputs.add(binding2.endpoint);
 }
 function generatedCopies(expansion) {
   const direct = /* @__PURE__ */ new Map();
@@ -2765,9 +4053,9 @@ function generatedCopies(expansion) {
   return copiesOf;
 }
 function replicaAttachments(kind2, attachments, copiesOf) {
-  return attachments.filter((binding) => isWatchedAttachment(kind2, binding)).flatMap((binding) => {
-    const [member, port] = binding.endpoint.split(".");
-    return copiesOf(member).map((copy) => ({ ...binding, endpoint: `${copy}.${port}` }));
+  return attachments.filter((binding2) => isWatchedAttachment(kind2, binding2)).flatMap((binding2) => {
+    const [member, port2] = binding2.endpoint.split(".");
+    return copiesOf(member).map((copy) => ({ ...binding2, endpoint: `${copy}.${port2}` }));
   });
 }
 function expandConnectors(connectors, scope, expansion) {
@@ -2775,17 +4063,17 @@ function expandConnectors(connectors, scope, expansion) {
   const primitive = new Map(Object.entries(expansion.sourceMap.instances).filter(([, origin]) => !origin.generated && origin.scope.join("/") === key).map(([expanded, origin]) => [origin.localId, expanded]));
   const nested = new Map(expansion.occurrences.filter((member) => member.scope.length === scope.length + 1 && member.scope.slice(0, -1).join("/") === key).map((member) => [member.scope.at(-1), member]));
   const copiesOf = generatedCopies(expansion);
-  return connectors.map((connector) => {
-    const attachments = connector.attachments.map((binding) => {
-      const [member, port] = binding.authoredEndpoint.split(".");
-      const endpoint = primitive.has(member) ? `${primitive.get(member)}.${port}` : nested.get(member)?.[binding.direction === "input" ? "outputs" : "inputs"].find((candidate) => candidate.id === port)?.address;
-      return { ...binding, endpoint: endpoint ?? binding.authoredEndpoint };
+  return connectors.map((connector2) => {
+    const attachments = connector2.attachments.map((binding2) => {
+      const [member, port2] = binding2.authoredEndpoint.split(".");
+      const endpoint = primitive.has(member) ? `${primitive.get(member)}.${port2}` : nested.get(member)?.[binding2.direction === "input" ? "outputs" : "inputs"].find((candidate) => candidate.id === port2)?.address;
+      return { ...binding2, endpoint: endpoint ?? binding2.authoredEndpoint };
     });
     return {
-      ...connector,
-      reference: [...scope, connector.id].join("/"),
+      ...connector2,
+      reference: [...scope, connector2.id].join("/"),
       scope,
-      attachments: [...attachments, ...replicaAttachments(connector.kind, attachments, copiesOf)]
+      attachments: [...attachments, ...replicaAttachments(connector2.kind, attachments, copiesOf)]
     };
   });
 }
@@ -2798,73 +4086,73 @@ function compileNamedConnectors(model, expansion, forRun = false) {
     return { active, issues };
   }
   const types = readTypes(model.connectorTypes, report);
-  const members = signatures(model);
+  const members2 = signatures(model);
   const componentTypes = new Map(model.types.map((type) => [type.id, type]));
-  const root = readScope2(model, members(model), types, "", report, componentTypes, forRun);
+  const root = readScope2(model, members2(model), types, "", report, componentTypes, forRun);
   for (const [index, definition] of (model.assemblyLibrary ?? []).entries()) {
-    templates.set(definition.id, readScope2(definition, members(definition), types, `assemblyLibrary[${index}].`, report, componentTypes, forRun));
+    templates.set(definition.id, readScope2(definition, members2(definition), types, `assemblyLibrary[${index}].`, report, componentTypes, forRun));
   }
   if (issues.length) return { active, issues };
   active.push(...expandConnectors(root, [], expansion));
-  for (const occurrence of expansion.occurrences) {
-    active.push(...expandConnectors(templates.get(occurrence.definition) ?? [], occurrence.scope, expansion));
+  for (const occurrence2 of expansion.occurrences) {
+    active.push(...expandConnectors(templates.get(occurrence2.definition) ?? [], occurrence2.scope, expansion));
   }
   if (active.length > 192) report("connectorInstances", "The expanded architecture can contain up to 192 named connectors.");
-  if (active.reduce((count, connector) => count + connectorLegs(connector).length, 0) > 8192) {
+  if (active.reduce((count, connector2) => count + connectorLegs(connector2).length, 0) > 8192) {
     report("connectorInstances", "The expanded architecture can contain up to 8192 named connector delivery legs.");
   }
   const reservedOutputs = new Set(expansion.model.connections.map((connection) => connection.from));
   const typesById = new Map(expansion.model.types.map((type) => [type.id, type]));
   const actors = new Map(expansion.model.instances.map((instance) => [instance.id, typesById.get(instance.type)]));
-  for (const [index, connector] of active.entries()) active[index] = withWatchdogTimeout(connector, (member) => actors.get(member));
-  for (const connector of active) {
-    const monitoring = isMonitoringKind(connector.kind);
-    if (forRun && !monitoring) checkedCounts(connector, types.get(connector.type).roles, report, true);
-    for (const binding of connector.attachments) {
-      const [member, port] = binding.endpoint.split(".");
+  for (const [index, connector2] of active.entries()) active[index] = withWatchdogTimeout(connector2, (member) => actors.get(member));
+  for (const connector2 of active) {
+    const monitoring = isMonitoringKind(connector2.kind);
+    if (forRun && !monitoring) checkedCounts(connector2, types.get(connector2.type).roles, report, true);
+    for (const binding2 of connector2.attachments) {
+      const [member, port2] = binding2.endpoint.split(".");
       const type = actors.get(member);
-      if (binding.direction === "input") {
-        claimOutput(reservedOutputs, binding, report);
-        if (type?.routes?.some((route2) => route2.output === port)) report(`${binding.path}.endpoint`, "Remove the separate routing attachment from this output.");
-      } else if (forRun && type && !type.handlers.some((handler) => handler.input === port) && !(monitoring && type.watch?.input === port)) {
-        const occurrence = expansion.sourceMap.instances[member].reference;
-        issues.push(missingHandlerIssue(`${binding.path}.endpoint`, `${occurrence}.${port}`, type.id, port, binding.event));
+      if (binding2.direction === "input") {
+        claimOutput(reservedOutputs, binding2, report);
+        if (type?.routes?.some((route3) => route3.output === port2)) report(`${binding2.path}.endpoint`, "Remove the separate routing attachment from this output.");
+      } else if (forRun && type && !type.handlers.some((handler2) => handler2.input === port2) && !(monitoring && type.watch?.input === port2)) {
+        const occurrence2 = expansion.sourceMap.instances[member].reference;
+        issues.push(missingHandlerIssue(`${binding2.path}.endpoint`, `${occurrence2}.${port2}`, type.id, port2, binding2.event));
       }
     }
   }
   reportBlockingCycles(active, expansion.model.connections, report);
   return { active, issues };
 }
-function callerWaits(connector) {
-  return elementPipeline(connector.elements).reply?.callerWaits === true;
+function callerWaits(connector2) {
+  return elementPipeline(connector2.elements).reply?.callerWaits === true;
 }
-function connectorLabel(connector) {
-  if (connector.kind !== "call-return") return namedConnectorProtocols[connector.kind].label;
-  return callerWaits(connector) ? "Synchronous call\u2013return" : "Asynchronous call\u2013return";
+function connectorLabel(connector2) {
+  if (connector2.kind !== "call-return") return namedConnectorProtocols[connector2.kind].label;
+  return callerWaits(connector2) ? "Synchronous call\u2013return" : "Asynchronous call\u2013return";
 }
-function correlatesReplies(connector) {
-  return elementPipeline(connector.elements).reply !== void 0;
+function correlatesReplies(connector2) {
+  return elementPipeline(connector2.elements).reply !== void 0;
 }
-function connectorCall(connector) {
-  const { attachments } = connector;
-  const callee = attachments.find((binding) => binding.phase === "request" && binding.direction === "output");
-  const response = attachments.find((binding) => binding.phase === "reply" && binding.direction === "input");
+function connectorCall(connector2) {
+  const { attachments } = connector2;
+  const callee = attachments.find((binding2) => binding2.phase === "request" && binding2.direction === "output");
+  const response = attachments.find((binding2) => binding2.phase === "reply" && binding2.direction === "input");
   if (!callee || !response || owner(callee.authoredEndpoint) !== owner(response.authoredEndpoint)) return void 0;
-  const returns = new Map(attachments.filter((binding) => binding.phase === "reply" && binding.direction === "output").map((binding) => [owner(binding.authoredEndpoint), binding]));
-  const callers = attachments.filter((binding) => binding.phase === "request" && binding.direction === "input").flatMap((request) => {
+  const returns = new Map(attachments.filter((binding2) => binding2.phase === "reply" && binding2.direction === "output").map((binding2) => [owner(binding2.authoredEndpoint), binding2]));
+  const callers = attachments.filter((binding2) => binding2.phase === "request" && binding2.direction === "input").flatMap((request) => {
     const returning = returns.get(owner(request.authoredEndpoint));
     return returning ? [{ request, returning }] : [];
   });
   return { callee, response, callers };
 }
-function connectorLegs(connector) {
-  if (isMonitoringKind(connector.kind)) return monitoringLegs(connector);
-  if (correlatesReplies(connector)) {
-    const call2 = connectorCall(connector);
+function connectorLegs(connector2) {
+  if (isMonitoringKind(connector2.kind)) return monitoringLegs(connector2);
+  if (correlatesReplies(connector2)) {
+    const call2 = connectorCall(connector2);
     return call2?.callers.flatMap(({ request, returning }) => [{ from: request, to: call2.callee }, { from: call2.response, to: returning }]) ?? [];
   }
-  const receivers = connector.attachments.filter((binding) => binding.direction === "output");
-  return connector.attachments.filter((binding) => binding.direction === "input").flatMap((from) => receivers.map((to) => ({ from, to })));
+  const receivers = connector2.attachments.filter((binding2) => binding2.direction === "output");
+  return connector2.attachments.filter((binding2) => binding2.direction === "input").flatMap((from) => receivers.map((to) => ({ from, to })));
 }
 function reportBlockingCycles(connectors, legacy, report) {
   const outgoing = /* @__PURE__ */ new Map();
@@ -2873,22 +4161,22 @@ function reportBlockingCycles(connectors, legacy, report) {
     edges.add(owner(to));
     outgoing.set(owner(from), edges);
   };
-  for (const link of legacy) if (link.mode === "call") add(link.from, link.to);
-  for (const connector of connectors) {
-    if (!callerWaits(connector)) continue;
-    const call2 = connectorCall(connector);
+  for (const link2 of legacy) if (link2.mode === "call") add(link2.from, link2.to);
+  for (const connector2 of connectors) {
+    if (!callerWaits(connector2)) continue;
+    const call2 = connectorCall(connector2);
     for (const { request } of call2?.callers ?? []) add(request.endpoint, call2.callee.endpoint);
   }
-  for (const connector of connectors) {
-    if (!callerWaits(connector)) continue;
-    const call2 = connectorCall(connector);
+  for (const connector2 of connectors) {
+    if (!callerWaits(connector2)) continue;
+    const call2 = connectorCall(connector2);
     for (const { request } of call2?.callers ?? []) {
       const visited = /* @__PURE__ */ new Set();
       const queue2 = [owner(call2.callee.endpoint)];
       while (queue2.length) {
         const member = queue2.pop();
         if (member === owner(request.endpoint)) {
-          report(`${connector.path}.attachments`, "Blocking calls contain a cycle. Make a call nonblocking or change its endpoints.");
+          report(`${connector2.path}.attachments`, "Blocking calls contain a cycle. Make a call nonblocking or change its endpoints.");
           break;
         }
         if (!visited.has(member)) queue2.push(...outgoing.get(member) ?? []);
@@ -2900,54 +4188,54 @@ function reportBlockingCycles(connectors, legacy, report) {
 
 // js/architecture-studio/tactic-applications.ts
 var identifier2 = /^[A-Za-z][A-Za-z0-9_-]{0,39}$/;
-function fail2(path2, message) {
+function fail3(path2, message) {
   throw new TacticApplicationError([{ path: path2, message }]);
 }
-function bindMember(expansion, kind2, reference, path2, mode) {
+function bindMember(expansion, kind2, reference2, path2, mode) {
   const label = kind2 === "instances" ? "instance" : "connection";
-  if (typeof reference !== "string") fail2(path2, `Enter an ${label} identifier or occurrence reference.`);
+  if (typeof reference2 !== "string") fail3(path2, `Enter an ${label} identifier or occurrence reference.`);
   const origins = expansion.sourceMap[kind2];
-  const stable = Object.entries(origins).find(([, source]) => source.reference === reference);
+  const stable = Object.entries(origins).find(([, source]) => source.reference === reference2);
   if (stable) return { id: stable[0], origin: stable[1] };
-  if (mode === "author" && Object.hasOwn(origins, reference)) {
-    return { id: reference, origin: origins[reference] };
+  if (mode === "author" && Object.hasOwn(origins, reference2)) {
+    return { id: reference2, origin: origins[reference2] };
   }
-  return fail2(path2, `The ${label} reference ${reference} is unavailable. Choose an existing occurrence member.`);
+  return fail3(path2, `The ${label} reference ${reference2} is unavailable. Choose an existing occurrence member.`);
 }
-function bindOutput(expansion, reference, mode) {
-  const [owner2, port, extra] = typeof reference === "string" ? reference.split(".") : [];
-  if (!owner2 || !port || extra !== void 0) fail2("branchCompletion", "Choose an output as member.port or occurrence.port.");
-  const occurrence = expansion.occurrences.find((candidate) => candidate.id === owner2);
-  if (occurrence) {
-    const output = occurrence.outputs.find((candidate) => candidate.id === port);
-    if (!output) fail2("branchCompletion", `The output reference ${reference} is unavailable on this occurrence.`);
-    return { reference, address: output.address };
+function bindOutput(expansion, reference2, mode) {
+  const [owner2, port2, extra] = typeof reference2 === "string" ? reference2.split(".") : [];
+  if (!owner2 || !port2 || extra !== void 0) fail3("branchCompletion", "Choose an output as member.port or occurrence.port.");
+  const occurrence2 = expansion.occurrences.find((candidate) => candidate.id === owner2);
+  if (occurrence2) {
+    const output = occurrence2.outputs.find((candidate) => candidate.id === port2);
+    if (!output) fail3("branchCompletion", `The output reference ${reference2} is unavailable on this occurrence.`);
+    return { reference: reference2, address: output.address };
   }
   const member = bindMember(expansion, "instances", owner2, "branchCompletion", mode);
-  return { reference: `${member.origin.reference}.${port}`, address: `${member.id}.${port}` };
+  return { reference: `${member.origin.reference}.${port2}`, address: `${member.id}.${port2}` };
 }
 function resolveReplicas(expansion, source, request, applicationId) {
-  if (!Array.isArray(request.replicas) || !request.replicas.length) fail2("replicas", "Name at least one new replica and its existing host.");
+  if (!Array.isArray(request.replicas) || !request.replicas.length) fail3("replicas", "Name at least one new replica and its existing host.");
   const { scope } = source.origin;
   const scopeKey = scope.join("/");
   const localNames = /* @__PURE__ */ new Set([
     ...Object.values(expansion.sourceMap.instances).filter((origin) => origin.scope.join("/") === scopeKey).map((origin) => origin.localId),
-    ...expansion.occurrences.filter((occurrence) => occurrence.scope.slice(0, -1).join("/") === scopeKey).map((occurrence) => occurrence.scope.at(-1))
+    ...expansion.occurrences.filter((occurrence2) => occurrence2.scope.slice(0, -1).join("/") === scopeKey).map((occurrence2) => occurrence2.scope.at(-1))
   ]);
   const allocated = new Set(expansion.model.instances.map((instance) => instance.id));
-  return request.replicas.map((replica, index) => {
-    if (!replica || typeof replica.id !== "string" || !identifier2.test(replica.id) || localNames.has(replica.id)) {
-      fail2(`replicas[${index}].id`, "Choose an unused replica name in the template\u2019s occurrence.");
+  return request.replicas.map((replica2, index) => {
+    if (!replica2 || typeof replica2.id !== "string" || !identifier2.test(replica2.id) || localNames.has(replica2.id)) {
+      fail3(`replicas[${index}].id`, "Choose an unused replica name in the template\u2019s occurrence.");
     }
-    localNames.add(replica.id);
-    return { ...replica, id: allocateMemberId(scope, replica.id, allocated), streamId: `@${applicationId}/${replica.id}` };
+    localNames.add(replica2.id);
+    return { ...replica2, id: allocateMemberId(scope, replica2.id, allocated), streamId: `@${applicationId}/${replica2.id}` };
   });
 }
 function bindRequest(expansion, request, applicationId, mode) {
   if (!request || typeof request.id !== "string" || !Object.hasOwn(tacticDefinitions, request.id)) {
-    fail2("id", "Choose a known tactic.");
+    fail3("id", "Choose a known tactic.");
   }
-  const member = (kind2, path2, reference) => bindMember(expansion, kind2, reference, path2, mode);
+  const member = (kind2, path2, reference2) => bindMember(expansion, kind2, reference2, path2, mode);
   switch (request.id) {
     case "increase-waiting-capacity": {
       const source = member("instances", "instanceId", request.instanceId);
@@ -2980,12 +4268,12 @@ function recordGeneratedMembers(expansion, application, resolved, plan, path2) {
     instances: Object.assign(/* @__PURE__ */ Object.create(null), expansion.sourceMap.instances),
     connections: Object.assign(/* @__PURE__ */ Object.create(null), expansion.sourceMap.connections)
   };
-  const names = new Map(resolved.replicas.map(({ id: id2 }, index) => [id2, request.replicas[index].id]));
+  const names = new Map(resolved.replicas.map(({ id: id3 }, index) => [id3, request.replicas[index].id]));
   const stem = `@${application.id}`;
   const sameScope = (source, target) => source.scope.join("/") === target.scope.join("/");
-  const changedEndpoint = (endpoint, publicEndpoint, copy, replica, replicaId) => {
-    const [owner2, port] = endpoint.split(".");
-    return owner2 === replicaId && sameScope(copy, replica) ? `${replica.localId}.${port}` : publicEndpoint;
+  const changedEndpoint = (endpoint, publicEndpoint, copy, replica2, replicaId) => {
+    const [owner2, port2] = endpoint.split(".");
+    return owner2 === replicaId && sameScope(copy, replica2) ? `${replica2.localId}.${port2}` : publicEndpoint;
   };
   for (const edit of plan.edits) {
     if (!edit.copiedFrom) continue;
@@ -2997,17 +4285,17 @@ function recordGeneratedMembers(expansion, application, resolved, plan, path2) {
       sourceMap.instances[edit.id] = { scope: source.scope, path: path2, localId, reference: `${stem}/${localId}`, generated };
     } else if (edit.collection === "connections") {
       const source = sourceMap.connections[sourceId];
-      const replica = sourceMap.instances[replicaId];
-      const reference = `${stem}/${localId}/${source.reference}`;
-      const link = edit.after;
+      const replica2 = sourceMap.instances[replicaId];
+      const reference2 = `${stem}/${localId}/${source.reference}`;
+      const link2 = edit.after;
       sourceMap.connections[edit.id] = {
         scope: source.scope,
         path: path2,
-        localId: reference,
-        reference,
+        localId: reference2,
+        reference: reference2,
         generated,
-        from: changedEndpoint(link.from, source.from, source, replica, replicaId),
-        to: changedEndpoint(link.to, source.to, source, replica, replicaId)
+        from: changedEndpoint(link2.from, source.from, source, replica2, replicaId),
+        to: changedEndpoint(link2.to, source.to, source, replica2, replicaId)
       };
     }
   }
@@ -3016,9 +4304,9 @@ function recordGeneratedMembers(expansion, application, resolved, plan, path2) {
 function planWithBindings(authored2, expansion, request) {
   const bindings = /* @__PURE__ */ new Map();
   if (request?.id === "replicate-and-distribute" && authored2.connectorTypes?.length) {
-    for (const connector of compileNamedConnectors(authored2, expansion, false).active) {
-      for (const attachment of connector.attachments) {
-        if (!isWatchedAttachment(connector.kind, attachment)) bindings.set(attachment.endpoint.split(".")[0], connector.reference);
+    for (const connector2 of compileNamedConnectors(authored2, expansion, false).active) {
+      for (const attachment2 of connector2.attachments) {
+        if (!isWatchedAttachment(connector2.kind, attachment2)) bindings.set(attachment2.endpoint.split(".")[0], connector2.reference);
       }
     }
   }
@@ -3036,7 +4324,7 @@ function elaborateDesign(model) {
   const expansion = elaborateAssemblies(tacticApplications === void 0 ? model : base);
   let effective = { ...expansion, applications: [] };
   if (tacticApplications === void 0) return effective;
-  if (!Array.isArray(tacticApplications)) fail2("tacticApplications", "Enter a list of tactic applications.");
+  if (!Array.isArray(tacticApplications)) fail3("tacticApplications", "Enter a list of tactic applications.");
   if (tacticApplications.length) {
     const issues = validateModel(effective.model);
     if (issues.length) throw new TacticApplicationError(issues);
@@ -3045,7 +4333,7 @@ function elaborateDesign(model) {
   for (const [index, application] of tacticApplications.entries()) {
     const path2 = `tacticApplications[${index}]`;
     if (!application || typeof application.id !== "string" || !identifier2.test(application.id) || ids.has(application.id)) {
-      fail2(`${path2}.id`, "Use a unique identifier for this tactic application.");
+      fail3(`${path2}.id`, "Use a unique identifier for this tactic application.");
     }
     ids.add(application.id);
     try {
@@ -3064,13 +4352,13 @@ function planAuthoredTactic(model, expansion, request) {
     return snapshot({ ...plan2, execution: { before: plan2.before, after: plan2.after } });
   }
   const used = new Set(expansion.applications.map((application) => application.id));
-  let number = 1;
-  while (used.has(`tactic-${number}`)) number += 1;
-  const id2 = `tactic-${number}`;
-  const { canonical, plan } = applyRequest(model, expansion, { id: id2, request }, `tacticApplications[${expansion.applications.length}]`, "author");
+  let number2 = 1;
+  while (used.has(`tactic-${number2}`)) number2 += 1;
+  const id3 = `tactic-${number2}`;
+  const { canonical, plan } = applyRequest(model, expansion, { id: id3, request }, `tacticApplications[${expansion.applications.length}]`, "author");
   const before = copyModel(model);
   const after = copyModel({ ...model, tacticApplications: [...model.tacticApplications ?? [], canonical] });
-  return snapshot({ ...plan, before, after, execution: { before: plan.before, after: plan.after }, applicationId: id2 });
+  return snapshot({ ...plan, before, after, execution: { before: plan.before, after: plan.after }, applicationId: id3 });
 }
 
 // js/architecture-studio/style-profiles.ts
@@ -3084,16 +4372,16 @@ var messages = ["queue", "message-queue", "competing-queue"];
 var notifications = ["publish-subscribe", "broadcast"];
 var flow = [...messages, ...notifications, "dispatch", "pipe", "correlated-join"];
 var transfers = [...calls, ...flow];
-var route = (from, to, modes = transfers) => ({ from, to, modes });
+var route2 = (from, to, modes = transfers) => ({ from, to, modes });
 var allow = (...routes) => ({ id: "permitted-bindings", kind: "allow-routes", routes });
-var needs = (binding, owner2, distinctNeighbors = 1) => ({
-  id: `${binding.from}-${binding.to}-${owner2}`,
+var needs = (binding2, owner2, distinctNeighbors = 1) => ({
+  id: `${binding2.from}-${binding2.to}-${owner2}`,
   kind: "require-binding",
-  route: binding,
+  route: binding2,
   owner: owner2,
   distinctNeighbors
 });
-var both = (binding) => [needs(binding, "source"), needs(binding, "destination")];
+var both = (binding2) => [needs(binding2, "source"), needs(binding2, "destination")];
 var path = (from, to, owner2) => ({
   id: `path-${from}-${to}-${owner2}`,
   kind: "require-path",
@@ -3101,71 +4389,71 @@ var path = (from, to, owner2) => ({
   to,
   owner: owner2
 });
-var memory = (role2) => ({
+var memory = (role3) => ({
   id: "read-and-update",
   kind: "handler-pair",
-  role: role2,
+  role: role3,
   first: { assignsState: true },
   second: { guarded: true, emits: true },
   inputs: "different",
   explanation: "Provide an operation that stores a state value and a separate read operation whose output depends on state."
 });
-var factUpdates = (role2) => ({
+var factUpdates = (role3) => ({
   id: "state-triggered-facts",
   kind: "handler-pair",
-  role: role2,
+  role: role3,
   first: { assignsState: true },
   second: { guarded: true, emits: true },
   inputs: "different",
   explanation: "Store a fact and let a separate input emit an event under a guard on the stored state."
 });
 var profile = (label, description, roles, rules) => ({ version: 1, label, description, roles, rules, references: [] });
-var batchInput = route("producer", "gate", flow);
-var batchOutput = route("gate", "consumer", flow);
-var starts = route("fork", "branch", ["broadcast", "queue"]);
-var collected = route("branch", "join", ["correlated-join"]);
-var released = route("join", "sink", ["correlated-join"]);
-var controlLoop = [route("sensor", "controller"), route("controller", "actuator"), route("actuator", "plant"), route("plant", "sensor")];
-var enqueue = route("producer", "queue", messages);
-var dequeue = route("queue", "consumer", messages);
-var announces = route("announcer", "handler", notifications);
-var changes = route("store", "rule", notifications);
-var call = route("caller", "callee", calls);
-var serves = route("client", "server", calls);
-var subroutine = { ...route("main", "subroutine", calls), blocking: true };
-var nestedCall = { ...route("subroutine", "subroutine", calls), blocking: true };
-var methods = route("client", "object", calls);
-var components = route("component", "component");
-var peers = route("peer", "peer");
-var lookup = route("client", "registry", calls);
-var invocation = route("client", "provider", calls);
+var batchInput = route2("producer", "gate", flow);
+var batchOutput = route2("gate", "consumer", flow);
+var starts = route2("fork", "branch", ["broadcast", "queue"]);
+var collected = route2("branch", "join", ["correlated-join"]);
+var released = route2("join", "sink", ["correlated-join"]);
+var controlLoop = [route2("sensor", "controller"), route2("controller", "actuator"), route2("actuator", "plant"), route2("plant", "sensor")];
+var enqueue = route2("producer", "queue", messages);
+var dequeue = route2("queue", "consumer", messages);
+var announces = route2("announcer", "handler", notifications);
+var changes = route2("store", "rule", notifications);
+var call = route2("caller", "callee", calls);
+var serves = route2("client", "server", calls);
+var subroutine = { ...route2("main", "subroutine", calls), blocking: true };
+var nestedCall = { ...route2("subroutine", "subroutine", calls), blocking: true };
+var methods = route2("client", "object", calls);
+var components = route2("component", "component");
+var peers = route2("peer", "peer");
+var lookup = route2("client", "registry", calls);
+var invocation = route2("client", "provider", calls);
 var layers = ["presentation", "application", "data"];
-var layerUse = [route("presentation", "application"), route("application", "data")];
+var layerUse = [route2("presentation", "application"), route2("application", "data")];
 var layerRoles = { presentation: one, application: one, data: one };
 var layeredRules = [
-  allow(...layers.map((level) => route(level, level)), ...layerUse),
+  allow(...layers.map((level) => route2(level, level)), ...layerUse),
   path("presentation", "application", "source"),
   path("application", "data", "source"),
   path("presentation", "data", "destination")
 ];
-var write = route("writer", "store");
-var read = route("reader", "store");
+var write = route2("writer", "store");
+var read = route2("reader", "store");
 var storageRoles = { writer: optional, reader: optional, store: oneStore };
 var accessRules = [
-  allow(write, read, route("store", "writer"), route("store", "reader")),
+  allow(write, read, route2("store", "writer"), route2("store", "reader")),
   needs(write, "source"),
   needs(read, "source"),
   memory("store")
 ];
-var post = route("knowledgeSource", "board");
-var notify = route("board", "knowledgeSource", notifications);
-var update = route("controller", "model");
-var refresh = route("model", "view", notifications);
-var service = route("gateway", "service");
-var brokerSubmission = route("client", "broker");
-var brokerInvocation = route("broker", "service");
-var sample = route("sensor", "edge");
-var uplink = route("edge", "cloud");
+var post = route2("knowledgeSource", "board");
+var notify = route2("board", "knowledgeSource", notifications);
+var update = route2("controller", "model");
+var refresh = route2("model", "view", notifications);
+var service = route2("gateway", "service");
+var brokerSubmission = route2("client", "broker");
+var brokerInvocation = route2("broker", "service");
+var sample = route2("sensor", "edge");
+var uplink = route2("edge", "cloud");
 var additionalStyleProfiles = {
   "batch-sequential": profile(
     "Batch sequential",
@@ -3192,7 +4480,7 @@ var additionalStyleProfiles = {
     "Every task in this workflow is on a directed dataflow path from an input to a result. Branches, joins and intermediate tasks can be composed.",
     { source: one, step: { ...one, connectorMember: true }, sink: one },
     [
-      allow(route("source", "step", flow), route("step", "step", flow), route("step", "sink", flow)),
+      allow(route2("source", "step", flow), route2("step", "step", flow), route2("step", "sink", flow)),
       path("source", "step", "destination"),
       path("step", "sink", "source"),
       path("source", "sink", "destination")
@@ -3215,7 +4503,7 @@ var additionalStyleProfiles = {
     "Process control",
     "Measurements flow to a controller, commands reach an actuator, and the plant feeds the next sensor reading. The model checks this feedback structure.",
     { sensor: one, controller: one, actuator: one, plant: one },
-    [allow(...controlLoop, route("sensor", "plant")), ...controlLoop.flatMap(both)]
+    [allow(...controlLoop, route2("sensor", "plant")), ...controlLoop.flatMap(both)]
   ),
   "asynchronous-messaging": profile(
     "Asynchronous messaging",
@@ -3231,14 +4519,14 @@ var additionalStyleProfiles = {
     "Implicit invocation",
     "An event channel determines which bound handlers receive announcements. This profile checks the notification slice of an application.",
     { announcer: one, handler: one },
-    [allow(announces, route("handler", "announcer", calls)), ...both(announces)]
+    [allow(announces, route2("handler", "announcer", calls)), ...both(announces)]
   ),
   "data-triggered": profile(
     "Data-triggered",
     "State changes in a store announce events to rules. Rules can write derived facts back to the store.",
     { store: oneStore, rule: one },
     [
-      allow(changes, route("rule", "store")),
+      allow(changes, route2("rule", "store")),
       ...both(changes),
       factUpdates("store")
     ]
@@ -3271,7 +4559,7 @@ var additionalStyleProfiles = {
     "A client uses typed methods of an object. This mutable-object profile checks for an encapsulated state-changing operation and a separate state-sensitive query.",
     { client: one, object: one },
     [
-      allow(methods, route("object", "object", calls)),
+      allow(methods, route2("object", "object", calls)),
       needs(methods, "source"),
       path("client", "object", "destination"),
       memory("object")
@@ -3294,7 +4582,7 @@ var additionalStyleProfiles = {
     "Clients invoke a provider service. A registry, when assigned, exposes a separate lookup interaction and can receive provider registrations.",
     { client: one, registry: optional, provider: one },
     [
-      allow(lookup, invocation, route("provider", "registry", calls)),
+      allow(lookup, invocation, route2("provider", "registry", calls)),
       needs(lookup, "destination"),
       ...both(invocation)
     ]
@@ -3351,7 +4639,7 @@ var additionalStyleProfiles = {
     "The controller updates the model and each view receives a model-change notification. A view may query the model. The event channel controls notification delivery.",
     { model: one, view: one, controller: one },
     [
-      allow(update, refresh, route("view", "model", calls), route("view", "controller")),
+      allow(update, refresh, route2("view", "model", calls), route2("view", "controller")),
       ...both(update),
       ...both(refresh)
     ]
@@ -3361,7 +4649,7 @@ var additionalStyleProfiles = {
     "A gateway reaches at least two different service types. Services can call peers and share a downstream data dependency. The profile checks modeled boundaries and visits.",
     { gateway: one, service: several, store: optional },
     [
-      allow(service, route("service", "service"), route("service", "store")),
+      allow(service, route2("service", "service"), route2("service", "store")),
       needs(service, "source"),
       path("gateway", "service", "destination"),
       { id: "service-types", kind: "distinct-types", role: "service", minimum: 2 }
@@ -3382,7 +4670,7 @@ var additionalStyleProfiles = {
     "Sensor data reaches an edge node before the cloud. The edge and cloud execute on separate devices. An optional local actuator receives commands from the edge.",
     { sensor: one, edge: one, cloud: one, actuator: optional },
     [
-      allow(sample, uplink, route("edge", "actuator"), route("actuator", "sensor")),
+      allow(sample, uplink, route2("edge", "actuator"), route2("actuator", "sensor")),
       ...both(sample),
       ...both(uplink),
       { id: "edge-cloud-placement", kind: "host-placement", roles: ["edge", "cloud"], relation: "separate-roles" }
@@ -3394,8 +4682,8 @@ var additionalStyleProfiles = {
 function edgeFields(edge) {
   return { connectorId: edge.connector.id, fromRole: edge.fromRole, toRole: edge.toRole };
 }
-function matches(edge, route2) {
-  return edge.fromRole === route2.from && edge.toRole === route2.to && route2.modes.includes(edge.connector.mode) && (route2.blocking === void 0 || route2.blocking === edge.connector.blocking);
+function matches(edge, route3) {
+  return edge.fromRole === route3.from && edge.toRole === route3.to && route3.modes.includes(edge.connector.mode) && (route3.blocking === void 0 || route3.blocking === edge.connector.blocking);
 }
 function edgesOnCycles(edges) {
   const adjacency = /* @__PURE__ */ new Map();
@@ -3419,12 +4707,12 @@ function edgesOnCycles(edges) {
   });
 }
 function matchesBehavior(type, rule) {
-  const cases = type.handlers.flatMap((handler) => handler.outcomes.filter((outcome) => outcome.probability > 0).map((outcome) => ({
-    input: handler.input,
-    state: handler.state,
-    guarded: handler.state !== void 0,
-    assignsState: outcome.nextState !== void 0,
-    emits: outcome.emit.length > 0
+  const cases = type.handlers.flatMap((handler2) => handler2.outcomes.filter((outcome2) => outcome2.probability > 0).map((outcome2) => ({
+    input: handler2.input,
+    state: handler2.state,
+    guarded: handler2.state !== void 0,
+    assignsState: outcome2.nextState !== void 0,
+    emits: outcome2.emit.length > 0
   })));
   const matching = (pattern) => cases.filter((item) => (pattern.guarded === void 0 || item.guarded === pattern.guarded) && (pattern.assignsState === void 0 || item.assignsState === pattern.assignsState) && (pattern.emits === void 0 || item.emits === pattern.emits));
   const second = matching(rule.second);
@@ -3433,23 +4721,23 @@ function matchesBehavior(type, rule) {
 function reachableMembers(start, edges, reverse) {
   const pending = [...start];
   const reached = new Set(start);
-  for (const id2 of pending) {
+  for (const id3 of pending) {
     for (const edge of edges) {
       const source = reverse ? edge.destination : edge.source;
       const next = reverse ? edge.source : edge.destination;
-      if (source !== id2 || reached.has(next)) continue;
+      if (source !== id3 || reached.has(next)) continue;
       reached.add(next);
       pending.push(next);
     }
   }
   return reached;
 }
-function evaluateConstraints(profile2, { edges, members, inRole }, report) {
+function evaluateConstraints(profile2, { edges, members: members2, inRole }, report) {
   for (const rule of profile2.rules) {
     switch (rule.kind) {
       case "allow-routes":
         for (const edge of edges) {
-          if (rule.routes.some((route2) => matches(edge, route2))) continue;
+          if (rule.routes.some((route3) => matches(edge, route3))) continue;
           const message = `Connector ${edge.connector.id} uses ${edge.connector.mode} from ${edge.fromRole ?? "an unassigned role"} to ${edge.toRole ?? "an unassigned role"}. This binding violates ${rule.id}.`;
           report(rule.id, message, edgeFields(edge));
         }
@@ -3488,28 +4776,28 @@ function evaluateConstraints(profile2, { edges, members, inRole }, report) {
       }
       case "host-placement": {
         const occupied = /* @__PURE__ */ new Map();
-        for (const role2 of rule.roles) {
-          for (const instanceId of inRole(role2)) {
-            for (const host of members.get(instanceId)?.hosts ?? []) {
-              if (rule.relation === "together" && occupied.size && !occupied.has(host)) {
-                report(rule.id, `${instanceId} uses ${host}. Place the shared-memory participants on one device.`, { instanceId });
-              } else if (rule.relation === "separate-roles" && occupied.has(host) && occupied.get(host) !== role2) {
-                report(rule.id, `${instanceId} shares ${host} with role ${occupied.get(host)}. Place role ${role2} on a separate device.`, { instanceId });
+        for (const role3 of rule.roles) {
+          for (const instanceId of inRole(role3)) {
+            for (const host2 of members2.get(instanceId)?.hosts ?? []) {
+              if (rule.relation === "together" && occupied.size && !occupied.has(host2)) {
+                report(rule.id, `${instanceId} uses ${host2}. Place the shared-memory participants on one device.`, { instanceId });
+              } else if (rule.relation === "separate-roles" && occupied.has(host2) && occupied.get(host2) !== role3) {
+                report(rule.id, `${instanceId} shares ${host2} with role ${occupied.get(host2)}. Place role ${role3} on a separate device.`, { instanceId });
               }
-              occupied.set(host, role2);
+              occupied.set(host2, role3);
             }
           }
         }
         break;
       }
       case "distinct-types": {
-        const classifiers = new Set(inRole(rule.role).flatMap((id2) => members.get(id2)?.classifier ?? []));
+        const classifiers = new Set(inRole(rule.role).flatMap((id3) => members2.get(id3)?.classifier ?? []));
         if (classifiers.size < rule.minimum) report(rule.id, `Role ${rule.role} needs at least ${rule.minimum} different component types.`);
         break;
       }
       case "handler-pair":
         for (const instanceId of inRole(rule.role)) {
-          const types = members.get(instanceId)?.types ?? [];
+          const types = members2.get(instanceId)?.types ?? [];
           if (![...types].some((type) => matchesBehavior(type, rule))) report(rule.id, `Check the behavior of ${instanceId}. ${rule.explanation}`, { instanceId });
         }
         break;
@@ -3574,43 +4862,43 @@ function memberDetails(expansion, graph, scope) {
   const types = new Map(expansion.model.types.map((type) => [type.id, type]));
   const classifiers = new Map(graph.instances.map((instance) => [instance.id, `component:${instance.type}`]));
   for (const assembly of graph.assemblies ?? []) classifiers.set(assembly.id, `assembly:${assembly.definition}`);
-  const members = /* @__PURE__ */ new Map();
+  const members2 = /* @__PURE__ */ new Map();
   for (const instance of expansion.model.instances) {
     const origin = expansion.sourceMap.instances[instance.id];
     if (origin.scope.length < depth || origin.scope.slice(0, depth).join("/") !== scope) continue;
-    const id2 = origin.scope[depth] ?? origin.localId;
+    const id3 = origin.scope[depth] ?? origin.localId;
     const original = origin.generated ? expansion.sourceMap.instances[origin.generated.sourceId]?.localId : void 0;
-    const classifier = classifiers.get(id2) ?? (original && classifiers.get(original)) ?? `component:${instance.type}`;
-    const member = members.get(id2) ?? { classifier, hosts: /* @__PURE__ */ new Set(), types: /* @__PURE__ */ new Set() };
+    const classifier = classifiers.get(id3) ?? (original && classifiers.get(original)) ?? `component:${instance.type}`;
+    const member = members2.get(id3) ?? { classifier, hosts: /* @__PURE__ */ new Set(), types: /* @__PURE__ */ new Set() };
     member.hosts.add(instance.host);
     member.types.add(types.get(instance.type));
-    members.set(id2, member);
+    members2.set(id3, member);
   }
-  return members;
+  return members2;
 }
 function authoredScope(model, occurrencePath) {
   if (occurrencePath === void 0) return model;
   const definitions = new Map(model.assemblyLibrary?.map((definition) => [definition.id, definition]));
   let scope = model;
   for (const name of occurrencePath.split("/")) {
-    const occurrence = scope?.assemblies?.find((candidate) => candidate.id === name);
-    if (!occurrence) return void 0;
-    scope = definitions.get(occurrence.definition);
+    const occurrence2 = scope?.assemblies?.find((candidate) => candidate.id === name);
+    if (!occurrence2) return void 0;
+    scope = definitions.get(occurrence2.definition);
   }
   return scope;
 }
-function namedBindings(connector, exposeRoles) {
+function namedBindings(connector2, exposeRoles) {
   const owner2 = (endpoint) => endpoint.split(".")[0];
-  const binding = (sourceEndpoint, destination) => ({
-    connector: { id: connector.id, mode: classifyElements(connector.elements, connector.kind), blocking: callerWaits(connector) },
+  const binding2 = (sourceEndpoint, destination) => ({
+    connector: { id: connector2.id, mode: classifyElements(connector2.elements, connector2.kind), blocking: callerWaits(connector2) },
     sourceEndpoint,
     source: owner2(sourceEndpoint),
     destination
   });
   if (exposeRoles) {
-    return connector.attachments.map(({ authoredEndpoint, direction: direction2, role: role2 }) => direction2 === "input" ? binding(authoredEndpoint, connector.id) : binding(`${connector.id}.${role2}`, owner2(authoredEndpoint)));
+    return connector2.attachments.map(({ authoredEndpoint, direction: direction2, role: role3 }) => direction2 === "input" ? binding2(authoredEndpoint, connector2.id) : binding2(`${connector2.id}.${role3}`, owner2(authoredEndpoint)));
   }
-  return connectorLegs(connector).filter(({ from }) => from.phase !== "reply").map(({ from, to }) => binding(from.authoredEndpoint, owner2(to.authoredEndpoint)));
+  return connectorLegs(connector2).filter(({ from }) => from.phase !== "reply").map(({ from, to }) => binding2(from.authoredEndpoint, owner2(to.authoredEndpoint)));
 }
 function evaluateStyleClaim(model, claim, expanded) {
   const diagnostics = [];
@@ -3650,68 +4938,68 @@ function evaluateStyleClaim(model, claim, expanded) {
     for (const issue of compiled.issues) report("model-validation", issue.message, { path: issue.path });
     return diagnostics;
   }
-  const named2 = (effective.namedConnectors ?? compiled.active).filter((connector) => connector.scope.join("/") === scopeKey);
+  const named2 = (effective.namedConnectors ?? compiled.active).filter((connector2) => connector2.scope.join("/") === scopeKey);
   const localCopies = Object.values(effective.sourceMap.instances).filter((source) => source.generated && source.scope.join("/") === scopeKey);
   const known = new Set([...graph.instances, ...graph.assemblies ?? []].map((instance) => instance.id));
-  const connectorMembers = new Set(Object.entries(claim.roles).flatMap(([role2, ids]) => profile2.roles[role2]?.connectorMember ? ids : []));
-  for (const connector of named2) if (connectorMembers.has(connector.id)) known.add(connector.id);
-  for (const replica of localCopies) known.add(replica.localId);
+  const connectorMembers = new Set(Object.entries(claim.roles).flatMap(([role3, ids]) => profile2.roles[role3]?.connectorMember ? ids : []));
+  for (const connector2 of named2) if (connectorMembers.has(connector2.id)) known.add(connector2.id);
+  for (const replica2 of localCopies) known.add(replica2.localId);
   const scope = claim.scope && "instances" in claim.scope ? claim.scope.instances : claim.scope;
-  const boundary = claim.scope && "instances" in claim.scope ? claim.scope.boundary : "open";
+  const boundary2 = claim.scope && "instances" in claim.scope ? claim.scope.boundary : "open";
   const roleOf = /* @__PURE__ */ new Map();
-  for (const [role2, instances] of Object.entries(claim.roles)) {
-    if (!Object.hasOwn(profile2.roles, role2)) {
-      report("known-role", `Role ${role2} is unavailable in the selected profile.`);
+  for (const [role3, instances] of Object.entries(claim.roles)) {
+    if (!Object.hasOwn(profile2.roles, role3)) {
+      report("known-role", `Role ${role3} is unavailable in the selected profile.`);
       continue;
     }
     for (const instanceId of instances) {
-      if (!known.has(instanceId)) report("known-instance", `Role ${role2} names unknown instance ${instanceId}.`, { instanceId });
+      if (!known.has(instanceId)) report("known-instance", `Role ${role3} names unknown instance ${instanceId}.`, { instanceId });
       else if (roleOf.has(instanceId)) report("one-role", `Instance ${instanceId} has more than one role assignment.`, { instanceId });
-      else roleOf.set(instanceId, role2);
+      else roleOf.set(instanceId, role3);
     }
   }
   const included = new Set(scope ?? roleOf.keys());
-  for (const replica of localCopies) {
-    const source = effective.sourceMap.instances[replica.generated.sourceId].localId;
+  for (const replica2 of localCopies) {
+    const source = effective.sourceMap.instances[replica2.generated.sourceId].localId;
     const inheritedRole = roleOf.get(source);
-    if (!roleOf.has(replica.localId) && inheritedRole) roleOf.set(replica.localId, inheritedRole);
-    if (included.has(source)) included.add(replica.localId);
+    if (!roleOf.has(replica2.localId) && inheritedRole) roleOf.set(replica2.localId, inheritedRole);
+    if (included.has(source)) included.add(replica2.localId);
   }
   for (const instanceId of included) {
     if (!known.has(instanceId)) report("scope-membership", `The scope names unknown instance ${instanceId}.`, { instanceId });
     else if (!roleOf.has(instanceId)) report("scope-role", `Assign a role to scoped instance ${instanceId}.`, { instanceId });
   }
-  for (const [instanceId, role2] of roleOf) {
-    if (!included.has(instanceId)) report("scope-membership", `Role ${role2} assigns ${instanceId} outside this scope.`, { instanceId });
+  for (const [instanceId, role3] of roleOf) {
+    if (!included.has(instanceId)) report("scope-membership", `Role ${role3} assigns ${instanceId} outside this scope.`, { instanceId });
   }
-  for (const [role2, { minimum, maximum }] of Object.entries(profile2.roles)) {
-    const numberInScope = [...included].filter((instanceId) => roleOf.get(instanceId) === role2).length;
-    if (numberInScope < minimum) report("role-cardinality", `Assign at least ${minimum} scoped instance to role ${role2}.`);
-    if (maximum !== void 0 && numberInScope > maximum) report("role-cardinality", `Assign at most ${maximum} scoped member to role ${role2}.`);
+  for (const [role3, { minimum, maximum }] of Object.entries(profile2.roles)) {
+    const numberInScope = [...included].filter((instanceId) => roleOf.get(instanceId) === role3).length;
+    if (numberInScope < minimum) report("role-cardinality", `Assign at least ${minimum} scoped instance to role ${role3}.`);
+    if (maximum !== void 0 && numberInScope > maximum) report("role-cardinality", `Assign at most ${maximum} scoped member to role ${role3}.`);
   }
-  const bindings = named2.flatMap((connector) => namedBindings(connector, connectorMembers.has(connector.id)));
-  for (const link of effective.model.connections) {
-    const binding = effective.sourceMap.connections[link.id];
-    if (binding.scope.join("/") !== scopeKey) continue;
+  const bindings = named2.flatMap((connector2) => namedBindings(connector2, connectorMembers.has(connector2.id)));
+  for (const link2 of effective.model.connections) {
+    const binding2 = effective.sourceMap.connections[link2.id];
+    if (binding2.scope.join("/") !== scopeKey) continue;
     bindings.push({
-      connector: { id: binding.localId, mode: link.mode, blocking: link.mode === "call" },
-      sourceEndpoint: binding.from,
-      source: binding.from.split(".")[0],
-      destination: binding.to.split(".")[0]
+      connector: { id: binding2.localId, mode: link2.mode, blocking: link2.mode === "call" },
+      sourceEndpoint: binding2.from,
+      source: binding2.from.split(".")[0],
+      destination: binding2.to.split(".")[0]
     });
   }
   const edges = [];
-  for (const binding of bindings) {
-    const { source, destination } = binding;
-    const edge = { ...binding, fromRole: roleOf.get(source), toRole: roleOf.get(destination) };
+  for (const binding2 of bindings) {
+    const { source, destination } = binding2;
+    const edge = { ...binding2, fromRole: roleOf.get(source), toRole: roleOf.get(destination) };
     if (included.has(source) && included.has(destination)) edges.push(edge);
-    else if (boundary === "closed" && included.has(source) !== included.has(destination)) {
+    else if (boundary2 === "closed" && included.has(source) !== included.has(destination)) {
       report("scope-boundary", `Connector ${edge.connector.id} crosses the closed boundary.`, edgeFields(edge));
     }
   }
-  const members = memberDetails(effective, graph, scopeKey);
-  const inRole = (role2) => [...included].filter((id2) => roleOf.get(id2) === role2);
-  evaluateConstraints(profile2, { edges, members, inRole }, report);
+  const members2 = memberDetails(effective, graph, scopeKey);
+  const inRole = (role3) => [...included].filter((id3) => roleOf.get(id3) === role3);
+  evaluateConstraints(profile2, { edges, members: members2, inRole }, report);
   return diagnostics;
 }
 
@@ -3766,23 +5054,23 @@ var EventQueue = class {
 
 // js/architecture-studio/router.ts
 function createLoadBalancerType(options) {
-  const { id: id2, event, policy, telemetry = { kind: "live" }, durationMs = 0 } = options;
+  const { id: id3, event, policy: policy2, telemetry: telemetry2 = { kind: "live" }, durationMs = 0 } = options;
   return {
-    id: id2,
+    id: id3,
     inputs: [{ id: "receive", event }],
     outputs: [{ id: "offer", event }],
     handlers: [{ input: "receive", outcomes: [{ probability: 1, durationMs, emit: ["offer"] }] }],
-    routes: [{ output: "offer", policy: typeof policy === "string" ? policy : resolveRoutingPolicy(policy), telemetry: { ...telemetry } }]
+    routes: [{ output: "offer", policy: typeof policy2 === "string" ? policy2 : resolveRoutingPolicy(policy2), telemetry: { ...telemetry2 } }]
   };
 }
 function elaborateType({ routes, ...type }) {
   return routes ? {
     ...type,
-    routes: routes.map((route2) => ({
-      ...route2,
-      policy: resolveRoutingPolicy(route2.policy),
-      telemetry: resolveRoutingTelemetry(route2.telemetry),
-      ...route2.weights && { weights: { ...route2.weights } }
+    routes: routes.map((route3) => ({
+      ...route3,
+      policy: resolveRoutingPolicy(route3.policy),
+      telemetry: resolveRoutingTelemetry(route3.telemetry),
+      ...route3.weights && { weights: { ...route3.weights } }
     }))
   } : type;
 }
@@ -3799,36 +5087,36 @@ function elaborateArchitecture(model) {
   const controllers = [];
   const origins = [];
   for (const instance of model.instances) {
-    const typeIndex = typeIndices.get(instance.type);
-    const type = types[typeIndex];
-    for (const port of type.outputs) {
-      const output = `${instance.id}.${port.id}`;
+    const typeIndex2 = typeIndices.get(instance.type);
+    const type = types[typeIndex2];
+    for (const port2 of type.outputs) {
+      const output = `${instance.id}.${port2.id}`;
       const dispatch = dispatches.get(output);
       if (dispatch === void 0) continue;
-      const routeIndex = type.routes?.findIndex((attachment) => attachment.output === port.id) ?? -1;
-      const route2 = type.routes?.[routeIndex];
-      const original = model.types[typeIndex].routes?.[routeIndex];
-      const id2 = `route:${output}`;
-      const weights = Object.fromEntries(dispatch.links.flatMap((link) => {
-        const weight = link.weight ?? route2?.weights?.[link.to];
-        return weight === void 0 ? [] : [[link.to, weight]];
+      const routeIndex = type.routes?.findIndex((attachment2) => attachment2.output === port2.id) ?? -1;
+      const route3 = type.routes?.[routeIndex];
+      const original = model.types[typeIndex2].routes?.[routeIndex];
+      const id3 = `route:${output}`;
+      const weights = Object.fromEntries(dispatch.links.flatMap((link2) => {
+        const weight2 = link2.weight ?? route3?.weights?.[link2.to];
+        return weight2 === void 0 ? [] : [[link2.to, weight2]];
       }));
       controllers.push({
-        id: id2,
+        id: id3,
         type: type.id,
         instance: instance.id,
         host: instance.host,
         output,
-        definition: route2?.policy ?? resolveRoutingPolicy(),
-        telemetry: route2?.telemetry ?? { ...legacyDispatchTelemetry },
+        definition: route3?.policy ?? resolveRoutingPolicy(),
+        telemetry: route3?.telemetry ?? { ...legacyDispatchTelemetry },
         weights,
-        implicit: route2 === void 0
+        implicit: route3 === void 0
       });
-      origins.push([id2, {
+      origins.push([id3, {
         type: type.id,
         instance: instance.id,
-        port: port.id,
-        path: route2 ? `types[${typeIndex}].routes[${routeIndex}]` : `connections[${dispatch.first}]`,
+        port: port2.id,
+        path: route3 ? `types[${typeIndex2}].routes[${routeIndex}]` : `connections[${dispatch.first}]`,
         ...typeof original?.policy === "string" && { policyName: original.policy }
       }]);
     }
@@ -3941,9 +5229,9 @@ function randomStream(seed, replication, identity) {
 // js/architecture-studio/network-bindings.ts
 function physicalPorts(model) {
   const types = new Map(model.types.map((type) => [type.id, type]));
-  return new Map(model.instances.flatMap(({ id: id2, type, host }) => {
+  return new Map(model.instances.flatMap(({ id: id3, type, host: host2 }) => {
     const { inputs, outputs } = types.get(type);
-    return [...inputs, ...outputs].map((port) => [`${id2}.${port.id}`, { host, event: port.event }]);
+    return [...inputs, ...outputs].map((port2) => [`${id3}.${port2.id}`, { host: host2, event: port2.event }]);
   }));
 }
 function physicalRoute(network, ports, from, to, control = false) {
@@ -3951,16 +5239,16 @@ function physicalRoute(network, ports, from, to, control = false) {
   const target = ports.get(to);
   return network.route(source.host, target.host, control ? null : source.event);
 }
-function connectionControl(link, controller) {
-  if (link.mode === "call") return "the blocking call\u2019s terminal acknowledgment";
+function connectionControl(link2, controller) {
+  if (link2.mode === "call") return "the blocking call\u2019s terminal acknowledgment";
   if (controller?.telemetry.kind === "sampled") return "sampled routing telemetry";
   if (controller?.definition.onSettle?.length) return "terminal routing feedback";
   return void 0;
 }
-function namedTransportLegs(connector) {
-  const legs = connectorLegs(connector);
-  if (!correlatesReplies(connector)) return legs;
-  const call2 = connectorCall(connector);
+function namedTransportLegs(connector2) {
+  const legs = connectorLegs(connector2);
+  if (!correlatesReplies(connector2)) return legs;
+  const call2 = connectorCall(connector2);
   return call2 ? [...legs, ...call2.callers.map(({ request }) => ({
     from: call2.callee,
     to: request,
@@ -3969,7 +5257,7 @@ function namedTransportLegs(connector) {
 }
 function networkPathIssues(network, model, named2, origins) {
   const ports = physicalPorts(model);
-  const controllers = new Map(elaborateArchitecture(model).controllers.map((route2) => [route2.output, route2]));
+  const controllers = new Map(elaborateArchitecture(model).controllers.map((route3) => [route3.output, route3]));
   const issues = [];
   const unjoined = /* @__PURE__ */ new Set();
   const check = (from, to, path2, control) => {
@@ -3989,14 +5277,14 @@ function networkPathIssues(network, model, named2, origins) {
       message: `No physical network path carries ${control ?? source.event} from ${source.host} to ${target.host}. In Deployment, connect the Network output on ${source.host} to the Network input on ${target.host}, or change the placement.`
     });
   };
-  for (const [index, link] of model.connections.entries()) {
-    const path2 = origins?.[link.id]?.path ?? `connections[${index}]`;
-    check(link.from, link.to, path2);
-    const control = connectionControl(link, controllers.get(link.from));
-    if (control) check(link.to, link.from, path2, control);
+  for (const [index, link2] of model.connections.entries()) {
+    const path2 = origins?.[link2.id]?.path ?? `connections[${index}]`;
+    check(link2.from, link2.to, path2);
+    const control = connectionControl(link2, controllers.get(link2.from));
+    if (control) check(link2.to, link2.from, path2, control);
   }
-  for (const connector of named2) {
-    for (const { from, to, control } of namedTransportLegs(connector)) check(from.endpoint, to.endpoint, `${to.path}.endpoint`, control);
+  for (const connector2 of named2) {
+    for (const { from, to, control } of namedTransportLegs(connector2)) check(from.endpoint, to.endpoint, `${to.path}.endpoint`, control);
   }
   return issues;
 }
@@ -4014,38 +5302,38 @@ function compileReachability(model, connectors, network) {
   const edges = /* @__PURE__ */ new Map();
   const joins = /* @__PURE__ */ new Map();
   const ports = physicalPorts(model);
-  const route2 = (from, to) => physicalRoute(network, ports, from, to);
-  const calls2 = connectors.flatMap((connector) => {
-    if (!correlatesReplies(connector)) return [];
-    const call2 = connectorCall(connector);
+  const route3 = (from, to) => physicalRoute(network, ports, from, to);
+  const calls2 = connectors.flatMap((connector2) => {
+    if (!correlatesReplies(connector2)) return [];
+    const call2 = connectorCall(connector2);
     return call2 ? [call2] : [];
   });
   const connect = (from, to, topic) => join(edges, from, to, topic);
   const transfer = (from, to, topic) => {
-    const path2 = route2(from, to);
+    const path2 = route3(from, to);
     if (path2) join(edges, from, to, topic, path2.flatMap((hop) => hop.device ?? []));
   };
   for (const instance of model.instances) {
     const type = types.get(instance.type);
-    const address = (port) => `${instance.id}.${port}`;
-    for (const { id: id2 } of [...type.inputs, ...type.outputs]) {
-      hosts.set(address(id2), instance.host);
-      owners.set(address(id2), instance.id);
+    const address = (port2) => `${instance.id}.${port2}`;
+    for (const { id: id3 } of [...type.inputs, ...type.outputs]) {
+      hosts.set(address(id3), instance.host);
+      owners.set(address(id3), instance.id);
     }
-    for (const handler of type.handlers) {
-      for (const outcome of handler.outcomes) {
-        if (outcome.probability <= 0) continue;
-        for (const output of outcome.emit) connect(address(handler.input), address(output));
-        for (const timer of outcome.timers ?? []) connect(address(handler.input), address(timer.input));
+    for (const handler2 of type.handlers) {
+      for (const outcome2 of handler2.outcomes) {
+        if (outcome2.probability <= 0) continue;
+        for (const output of outcome2.emit) connect(address(handler2.input), address(output));
+        for (const timer2 of outcome2.timers ?? []) connect(address(handler2.input), address(timer2.input));
       }
     }
   }
-  for (const link of model.connections) transfer(link.from, link.to);
-  for (const connector of connectors) {
-    if (correlatesReplies(connector)) continue;
-    const legs = connectorLegs(connector);
-    if (elementPipeline(connector.elements).join) {
-      const paths = legs.map(({ from, to }) => route2(from.endpoint, to.endpoint));
+  for (const link2 of model.connections) transfer(link2.from, link2.to);
+  for (const connector2 of connectors) {
+    if (correlatesReplies(connector2)) continue;
+    const legs = connectorLegs(connector2);
+    if (elementPipeline(connector2.elements).join) {
+      const paths = legs.map(({ from, to }) => route3(from.endpoint, to.endpoint));
       if (legs.length < 2 || paths.some((path2) => path2 === null)) continue;
       const gate = {
         branches: legs.map((leg) => leg.from.endpoint),
@@ -4062,24 +5350,24 @@ function compileReachability(model, connectors, network) {
   }
   return (target, completion, isHostUp, topic, isServing = () => true) => {
     const replies = /* @__PURE__ */ new Map();
-    const available = (port) => {
-      const host = hosts.get(port);
-      return host !== void 0 && isHostUp(host) && isServing(owners.get(port));
+    const available = (port2) => {
+      const host2 = hosts.get(port2);
+      return host2 !== void 0 && isHostUp(host2) && isServing(owners.get(port2));
     };
     function hasPath(start, finish) {
       const visited = /* @__PURE__ */ new Set([start]);
       const remaining = [start];
       while (remaining.length > 0) {
-        const port = remaining.pop();
-        if (!available(port)) continue;
-        if (port === finish) return true;
-        for (const gate of joins.get(port) ?? []) {
+        const port2 = remaining.pop();
+        if (!available(port2)) continue;
+        if (port2 === finish) return true;
+        for (const gate of joins.get(port2) ?? []) {
           if (visited.has(gate.next) || !gate.via.every(isHostUp)) continue;
           if (!gate.branches.every((branch) => visited.has(branch) && available(branch))) continue;
           visited.add(gate.next);
           remaining.push(gate.next);
         }
-        for (const { next, topic: subscription2, via } of [...edges.get(port) ?? [], ...replies.get(port) ?? []]) {
+        for (const { next, topic: subscription2, via } of [...edges.get(port2) ?? [], ...replies.get(port2) ?? []]) {
           if (visited.has(next) || subscription2 !== void 0 && subscription2 !== topic) continue;
           if (via && !via.every(isHostUp)) continue;
           visited.add(next);
@@ -4097,7 +5385,7 @@ function compileReachability(model, connectors, network) {
         pending.delete(call2);
         changed = true;
         for (const { request, returning } of call2.callers) {
-          const canCarry = (from, to) => route2(from, to)?.every((hop) => hopHosts(hop).every(isHostUp));
+          const canCarry = (from, to) => route3(from, to)?.every((hop) => hopHosts(hop).every(isHostUp));
           if (canCarry(request.endpoint, call2.callee.endpoint) && canCarry(call2.response.endpoint, returning.endpoint)) {
             join(replies, request.endpoint, returning.endpoint);
           }
@@ -4110,10 +5398,10 @@ function compileReachability(model, connectors, network) {
 
 // js/architecture-studio/connector-buffer.ts
 var ConnectorBuffer = class {
-  constructor(policy, operations) {
-    this.policy = policy;
+  constructor(policy2, operations) {
+    this.policy = policy2;
     this.operations = operations;
-    this.polling = policy.retryMs !== void 0;
+    this.polling = policy2.retryMs !== void 0;
   }
   held = [];
   blocked = [];
@@ -4211,25 +5499,25 @@ var CorrelatedJoin = class {
   }
   received = /* @__PURE__ */ new WeakMap();
   receive(key, epoch, branch, invocation2) {
-    let record2 = this.received.get(key);
-    const opened = !record2 || record2.epoch !== epoch;
+    let record3 = this.received.get(key);
+    const opened = !record3 || record3.epoch !== epoch;
     if (opened) {
-      record2 = { epoch, branches: /* @__PURE__ */ new Map(), closed: false };
-      this.received.set(key, record2);
+      record3 = { epoch, branches: /* @__PURE__ */ new Map(), closed: false };
+      this.received.set(key, record3);
     }
-    if (record2.branches.has(branch)) return { kind: "duplicate" };
-    if (record2.closed) return { kind: "late" };
-    record2.branches.set(branch, invocation2);
-    if (record2.branches.size < this.branches.length) return { kind: "waiting", opened };
-    record2.closed = true;
-    return { kind: "complete", witnesses: Array.from(record2.branches, ([port, id2]) => `${port} (${id2})`) };
+    if (record3.branches.has(branch)) return { kind: "duplicate" };
+    if (record3.closed) return { kind: "late" };
+    record3.branches.set(branch, invocation2);
+    if (record3.branches.size < this.branches.length) return { kind: "waiting", opened };
+    record3.closed = true;
+    return { kind: "complete", witnesses: Array.from(record3.branches, ([port2, id3]) => `${port2} (${id3})`) };
   }
   /** Close an incomplete set. Returns its missing branches, or undefined when the set already closed or was lost. */
   expire(key, epoch) {
-    const record2 = this.received.get(key);
-    if (!record2 || record2.epoch !== epoch || record2.closed) return void 0;
-    record2.closed = true;
-    return this.branches.filter((branch) => !record2.branches.has(branch));
+    const record3 = this.received.get(key);
+    if (!record3 || record3.epoch !== epoch || record3.closed) return void 0;
+    record3.closed = true;
+    return this.branches.filter((branch) => !record3.branches.has(branch));
   }
 };
 
@@ -4241,8 +5529,8 @@ var ConnectorMeasurements = class {
   constructor(elements) {
     if (elements.some((element) => element.element === "buffer")) this.transit = new Samples({ quantiles: true });
   }
-  summary(id2) {
-    return { id: id2, delivered: this.delivered, dropped: this.dropped, ...this.transit && { transit: this.transit.durations() } };
+  summary(id3) {
+    return { id: id3, delivered: this.delivered, dropped: this.dropped, ...this.transit && { transit: this.transit.durations() } };
   }
 };
 function subscriptionSelection(topic, matches2, receivers) {
@@ -4255,14 +5543,14 @@ function subscriptionSelection(topic, matches2, receivers) {
   return `${summary} Filtered ${sample2.join(", ")}${additional ? ` and ${additional} more` : ""}.`;
 }
 var MountedConnector = class {
-  constructor(connector, env, counts) {
-    this.connector = connector;
+  constructor(connector2, env, counts) {
+    this.connector = connector2;
     this.env = env;
     this.counts = counts;
-    this.pipeline = elementPipeline(connector.elements);
-    this.reference = connector.reference;
-    this.senders = connector.attachments.filter((binding) => binding.direction === "input");
-    this.receivers = connector.attachments.filter((binding) => binding.direction === "output");
+    this.pipeline = elementPipeline(connector2.elements);
+    this.reference = connector2.reference;
+    this.senders = connector2.attachments.filter((binding2) => binding2.direction === "input");
+    this.receivers = connector2.attachments.filter((binding2) => binding2.direction === "output");
   }
   pipeline;
   reference;
@@ -4353,10 +5641,10 @@ var MountedConnector = class {
     };
   }
   /** A buffer bound to one receiver: Transfer starts on acceptance, and Deliver hands the arrived head over. */
-  receiverBuffer(receiver2, policy, released2) {
+  receiverBuffer(receiver2, policy2, released2) {
     const { env } = this;
     const { delayMs } = this.pipeline.transfer;
-    const buffer = new ConnectorBuffer(policy, {
+    const buffer = new ConnectorBuffer(policy2, {
       ...this.bufferAccounting(true, released2),
       transfer: (source, item, arrived) => env.transfer(source, receiver2.endpoint, item, delayMs, arrived),
       handOver: (_source, item, settled) => {
@@ -4369,14 +5657,14 @@ var MountedConnector = class {
     if (this.pipeline.deliver.whenBusy === "wait") env.watchReceiver(receiver2.endpoint, () => buffer.receiverChanged());
     return buffer;
   }
-  bufferAccounting(measured, released2) {
+  bufferAccounting(measured2, released2) {
     const { env } = this;
     return {
       now: () => env.now(),
       accepted: (item) => env.beginWork(item),
       schedule: (delay, action) => env.schedule(delay, action),
       delivered: (item, transit) => {
-        if (measured && env.inWindow(item)) this.counts.transit.add(milliseconds(transit));
+        if (measured2 && env.inWindow(item)) this.counts.transit.add(milliseconds2(transit));
         env.endWork(item);
         released2?.();
       },
@@ -4667,8 +5955,8 @@ var MountedConnector = class {
     ticket.continueCaller();
   }
 };
-function mountConnector(connector, env, counts) {
-  return new MountedConnector(connector, env, counts).mount();
+function mountConnector(connector2, env, counts) {
+  return new MountedConnector(connector2, env, counts).mount();
 }
 
 // js/architecture-studio/component-lifecycle.ts
@@ -4692,15 +5980,15 @@ var AvailabilityMeasurements = class {
       startup: this.parts.starting.durations(),
       openOutages: this.openOutages,
       unnecessaryRestarts: this.unnecessaryRestarts,
-      lostServingMs: milliseconds(this.lostServing)
+      lostServingMs: milliseconds2(this.lostServing)
     };
   }
 };
 var PoolServing = class {
-  constructor(members, window, anyServing) {
+  constructor(members2, window, anyServing) {
     this.window = window;
     this.anyServing = anyServing;
-    this.servingMembers = members;
+    this.servingMembers = members2;
   }
   servingMembers;
   since = 0;
@@ -4723,8 +6011,8 @@ var PoolServing = class {
 };
 var ComponentLifecycle = class {
   /** `pool`: the pool of copies this component belongs to, when a tactic replicated it. */
-  constructor(measured, window, { timeline, pool }) {
-    this.measured = measured;
+  constructor(measured2, window, { timeline, pool }) {
+    this.measured = measured2;
     this.window = window;
     this.intervals = timeline ? [] : null;
     this.pool = pool;
@@ -4771,15 +6059,15 @@ var ComponentLifecycle = class {
   /** A restart starts a failed component, and aborts and starts a serving one. With startup time 0 it serves at once. */
   restart(time, startup) {
     if (!this.hostUp || this.phase === "starting") return "ignored";
-    const outcome = this.serving ? "unnecessary" : "restarted";
+    const outcome2 = this.serving ? "unnecessary" : "restarted";
     this.leaveShown(time);
-    if (outcome === "unnecessary") {
+    if (outcome2 === "unnecessary") {
       const counted = this.window.contains(time);
       if (counted) this.measured.unnecessaryRestarts += 1;
       this.lostServing = { since: time, counted };
     }
     this.enter(startup === 0 ? "serving" : "starting", time);
-    return outcome;
+    return outcome2;
   }
   /** A starting component has finished its startup. */
   started(time) {
@@ -4825,8 +6113,8 @@ var ComponentLifecycle = class {
     const { since, counted, parts } = this.outage;
     this.outage = null;
     if (!counted) return;
-    this.measured.repair.add(milliseconds(time - since));
-    for (const state of Object.keys(parts)) this.measured.parts[state].add(milliseconds(parts[state]));
+    this.measured.repair.add(milliseconds2(time - since));
+    for (const state of Object.keys(parts)) this.measured.parts[state].add(milliseconds2(parts[state]));
   }
   endLostServing(time) {
     const { since, counted } = this.lostServing;
@@ -4837,18 +6125,18 @@ var ComponentLifecycle = class {
   appendInterval(state, from, to) {
     if (!this.intervals || from === to) return;
     if (state === this.lastState) {
-      if (this.omitted === 0) this.intervals.at(-1).toMs = milliseconds(to);
+      if (this.omitted === 0) this.intervals.at(-1).toMs = milliseconds2(to);
       return;
     }
     this.lastState = state;
-    if (this.intervals.length < TIMELINE_INTERVAL_BUDGET) this.intervals.push({ state, fromMs: milliseconds(from), toMs: milliseconds(to) });
+    if (this.intervals.length < TIMELINE_INTERVAL_BUDGET) this.intervals.push({ state, fromMs: milliseconds2(from), toMs: milliseconds2(to) });
     else this.omitted += 1;
   }
 };
 function availabilityTimeline(horizonMs, rows2, decisions = { marks: [], omitted: 0 }) {
   return {
     horizonMs,
-    rows: rows2.map(({ id: id2, role: role2, intervals }) => ({ id: id2, role: role2, intervals })),
+    rows: rows2.map(({ id: id3, role: role3, intervals }) => ({ id: id3, role: role3, intervals })),
     marks: decisions.marks,
     omitted: rows2.reduce((sum, row3) => sum + row3.omitted, decisions.omitted)
   };
@@ -4856,35 +6144,35 @@ function availabilityTimeline(horizonMs, rows2, decisions = { marks: [], omitted
 
 // js/architecture-studio/watchdog-runtime.ts
 function watchPlans(connectors, typeOf) {
-  return connectors.flatMap((connector) => {
-    if (!isMonitoringKind(connector.kind)) return [];
-    const { watchdog: sides, watched } = expandedMonitoringSides(connector);
+  return connectors.flatMap((connector2) => {
+    if (!isMonitoringKind(connector2.kind)) return [];
+    const { watchdog: sides, watched } = expandedMonitoringSides(connector2);
     const watchdog = sides[0]?.endpoint.split(".")[0];
-    const watch = watchdog === void 0 ? void 0 : typeOf(watchdog)?.watch;
-    if (!watch) return [];
-    const port = (phase2) => sides.find((binding) => (binding.phase ?? "request") === phase2).endpoint;
+    const watch2 = watchdog === void 0 ? void 0 : typeOf(watchdog)?.watch;
+    if (!watch2) return [];
+    const port2 = (phase2) => sides.find((binding2) => (binding2.phase ?? "request") === phase2).endpoint;
     let [delayMs, replyDelayMs] = [0, 0];
-    for (const element of connector.elements) {
+    for (const element of connector2.elements) {
       if (element.element === "transfer") delayMs = element.delayMs;
       if (element.element === "reply") replyDelayMs = element.replyDelayMs;
     }
     return [{
       watchdog,
-      watch,
+      watch: watch2,
       delayMs,
       replyDelayMs,
-      watched: [...watched].map(([component, bindings]) => {
-        if (connector.kind === "heartbeat") return { component, heartbeat: { from: bindings[0].endpoint, to: port("request") } };
-        const endpoint = (phase2) => bindings.find((binding) => binding.phase === phase2).endpoint;
-        return { component, ping: { from: port("request"), to: endpoint("request"), echo: endpoint("reply"), back: port("reply") } };
+      watched: [...watched].map(([component2, bindings]) => {
+        if (connector2.kind === "heartbeat") return { component: component2, heartbeat: { from: bindings[0].endpoint, to: port2("request") } };
+        const endpoint = (phase2) => bindings.find((binding2) => binding2.phase === phase2).endpoint;
+        return { component: component2, ping: { from: port2("request"), to: endpoint("request"), echo: endpoint("reply"), back: port2("reply") } };
       })
     }];
   });
 }
 var WatchMeasurements = class {
-  constructor(watchdog, component, method, expected) {
+  constructor(watchdog, component2, method, expected) {
     this.watchdog = watchdog;
-    this.component = component;
+    this.component = component2;
     this.method = method;
     this.expected = expected;
   }
@@ -4908,7 +6196,7 @@ var WatchMeasurements = class {
       detected: this.detected,
       detection: this.detection.durations(),
       wrongSuspicions: this.wrongSuspicions,
-      wrongSuspicionMs: milliseconds(this.wrongSuspicion),
+      wrongSuspicionMs: milliseconds2(this.wrongSuspicion),
       unnecessaryRestarts: this.unnecessaryRestarts,
       undetectedAtEnd: this.undetectedAtEnd,
       expected: { ...this.expected }
@@ -4916,8 +6204,8 @@ var WatchMeasurements = class {
   }
 };
 var WatchdogMeasurements = class {
-  constructor(id2) {
-    this.id = id2;
+  constructor(id3) {
+    this.id = id3;
   }
   messages = new Samples();
   bytes = new Samples();
@@ -4925,23 +6213,23 @@ var WatchdogMeasurements = class {
   links = /* @__PURE__ */ new Map();
   watches = /* @__PURE__ */ new Map();
   runs = 0;
-  watchOf(plan, component, expected) {
-    const watch = this.watches.get(component) ?? new WatchMeasurements(plan.watchdog, component, plan.watch.method, expected);
-    this.watches.set(component, watch);
-    return watch;
+  watchOf(plan, component2, expected) {
+    const watch2 = this.watches.get(component2) ?? new WatchMeasurements(plan.watchdog, component2, plan.watch.method, expected);
+    this.watches.set(component2, watch2);
+    return watch2;
   }
   summary(sampling) {
     let busiestLink = null;
-    for (const { id: id2, shares } of this.links.values()) {
+    for (const { id: id3, shares } of this.links.values()) {
       const share = shares / this.runs;
-      if (!busiestLink || share > busiestLink.share) busiestLink = { id: id2, share };
+      if (!busiestLink || share > busiestLink.share) busiestLink = { id: id3, share };
     }
     return {
       id: this.id,
       messagesPerSecond: this.messages.interval(sampling, { minimum: 0 }),
       bytesPerSecond: this.bytes.interval(sampling, { minimum: 0 }),
       busiestLink,
-      watches: Array.from(this.watches.values(), (watch) => watch.summary())
+      watches: Array.from(this.watches.values(), (watch2) => watch2.summary())
     };
   }
 };
@@ -4950,9 +6238,9 @@ function watchdogMeasurements(plans, expectations) {
   for (const plan of plans) {
     const watchdog = measurements.get(plan.watchdog) ?? new WatchdogMeasurements(plan.watchdog);
     measurements.set(plan.watchdog, watchdog);
-    for (const { component } of plan.watched) {
-      const expectation = expectations.find((entry) => entry.watchdog === plan.watchdog && entry.component === component);
-      watchdog.watchOf(plan, component, { minMs: expectation?.minMs ?? 0, maxMs: expectation?.maxMs ?? 0 });
+    for (const { component: component2 } of plan.watched) {
+      const expectation = expectations.find((entry) => entry.watchdog === plan.watchdog && entry.component === component2);
+      watchdog.watchOf(plan, component2, { minMs: expectation?.minMs ?? 0, maxMs: expectation?.maxMs ?? 0 });
     }
   }
   return measurements;
@@ -4966,9 +6254,9 @@ var MarkLog = class {
   }
 };
 var SentPing = class {
-  constructor(sentAt, watch, period, counted) {
+  constructor(sentAt, watch2, period, counted) {
     this.sentAt = sentAt;
-    this.watch = watch;
+    this.watch = watch2;
     this.period = period;
     this.counted = counted;
   }
@@ -4979,10 +6267,10 @@ var SentPing = class {
   judged = false;
 };
 var WatchRun = class {
-  constructor(watchdog, legs, measured) {
+  constructor(watchdog, legs, measured2) {
     this.watchdog = watchdog;
     this.legs = legs;
-    this.measured = measured;
+    this.measured = measured2;
   }
   suspicion = null;
   /** Ping/echo: no ping before this instant, the end of the grace period after a restart. */
@@ -4995,10 +6283,10 @@ var WatchRun = class {
   detectedCrash = null;
 };
 var WatchdogRun = class {
-  constructor(plan, measured) {
+  constructor(plan, measured2) {
     this.plan = plan;
-    this.measured = measured;
-    this.watches = plan.watched.map((legs) => new WatchRun(this, legs, measured.watches.get(legs.component)));
+    this.measured = measured2;
+    this.watches = plan.watched.map((legs) => new WatchRun(this, legs, measured2.watches.get(legs.component)));
   }
   period = null;
   messages = 0;
@@ -5013,10 +6301,10 @@ var WatchdogRuntime = class {
     this.watchdogs = plans.map((plan) => new WatchdogRun(plan, measurements.get(plan.watchdog)));
     for (const watchdog of this.watchdogs) {
       this.byWatchdog.set(watchdog.plan.watchdog, [...this.byWatchdog.get(watchdog.plan.watchdog) ?? [], watchdog]);
-      for (const watch of watchdog.watches) {
-        const { component, ping } = watch.legs;
-        if (ping) this.echoes.set(ping.echo, watch);
-        else this.routines.set(component, [...this.routines.get(component) ?? [], { watch, period: null }]);
+      for (const watch2 of watchdog.watches) {
+        const { component: component2, ping } = watch2.legs;
+        if (ping) this.echoes.set(ping.echo, watch2);
+        else this.routines.set(component2, [...this.routines.get(component2) ?? [], { watch: watch2, period: null }]);
       }
     }
   }
@@ -5027,7 +6315,7 @@ var WatchdogRuntime = class {
   echoes = /* @__PURE__ */ new Map();
   /** The watched outputs that emit echoes, with their watchdog and component; the simulator hands each echo to `echoed`. */
   echoOutputs() {
-    return new Map(Array.from(this.echoes, ([output, watch]) => [output, { watchdog: watch.watchdog.plan.watchdog, component: watch.legs.component }]));
+    return new Map(Array.from(this.echoes, ([output, watch2]) => [output, { watchdog: watch2.watchdog.plan.watchdog, component: watch2.legs.component }]));
   }
   /** A component began serving: a watchdog starts trusting everything, and a Heartbeat routine sends at once. */
   began(instance) {
@@ -5042,7 +6330,7 @@ var WatchdogRuntime = class {
   stopped(instance) {
     for (const watchdog of this.byWatchdog.get(instance) ?? []) {
       watchdog.period = null;
-      for (const watch of watchdog.watches) this.endSuspicion(watch, this.env.now());
+      for (const watch2 of watchdog.watches) this.endSuspicion(watch2, this.env.now());
     }
     for (const routine of this.routines.get(instance) ?? []) routine.period = null;
   }
@@ -5051,11 +6339,11 @@ var WatchdogRuntime = class {
    * was the first echo of a ping to this output, which is a ping answered.
    */
   echoed(output, ping) {
-    const watch = this.echoes.get(output);
-    if (!watch || !(ping instanceof SentPing) || ping.watch !== watch || ping.answered) return false;
+    const watch2 = this.echoes.get(output);
+    if (!watch2 || !(ping instanceof SentPing) || ping.watch !== watch2 || ping.answered) return false;
     ping.answered = true;
-    const { watchdog } = watch;
-    const { echo, back } = watch.legs.ping;
+    const { watchdog } = watch2;
+    const { echo, back } = watch2.legs.ping;
     this.send(watchdog, echo, back, watchdog.plan.replyDelayMs, () => {
       if (watchdog.period === ping.period && !ping.judged) ping.echoed = true;
     });
@@ -5063,23 +6351,23 @@ var WatchdogRuntime = class {
   }
   /** Close the run at the horizon: open suspicions, crashes no watch detected, and the watchdogs' rates. */
   finish(horizon, windowLength) {
-    const seconds = milliseconds(windowLength) / 1e3;
+    const seconds = milliseconds2(windowLength) / 1e3;
     for (const watchdog of this.watchdogs) {
-      const { measured } = watchdog;
-      for (const watch of watchdog.watches) {
-        this.endSuspicion(watch, horizon);
-        const condition = this.env.condition(watch.legs.component);
-        if (condition.state === "crashed" && condition.since !== watch.detectedCrash && this.env.inWindow(condition.since)) {
-          watch.measured.undetectedAtEnd += 1;
+      const { measured: measured2 } = watchdog;
+      for (const watch2 of watchdog.watches) {
+        this.endSuspicion(watch2, horizon);
+        const condition = this.env.condition(watch2.legs.component);
+        if (condition.state === "crashed" && condition.since !== watch2.detectedCrash && this.env.inWindow(condition.since)) {
+          watch2.measured.undetectedAtEnd += 1;
         }
       }
-      measured.runs += 1;
-      measured.messages.add(watchdog.messages / seconds);
-      measured.bytes.add(watchdog.bytes / seconds);
-      for (const [direction2, { id: id2, busy }] of watchdog.busy) {
-        const link = measured.links.get(direction2) ?? { id: id2, shares: 0 };
-        link.shares += busy / windowLength;
-        measured.links.set(direction2, link);
+      measured2.runs += 1;
+      measured2.messages.add(watchdog.messages / seconds);
+      measured2.bytes.add(watchdog.bytes / seconds);
+      for (const [direction2, { id: id3, busy }] of watchdog.busy) {
+        const link2 = measured2.links.get(direction2) ?? { id: id3, shares: 0 };
+        link2.shares += busy / windowLength;
+        measured2.links.set(direction2, link2);
       }
     }
   }
@@ -5087,20 +6375,20 @@ var WatchdogRuntime = class {
     const period = {};
     watchdog.period = period;
     const { method, timeoutMs } = watchdog.plan.watch;
-    for (const watch of watchdog.watches) {
-      watch.graceUntil = 0;
-      watch.alarmAt = null;
-      if (method === "heartbeat") this.setTimer(watchdog, watch, this.env.now() + ticks(timeoutMs));
+    for (const watch2 of watchdog.watches) {
+      watch2.graceUntil = 0;
+      watch2.alarmAt = null;
+      if (method === "heartbeat") this.setTimer(watchdog, watch2, this.env.now() + ticks(timeoutMs));
     }
     if (method === "ping-echo") this.env.schedule(0, "round", () => this.round(watchdog, period));
   }
   /** A monitoring message on the watchdog's connector, counted toward its cost when sent inside the window. */
   send(watchdog, source, target, delayMs, arrive) {
     const counted = this.env.inWindow(this.env.now());
-    const bytes = this.env.carry(source, target, delayMs, arrive, (id2, direction2, busy) => {
-      const link = watchdog.busy.get(direction2) ?? { id: id2, busy: 0 };
-      link.busy += busy;
-      watchdog.busy.set(direction2, link);
+    const bytes = this.env.carry(source, target, delayMs, arrive, (id3, direction2, busy) => {
+      const link2 = watchdog.busy.get(direction2) ?? { id: id3, busy: 0 };
+      link2.busy += busy;
+      watchdog.busy.set(direction2, link2);
     });
     if (!counted) return;
     watchdog.messages += 1;
@@ -5112,12 +6400,12 @@ var WatchdogRuntime = class {
     if (watchdog.period !== period) return;
     const now = this.env.now();
     const { intervalMs, timeoutMs } = watchdog.plan.watch;
-    for (const watch of watchdog.watches) {
-      if (now < watch.graceUntil) continue;
+    for (const watch2 of watchdog.watches) {
+      if (now < watch2.graceUntil) continue;
       const counted = this.env.inWindow(now);
-      const ping = new SentPing(now, watch, period, counted);
-      if (counted) watch.measured.checksSent += 1;
-      const { from, to } = watch.legs.ping;
+      const ping = new SentPing(now, watch2, period, counted);
+      if (counted) watch2.measured.checksSent += 1;
+      const { from, to } = watch2.legs.ping;
       this.send(watchdog, from, to, watchdog.plan.delayMs, () => this.env.offerPing(to, ping));
       this.env.schedule(ticks(timeoutMs), "judgment", () => this.judge(watchdog, ping));
     }
@@ -5127,93 +6415,93 @@ var WatchdogRuntime = class {
   judge(watchdog, ping) {
     if (watchdog.period !== ping.period) return;
     ping.judged = true;
-    const { watch } = ping;
+    const { watch: watch2 } = ping;
     if (ping.echoed) {
-      if (ping.counted) watch.measured.checksAnswered += 1;
-      this.endSuspicion(watch, this.env.now());
+      if (ping.counted) watch2.measured.checksAnswered += 1;
+      this.endSuspicion(watch2, this.env.now());
       return;
     }
-    if (ping.counted) watch.measured.checksMissed += 1;
-    const restarted = this.suspect(watchdog, watch);
-    if (restarted) watch.graceUntil = this.env.now() + this.env.startupOf(watch.legs.component);
+    if (ping.counted) watch2.measured.checksMissed += 1;
+    const restarted = this.suspect(watchdog, watch2);
+    if (restarted) watch2.graceUntil = this.env.now() + this.env.startupOf(watch2.legs.component);
   }
   // ---- Heartbeat ----
   /** The routine sends one heartbeat now and the next one interval later, while its component serves. */
   beat(routine, period) {
     if (routine.period !== period) return;
-    const { watch } = routine;
-    const { watchdog } = watch;
+    const { watch: watch2 } = routine;
+    const { watchdog } = watch2;
     const sentAt = this.env.now();
     const counted = this.env.inWindow(sentAt);
-    if (counted) watch.measured.checksSent += 1;
-    const { from, to } = watch.legs.heartbeat;
-    this.send(watchdog, from, to, watchdog.plan.delayMs, () => this.heartbeatArrived(watchdog, watch, counted));
+    if (counted) watch2.measured.checksSent += 1;
+    const { from, to } = watch2.legs.heartbeat;
+    this.send(watchdog, from, to, watchdog.plan.delayMs, () => this.heartbeatArrived(watchdog, watch2, counted));
     this.env.schedule(ticks(watchdog.plan.watch.intervalMs), "round", () => this.beat(routine, period));
   }
   /** A heartbeat taken in by a serving watchdog sets the component's timer to the timeout and trusts it. */
-  heartbeatArrived(watchdog, watch, counted) {
+  heartbeatArrived(watchdog, watch2, counted) {
     if (!watchdog.period) return;
-    if (counted) watch.measured.checksAnswered += 1;
-    this.endSuspicion(watch, this.env.now());
-    this.setTimer(watchdog, watch, this.env.now() + ticks(watchdog.plan.watch.timeoutMs));
+    if (counted) watch2.measured.checksAnswered += 1;
+    this.endSuspicion(watch2, this.env.now());
+    this.setTimer(watchdog, watch2, this.env.now() + ticks(watchdog.plan.watch.timeoutMs));
   }
   /** Move the timer. One alarm is pending at a time; it re-arms itself when the deadline moved past it. */
-  setTimer(watchdog, watch, deadline) {
-    watch.deadline = deadline;
-    if (watch.alarmAt !== null && watch.alarmAt <= deadline) return;
-    this.arm(watchdog, watch, deadline);
+  setTimer(watchdog, watch2, deadline) {
+    watch2.deadline = deadline;
+    if (watch2.alarmAt !== null && watch2.alarmAt <= deadline) return;
+    this.arm(watchdog, watch2, deadline);
   }
-  arm(watchdog, watch, at) {
-    const token = ++watch.alarm;
+  arm(watchdog, watch2, at) {
+    const token = ++watch2.alarm;
     const period = watchdog.period;
-    watch.alarmAt = at;
+    watch2.alarmAt = at;
     this.env.schedule(at - this.env.now(), "judgment", () => {
-      if (watch.alarm !== token || watchdog.period !== period) return;
-      watch.alarmAt = null;
-      if (watch.deadline > this.env.now()) this.arm(watchdog, watch, watch.deadline);
-      else this.expire(watchdog, watch);
+      if (watch2.alarm !== token || watchdog.period !== period) return;
+      watch2.alarmAt = null;
+      if (watch2.deadline > this.env.now()) this.arm(watchdog, watch2, watch2.deadline);
+      else this.expire(watchdog, watch2);
     });
   }
   /** The timer ran out: a missed check. A restart allows the startup time before the timeout counts again. */
-  expire(watchdog, watch) {
-    if (this.env.inWindow(this.env.now())) watch.measured.checksMissed += 1;
-    const restarted = this.suspect(watchdog, watch);
-    const startup = restarted ? this.env.startupOf(watch.legs.component) : 0;
-    this.setTimer(watchdog, watch, this.env.now() + startup + ticks(watchdog.plan.watch.timeoutMs));
+  expire(watchdog, watch2) {
+    if (this.env.inWindow(this.env.now())) watch2.measured.checksMissed += 1;
+    const restarted = this.suspect(watchdog, watch2);
+    const startup = restarted ? this.env.startupOf(watch2.legs.component) : 0;
+    this.setTimer(watchdog, watch2, this.env.now() + startup + ticks(watchdog.plan.watch.timeoutMs));
   }
   // ---- Suspicion ----
   /**
    * A missed check: a new suspicion, a detection when it meets a crash not yet detected, and a restart unless the
    * watchdog reports only. Returns whether the watchdog restarted (or tried to restart) the component.
    */
-  suspect(watchdog, watch) {
+  suspect(watchdog, watch2) {
     const now = this.env.now();
-    const { component } = watch.legs;
-    const condition = this.env.condition(component);
+    const { component: component2 } = watch2.legs;
+    const condition = this.env.condition(component2);
     const counted = this.env.inWindow(now);
-    this.endSuspicion(watch, now);
-    watch.suspicion = { since: now, wrong: condition.state === "serving", counted };
-    if (condition.state === "serving" && counted) watch.measured.wrongSuspicions += 1;
-    if (condition.state === "crashed" && condition.since !== watch.detectedCrash) {
-      watch.detectedCrash = condition.since;
+    this.endSuspicion(watch2, now);
+    watch2.suspicion = { since: now, wrong: condition.state === "serving", counted };
+    if (condition.state === "serving" && counted) watch2.measured.wrongSuspicions += 1;
+    if (condition.state === "crashed" && condition.since !== watch2.detectedCrash) {
+      watch2.detectedCrash = condition.since;
       if (this.env.inWindow(condition.since)) {
-        watch.measured.detected += 1;
-        watch.measured.detection.add(milliseconds(now - condition.since));
+        watch2.measured.detected += 1;
+        watch2.measured.detection.add(milliseconds2(now - condition.since));
       }
     }
     const restart = watchdog.plan.watch.onFailure === "restart";
-    const outcome = restart ? this.env.restart(component) : "ignored";
-    if (outcome === "unnecessary" && counted) watch.measured.unnecessaryRestarts += 1;
+    const outcome2 = restart ? this.env.restart(component2) : "ignored";
+    if (outcome2 === "unnecessary" && counted) watch2.measured.unnecessaryRestarts += 1;
     const kinds = { restarted: "restart", unnecessary: "unnecessary-restart", ignored: "suspect" };
-    this.marks?.add({ timeMs: milliseconds(now), watchdog: watchdog.plan.watchdog, component, kind: kinds[outcome] });
+    this.marks?.add({ timeMs: milliseconds2(now), watchdog: watchdog.plan.watchdog, component: component2, kind: kinds[outcome2] });
     return restart;
   }
   /** The suspicion ends at `time`: a wrong one adds its duration. */
-  endSuspicion(watch, time) {
-    const { suspicion } = watch;
+  endSuspicion(watch2, time) {
+    const { suspicion } = watch2;
     if (!suspicion) return;
-    watch.suspicion = null;
-    if (suspicion.wrong && suspicion.counted) watch.measured.wrongSuspicion += time - suspicion.since;
+    watch2.suspicion = null;
+    if (suspicion.wrong && suspicion.counted) watch2.measured.wrongSuspicion += time - suspicion.since;
   }
 };
 
@@ -5239,10 +6527,10 @@ var ObservationMeasurements = class {
     this.proportion.add(count.onTime, count.eligible);
   }
   summary(sampling) {
-    const { id: id2, output, requestClasses } = this.definition;
+    const { id: id3, output, requestClasses } = this.definition;
     const { eligible, onTime, late, earlyObservations } = this.count;
     return {
-      id: id2,
+      id: id3,
       output,
       deadlineMs: this.deadline,
       ...requestClasses !== void 0 && { requestClasses: [...requestClasses] },
@@ -5287,18 +6575,18 @@ var ObservationRun = class {
     if (!watched) return void 0;
     const seen = request.observedMilestones ??= /* @__PURE__ */ new Set();
     return watched.map(({ measure: measure2, count }) => {
-      const { id: id2 } = measure2.definition;
-      const duplicate = seen.has(id2);
+      const { id: id3 } = measure2.definition;
+      const duplicate = seen.has(id3);
       if (duplicate) count.duplicates += 1;
       else {
-        seen.add(id2);
+        seen.add(id3);
         const deadline = request.arrival + ticks(measure2.deadline);
         if (deadline > this.horizon) count.earlyObservations += 1;
         else if (time <= deadline) count.onTime += 1;
         else count.late += 1;
-        measure2.latency.add(milliseconds(time - request.arrival));
+        measure2.latency.add(milliseconds2(time - request.arrival));
       }
-      return { id: id2, duplicate };
+      return { id: id3, duplicate };
     });
   }
   finish() {
@@ -5321,7 +6609,7 @@ var ExecutionRecorder = class {
     this.sequences = {
       samples: [],
       truncated: false,
-      participants: Object.fromEntries(model.instances.map(({ id: id2, type, host }) => [id2, { type, host, reference: origins?.[id2]?.reference ?? id2 }]))
+      participants: Object.fromEntries(model.instances.map(({ id: id3, type, host: host2 }) => [id3, { type, host: host2, reference: origins?.[id3]?.reference ?? id3 }]))
     };
   }
   start(workloadId, request, replication, ordinal, startedAtMs) {
@@ -5356,16 +6644,16 @@ var connectorProtocols = Object.freeze({
   call: Object.freeze({ recipients: "one", release: "terminal" }),
   dispatch: Object.freeze({ recipients: "policy", release: "emission" })
 });
-function exponential(meanMs, random) {
-  return ticks(-Math.log1p(-random()) * meanMs);
+function exponential(meanMs, random2) {
+  return ticks(-Math.log1p(-random2()) * meanMs);
 }
-function compileGuard(handler) {
-  const alternatives = handler.outcomes.filter((outcome) => outcome.probability > 0);
+function compileGuard(handler2) {
+  const alternatives2 = handler2.outcomes.filter((outcome2) => outcome2.probability > 0);
   return {
-    state: handler.state,
-    requestClass: handler.requestClass,
-    alternatives,
-    totalWeight: alternatives.reduce((sum, outcome) => sum + outcome.probability, 0)
+    state: handler2.state,
+    requestClass: handler2.requestClass,
+    alternatives: alternatives2,
+    totalWeight: alternatives2.reduce((sum, outcome2) => sum + outcome2.probability, 0)
   };
 }
 function specificity(guard) {
@@ -5376,10 +6664,10 @@ function compile(model) {
   const inputs = /* @__PURE__ */ new Map();
   const connections = /* @__PURE__ */ new Map();
   for (const instance of model.instances) {
-    for (const handler of types.get(instance.type).handlers) {
-      const address = `${instance.id}.${handler.input}`;
+    for (const handler2 of types.get(instance.type).handlers) {
+      const address = `${instance.id}.${handler2.input}`;
       const input = inputs.get(address) ?? { instanceId: instance.id, guards: [] };
-      input.guards.push(compileGuard(handler));
+      input.guards.push(compileGuard(handler2));
       inputs.set(address, input);
     }
   }
@@ -5406,13 +6694,13 @@ var ObservationWindow = class {
   }
   /** Events per second of window. */
   rate(events) {
-    return events * 1e3 / milliseconds(this.end - this.start);
+    return events * 1e3 / milliseconds2(this.end - this.start);
   }
 };
 var HostRuntime = class {
-  constructor(definition, random, window) {
+  constructor(definition, random2, window) {
     this.definition = definition;
-    this.random = random;
+    this.random = random2;
     this.window = window;
   }
   up = true;
@@ -5429,10 +6717,10 @@ var HostRuntime = class {
   advanceTo(time) {
     const interval = time - this.lastTime;
     const { idleW, activeW, downW } = this.definition;
-    const watts = this.up ? idleW + activeW * this.busy : downW;
+    const watts2 = this.up ? idleW + activeW * this.busy : downW;
     const observedTime = this.window.overlap(this.lastTime, time);
-    this.energyJ += watts * (milliseconds(interval) / 1e3);
-    this.observedWindowEnergyJ += watts * (milliseconds(observedTime) / 1e3);
+    this.energyJ += watts2 * (milliseconds2(interval) / 1e3);
+    this.observedWindowEnergyJ += watts2 * (milliseconds2(observedTime) / 1e3);
     if (this.up) {
       this.upTime += interval;
       this.observedUpTime += observedTime;
@@ -5443,16 +6731,16 @@ var HostRuntime = class {
   }
 };
 var InstanceRuntime = class {
-  constructor(definition, component, host, random, lifecycle, crashRandom) {
+  constructor(definition, component2, host2, random2, lifecycle, crashRandom) {
     this.definition = definition;
-    this.component = component;
-    this.host = host;
-    this.random = random;
+    this.component = component2;
+    this.host = host2;
+    this.random = random2;
     this.lifecycle = lifecycle;
     this.crashRandom = crashRandom;
-    this.state = component.initialState;
+    this.state = component2.initialState;
     this.startup = ticks(definition.startupMs ?? 0);
-    host.instances.push(this);
+    host2.instances.push(this);
   }
   active = null;
   queue = [];
@@ -5499,8 +6787,8 @@ function admissionRefusal(instance) {
   if (!instance.lifecycle.serving) return ["componentDown", "The component has failed or is starting"];
   return ["queueFull", "The waiting queue is full"];
 }
-function observeTarget(binding, time) {
-  const { target } = binding;
+function observeTarget(binding2, time) {
+  const { target } = binding2;
   return {
     measuredAt: time,
     eligible: target.serving,
@@ -5510,11 +6798,11 @@ function observeTarget(binding, time) {
   };
 }
 var ControllerRuntime = class {
-  constructor(definition, owner2, bindings, random) {
+  constructor(definition, owner2, bindings, random2) {
     this.definition = definition;
     this.owner = owner2;
     this.bindings = bindings;
-    this.random = random;
+    this.random = random2;
     this.policy = createRoutingRuntime(definition.definition);
   }
   policy;
@@ -5524,33 +6812,33 @@ var ControllerRuntime = class {
     this.reports.clear();
   }
   sample(time) {
-    return new Map(this.bindings.map((binding) => [binding.link.to, observeTarget(binding, time)]));
+    return new Map(this.bindings.map((binding2) => [binding2.link.to, observeTarget(binding2, time)]));
   }
   applyReport(endpoint, report) {
     if ((this.reports.get(endpoint)?.measuredAt ?? -Infinity) <= report.measuredAt) this.reports.set(endpoint, report);
   }
   targets(time, explain) {
-    const { telemetry, weights } = this.definition;
-    return this.bindings.map((binding) => {
-      const id2 = binding.link.to;
-      const weight = weights[id2] ?? 1;
-      if (telemetry.kind === "blind") {
-        return { id: id2, eligible: true, queueLength: null, weight, ...explain && { observation: { kind: "blind" } } };
+    const { telemetry: telemetry2, weights } = this.definition;
+    return this.bindings.map((binding2) => {
+      const id3 = binding2.link.to;
+      const weight2 = weights[id3] ?? 1;
+      if (telemetry2.kind === "blind") {
+        return { id: id3, eligible: true, queueLength: null, weight: weight2, ...explain && { observation: { kind: "blind" } } };
       }
-      const report = telemetry.kind === "live" ? observeTarget(binding, time) : this.reports.get(id2);
-      const expired = report && telemetry.maxAgeMs !== void 0 && time > report.measuredAt + ticks(telemetry.maxAgeMs);
-      const observation = (() => {
+      const report = telemetry2.kind === "live" ? observeTarget(binding2, time) : this.reports.get(id3);
+      const expired = report && telemetry2.maxAgeMs !== void 0 && time > report.measuredAt + ticks(telemetry2.maxAgeMs);
+      const observation2 = (() => {
         if (!explain) return void 0;
         if (!report) return { kind: "unavailable" };
         return {
-          kind: expired ? "expired" : telemetry.kind,
-          measuredAtMs: milliseconds(report.measuredAt),
-          ageMs: milliseconds(time - report.measuredAt)
+          kind: expired ? "expired" : telemetry2.kind,
+          measuredAtMs: milliseconds2(report.measuredAt),
+          ageMs: milliseconds2(time - report.measuredAt)
         };
       })();
       const known = !expired && report;
-      const target = { id: id2, eligible: Boolean(known && known.eligible), queueLength: known ? known.queueLength : null, weight };
-      return { ...target, ...known && { admissible: known.admissible, load: known.load }, ...observation && { observation } };
+      const target = { id: id3, eligible: Boolean(known && known.eligible), queueLength: known ? known.queueLength : null, weight: weight2 };
+      return { ...target, ...known && { admissible: known.admissible, load: known.load }, ...observation2 && { observation: observation2 } };
     });
   }
 };
@@ -5586,7 +6874,7 @@ var Readiness = class {
       this.firstLoss ??= time;
       this.outageStart = time;
     } else if (this.outageStart !== null) {
-      repairs.add(milliseconds(time - this.outageStart));
+      repairs.add(milliseconds2(time - this.outageStart));
       this.outageStart = null;
     }
     this.ready = ready;
@@ -5635,11 +6923,11 @@ var AssertionMeasurements = class {
 };
 function markSuccessful(packet, window) {
   if (packet.matchedAt === null) return;
-  const workload = packet.workload;
-  if (window.contains(packet.matchedAt)) workload.completionsInWindow += 1;
+  const workload2 = packet.workload;
+  if (window.contains(packet.matchedAt)) workload2.completionsInWindow += 1;
   if (!packet.cohort) return;
-  workload.counts.successful += 1;
-  if (packet.eligible && packet.matchedAt <= packet.deadline) workload.counts.successfulOnTime += 1;
+  workload2.counts.successful += 1;
+  if (packet.eligible && packet.matchedAt <= packet.deadline) workload2.counts.successfulOnTime += 1;
 }
 var WorkloadMeasurements = class {
   counts = emptyCounts();
@@ -5660,47 +6948,47 @@ var WorkloadMeasurements = class {
   censoredRepairs = 0;
   assertions;
   observations;
-  constructor(workload) {
-    this.assertions = (workload.assertions ?? []).map((assertion) => new AssertionMeasurements(assertion));
-    this.observations = (workload.observations ?? []).map((observation) => new ObservationMeasurements(observation, workload.deadlineMs));
+  constructor(workload2) {
+    this.assertions = (workload2.assertions ?? []).map((assertion2) => new AssertionMeasurements(assertion2));
+    this.observations = (workload2.observations ?? []).map((observation2) => new ObservationMeasurements(observation2, workload2.deadlineMs));
   }
-  addRun(workload, horizon, window) {
-    const { counts, readiness } = workload;
-    counts.pending = workload.cohortPackets.filter((packet) => packet.matchedAt === null && packet.work > 0).length;
-    workload.observations?.finish();
-    for (const packet of workload.pendingAssertions) {
+  addRun(workload2, horizon, window) {
+    const { counts, readiness } = workload2;
+    counts.pending = workload2.cohortPackets.filter((packet) => packet.matchedAt === null && packet.work > 0).length;
+    workload2.observations?.finish();
+    for (const packet of workload2.pendingAssertions) {
       const outcomes = this.assertions.map((metric, index) => metric.evaluate(packet, packet.assertionMatches[index], horizon));
       if (packet.cohort && packet.sequence) {
-        const failures = outcomes.flatMap((outcome, index) => outcome === false ? [{ index, observed: packet.assertionMatches[index] }] : []);
+        const failures = outcomes.flatMap((outcome2, index) => outcome2 === false ? [{ index, observed: packet.assertionMatches[index] }] : []);
         if (failures.length) packet.sequence.failedAssertions = failures;
       }
-      if (packet.eligible && outcomes.every((outcome) => outcome !== null)) counts.successfulEligible += 1;
-      if (outcomes.every((outcome) => outcome === true)) markSuccessful(packet, window);
+      if (packet.eligible && outcomes.every((outcome2) => outcome2 !== null)) counts.successfulEligible += 1;
+      if (outcomes.every((outcome2) => outcome2 === true)) markSuccessful(packet, window);
     }
     for (const key of Object.keys(this.counts)) {
       this.counts[key] += counts[key];
     }
     this.deadlineProbability.add(counts.onTime, counts.eligible);
     this.successfulDeadlineProbability.add(counts.successfulOnTime, counts.successfulEligible);
-    this.completionRateFraction.add(workload.completionsInWindow, counts.arrivals);
+    this.completionRateFraction.add(workload2.completionsInWindow, counts.arrivals);
     this.offered.add(window.rate(counts.arrivals));
-    this.throughput.add(window.rate(workload.completionsInWindow));
-    const { meanMs } = workload.latency.durations();
+    this.throughput.add(window.rate(workload2.completionsInWindow));
+    const { meanMs } = workload2.latency.durations();
     if (meanMs !== null) this.meanLatency.add(meanMs);
     this.availability.add(readiness.availableFraction(horizon));
     if (readiness.outageStart !== null) this.censoredRepairs += 1;
     if (!readiness.initiallyReady) return;
-    this.firstFailure.add(milliseconds(readiness.firstLoss ?? horizon));
+    this.firstFailure.add(milliseconds2(readiness.firstLoss ?? horizon));
     this.missionReliability.add(Number(readiness.firstLoss === null));
     if (readiness.firstLoss === null) this.censoredFirstFailures += 1;
     else this.firstFailures += 1;
   }
-  summary(id2, sampling) {
+  summary(id3, sampling) {
     const { arrivals, observed, eligible } = this.counts;
     const { n: repairs, mean: mttrMs } = this.repair.interval(sampling);
     const meanLatency = this.meanLatency.interval(sampling, { minimum: 0 });
     return {
-      id: id2,
+      id: id3,
       ...this.counts,
       unobserved: arrivals - observed,
       rightCensored: arrivals - eligible,
@@ -5718,9 +7006,9 @@ var WorkloadMeasurements = class {
       mttrMs,
       repairs,
       censoredRepairs: this.censoredRepairs,
-      assertions: this.assertions.map((assertion) => assertion.summary()),
+      assertions: this.assertions.map((assertion2) => assertion2.summary()),
       ...meanLatency.n > 0 && { meanLatency },
-      ...this.observations.length > 0 && { observations: this.observations.map((observation) => observation.summary(sampling)) }
+      ...this.observations.length > 0 && { observations: this.observations.map((observation2) => observation2.summary(sampling)) }
     };
   }
 };
@@ -5750,22 +7038,22 @@ var InstanceMeasurements = class {
   monitoringShare = new Samples();
   /** A finished job: occupied is service start to finish, and the part that was not processing was blocked. */
   addFinished(job, occupied) {
-    this.occupied.add(milliseconds(occupied));
-    this.blocked.add(milliseconds(occupied - job.execution));
+    this.occupied.add(milliseconds2(occupied));
+    this.blocked.add(milliseconds2(occupied - job.execution));
     for (const [cause, held] of job.blockedBy ?? []) {
       const samples = this.blockedBy.get(cause) ?? new Samples();
-      samples.add(milliseconds(held));
+      samples.add(milliseconds2(held));
       this.blockedBy.set(cause, samples);
     }
   }
-  summary(id2, sampling) {
+  summary(id3, sampling) {
     const { queueFull, hostDown, noHandler, componentDown } = this.rejectedBy;
     const blockedBy = Array.from(this.blockedBy, ([cause, samples]) => {
       const { n, meanMs } = samples.durations();
       return { id: cause, n, meanMs };
     }).sort((first, second) => second.n * second.meanMs - first.n * first.meanMs || (first.id < second.id ? -1 : 1));
     return {
-      id: id2,
+      id: id3,
       admitted: this.admitted,
       execution: this.execution.durations(),
       waiting: this.waiting.durations(),
@@ -5785,20 +7073,20 @@ var InstanceMeasurements = class {
   }
 };
 function replicaGroups(instances, origins) {
-  const originalOf = (id2) => {
-    const source = origins?.[id2]?.generated?.sourceId;
-    return source === void 0 ? id2 : originalOf(source);
+  const originalOf = (id3) => {
+    const source = origins?.[id3]?.generated?.sourceId;
+    return source === void 0 ? id3 : originalOf(source);
   };
   const groups = /* @__PURE__ */ new Map();
-  for (const { id: id2 } of instances) {
-    const original = originalOf(id2);
-    groups.set(original, [...groups.get(original) ?? [], id2]);
+  for (const { id: id3 } of instances) {
+    const original = originalOf(id3);
+    groups.set(original, [...groups.get(original) ?? [], id3]);
   }
-  return [...groups.values()].filter((members) => members.length > 1);
+  return [...groups.values()].filter((members2) => members2.length > 1);
 }
 var PoolMeasurements = class {
-  constructor(members) {
-    this.members = members;
+  constructor(members2) {
+    this.members = members2;
   }
   anyServing = new Samples();
   summary(sampling) {
@@ -5817,13 +7105,13 @@ var Measurements = class {
   rejectedDispatches = 0;
   stochastic = false;
   constructor(model, namedConnectors, plans, origins) {
-    this.hosts = new Map(model.hosts.map((host) => [host.id, {
+    this.hosts = new Map(model.hosts.map((host2) => [host2.id, {
       energy: new Samples(),
       windowEnergy: new Samples(),
       availability: new Samples(),
       utilization: new Samples()
     }]));
-    const failingHosts = new Set(model.hosts.flatMap((host) => host.mttfMs === null ? [] : [host.id]));
+    const failingHosts = new Set(model.hosts.flatMap((host2) => host2.mttfMs === null ? [] : [host2.id]));
     const watched = plans.flatMap((plan) => plan.watched);
     const pinged = new Set(watched.flatMap((legs) => legs.ping ? [legs.component] : []));
     const restarted = new Set(watched.map((legs) => legs.component));
@@ -5832,37 +7120,37 @@ var Measurements = class {
       new InstanceMeasurements(canCrash(instance) || failingHosts.has(instance.host) || restarted.has(instance.id), pinged.has(instance.id))
     ]));
     this.watchdogs = watchdogMeasurements(plans, plans.length ? monitoringExpectations(model, namedConnectors) : []);
-    this.pools = replicaGroups(model.instances, origins).filter((members) => members.some((id2) => this.instances.get(id2).reportsAvailability)).map((members) => new PoolMeasurements(members));
-    this.connectors = new Map(namedConnectors.map((connector) => [
-      connector.reference,
-      new ConnectorMeasurements(connector.elements)
+    this.pools = replicaGroups(model.instances, origins).filter((members2) => members2.some((id3) => this.instances.get(id3).reportsAvailability)).map((members2) => new PoolMeasurements(members2));
+    this.connectors = new Map(namedConnectors.map((connector2) => [
+      connector2.reference,
+      new ConnectorMeasurements(connector2.elements)
     ]));
-    this.workloads = new Map(model.workloads.map((workload) => [workload.id, new WorkloadMeasurements(workload)]));
+    this.workloads = new Map(model.workloads.map((workload2) => [workload2.id, new WorkloadMeasurements(workload2)]));
   }
-  addRun(hosts, workloads, horizon, window) {
+  addRun(hosts, workloads2, horizon, window) {
     let energy = 0;
     let windowEnergy = 0;
-    for (const host of hosts) {
-      host.advanceTo(horizon);
-      const counters = this.hosts.get(host.definition.id);
-      counters.energy.add(host.energyJ);
-      counters.windowEnergy.add(host.observedWindowEnergyJ);
-      counters.availability.add(host.upTime / horizon);
-      if (host.availableLaneTime > 0) counters.utilization.add(host.busyLaneTime / host.availableLaneTime);
-      for (const instance of host.instances) {
+    for (const host2 of hosts) {
+      host2.advanceTo(horizon);
+      const counters = this.hosts.get(host2.definition.id);
+      counters.energy.add(host2.energyJ);
+      counters.windowEnergy.add(host2.observedWindowEnergyJ);
+      counters.availability.add(host2.upTime / horizon);
+      if (host2.availableLaneTime > 0) counters.utilization.add(host2.busyLaneTime / host2.availableLaneTime);
+      for (const instance of host2.instances) {
         instance.vacate(horizon);
         instance.lifecycle.finish(horizon);
-        const measured = this.instances.get(instance.definition.id);
-        measured.waitingAtEnd.add(instance.queue.length);
-        if (host.observedUpTime > 0) measured.occupancy.add(instance.occupiedWindowTime / host.observedUpTime);
-        if (host.observedUpTime > 0 && measured.answersPings) measured.monitoringShare.add(instance.monitoringWindowTime / host.observedUpTime);
+        const measured2 = this.instances.get(instance.definition.id);
+        measured2.waitingAtEnd.add(instance.queue.length);
+        if (host2.observedUpTime > 0) measured2.occupancy.add(instance.occupiedWindowTime / host2.observedUpTime);
+        if (host2.observedUpTime > 0 && measured2.answersPings) measured2.monitoringShare.add(instance.monitoringWindowTime / host2.observedUpTime);
       }
-      energy += host.energyJ;
-      windowEnergy += host.observedWindowEnergyJ;
+      energy += host2.energyJ;
+      windowEnergy += host2.observedWindowEnergyJ;
     }
     this.energy.add(energy);
     this.observedWindowEnergy.add(windowEnergy);
-    for (const workload of workloads) this.workloads.get(workload.definition.id).addRun(workload, horizon, window);
+    for (const workload2 of workloads2) this.workloads.get(workload2.definition.id).addRun(workload2, horizon, window);
   }
   summary() {
     const sampling = { stochastic: this.stochastic };
@@ -5871,16 +7159,16 @@ var Measurements = class {
       energyJ: this.energy.interval(sampling),
       observedWindowEnergyJ: this.observedWindowEnergy.interval(sampling),
       rejectedDispatches: this.rejectedDispatches,
-      hosts: Array.from(this.hosts, ([id2, metrics]) => ({
-        id: id2,
+      hosts: Array.from(this.hosts, ([id3, metrics]) => ({
+        id: id3,
         energyJ: metrics.energy.interval(sampling),
         observedWindowEnergyJ: metrics.windowEnergy.interval(sampling),
         availability: metrics.availability.interval(sampling, probabilityBounds),
         utilization: metrics.utilization.interval(sampling, probabilityBounds)
       })),
-      instances: Array.from(this.instances, ([id2, metrics]) => metrics.summary(id2, sampling)),
-      connectors: Array.from(this.connectors, ([id2, metrics]) => metrics.summary(id2)),
-      workloads: Array.from(this.workloads, ([id2, metrics]) => metrics.summary(id2, sampling)),
+      instances: Array.from(this.instances, ([id3, metrics]) => metrics.summary(id3, sampling)),
+      connectors: Array.from(this.connectors, ([id3, metrics]) => metrics.summary(id3)),
+      workloads: Array.from(this.workloads, ([id3, metrics]) => metrics.summary(id3, sampling)),
       ...this.watchdogs.size > 0 && { watchdogs: Array.from(this.watchdogs.values(), (watchdog) => watchdog.summary(sampling)) },
       ...this.pools.length > 0 && { pools: this.pools.map((pool) => pool.summary(sampling)) }
     };
@@ -5904,9 +7192,9 @@ var SimulationRun = class {
       options.network.specification,
       this.window,
       (time, callback) => this.schedule(time, 3 /* Delivery */, callback),
-      (host) => this.hosts.get(host).up
+      (host2) => this.hosts.get(host2).up
     );
-    for (const host of model.hosts) this.hosts.set(host.id, new HostRuntime(host, randomFor(`host:${host.id}`), this.window));
+    for (const host2 of model.hosts) this.hosts.set(host2.id, new HostRuntime(host2, randomFor(`host:${host2.id}`), this.window));
     const poolOf = /* @__PURE__ */ new Map();
     for (const pool of options.measurements.pools) {
       const serving = new PoolServing(pool.members.length, this.window, pool.anyServing);
@@ -5914,7 +7202,7 @@ var SimulationRun = class {
       for (const member of pool.members) poolOf.set(member, serving);
     }
     for (const instance of model.instances) {
-      const component = this.topology.types.get(instance.type);
+      const component2 = this.topology.types.get(instance.type);
       const origin = randomOrigin(instance);
       const lifecycle = new ComponentLifecycle(
         options.measurements.instances.get(instance.id).availability,
@@ -5923,7 +7211,7 @@ var SimulationRun = class {
       );
       this.instances.set(instance.id, new InstanceRuntime(
         instance,
-        component,
+        component2,
         this.hosts.get(instance.host),
         randomFor(`instance:${origin}`),
         lifecycle,
@@ -5932,17 +7220,17 @@ var SimulationRun = class {
     }
     for (const controller of options.controllers) {
       const links = this.topology.connections.get(controller.output);
-      const bindings = links.map((link) => ({ link, target: this.targetInstance(link.to) }));
+      const bindings = links.map((link2) => ({ link: link2, target: this.targetInstance(link2.to) }));
       const owner2 = this.instances.get(controller.instance);
       const localPort = controller.output.slice(controller.instance.length + 1);
       const origin = randomOrigin(owner2.definition);
       this.controllers.set(controller.output, new ControllerRuntime(controller, owner2, bindings, randomFor(`route:${origin}.${localPort}`)));
     }
     const connectors = this.connectorEnvironment();
-    for (const connector of options.namedConnectors) {
-      if (isMonitoringKind(connector.kind)) continue;
-      const counts = options.measurements.connectors.get(connector.reference);
-      for (const [endpoint, sender] of mountConnector(connector, connectors, counts)) this.departures.set(endpoint, sender);
+    for (const connector2 of options.namedConnectors) {
+      if (isMonitoringKind(connector2.kind)) continue;
+      const counts = options.measurements.connectors.get(connector2.reference);
+      for (const [endpoint, sender] of mountConnector(connector2, connectors, counts)) this.departures.set(endpoint, sender);
     }
     if (options.watchPlans.length > 0) {
       this.marks = options.replication === 0 ? new MarkLog() : null;
@@ -5992,12 +7280,12 @@ var SimulationRun = class {
   trace = [];
   traceTruncated = false;
   run() {
-    for (const host of this.hosts.values()) this.scheduleHostTransition(host);
+    for (const host2 of this.hosts.values()) this.scheduleHostTransition(host2);
     for (const instance of this.instances.values()) this.beginServing(instance);
     for (const controller of this.controllers.values()) {
       if (controller.definition.telemetry.kind === "sampled") this.scheduleTelemetry(controller, 0);
     }
-    for (const workload of this.workloads) this.scheduleArrival(workload);
+    for (const workload2 of this.workloads) this.scheduleArrival(workload2);
     for (let event = this.calendar.next(); event; event = this.calendar.next()) {
       this.now = event.time;
       event.run();
@@ -6012,32 +7300,32 @@ var SimulationRun = class {
   /** The first run's availability timeline, once `run` finished: a row per component that can fail and per watchdog. */
   availabilityTimeline() {
     const rows2 = Array.from(this.instances.values()).flatMap((instance) => {
-      const role2 = instance.component.watch ? "watchdog" : "component";
+      const role3 = instance.component.watch ? "watchdog" : "component";
       const reports = this.options.measurements.instances.get(instance.definition.id).reportsAvailability;
       const timeline = instance.lifecycle.timeline();
-      return timeline && (reports || role2 === "watchdog") ? [{ id: instance.definition.id, role: role2, ...timeline }] : [];
+      return timeline && (reports || role3 === "watchdog") ? [{ id: instance.definition.id, role: role3, ...timeline }] : [];
     });
-    return rows2.length > 0 ? availabilityTimeline(milliseconds(this.horizon), rows2, this.marks ?? void 0) : void 0;
+    return rows2.length > 0 ? availabilityTimeline(milliseconds2(this.horizon), rows2, this.marks ?? void 0) : void 0;
   }
   /**
    * A platform restart of a component occurrence, effective at once. It starts a failed component and aborts and starts
    * a serving one (an unnecessary restart); it does nothing to one that is starting or whose host is down.
    */
-  restartInstance(id2) {
-    const instance = this.instances.get(id2);
-    const { host, lifecycle } = instance;
-    const outcome = lifecycle.restart(this.now, instance.startup);
-    if (outcome === "ignored") return outcome;
-    this.record("Component restarted", id2, outcome === "unnecessary" ? "Restarted while it was serving" : "Restarted after it failed");
-    if (outcome === "unnecessary") {
-      host.advanceTo(this.now);
-      if (instance.active?.phase === "processing") host.busy -= 1;
+  restartInstance(id3) {
+    const instance = this.instances.get(id3);
+    const { host: host2, lifecycle } = instance;
+    const outcome2 = lifecycle.restart(this.now, instance.startup);
+    if (outcome2 === "ignored") return outcome2;
+    this.record("Component restarted", id3, outcome2 === "unnecessary" ? "Restarted while it was serving" : "Restarted after it failed");
+    if (outcome2 === "unnecessary") {
+      host2.advanceTo(this.now);
+      if (instance.active?.phase === "processing") host2.busy -= 1;
       this.stopInstance(instance, "The component was restarted before the job settled");
-      this.startAvailable(host);
+      this.startAvailable(host2);
     }
     this.startInstance(instance);
     this.updateReadiness();
-    return outcome;
+    return outcome2;
   }
   schedule(time, priority, callback) {
     if (time > this.horizon) return;
@@ -6054,7 +7342,7 @@ var SimulationRun = class {
       return;
     }
     const entry = {
-      timeMs: milliseconds(this.now),
+      timeMs: milliseconds2(this.now),
       event,
       subject,
       detail,
@@ -6072,16 +7360,16 @@ var SimulationRun = class {
     return this.options.reachable(
       target,
       completion,
-      (host) => this.hosts.get(host).up,
+      (host2) => this.hosts.get(host2).up,
       requestClass,
       (instance) => this.instances.get(instance).serving
     );
   }
   /** Re-evaluate every workload's structural readiness after a host or component changed whether it serves. */
   updateReadiness() {
-    for (const workload of this.workloads) {
-      const { repair } = this.options.measurements.workloads.get(workload.definition.id);
-      workload.readiness.change(this.isReachable(workload.definition), this.now, repair);
+    for (const workload2 of this.workloads) {
+      const { repair } = this.options.measurements.workloads.get(workload2.definition.id);
+      workload2.readiness.change(this.isReachable(workload2.definition), this.now, repair);
     }
   }
   createInvocation(packet, parent, definition) {
@@ -6093,25 +7381,25 @@ var SimulationRun = class {
     if (!sequence) return;
     appendExecutionMessage(sequence, {
       ...message,
-      ...sentAt !== void 0 && { sentAtMs: milliseconds(sentAt) },
-      timeMs: milliseconds(this.now),
+      ...sentAt !== void 0 && { sentAtMs: milliseconds2(sentAt) },
+      timeMs: milliseconds2(this.now),
       invocation: invocation2.id,
       parentInvocation: invocation2.parent
     });
   }
-  scheduleHostTransition(host) {
-    const delay = host.up ? host.definition.mttfMs : host.definition.mttrMs;
+  scheduleHostTransition(host2) {
+    const delay = host2.up ? host2.definition.mttfMs : host2.definition.mttrMs;
     if (delay === null) return;
-    this.schedule(this.now + exponential(delay, host.random), 0 /* HostState */, () => this.changeHostState(host));
+    this.schedule(this.now + exponential(delay, host2.random), 0 /* HostState */, () => this.changeHostState(host2));
   }
   scheduleTelemetry(controller, time) {
-    const { telemetry } = controller.definition;
+    const { telemetry: telemetry2 } = controller.definition;
     this.schedule(time, 2 /* Terminal */, () => {
       const { owner: owner2 } = controller;
       if (owner2.serving) {
         const epoch = owner2.lifecycle.epoch;
         const reports = controller.sample(this.now);
-        this.schedule(this.now + ticks(telemetry.delayMs ?? 0), 2 /* Terminal */, () => {
+        this.schedule(this.now + ticks(telemetry2.delayMs ?? 0), 2 /* Terminal */, () => {
           for (const [endpoint, report] of reports) {
             this.transmit(endpoint, controller.definition.output, null, () => {
               if (owner2.serving && owner2.lifecycle.epoch === epoch) controller.applyReport(endpoint, report);
@@ -6119,30 +7407,30 @@ var SimulationRun = class {
           }
         });
       }
-      this.scheduleTelemetry(controller, time + ticks(telemetry.periodMs));
+      this.scheduleTelemetry(controller, time + ticks(telemetry2.periodMs));
     });
   }
   /** A host fails or is repaired. Its components stop with it, and start again when it is repaired. */
-  changeHostState(host) {
-    host.advanceTo(this.now);
-    host.up = !host.up;
-    this.record(host.up ? "Host repaired" : "Host failed", host.definition.id, host.up ? "Host is available" : "Host is unavailable");
-    if (!host.up) {
-      host.busy = 0;
-      for (const instance of host.instances) {
+  changeHostState(host2) {
+    host2.advanceTo(this.now);
+    host2.up = !host2.up;
+    this.record(host2.up ? "Host repaired" : "Host failed", host2.definition.id, host2.up ? "Host is available" : "Host is unavailable");
+    if (!host2.up) {
+      host2.busy = 0;
+      for (const instance of host2.instances) {
         instance.lifecycle.hostFailed(this.now);
         this.stopInstance(instance, "The host failed before the job settled");
       }
     } else {
-      for (const instance of host.instances) {
+      for (const instance of host2.instances) {
         instance.lifecycle.hostRepaired(this.now, instance.startup);
         this.startInstance(instance);
       }
-      this.transport.deviceRepaired(host.definition.id, this.now);
-      this.notifyConnectorBuffers(host);
+      this.transport.deviceRepaired(host2.definition.id, this.now);
+      this.notifyConnectorBuffers(host2);
     }
     this.updateReadiness();
-    this.scheduleHostTransition(host);
+    this.scheduleHostTransition(host2);
   }
   /** The component began serving: at time 0, at the end of its startup, or at once on a start that needs no startup. */
   beginServing(instance) {
@@ -6171,14 +7459,14 @@ var SimulationRun = class {
     });
   }
   crash(instance) {
-    const { host, lifecycle } = instance;
+    const { host: host2, lifecycle } = instance;
     this.record("Component crashed", instance.definition.id, "The component is unavailable until it is restarted");
-    host.advanceTo(this.now);
-    if (instance.active?.phase === "processing") host.busy -= 1;
+    host2.advanceTo(this.now);
+    if (instance.active?.phase === "processing") host2.busy -= 1;
     lifecycle.crash(this.now);
     this.stopInstance(instance, "The component crashed before the job settled");
     this.updateReadiness();
-    this.startAvailable(host);
+    this.startAvailable(host2);
   }
   /**
    * Abort a component's running and waiting jobs and reset its local state and its routing policies. The caller has
@@ -6192,8 +7480,8 @@ var SimulationRun = class {
     instance.state = instance.component.initialState;
     for (const job of jobs) {
       job.phase = "finished";
-      const measured = this.windowed(instance, job.invocation);
-      if (measured) measured.aborted += 1;
+      const measured2 = this.windowed(instance, job.invocation);
+      if (measured2) measured2.aborted += 1;
       this.record("Aborted", job.address, reason, job.invocation, "aborted");
       this.settleJob(job, "aborted");
       this.endWork(job.invocation.packet);
@@ -6266,7 +7554,7 @@ var SimulationRun = class {
       packet.request,
       this.options.replication + 1,
       source.injections,
-      milliseconds(this.now)
+      milliseconds2(this.now)
     );
     const invocation2 = this.createInvocation(packet, void 0, source.definition.id);
     this.record("Arrival", source.definition.target, `Workload ${source.definition.id}`, invocation2);
@@ -6295,8 +7583,8 @@ var SimulationRun = class {
     const job = { input, instance, invocation: invocation2, address, settle, order: this.admitted++, admittedAt: this.now, continuation, phase: "waiting" };
     instance.enqueue(job);
     this.beginWork(invocation2.packet);
-    const measured = this.windowed(instance, invocation2);
-    if (measured) measured.admitted += 1;
+    const measured2 = this.windowed(instance, invocation2);
+    if (measured2) measured2.admitted += 1;
     this.record("Admitted", address, continuation ? "Reply resumes its caller" : "Input accepted", invocation2);
     this.startAvailable(instance.host);
     return true;
@@ -6304,23 +7592,23 @@ var SimulationRun = class {
   reject(address, invocation2, reason, at) {
     if (!at) this.options.measurements.rejectedDispatches += 1;
     else {
-      const measured = this.windowed(at.instance, invocation2);
-      if (measured) measured.rejectedBy[at.cause] += 1;
+      const measured2 = this.windowed(at.instance, invocation2);
+      if (measured2) measured2.rejectedBy[at.cause] += 1;
     }
     if (invocation2.packet.cohort) invocation2.packet.workload.counts.rejected += 1;
     this.record("Rejected", address, reason, invocation2, "rejected");
   }
-  startAvailable(host) {
-    while (host.up && host.busy < host.definition.slots) {
+  startAvailable(host2) {
+    while (host2.up && host2.busy < host2.definition.slots) {
       let oldest;
-      for (const instance of host.instances) {
+      for (const instance of host2.instances) {
         const next = instance.queue[0];
         if (!instance.active && next && (!oldest || next.order < oldest.order)) oldest = next;
       }
       if (!oldest) break;
       this.startService(oldest);
     }
-    this.notifyConnectorBuffers(host);
+    this.notifyConnectorBuffers(host2);
   }
   startService(job) {
     const { instance, input, invocation: invocation2 } = job;
@@ -6335,7 +7623,7 @@ var SimulationRun = class {
       return;
     }
     instance.occupy(job, this.now);
-    this.windowed(instance, invocation2)?.waiting.add(milliseconds(this.now - job.admittedAt));
+    this.windowed(instance, invocation2)?.waiting.add(milliseconds2(this.now - job.admittedAt));
     job.phase = "processing";
     instance.host.advanceTo(this.now);
     instance.host.busy += 1;
@@ -6343,40 +7631,40 @@ var SimulationRun = class {
     this.record("Service starts", job.address, `Duration ${selected.durationMs} ms`, invocation2);
     this.schedule(this.now + ticks(selected.durationMs), 1 /* ServiceFinish */, () => this.finishService(job, selected));
   }
-  chooseOutcome(guard, random) {
+  chooseOutcome(guard, random2) {
     if (guard.alternatives.length === 1) return guard.alternatives[0];
-    let threshold = random() * guard.totalWeight;
-    for (const outcome of guard.alternatives) {
-      threshold -= outcome.probability;
-      if (threshold < 0) return outcome;
+    let threshold = random2() * guard.totalWeight;
+    for (const outcome2 of guard.alternatives) {
+      threshold -= outcome2.probability;
+      if (threshold < 0) return outcome2;
     }
     return guard.alternatives[guard.alternatives.length - 1];
   }
-  finishService(job, outcome) {
+  finishService(job, outcome2) {
     if (job.phase !== "processing") return;
     const { instance, invocation: invocation2 } = job;
     instance.host.advanceTo(this.now);
     instance.host.busy -= 1;
     job.phase = "emitting";
-    job.execution = ticks(outcome.durationMs);
-    this.windowed(instance, invocation2)?.execution.add(milliseconds(job.execution));
+    job.execution = ticks(outcome2.durationMs);
+    this.windowed(instance, invocation2)?.execution.add(milliseconds2(job.execution));
     this.record("Service finishes", job.address, "Processor lane released", invocation2);
-    if (outcome.nextState !== void 0) {
-      instance.state = outcome.nextState;
-      this.record("State changes", instance.definition.id, `Entered state ${outcome.nextState}`, invocation2);
+    if (outcome2.nextState !== void 0) {
+      instance.state = outcome2.nextState;
+      this.record("State changes", instance.definition.id, `Entered state ${outcome2.nextState}`, invocation2);
     }
-    this.scheduleTimers(job, outcome.timers ?? []);
-    this.emitFrom(job, outcome, 0);
+    this.scheduleTimers(job, outcome2.timers ?? []);
+    this.emitFrom(job, outcome2, 0);
     this.startAvailable(instance.host);
   }
   scheduleTimers(job, timers) {
     const { instance, invocation: invocation2 } = job;
     const epoch = instance.lifecycle.epoch;
-    for (const timer of timers) {
-      const address = `${instance.definition.id}.${timer.input}`;
+    for (const timer2 of timers) {
+      const address = `${instance.definition.id}.${timer2.input}`;
       const timed = this.createInvocation(invocation2.packet, invocation2, address);
-      this.record("Timer scheduled", address, `Delay ${timer.delayMs} ms`, timed);
-      this.schedule(this.now + ticks(timer.delayMs), 3 /* Delivery */, this.asWork(timed.packet, () => {
+      this.record("Timer scheduled", address, `Delay ${timer2.delayMs} ms`, timed);
+      this.schedule(this.now + ticks(timer2.delayMs), 3 /* Delivery */, this.asWork(timed.packet, () => {
         if (instance.lifecycle.epoch !== epoch) {
           this.record("Aborted", address, "Timer belonged to an earlier execution of the component", timed, "aborted");
           return;
@@ -6385,12 +7673,12 @@ var SimulationRun = class {
       }));
     }
   }
-  emitFrom(job, outcome, next) {
+  emitFrom(job, outcome2, next) {
     if (job.phase !== "emitting") return;
     this.releaseHold(job);
     const { invocation: invocation2 } = job;
-    for (let position = next; position < outcome.emit.length; position += 1) {
-      const address = `${job.instance.definition.id}.${outcome.emit[position]}`;
+    for (let position = next; position < outcome2.emit.length; position += 1) {
+      const address = `${job.instance.definition.id}.${outcome2.emit[position]}`;
       const output = this.record("Output", address, "Event emitted", invocation2);
       this.observe(address, invocation2.packet, output);
       const departure = this.departures.get(address);
@@ -6398,7 +7686,7 @@ var SimulationRun = class {
         job.hold = { cause: departure.holder, since: this.now };
         departure.depart({
           item: invocation2,
-          resume: () => this.emitFrom(job, outcome, position + 1),
+          resume: () => this.emitFrom(job, outcome2, position + 1),
           stillWaiting: () => job.phase === "emitting",
           caller: () => this.callerHandle(job)
         });
@@ -6415,7 +7703,7 @@ var SimulationRun = class {
         continue;
       }
       job.hold = { cause: this.targetInstance(links[0].to).definition.id, since: this.now };
-      this.send(links, invocation2, () => this.emitFrom(job, outcome, position + 1), (reason) => this.failCaller(job, reason));
+      this.send(links, invocation2, () => this.emitFrom(job, outcome2, position + 1), (reason) => this.failCaller(job, reason));
       return;
     }
     this.record("Completed", job.address, "Invocation completed", invocation2, "completed");
@@ -6455,8 +7743,8 @@ var SimulationRun = class {
       if (output && observed) output.observations = observed;
     }
     if (packet.assertionMatches) {
-      for (const [index, assertion] of definition.assertions.entries()) {
-        if (assertion.output === address && (assertion.withinMs === void 0 || this.now <= packet.arrival + ticks(assertion.withinMs))) {
+      for (const [index, assertion2] of definition.assertions.entries()) {
+        if (assertion2.output === address && (assertion2.withinMs === void 0 || this.now <= packet.arrival + ticks(assertion2.withinMs))) {
           packet.assertionMatches[index] += 1;
         }
       }
@@ -6471,7 +7759,7 @@ var SimulationRun = class {
     if (!packet.cohort) return;
     counts.observed += 1;
     if (packet.eligible && this.now <= packet.deadline) counts.onTime += 1;
-    const latencyMs = milliseconds(this.now - packet.arrival);
+    const latencyMs = milliseconds2(this.now - packet.arrival);
     this.options.measurements.workloads.get(definition.id).latency.add(latencyMs);
     latency.add(latencyMs);
   }
@@ -6505,7 +7793,7 @@ var SimulationRun = class {
     const toHost = ports.get(target).host;
     if (fromHost === toHost) return arrive();
     const sent = this.transport.send({ fromHost, toHost, event, time: this.now }, arrive, (hop) => {
-      const entry = this.record("Network hop", hop.id, `${event ?? "Control frame"}, ${hop.bytes} bytes from ${hop.from} to ${hop.to}. Serializes at ${milliseconds(hop.starts)} ms and arrives at ${milliseconds(hop.arrives)} ms.`, invocation2);
+      const entry = this.record("Network hop", hop.id, `${event ?? "Control frame"}, ${hop.bytes} bytes from ${hop.from} to ${hop.to}. Serializes at ${milliseconds2(hop.starts)} ms and arrives at ${milliseconds2(hop.arrives)} ms.`, invocation2);
       if (entry) entry.definition = `network-link:${hop.id}`;
     });
     if (!sent) throw new Error(`No physical network path carries ${event ?? "the control frame"} from ${fromHost} to ${toHost}.`);
@@ -6523,7 +7811,7 @@ var SimulationRun = class {
     return {
       now: () => this.now,
       schedule: (delay, action, kind2 = "delivery") => this.schedule(this.now + delay, priority[kind2], action),
-      derive: (parent, connector) => this.createInvocation(parent.packet, parent, `connector-instance:${connector}`),
+      derive: (parent, connector2) => this.createInvocation(parent.packet, parent, `connector-instance:${connector2}`),
       transfer: (source, target, item, delayMs, arrive, options) => this.transfer(source, target, item, delayMs, arrive, options),
       transmit: (source, target, item, arrive, control = false) => this.transmit(source, target, control ? null : event(source), arrive, item),
       noteHandOff: (kind2, source, target, item) => {
@@ -6554,10 +7842,10 @@ var SimulationRun = class {
       topicOf: (item) => item.packet.workload?.definition.requestClass,
       requestOf: (item) => item.packet,
       watchReceiver: (address, wake) => {
-        const host = this.targetInstance(address).host.definition.id;
-        const watchers = this.receiverWatchers.get(host) ?? [];
+        const host2 = this.targetInstance(address).host.definition.id;
+        const watchers = this.receiverWatchers.get(host2) ?? [];
         watchers.push(wake);
-        this.receiverWatchers.set(host, watchers);
+        this.receiverWatchers.set(host2, watchers);
       }
     };
   }
@@ -6568,14 +7856,14 @@ var SimulationRun = class {
       now: () => this.now,
       schedule: (delay, kind2, action) => this.schedule(this.now + delay, kind2 === "round" ? 3 /* Delivery */ : 4 /* Timeout */, action),
       inWindow: (time) => this.window.contains(time),
-      condition: (id2) => {
-        const instance = this.instances.get(id2);
+      condition: (id3) => {
+        const instance = this.instances.get(id3);
         if (instance.serving) return { state: "serving" };
         const since = instance.lifecycle.crashedAt;
         return since === null ? { state: "unavailable" } : { state: "crashed", since };
       },
-      startupOf: (id2) => this.instances.get(id2).startup,
-      restart: (id2) => this.restartInstance(id2),
+      startupOf: (id3) => this.instances.get(id3).startup,
+      restart: (id3) => this.restartInstance(id3),
       carry: (source, target, delayMs, arrive, onLink) => {
         const { event } = ports.get(source);
         const carry = () => this.carryMonitoring(source, target, event, arrive, onLink);
@@ -6614,8 +7902,8 @@ var SimulationRun = class {
     if (!sent) throw new Error(`No physical network path carries ${event} from ${fromHost} to ${toHost}.`);
   }
   /** A watched component's echo output: the echo of a ping goes to the watchdog runtime, and the emitting job goes on. */
-  echoDeparture(endpoint, { watchdog, component }) {
-    const owner2 = this.options.measurements.instances.get(component);
+  echoDeparture(endpoint, { watchdog, component: component2 }) {
+    const owner2 = this.options.measurements.instances.get(component2);
     return {
       holder: watchdog,
       depart: ({ item, resume }) => {
@@ -6625,10 +7913,10 @@ var SimulationRun = class {
       }
     };
   }
-  notifyConnectorBuffers(host) {
-    for (const wake of this.receiverWatchers.get(host.definition.id) ?? []) wake();
+  notifyConnectorBuffers(host2) {
+    for (const wake of this.receiverWatchers.get(host2.definition.id) ?? []) wake();
   }
-  send(links, parent, resume, fail3) {
+  send(links, parent, resume, fail4) {
     const first = links[0];
     const protocol2 = connectorProtocols[first.mode];
     if (protocol2.recipients === "policy") {
@@ -6642,49 +7930,49 @@ var SimulationRun = class {
       return;
     }
     if (protocol2.release === "terminal") {
-      this.call(first, this.createInvocation(parent.packet, parent, first.id), resume, fail3);
+      this.call(first, this.createInvocation(parent.packet, parent, first.id), resume, fail4);
       return;
     }
-    for (const link of links) this.offer(link, this.createInvocation(parent.packet, parent, link.id));
+    for (const link2 of links) this.offer(link2, this.createInvocation(parent.packet, parent, link2.id));
     resume();
   }
   /** A queued hand-off: the delay is transfer latency, and the sender has already moved on. */
-  offer(link, invocation2) {
-    this.record("Offer", link.to, "Queued handoff sent", invocation2);
-    this.transfer(link.from, link.to, invocation2, link.delayMs, () => this.admit(link.to, invocation2));
+  offer(link2, invocation2) {
+    this.record("Offer", link2.to, "Queued handoff sent", invocation2);
+    this.transfer(link2.from, link2.to, invocation2, link2.delayMs, () => this.admit(link2.to, invocation2));
   }
   /** A blocking call: its settlement returns over the same delay as the request, and a failed callee fails the caller. */
-  call(link, invocation2, resume, fail3) {
+  call(link2, invocation2, resume, fail4) {
     const settle = (status) => {
       const sentAt = this.now;
-      const settleBack = () => this.transmit(link.to, link.from, null, () => {
+      const settleBack = () => this.transmit(link2.to, link2.from, null, () => {
         if (invocation2.packet.sequence) this.recordMessage(invocation2, {
           kind: "return",
-          from: link.to,
-          to: link.from,
+          from: link2.to,
+          to: link2.from,
           event: `Settlement (${status})`,
           sentAt,
-          connection: link.id
+          connection: link2.id
         });
         if (status === "completed") resume();
-        else fail3(`The call over ${link.id} was ${status}`);
+        else fail4(`The call over ${link2.id} was ${status}`);
       }, invocation2);
-      if (link.delayMs > 0) this.schedule(this.now + ticks(link.delayMs), 3 /* Delivery */, settleBack);
+      if (link2.delayMs > 0) this.schedule(this.now + ticks(link2.delayMs), 3 /* Delivery */, settleBack);
       else settleBack();
     };
-    this.record("Offer", link.to, "Blocking call sent", invocation2);
+    this.record("Offer", link2.to, "Blocking call sent", invocation2);
     this.transfer(
-      link.from,
-      link.to,
+      link2.from,
+      link2.to,
       invocation2,
-      link.delayMs,
-      () => this.admit(link.to, invocation2, settle),
+      link2.delayMs,
+      () => this.admit(link2.to, invocation2, settle),
       { messageKind: "call", blocking: true }
     );
   }
   dispatch(controller, parent, sentAt) {
-    const { id: id2, output, implicit, definition } = controller.definition;
-    const invocation2 = this.createInvocation(parent.packet, parent, id2);
+    const { id: id3, output, implicit, definition } = controller.definition;
+    const invocation2 = this.createInvocation(parent.packet, parent, id3);
     const explain = this.options.replication === 0 && this.trace.length < MAX_TRACE_ENTRIES;
     let evidence;
     const selected = controller.policy.choose(
@@ -6700,12 +7988,12 @@ var SimulationRun = class {
       this.reject(output, invocation2, "The routing policy had no eligible destination");
       return;
     }
-    const { link } = controller.bindings.find((binding) => binding.link.to === selected.id);
-    const sent = { ...invocation2, definition: link.id };
-    this.record("Dispatched", link.to, `Connection ${link.id}`, sent);
-    const settle = definition.onSettle?.length ? this.routeSettlement(controller, link.to, invocation2) : void 0;
-    const deliver = () => this.admit(link.to, sent, settle);
-    this.transfer(link.from, link.to, sent, implicit ? 0 : link.delayMs, deliver, { immediate: implicit, sentAt });
+    const { link: link2 } = controller.bindings.find((binding2) => binding2.link.to === selected.id);
+    const sent = { ...invocation2, definition: link2.id };
+    this.record("Dispatched", link2.to, `Connection ${link2.id}`, sent);
+    const settle = definition.onSettle?.length ? this.routeSettlement(controller, link2.to, invocation2) : void 0;
+    const deliver = () => this.admit(link2.to, sent, settle);
+    this.transfer(link2.from, link2.to, sent, implicit ? 0 : link2.delayMs, deliver, { immediate: implicit, sentAt });
   }
   routeSettlement(controller, from, invocation2) {
     const { owner: owner2 } = controller;
@@ -6719,14 +8007,14 @@ var SimulationRun = class {
   }
 };
 function unreachableOutputs(model, summaries, reachable) {
-  const definitions = new Map(model.workloads.map((workload) => [workload.id, workload]));
+  const definitions = new Map(model.workloads.map((workload2) => [workload2.id, workload2]));
   const unreachable = [];
   for (const summary of summaries) {
     const { id: workloadId, target, completion, requestClass } = definitions.get(summary.id);
     const hasPath = (output) => reachable(target, output, () => true, requestClass);
     if (summary.arrivals && !summary.observed && !hasPath(completion)) unreachable.push({ workloadId });
-    for (const { id: id2, output, applicable, observed } of summary.observations ?? []) {
-      if (applicable && !observed && !hasPath(output)) unreachable.push({ workloadId, milestoneId: id2 });
+    for (const { id: id3, output, applicable, observed } of summary.observations ?? []) {
+      if (applicable && !observed && !hasPath(output)) unreachable.push({ workloadId, milestoneId: id3 });
     }
   }
   return unreachable;
@@ -6740,13 +8028,13 @@ function simulate(model, elaborated, namedConnectors, network, origins) {
   const plans = watchPlans(namedConnectors, (instance) => topology.types.get(instanceTypes.get(instance) ?? ""));
   const measurements = new Measurements(executable, namedConnectors, plans, origins);
   const executions = new ExecutionRecorder(executable, origins);
-  const { experiment } = executable;
+  const { experiment: experiment2 } = executable;
   let processedEvents = 0;
   let trace = [];
   let traceTruncated = false;
   let timeline;
   const networkSamples = [];
-  for (let replication = 0; replication < experiment.replications; replication += 1) {
+  for (let replication = 0; replication < experiment2.replications; replication += 1) {
     const run = new SimulationRun(executable, topology, {
       replication,
       measurements,
@@ -6769,13 +8057,13 @@ function simulate(model, elaborated, namedConnectors, network, origins) {
   const simulated = measurements.summary();
   simulated.network = summarizeNetwork(
     network,
-    { start: experiment.observationStartMs ?? 0, end: experiment.observationEndMs ?? experiment.horizonMs },
+    { start: experiment2.observationStartMs ?? 0, end: experiment2.observationEndMs ?? experiment2.horizonMs },
     networkSamples,
     { stochastic: measurements.stochastic }
   );
   const unreachable = unreachableOutputs(executable, simulated.workloads, reachable);
   return {
-    experiment: { ...experiment },
+    experiment: { ...experiment2 },
     stochastic: measurements.stochastic,
     exact: analyzeExact(model),
     simulated,
@@ -6884,67 +8172,67 @@ function elementStepId(element) {
 var elementLinks = (elements) => elements.map((element) => `connector-element:${elementStepId(element)}`);
 function addNamedType(type, add) {
   const root = `connector-type:${type.id}`;
-  const roles = type.roles.map((role2) => {
-    const id2 = `${root}:role:${role2.id}`;
-    add(id2, "port", `${role2.id} \xB7 ${role2.direction} \xB7 ${role2.event}`, role2, ["axiom:graph-binding", "axiom:offer"]);
-    return id2;
+  const roles = type.roles.map((role3) => {
+    const id3 = `${root}:role:${role3.id}`;
+    add(id3, "port", `${role3.id} \xB7 ${role3.direction} \xB7 ${role3.event}`, role3, ["axiom:graph-binding", "axiom:offer"]);
+    return id3;
   });
-  const behavior = type.elements ? elementLinks(connectorElements(type)) : [`named-protocol:${type.kind}`];
+  const behavior2 = type.elements ? elementLinks(connectorElements(type)) : [`named-protocol:${type.kind}`];
   const label = connectorLabel({ kind: type.kind, elements: connectorElements(type) });
-  add(root, "connector-type", `${type.id} \xB7 ${label}`, type, [...roles, ...behavior], true);
+  add(root, "connector-type", `${type.id} \xB7 ${label}`, type, [...roles, ...behavior2], true);
 }
-function addNamedInstance(root, connector, add, memberLink, context, atRoot = false) {
-  const type = `connector-type:${connector.type}`;
-  const attachments = connector.attachments.map((attachment, index) => {
-    const id2 = `${root}:attachment:${index}`;
+function addNamedInstance(root, connector2, add, memberLink, context, atRoot = false) {
+  const type = `connector-type:${connector2.type}`;
+  const attachments = connector2.attachments.map((attachment2, index) => {
+    const id3 = `${root}:attachment:${index}`;
     add(
-      id2,
+      id3,
       "attachment",
-      `${attachment.role} \xB7 ${attachment.endpoint}`,
-      attachment,
-      [memberLink(attachment.endpoint), `${type}:role:${attachment.role}`, "axiom:graph-binding"]
+      `${attachment2.role} \xB7 ${attachment2.endpoint}`,
+      attachment2,
+      [memberLink(attachment2.endpoint), `${type}:role:${attachment2.role}`, "axiom:graph-binding"]
     );
-    return id2;
+    return id3;
   });
-  add(root, "connector-instance", `${connector.id} \xB7 ${connector.type}`, connector, [type, ...attachments, ...context], atRoot);
+  add(root, "connector-instance", `${connector2.id} \xB7 ${connector2.type}`, connector2, [type, ...attachments, ...context], atRoot);
 }
-var observationId = (workload, observation) => `workload:${workload}:observation:${observation}`;
+var observationId = (workload2, observation2) => `workload:${workload2}:observation:${observation2}`;
 function addAssemblyDefinition(template2, add) {
   const root = `assembly-definition:${template2.id}`;
-  const members = /* @__PURE__ */ new Map();
+  const members2 = /* @__PURE__ */ new Map();
   const children = [];
   const addChild = (name, kind2, title, data, links) => {
-    const id2 = `${root}:${kind2}:${name}`;
-    add(id2, kind2, title, data, links);
-    children.push(id2);
-    return id2;
+    const id3 = `${root}:${kind2}:${name}`;
+    add(id3, kind2, title, data, links);
+    children.push(id3);
+    return id3;
   };
-  for (const role2 of template2.hostRoles) addChild(role2, "host-role", `${role2} \xB7 host role`, { role: role2 }, ["axiom:graph-members"]);
+  for (const role3 of template2.hostRoles) addChild(role3, "host-role", `${role3} \xB7 host role`, { role: role3 }, ["axiom:graph-members"]);
   for (const member of template2.instances) {
-    const id2 = addChild(member.id, "instance", member.id, member, [`component:${member.type}`, `${root}:host-role:${member.host}`]);
-    members.set(member.id, id2);
+    const id3 = addChild(member.id, "instance", member.id, member, [`component:${member.type}`, `${root}:host-role:${member.host}`]);
+    members2.set(member.id, id3);
   }
   for (const member of template2.assemblies ?? []) {
-    const id2 = addChild(
+    const id3 = addChild(
       member.id,
       "assembly",
       member.id,
       member,
-      [`assembly-definition:${member.definition}`, ...Object.values(member.hosts).map((role2) => `${root}:host-role:${role2}`)]
+      [`assembly-definition:${member.definition}`, ...Object.values(member.hosts).map((role3) => `${root}:host-role:${role3}`)]
     );
-    members.set(member.id, id2);
+    members2.set(member.id, id3);
   }
-  const memberOf2 = (endpoint) => members.get(endpoint.split(".")[0]);
-  for (const port of [...template2.inputs, ...template2.outputs]) {
-    addChild(port.id, "port", `${port.id} \xB7 ${port.event}`, port, [memberOf2("to" in port ? port.to : port.from), "axiom:offer"]);
+  const memberOf2 = (endpoint) => members2.get(endpoint.split(".")[0]);
+  for (const port2 of [...template2.inputs, ...template2.outputs]) {
+    addChild(port2.id, "port", `${port2.id} \xB7 ${port2.event}`, port2, [memberOf2("to" in port2 ? port2.to : port2.from), "axiom:offer"]);
   }
   for (const wire of template2.connections) {
     addChild(wire.id, "connection", wire.id, wire, [memberOf2(wire.from), memberOf2(wire.to), `protocol:${wire.mode}`]);
   }
-  for (const connector of template2.connectorInstances ?? []) {
-    const id2 = `${root}:connector-instance:${connector.id}`;
-    addNamedInstance(id2, connector, add, memberOf2, []);
-    children.push(id2);
+  for (const connector2 of template2.connectorInstances ?? []) {
+    const id3 = `${root}:connector-instance:${connector2.id}`;
+    addNamedInstance(id3, connector2, add, memberOf2, []);
+    children.push(id3);
   }
   add(root, "assembly-definition", `Library definition \xB7 ${template2.label ?? template2.id}`, template2, children, true);
 }
@@ -6957,9 +8245,9 @@ function buildDefinitionGraph(elaborated, authored2) {
   }
   const index = /* @__PURE__ */ new Map();
   const roots = [];
-  const add = (id2, kind2, title, data, children, root = false) => {
-    index.set(id2, { id: id2, kind: kind2, title, data, children: [...new Set(children)] });
-    if (root) roots.push(id2);
+  const add = (id3, kind2, title, data, children, root = false) => {
+    index.set(id3, { id: id3, kind: kind2, title, data, children: [...new Set(children)] });
+    if (root) roots.push(id3);
   };
   const applied = /* @__PURE__ */ new Map();
   const editKinds = { instances: "instance", connections: "connection", types: "component", connectorInstances: "connector-instance" };
@@ -6974,24 +8262,24 @@ function buildDefinitionGraph(elaborated, authored2) {
       [`tactic:${application.request.id}`, ...affected],
       true
     );
-    for (const id2 of new Set(affected)) applied.set(id2, [...applied.get(id2) ?? [], key]);
+    for (const id3 of new Set(affected)) applied.set(id3, [...applied.get(id3) ?? [], key]);
   }
   const ruleNodes = (owner2, kind2, rules) => rules.map((rule, position) => {
-    const id2 = `${owner2}:${kind2}:${rule.id ?? position}`;
+    const id3 = `${owner2}:${kind2}:${rule.id ?? position}`;
     const primitives = [...rulePrimitives[rule.kind]];
     if (rule.kind === "replace-connection-mode" && "mode" in rule) primitives.push(`protocol:${rule.mode}`);
-    add(id2, kind2, (rule.id ?? rule.kind).replaceAll("-", " "), rule, primitives);
-    return id2;
+    add(id3, kind2, (rule.id ?? rule.kind).replaceAll("-", " "), rule, primitives);
+    return id3;
   });
-  for (const [id2, entry] of Object.entries(kernelAxioms)) add(`axiom:${id2}`, "axiom", entry.title, entry, []);
-  for (const [id2, entry] of Object.entries(routerAxioms)) {
-    add(`axiom:routing:${id2}`, "axiom", entry.title, entry, id2 === "random" ? ["axiom:draw"] : []);
+  for (const [id3, entry] of Object.entries(kernelAxioms)) add(`axiom:${id3}`, "axiom", entry.title, entry, []);
+  for (const [id3, entry] of Object.entries(routerAxioms)) {
+    add(`axiom:routing:${id3}`, "axiom", entry.title, entry, id3 === "random" ? ["axiom:draw"] : []);
   }
   for (const [mode, protocol2] of Object.entries(connectorProtocols)) {
     add(`protocol:${mode}`, "protocol", `${mode} connector protocol`, protocol2, ["axiom:offer", "axiom:admission", "axiom:calendar"], true);
   }
-  for (const [id2, step] of Object.entries(elementSteps)) {
-    add(`connector-element:${id2}`, "connector-operation", step.title, step, step.primitives.map((primitive) => `axiom:${primitive}`));
+  for (const [id3, step] of Object.entries(elementSteps)) {
+    add(`connector-element:${id3}`, "connector-operation", step.title, step, step.primitives.map((primitive) => `axiom:${primitive}`));
   }
   for (const [kind2, protocol2] of Object.entries(namedConnectorProtocols)) {
     add(
@@ -7007,7 +8295,7 @@ function buildDefinitionGraph(elaborated, authored2) {
   for (const [name, definition] of Object.entries(routingLibrary)) {
     add(`library:${name}`, "routing", name.replaceAll("-", " "), definition, routingChildren(definition), true);
   }
-  for (const route2 of controllers) add(route2.id, "routing", `Routing at ${route2.output}`, route2, routingChildren(route2.definition));
+  for (const route3 of controllers) add(route3.id, "routing", `Routing at ${route3.output}`, route3, routingChildren(route3.definition));
   for (const type of model.types) {
     const key = `component:${type.id}`;
     add(
@@ -7021,7 +8309,7 @@ function buildDefinitionGraph(elaborated, authored2) {
         "axiom:timer",
         "axiom:draw",
         ...applied.get(key) ?? [],
-        ...controllers.filter((route2) => route2.type === type.id).map((route2) => route2.id)
+        ...controllers.filter((route3) => route3.type === type.id).map((route3) => route3.id)
       ],
       true
     );
@@ -7043,19 +8331,19 @@ function buildDefinitionGraph(elaborated, authored2) {
         ...containingAssembly,
         ...original,
         ...applied.get(key) ?? [],
-        ...controllers.filter((route2) => route2.instance === instance.id).map((route2) => route2.id)
+        ...controllers.filter((route3) => route3.instance === instance.id).map((route3) => route3.id)
       ],
       !containingAssembly.length
     );
   }
-  for (const host of model.hosts) add(`host:${host.id}`, "host", `${host.id} host`, host, ["axiom:fault", "axiom:energy", "axiom:admission"]);
-  for (const link of model.networkLinks ?? []) {
+  for (const host2 of model.hosts) add(`host:${host2.id}`, "host", `${host2.id} host`, host2, ["axiom:fault", "axiom:energy", "axiom:admission"]);
+  for (const link2 of model.networkLinks ?? []) {
     add(
-      `network-link:${link.id}`,
+      `network-link:${link2.id}`,
       "network-link",
-      `${link.id} \xB7 physical link`,
-      link,
-      [`host:${link.from}`, `host:${link.to}`, "axiom:network-route", "axiom:network-serialization"],
+      `${link2.id} \xB7 physical link`,
+      link2,
+      [`host:${link2.from}`, `host:${link2.to}`, "axiom:network-route", "axiom:network-serialization"],
       true
     );
   }
@@ -7072,7 +8360,7 @@ function buildDefinitionGraph(elaborated, authored2) {
   }
   for (const connection of model.connections) {
     const key = `connection:${connection.id}`;
-    const route2 = `route:${connection.from}`;
+    const route3 = `route:${connection.from}`;
     const source = assemblySourceMap.connections[connection.id];
     const containingAssembly = source?.scope.length ? [`assembly:${source.scope.join("/")}`] : [];
     const original = source?.generated ? [`connection:${source.generated.sourceId}`] : [];
@@ -7091,42 +8379,42 @@ function buildDefinitionGraph(elaborated, authored2) {
         ...containingAssembly,
         ...original,
         ...applied.get(key) ?? [],
-        ...index.has(route2) ? [route2] : []
+        ...index.has(route3) ? [route3] : []
       ],
       !containingAssembly.length
     );
   }
-  const authoredWorkloads = new Map(authored2.workloads.map((workload) => [workload.id, workload]));
-  for (const workload of model.workloads) {
-    const source = authoredWorkloads.get(workload.id);
-    const observations = (workload.observations ?? []).map((observation) => {
-      const id2 = observationId(workload.id, observation.id);
-      const output = source?.observations?.find((item) => item.id === observation.id)?.output ?? observation.output;
-      const resolution = output !== observation.output ? { resolvedOutput: observation.output } : {};
+  const authoredWorkloads = new Map(authored2.workloads.map((workload2) => [workload2.id, workload2]));
+  for (const workload2 of model.workloads) {
+    const source = authoredWorkloads.get(workload2.id);
+    const observations = (workload2.observations ?? []).map((observation2) => {
+      const id3 = observationId(workload2.id, observation2.id);
+      const output = source?.observations?.find((item) => item.id === observation2.id)?.output ?? observation2.output;
+      const resolution = output !== observation2.output ? { resolvedOutput: observation2.output } : {};
       add(
-        id2,
+        id3,
         "observation",
-        `${observation.id} \xB7 ${output}`,
-        { ...observation, output, ...resolution, deadlineMs: observation.deadlineMs ?? workload.deadlineMs },
-        ["axiom:workload", "axiom:milestone-observation", `instance:${observation.output.split(".")[0]}`]
+        `${observation2.id} \xB7 ${output}`,
+        { ...observation2, output, ...resolution, deadlineMs: observation2.deadlineMs ?? workload2.deadlineMs },
+        ["axiom:workload", "axiom:milestone-observation", `instance:${observation2.output.split(".")[0]}`]
       );
-      return id2;
+      return id3;
     });
     add(
-      `workload:${workload.id}`,
+      `workload:${workload2.id}`,
       "workload",
-      `${workload.id} workload`,
-      workload,
-      ["axiom:workload", `instance:${workload.target.split(".")[0]}`, `instance:${workload.completion.split(".")[0]}`, ...observations],
+      `${workload2.id} workload`,
+      workload2,
+      ["axiom:workload", `instance:${workload2.target.split(".")[0]}`, `instance:${workload2.completion.split(".")[0]}`, ...observations],
       true
     );
   }
-  for (const [id2, definition] of Object.entries(styleProfiles)) {
-    const key = `style:${id2}`;
+  for (const [id3, definition] of Object.entries(styleProfiles)) {
+    const key = `style:${id3}`;
     add(key, "style", definition.label, definition, ruleNodes(key, "constraint", definition.rules), true);
   }
-  for (const [id2, definition] of Object.entries(tacticDefinitions)) {
-    const key = `tactic:${id2}`;
+  for (const [id3, definition] of Object.entries(tacticDefinitions)) {
+    const key = `tactic:${id3}`;
     const effects = definition.consequences.map((consequence, position) => {
       const effect = `${key}:consequence:${position}`;
       add(effect, "consequence", consequence.metric.replaceAll("-", " "), consequence, ["axiom:compare-evidence"]);
@@ -7140,45 +8428,45 @@ function buildDefinitionGraph(elaborated, authored2) {
   }
   const templates = new Map(authored2.assemblyLibrary?.map((template2) => [template2.id, template2]) ?? []);
   for (const template2 of templates.values()) addAssemblyDefinition(template2, add);
-  const byScope = new Map(occurrences.map((occurrence) => [occurrence.id, occurrence]));
+  const byScope = new Map(occurrences.map((occurrence2) => [occurrence2.id, occurrence2]));
   const namedByScope = /* @__PURE__ */ new Map();
-  for (const connector of elaborated.namedConnectors) {
-    const scope = connector.scope.join("/");
-    const occurrence = byScope.get(scope);
-    const id2 = `connector-instance:${connector.reference}`;
-    const context = occurrence ? [`assembly-definition:${occurrence.definition}:connector-instance:${connector.id}`] : [];
-    const links = namedTransportLegs(connector).flatMap(({ from, to, control }) => transit(from.endpoint, to.endpoint, Boolean(control)));
-    addNamedInstance(id2, connector, add, (endpoint) => `instance:${endpoint.split(".")[0]}`, [...context, ...links], !scope);
-    namedByScope.set(scope, [...namedByScope.get(scope) ?? [], id2]);
+  for (const connector2 of elaborated.namedConnectors) {
+    const scope = connector2.scope.join("/");
+    const occurrence2 = byScope.get(scope);
+    const id3 = `connector-instance:${connector2.reference}`;
+    const context = occurrence2 ? [`assembly-definition:${occurrence2.definition}:connector-instance:${connector2.id}`] : [];
+    const links = namedTransportLegs(connector2).flatMap(({ from, to, control }) => transit(from.endpoint, to.endpoint, Boolean(control)));
+    addNamedInstance(id3, connector2, add, (endpoint) => `instance:${endpoint.split(".")[0]}`, [...context, ...links], !scope);
+    namedByScope.set(scope, [...namedByScope.get(scope) ?? [], id3]);
   }
-  for (const occurrence of occurrences) {
-    const id2 = `assembly:${occurrence.id}`;
-    const ports = [...occurrence.inputs, ...occurrence.outputs].map((port) => {
-      const portId = `${id2}.${port.id}`;
-      add(portId, "port", `${port.id} \xB7 ${port.event}`, port, [`instance:${port.address.split(".")[0]}`, "axiom:offer"]);
+  for (const occurrence2 of occurrences) {
+    const id3 = `assembly:${occurrence2.id}`;
+    const ports = [...occurrence2.inputs, ...occurrence2.outputs].map((port2) => {
+      const portId = `${id3}.${port2.id}`;
+      add(portId, "port", `${port2.id} \xB7 ${port2.event}`, port2, [`instance:${port2.address.split(".")[0]}`, "axiom:offer"]);
       return portId;
     });
-    const immediate = occurrences.filter((child) => child.scope.length === occurrence.scope.length + 1 && child.id.startsWith(`${occurrence.id}/`));
-    const actors = Object.entries(assemblySourceMap.instances).filter(([, source]) => source.scope.join("/") === occurrence.id).map(([name]) => `instance:${name}`);
-    const links = Object.entries(assemblySourceMap.connections).filter(([, source]) => source.scope.join("/") === occurrence.id).map(([name]) => `connection:${name}`);
+    const immediate = occurrences.filter((child) => child.scope.length === occurrence2.scope.length + 1 && child.id.startsWith(`${occurrence2.id}/`));
+    const actors = Object.entries(assemblySourceMap.instances).filter(([, source]) => source.scope.join("/") === occurrence2.id).map(([name]) => `instance:${name}`);
+    const links = Object.entries(assemblySourceMap.connections).filter(([, source]) => source.scope.join("/") === occurrence2.id).map(([name]) => `connection:${name}`);
     add(
-      id2,
+      id3,
       "assembly",
-      `${occurrence.id} \xB7 ${occurrence.label ?? occurrence.definition}`,
-      { occurrence, definition: templates.get(occurrence.definition) },
+      `${occurrence2.id} \xB7 ${occurrence2.label ?? occurrence2.definition}`,
+      { occurrence: occurrence2, definition: templates.get(occurrence2.definition) },
       [
         ...ports,
         ...immediate.map((item) => `assembly:${item.id}`),
         ...actors,
         ...links,
-        ...namedByScope.get(occurrence.id) ?? [],
-        `assembly-definition:${occurrence.definition}`
+        ...namedByScope.get(occurrence2.id) ?? [],
+        `assembly-definition:${occurrence2.definition}`
       ],
-      occurrence.scope.length === 1
+      occurrence2.scope.length === 1
     );
   }
   for (const claim of authored2.styleClaims ?? []) {
-    const children = [`style:${claim.profile}`, `assembly:${claim.inAssembly ?? ""}`].filter((id2) => index.has(id2));
+    const children = [`style:${claim.profile}`, `assembly:${claim.inAssembly ?? ""}`].filter((id3) => index.has(id3));
     add(`style-claim:${claim.id}`, "style", `Claim ${claim.id}`, claim, children, true);
   }
   return { roots, nodes: [...index.values()] };
@@ -7186,17 +8474,17 @@ function buildDefinitionGraph(elaborated, authored2) {
 function traceDefinitionIds(entry, nodes) {
   const { definition = "", subject, request } = entry;
   const byId = new Map(nodes.map((node) => [node.id, node]));
-  const observations = request ? entry.observations?.map((observation) => observationId(request.split(":")[0], observation.id)) ?? [] : [];
+  const observations = request ? entry.observations?.map((observation2) => observationId(request.split(":")[0], observation2.id)) ?? [] : [];
   const exact = [definition, `connection:${definition}`, `workload:${definition}`, `host:${subject}`, `instance:${subject.split(".")[0]}`, ...observations];
-  const linked = exact.filter((id2) => byId.has(id2));
-  const applications = linked.flatMap((id2) => byId.get(id2).children.filter((child) => byId.get(child)?.kind === "tactic-application"));
+  const linked = exact.filter((id3) => byId.has(id3));
+  const applications = linked.flatMap((id3) => byId.get(id3).children.filter((child) => byId.get(child)?.kind === "tactic-application"));
   return [.../* @__PURE__ */ new Set([...linked, ...applications])];
 }
 
 // js/architecture-studio/reliability.ts
 var MAX_FAULT_DOMAINS = 6;
 function hostStates(hosts) {
-  const rates = hosts.map((host) => ({ failure: 1 / host.mttfMs, repair: 1 / host.mttrMs }));
+  const rates = hosts.map((host2) => ({ failure: 1 / host2.mttfMs, repair: 1 / host2.mttrMs }));
   return Array.from({ length: 2 ** hosts.length }, (_, mask) => {
     let stationary = 1;
     const transitions = rates.map(({ failure, repair }, bit) => {
@@ -7265,32 +8553,32 @@ function steadyOutageDuration(states, ready, repair) {
   return Number.isFinite(mean) ? mean : null;
 }
 function analyzeServiceLaws(model, connectors, network) {
-  const faultable = model.hosts.filter((host) => host.mttfMs !== null);
+  const faultable = model.hosts.filter((host2) => host2.mttfMs !== null);
   const absent = { availability: null, mttfMs: null, mttrMs: null };
   if (faultable.length > MAX_FAULT_DOMAINS) {
-    return model.workloads.map(({ id: id2 }) => ({ id: id2, ...absent, status: "exceeds-state-limit" }));
+    return model.workloads.map(({ id: id3 }) => ({ id: id3, ...absent, status: "exceeds-state-limit" }));
   }
-  const bits = new Map(faultable.map(({ id: id2 }, bit) => [id2, bit]));
+  const bits = new Map(faultable.map(({ id: id3 }, bit) => [id3, bit]));
   const reachable = compileReachability(model, connectors, network);
   const states = hostStates(faultable);
-  const crashable = new Set(model.instances.flatMap(({ id: id2, mttfMs }) => typeof mttfMs === "number" ? [id2] : []));
+  const crashable = new Set(model.instances.flatMap(({ id: id3, mttfMs }) => typeof mttfMs === "number" ? [id3] : []));
   const withoutCrashable = (instance) => !crashable.has(instance);
-  return model.workloads.map(({ id: id2, target, completion, requestClass }) => {
+  return model.workloads.map(({ id: id3, target, completion, requestClass }) => {
     const ready = [];
     const down = [];
     let dependsOnCrashes = false;
     for (const mask of states.keys()) {
-      const up = (host) => {
-        const bit = bits.get(host);
+      const up = (host2) => {
+        const bit = bits.get(host2);
         return bit === void 0 || (mask & 1 << bit) !== 0;
       };
       const isReady = reachable(target, completion, up, requestClass);
       if (crashable.size && isReady !== reachable(target, completion, up, requestClass, withoutCrashable)) dependsOnCrashes = true;
       (isReady ? ready : down).push(mask);
     }
-    if (dependsOnCrashes) return { id: id2, ...absent, status: "covers-host-failures-only" };
+    if (dependsOnCrashes) return { id: id3, ...absent, status: "covers-host-failures-only" };
     if (!down.length || !ready.length) {
-      return { id: id2, ...absent, availability: down.length ? 0 : 1, status: "calculated" };
+      return { id: id3, ...absent, availability: down.length ? 0 : 1, status: "calculated" };
     }
     const availability = Math.min(1, ready.reduce((sum, mask) => sum + states[mask].stationary, 0));
     const firstLoss = passageTimes(states, ready);
@@ -7298,7 +8586,7 @@ function analyzeServiceLaws(model, connectors, network) {
     const mttfMs = firstLoss?.get(states.length - 1) ?? null;
     const mttrMs = restore && steadyOutageDuration(states, ready, restore);
     const status = mttfMs === null || mttrMs === null ? "numerically-ill-conditioned" : "calculated";
-    return { id: id2, availability, mttfMs, mttrMs, status };
+    return { id: id3, availability, mttfMs, mttrMs, status };
   });
 }
 
@@ -7317,7 +8605,7 @@ function countReplicas(model, scale) {
   return group.length;
 }
 function validateSweep(model, sweep) {
-  if (!model.workloads.some((workload) => workload.id === sweep.workloadId)) throw new Error("Choose a workload to vary.");
+  if (!model.workloads.some((workload2) => workload2.id === sweep.workloadId)) throw new Error("Choose a workload to vary.");
   const replicas = [...new Set(sweep.replicaCounts)];
   const rates = [...new Set(sweep.offeredRates)];
   const policies = sweep.policies?.length ? [...new Set(sweep.policies)] : [null];
@@ -7361,10 +8649,10 @@ function uniqueId(base, existing) {
 function scaleModel(model, scale, additional) {
   if (!scale || additional === 0) return model;
   const ids = model.instances.map((instance) => instance.id);
-  const replicas = scale.hosts.slice(0, additional).map((host) => {
-    const id2 = uniqueId(scale.instanceId, ids);
-    ids.push(id2);
-    return { id: id2, host };
+  const replicas = scale.hosts.slice(0, additional).map((host2) => {
+    const id3 = uniqueId(scale.instanceId, ids);
+    ids.push(id3);
+    return { id: id3, host: host2 };
   });
   return planTactic(model, {
     id: "replicate-and-distribute",
@@ -7374,18 +8662,18 @@ function scaleModel(model, scale, additional) {
     requireDistinctHosts: scale.requireDistinctHosts
   }).after;
 }
-function selectPolicy(model, sourceId, policy) {
+function selectPolicy(model, sourceId, policy2) {
   const ingress = model.connections.find((connection) => connection.id === sourceId);
   if (!ingress) throw new Error("The selected ingress connector is missing.");
   const [actorId, output] = ingress.from.split(".");
   const actor = model.instances.find((instance) => instance.id === actorId);
   const original = model.types.find((type2) => type2.id === actor.type);
-  const previous = original.routes?.find((route2) => route2.output === output);
+  const previous = original.routes?.find((route3) => route3.output === output);
   const typeId = uniqueId(`${original.id}-sweep`, model.types.map((type2) => type2.id));
   const type = {
     ...original,
     id: typeId,
-    routes: [...(original.routes ?? []).filter((route2) => route2.output !== output), { ...previous, output, policy }]
+    routes: [...(original.routes ?? []).filter((route3) => route3.output !== output), { ...previous, output, policy: policy2 }]
   };
   return {
     ...model,
@@ -7395,9 +8683,9 @@ function selectPolicy(model, sourceId, policy) {
   };
 }
 function compare(evidence, sampling) {
-  const { point, minimum, interval, label, uncertainty } = evidence;
-  if (point === null) return `${label} has no eligible observations.`;
-  if (sampling === "deterministic") return point < minimum ? "missed" : "met";
+  const { point: point2, minimum, interval, label, uncertainty } = evidence;
+  if (point2 === null) return `${label} has no eligible observations.`;
+  if (sampling === "deterministic") return point2 < minimum ? "missed" : "met";
   if (interval?.low == null || interval.high == null) {
     return uncertainty ?? `${label} has no supported interval across the replications.`;
   }
@@ -7405,14 +8693,14 @@ function compare(evidence, sampling) {
   if (interval.low >= minimum) return "met";
   return `${label} has a replication interval that crosses the target.`;
 }
-function classify(row3, workload, targets) {
+function classify(row3, workload2, targets) {
   const comparisons = [];
   if (targets?.minimumOnTimeFraction !== void 0) {
     comparisons.push({
       label: "On-time completion fraction",
       point: row3.onTimeFraction,
       minimum: targets.minimumOnTimeFraction,
-      interval: workload.successfulDeadlineProbability ?? workload.deadlineProbability
+      interval: workload2.successfulDeadlineProbability ?? workload2.deadlineProbability
     });
   }
   if (targets?.maximumP95Ms !== void 0) {
@@ -7424,7 +8712,7 @@ function classify(row3, workload, targets) {
     });
   }
   if (targets?.minimumCompletionRateFraction !== void 0) {
-    const ratio = workload.completionRateFraction;
+    const ratio = workload2.completionRateFraction;
     comparisons.push({
       label: "Completion rate fraction",
       point: ratio?.mean ?? null,
@@ -7435,38 +8723,38 @@ function classify(row3, workload, targets) {
   if (!comparisons.length) return { status: "no-targets" };
   const outcomes = comparisons.map((evidence) => compare(evidence, row3.sampling));
   if (outcomes.includes("missed")) return { status: "misses-targets" };
-  const unresolvedReasons = outcomes.filter((outcome) => outcome !== "met");
+  const unresolvedReasons = outcomes.filter((outcome2) => outcome2 !== "met");
   return unresolvedReasons.length ? { status: "unresolved", unresolvedReasons } : { status: "meets-targets" };
 }
-function measure(model, sweep, settings, analyze) {
+function measure(model, sweep, settings2, analyze) {
   try {
-    const experiment = { ...model.experiment, ...sweep.experiment };
-    const workloads = model.workloads.map((workload2) => workload2.id === sweep.workloadId ? {
-      ...workload2,
+    const experiment2 = { ...model.experiment, ...sweep.experiment };
+    const workloads2 = model.workloads.map((workload3) => workload3.id === sweep.workloadId ? {
+      ...workload3,
       schedule: sweep.schedule ?? "poisson",
-      intervalMs: 1e3 / settings.requestsPerSecond,
-      untilMs: experiment.observationEndMs ?? experiment.horizonMs
-    } : workload2);
-    const { simulated } = analyze({ ...model, workloads, experiment });
-    const workload = simulated.workloads.find((source) => source.id === sweep.workloadId);
+      intervalMs: 1e3 / settings2.requestsPerSecond,
+      untilMs: experiment2.observationEndMs ?? experiment2.horizonMs
+    } : workload3);
+    const { simulated } = analyze({ ...model, workloads: workloads2, experiment: experiment2 });
+    const workload2 = simulated.workloads.find((source) => source.id === sweep.workloadId);
     const row3 = {
-      ...settings,
-      offeredPerSecond: workload.offeredPerSecond?.mean ?? null,
-      throughputPerSecond: workload.throughputPerSecond?.mean ?? null,
-      onTimeFraction: (workload.successfulDeadlineProbability ?? workload.deadlineProbability).mean,
+      ...settings2,
+      offeredPerSecond: workload2.offeredPerSecond?.mean ?? null,
+      throughputPerSecond: workload2.throughputPerSecond?.mean ?? null,
+      onTimeFraction: (workload2.successfulDeadlineProbability ?? workload2.deadlineProbability).mean,
       sampling: simulated.sampling,
       p95Evidence: simulated.sampling === "deterministic" ? "deterministic" : "observed-only",
-      p95Ms: workload.latency.p95Ms ?? null,
+      p95Ms: workload2.latency.p95Ms ?? null,
       energyJ: simulated.energyJ.mean,
       observedWindowEnergyJ: simulated.observedWindowEnergyJ.mean,
-      rejections: workload.rejected ?? null,
-      resources: simulated.hosts.map((host) => ({ id: host.id, utilization: host.utilization?.mean ?? null })),
+      rejections: workload2.rejected ?? null,
+      resources: simulated.hosts.map((host2) => ({ id: host2.id, utilization: host2.utilization?.mean ?? null })),
       status: "unresolved"
     };
-    return { ...row3, ...classify(row3, workload, sweep.targets) };
+    return { ...row3, ...classify(row3, workload2, sweep.targets) };
   } catch (error) {
     return {
-      ...settings,
+      ...settings2,
       offeredPerSecond: null,
       throughputPerSecond: null,
       onTimeFraction: null,
@@ -7485,55 +8773,19 @@ function runSweep(model, sweep, analyze) {
   const rows2 = [];
   for (const count of replicas) {
     const scaled = scaleModel(model, sweep.scale, count - existingReplicas);
-    for (const policy of policies) {
-      const candidate = policy ? selectPolicy(scaled, sweep.scale.ingressConnectionId, policy) : scaled;
+    for (const policy2 of policies) {
+      const candidate = policy2 ? selectPolicy(scaled, sweep.scale.ingressConnectionId, policy2) : scaled;
       for (const requestsPerSecond of rates) {
-        rows2.push(measure(candidate, sweep, { replicas: count, requestsPerSecond, policy }, analyze));
+        rows2.push(measure(candidate, sweep, { replicas: count, requestsPerSecond, policy: policy2 }, analyze));
       }
     }
   }
-  const envelope = replicas.flatMap((count) => policies.map((policy) => {
-    const matching = rows2.filter((row3) => row3.replicas === count && row3.policy === policy && row3.status === "meets-targets");
-    return { replicas: count, policy, largestObservedRate: matching.length ? Math.max(...matching.map((row3) => row3.requestsPerSecond)) : null };
+  const envelope = replicas.flatMap((count) => policies.map((policy2) => {
+    const matching = rows2.filter((row3) => row3.replicas === count && row3.policy === policy2 && row3.status === "meets-targets");
+    return { replicas: count, policy: policy2, largestObservedRate: matching.length ? Math.max(...matching.map((row3) => row3.requestsPerSecond)) : null };
   }));
   return { workloadId: sweep.workloadId, experiment: { ...model.experiment, ...sweep.experiment }, rows: rows2, envelope };
 }
-
-// js/architecture-studio/review-schema.mjs
-var field = (key, label, type = "text", required = false) => ({ key, label, type, required });
-var reviewSections = {
-  modules: { noun: "Module", fields: [
-    field("layer", "Logical layer (1 is the base)", "integer"),
-    field("uses", "Uses modules", "list"),
-    field("parent", "Part of module", "id"),
-    field("specializes", "Specializes module", "id"),
-    field("realizes", "Component types implemented here", "list"),
-    field("file", "Implementation location"),
-    field("team", "Responsible team")
-  ] },
-  scenarios: { noun: "Scenario", fields: [
-    field("source", "Source of stimulus", "text", true),
-    field("stimulus", "Stimulus", "text", true),
-    field("environment", "Environment", "text", true),
-    field("artifact", "Affected artifact", "text", true),
-    field("response", "Expected response", "text", true),
-    field("measure", "Response measure", "text", true),
-    field("workload", "Workload for evidence", "workload"),
-    field("milestone", "Output milestone", "milestone"),
-    field("parent", "Parent utility goal", "id"),
-    field("priority", "Stakeholder priority"),
-    field("difficulty", "Estimated difficulty")
-  ] },
-  decisions: { noun: "Decision", fields: [
-    field("driver", "Driving quality scenario", "scenario"),
-    field("alternatives", "Alternatives considered", "text", true),
-    field("choice", "Decision", "text", true),
-    field("evidence", "Evidence and assumptions"),
-    field("consequences", "Tradeoffs and risks"),
-    field("owner", "Decision owner"),
-    field("revisit", "When to revisit")
-  ] }
-};
 
 // js/architecture-studio/architecture-review.ts
 var isRecord3 = (value) => Boolean(value && typeof value === "object" && !Array.isArray(value));
@@ -7558,9 +8810,9 @@ function reviewIssues(review) {
         return;
       }
       ids.add(item.id);
-      for (const { key, type, label, required } of fields) {
+      for (const { key, type, label, required: required5 } of fields) {
         const value = item[key];
-        if (value === void 0 && !required) continue;
+        if (value === void 0 && !required5) continue;
         const valid = type === "list" ? Array.isArray(value) && value.length <= 64 && value.every(identifier3) && new Set(value).size === value.length : type === "integer" ? typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 64 : type === "text" ? typeof value === "string" && value.trim().length > 0 && value.length <= 2e3 : identifier3(value);
         if (!valid) issues.push({ path: `${at}.${key}`, message: `Check \u201C${label}\u201D on ${item.id}.` });
       }
@@ -7571,7 +8823,7 @@ function reviewIssues(review) {
 function assessArchitectureReview(model) {
   const { modules = [], scenarios = [], decisions = [] } = model.review ?? {};
   const findings = [];
-  const add = (section, id2, message) => findings.push({ section, id: id2, message });
+  const add = (section, id3, message) => findings.push({ section, id: id3, message });
   const byId = new Map(modules.map((item) => [item.id, item]));
   const types = new Set(model.types.map((type) => type.id));
   const goals = new Map(scenarios.map((item) => [item.id, item]));
@@ -7590,12 +8842,12 @@ function assessArchitectureReview(model) {
   for (const item of modules) {
     checkChain("modules", item, byId, (row3) => row3.parent, "Module decomposition");
     checkChain("modules", item, byId, (row3) => row3.specializes, "Module specialization");
-    for (const id2 of item.realizes ?? []) if (!types.has(id2)) add("modules", item.id, `Component type ${id2} is missing from the Library.`);
-    for (const id2 of item.uses ?? []) {
-      const other = byId.get(id2);
-      if (!other) add("modules", item.id, `Module ${id2} is missing.`);
+    for (const id3 of item.realizes ?? []) if (!types.has(id3)) add("modules", item.id, `Component type ${id3} is missing from the Library.`);
+    for (const id3 of item.uses ?? []) {
+      const other = byId.get(id3);
+      if (!other) add("modules", item.id, `Module ${id3} is missing.`);
       else if (item.layer !== void 0 && other.layer !== void 0 && !(other.layer === item.layer || other.layer === item.layer - 1)) {
-        add("modules", item.id, `${item.id} on layer ${item.layer} uses ${id2} on layer ${other.layer}. Strict layering permits peers and the next layer down.`);
+        add("modules", item.id, `${item.id} on layer ${item.layer} uses ${id3} on layer ${other.layer}. Strict layering permits peers and the next layer down.`);
       }
     }
   }
@@ -7616,17 +8868,17 @@ function assessArchitectureReview(model) {
 // js/architecture-studio/capacity.ts
 function capacityBounds(demands) {
   const ids = /* @__PURE__ */ new Set();
-  const resources = demands.map(({ id: id2, parallelism, visits, demandMs }) => {
-    if (!id2 || ids.has(id2) || !Number.isSafeInteger(parallelism) || parallelism < 1 || !Number.isFinite(visits) || visits < 0 || !Number.isFinite(demandMs) || demandMs < 0) {
+  const resources = demands.map(({ id: id3, parallelism, visits, demandMs }) => {
+    if (!id3 || ids.has(id3) || !Number.isSafeInteger(parallelism) || parallelism < 1 || !Number.isFinite(visits) || visits < 0 || !Number.isFinite(demandMs) || demandMs < 0) {
       throw new Error("Use distinct resource identifiers, positive parallelism, and finite nonnegative visits and demand.");
     }
-    ids.add(id2);
+    ids.add(id3);
     const occupancyMs = demandMs * visits;
     const upperPerSecond = occupancyMs > 0 ? parallelism * 1e3 / occupancyMs : null;
     if (!Number.isFinite(occupancyMs) || upperPerSecond !== null && !Number.isFinite(upperPerSecond)) {
-      throw new Error(`The assumed demand for ${id2} exceeds the supported numerical range.`);
+      throw new Error(`The assumed demand for ${id3} exceeds the supported numerical range.`);
     }
-    return { id: id2, occupancyMs, upperPerSecond };
+    return { id: id3, occupancyMs, upperPerSecond };
   });
   const upper = Math.min(Infinity, ...resources.map((resource) => resource.upperPerSecond ?? Infinity));
   const limiting = resources.filter((resource) => resource.upperPerSecond === upper).map((resource) => resource.id);
@@ -7634,6 +8886,15 @@ function capacityBounds(demands) {
 }
 
 // js/architecture-studio/analysis.ts
+function printDesignDsl(model) {
+  return printArchitectureDsl(model, documentView);
+}
+function parseDesignDsl(source) {
+  return parseDocument(source, validateArchitecture);
+}
+function applyArchitectureDsl(model, view, source) {
+  return applyViewSource(model, view, source, validateArchitecture);
+}
 var ArchitectureModelError = class extends Error {
   issues;
   constructor(issues) {
@@ -7683,8 +8944,8 @@ function authoredModelIssue(issue, { model, sourceMap }) {
   let path2 = issue.path;
   if (match) {
     const collection = match[1];
-    const record2 = model[collection][Number(match[2])];
-    const origin2 = record2 && sourceMap[collection][record2.id];
+    const record3 = model[collection][Number(match[2])];
+    const origin2 = record3 && sourceMap[collection][record3.id];
     if (origin2) path2 = origin2.generated ? origin2.path : origin2.path + match[3];
   }
   const missing = issue.missingHandler;
@@ -7707,7 +8968,7 @@ function styleClaimIssues({ styleClaims }) {
       continue;
     }
     used.add(claim.id);
-    if (typeof claim.profile !== "string" || !claim.roles || typeof claim.roles !== "object" || Array.isArray(claim.roles) || Object.values(claim.roles).some((ids) => !Array.isArray(ids) || ids.some((id2) => typeof id2 !== "string"))) {
+    if (typeof claim.profile !== "string" || !claim.roles || typeof claim.roles !== "object" || Array.isArray(claim.roles) || Object.values(claim.roles).some((ids) => !Array.isArray(ids) || ids.some((id3) => typeof id3 !== "string"))) {
       issues.push({ path: path2, message: "Choose a style profile and list instance identifiers for each role." });
     }
     if (claim.inAssembly !== void 0 && (typeof claim.inAssembly !== "string" || !/^[A-Za-z][A-Za-z0-9_-]{0,39}(\/[A-Za-z][A-Za-z0-9_-]{0,39})*$/.test(claim.inAssembly))) {
@@ -7722,11 +8983,12 @@ function styleClaimIssues({ styleClaims }) {
   }
   return issues;
 }
-function parseArchitecture(text) {
-  if (typeof text !== "string" || text.length > 512 * 1024) throw new Error("Choose a JSON design smaller than 512 KB.");
+function parseArchitecture(text2) {
+  if (typeof text2 !== "string" || !text2.trimStart().startsWith("{")) return parseDesignDsl(text2);
+  if (text2.length > 512 * 1024) throw new Error("Choose a design smaller than 512 KB.");
   let model;
   try {
-    model = JSON.parse(text);
+    model = JSON.parse(text2);
   } catch {
     throw new Error("This file is not valid JSON.");
   }
@@ -7755,8 +9017,8 @@ function planTactic2(model, request) {
   }
 }
 function analyzeArchitecture(model, options = {}) {
-  const experiment = { ...model?.experiment, ...options };
-  const snapshot2 = { ...model, experiment };
+  const experiment2 = { ...model?.experiment, ...options };
+  const snapshot2 = { ...model, experiment: experiment2 };
   const expansion = requireModel(snapshot2, true);
   const result = runExecutable(expansion.model, expansion.namedConnectors, expansion.network, expansion.sourceMap.instances);
   restoreObservationAddresses(result, snapshot2);
@@ -7766,14 +9028,14 @@ function analyzeArchitecture(model, options = {}) {
   };
 }
 function restoreObservationAddresses(result, authored2) {
-  for (const workload of result.simulated.workloads) {
-    if (!workload.observations) continue;
-    const source = authored2.workloads.find((item) => item.id === workload.id);
-    for (const observation of workload.observations) {
-      const output = source?.observations?.find((item) => item.id === observation.id)?.output;
-      if (!output || output === observation.output) continue;
-      observation.resolvedOutput = observation.output;
-      observation.output = output;
+  for (const workload2 of result.simulated.workloads) {
+    if (!workload2.observations) continue;
+    const source = authored2.workloads.find((item) => item.id === workload2.id);
+    for (const observation2 of workload2.observations) {
+      const output = source?.observations?.find((item) => item.id === observation2.id)?.output;
+      if (!output || output === observation2.output) continue;
+      observation2.resolvedOutput = observation2.output;
+      observation2.output = output;
     }
   }
 }
@@ -7797,6 +9059,7 @@ function analyzeSweep(model, grid) {
   });
 }
 export {
+  ArchitectureDslError,
   ArchitectureModelError,
   AssemblyModelError,
   TacticApplicationError,
@@ -7804,7 +9067,9 @@ export {
   analyzeArchitecture,
   analyzeExactArchitecture,
   analyzeSweep,
+  applyArchitectureDsl,
   applySettings,
+  architectureDslUsesFullDocument,
   assessArchitectureReview,
   capacityBounds,
   classifyElements,
@@ -7826,8 +9091,11 @@ export {
   messageTransit,
   namedConnectorProtocols,
   parseArchitecture,
+  parseDesignDsl,
   planTactic2 as planTactic,
   presetElements,
+  printArchitectureDsl,
+  printDesignDsl,
   randomStream,
   routingLibrary,
   settingTargets,

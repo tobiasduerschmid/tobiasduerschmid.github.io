@@ -1,8 +1,9 @@
 import { inspectArchitecture, traceDefinitionIds, validateArchitecture } from './analysis.mjs';
 import {
-  MAXIMUM_PROJECT_BYTES, openEntry, parseProject, projectDocument, projectOf, switchVersion, withOpenDesign,
+  openEntry, parseProject, printProjectDsl, projectOf, switchVersion, withOpenDesign,
 } from './project-versions.mjs';
-import { downloadJson, fileName } from './editor-download.mjs';
+import { maximumFileLength } from './studio-dsl-syntax.mjs';
+import { downloadDsl, fileName } from './editor-download.mjs';
 import { renderStudioForms } from './editor-forms.mjs';
 import { renderStudioPrintSummary, renderStudioResults } from './editor-results.mjs';
 import { mountStudioTools } from './editor-tools.mjs';
@@ -19,11 +20,14 @@ import { mountStudioFullScreen } from './editor-full-screen.mjs';
 import { mountStudioGuide } from './editor-guide.mjs';
 import { mountStudioAutoRun } from './editor-auto-run.mjs';
 import { mountStudioMenu } from './editor-menu.mjs';
+import { mountStudioAssistant } from './editor-assistant.mjs';
+import { mountProposalDiagram } from './editor-proposal-diagram.mjs';
 import { mountStudioMessageFade } from './editor-message-fade.mjs';
 import { mountStudioPageChrome } from './editor-page-chrome.mjs';
 import { mountStudioPanels } from './editor-panels.mjs';
 import { mountStudioTopRow } from './editor-top-row.mjs';
 import { mountStudioThemeButton } from './editor-theme.mjs';
+import { mountLinkedStudioWindow, mountStudioWindows, reflectStudioWindowTheme } from './editor-windows.mjs';
 import { focusedOpen, studioEscape } from './escape-order.mjs';
 import { setTooltip } from './editor-tooltip.mjs';
 import { mountVersionPanel } from './editor-versions.mjs';
@@ -43,13 +47,14 @@ function simulationInputs({ diagramLayout, review, ...design }) {
 }
 
 /** The project in the browser draft, which holds a plain design or a project of versions. */
-function readDraft() {
+function readDraft(demoAssistant) {
   const fallback = projectOf(structuredClone(studioExamples[0].model));
+  if (demoAssistant) fallback.assistantEnabled = true;
   let stored;
   try {
     stored = localStorage.getItem(storageKey);
   } catch {
-    return { project: fallback, stored: null, notice: 'Saving is unavailable in this browser. Download JSON to keep a copy.' };
+    return { project: fallback, stored: null, notice: 'Saving is unavailable in this browser. Download DSL to keep a copy.' };
   }
   if (!stored) return { project: fallback, stored };
   try {
@@ -68,7 +73,7 @@ function historyShortcut(event) {
   // The book's links and switches in the Menu are page controls, not part of the design.
   if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey === event.metaKey ||
     !(target instanceof Element) || target.isContentEditable ||
-    target.closest('input, textarea, select, [role="textbox"], dialog[open], [data-studio-menu-book]')) return;
+    target.closest('input, textarea, select, [role="textbox"], dialog[open], [data-assistant-chat], [data-assistant-preview], [data-studio-menu-book]')) return;
   const key = event.key.toLowerCase();
   if (key === 'z') return event.shiftKey ? 'redo' : 'undo';
   if (key === 'y' && event.ctrlKey && !event.shiftKey) return 'redo';
@@ -77,11 +82,11 @@ function historyShortcut(event) {
 /** The first of `elements` laid out on the screen, if any. */
 const shown = elements => elements.find(element => element.getClientRects().length > 0);
 
-function mountStudio(root) {
+function mountStudio(root, linked) {
   mountStudioPageChrome(root);
   const menu = mountStudioMenu(root, { describeView: () => (shownDiagramView() ? diagram.description() : '') });
-  mountStudioThemeButton(root);
-  mountStudioTopRow(root);
+  const setTheme = mountStudioThemeButton(root, linked && (dark => linked.change('theme', { dark })));
+  mountStudioTopRow(root, popOutView);
   mountStudioHints(root);
   const find = name => root.querySelector(`[data-studio-${name}]`);
   const title = find('title');
@@ -110,7 +115,12 @@ function mountStudio(root) {
   const diagramPanel = panels.find(panel => panel.dataset.studioPanel === 'diagram');
   // Every other view is a sheet over the diagram, which stays drawn beneath it.
   const sheets = panels.filter(panel => panel !== diagramPanel);
-  const draft = readDraft();
+  let shared = linked?.snapshot();
+  const draft = shared ? { project: structuredClone(shared.project) } : readDraft(root.hasAttribute('data-assistant-demo'));
+  let windows;
+  let projectGeneration = 0;
+  let experimentEvidence = {};
+  let darkMode = document.documentElement.classList.contains('dark-mode');
   const selections = new Map();
   // The open version's history; every other version's history and latest run wait in `otherVersions`.
   let undoStack = [];
@@ -132,6 +142,7 @@ function mountStudio(root) {
   // The version the open one's results are compared with: a name, '' for none, or undefined for the default, its `from`.
   let compareWithChoice;
   let worker;
+  let jobOwner;
   // Called once when the running job ends without a result: cancelled, failed, or stopped by an edit or a switch.
   let jobStopped;
   // Whether the running job is an Auto-run's background run, which a press on Run replaces.
@@ -140,15 +151,18 @@ function mountStudio(root) {
   let resultsPending = false;
   const autoRun = mountStudioAutoRun(root, {
     run: runInBackground,
-    stale: () => runState === 'stale',
+    stale: () => !linked && runState === 'stale',
     busy: () => Boolean(worker),
     // Switched off while results wait for it: they are simply stale now.
     stop: () => { if (resultsPending) hideResults(true); },
+    request: linked ? on => linked.change('auto-run', { on }) : undefined,
+    changed: publish,
   });
   // Runs of any version under given run settings, for the page session: the open version's own runs and comparison runs.
-  const runs = createRunCache();
+  const runs = shared?.runs ?? createRunCache();
   let readinessIssues = [];
   let runProblems = [];
+  let receivedRunProblems;
   let showEmptyWorkload = false;
   let waitingForRepair = false;
   let requestLink;
@@ -271,13 +285,16 @@ function mountStudio(root) {
     target?.focus({ preventScroll: true });
   }
 
-  /** The place on screen: the pressed view, and the nested scope open in it when it is a diagram. */
+  /** An active diagram retains its scope. A different view opens at its top level. */
+  function placeFor(button) {
+    const view = button.dataset.studioView;
+    const scope = diagramViews.has(view) && button.getAttribute('aria-pressed') === 'true' ? diagram.scope() : null;
+    return scope ? { view, scope: scope.key, label: scope.title } : { view, scope: null, label: button.textContent.trim() };
+  }
+
   function currentPlace() {
     const pressed = views.find(button => button.getAttribute('aria-pressed') === 'true');
-    if (!pressed) return null;
-    const view = pressed.dataset.studioView;
-    const scope = diagramViews.has(view) ? diagram.scope() : null;
-    return scope ? { view, scope: scope.key, label: scope.title } : { view, scope: null, label: pressed.textContent.trim() };
+    return pressed ? placeFor(pressed) : null;
   }
 
   /**
@@ -338,6 +355,7 @@ function mountStudio(root) {
       return commit(next, { notice });
     },
     openView, report, runAux: startJob, openProperty, showDiagramLocation, selection: () => diagram.selection(),
+    shareEvidence,
     addWatchdog: method => diagram.addWatchdog(method),
     showCode: target => diagram.showCodeFrom(target, 'design'),
   });
@@ -355,6 +373,40 @@ function mountStudio(root) {
   }
   const guide = mountStudioGuide(root, { act: performGuideAction, openProject });
   const review = mountArchitectureReview(root, { commit });
+  let proposalDiagram;
+  const assistant = mountStudioAssistant(root, {
+    enabled: () => !linked && project.assistantEnabled === true,
+    setEnabled(enabled) {
+      project = { ...project, assistantEnabled: enabled };
+      hasDraft = true;
+      assistant.update();
+      saveDraft(enabled ? 'Assistant enabled.' : 'Assistant disabled.');
+    },
+    snapshot() {
+      diagram.flushProperties();
+      return { design: model, result: latestRun?.inputs === simulationInputs(model) ? latestRun.result : null };
+    },
+    hasDraft: () => diagram.hasUnappliedText() || tools.hasUnappliedSource(),
+    showPreview(preview) {
+      proposalDiagram ??= mountProposalDiagram(root);
+      proposalDiagram.show(preview);
+    },
+    closePreview: () => proposalDiagram?.close(),
+    checkProposal(design) {
+      try {
+        const issues = validateArchitecture(design);
+        if (issues.length) return issues.map(issue => [issue.path, issue.message].filter(Boolean).join(' — '));
+        printProjectDsl(withOpenDesign(project, design));
+        return [];
+      } catch (error) {
+        return [errorMessage(error)];
+      }
+    },
+    apply: design => commit(design, { notice: 'Assistant proposal applied.' }),
+    popOutChat: () => windows.open({ kind: 'chat' }),
+    focusChat: () => windows.focusChat(),
+    closeChat: () => windows?.closeChat(),
+  });
   const versionPanel = mountVersionPanel(root, {
     getProject() {
       diagram.flushProperties();
@@ -367,7 +419,8 @@ function mountStudio(root) {
       diagram.flushProperties();
       return project;
     },
-    runAux: startJob, stopRun: stopJob, openVersion, report, runs,
+    runAux: startJob, stopRun: () => linked ? linked.change('stop-job', {}) : stopJob(), openVersion, report, runs,
+    shareEvidence,
     /** Show the problems that keep the open version from running, on its diagram, with `message`. */
     showRunProblems(issues, message) {
       runProblems = diagramProblems(model, issues);
@@ -391,21 +444,143 @@ function mountStudio(root) {
   });
 
   function saveDraft(notice) {
+    if (linked) return;
     try {
       if (localStorage.getItem(storageKey) !== lastStored) {
         saveStatus.textContent = 'The saved design changed in another tab. Download this design to keep your local changes.';
         return;
       }
-      const encoded = JSON.stringify(projectDocument(project));
+      const encoded = printProjectDsl(project);
       localStorage.setItem(storageKey, encoded);
       lastStored = encoded;
       saveStatus.textContent = notice ? `${notice} Draft saved in this browser.` : 'Draft saved in this browser.';
-    } catch {
-      saveStatus.textContent = 'This draft could not be saved in your browser. Download JSON to keep a copy.';
+    } catch (error) {
+      saveStatus.textContent = error instanceof RangeError ? error.message : 'This draft could not be saved in your browser. Download DSL to keep a copy.';
+    } finally {
+      publish();
     }
   }
 
+  const hasSourceDraft = () => diagram.hasUnappliedText() || tools.hasUnappliedSource();
+  const hasOtherSourceDrafts = () => linked?.hasOtherDrafts() || windows?.hasDrafts();
+
+  function publish() { windows?.publish(); }
+
+  function windowSnapshot() {
+    return {
+      project, projectGeneration, latestRun, runState, resultsPending, runs, experimentEvidence,
+      canUndo: undoStack.length > 0, canRedo: redoStack.length > 0, autoRun: autoRun.isOn(),
+      busy: Boolean(worker) && !backgroundJob, runNotice: runStatus.textContent, saveNotice: saveStatus.textContent,
+      darkMode, runProblems,
+    };
+  }
+
+  /** Each view keeps its own navigation, focus and unapplied source. Only committed project changes fan out. */
+  function receiveLinked(state, { selection, focus } = {}) {
+    const previous = shared;
+    shared = state;
+    reflectStudioWindowTheme(root, state.darkMode);
+    if (state.project !== previous.project) {
+      const switched = state.projectGeneration !== previous.projectGeneration;
+      const view = shownDiagramView();
+      const next = structuredClone(state.project);
+      const design = openEntry(next).design;
+      const layoutOnly = !switched && semanticDocument(design) === semanticDocument(model);
+      project = next;
+      model = design;
+      if (selection) selections.set(...selection);
+      if (layoutOnly) {
+        renderProjectControls();
+        diagram.update(model, { layoutOnly: true });
+        tools.refreshLayout();
+      } else {
+        inspection = inspectArchitecture(model);
+        renderModel(focus, switched);
+        if (switched && view) diagram.show(view);
+      }
+    }
+    for (const [kind, evidence] of Object.entries(state.experimentEvidence)) {
+      if (experimentEvidence[kind] !== evidence) showEvidence(kind, evidence);
+    }
+    experimentEvidence = state.experimentEvidence;
+    if (receivedRunProblems !== state.runProblems) {
+      receivedRunProblems = state.runProblems;
+      runProblems = structuredClone(receivedRunProblems);
+      report();
+    }
+    autoRun.reflect(state.autoRun);
+    renderHistory();
+    const runChanged = previous.latestRun !== state.latestRun || (!latestRun && state.latestRun) ||
+      runState !== state.runState || resultsPending !== state.resultsPending;
+    if (runChanged) {
+      latestRun = state.latestRun && structuredClone(state.latestRun);
+      if (state.resultsPending && (results.hasAttribute('data-studio-result-ready') || resultsPending)) pendResults();
+      else if (latestRun && (state.runState === 'current' || state.resultsPending)) {
+        showRun(latestRun.result);
+        if (state.resultsPending) pendResults();
+      } else hideResults(state.runState === 'stale');
+      autoRun.offer(Boolean(latestRun));
+    }
+    if (runStatus.textContent !== state.runNotice) runStatus.textContent = state.runNotice;
+    if (saveStatus.textContent !== state.saveNotice) saveStatus.textContent = state.saveNotice;
+    if (state.busy) runButton.setAttribute('aria-disabled', 'true');
+    else runButton.removeAttribute('aria-disabled');
+    if (!state.busy && document.activeElement === cancelButton) runButton.focus();
+    cancelButton.hidden = !state.busy;
+  }
+
+  function changeLinked(action, details, presentation) {
+    const accepted = linked.change(action, { ...details, base: shared.project });
+    const snapshot = linked.snapshot();
+    const changedElsewhere = !accepted && snapshot.project !== shared.project;
+    receiveLinked(snapshot, presentation);
+    if (changedElsewhere) report('The design changed in another Studio window. Review the current design and try again.');
+    return accepted;
+  }
+
+  function showEvidence(kind, evidence) {
+    if (kind === 'versions') comparison.showLinked(evidence, project);
+    else tools.showEvidence(kind, evidence);
+  }
+
+  function shareEvidence(kind, evidence) {
+    if (linked) return changeLinked('evidence', { kind, evidence });
+    experimentEvidence = { ...experimentEvidence, [kind]: evidence };
+    showEvidence(kind, evidence);
+    publish();
+    return true;
+  }
+
+  function keepComparisonEvidence(clearProject) {
+    const { versions } = experimentEvidence;
+    experimentEvidence = versions && !clearProject ? { versions } : {};
+  }
+
+  function handleLinkedChange(action, data, entry) {
+    if (action === 'cancel') { cancelSimulation(); return true; }
+    if (action === 'stop-job') { if (jobOwner === entry) stopJob(); return true; }
+    if (action === 'auto-run') { autoRun.setOn(data.on); return true; }
+    if (action === 'theme') { setTheme?.(data.dark); return true; }
+    diagram.flushProperties();
+    if (data.base !== project) return false;
+    if (action === 'evidence') return shareEvidence(data.kind, structuredClone(data.evidence));
+    if (action === 'edit') return commit(structuredClone(data.next), { notice: data.notice, historyGroup: data.historyGroup });
+    if (action === 'history') return restoreHistory(data.direction);
+    if (action === 'version') return adoptProjectVersions(structuredClone(data.next), data.notice, data);
+    if (action === 'replace') return adoptProjectReplacement(structuredClone(data.next), data.notice);
+    if (action === 'simulate') return beginSimulation();
+    if (action === 'experiment') {
+      const started = startJob(data.action, structuredClone(data.payload), result => {
+        if (entry.receive) data.onResult(structuredClone(result));
+      }, () => { if (entry.receive) data.onStopped?.(); });
+      if (started) jobOwner = entry;
+      return started;
+    }
+    return false;
+  }
+
   function renderProjectControls() {
+    assistant.update();
     downloadVersionButton.hidden = project.versions.length < 2;
     versionPanel.update(project);
     comparison.update(project);
@@ -425,7 +600,7 @@ function mountStudio(root) {
     counts.textContent = `Instances: ${instances.length} · Connections: ${connections.length}${connectorCount} · Workloads: ${workloads.length}`;
     renderStudioForms(root, model, { selections, commit, confirm, inspection });
     renderStudioPrintSummary(find('print-summary'), inspection);
-    tools.refresh();
+    tools.refresh(resetProject);
     review.update(model, resetProject);
     if (resetProject) showEmptyWorkload = false;
     const issues = validateArchitecture(model, { forRun: true });
@@ -503,14 +678,18 @@ function mountStudio(root) {
   }
 
   function renderHistory() {
-    for (const button of undoButtons) button.setAttribute('aria-disabled', String(undoStack.length === 0));
-    for (const button of redoButtons) button.setAttribute('aria-disabled', String(redoStack.length === 0));
+    for (const button of undoButtons) button.setAttribute('aria-disabled', String(!(shared?.canUndo ?? undoStack.length)));
+    for (const button of redoButtons) button.setAttribute('aria-disabled', String(!(shared?.canRedo ?? redoStack.length)));
   }
 
   /** Make `next` the open version's design; `replacement` is a whole new project whose open design is `next`. */
   function setModel(next, replacement) {
+    const switched = replacement && (replacement.open !== project.open || next !== model);
+    const changed = model !== next;
     project = replacement ?? withOpenDesign(project, next);
     model = next;
+    if (switched) assistant.reset();
+    else if (changed) assistant.changed();
   }
 
   function commit(next, { selection, focus, notice, resetProject = false, recordHistory = true, historyGroup, replacement } = {}) {
@@ -521,8 +700,10 @@ function mountStudio(root) {
       reportIssues(issues, next);
       return false;
     }
+    if (linked) return changeLinked('edit', { next, notice, historyGroup }, { selection, focus });
     report();
     if (resetProject) {
+      projectGeneration += 1;
       undoStack.length = 0;
       redoStack.length = 0;
       selections.clear();
@@ -543,6 +724,7 @@ function mountStudio(root) {
       saveDraft(notice);
       return true;
     }
+    keepComparisonEvidence(resetProject);
     const affectsRun = resetProject || simulationInputs(model) !== simulationInputs(next);
     const wasRun = affectsRun && (runState === 'current' || Boolean(worker));
     if (affectsRun) {
@@ -566,6 +748,7 @@ function mountStudio(root) {
 
   function restoreHistory(direction) {
     diagram.flushProperties();
+    if (linked) return changeLinked('history', { direction });
     const undo = direction === 'undo';
     const [from, to] = undo ? [undoStack, redoStack] : [redoStack, undoStack];
     const snapshot = from.pop();
@@ -584,11 +767,11 @@ function mountStudio(root) {
 
   /** The confirmation before replacing the whole project, or null when nothing would be lost. */
   function replacementRequest(trigger) {
-    const unapplied = diagram.hasUnappliedText();
+    const unapplied = hasSourceDraft() || hasOtherSourceDrafts();
     const unappliedText = 'Replacing the design discards unapplied text. Apply or copy that text before replacing the design if you want to keep it.';
     const versions = project.versions.length;
     if (versions > 1) {
-      const message = `Replacing the design removes all ${versions} versions of this project. Download JSON first if you want a copy.`;
+      const message = `Replacing the design removes all ${versions} versions of this project. Download DSL first if you want a copy.`;
       return { trigger, title: `Replace all ${versions} versions?`, message: unapplied ? `${message} ${unappliedText}` : message, confirmLabel: 'Replace design' };
     }
     if (!hasDraft && !unapplied) return null;
@@ -602,14 +785,23 @@ function mountStudio(root) {
   /** Replace every version with the project `next`, after asking when work would be lost. */
   async function replaceProject(next, trigger, notice) {
     diagram.flushProperties();
+    const before = project;
     const request = replacementRequest(trigger);
-    if (request && !await confirm(request)) return;
-    if (!commit(openEntry(next).design, { notice, resetProject: true, replacement: next })) return;
+    if (request && (!await confirm(request) || project !== before)) return;
+    if (linked) {
+      if (changeLinked('replace', { next, notice })) openView('topology', { focus: true });
+      return;
+    }
+    if (adoptProjectReplacement(next, notice)) openView('topology', { focus: true });
+  }
+
+  function adoptProjectReplacement(next, notice) {
+    if (!commit(openEntry(next).design, { notice, resetProject: true, replacement: next })) return false;
     otherVersions.clear();
     latestRun = undefined;
     compareWithChoice = undefined;
     viewHistory.clear();
-    openView('topology', { focus: true });
+    return true;
   }
 
   /** The diagram view on screen, if a diagram is shown. */
@@ -620,7 +812,7 @@ function mountStudio(root) {
 
   /** The confirmation before leaving the open version while its text has unapplied changes. */
   function leavingConfirmed(name, trigger) {
-    if (!diagram.hasUnappliedText()) return true;
+    if (!hasSourceDraft() && !hasOtherSourceDrafts()) return true;
     return confirm({
       trigger, title: `Open version ${name}?`,
       message: 'Opening another version discards unapplied text. Apply or copy that text first if you want to keep it.',
@@ -634,6 +826,7 @@ function mountStudio(root) {
     if (name === project.open) return true;
     const before = project;
     if (!await leavingConfirmed(name, trigger) || project !== before) return false;
+    if (linked) return changeLinked('version', { next: switchVersion(project, name), notice: `Opened version ${name}.` });
     enterVersion(switchVersion(project, name), project.open, `Opened version ${name}.`);
     return true;
   }
@@ -643,6 +836,19 @@ function mountStudio(root) {
    * renamed or deleted version, so that the history and run kept for each version follow it.
    */
   async function changeProject(next, notice, { renamed, deleted } = {}) {
+    const staying = renamed?.[0] === project.open ? renamed[1] : project.open;
+    const before = project;
+    const leaving = next.open !== staying && (deleted !== project.open || hasOtherSourceDrafts());
+    if (leaving && !await leavingConfirmed(next.open, document.activeElement)) return false;
+    if (project !== before) return false;
+    if (linked) return changeLinked('version', { next, notice, renamed, deleted });
+    return adoptProjectVersions(next, notice, { renamed, deleted });
+  }
+
+  function adoptProjectVersions(next, notice, { renamed, deleted }) {
+    if (deleted && deleted !== project.open) {
+      otherVersions.delete(deleted);
+    }
     followCompareWith({ renamed, deleted });
     const staying = renamed?.[0] === project.open ? renamed[1] : project.open;
     if (next.open === staying) {
@@ -651,7 +857,6 @@ function mountStudio(root) {
         otherVersions.set(renamed[1], otherVersions.get(renamed[0]));
         otherVersions.delete(renamed[0]);
       }
-      if (deleted) otherVersions.delete(deleted);
       renderProjectControls();
       saveDraft(notice);
       return true;
@@ -660,9 +865,6 @@ function mountStudio(root) {
       enterVersion(next, undefined, notice);
       return true;
     }
-    const before = project;
-    if (!await leavingConfirmed(next.open, document.activeElement) || project !== before) return false;
-    if (deleted) otherVersions.delete(deleted);
     enterVersion(next, project.open, notice);
     return true;
   }
@@ -689,6 +891,8 @@ function mountStudio(root) {
     lastHistoryGroup = undefined;
     stopJob();
     revision += 1;
+    projectGeneration += 1;
+    keepComparisonEvidence(false);
     setModel(openEntry(next).design, next);
     inspection = inspectArchitecture(model);
     hasDraft = true;
@@ -716,12 +920,14 @@ function mountStudio(root) {
     jobStopped = undefined;
     worker.terminate();
     worker = undefined;
+    jobOwner = undefined;
     backgroundJob = false;
     runButton.removeAttribute('aria-disabled');
     const cancelling = document.activeElement === cancelButton;
     cancelButton.hidden = true;
     if (cancelling) runButton.focus();
     stopped?.();
+    publish();
   }
 
   /**
@@ -730,6 +936,7 @@ function mountStudio(root) {
    */
   function startJob(action, payload, onResult, onStopped, { background = false } = {}) {
     if (!background) diagram.flushProperties();
+    if (linked) return changeLinked('experiment', { action, payload, onResult, onStopped });
     if (worker) {
       if (!background) runStatus.textContent = 'An analysis is already running. Wait for it to finish or cancel it.';
       return false;
@@ -782,6 +989,7 @@ function mountStudio(root) {
       report('The analysis worker could not run. Reload the workspace before trying again.');
     });
     active.postMessage({ action, model, payload });
+    publish();
     return true;
   }
 
@@ -851,22 +1059,25 @@ function mountStudio(root) {
     const selection = ++incomingFile;
     const startingRevision = revision;
     try {
-      if (file.size > MAXIMUM_PROJECT_BYTES) throw new Error('Choose a JSON design smaller than 2 MB.');
+      if (file.size > maximumFileLength) throw new Error('Choose a file smaller than 8 MB.');
       const next = parseProject(await file.text());
       if (selection !== incomingFile || startingRevision !== revision) return;
-      await replaceProject(next, fileInput, 'JSON design opened.');
+      await replaceProject(next, fileInput, 'DSL design opened.');
     } catch (error) {
       if (selection === incomingFile) report(errorMessage(error));
     }
   });
-  find('download').addEventListener('click', () => {
+  function downloadProject(singleVersion = false) {
     diagram.flushProperties();
-    downloadJson(projectDocument(project), fileName(model.title));
-  });
-  downloadVersionButton.addEventListener('click', () => {
-    diagram.flushProperties();
-    downloadJson(model, fileName(model.title, project.open));
-  });
+    try {
+      const source = printProjectDsl(singleVersion ? projectOf(model) : project);
+      downloadDsl(source, fileName(model.title, singleVersion ? project.open : ''));
+    } catch (error) {
+      report(errorMessage(error));
+    }
+  }
+  find('download').addEventListener('click', () => downloadProject());
+  downloadVersionButton.addEventListener('click', () => downloadProject(true));
 
   /** Show `result`, a run of the open design, in Results and on the diagram, and keep it as the version's latest run. */
   function showRun(result) {
@@ -875,7 +1086,7 @@ function mountStudio(root) {
     results.removeAttribute('aria-busy');
     results.removeAttribute('data-studio-results-updating');
     autoRun.offer(true);
-    runs.put(model, model.experiment, result);
+    if (!linked) runs.put(model, model.experiment, result);
     clearRequestLink();
     runState = 'current';
     review.evidence(result.simulated.workloads);
@@ -906,6 +1117,7 @@ function mountStudio(root) {
     });
     offerResults();
     refreshGuide();
+    publish();
   }
 
   /** Compare with for the open version's results: the other versions, run under the open version's run settings. */
@@ -948,27 +1160,79 @@ function mountStudio(root) {
     return started;
   }
 
-  function runSimulation() {
-    if (worker && !backgroundJob) return;
+  function beginSimulation() {
+    if (worker && !backgroundJob) return false;
     if (worker) stopJob();
-    const started = startJob('simulate', null, showRun);
-    if (started) {
-      clearRequestLink();
-      openView('results');
-    }
+    return startJob('simulate', null, showRun);
+  }
+
+  function runSimulation() {
+    if (linked) diagram.flushProperties();
+    const started = linked ? changeLinked('simulate', {}) : beginSimulation();
+    if (!started) return;
+    clearRequestLink();
+    openView('results');
+  }
+
+  function cancelSimulation() {
+    if (linked) { changeLinked('cancel', {}); return; }
+    stopJob();
+    runStatus.textContent = 'Analysis cancelled.';
+  }
+
+  function popOutView(trigger) {
+    diagram.flushProperties();
+    const place = trigger.hasAttribute('data-studio-view') ? placeFor(trigger) : currentPlace();
+    const presentation = place.view === shownDiagramView() ? diagram.popupPresentation() : undefined;
+    const selected = trigger.hasAttribute('data-studio-popout-properties') && diagram.selection();
+    const label = selected ? `${selected.item.label} · Properties` : place.label;
+    if (trigger.closest('[data-studio-menu]')) menu.close({ focus: true });
+    (linked ?? windows).open({ kind: 'view', label, place, presentation }, report);
   }
 
   runButton.addEventListener('click', runSimulation);
-  cancelButton.addEventListener('click', () => {
-    stopJob();
-    runStatus.textContent = 'Analysis cancelled.';
-  });
+  cancelButton.addEventListener('click', cancelSimulation);
   example.replaceChildren(...studioExamples.map(({ id, label }) => new Option(label, id)));
   if (draft.notice) saveStatus.textContent = draft.notice;
   else if (hasDraft) saveStatus.textContent = 'Draft restored from this browser.';
   clearResults();
   renderModel();
   notePlace();
+  const popoutButton = find('popout-view');
+  const popoutProperties = find('popout-properties');
+  popoutButton.addEventListener('click', event => popOutView(event.currentTarget));
+  popoutProperties.addEventListener('click', event => popOutView(event.currentTarget));
+  if (linked) {
+    root.querySelector('[data-assistant-enabled]').closest('label').hidden = true;
+    const { place, presentation } = linked.descriptor;
+    openView(place.view, { focus: true });
+    if (place.scope !== null && placeExists(place)) diagram.restoreScope(place.scope);
+    if (presentation) diagram.restorePopupPresentation(presentation);
+    receiveLinked(shared);
+    linked.subscribe(receiveLinked, hasSourceDraft);
+    window.addEventListener('beforeunload', event => {
+      if (!tools.hasUnappliedSource()) return;
+      event.preventDefault();
+      event.returnValue = true;
+    });
+  } else {
+    windows = mountStudioWindows(root, {
+      snapshot: windowSnapshot, change: handleLinkedChange, hasDraft: hasSourceDraft, report,
+      attachChat: assistant.attachToWindow,
+    });
+    new MutationObserver(publish).observe(runStatus, { childList: true });
+    new MutationObserver(() => {
+      const page = document.documentElement;
+      if (page.classList.contains('print-light-mode')) return;
+      const current = page.classList.contains('dark-mode');
+      if (darkMode === current) return;
+      darkMode = current;
+      publish();
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+  }
 }
 
-for (const root of document.querySelectorAll('[data-architecture-studio]')) mountStudio(root);
+for (const root of document.querySelectorAll('[data-architecture-studio]')) {
+  const popup = mountLinkedStudioWindow(root);
+  if (!popup || popup.link) mountStudio(root, popup?.link);
+}

@@ -38,7 +38,7 @@ export function normalizeDiagramSource(source) {
   return source.replace(/^([ \t]*[\w.]+)[ \t]+→[ \t]+([\w.]+)/gm,'$1 --> $2');
 }
 
-function diagramSVG(type,source,signal) {
+export function diagramSVG(type,source,signal) {
   return new Promise((resolve,reject)=>{
     signal.throwIfAborted();
     const worker = new Worker(new URL('../uml-worker.js',import.meta.url));

@@ -37,10 +37,8 @@ const compared = `
 import json
 from pathlib import Path
 import main
-from studio_platform import compare, run_experiment
-design = json.loads(Path("design.json").read_text())
-results = run_experiment(main.build_system, design, hosts=main.HOSTS, steps=main.STEPS, components=main.COMPONENTS,
-                         ports=main.PORTS)
+from studio_platform import compare
+results = main.run_design()
 print(json.dumps({"results": results, "rows": compare(json.loads(Path("expected_results.json").read_text()), results)}))
 `;
 

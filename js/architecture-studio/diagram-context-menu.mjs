@@ -2,37 +2,12 @@ import { componentTypeChoices } from './diagram-component-actions.mjs';
 import { tacticsFor, watchOfferFor } from './tactic-catalog.mjs';
 import { codeTargetLabel } from './code-targets.mjs';
 import { startInlineRename } from './diagram-inline-rename.mjs';
-
-function menuButton(document, { label, name, issue }) {
-  const option = document.createElement('button');
-  option.type = 'button';
-  option.tabIndex = -1;
-  option.setAttribute('role', 'menuitem');
-  option.textContent = label;
-  if (name) option.setAttribute('aria-label', name);
-  if (issue) {
-    option.setAttribute('aria-disabled', 'true');
-    const reason = document.createElement('span');
-    reason.className = 'studio-component-menu-note';
-    reason.textContent = ` ${issue}`;
-    option.append(reason);
-  }
-  return option;
-}
-
-function below(element) {
-  const bounds = element.getBoundingClientRect();
-  return { x: bounds.left, y: bounds.bottom + 4 };
-}
+import { contextMenuKey, mountStudioContextMenu } from './editor-context-menu.mjs';
 
 /** Context actions on authored component occurrences. The editor still owns selection and one-step commits. */
 export function mountDiagramContextMenu({ menu, toggle, viewport }, host) {
-  const document = menu.ownerDocument;
-  const window = document.defaultView;
+  const { open, submenu, close } = mountStudioContextMenu(menu, toggle);
   let scene;
-  let opener;
-  let anchor;
-  let options = [];
 
   const instance = id => scene?.view.kind === 'topology' && scene.graph.nodes.find(item => item.id === id && item.kind === 'instance');
   const controlFor = id => [...viewport.querySelectorAll('[data-diagram-select-node]')].find(control => control.dataset.diagramSelectNode === id);
@@ -56,65 +31,21 @@ export function mountDiagramContextMenu({ menu, toggle, viewport }, host) {
     return true;
   }
 
-  function close(restoreFocus = true) {
-    if (menu.hidden) return;
-    menu.hidePopover?.();
-    menu.hidden = true;
-    toggle.setAttribute('aria-expanded', 'false');
-    if (restoreFocus) opener?.()?.focus({ preventScroll: true });
-    options = [];
-    opener = null;
-  }
-
-  function focusOption(index) {
-    const option = options[index];
-    for (const item of options) item.tabIndex = item === option ? 0 : -1;
-    option.focus({ preventScroll: true });
-    option.scrollIntoView({ block: 'nearest' });
-  }
-
-  function open(label, entries) {
-    const opening = menu.hidden;
-    options = entries.map(entry => {
-      const option = menuButton(document, entry);
-      option.addEventListener('click', () => {
-        if (entry.issue) return;
-        if (!entry.more) close();
-        entry.run();
-      });
-      return option;
-    });
-    menu.setAttribute('aria-label', label);
-    menu.replaceChildren(...options);
-    menu.hidden = false;
-    if (opening) menu.showPopover?.();
-    const bounds = menu.getBoundingClientRect();
-    const margin = 8;
-    const clamp = (coordinate, room) => Math.max(margin, Math.min(coordinate, room - margin));
-    menu.style.setProperty('--studio-menu-x', `${clamp(anchor.x, window.innerWidth - bounds.width)}px`);
-    menu.style.setProperty('--studio-menu-y', `${clamp(anchor.y, window.innerHeight - bounds.height)}px`);
-    const first = entries.findIndex(item => !item.issue);
-    focusOption(Math.max(0, first));
-  }
-
   function chooseType(item) {
     const choices = componentTypeChoices(scene.model, scene.view, item.record).map(choice => ({
       label: choice.id, issue: choice.issue,
       run: () => host.changeType(item, choice.id),
     }));
-    open(`Component types for ${item.label}`, choices.length ? choices : [{ label: 'No other component types', issue: 'Create a type in the library first.' }]);
+    submenu(`Component types for ${item.label}`, choices.length ? choices : [{ label: 'No other component types', issue: 'Create a type in the library first.' }]);
   }
 
   function chooseTactic(item, offers) {
-    open(`Tactics for ${item.label}`, offers.map(({ tactic, label }) => ({ label, run: () => host.useTactic(tactic, item) })));
+    submenu(`Tactics for ${item.label}`, offers.map(({ tactic, label }) => ({ label, run: () => host.useTactic(tactic, item) })));
   }
 
   function openComponent(item, point, returnTo) {
     host.cancel();
     host.select({ kind: 'node', id: item.id });
-    opener = returnTo;
-    anchor = point ?? below(returnTo());
-    if (returnTo() === toggle) toggle.setAttribute('aria-expanded', 'true');
     const offers = tacticsFor(item, scene.view, scene.model);
     const watch = watchOfferFor(item, scene.view);
     const code = host.codeTarget(item);
@@ -126,19 +57,17 @@ export function mountDiagramContextMenu({ menu, toggle, viewport }, host) {
       ...(code ? [{ label: 'Code', name: `Show ${codeTargetLabel(code, scene.model)} as code`, run: () => host.showCode(code) }] : []),
       ...(host.canRename({ kind: 'node', id: item.id }) ? [{ label: 'Rename', run: () => rename('node', item.id) }] : []),
       { label: 'Delete', run: host.remove },
-    ]);
+    ], { returnTo, point });
   }
 
   /** A port's own menu: rename the port where its component type defines it. */
   function openPort(hit, point) {
     host.cancel();
     host.select({ kind: 'node', id: hit.node });
-    opener = () => hit.control;
-    anchor = point ?? below(hit.control);
     open(`Actions for port ${hit.port}`, [
       { label: 'Rename', run: () => renamePort(hit) },
       ...(host.propertiesShown() ? [] : [{ label: 'Show properties', run: () => host.showProperties({ kind: 'node', id: hit.node }) }]),
-    ]);
+    ], { returnTo: () => hit.control, point });
     return true;
   }
 
@@ -165,8 +94,6 @@ export function mountDiagramContextMenu({ menu, toggle, viewport }, host) {
     if (!item) return false;
     host.cancel();
     host.select({ kind, id });
-    opener = returnTo;
-    anchor = point ?? below(returnTo());
     const code = kind === 'node' && host.codeTarget(item);
     const content = item.openLabel ?? ({ behavior: 'behavior', topology: 'assembly' })[item.open?.kind] ?? 'details';
     // A connector is named as its control is (for example "Queued: decoder2.decoded to forwarder.forward").
@@ -178,7 +105,7 @@ export function mountDiagramContextMenu({ menu, toggle, viewport }, host) {
       ...(host.propertiesShown() ? [] : [{ label: 'Show properties', run: () => host.showProperties({ kind, id }) }]),
       ...(code ? [{ label: 'Code', name: `Show ${codeTargetLabel(code, scene.model)} as code`, run: () => host.showCode(code) }] : []),
       ...(host.canRemove({ kind, id }) ? [{ label: 'Delete', run: () => host.removeTarget({ kind, id }) }] : []),
-    ]);
+    ], { returnTo, point });
     return true;
   }
 
@@ -191,12 +118,11 @@ export function mountDiagramContextMenu({ menu, toggle, viewport }, host) {
     if (direct && !tools.length) return;
     host.cancel();
     const place = host.placementAt(event);
-    opener = () => viewport;
-    anchor = { x: event.clientX, y: event.clientY };
+    const origin = { returnTo: () => viewport, point: { x: event.clientX, y: event.clientY } };
     const parts = tools.map(tool => ({ label: tool.label, run: () => host.add(tool.id, place) }));
-    const addHere = () => open('Add component here', parts.length ? parts : [{ label: 'Nothing to add', issue: 'This view has no parts to add.' }]);
-    if (direct) addHere();
-    else open('Canvas actions', [{ label: 'Add component here', more: true, run: addHere }]);
+    if (!parts.length) parts.push({ label: 'Nothing to add', issue: 'This view has no parts to add.' });
+    if (direct) open('Add component here', parts, origin);
+    else open('Canvas actions', [{ label: 'Add component here', more: true, run: () => submenu('Add component here', parts) }], origin);
   }
 
   const onOpenCanvas = target => !target.closest('[data-diagram-node], button, [data-diagram-edge]');
@@ -267,26 +193,8 @@ export function mountDiagramContextMenu({ menu, toggle, viewport }, host) {
       if (hit && (hit.kind === 'port' ? renamePort(hit) : rename(hit.kind, hit.id))) event.preventDefault();
       return;
     }
-    if (!(event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey))) return;
+    if (!contextMenuKey(event)) return;
     if (openFor(event.target, null)) event.preventDefault();
-  });
-
-  menu.addEventListener('keydown', event => {
-    if (event.key === 'Tab' || event.key === 'Escape') {
-      if (event.key === 'Escape') event.preventDefault();
-      close();
-      return;
-    }
-    const index = options.indexOf(document.activeElement);
-    const focus = { ArrowUp: (index - 1 + options.length) % options.length, ArrowDown: (index + 1) % options.length,
-      Home: 0, End: options.length - 1 };
-    if (!Object.hasOwn(focus, event.key)) return;
-    event.preventDefault();
-    focusOption(focus[event.key]);
-  });
-
-  document.addEventListener('pointerdown', event => {
-    if (!menu.contains(event.target) && !toggle.contains(event.target)) close(false);
   });
 
   return {
