@@ -43,9 +43,9 @@ html.dark-mode .architecture-studio {
 .architecture-studio .studio-proposal-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: .45em .75em;
-  align-items: end;
-  margin-block: .45em;
+  gap: .45em;
+  align-items: center;
+  margin-block: 0 .45em;
 }
 .architecture-studio .studio-proposal-legend [data-proposal-change],
 .architecture-studio .studio-proposal-mark {
@@ -81,12 +81,29 @@ html.dark-mode .architecture-studio {
   block-size: clamp(17em, 54dvh, 42em);
   box-sizing: border-box;
 }
-/* In a split review, center the active item within the available evidence pane. */
+/* Reserve the visible height for the actual drawing. Its property table follows below. */
 @media screen and (min-width: 850px) and (min-height: 580px) {
+  .architecture-studio .studio-proposal-diagram,
+  .architecture-studio .studio-review-frame { block-size: 100%; }
+  .architecture-studio .studio-review-frame {
+    display: flex;
+    flex-direction: column;
+    min-block-size: min-content;
+  }
   .architecture-studio .studio-proposal-canvas {
-    block-size: clamp(12em, calc(100cqh - 15em), 42em);
+    flex: 1 0 12em;
+    block-size: auto;
   }
 }
+.architecture-studio .studio-review-inspector-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .45em;
+  margin-block-end: .45em;
+}
+.architecture-studio .studio-review-inspector-title h4 { margin: 0; }
 .architecture-studio .studio-proposal-canvas .studio-diagram-node[data-proposal-change] {
   --uml-element: var(--proposal-bg);
   border: 3px var(--proposal-stroke) var(--proposal-ink);
@@ -142,4 +159,23 @@ html.dark-mode .architecture-studio {
 }
 @media print {
   .architecture-studio [data-assistant-preview] { display: none !important; }
+}
+
+/* Keep the current element in view and make changed rows easy to follow across columns. */
+.architecture-studio .studio-proposal-diagram-controls label { min-inline-size: 0; }
+.architecture-studio .studio-proposal-diagram-controls .studio-review-zoom { margin-inline-start: auto; }
+.architecture-studio .studio-proposal-diagram-status:empty { display: none; }
+.architecture-studio .studio-proposal-properties [data-property-changed] td {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.architecture-studio .studio-proposal-properties [data-property-changed] td:nth-child(2) {
+  color: var(--proposal-removed-ink);
+  background: var(--proposal-removed-bg);
+  border-inline-start: 3px dashed currentColor;
+}
+.architecture-studio .studio-proposal-properties [data-property-changed] td:last-child {
+  color: var(--proposal-added-ink);
+  background: var(--proposal-added-bg);
+  border-inline-start: 3px solid currentColor;
 }

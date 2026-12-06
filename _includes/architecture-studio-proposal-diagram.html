@@ -1,36 +1,45 @@
 <section class="studio-proposal-diagram" aria-labelledby="studio-proposal-diagram-heading">
-  <h3 id="studio-proposal-diagram-heading">Architecture diagram</h3>
-  <div class="studio-proposal-diagram-controls studio-actions">
-    <label>Diagram view
-      <select data-preview-view>
-        <option value="topology">Architecture</option>
-        <option value="availability">Availability</option>
-        <option value="deployment-diagram">Deployment</option>
-        <option value="workload-diagram">Workloads</option>
-        <option value="library">Library</option>
-      </select>
-    </label>
-    <label>Diagram comparison
-      <select data-preview-side>
-        <option value="candidate">Selected changes</option>
-        <option value="baseline">Current design</option>
-      </select>
-    </label>
-    <button type="button" data-preview-parent hidden>Back to parent diagram</button>
-    <button type="button" data-preview-fit>Fit diagram</button>
-    <button type="button" data-preview-larger>Zoom in</button>
-    <button type="button" data-preview-smaller>Zoom out</button>
+  <h3 id="studio-proposal-diagram-heading" class="sr-only">Architecture diagram</h3>
+  <div class="studio-review-frame">
+    <div class="studio-proposal-diagram-controls studio-actions">
+      <label><span class="sr-only">Diagram view</span>
+        <select data-preview-view>
+          <option value="topology">Architecture</option>
+          <option value="availability">Availability</option>
+          <option value="deployment-diagram">Deployment</option>
+          <option value="workload-diagram">Workloads</option>
+          <option value="library">Library</option>
+        </select>
+      </label>
+      <label><span class="sr-only">Diagram comparison</span>
+        <select data-preview-side>
+          <option value="candidate">Selected changes</option>
+          <option value="baseline">Current design</option>
+        </select>
+      </label>
+      <button type="button" data-preview-parent hidden>Back to parent diagram</button>
+      <button type="button" data-preview-focus>Focus change</button>
+      <button type="button" data-preview-inspect aria-controls="studio-proposal-properties-title">Properties</button>
+      <div class="studio-review-zoom" role="group" aria-label="Diagram zoom">
+        <button type="button" data-preview-smaller aria-label="Zoom out" title="Zoom out">−</button>
+        <button type="button" data-preview-fit aria-label="Fit diagram">Fit</button>
+        <button type="button" data-preview-larger aria-label="Zoom in" title="Zoom in">+</button>
+      </div>
+    </div>
+    <div class="studio-proposal-legend" role="group" aria-label="Diagram changes">
+      <span data-proposal-change="added">+ Added</span>
+      <span data-proposal-change="removed">− Removed</span>
+      <span data-proposal-change="changed">~ Changed</span>
+    </div>
+    <h4 class="studio-proposal-diagram-title sr-only" data-preview-graph-title></h4>
+    <p class="studio-proposal-diagram-status" role="status" data-preview-graph-status></p>
+    <div class="studio-diagram-viewport studio-proposal-canvas" data-preview-viewport role="region" aria-label="Proposal diagram canvas"></div>
   </div>
-  <div class="studio-proposal-legend" role="group" aria-label="Diagram changes">
-    <span data-proposal-change="added">+ Added</span>
-    <span data-proposal-change="removed">− Removed</span>
-    <span data-proposal-change="changed">~ Changed</span>
-  </div>
-  <h4 class="studio-proposal-diagram-title" data-preview-graph-title></h4>
-  <p class="studio-proposal-diagram-status" role="status" data-preview-graph-status></p>
-  <div class="studio-diagram-viewport studio-proposal-canvas" data-preview-viewport role="region" aria-label="Proposal diagram canvas"></div>
   <section class="studio-proposal-inspector" aria-labelledby="studio-proposal-properties-title" data-preview-inspector hidden>
-    <h4 id="studio-proposal-properties-title" data-preview-properties-title>Element properties</h4>
+    <div class="studio-review-inspector-title">
+      <h4 id="studio-proposal-properties-title" data-preview-properties-title tabindex="-1">Element properties</h4>
+      <button type="button" data-preview-return>Back to change</button>
+    </div>
     <table class="studio-proposal-properties">
       <caption class="sr-only">Element properties in the current design and selected changes</caption>
       <thead><tr><th scope="col">Property</th><th scope="col">Current design</th><th scope="col">Selected changes</th></tr></thead>

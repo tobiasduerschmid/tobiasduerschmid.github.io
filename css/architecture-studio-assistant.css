@@ -20,6 +20,10 @@
   --studio-chat-width: clamp(min(16em, var(--chat-max-width)), var(--chat-preferred-width, clamp(20em, 42vw, 38em)), var(--chat-max-width));
 }
 .studio-assistant-dock {
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  gap: .5em;
   position: absolute;
   z-index: 8;
   inset-inline-end: max(var(--studio-chat-end, 6px), env(safe-area-inset-right));
@@ -32,7 +36,35 @@
     display: none;
   }
 }
+/* Keep the canvas controls independent of proposal state. An open chat owns
+   the action in its footer. A minimized or detached chat leaves it by the mascot. */
+.studio-assistant-dock:has([data-assistant-open][hidden]) [data-studio-review-proposal] { display: none; }
+.architecture-studio .studio-review-shortcut {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: .2em .55em;
+  color: var(--studio-emphasis-text);
+  background: var(--studio-emphasis);
+  border-color: var(--studio-accent);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.architecture-studio [data-studio-review-proposal] { box-shadow: var(--studio-float-shadow); }
+.studio-review-shortcut [data-review-remaining] {
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+}
+/* Leave the phone's Diagram notation control beside the two shortcuts. */
+@media screen and (max-width: 520px) {
+  [data-studio-review-proposal] [data-review-remaining] { display: none; }
+}
+@media screen and (max-width: 420px) {
+  [data-studio-review-proposal] .studio-review-subject { display: none; }
+}
 .architecture-studio .studio-assistant-launcher {
+  position: relative;
   flex: none;
   border-radius: 30%;
   padding: 0;
@@ -498,6 +530,14 @@ body.sebook-layout #main-content .studio-chat-table th { background: var(--studi
   color: var(--studio-muted);
 }
 .studio-assistant-window .studio-assistant-playback { margin-inline-start: auto; }
+/* Keep the keyboard hint available as the textarea description when review takes its place. */
+.studio-chat-secondary:has([data-chat-review]:not([hidden])) .studio-chat-send-hint { display: none; }
+@container studio-chat (max-width: 26em) {
+  .studio-chat-secondary:has([data-chat-review]:not([hidden])) .studio-chat-action-detail { display: none; }
+}
+@container studio-chat (max-width: 19em) {
+  .studio-chat-secondary [data-review-remaining] { display: none; }
+}
 /* Keep room for the conversation on phones, enlarged text, and short desktops. */
 @media (max-width: 680px), (max-height: 680px) {
   .architecture-studio .studio-assistant-window {

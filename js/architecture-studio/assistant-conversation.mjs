@@ -1,7 +1,6 @@
 import { messageTime, timedMessage } from './assistant-chat-reader.mjs';
 import { mountAssistantEvidence } from './assistant-evidence.mjs';
 import { mountAssistantTranscript } from './assistant-transcript.mjs';
-import { designDifferences, differenceText } from './design-differences.mjs';
 
 async function startAnalysis(options) {
   const { optimizeArchitecture } = await import('./assistant-session.mjs');
@@ -14,6 +13,7 @@ export function createConversation({ viewport, compose }, studio) {
   const find = name => viewport.querySelector('[data-chat-' + name + ']') ?? compose.querySelector('[data-chat-' + name + ']');
   const transcript = mountAssistantTranscript(viewport, find('latest'));
   const evidence = mountAssistantEvidence(find('evidence'));
+  const moreChanges = find('more-changes');
   const status = find('status');
   const message = compose.elements.message;
   const continueButton = find('continue');
@@ -65,25 +65,39 @@ export function createConversation({ viewport, compose }, studio) {
     if (active()) review.clear();
     find('proposal').hidden = true;
     find('changes').replaceChildren();
+    moreChanges.querySelector('ul').replaceChildren();
     evidence.clear();
     find('dsl').textContent = '';
     find('reason').textContent = '';
+  }
+
+  // Use the same granularity, field names and units as the editor's ordered review.
+  function presentProposal() {
+    const { base, draft, progress } = proposal;
+    const summaries = review.offer(base, draft, progress, find('review'));
+    const items = summaries.map(text => {
+      const item = document.createElement('li');
+      item.textContent = text;
+      return item;
+    });
+    // Keep evidence in reach on a small screen, even for a substantial redesign.
+    const previewSize = 3;
+    find('changes').replaceChildren(...items.slice(0, previewSize));
+    const rest = items.slice(previewSize);
+    moreChanges.hidden = !rest.length;
+    moreChanges.querySelector('summary').textContent = rest.length + (rest.length === 1 ? ' more change' : ' more changes');
+    moreChanges.querySelector('ul').replaceChildren(...rest);
   }
 
   function showProposal(base, draft) {
     // A follow-up can return the same DSL with updated evidence. Keep its review decisions.
     if (proposal?.base === base && proposal.draft.dsl === draft.dsl) draft = { ...draft, design: proposal.draft.design };
     const progress = proposal?.draft.design === draft.design ? proposal.progress : undefined;
+    if (proposal?.draft.design !== draft.design) moreChanges.open = false;
     proposal = { base, draft, progress };
-    if (active()) review.offer(base, draft, progress);
+    if (active()) presentProposal();
     find('reason').textContent = draft.reason;
     find('dsl').textContent = draft.dsl;
-    const changes = designDifferences(base, draft.design).map(change => {
-      const item = document.createElement('li');
-      item.textContent = differenceText(change);
-      return item;
-    });
-    find('changes').replaceChildren(...changes);
     evidence.show(draft);
     find('proposal').hidden = false;
   }
@@ -334,7 +348,7 @@ export function createConversation({ viewport, compose }, studio) {
     attach(playback) {
       compose.querySelector('.studio-chat-secondary').append(playback);
       chat.append(viewport, compose);
-      if (proposal) review.offer(proposal.base, proposal.draft, proposal.progress);
+      if (proposal) presentProposal();
       review.busy(Boolean(request));
       speech.reply(reading, { autoplay: false });
       viewport.scrollTop = scroll;

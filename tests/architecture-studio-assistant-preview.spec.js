@@ -31,7 +31,7 @@ async function downloadDesign(studio) {
   return readDesign(Buffer.concat(chunks).toString());
 }
 
-async function propose(page, edit) {
+async function prepareProposal(page, edit) {
   const studio = await openStudio(page);
   const baseline = await downloadDesign(studio);
   const candidate = structuredClone(baseline);
@@ -49,12 +49,107 @@ async function propose(page, edit) {
   await button(studio, 'Open ThinkMate chat').click();
   const chat = studio.getByRole('region', { name: 'ThinkMate', exact: true });
   await chat.getByRole('textbox', { name: 'Message' }).fill('Propose a change to the relay.');
+  return { studio, baseline, candidate, chat };
+}
+
+async function propose(page, edit) {
+  const { studio, baseline, candidate, chat } = await prepareProposal(page, edit);
   await button(chat, 'Send message').click();
   await button(chat, 'Review changes').click();
   const review = studio.getByRole('region', { name: 'Review proposed changes', exact: true });
   await expect(review).toBeVisible();
   return { studio, baseline, candidate, chat, review };
 }
+
+test('a proposal leaves chat and canvas tools anchored and stays within reach while reading evidence', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const { studio, chat } = await prepareProposal(page, design => {
+    design.instances.find(item => item.id === 'decoder3').queue = 8;
+    design.hosts[0].slots += 1;
+  });
+  const toolbar = studio.getByRole('group', { name: 'Canvas', exact: true });
+  const anchor = async element => {
+    const { x, y, width, height } = await element.boundingBox();
+    return [Math.round(x + width), Math.round(y + height)];
+  };
+  const originalChat = await anchor(chat);
+  const originalTools = await anchor(toolbar);
+  await button(chat, 'Send message').click();
+  const action = button(chat, 'Review changes');
+  await expect(action).toBeEnabled();
+  const proposal = chat.getByRole('region', { name: 'Proposed changes' });
+  await expect(proposal).toContainText(/decoder3.*Queue capacity.*16 → 8 waiting requests/);
+  await proposal.getByText('Proposed design DSL').click();
+  await chat.getByRole('region', { name: 'Conversation and proposals' }).evaluate(el => { el.scrollTop = 0; });
+  await expect(action).toBeInViewport({ ratio: 1 });
+  await expect(action).toHaveAccessibleDescription('2 pending');
+  expect(await anchor(chat)).toEqual(originalChat);
+  expect(await anchor(toolbar)).toEqual(originalTools);
+  await action.click();
+  await button(studio, 'Accept change').click();
+  await button(studio, 'Back to studio').click();
+  await expect(action).toBeFocused();
+  await expect(action).toHaveAccessibleDescription('1 pending');
+  await button(chat, 'Minimize chat').click();
+  const shortcut = button(studio, 'Review proposal');
+  await expect(shortcut).toHaveAccessibleDescription('1 pending');
+  await expect(shortcut).toBeInViewport({ ratio: 1 });
+  expect(await anchor(toolbar)).toEqual(originalTools);
+  expect((await anchor(shortcut))[1]).toBeLessThanOrEqual((await toolbar.boundingBox()).y);
+  await a11yCheckpoint(page, 'Minimized ThinkMate with a pending edit', { feature: 'architecture-studio', include: '.studio-assistant-dock' });
+  await shortcut.click();
+  await expect(studio.getByRole('heading', { name: /Processing lanes/ })).toBeVisible();
+});
+
+test('a pending review stays in sync with the detached chat and leaves phone notation accessible', async ({ page }) => {
+  const { studio, chat, review } = await propose(page, design => {
+    design.instances.find(item => item.id === 'decoder3').queue = 8;
+  });
+  await button(review, 'Back to studio').click();
+  const [popup] = await Promise.all([page.waitForEvent('popup'), button(chat, 'Pop out chat').click()]);
+  const remote = button(popup, 'Review changes');
+  const local = button(studio, 'Review proposal');
+  await expect(local).toHaveAccessibleDescription('1 pending');
+  await a11yCheckpoint(popup, 'Review action in detached chat', { feature: 'architecture-studio', include: '[data-assistant-chat]' });
+  await remote.click();
+  await button(review, 'Accept change').click();
+  await button(review, 'Back to studio').click();
+  await expect(remote).toHaveAccessibleDescription('All reviewed');
+  await expect(local).toHaveAccessibleDescription('All reviewed');
+  await button(popup, 'Return chat to Studio').click();
+  await button(chat, 'Minimize chat').click();
+  await page.setViewportSize({ width: 320, height: 720 });
+  await expect(local).toBeInViewport({ ratio: 1 });
+  const notation = studio.getByText('Diagram notation', { exact: true }).filter({ visible: true });
+  await expect.poll(async () => {
+    const key = await notation.boundingBox();
+    return (await local.boundingBox()).x - (key.x + key.width);
+  }).toBeGreaterThanOrEqual(0);
+  await local.click();
+  await expect(button(review, 'Apply accepted changes')).toBeEnabled();
+});
+
+test('long proposals keep evidence near the first few edits and expand in review order', async ({ page }) => {
+  const { studio, chat, candidate } = await prepareProposal(page, design => {
+    for (const item of design.instances.slice(0, 5)) item.queue += 1;
+  });
+  await button(chat, 'Send message').click();
+  const proposal = chat.getByRole('region', { name: 'Proposed changes' });
+  const edits = proposal.getByRole('listitem').filter({ hasText: 'Queue capacity' });
+  await expect(edits).toHaveCount(3);
+  await expect(button(chat, 'Review changes')).toHaveAccessibleDescription('5 pending');
+  await proposal.getByText('2 more changes', { exact: true }).click();
+  await expect(edits).toHaveCount(5);
+  const summaries = await edits.allTextContents();
+  await button(chat, 'Review changes').click();
+  const list = studio.getByRole('region', { name: 'Change list' });
+  const rows = list.getByRole('button');
+  await expect(rows).toHaveCount(5);
+  for (const [index, { id }] of candidate.instances.slice(0, 5).entries()) {
+    expect(summaries[index]).toContain(id);
+    await expect(rows.nth(index)).toContainText(id);
+  }
+});
 
 test('the canvas shows added, changed and removed elements and commits only the accepted changes as one edit', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -121,6 +216,53 @@ test('the canvas shows added, changed and removed elements and commits only the 
   expect(applied.connections).toEqual(baseline.connections);
   await button(studio, 'Undo').click();
   expect(await downloadDesign(studio)).toEqual(baseline);
+});
+
+test('the review shows units, decision progress and a direct route back to a skipped change', async ({ page }) => {
+  const { review } = await propose(page, design => {
+    design.instances.find(item => item.id === 'decoder3').queue = 8;
+    design.hosts[0].slots += 1;
+    design.experiment.horizonMs += 100;
+  });
+  const list = review.getByRole('region', { name: 'Change list' });
+  const queue = list.getByRole('button', { name: /decoder3.*queue capacity/i });
+  await queue.click();
+  await expect(queue).toHaveAttribute('aria-current', 'step');
+  await expect(review.getByRole('region', { name: 'Current value' })).toHaveText('16 waiting requests');
+  await expect(review.getByRole('region', { name: 'Proposed value' })).toHaveText('8 waiting requests');
+  await expect(review.getByRole('heading', { name: /decoder3.*queue capacity/i })).toBeVisible();
+  await list.getByRole('button', { name: /simulation duration/i }).click();
+  await expect(review.getByRole('region', { name: 'Current value' })).toHaveText(/\d+ ms/);
+  await button(review, 'Accept change').click();
+  await expect(review).toContainText('1 accepted · 0 rejected · 2 pending');
+  await expect(list.getByRole('button', { name: /simulation duration.*accepted/i })).toBeVisible();
+  await expect(button(review, 'Apply accepted changes')).toBeDisabled();
+  await list.getByRole('button', { name: /processing lanes/i }).click();
+  await expect(review.getByRole('region', { name: 'Proposed value' })).toHaveText(/\d+ lanes/);
+  await button(review, 'Reject change').click();
+  await expect(queue).toHaveAttribute('aria-current', 'step');
+  await button(review, 'Accept change').click();
+  await expect(button(review, 'Apply accepted changes')).toBeEnabled();
+});
+
+test('review can refocus the edited component and show both queue capacities on a narrow screen', async ({ page }) => {
+  const { review } = await propose(page, design => {
+    design.instances.find(item => item.id === 'decoder3').queue = 8;
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => document.documentElement.classList.add('dark-mode'));
+  const view = review.getByRole('combobox', { name: 'Diagram view' });
+  await view.selectOption({ label: 'Deployment' });
+  await button(review, 'Focus change').click();
+  await expect(view).toHaveValue('topology');
+  await button(review, 'Properties').click();
+  await expect(review.getByRole('heading', { name: 'decoder3 properties' })).toBeFocused();
+  await expect(review.getByRole('row', { name: /Queue capacity.*16 waiting requests.*8 waiting requests/ })).toBeInViewport();
+  await button(review, 'Back to change').click();
+  await expect(review.getByRole('heading', { name: /decoder3.*Queue capacity/ })).toBeInViewport();
+  await expect(button(review, 'Accept change')).toBeInViewport();
+  expect(await review.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+  await a11yCheckpoint(page, 'Narrow dark proposal review', { feature: 'architecture-studio', include: '[data-assistant-preview]' });
 });
 
 test('a placement cannot be applied without its proposed host', async ({ page }) => {

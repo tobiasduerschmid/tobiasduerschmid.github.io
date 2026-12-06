@@ -3,6 +3,7 @@ import { diagramViews, positionsFor } from './diagram-editor.mjs';
 import { availableDiagramSnapshot } from './diagram-projection.mjs';
 import { mountDiagramSurface } from './diagram-surface.mjs';
 import { node } from './editor-forms.mjs';
+import { propertyName, propertyValue } from './proposal-display.mjs';
 
 const architecture = diagramViews.get('topology');
 const library = diagramViews.get('library');
@@ -46,15 +47,15 @@ function targetForChange(graph, change, designs) {
   return previewTarget(graph, change);
 }
 
-function propertyValues(value, path = '', values = new Map()) {
+function propertyValues(value, path = '', values = new Map(), field, parent, parentField) {
   if (value === undefined) return values;
   if (value !== null && typeof value === 'object' && Object.keys(value).length) {
     for (const [key, child] of Object.entries(value)) {
       const label = Array.isArray(value) ? '[' + (Number(key) + 1) + ']'
-        : (path ? ' / ' : '') + key.replace(/([a-z])([A-Z])/g, '$1 $2');
-      propertyValues(child, path + label, values);
+        : (path ? ' / ' : '') + propertyName(key, field);
+      propertyValues(child, path + label, values, key, value, field);
     }
-  } else values.set(path || 'Value', value == null ? 'None' : typeof value === 'object' ? 'Empty' : String(value));
+  } else values.set(path || 'Value', value !== null && typeof value === 'object' ? 'Empty' : propertyValue(value, field, parent, parentField));
   return values;
 }
 
@@ -94,6 +95,7 @@ export function mountProposalDiagram(root) {
   function inspect() {
     const item = itemAt(graph, selection);
     inspector.hidden = !item;
+    get('inspect').disabled = !item;
     body.replaceChildren();
     rows = [];
     rowCount = 0;
@@ -122,6 +124,7 @@ export function mountProposalDiagram(root) {
     parent.hidden = ancestors.length === 0;
     sideSelect.disabled = !valid;
     get('graph-title').textContent = graph.title;
+    get('graph-title').classList.toggle('sr-only', !ancestors.length);
     if (!valid) status.textContent = 'The diagram shows the current design until the selected changes form a valid architecture.';
     else if (!graph.nodes.length) status.textContent = 'This view has no elements on the selected side.';
     else status.textContent = '';
@@ -133,6 +136,18 @@ export function mountProposalDiagram(root) {
     surface.update(graph, { selection, positions: { ...positionsFor(baseline, graph.key), ...positionsFor(layout, graph.key) } });
     inspect();
   }
+
+  function centerSelection() {
+    if (!selection || !viewport.clientHeight) return;
+    const box = selection.kind === 'node' ? surface.boxOnScreen(selection.id)
+      : surface.revealTarget(selection)?.getBoundingClientRect();
+    if (!box) return;
+    const frame = viewport.getBoundingClientRect();
+    surface.panBy(frame.left - box.left + (frame.width - box.width) / 2,
+      frame.top - box.top + Math.max(12, (frame.height - box.height) / 2));
+  }
+  // A resized review can otherwise leave the active card below the visible drawing.
+  new ResizeObserver(() => { if (state) centerSelection(); }).observe(viewport);
 
   function showChange() {
     draw();
@@ -149,10 +164,10 @@ export function mountProposalDiagram(root) {
     }
     if (!selection && valid && change && !status.textContent) {
       status.textContent = change.change === 'added' && sideSelect.value === 'baseline'
-        ? 'This addition appears in Selected changes.' : 'Read the change details above for this setting.';
+        ? 'This addition appears in Selected changes.' : 'This setting has no diagram element. See the values above or open the DSL patch.';
     }
     paint();
-    if (selection) surface.revealTarget(selection);
+    centerSelection();
   }
 
   function navigate(next) {
@@ -174,9 +189,26 @@ export function mountProposalDiagram(root) {
       status.textContent = 'This addition appears in Selected changes.';
     }
     paint();
-    if (selection) surface.revealTarget(selection);
+    centerSelection();
   });
   parent.addEventListener('click', () => navigate(ancestors.pop() ?? architecture));
+  function focusChange() {
+    view = viewForChange(state.change);
+    ancestors = view.assembly || view.typeId ? [library] : [];
+    showChange();
+  }
+  get('focus').addEventListener('click', () => {
+    preferredSide = 'candidate';
+    focusChange();
+  });
+  get('inspect').addEventListener('click', () => {
+    get('properties-title').focus({ preventScroll: true });
+    inspector.scrollIntoView({ block: 'start' });
+  });
+  get('return').addEventListener('click', () => {
+    pane.querySelector('[data-review-label]').focus({ preventScroll: true });
+    pane.querySelector('.studio-review-detail').scrollIntoView({ block: 'start' });
+  });
   get('fit').addEventListener('click', () => surface.fit());
   get('larger').addEventListener('click', () => surface.zoom(1.25));
   get('smaller').addEventListener('click', () => surface.zoom(0.8));
@@ -195,11 +227,8 @@ export function mountProposalDiagram(root) {
         open(nextView) { ancestors.push(view); navigate(nextView); },
       }, { readOnly: true });
       if (fresh) preferredSide = 'candidate';
-      if (activeChanged) {
-        view = viewForChange(next.change);
-        ancestors = view.assembly || view.typeId ? [library] : [];
-      }
-      showChange();
+      if (activeChanged) focusChange();
+      else showChange();
     },
     close() {
       if (!state) return;

@@ -1,4 +1,6 @@
 <div class="studio-assistant-dock">
+  <button type="button" class="studio-review-shortcut" data-studio-review-proposal data-studio-float="assistant-review" data-studio-float-transient
+          aria-controls="studio-proposal-review" aria-label="Review proposal" hidden><span>Review<span class="studio-review-subject"> proposal</span></span> <span data-review-remaining></span></button>
   <button type="button" class="studio-primary studio-assistant-launcher" data-assistant-open data-studio-float="assistant-launcher"
           aria-controls="studio-assistant-chat" aria-label="Open ThinkMate chat" title="Open ThinkMate chat" aria-expanded="false" hidden><img class="studio-assistant-mascot" src="/assets/architecture-studio/thinkmate.svg" alt=""></button>
   <section id="studio-assistant-chat" class="studio-assistant studio-assistant-window" role="region"
@@ -77,6 +79,10 @@
         <h3 id="studio-proposal-title">Proposed changes</h3>
         <p data-chat-reason></p>
         <ul data-chat-changes></ul>
+        <details data-chat-more-changes hidden>
+          <summary></summary>
+          <ul></ul>
+        </details>
         <details class="studio-chat-evidence" data-chat-evidence>
           <summary><span>Simulation evidence</span> <span data-evidence-counts></span></summary>
           <p data-evidence-notice role="status"></p>
@@ -86,7 +92,6 @@
         </details>
         <details><summary>Proposed design DSL</summary><pre data-chat-dsl tabindex="0" aria-label="Proposed design DSL"></pre></details>
         <div class="studio-actions">
-          <button type="button" data-chat-review aria-controls="studio-proposal-review">Review changes</button>
           <button type="button" data-chat-discard>Discard proposal</button>
         </div>
       </section>
@@ -101,6 +106,8 @@
       </div>
       <div class="studio-actions studio-chat-secondary">
         <span class="studio-chat-send-hint" id="studio-chat-send-hint">Enter to send · Shift+Enter for a new line</span>
+        <button type="button" class="studio-review-shortcut" data-chat-review
+                aria-label="Review changes" hidden>Review changes <span data-review-remaining></span></button>
         <button type="button" data-chat-latest hidden>Latest reply</button>
         <button type="button" data-chat-continue aria-label="Continue analysis" hidden>Continue<span class="studio-chat-action-detail"> analysis</span></button>
         <span class="studio-actions studio-assistant-playback" data-chat-playback hidden>

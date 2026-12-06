@@ -3,46 +3,54 @@
     <div>
       <h2 id="studio-proposal-review-title" tabindex="-1">Review proposed changes</h2>
       <p data-review-reason></p>
-      <button type="button" class="studio-review-jump" data-review-goto="evidence" aria-controls="studio-review-evidence">Inspect diagram or DSL patch</button>
     </div>
     <button type="button" data-review-back>Back to studio</button>
   </header>
   <div class="studio-proposal-columns">
-    <section class="studio-review-decisions" aria-labelledby="studio-review-item">
-      <p data-review-progress></p>
-      <h3 id="studio-review-item" data-review-label tabindex="-1"></h3>
-      <p data-review-decision></p>
-      <p>The preview includes accepted and pending changes. Your version updates when you apply the selection.</p>
-      <div class="studio-review-value" data-review-old>
-        <strong>− Current</strong><pre tabindex="0" role="region" aria-label="Current value"></pre>
+    <section class="studio-review-decisions" aria-label="Change list">
+      <div class="studio-review-overview">
+        <div class="studio-review-overview-title">
+          <h3>Changes</h3>
+          <span data-review-total></span>
+        </div>
+        <progress aria-label="Changes reviewed" data-review-meter></progress>
+        <p data-review-count></p>
       </div>
-      <div class="studio-review-value" data-review-new>
-        <strong>+ Proposed</strong><pre tabindex="0" role="region" aria-label="Proposed value"></pre>
-      </div>
-      <div class="studio-actions">
-        <button type="button" class="studio-primary" data-review-accept>Accept change</button>
-        <button type="button" data-review-reject>Reject change</button>
-      </div>
-      <div class="studio-actions">
-        <button type="button" data-review-previous>Previous change</button>
-        <button type="button" data-review-next>Next change</button>
-      </div>
-      <label class="studio-field" data-review-jump-field>Go to change
-        <select data-review-jump></select>
-      </label>
-      <p data-review-count></p>
-      <div data-review-issues></div>
-      <div class="studio-actions">
-        <button type="button" class="studio-primary" data-review-apply disabled>Apply accepted changes</button>
-        <button type="button" data-review-discard>Discard proposal</button>
-      </div>
-      <p role="status" data-review-status></p>
+      <ol data-review-list role="list"></ol>
     </section>
     <section class="studio-proposal-evidence" id="studio-review-evidence" aria-label="Change evidence" tabindex="-1">
-      <div class="studio-actions" role="group" aria-label="Review view">
+      <div class="studio-review-detail">
+        <div class="studio-review-navigation">
+          <div role="group" aria-label="Browse changes" class="studio-review-browse">
+            <button type="button" data-review-previous aria-label="Previous change" title="Previous change">‹</button>
+            <label data-review-jump-field>
+              <span data-review-progress></span>
+              <select data-review-jump aria-label="Go to change"></select>
+            </label>
+            <button type="button" data-review-next aria-label="Next change" title="Next change">›</button>
+          </div>
+          <span data-review-decision></span>
+        </div>
+        <h3 id="studio-review-item" data-review-label tabindex="-1"></h3>
+        <div class="studio-review-compare">
+          <div class="studio-review-value" data-review-old>
+            <strong>− Current</strong><pre tabindex="0" role="region" aria-label="Current value" aria-describedby="studio-review-item"></pre>
+          </div>
+          <div class="studio-review-value" data-review-new>
+            <strong>+ Proposed</strong><pre tabindex="0" role="region" aria-label="Proposed value" aria-describedby="studio-review-item"></pre>
+          </div>
+        </div>
+        <div class="studio-review-choices">
+          <button type="button" data-review-reject><span aria-hidden="true">×</span> Reject change</button>
+          <button type="button" class="studio-primary" data-review-accept><span aria-hidden="true">✓</span> Accept change</button>
+        </div>
+        <p class="sr-only" role="status" data-review-status></p>
+      </div>
+      <div data-review-issues></div>
+      <div class="studio-review-tabs" role="group" aria-label="Review view">
         <button type="button" data-review-visual aria-pressed="true">Visual editor</button>
         <button type="button" data-review-patch aria-pressed="false">DSL patch</button>
-        <button type="button" class="studio-review-jump" data-review-goto="change" aria-controls="studio-review-item">Return to change</button>
+        <span class="studio-notice" data-review-preview-note></span>
       </div>
       <div data-review-drawing>{% include architecture-studio-proposal-diagram.html %}</div>
       <section data-review-patch-panel aria-label="DSL patch" hidden>
@@ -57,5 +65,10 @@
         <button type="button" data-review-more hidden>Show more patch lines</button>
       </section>
     </section>
+    <div class="studio-review-finish">
+      <p data-review-help></p>
+      <button type="button" class="studio-primary" data-review-apply disabled>Apply accepted changes</button>
+      <button type="button" data-review-discard>Discard proposal</button>
+    </div>
   </div>
 </section>
