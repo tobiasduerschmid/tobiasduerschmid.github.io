@@ -423,6 +423,7 @@ function mountStudio(root, linked) {
   });
   let proposalDiagram;
   const assistant = mountStudioAssistant(root, {
+    projectTitle: () => model.title,
     enabled: () => !linked && project.assistantEnabled === true,
     setEnabled(enabled) {
       project = { ...project, assistantEnabled: enabled };
@@ -765,6 +766,7 @@ function mountStudio(root, linked) {
     if (linked) return changeLinked('edit', { next, notice, historyGroup }, { selection, focus });
     report();
     if (resetProject) {
+      assistant.replaceSpendingProject();
       projectGeneration += 1;
       undoStack.length = 0;
       redoStack.length = 0;

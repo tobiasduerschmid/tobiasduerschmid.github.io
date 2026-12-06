@@ -1,4 +1,5 @@
 import { messageTime, timedMessage } from './assistant-chat-reader.mjs';
+import { mountAssistantEvidence } from './assistant-evidence.mjs';
 import { mountAssistantTranscript } from './assistant-transcript.mjs';
 import { designDifferences, differenceText } from './design-differences.mjs';
 
@@ -12,6 +13,7 @@ export function createConversation({ viewport, compose }, studio) {
   const { host, chat, credentials, review, speech, openOptions, showActivity, opener } = studio;
   const find = name => viewport.querySelector('[data-chat-' + name + ']') ?? compose.querySelector('[data-chat-' + name + ']');
   const transcript = mountAssistantTranscript(viewport, find('latest'));
+  const evidence = mountAssistantEvidence(find('evidence'));
   const status = find('status');
   const message = compose.elements.message;
   const continueButton = find('continue');
@@ -60,7 +62,7 @@ export function createConversation({ viewport, compose }, studio) {
     if (active()) review.clear();
     find('proposal').hidden = true;
     find('changes').replaceChildren();
-    find('evidence').replaceChildren();
+    evidence.clear();
     find('dsl').textContent = '';
     find('reason').textContent = '';
   }
@@ -79,17 +81,7 @@ export function createConversation({ viewport, compose }, studio) {
       return item;
     });
     find('changes').replaceChildren(...changes);
-    const evidence = [];
-    for (const [label, run] of [['Baseline', draft.baseline], ['Candidate', draft.candidate]]) {
-      const readings = run.available ? run.outcomes.map(({ id, headline }) => id + ' — ' + headline) : [];
-      for (const check of run.checks ?? []) readings.push(check.id + ' · ' + check.target + ' · ' + check.status);
-      for (const reading of readings.length ? readings : [run.available ? 'No workload outcomes.' : 'No completed run.']) {
-        const item = document.createElement('li');
-        item.textContent = label + ' · ' + reading;
-        evidence.push(item);
-      }
-    }
-    find('evidence').replaceChildren(...evidence);
+    evidence.show(draft);
     find('proposal').hidden = false;
   }
 
@@ -141,9 +133,11 @@ export function createConversation({ viewport, compose }, studio) {
       // Load the tokenizer only when someone actually uses the assistant.
       chatContextUsage ??= (await import('./assistant-context.mjs')).chatContextUsage;
       controller.signal.throwIfAborted();
+      const spending = studio.spending.begin();
       const turn = {
+        spending,
         apiKey: account.apiKey, signal: controller.signal, view,
-        inputLimit: account.inputLimit,
+        inputLimit: account.inputLimit, effort: account.effort,
         onUsage(value) {
           if (request !== controller) return;
           lastRequest = value;
@@ -162,7 +156,7 @@ export function createConversation({ viewport, compose }, studio) {
         ? await resume.run(turn)
         : await startAnalysis({ ...turn, provider: account.provider, model: account.model, prompt, history, memory, design, result, chats: studio.reader });
       if (controller.signal.aborted || request !== controller || !host.enabled() || host.snapshot().design !== design) return;
-      const response = await transcript.showReply(reply.text, controller.signal);
+      const response = await transcript.showReply(reply.text, controller.signal, spending);
       if (controller.signal.aborted || request !== controller) return;
       if (resume) history[history.length - 1] = timedMessage('assistant', history.at(-1).content + '\n\n' + reply.text);
       else history.push(timedMessage('user', prompt, sent), timedMessage('assistant', reply.text));
@@ -172,7 +166,7 @@ export function createConversation({ viewport, compose }, studio) {
       setContinuation(reply.continueAnalysis && selected.provider === account.provider && selected.model === account.model
         ? { design, provider: account.provider, model: account.model, run: reply.continueAnalysis } : undefined);
       endRequest();
-      reading = response;
+      reading = { ...response, spending };
       if (active()) { speech.reply(reading); transcript.fitReply(); }
     } catch (error) {
       if (controller.signal.aborted || request !== controller) return;
@@ -285,11 +279,14 @@ export function createConversation({ viewport, compose }, studio) {
   }
 
   const conversation = {
-    message, transcript, history, ask, changed, applyReviewed, discardProposal,
+    spending: studio.spending, message, transcript, history, ask, changed, applyReviewed, discardProposal,
     get usage() { return usage; },
     get lastRequest() { return lastRequest; },
     get request() { return request; },
-    cancel() { if (request) endRequest('Request cancelled.'); },
+    cancel() {
+      evidence.cancel();
+      if (request) endRequest('Request cancelled.');
+    },
     checkModel() {
       if (continuation && credentials.selection().model !== continuation.model) {
         setContinuation();

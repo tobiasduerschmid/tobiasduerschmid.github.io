@@ -120,6 +120,65 @@ async function expectBottomRight(surface, studio) {
   expect(bounds.y - frame.y).toBeGreaterThan(bottom);
 }
 
+test('reasoning follows the selected GPT model and survives reload without the session key', async ({ page }) => {
+  const studio = await openStudio(page);
+  const chat = await openChat(studio);
+  const options = await openOptions(chat);
+  const model = options.getByRole('combobox', { name: 'Model', exact: true });
+  const effort = options.getByRole('combobox', { name: 'Reasoning effort' });
+  await expect(effort).toBeDisabled();
+  await model.selectOption('gpt-5.4');
+  await effort.selectOption('none');
+  await model.selectOption('gpt-6.2-sol');
+  await expect(effort).toHaveValue('');
+  await expect(effort.getByRole('option', { name: 'Off', exact: true })).toHaveCount(0);
+  await effort.selectOption('high');
+  await button(options, 'Done').click();
+  await page.reload();
+  await button(studio, 'Open assistant chat').click();
+  await openOptions(chat);
+  await expect(model).toHaveValue('gpt-6.2-sol');
+  await expect(effort).toHaveValue('high');
+  await expect(options.getByLabel('API key', { exact: true })).toHaveValue('');
+  await button(options, 'Done').click();
+  await useTestKey(chat);
+  const requests = [];
+  await page.route(providerUrl, route => {
+    requests.push(route.request().postDataJSON());
+    return route.fulfill({ json: { output: [answer('Check the queue.')] } });
+  });
+  await send(chat, 'How do I reduce latency?');
+  await expect(chat.getByRole('log')).toContainText('Check the queue.');
+  expect(requests[0]).toMatchObject({ model: 'gpt-6.2-sol', reasoning: { effort: 'high' } });
+});
+
+test('Sonnet offers model-specific thinking controls and sends the chosen effort', async ({ page }) => {
+  const chat = await openChat(await openStudio(page));
+  const options = await openOptions(chat);
+  await options.getByRole('combobox', { name: 'Provider' }).selectOption('anthropic');
+  const model = options.getByRole('combobox', { name: 'Model', exact: true });
+  const effort = options.getByRole('combobox', { name: 'Reasoning effort' });
+  await expect(effort.getByRole('option', { name: 'Extra high' })).toHaveCount(0);
+  await model.selectOption('claude-sonnet-5');
+  await effort.selectOption('none');
+  await model.selectOption('claude-sonnet-5-5');
+  await expect(effort).toHaveValue('');
+  await expect(effort.getByRole('option', { name: 'Off', exact: true })).toHaveCount(0);
+  await effort.selectOption('xhigh');
+  await button(options, 'Done').click();
+  await useTestKey(chat);
+  const requests = [];
+  await page.route('https://api.anthropic.com/v1/messages', route => {
+    requests.push(route.request().postDataJSON());
+    return route.fulfill({ json: { content: [{ type: 'text', text: 'Check the bottleneck.' }] } });
+  });
+  await send(chat, 'What should we measure?');
+  await expect(chat.getByRole('log')).toContainText('Check the bottleneck.');
+  expect(requests[0]).toMatchObject({
+    model: 'claude-sonnet-5-5', thinking: { type: 'adaptive' }, output_config: { effort: 'xhigh' },
+  });
+});
+
 test('chat uses the chosen API model, simulates a DSL change, and applies it as one undoable edit', async ({ page }) => {
   const studio = await openStudio(page);
   const chat = await openChat(studio);
@@ -459,6 +518,92 @@ test('chat repairs mixed sequence notation and sends the diagram and design guid
   expect(instructions).toContain('ArchUML notation reference');
   expect(instructions).toContain('A ->> B : event is asynchronous');
   expect(instructions).toContain('Software Design Toolkit (Studio summary)');
+});
+
+test('an Opus reply draws the QS-4 sequence after a component view and uses compact layout for both', async ({ page }) => {
+  const chat = await openChat(await openStudio(page));
+  const options = await openOptions(chat);
+  await options.getByRole('combobox', { name: 'Provider' }).selectOption('anthropic');
+  await options.getByRole('combobox', { name: 'Model', exact: true }).selectOption({ label: 'Enter a custom model ID' });
+  await options.getByRole('textbox', { name: 'Custom model ID' }).fill('claude-opus-5-5');
+  await button(options, 'Done').click();
+  await useTestKey(chat);
+  const sequence = [
+    '```archuml-sequence',
+    '@startuml',
+    'caption: QS-4 records a host repair, not the backlog draining',
+    'participant host: marsLocalHost',
+    'participant bulk: marsBulk',
+    'participant rx: earthReceiver',
+    'host ->> host : fail and repair in about 0.3 s, which is what QS-4 records',
+    'bulk ->> rx : backlog frames, which nothing measures',
+    '@enduml',
+    '```',
+  ].join('\n');
+  const structure = [
+    '```archuml-component', '@startuml', 'layout landscape', 'layout shadows off',
+    'component marsBulk', 'component earthReceiver', 'marsBulk --> earthReceiver : frames', '@enduml', '```',
+  ].join('\n');
+  const replies = [
+    structure + '\n\nHere is the repair sequence.\n\n' + sequence,
+    sequence.replace('archuml-sequence', 'archuml-component').replaceAll('\n', '\n  '),
+  ];
+  const requests = [];
+  await page.route('https://api.anthropic.com/v1/messages', route => {
+    requests.push(route.request().postDataJSON());
+    return route.fulfill({ json: { content: [{ type: 'text', text: replies.shift() }] } });
+  });
+  await send(chat, 'Explain the structure and what QS-4 actually measures.');
+  const figures = chat.getByRole('log').getByRole('figure');
+  const checkSequence = async figure => {
+    await expect(figure.getByRole('img')).toHaveAccessibleName(/host asynchronously messages host.*0\.3 s.*bulk asynchronously messages rx.*backlog frames/i);
+    await expect(figure.locator('figcaption')).toHaveText('QS-4 records a host repair, not the backlog draining');
+    await expect(figure.locator('svg text').filter({ hasText: 'QS-4' })).toBeVisible();
+  };
+  await checkSequence(figures.nth(1));
+  await expect(figures.first().getByRole('img')).toHaveAccessibleName(/component.*marsBulk.*earthReceiver/i);
+  for (const figure of await figures.all()) {
+    await figure.getByText('Diagram source (ArchUML)', { exact: true }).click();
+    const source = await figure.getByRole('region', { name: 'ArchUML diagram source' }).innerText();
+    expect(source.match(/^layout compact\b/gm)).toHaveLength(1);
+    expect(source).not.toContain('layout landscape');
+  }
+  await expect(figures.first().locator('pre')).toContainText('layout shadows off');
+  await send(chat, 'Show just the sequence again.');
+  await checkSequence(figures.nth(2));
+  expect(requests).toHaveLength(2);
+  expect(requests[0].model).toBe('claude-opus-5-5');
+  await a11yCheckpoint(page, 'Compact chat diagrams', { feature: 'architecture-studio', include: '[data-assistant-chat]' });
+});
+
+test('compact layout also applies to state, deployment, activity, class and on-demand use case diagrams', async ({ page }) => {
+  const chat = await openChat(await openStudio(page));
+  await useTestKey(chat);
+  const diagrams = [
+    ['state', 'state Waiting\n[*] --> Waiting\nWaiting --> [*] : delivered', 'Waiting'],
+    ['deployment', 'node "Surface" as surface <<device>> {\ncomponent Relay\n}', 'Surface'],
+    ['activity', '(*) --> "Send frame"\n"Send frame" --> (*)', 'Send frame'],
+    ['class', 'layout compact 900x600\nclass Frame\nclass Packet\nFrame *-- Packet', 'Packet'],
+    ['usecase', 'actor "Operator" as op\nusecase "Check status" as check\nop -- check', 'Check status'],
+  ];
+  const reply = diagrams.map(([type, body]) =>
+    ['```archuml-' + type, '@startuml', body, '@enduml', '```'].join('\n')).join('\n\n');
+  await page.route(providerUrl, route => route.fulfill({ json: { output: [answer(reply)] } }));
+  await send(chat, 'Show the relay from five perspectives.');
+  const figures = chat.getByRole('log').getByRole('figure');
+  await expect(figures).toHaveCount(diagrams.length);
+  await expect(chat.getByRole('log').getByRole('img')).toHaveCount(4);
+  const last = figures.last();
+  await button(last, 'Draw diagram').press('Enter');
+  await expect(last.getByText('Diagram source (ArchUML)', { exact: true })).toBeFocused();
+  for (const [i, [, , label]] of diagrams.entries()) {
+    const figure = figures.nth(i);
+    await expect(figure.getByRole('img')).toBeVisible();
+    await expect(figure.locator('svg')).toContainText(label);
+    await figure.getByText('Diagram source (ArchUML)', { exact: true }).click();
+    const source = await figure.getByRole('region', { name: 'ArchUML diagram source' }).innerText();
+    expect(source.match(/^layout compact\b/gm)).toHaveLength(1);
+  }
 });
 
 test('an incomplete diagram leaves its source readable and external markup stays inert', async ({ page }) => {
@@ -883,4 +1028,222 @@ test('account model and read-aloud preferences survive reload when set in differ
   await expect(options.getByRole('combobox', { name: 'Provider', exact: true })).toHaveValue('openai');
   await expect(options.getByLabel('Read new replies aloud')).not.toBeChecked();
   await expect(voice).toHaveValue('google-en');
+});
+
+test('spending combines tool rounds per message, persists across reload and enforces project budgets', async ({ page }) => {
+  const studio = await openStudio(page);
+  const chat = await openChat(studio);
+  const catalog = [];
+  await page.route('https://models.dev/api.json', route => {
+    catalog.push(route.request().headers());
+    return route.fulfill({ json: { openai: { models: {
+      'gpt-4.1-mini': { cost: { input: 2, cache_read: 1, output: 10 } },
+    } } } });
+  });
+  let calls = 0;
+  await page.route(providerUrl, route => {
+    calls++;
+    return route.fulfill({ json: {
+      usage: { input_tokens: 5000, input_tokens_details: { cached_tokens: 1000 }, output_tokens: 100 },
+      output: [calls === 1 ? call('read_recent_chats', {}) : answer('Done with ' + calls)],
+    } });
+  });
+  const options = await openOptions(chat);
+  await options.getByText('Spending and budgets', { exact: true }).click();
+  await options.getByLabel('Project budget in USD').fill('0.03');
+  await options.getByLabel('Stop new requests at either budget').check();
+  await button(options, 'Save budgets').click();
+  await expect(options).toContainText('Budgets saved.');
+  await button(options, 'Done').click();
+  await useTestKey(chat);
+  await send(chat, 'Check recent decisions.');
+  await expect(chat.getByRole('log')).toContainText('Estimated $0.0200');
+  await send(chat, 'What next?');
+  await expect(chat.getByRole('log')).toContainText('Estimated $0.0100');
+  await expect(chat).toContainText('Project reached 100%');
+  await chat.getByRole('button', { name: /Model context/ }).click();
+  await expect(chat).toContainText('Chat $0.0300 · $0.0150/message');
+  await expect(chat).toContainText('All projects $0.0300 · $0.0150/message');
+  expect(catalog).toHaveLength(1);
+  expect(catalog[0]).not.toHaveProperty('authorization');
+  expect(catalog[0]).not.toHaveProperty('referer');
+  await page.reload();
+  await button(studio, 'Open assistant chat').click();
+  await useTestKey(chat);
+  await send(chat, 'More?');
+  await expect(chat).toContainText('Spending limit reached');
+  expect(calls).toBe(3);
+  await openOptions(chat);
+  await options.getByText('Spending and budgets', { exact: true }).click();
+  await expect(options).toContainText('Project $0.0300 · $0.0150/message');
+});
+
+test('a new project has its own average and shares the total budget with previous projects', async ({ page }) => {
+  const studio = await openStudio(page);
+  const chat = await openChat(studio);
+  let calls = 0;
+  await page.route(providerUrl, route => {
+    calls++;
+    return route.fulfill({ json: { output: [answer('Measured.')],
+      usage: { input_tokens: calls * 10000, output_tokens: 0 } } });
+  });
+  await useTestKey(chat);
+  await send(chat, 'First design');
+  await expect(chat.getByRole('log')).toContainText('Estimated $0.0100');
+  await button(chat, 'Minimize chat').click();
+  await openMenu(studio, 'New design');
+  await expect(studio.getByRole('heading', { name: 'Untitled architecture' })).toBeVisible();
+  await openChat(studio);
+  await useTestKey(chat);
+  await send(chat, 'Second design');
+  await expect(chat.getByRole('log')).toContainText('Estimated $0.0200');
+  const options = await openOptions(chat);
+  await options.getByText('Spending and budgets', { exact: true }).click();
+  await expect(options).toContainText('Project $0.0200 · $0.0200/message');
+  await expect(options).toContainText('All projects $0.0300 · $0.0150/message');
+  await options.getByLabel('All projects budget in USD').fill('0.03');
+  await options.getByLabel('Stop new requests at either budget').check();
+  await button(options, 'Save budgets').click();
+  await expect(options).toContainText('Budgets saved.');
+  await button(options, 'Done').click();
+  await send(chat, 'Another measurement');
+  await expect(chat).toContainText('Spending limit reached');
+  expect(calls).toBe(2);
+});
+
+test('the fallback catalog prices a reply and missing usage is marked incomplete', async ({ page }) => {
+  const studio = await openStudio(page);
+  await page.route('https://models.dev/api.json', route => route.fulfill({ status: 503 }));
+  await page.route('https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json',
+    route => route.fulfill({ json: {
+      'gpt-4.1-mini': { litellm_provider: 'openai', input_cost_per_token: 0.000003, output_cost_per_token: 0.00001 },
+    } }));
+  let count = 0;
+  await page.route(providerUrl, route => route.fulfill({ json: {
+    usage: count++ ? undefined : { input_tokens: 1000, output_tokens: 100 },
+    output: [answer('Reply ' + count)],
+  } }));
+  const chat = await openChat(studio);
+  await useTestKey(chat);
+  await send(chat, 'First');
+  await expect(chat.getByRole('log')).toContainText('Estimated $0.0040');
+  await send(chat, 'Second');
+  await expect(chat.getByRole('log')).toContainText('Estimated unavailable (1 unpriced)');
+});
+
+test('Sonnet 5.5 keeps ten real simulation results available for review after a rejected follow-up', async ({ page }) => {
+  const studio = await openStudio(page);
+  const chat = await openChat(studio);
+  const options = await openOptions(chat);
+  await options.getByRole('combobox', { name: 'Provider' }).selectOption('anthropic');
+  await options.getByRole('combobox', { name: 'Model', exact: true }).selectOption('claude-sonnet-5-5');
+  await button(options, 'Done').click();
+  await useTestKey(chat);
+  const tool = (id, name, input) => ({ type: 'tool_use', id, name, input });
+  const ids = Array.from({ length: 10 }, (_, i) => 'candidate-' + (i + 1));
+  const requests = [];
+  await page.route('https://api.anthropic.com/v1/messages', route => {
+    requests.push(route.request().postDataJSON().messages);
+    const respond = content => route.fulfill({ json: { content } });
+    switch (requests.length) {
+      case 1: return respond(ids.map((id, i) => tool('edit-' + id, 'edit_design', {
+        designId: 'baseline', edits: [{ find: 'Duration 820 ms;', replace: 'Duration ' + (800 - 10 * i) + ' ms;' }],
+      })));
+      case 2: return respond(ids.map(designId => tool('run-' + designId, 'simulate_design', { designId })));
+      case 3: return route.fulfill({ status: 400, json: { error: {
+        type: 'invalid_request_error', message: 'Workspace spend limit reached. PRIVATE PROVIDER DETAIL',
+      } } });
+      case 4: return respond([tool('select', 'propose_design', { designId: 'candidate-10', reason: 'Review this decoder duration.' })]);
+      default: return respond([{ type: 'text', text: 'Review the measured alternative.' }]);
+    }
+  });
+  await send(chat, 'Design ten alternatives, simulate them and propose the best one.');
+  const log = chat.getByRole('log');
+  await expect(log).toContainText('spending limit', { timeout: 30000 });
+  await expect(log).not.toContainText('PRIVATE PROVIDER DETAIL');
+  await expect(button(chat, 'Retry message')).toBeHidden();
+  expect(requests).toHaveLength(3);
+  const outputs = requests[2].at(-1).content;
+  expect(outputs.map(result => result.tool_use_id)).toEqual(ids.map(id => 'run-' + id));
+  for (const result of outputs) expect(JSON.parse(result.content).available).toBe(true);
+  await button(chat, 'Continue analysis').click();
+  await expect(log).toContainText('Review the measured alternative.');
+  const overview = requests[3].find(item => typeof item.content === 'string' && item.content.includes('Current workspace:'));
+  const evidence = JSON.parse(overview.content.split('Current workspace:\n')[1]);
+  expect(evidence.simulations.filter(run => run.measured && run.id !== 'baseline').map(run => run.id)).toEqual(ids);
+  const proposal = chat.getByRole('region', { name: 'Proposed changes' });
+  await expect(proposal).toContainText('710');
+  await proposal.getByText('Simulation evidence', { exact: true }).click();
+  await expect(proposal).toContainText(JSON.parse(outputs.at(-1).content).outcomes[0].headline);
+});
+
+test('simulation evidence shows the energy gain and lane cost, with uncertain latency kept separate', async ({ page }) => {
+  const studio = await openStudio(page);
+  const chat = await openChat(studio);
+  await useTestKey(chat);
+  const replies = [
+    call('edit_design', { designId: 'baseline', edits: [
+      { find: 'Duration 820 ms;', replace: 'Duration 410 ms;' },
+      { find: 'Lanes 4;', replace: 'Lanes 5;' },
+    ] }),
+    call('simulate_design', { designId: 'candidate-1' }),
+    call('propose_design', { designId: 'candidate-1', reason: 'Trade one extra lane for a shorter decode.' }),
+    answer('Review the measurements.'),
+  ];
+  let requests = 0;
+  await page.route(providerUrl, route => route.fulfill({ json: { output: [replies[requests++]] } }));
+  await send(chat, 'Compare the tradeoffs of faster decoding with an extra lane.');
+  const proposal = chat.getByRole('region', { name: 'Proposed changes' });
+  const summary = proposal.getByText('Simulation evidence', { exact: true });
+  await summary.click();
+  await expect(proposal).toContainText('Baseline · No completed run.');
+  await button(proposal, 'Run comparison').click();
+  await expect(proposal).toContainText('1 better');
+  await expect(proposal).toContainText('1 worse');
+  const metric = label => proposal.getByRole('listitem').filter({ has: page.getByText(label, { exact: true }) });
+  const energy = metric('Mean energy');
+  await expect(energy).toContainText('Better');
+  await expect(energy).toContainText('1,983.9 J →');
+  await expect(energy).toContainText('1,327.9 J');
+  await expect(energy).toContainText('656 J less');
+  const lanes = metric('Processing lanes');
+  await expect(lanes).toContainText('Worse');
+  await expect(lanes).toContainText('1 more');
+  await proposal.getByText(/^Uncertain \(/).click();
+  const latency = metric('Mean latency · contact');
+  await expect(latency).toContainText('410 ms less');
+  await expect(latency).toContainText('Lower is better.');
+  await expect(latency).not.toContainText('Better');
+  await proposal.getByText(/^Unchanged \(/).click();
+  await expect(metric('Hosts')).toContainText('Unchanged');
+  expect(requests).toBe(4);
+  await a11yCheckpoint(page, 'Chat simulation evidence', { feature: 'architecture-studio', include: '[data-chat-evidence]' });
+});
+
+test('chat does not count energy saved by reducing the workload as a design improvement', async ({ page }) => {
+  const chat = await openChat(await openStudio(page));
+  await useTestKey(chat);
+  const replies = [
+    call('simulate_design', { designId: 'baseline' }),
+    call('edit_design', { designId: 'baseline', edits: [
+      { find: 'Interval 250 ms;', replace: 'Interval 500 ms;' },
+      { find: 'Lanes 4;', replace: 'Lanes 5;' },
+    ] }),
+    call('simulate_design', { designId: 'candidate-1' }),
+    call('propose_design', { designId: 'candidate-1', reason: 'Reduce arrivals and add capacity.' }),
+    answer('Review the lighter workload.'),
+  ];
+  await page.route(providerUrl, route => route.fulfill({ json: { output: [replies.shift()] } }));
+  await send(chat, 'What happens if we halve the request rate and add a lane?');
+  const proposal = chat.getByRole('region', { name: 'Proposed changes' });
+  await proposal.getByText('Simulation evidence', { exact: true }).click();
+  await expect(proposal).toContainText('0 better');
+  await expect(proposal).toContainText('1 worse');
+  await expect(proposal.getByText(/Workloads differ/)).toBeVisible();
+  await expect(proposal.getByText(/Defined differently/)).toContainText('arrival rate');
+  await expect(button(proposal, 'Run comparison')).toBeHidden();
+  await proposal.getByText(/^Not compared \(/).click();
+  const energy = proposal.getByRole('listitem').filter({ has: page.getByText('Mean energy', { exact: true }) });
+  await expect(energy).toContainText('J less');
+  await expect(energy).toContainText('Not comparable');
 });

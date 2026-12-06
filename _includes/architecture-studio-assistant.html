@@ -28,6 +28,7 @@
       </div>
     </header>
     <p id="studio-chat-context-details" class="studio-notice" data-chat-context-details hidden></p>
+    <p class="studio-notice" data-chat-budget-warning role="status" hidden></p>
     <div class="studio-chat-topics">
       <select data-chat-picker aria-label="Switch chat" aria-describedby="studio-chat-description"></select>
       <button type="button" class="studio-chat-icon-button" data-chat-new aria-label="New chat" title="New chat">
@@ -76,7 +77,13 @@
         <h3 id="studio-proposal-title">Proposed changes</h3>
         <p data-chat-reason></p>
         <ul data-chat-changes></ul>
-        <details><summary>Simulation evidence</summary><p>These measurements compare the current design and the full proposal. Run a new simulation to measure a partial selection.</p><ul data-chat-evidence></ul></details>
+        <details class="studio-chat-evidence" data-chat-evidence>
+          <summary><span>Simulation evidence</span> <span data-evidence-counts></span></summary>
+          <p data-evidence-notice role="status"></p>
+          <button type="button" data-evidence-run hidden>Run comparison</button>
+          <div data-evidence-metrics></div>
+          <p class="studio-notice">These results cover the full proposal. Run the simulation again if you accept only some changes.</p>
+        </details>
         <details><summary>Proposed design DSL</summary><pre data-chat-dsl tabindex="0" aria-label="Proposed design DSL"></pre></details>
         <div class="studio-actions">
           <button type="button" data-chat-review aria-controls="studio-proposal-review">Review changes</button>
@@ -126,7 +133,11 @@
         <input name="custom" type="text" autocomplete="off" spellcheck="false" maxlength="200">
       </label>
       <button type="button" data-chat-models>Load available models</button>
-      <p>This browser remembers your provider and model. With a saved key, open chat after a reload and enter your vault passphrase to reconnect.</p>
+      <label class="studio-field">Reasoning effort
+        <select name="effort" aria-describedby="studio-effort-help"></select>
+      </label>
+      <p id="studio-effort-help" class="studio-notice" data-chat-effort-help></p>
+      <p>This browser remembers your provider, model and reasoning effort. With a saved key, open chat after a reload and enter your vault passphrase to reconnect.</p>
       <p>Sending a message shares this version’s design and requirements, your view and selection, requested simulation evidence and the current conversation with your provider. The assistant can list chat names and read completed messages and timestamps in other chats for this version and provider. Drafts stay in this tab.</p>
       <label class="studio-field" data-chat-mode-field>Key storage
         <select name="mode">
@@ -149,6 +160,22 @@
       </div>
     </form>
     <p data-chat-key-status role="status"></p>
+  </details>
+  <details data-chat-spending>
+    <summary>Spending and budgets</summary>
+    <p data-chat-spending-summary></p>
+    <form class="studio-form studio-form-card" data-chat-budgets>
+      <div class="studio-field-grid">
+        <label class="studio-field">Project budget in USD<input type="number" name="projectBudget" min="0.01" step="0.01" placeholder="No limit"></label>
+        <label class="studio-field">All projects budget in USD<input type="number" name="totalBudget" min="0.01" step="0.01" placeholder="No limit"></label>
+      </div>
+      <label class="studio-assistant-switch"><input type="checkbox" name="stop"> Stop new requests at either budget</label>
+      <p>Warnings appear at 75%, 90% and 100%. A request already in progress can exceed a budget. With stopping enabled, unavailable prices or missing usage also pause requests.</p>
+      <button type="submit">Save budgets</button>
+      <p role="status" data-chat-budget-status></p>
+    </form>
+    <details><summary>Project totals</summary><ul data-chat-project-costs></ul></details>
+    <p>Estimates use standard token rates from <a href="https://models.dev/" target="_blank" rel="noopener noreferrer">Models.dev (new tab)</a> with LiteLLM as a fallback. Studio downloads the public catalog without sending your model, key or project. Totals cover this browser only. Replacing a project starts a new entry. Clearing a chat keeps its charges.</p>
   </details>
   <details data-chat-speech hidden>
     <summary>Read aloud</summary>

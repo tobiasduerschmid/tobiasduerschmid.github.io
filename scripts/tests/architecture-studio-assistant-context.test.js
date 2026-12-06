@@ -11,7 +11,9 @@ test('token pressure retires whole messages while many short exchanges remain ve
   const pair = content => [{ role: 'user', content: 'Why?' }, { role: 'assistant', content }];
   const short = Array.from({ length: 100 }, () => pair('Check the run.')).flat();
   assert.deepEqual(conversationContext(short).recent, short);
-  const long = pair(' token'.repeat(13000));
+  const formerLimit = pair(' token'.repeat(13000));
+  assert.deepEqual(conversationContext(formerLimit).recent, formerLimit);
+  const long = pair(' token'.repeat(17000));
   const history = [...long, ...short];
   const usage = chatContextUsage(history);
   assert.ok(usage.used >= usage.limit);
@@ -19,8 +21,8 @@ test('token pressure retires whole messages while many short exchanges remain ve
   assert.deepEqual(compacted.retiring, long);
   assert.deepEqual(compacted.recent, short);
   assert.equal(chatContextUsage(history, compacted.notedTurns).used, chatContextUsage(short).used);
-  const sameSize = pair('345678'.repeat(7000));
-  const prose = pair(' token'.repeat(7000));
+  const sameSize = pair('345678'.repeat(9000));
+  const prose = pair(' token'.repeat(9000));
   assert.equal(chatContextUsage(sameSize).used > usage.limit, true);
   assert.equal(chatContextUsage(prose).used < usage.limit, true);
   assert.equal(conversationContext(prose).retiring.length, 0);

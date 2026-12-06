@@ -1,3 +1,4 @@
+import { mountSpending } from './assistant-spending.mjs';
 import { mountAssistantConnection } from './assistant-connection.mjs';
 import { mountAssistantWindowSize } from './assistant-window-size.mjs';
 import { mountAssistantChats } from './assistant-chats.mjs';
@@ -17,10 +18,11 @@ export function mountStudioAssistant(root, host) {
   const optionsButtons = root.querySelectorAll('[data-assistant-options-open]');
   const find = name => chat.querySelector('[data-chat-' + name + ']') ?? options.querySelector('[data-chat-' + name + ']');
   mountAssistantWindowSize(root);
-  const speech = mountAssistantSpeech(root, async (text, signal) => {
+  const spending = mountSpending(find, host.projectTitle, showActivity);
+  const speech = mountAssistantSpeech(root, async (text, signal, receipt) => {
     const account = credentials.get();
     const { summarizeForSpeech } = await import('./assistant-session.mjs');
-    return summarizeForSpeech({ ...account, text, signal });
+    return summarizeForSpeech({ ...account, text, signal, spending: receipt });
   });
   let optionsInvoker;
   let unlockingForChat = false;
@@ -56,7 +58,7 @@ export function mountStudioAssistant(root, host) {
     create: reader => createConversation({
       viewport: viewport.cloneNode(true), compose: compose.cloneNode(true),
     }, {
-      host, chat, credentials, review, speech, openOptions, showActivity, opener, reader,
+      host, chat, credentials, review, spending: spending.newChat(), speech, openOptions, showActivity, opener, reader,
       connected: find('connected'), keyStatus: find('key-status'),
       titleFromPrompt: prompt => chats.titleFromPrompt(prompt),
     }),
@@ -72,6 +74,7 @@ export function mountStudioAssistant(root, host) {
 
   function showActivity() {
     chats.refresh();
+    spending.render();
     const items = chats.visible();
     const activity = chat.hidden && (items.some(item => item.request) ? 'waiting'
       : items.some(item => item.transcript.hasUnread()) ? 'unread' : '');
@@ -92,6 +95,7 @@ export function mountStudioAssistant(root, host) {
     if (!host.enabled() || options.open) return;
     optionsInvoker = trigger;
     unlockingForChat = unlock;
+    spending.open();
     options.showModal();
     speech.refresh();
     void credentials.checkSaved({ focusPassphrase: unlock });
@@ -149,7 +153,7 @@ export function mountStudioAssistant(root, host) {
   });
   window.addEventListener('pagehide', reset);
   return {
-    reset, ask: (...args) => current.ask(...args),
+    replaceSpendingProject: spending.replace, reset, ask: (...args) => current.ask(...args),
     visit(activity) {
       chats.visit(activity);
       showActivity();

@@ -240,7 +240,7 @@ test('a pinned chat gets the current view and selection while retaining its own 
   });
   const { studio, chat } = await connect(page);
   const ring = chat.getByRole('button', { name: /Recent chat history/ });
-  await expect(ring).toHaveAccessibleName(/history · 0 of 12,288 tokens/);
+  await expect(ring).toHaveAccessibleName(/history · 0 of 16,384 tokens/);
   await chooseView(studio, 'Requirements');
   await editDetails(chat, 'Stories', 'Registration questions');
   await send(chat, 'What should I do here?');
@@ -267,7 +267,7 @@ test('a pinned chat gets the current view and selection while retaining its own 
     expect(request.input[0].content).toContain('## requirements/scenarios');
   }
   await button(chat, 'Pin chat across activities').click();
-  await expect(ring).toHaveAccessibleName(/history · 0 of 12,288 tokens/);
+  await expect(ring).toHaveAccessibleName(/history · 0 of 16,384 tokens/);
   await send(chat, 'What is here?');
   await expect(chat.getByRole('log')).toContainText('shared network. 3');
   expect(requests[2].input[0].content).toContain('## views/mappings');
@@ -326,14 +326,19 @@ test('a recent-message lookup orders overlapping conversations by send and reply
 });
 
 test('each provider shows the last full input and cache hits separately from the chat budget', async ({ page }) => {
-  await page.route(provider, route => route.fulfill({ json: {
+  const expose = headers => ({ ...headers, 'access-control-expose-headers': Object.keys(headers).join(', ') });
+  await page.route(provider, route => route.fulfill({ headers: expose({
+    'x-ratelimit-remaining-requests': '0', 'x-ratelimit-remaining-tokens': '34567',
+  }), json: {
     usage: { input_tokens: 20500, input_tokens_details: { cached_tokens: 16000 }, output_tokens: 73 },
     output: [{ type: 'message', content: [{ type: 'output_text', text: 'OpenAI result' }] }],
   } }));
   const calls = [];
   await page.route('https://api.anthropic.com/v1/messages', route => {
     calls.push(route.request().postDataJSON());
-    return route.fulfill({ json: {
+    return route.fulfill({ headers: expose({
+      'anthropic-ratelimit-input-tokens-remaining': '43000', 'anthropic-ratelimit-output-tokens-remaining': '7000',
+    }), json: {
       usage: { input_tokens: 500, cache_read_input_tokens: 7000, cache_creation_input_tokens: 2500, output_tokens: 88 },
       content: calls.length === 1
         ? [{ type: 'tool_use', id: 'other', name: 'read_recent_chats', input: {} }]
@@ -347,8 +352,10 @@ test('each provider shows the last full input and cache hits separately from the
   await expect(ring).toHaveAccessibleName(/20,500 of 1,047,576 input tokens/);
   await ring.click();
   const details = chat.getByText(/Studio counts recent messages locally/);
+  await expect(details).toContainText('0 requests, 34,567 tokens remaining.');
+  await expect(details.getByRole('link', { name: /OpenAI billing/ })).toHaveAttribute('href', 'https://platform.openai.com/settings/organization/billing/overview');
   await expect(details).toContainText('16,000 cached. 73 output tokens.');
-  await expect(details).toContainText('of 12,288 tokens');
+  await expect(details).toContainText('of 16,384 tokens');
   await ring.click();
   await button(chat, 'Assistant options').click();
   const options = page.getByRole('dialog', { name: 'Assistant options' });
@@ -364,6 +371,8 @@ test('each provider shows the last full input and cache hits separately from the
   expect(JSON.parse(calls[1].messages.at(-1).content[0].content).text).toBe('[]');
   await expect(ring).toHaveAccessibleName(/10,000 of 1,000,000 input tokens/);
   await ring.click();
+  await expect(details).toContainText('43,000 input tokens, 7,000 output tokens remaining.');
+  await expect(details.getByRole('link', { name: /Anthropic billing/ })).toHaveAttribute('href', 'https://platform.claude.com/spending/billing');
   await expect(details).toContainText('7,000 cached. 88 output tokens.');
 });
 
@@ -373,7 +382,7 @@ test('a large reply triggers a brief on the next send and the original conversat
     const request = route.request().postDataJSON();
     requests.push(request);
     if (!request.tools) return answer(route, 'Retain the existing floor on throughput.');
-    return answer(route, requests.length === 1 ? 'Long evidence' + ' trial'.repeat(13000) : 'The throughput target remains.');
+    return answer(route, requests.length === 1 ? 'Long evidence' + ' trial'.repeat(17000) : 'The throughput target remains.');
   });
   const { chat } = await connect(page);
   await send(chat, 'Keep the throughput floor.');

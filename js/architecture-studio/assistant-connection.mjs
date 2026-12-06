@@ -1,3 +1,4 @@
+import { effortLabels, effortProfile } from './assistant-effort.mjs';
 import { createCredentialVault } from './assistant-credentials.mjs';
 import { DEFAULT_MODELS, listProviderModels } from './assistant-provider.mjs';
 import { readAssistantPreferences, saveAssistantPreferences } from './assistant-preferences.mjs';
@@ -5,7 +6,7 @@ import { readAssistantPreferences, saveAssistantPreferences } from './assistant-
 /** Configure the credential in the options dialog. The chat owns its unlocked lifetime. */
 export function mountAssistantConnection(dialog, { onProviderChange, onLock, ready }) {
   const form = dialog.querySelector('[data-chat-credentials]');
-  const { provider, model, custom, mode, secret, passphrase } = form.elements;
+  const { provider, model, custom, effort, mode, secret, passphrase } = form.elements;
   const find = name => dialog.querySelector('[data-chat-' + name + ']');
   const status = find('key-status');
   const forget = find('forget');
@@ -18,7 +19,18 @@ export function mountAssistantConnection(dialog, { onProviderChange, onLock, rea
   let listRequest;
 
   const limits = new Map();
-  const selection = () => ({ provider: provider.value, model: model.value || custom.value.trim() });
+  const selectedModel = () => model.value || custom.value.trim();
+  const selection = () => ({ provider: provider.value, model: selectedModel(), effort: effort.value });
+  function showEffort(chosen = '') {
+    const { levels, label } = effortProfile(provider.value, selectedModel());
+    const automatic = label ? 'Provider default (' + label + ')' : 'Provider default';
+    effort.replaceChildren(new Option(automatic, ''), ...levels.map(value => new Option(effortLabels[value], value)));
+    effort.value = levels.includes(chosen) ? chosen : '';
+    effort.disabled = !levels.length;
+    find('effort-help').textContent = !levels.length
+      ? 'No adjustable reasoning level is available for this model in Studio.'
+      : 'Higher effort can take longer and cost more. Try Low for quick questions or Medium for design tradeoffs.';
+  }
   const rememberSelection = () => saveAssistantPreferences(selection());
   form.addEventListener('input', () => { formEdits++; }, true);
   form.addEventListener('change', () => { formEdits++; }, true);
@@ -38,12 +50,15 @@ export function mountAssistantConnection(dialog, { onProviderChange, onLock, rea
     connect.textContent = mode.value === 'unlock' ? 'Unlock key' : mode.value === 'save' ? 'Encrypt and use key' : 'Use key';
   }
 
-  function setModels(models = [], chosen = model.value) {
+  function setModels(models = [], chosen = model.value, preferredEffort = effort.value) {
     const defaultId = DEFAULT_MODELS[provider.value];
-    const choices = models.length ? [...models] : [{ id: defaultId, label: defaultId }];
+    const suggestions = provider.value === 'anthropic' ? ['claude-sonnet-5', 'claude-sonnet-5-5']
+      : ['gpt-5.4', 'gpt-5.5', 'gpt-5.6-sol', 'gpt-6.2-sol', 'gpt-6.2-astra'];
+    const choices = models.length ? [...models] : [defaultId, ...suggestions].map(id => ({ id, label: id }));
     if (chosen && !choices.some(item => item.id === chosen)) choices.unshift({ id: chosen, label: chosen });
     model.replaceChildren(...choices.map(({ id, label }) => new Option(label, id)), new Option('Enter a custom model ID', ''));
     model.value = chosen;
+    showEffort(preferredEffort);
     renderFields();
   }
 
@@ -93,12 +108,13 @@ export function mountAssistantConnection(dialog, { onProviderChange, onLock, rea
     lock();
     custom.value = '';
     onProviderChange();
-    setModels([], DEFAULT_MODELS[provider.value]);
+    setModels([], DEFAULT_MODELS[provider.value], '');
     rememberSelection();
     void checkSaved();
   });
-  model.addEventListener('change', () => { renderFields(); rememberSelection(); });
-  custom.addEventListener('input', rememberSelection);
+  model.addEventListener('change', () => { renderFields(); showEffort(); rememberSelection(); });
+  custom.addEventListener('input', () => { showEffort(); rememberSelection(); });
+  effort.addEventListener('change', rememberSelection);
   mode.addEventListener('change', () => {
     passphrase.value = '';
     if (mode.value === 'unlock') secret.value = '';
@@ -177,7 +193,7 @@ export function mountAssistantConnection(dialog, { onProviderChange, onLock, rea
   });
   const remembered = readAssistantPreferences();
   provider.value = remembered.provider;
-  setModels([], remembered.model);
+  setModels([], remembered.model, remembered.effort);
   return {
     lock, checkSaved, dismiss, selection, promptForSavedKey,
     get() {

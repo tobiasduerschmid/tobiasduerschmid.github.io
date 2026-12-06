@@ -8,6 +8,7 @@ const menuToggle = area => area.getByRole('button', { name: /^Menu(, \d+ view co
 
 /** Open the Studio and wait until its default example, the relay, is drawn. */
 async function openStudio(page) {
+  await page.route('https://models.dev/api.json', route => route.fulfill({ json: { openai: { models: { 'gpt-4.1-mini': { cost: { input: 1, output: 2 } } } } } }));
   await page.goto(studioPath);
   const studio = page.getByRole('region', { name: 'Architecture Studio workspace', exact: true });
   const canvas = studio.getByRole('region', { name: 'Diagram canvas', exact: true });

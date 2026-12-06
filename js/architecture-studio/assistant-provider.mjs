@@ -1,4 +1,6 @@
 /** One user-initiated optimization request. Provider transcripts live only for this call. */
+import { reasoningOptions } from './assistant-effort.mjs';
+import { ProviderRequestError, requestError } from './assistant-request-error.mjs';
 import { providerUsage } from './assistant-usage.mjs';
 import { canonicalJson } from './comparison-runs.mjs';
 import { anthropicPrompt, responsesPrompt } from './assistant-prompt-cache.mjs';
@@ -13,7 +15,7 @@ const openAI = {
   request(options, history) {
     const { model, tools, finalAnswer, maxOutputTokens } = options;
     return {
-      model, ...responsesPrompt(options, history), store: false,
+      model, ...reasoningOptions(options), ...responsesPrompt(options, history), store: false,
       ...(tools && { include: ['reasoning.encrypted_content'], tools: tools.map(tool => ({ type: 'function', ...tool, strict: false })) }),
       ...(maxOutputTokens && { max_output_tokens: maxOutputTokens }),
       ...(finalAnswer && { tool_choice: 'none' }),
@@ -37,7 +39,7 @@ const anthropic = {
   request(options, history) {
     const { model, tools, finalAnswer, maxOutputTokens } = options;
     return {
-      model, ...anthropicPrompt(options, history), max_tokens: maxOutputTokens || 16384,
+      model, ...reasoningOptions(options), ...anthropicPrompt(options, history), max_tokens: maxOutputTokens || 16384,
       ...(tools && { tools: tools.map(({ name, description, parameters }) => ({ name, description, input_schema: parameters })) }),
       ...(finalAnswer && { tool_choice: { type: 'none' } }),
     };
@@ -65,30 +67,25 @@ function providerForRequest(provider, apiKey) {
   return adapter;
 }
 
-function requestError(status) {
-  if (status === 401 || status === 403) return 'Check the provider key and its permissions.';
-  if (status === 429) return 'The provider rate or spending limit was reached.';
-  if (status === 404) return 'Check the model name and model access for this key.';
-  if (status === 400 || status === 413) return 'Check model compatibility and the size of your request.';
-  return 'Try again when the provider is available.';
-}
-
 async function requestTurn(adapter, options, history, fetchRequest) {
   const { apiKey, signal } = options;
-  const data = await fetchProviderJson(adapter.endpoint, {
+  await options.spending?.before(options.provider, options.model);
+  signal?.throwIfAborted();
+  const { data, headers } = await fetchProviderJson(adapter.endpoint, {
     method: 'POST', headers: { 'Content-Type': 'application/json', ...adapter.headers(apiKey) },
     body: JSON.stringify(adapter.request(options, history)), signal,
   }, fetchRequest);
-  const reply = adapter.read(data);
-  options.onUsage?.(providerUsage(options, data.usage));
-  return reply;
+  const usage = providerUsage(options, data.usage, headers);
+  await options.spending?.record(options.provider, options.model, usage);
+  options.onUsage?.(usage);
+  return adapter.read(data);
 }
 
 /** A single text request with no workspace, tool definitions, transcript, or follow-up requests. */
-export async function requestBriefText({ provider, model, apiKey, instructions, prompt, signal, maxOutputTokens = 384 }, fetchRequest = globalThis.fetch) {
+export async function requestBriefText({ provider, model, apiKey, instructions, prompt, signal, spending, maxOutputTokens = 384 }, fetchRequest = globalThis.fetch) {
   signal?.throwIfAborted();
   const adapter = providerForRequest(provider, apiKey);
-  const settings = { model: model || DEFAULT_MODELS[provider], apiKey, instructions, signal, maxOutputTokens };
+  const settings = { provider, spending, model: model || DEFAULT_MODELS[provider], apiKey, instructions, signal, maxOutputTokens };
   const reply = await requestTurn(adapter, settings, [{ role: 'user', content: prompt }], fetchRequest);
   signal?.throwIfAborted();
   if (reply.calls.length || !reply.text?.trim()) throw new Error('The provider returned no spoken summary.');
@@ -107,15 +104,14 @@ async function fetchProviderJson(endpoint, init, fetchRequest) {
     signal?.throwIfAborted();
     throw new Error('Could not reach the selected AI provider. Check your connection.');
   }
-  // Error bodies may echo credentials or fragments of the design. Only surface the status.
-  if (!response.ok) throw new Error('Provider request failed (' + response.status + '). ' + requestError(response.status));
+  if (!response.ok) throw await requestError(response, signal);
   let data;
   try { data = await response.json(); }
   catch {
     signal?.throwIfAborted();
     throw new Error('The provider returned an unreadable response.');
   }
-  return data;
+  return { data, headers: response.headers };
 }
 
 /** Discover account-specific IDs. Pagination cursors are data, never request URLs. */
@@ -128,7 +124,7 @@ export async function listProviderModels({ provider, apiKey, signal }, fetchRequ
   const cursors = new Set();
   if (provider === 'anthropic') url.searchParams.set('limit', '1000');
   while (true) {
-    const page = await fetchProviderJson(url.href, { headers: adapter.headers(apiKey), signal }, fetchRequest);
+    const { data: page } = await fetchProviderJson(url.href, { headers: adapter.headers(apiKey), signal }, fetchRequest);
     if (!Array.isArray(page.data)) throw new Error('The provider returned an unreadable model list.');
     for (const { id, display_name, max_input_tokens } of page.data) {
       if (typeof id === 'string' && id) ids.set(id, { id, label: display_name || id,
@@ -162,11 +158,28 @@ async function runTool(call, args, options) {
   }
 }
 
-async function summarize(adapter, settings, history, fetchRequest) {
+// Retry only a rejected request whose payload we can repair. The tool loop
+// stays outside the retry so completed edits and simulations run just once.
+async function requestWithHistory(adapter, settings, transcript, fetchRequest) {
+  const send = () => requestTurn(adapter, settings, transcript.messages(), fetchRequest);
+  try { return await send(); }
+  catch (error) {
+    settings.signal?.throwIfAborted();
+    if (!(error instanceof ProviderRequestError)) throw error;
+    const repaired = error.kind === 'signature' && settings.provider === 'anthropic'
+      ? transcript.dropThinking()
+      : (error.kind === 'context' || error.kind === 'tools') && settings.localSummary && transcript.summarizeTools();
+    if (!repaired) throw error;
+    settings.onStatus?.('Retrying with the completed Studio work…');
+    return send();
+  }
+}
+
+async function summarize(adapter, settings, transcript, fetchRequest) {
   settings.signal?.throwIfAborted();
   settings.onStatus?.('Summarizing the available evidence…');
   try {
-    const final = await requestTurn(adapter, { ...settings, finalAnswer: true }, history, fetchRequest);
+    const final = await requestWithHistory(adapter, { ...settings, finalAnswer: true }, transcript, fetchRequest);
     settings.signal?.throwIfAborted();
     if (!final.calls.length && final.text?.trim()) return final.text;
   } catch (error) {
@@ -188,7 +201,17 @@ export async function runAssistantSegment(options, transcript, fetchRequest = gl
   let previousBatch;
   for (let turn = 0; turn < maxToolRounds && callCount < maxToolCalls; turn++) {
     signal?.throwIfAborted();
-    const reply = await requestTurn(adapter, settings, transcript.messages(), fetchRequest);
+    let reply;
+    try {
+      reply = await requestWithHistory(adapter, settings, transcript, fetchRequest);
+    } catch (error) {
+      signal?.throwIfAborted();
+      if (!callCount || !settings.localSummary || !(error instanceof ProviderRequestError) ||
+          ![400, 413].includes(error.status)) throw error;
+      // Keep the workspace for Continue instead of starting the entire experiment over.
+      transcript.summarizeTools();
+      return { text: settings.localSummary(error.message), paused: true };
+    }
     signal?.throwIfAborted();
     if (!reply.calls.length) {
       if (!reply.text) throw new Error('The provider returned no answer. Try rephrasing the request.');
@@ -225,7 +248,7 @@ export async function runAssistantSegment(options, transcript, fetchRequest = gl
     // A later tool in a mixed batch may have supplied a prerequisite that an earlier tool was missing.
     previousBatch = results.every(result => result.failed === results[0].failed) ? signature : undefined;
   }
-  return { text: await summarize(adapter, settings, transcript.messages(), fetchRequest), paused: true };
+  return { text: await summarize(adapter, settings, transcript, fetchRequest), paused: true };
 }
 
 /** One-shot provider interface for callers that only need a reply. */

@@ -84,7 +84,7 @@ for (const provider of ['openai', 'anthropic']) {
     const firstRequest = 'Keep the 30 ms deadline and the existing device count.';
     const history = Array.from({ length: 13 }, (_, index) => [
       { role: 'user', content: index ? 'Check experiment ' + index : firstRequest },
-      { role: 'assistant', content: 'Result from experiment ' + index + (index < 12 ? ' measured'.repeat(1300) : '') },
+      { role: 'assistant', content: 'Result from experiment ' + index + (index < 12 ? ' measured'.repeat(1650) : '') },
     ]).flat();
     const original = structuredClone(history);
     const memory = {};
@@ -216,3 +216,122 @@ for (const provider of ['openai', 'anthropic']) {
     assert.equal(JSON.parse(result).text, '14.5');
   });
 }
+
+const thinking = signature => ({ type: 'thinking', thinking: '', signature });
+const sonnet = { provider: 'anthropic', model: 'claude-sonnet-5-5', apiKey: 'synthetic-key' };
+
+test('Sonnet can compare ten simulated alternatives after compaction without stale signed reasoning', async () => {
+  const { optimizeArchitecture, analyzeArchitecture, design } = await fixture();
+  const requests = [];
+  const candidates = Array.from({ length: 10 }, (_, index) => 'candidate-' + (index + 1));
+  const runs = [];
+  const steps = [
+    [thinking('retired'), call('anthropic', 'bulk', 'read_studio', { source: 'dsl' })],
+    [thinking('edits'), ...candidates.map((id, index) => call('anthropic', 'edit-' + id, 'edit_design', {
+      designId: 'baseline', edits: [{ find: 'Bandwidth 1 Mbps', replace: 'Bandwidth ' + (index + 2) + ' Mbps' }],
+    }))],
+    [thinking('runs'), { type: 'redacted_thinking', data: 'opaque' },
+      ...candidates.map(designId => call('anthropic', 'run-' + designId, 'simulate_design', { designId }))],
+    [thinking('fresh'), call('anthropic', 'choose', 'propose_design', { designId: 'candidate-10', reason: 'Fastest.' })],
+    'Compared ten uplinks.',
+  ];
+  // Fill the first exchange so the later simulation results retire it while
+  // leaving the more recent tool calls and results in the request.
+  steps[0][0].thinking = ' measured'.repeat(41000);
+  const response = await optimizeArchitecture({ ...sonnet, design, prompt: 'Simulate ten alternatives and propose the best.' }, {
+    simulate(candidate) { runs.push(candidate.networkLinks[0].bandwidthMbps); return analyzeArchitecture(candidate); },
+    async fetchRequest(_url, { body }) {
+      requests.push(JSON.parse(body).messages);
+      return reply('anthropic', steps.shift());
+    },
+  });
+  const blocks = messages => messages.flatMap(message => Array.isArray(message.content) ? message.content : []);
+  assert.ok(blocks(requests[1]).some(block => block.signature === 'retired'));
+  const after = requests[3];
+  assert.match(JSON.stringify(after), /Earlier tool exchanges were compacted/);
+  assert.equal(blocks(after).some(block => block.type.endsWith('thinking')), false);
+  assert.deepEqual(blocks(after).filter(block => block.type === 'tool_result' && block.tool_use_id.startsWith('run-'))
+    .map(block => block.tool_use_id), candidates.map(id => 'run-' + id));
+  assert.ok(blocks(requests[4]).some(block => block.signature === 'fresh'));
+  assert.deepEqual(runs, [2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+  assert.equal(response.proposal.design.networkLinks[0].bandwidthMbps, 11);
+});
+
+test('Sonnet recovers from a rejected signature once and keeps the measured candidate', async () => {
+  const { optimizeArchitecture, analyzeArchitecture, design } = await fixture();
+  let simulated = 0;
+  const requests = [];
+  const response = await optimizeArchitecture({ ...sonnet, design, prompt: 'Test bandwidth.' }, {
+    simulate(candidate) { simulated++; return analyzeArchitecture(candidate); },
+    async fetchRequest(_url, { body }) {
+      requests.push(JSON.parse(body).messages);
+      switch (requests.length) {
+        case 1: return reply('anthropic', [thinking('first'), call('anthropic', 'edit', 'edit_design', bandwidthEdit)]);
+        case 2: return reply('anthropic', [thinking('second'), call('anthropic', 'run', 'simulate_design', simulateCandidate)]);
+        case 3: return Response.json({ error: { type: 'invalid_request_error',
+          message: 'messages.3.content.0: Invalid `signature` in `thinking` block. The block is bound to a different conversation.' } }, { status: 400 });
+        case 4: return reply('anthropic', [thinking('new'), call('anthropic', 'propose', 'propose_design',
+          { ...simulateCandidate, reason: 'Reduced latency.' })]);
+        default: return reply('anthropic', 'The new link is faster.');
+      }
+    },
+  });
+  assert.equal(simulated, 1);
+  assert.equal(requests.length, 5);
+  assert.deepEqual(requests[3].at(-1), requests[2].at(-1));
+  assert.doesNotMatch(JSON.stringify(requests[3]), /"signature"/);
+  assert.doesNotMatch(JSON.stringify(requests[4]), /"signature":"(first|second)"/);
+  assert.equal(response.proposal.candidate.outcomes[0].latency.typicalMs, 14.5);
+});
+
+test('Sonnet drops signed thinking when Continue changes the selected view and keeps tool pairs', async () => {
+  const { optimizeArchitecture, design } = await fixture();
+  const steps = [
+    [thinking('original'), call('anthropic', 'check', 'read_studio', { source: 'dsl' })],
+    [call('anthropic', 'repeat', 'read_studio', { source: 'dsl' })],
+    'Ready to review.',
+    'The selected view is available.',
+  ];
+  const requests = [];
+  const first = await optimizeArchitecture({ ...sonnet, design, prompt: 'Check the link.', view: { view: 'components' } }, {
+    async fetchRequest(_url, { body }) {
+      requests.push(JSON.parse(body).messages);
+      return reply('anthropic', steps.shift());
+    },
+  });
+  await first.continueAnalysis({ apiKey: sonnet.apiKey, view: { view: 'results' } });
+  assert.match(JSON.stringify(requests[2]), /"signature":"original"/);
+  const resumed = JSON.stringify(requests[3]);
+  assert.doesNotMatch(resumed, /"signature"/);
+  assert.match(resumed, /results/);
+  assert.match(resumed, /"tool_use_id":"check"/);
+});
+
+test('an unrepairable 400 pauses after the first recovery and Continue reuses the simulation', async () => {
+  const { optimizeArchitecture, analyzeArchitecture, design } = await fixture();
+  const requests = [];
+  let simulated = 0;
+  const first = await optimizeArchitecture({ ...sonnet, design, prompt: 'Test bandwidth.' }, {
+    simulate(candidate) { simulated++; return analyzeArchitecture(candidate); },
+    async fetchRequest(_url, { body }) {
+      requests.push(body);
+      switch (requests.length) {
+        case 1: return reply('anthropic', [call('anthropic', 'edit', 'edit_design', bandwidthEdit)]);
+        case 2: return reply('anthropic', [call('anthropic', 'run', 'simulate_design', simulateCandidate)]);
+        case 3: case 4: return Response.json({ error: { message: 'prompt is too long. PRIVATE CONTENT' } }, { status: 400 });
+        case 5: return reply('anthropic', [call('anthropic', 'check', 'simulate_design', simulateCandidate)]);
+        default: return reply('anthropic', 'We can use the simulated candidate.');
+      }
+    },
+  });
+  assert.equal(requests.length, 4);
+  assert.match(requests[3], /candidate-1/);
+  assert.doesNotMatch(requests[3], /"tool_use_id"/);
+  assert.match(first.text, /400/);
+  assert.match(first.text, /candidate-1/);
+  assert.doesNotMatch(first.text, /PRIVATE CONTENT/);
+  const last = await first.continueAnalysis({ apiKey: sonnet.apiKey });
+  assert.match(last.text, /simulated candidate/);
+  assert.equal(simulated, 1);
+  assert.match(requests[5], /14\.5/);
+});

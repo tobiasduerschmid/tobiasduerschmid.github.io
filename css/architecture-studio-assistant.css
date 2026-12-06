@@ -379,6 +379,12 @@ body.sebook-layout #main-content .studio-chat-table th { background: var(--studi
   background: var(--studio-bg);
 }
 .studio-chat-diagram-canvas svg { display: block; margin-inline: auto; }
+@media screen {
+  /* Worker SVGs use ArchUML's light palette, even on Studio's themed canvas. */
+  html.dark-mode:not(.print-light-mode) .architecture-studio .studio-chat-diagram-canvas svg {
+    filter: invert(1) hue-rotate(180deg);
+  }
+}
 .studio-chat-diagram figcaption { font: inherit; color: var(--studio-muted); }
 .studio-chat-diagram details { margin-block-start: .4em; }
 .studio-assistant-transcript > [data-chat-proposal] {
@@ -388,6 +394,55 @@ body.sebook-layout #main-content .studio-chat-table th { background: var(--studi
   border-radius: .4em;
 }
 .studio-assistant-transcript > [data-chat-proposal] > * + * { margin-block-start: .5em; }
+.architecture-studio .studio-chat-evidence {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.architecture-studio .studio-chat-evidence [data-evidence-notice] {
+  margin-block: .5em;
+  color: var(--studio-muted);
+}
+.architecture-studio .studio-chat-evidence [data-evidence-metrics] > * + * { margin-block-start: .6em; }
+.architecture-studio .studio-chat-evidence .studio-evidence-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.architecture-studio .studio-evidence-list > li {
+  margin: 0;
+  padding: .45em 0;
+  border-block-start: 1px solid var(--studio-divider);
+  line-height: 1.45;
+}
+.studio-evidence-line {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .15em .6em;
+}
+.studio-evidence-line + .studio-evidence-line { margin-block-start: .16em; }
+.studio-evidence-line > * { min-inline-size: 0; }
+.studio-evidence-delta { color: var(--studio-muted); }
+.studio-evidence-badge {
+  display: inline-block;
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  border-radius: .35em;
+  padding: .06em .42em;
+  background: var(--studio-surface);
+  color: var(--studio-muted);
+  font-weight: 650;
+  line-height: 1.4;
+}
+.studio-evidence-badge[data-result="better"] {
+  color: var(--proposal-added-ink);
+  background: var(--proposal-added-bg);
+}
+.studio-evidence-badge[data-result="worse"] {
+  color: var(--proposal-removed-ink);
+  background: var(--proposal-removed-bg);
+}
 .studio-assistant-window [data-chat-compose] {
   margin: 0;
   padding: 0;

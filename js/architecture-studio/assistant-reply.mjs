@@ -34,7 +34,7 @@ export async function renderAssistantReply(body, source, signal) {
     if ('text' in part) appendProse(body, part.text, headings);
     else {
       const { drawAssistantDiagram } = await import('./assistant-diagrams.mjs');
-      descriptions.push(await drawAssistantDiagram(body, part, signal));
+      descriptions.push(await drawAssistantDiagram(body, part, signal, descriptions.length));
     }
   }
   signal.throwIfAborted();

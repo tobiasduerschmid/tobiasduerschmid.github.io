@@ -125,7 +125,8 @@ This is a snapshot to help you spot duplicates and pick the right category — *
 - `se-gym-workout-fullscreen` — optional fullscreen for workout launches; off by default
 - `se-gym`, `se-gym-active`, `se-gym-timed-practice`, `se-gym-timer-mode`, `se-gym-timer-total-minutes`, `se-gym-timer-seconds-per-question`, `analyze-performance`, `se-gym-show-difficulty`, `se-gym-show-workout-hero`, `se-gym-active-difficulties`
 
-**localStorage — static (13):**
+**localStorage — static (14):**
+- `architecture-studio-spending` — project titles, local spending estimates, message and unpriced request counts, project and global budgets and the optional stop setting. Managed in Assistant options and cleared on /cookies/.
 - `prefersReducedMotion`
 - `abbr-underlines`
 - `cap_volume`, `cap_speed`

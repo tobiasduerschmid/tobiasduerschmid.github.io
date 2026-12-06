@@ -1,12 +1,12 @@
 import { criterionParts, reviewSections, storyParts } from './review-schema.mjs';
 import { scenarioChecks, scenarioMetrics } from './scenario-checks.mjs';
 import { inspectArchitecture, validateArchitecture } from './analysis.mjs';
-import { canonicalJson } from './comparison-runs.mjs';
+import { canonicalJson, comparableResult } from './comparison-runs.mjs';
 import { estimate, finePercent } from './result-numbers.mjs';
 import { parseDesignDsl, printDesignDsl } from './studio-dsl.mjs';
 import { studioDslReference } from './studio-dsl-reference.mjs';
 import { maximumSourceLength } from './studio-dsl-syntax.mjs';
-import { comparisonTable, versionOutcomes } from './version-comparison.mjs';
+import { comparisonModel, comparisonTable, versionOutcomes } from './version-comparison.mjs';
 import { simulateInWorker } from './assistant-simulation.mjs';
 import { viewEvidence } from './assistant-view.mjs';
 import { tokens } from './assistant-tokens.mjs';
@@ -138,6 +138,35 @@ function inspection(entry) {
   return entry.inspection;
 }
 
+function compareEntries(baseline, candidate) {
+  return comparisonTable([baseline, candidate].map(item => ({ ...item, inspection: inspection(item) })));
+}
+
+// Keep only the two designs and the readings needed for an optional local
+// comparison. The assistant's workspace, candidate DSL and editor stay intact.
+function proposalEvidence(baseline, candidate, simulate) {
+  const settings = baseline.design.experiment;
+  const matches = experiment => canonicalJson(experiment) === canonicalJson(settings);
+  const sameSettings = matches(candidate.design.experiment) &&
+    [baseline, candidate].every(entry => !entry.result || matches(entry.result.experiment));
+  const evidence = { baseline: simulationSummary(baseline), candidate: simulationSummary(candidate), sameSettings };
+  if (baseline.result && candidate.result && sameSettings) {
+    return { ...evidence, comparison: compareEntries(baseline, candidate) };
+  }
+  const reusable = result => result && matches(result.experiment) ? comparableResult(result) : null;
+  const before = { design: baseline.design, result: reusable(baseline.result) };
+  const after = { design: comparisonModel(candidate.design, settings), result: reusable(candidate.result) };
+  return { ...evidence, async compare(signal) {
+    for (const entry of [before, after]) {
+      signal.throwIfAborted();
+      if (!entry.result) entry.result = comparableResult(await simulate(entry.design, signal));
+    }
+    signal.throwIfAborted();
+    return { baseline: simulationSummary(before), candidate: simulationSummary(after),
+      sameSettings, comparison: compareEntries(before, after) };
+  } };
+}
+
 /** The executable model includes nested assemblies and tactic-generated replicas. */
 function failureAssumptions(entry) {
   const { hosts, instances } = inspection(entry).model;
@@ -151,15 +180,17 @@ function failureAssumptions(entry) {
 }
 
 function recordedFindings(name, entry) {
-  if (!entry.result) return [name + ': no completed simulation.'];
+  if (!entry.result) return name + ' · no completed simulation.';
   const { outcomes, availability, experiment } = simulationSummary(entry);
-  const lines = [name + ': ' + experiment.replications + ' run(s), horizon ' + experiment.horizonMs + ' ms.'];
+  const lines = [name + ' · ' + experiment.replications + ' run(s), horizon ' + experiment.horizonMs + ' ms.'];
   for (const [index, workload] of availability.entries()) {
     const share = estimate(workload.simulatedReadiness);
     if (share !== null) lines.push(workload.id + ' was ready for ' + finePercent(share) + ' of the simulated time.');
     lines.push(outcomes[index].headline);
+    const latency = outcomes[index].latency.typicalMs;
+    if (Number.isFinite(latency)) lines.push('Mean latency was ' + Number(latency.toPrecision(5)) + ' ms.');
   }
-  return lines;
+  return lines.join(' ');
 }
 
 function sourceFor(name, entry, baseline) {
@@ -183,7 +214,7 @@ function sourceFor(name, entry, baseline) {
     if (canonicalJson(entry.result.experiment) !== canonicalJson(baseline.result.experiment)) {
       throw new Error('Experiment settings differ. Read each result individually or simulate a candidate with the baseline settings for a controlled comparison.');
     }
-    return comparisonTable([baseline, entry].map(item => ({ ...item, inspection: inspection(item) })));
+    return compareEntries(baseline, entry);
   }
   throw new Error('Choose a declared studio source.');
 }
@@ -301,8 +332,7 @@ export function createAssistantWorkspace({ design, result, simulate = simulateIn
       if (!proposal) return null;
       const { entry, reason } = proposal;
       // Display the engine's own measurements alongside the assistant's explanation.
-      return { design: entry.design, dsl: entry.dsl, reason,
-        baseline: simulationSummary(baseline), candidate: simulationSummary(entry) };
+      return { design: entry.design, dsl: entry.dsl, reason, ...proposalEvidence(baseline, entry, simulate) };
     },
     viewContext: view => {
       if (!view && !chats) return;
@@ -316,34 +346,43 @@ export function createAssistantWorkspace({ design, result, simulate = simulateIn
       ...contextSummary(baseline),
     }),
     resumeOverview() {
-      const measured = [...entries].filter(([id, entry]) => id !== 'baseline' && entry.result).slice(-4);
-      const reviewed = new Map([['baseline', baseline], ...measured]);
+      const measured = [...entries].filter(([id, entry]) => id !== 'baseline' && entry.result);
+      const reviewed = new Map([['baseline', baseline], ...measured.slice(-12)]);
       if (proposal) reviewed.set(proposal.designId, proposal.entry);
+      // Keep results for a batch of alternatives together. Bound the number
+      // of workload readings when many designs and workloads are present.
+      const workloadLimit = Math.max(1, Math.min(8, Math.floor(48 / reviewed.size)));
       return {
         designIds: entries.size === 1 ? 'baseline' : 'baseline, candidate-1 through candidate-' + (entries.size - 1),
+        earlierSimulatedIds: measured.slice(0, -12).map(([id]) => id),
         proposedDesignId: proposal?.designId ?? null,
         simulations: [...reviewed].map(([id, entry]) => {
           if (!entry.result) return { id, measured: false };
           const summary = simulationSummary(entry);
-          return { id, measured: true, experiment: summary.experiment, additionalWorkloads: Math.max(0, summary.outcomes.length - 8),
-            workloads: summary.outcomes.slice(0, 8).map((outcome, index) => ({
-            id: outcome.id, meanLatencyMs: outcome.latency.typicalMs, onTimeShare: outcome.onTimeShare,
-            simulatedReadiness: estimate(summary.availability[index].simulatedReadiness),
-          })) };
+          return {
+            id, measured: true, experiment: summary.experiment, additionalWorkloads: Math.max(0, summary.outcomes.length - workloadLimit),
+            workloads: summary.outcomes.slice(0, workloadLimit).map((outcome, index) => ({
+              id: outcome.id, meanLatencyMs: outcome.latency.typicalMs, onTimeShare: outcome.onTimeShare,
+              simulatedReadiness: estimate(summary.availability[index].simulatedReadiness),
+            })),
+          };
         }),
       };
     },
     localSummary(reason) {
-      const lines = ['Architecture Studio results for ' + design.title + '.',
-        'The provider could not finish its explanation. ' + reason, ...recordedFindings('Baseline', baseline)];
+      const lines = [reason + ' Choose **Continue analysis** to resume with the work saved in this chat.',
+        '', 'Architecture Studio results for ' + design.title + '.', '', '- ' + recordedFindings('Baseline', baseline)];
+      for (const [id, entry] of entries) {
+        if (entry === baseline || (!entry.result && entry !== proposal?.entry)) continue;
+        lines.push('- ' + recordedFindings(entry === proposal?.entry ? id + ' (proposed)' : id, entry));
+      }
+      lines.push('');
       const faults = failureAssumptions(baseline);
       if (!faults.hostsWithFailureLaws.length && !faults.componentsWithFailureLaws.length) {
         lines.push('The design models no host or component failures. To evaluate outage recovery, choose a critical dependency and model a failure and repair assumption for it before comparing alternatives.');
       } else {
         lines.push('Modeled failure sources: ' + [...faults.hostsWithFailureLaws, ...faults.componentsWithFailureLaws].map(item => item.id).join(', ') + '.');
       }
-      const candidate = proposal?.entry ?? [...entries.values()].reverse().find(entry => entry !== baseline && entry.result);
-      if (candidate) lines.push(...recordedFindings(proposal ? 'Proposed design' : 'Last simulated candidate', candidate));
       return lines.join('\n');
     },
   };

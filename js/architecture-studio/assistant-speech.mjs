@@ -60,7 +60,7 @@ export function mountAssistantSpeech(root, summarize) {
       showPlaybackAction();
       status.textContent = 'Preparing a spoken summary…';
       try {
-        const summary = await summarize(latest.source, request.signal);
+        const summary = await summarize(latest.source, request.signal, latest.spending);
         if (request.signal.aborted) return;
         latest.spoken = summary.trim();
         if (!latest.spoken) throw new Error('The provider returned an empty spoken summary.');

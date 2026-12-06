@@ -41,6 +41,39 @@ for (const provider of ['openai', 'anthropic']) {
   });
 }
 
+for (const [provider, model, effort, expected] of [
+  ['openai', 'gpt-4.1-mini', 'high', {}],
+  ['openai', 'gpt-5.4', 'none', { reasoning: { effort: 'none' } }],
+  ['openai', 'gpt-5.5', '', {}],
+  ['openai', 'gpt-5.5', 'medium', { reasoning: { effort: 'medium' } }],
+  ['openai', 'gpt-5.6-sol', 'max', { reasoning: { effort: 'max' } }],
+  ['openai', 'gpt-6.2-sol', 'none', {}],
+  ['openai', 'unknown-model', 'high', {}],
+  ['anthropic', 'claude-sonnet-4-6', 'xhigh', {}],
+  ['anthropic', 'claude-sonnet-5', 'none', { thinking: { type: 'disabled' } }],
+  ['anthropic', 'claude-sonnet-5-5', 'none', {}],
+  ['anthropic', 'claude-sonnet-5-5', 'between_tools', { thinking: { type: 'between_tools' } }],
+  ['anthropic', 'claude-sonnet-5-5', 'low', { thinking: { type: 'adaptive' }, output_config: { effort: 'low' } }],
+]) {
+  test(model + ' validates ' + (effort || 'default') + ' effort throughout a simulation', async () => {
+    const { runAssistant } = await protocol;
+    const requests = [];
+    const input = { replicas: 2 };
+    const content = [{ type: 'text', text: 'Compare latency.' }];
+    const replies = provider === 'openai' ? [
+      { output: [{ type: 'function_call', call_id: 'one', name: 'simulate', arguments: JSON.stringify(input) }] },
+      { output: [{ type: 'message', content }] },
+    ] : [
+      { content: [{ type: 'tool_use', id: 'one', name: 'simulate', input }] }, { content },
+    ];
+    await runAssistant({ ...common, provider, model, effort }, recordFetch(replies, requests));
+    assert.equal(requests.length, 2);
+    for (const { payload } of requests) {
+      for (const key of ['reasoning', 'thinking', 'output_config']) assert.deepEqual(payload[key], expected[key]);
+    }
+  });
+}
+
 test('cancelling before spoken summarization makes no provider request', async () => {
   const { summarizeForSpeech } = await import('../../js/architecture-studio/assistant-session.mjs');
   await assert.rejects(summarizeForSpeech({
@@ -222,4 +255,20 @@ test('Anthropic paginates by cursor and keeps credentials on its own origin', as
   });
   assert.equal(urls.length, 2);
   assert.deepEqual(models, [{ id: 'one', label: 'One' }, { id: 'two', label: 'Two' }]);
+});
+
+test('a Claude billing 400 is actionable and never retried or echoed', async () => {
+  const { runAssistant } = await protocol;
+  let sent = 0;
+  await assert.rejects(runAssistant({ ...common, provider: 'anthropic', model: 'claude-sonnet-5-5' }, async () => {
+    sent++;
+    return Response.json({ error: { type: 'invalid_request_error',
+      message: 'Your credit balance is too low. ' + common.apiKey + ' PRIVATE DESIGN' } }, { status: 400 });
+  }), error => {
+    assert.match(error.message, /credit balance/);
+    assert.ok(!error.message.includes(common.apiKey));
+    assert.doesNotMatch(error.message, /PRIVATE DESIGN/);
+    return true;
+  });
+  assert.equal(sent, 1);
 });

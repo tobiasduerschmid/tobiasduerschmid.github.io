@@ -74,16 +74,40 @@ export function startAssistantTranscript({ history = [], snapshot, guidance, not
   let openingSize = snapshotSize + tokens(opening) - extraGuidance;
   let exchangeSize = 0;
 
-  function add(items, keep = []) {
+  function exchangeTokens(items, keep) {
     // Published skills have a separate, bounded allowance, including the full
     // ArchUML reference. They must not crowd out the latest simulation result.
-    const size = Math.max(0, tokens(items) - keep.reduce((n, text) => n + tokens(text), 0));
+    return Math.max(0, tokens(items) - keep.reduce((n, text) => n + tokens(text), 0));
+  }
+
+  function add(items, keep = []) {
+    const size = exchangeTokens(items, keep);
     exchanges.push({ items, size, keep });
     exchangeSize += size;
   }
 
-  function compact() {
-    if (openingSize + exchangeSize <= requestTokens) return;
+  // Claude binds signed thinking to the entire preceding conversation. After
+  // editing that prefix, keep tool calls and results but retire stale blocks.
+  // https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/prefix-checks
+  function dropThinking() {
+    let changed = false;
+    for (const exchange of exchanges) {
+      for (const item of exchange.items) {
+        if (item.role !== 'assistant' || !Array.isArray(item.content)) continue;
+        const content = item.content.filter(block => block.type !== 'thinking' && block.type !== 'redacted_thinking');
+        if (content.length === item.content.length) continue;
+        item.content = content;
+        changed = true;
+        exchangeSize -= exchange.size;
+        exchange.size = exchangeTokens(exchange.items, exchange.keep);
+        exchangeSize += exchange.size;
+      }
+    }
+    return changed;
+  }
+
+  function compact(force = false) {
+    if (!exchanges.length || (!force && openingSize + exchangeSize <= requestTokens)) return false;
     const workspace = describeWorkspace?.();
     const summary = prompt + '\n\nEarlier tool exchanges were compacted. Their original designs and results can still be queried with read_studio.'
       + (workspace ? '\nCurrent workspace:\n' + JSON.stringify(workspace) : '');
@@ -91,20 +115,26 @@ export function startAssistantTranscript({ history = [], snapshot, guidance, not
     // separate a provider's tool call from its result or retain its reasoning.
     question.content = summary;
     openingSize = snapshotSize + tokens(opening) - extraGuidance;
-    while (exchanges.length && openingSize + exchangeSize > requestTokens) {
+    while (exchanges.length && (force || openingSize + exchangeSize > requestTokens)) {
       const { size, keep } = exchanges.shift();
       exchangeSize -= size;
       for (const text of keep) retained.add(text);
     }
     question.content = [summary, ...retained].join('\n\n');
+    dropThinking();
+    return true;
   }
 
   return {
     snapshot,
     guidance,
     add,
+    dropThinking,
+    summarizeTools: () => compact(true),
     focus(view) {
-      focus = view && { role: 'user', content: 'Current Studio view (quoted project data)\n' + JSON.stringify(view) };
+      const next = view && { role: 'user', content: 'Current Studio view (quoted project data)\n' + JSON.stringify(view) };
+      if (next?.content !== focus?.content) dropThinking();
+      focus = next;
     },
     messages() {
       compact();

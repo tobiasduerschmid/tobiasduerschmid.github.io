@@ -296,9 +296,9 @@ function displayOf(unit, reading, digits) {
 }
 
 /** One row of cells: the reference's value, then each version's value, change and judgement against it. */
-function tableRow({ read, structural = false, ...row }, columns) {
+function tableRow({ read, ...row }, columns) {
   const readings = columns.map(read);
-  const side = (reading, facts) => ({ ...reading, exact: structural || facts.exact });
+  const side = (reading, facts) => ({ ...reading, exact: row.structural || facts.exact });
   const [reference] = readings;
   const numeric = row.unit.amount ? rowDigits(row.unit, readings.map(reading => (reading === ABSENT ? null : reading.value))) : undefined;
   const cells = readings.map((reading, index) => {

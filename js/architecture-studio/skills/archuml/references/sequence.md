@@ -2,6 +2,8 @@
 
 A lifeline is an instance. Use participant id: Type even for a component. Reserve --> for a return to the caller of an outstanding synchronous -> call. A separate asynchronous acknowledgment uses ->>. Use loop [condition] or alt [condition] with else [condition] and close the fragment with end.
 
+Keep each arrow label to an operation or event. For a recovery scenario, use a self-message such as worker -> worker : resumeProcessing() only if that operation exists. Put elapsed time, the measured target and any gap in coverage in the caption or surrounding prose. If only host repair was measured, leave backlog completion explicitly unknown.
+
 ```archuml-sequence
 @startuml
 caption: The desk can acknowledge acceptance before the display receives the cue.

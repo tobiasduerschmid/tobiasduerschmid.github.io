@@ -616,6 +616,11 @@ info_nav_title: "Browser storage"
         <td class="status-cell"></td>
         <td class="action-cell"></td>
       </tr>
+      <tr data-storage="localStorage" data-key="architecture-studio-spending">
+        <td class="storage-key">architecture-studio-spending</td>
+        <td>Architecture Studio’s project titles, estimated spending, counts of unpriced requests and optional budgets in this browser. Stored until cleared. Deleting this entry resets all Studio spending and budget limits. Public Models.dev and fallback LiteLLM (GitHub) catalogs are fetched without credentials or project data.</td>
+        <td class="status-cell"></td><td class="action-cell"></td>
+      </tr>
       <tr data-storage="localStorage" data-key="architecture-studio-auto-run">
         <td class="storage-key">architecture-studio-auto-run</td>
         <td>Set to <code>0</code> only after you turn off the <strong>Auto-run simulation</strong> switch beside Run. Auto-run is on by default (absent): the Studio re-runs the simulation in the background after each change to the design.</td>
@@ -630,7 +635,7 @@ info_nav_title: "Browser storage"
       </tr>
       <tr data-storage="cookie" data-key="architecture-studio-assistant-connection">
         <td class="storage-key">architecture-studio-assistant-connection</td>
-        <td>The provider and model ID you chose in Assistant options, including a custom or account-specific model. Opening chat uses this selection to find the matching encrypted key in this browser. Saved for one year across the site with SameSite=Lax and Secure on HTTPS.</td>
+        <td>The provider, model ID and optional reasoning effort you chose in Assistant options, including a custom or account-specific model. Opening chat uses this selection to find the matching encrypted key in this browser. Saved for one year across the site with SameSite=Lax and Secure on HTTPS.</td>
         <td class="status-cell"></td><td class="action-cell"></td>
       </tr>
       <tr data-storage="cookie" data-key="architecture-studio-assistant-auto-read">

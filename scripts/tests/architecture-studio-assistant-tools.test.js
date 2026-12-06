@@ -33,8 +33,29 @@ test('a candidate runs on its own DSL and is proposed without touching the open 
   assert.equal(proposal.design.networkLinks[0].bandwidthMbps, 2);
   assert.match(proposal.dsl, /Bandwidth 2 Mbps/);
   assert.equal(proposal.reason, 'Reduce transfer time on the uplink.');
+  assert.deepEqual(proposal.comparison, table, 'chat and the assistant compare the same measurements');
   assert.deepEqual(studio.design, original);
   assert.equal(studio.result.simulated.workloads[0].latency.meanMs, 20.5);
+});
+
+test('chat can fill a missing run locally and compare both designs under the baseline settings', async () => {
+  const studio = await networkStudio({ includeRun: false });
+  const { designId } = await edit(studio, [changeBandwidth, { find: 'Seed 17;', replace: 'Seed 42;' }]);
+  await studio.executeTool('simulate_design', { designId });
+  await studio.executeTool('propose_design', { designId, reason: 'Faster transfer.' });
+  const proposal = studio.getProposal();
+  assert.equal(proposal.baseline.available, false);
+  assert.equal(proposal.candidate.experiment.seed, 42);
+  assert.ok(!proposal.comparison);
+  const matched = await proposal.compare(studio.controller.signal);
+  assert.equal(matched.baseline.experiment.seed, 17);
+  assert.equal(matched.candidate.experiment.seed, 17);
+  const latency = matched.comparison.groups.flatMap(group => group.rows).find(row => row.id === 'mean-latency');
+  assert.equal(latency.cells[1].judgement, 'better');
+  assert.equal(latency.cells[1].change, '6 ms less');
+  assert.equal(proposal.design.experiment.seed, 42);
+  assert.equal(studio.getProposal().candidate.experiment.seed, 42);
+  assert.equal(studio.getProposal().baseline.available, false);
 });
 
 test('the assistant can retrieve the entire existing run, one field, and an applicable executable definition', async () => {

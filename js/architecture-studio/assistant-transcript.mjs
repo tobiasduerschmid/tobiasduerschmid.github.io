@@ -72,7 +72,7 @@ export function mountAssistantTranscript(viewport, latest) {
     return { entry, body };
   }
 
-  async function showReply(text, signal) {
+  async function showReply(text, signal, spending) {
     const turn = pending;
     signal.throwIfAborted();
     let reading;
@@ -90,6 +90,9 @@ export function mountAssistantTranscript(viewport, latest) {
     }
     signal.throwIfAborted();
     pending = undefined;
+    const receipt = turn.entry.ownerDocument.createElement('span');
+    spending.attach(receipt);
+    turn.entry.append(receipt);
     const y = turn.body.getBoundingClientRect().top;
     const bounds = viewport.getBoundingClientRect();
     if (!viewport.getClientRects().length || y < bounds.top - 2 || y > bounds.bottom - 4) {
