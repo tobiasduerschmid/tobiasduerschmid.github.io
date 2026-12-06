@@ -453,11 +453,12 @@ info_nav_title: "My Settings"
           <div>
             <p class="setting-name">Architecture Studio auto-run</p>
             <p class="setting-description">
-              When this is on, Architecture Studio re-runs the simulation in the
-              background a moment after you change the design, and the results
-              update wherever you show them, without pressing Run. The
-              <strong>Auto-run simulation</strong> switch beside Run changes it
-              too. Stored as <code>architecture-studio-auto-run</code>.
+              When this is on (the default), Architecture Studio re-runs the
+              simulation in the background a moment after you change the design,
+              and the results update wherever you show them, without pressing
+              Run. The <strong>Auto-run simulation</strong> switch beside Run
+              changes it too. Turning it off is stored as
+              <code>architecture-studio-auto-run</code>.
             </p>
           </div>
           <div class="setting-control">
@@ -468,6 +469,48 @@ info_nav_title: "My Settings"
                 <span class="slider round"></span>
               </label>
               <span class="setting-toggle-status" id="setting-architecture-studio-auto-run-status" aria-hidden="true"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <p class="setting-name">Architecture Studio overlays</p>
+            <p class="setting-description">
+              The rows Architecture Studio adds to each card in Architecture and
+              Deployment: where it is deployed (Allocation), the workloads that
+              reach it (Workloads), and what the last run measured (Results).
+              The <strong>Overlays</strong> list in the canvas panel changes
+              them too. Stored as <code>architecture-studio-overlays</code>.
+            </p>
+          </div>
+          <div class="setting-control">
+            <div class="setting-toggle-row">
+              <label class="switch">
+                <span class="sr-only">Allocation overlay</span>
+                <input type="checkbox" id="setting-architecture-studio-overlay-allocation" data-setting="architectureStudioOverlay" data-overlay-kind="allocation" data-status-target="setting-architecture-studio-overlay-allocation-status" aria-label="Allocation overlay">
+                <span class="slider round"></span>
+              </label>
+              <span class="setting-toggle-status" id="setting-architecture-studio-overlay-allocation-status" aria-hidden="true"></span>
+              <span>Allocation</span>
+            </div>
+            <div class="setting-toggle-row">
+              <label class="switch">
+                <span class="sr-only">Workloads overlay</span>
+                <input type="checkbox" id="setting-architecture-studio-overlay-workloads" data-setting="architectureStudioOverlay" data-overlay-kind="workloads" data-status-target="setting-architecture-studio-overlay-workloads-status" aria-label="Workloads overlay">
+                <span class="slider round"></span>
+              </label>
+              <span class="setting-toggle-status" id="setting-architecture-studio-overlay-workloads-status" aria-hidden="true"></span>
+              <span>Workloads</span>
+            </div>
+            <div class="setting-toggle-row">
+              <label class="switch">
+                <span class="sr-only">Results overlay</span>
+                <input type="checkbox" id="setting-architecture-studio-overlay-results" data-setting="architectureStudioOverlay" data-overlay-kind="results" data-status-target="setting-architecture-studio-overlay-results-status" aria-label="Results overlay">
+                <span class="slider round"></span>
+              </label>
+              <span class="setting-toggle-status" id="setting-architecture-studio-overlay-results-status" aria-hidden="true"></span>
+              <span>Results</span>
             </div>
           </div>
         </div>
@@ -975,6 +1018,16 @@ info_nav_title: "My Settings"
     document.cookie = name + '=; max-age=0; path=/; SameSite=Lax';
   }
 
+  /** The Architecture Studio overlays stored as a JSON list; none when nothing (or nothing valid) is stored. */
+  function readStudioOverlays() {
+    try {
+      const stored = JSON.parse(readLS('architecture-studio-overlays') || '[]');
+      return Array.isArray(stored) ? stored : [];
+    } catch {
+      return [];
+    }
+  }
+
   function readLS(key) {
     try { return localStorage.getItem(key); } catch (e) { return null; }
   }
@@ -1192,7 +1245,11 @@ info_nav_title: "My Settings"
 
     setCheckbox('setting-tutorial-autosave', readLS('tutorial-autosave') !== 'false');
     setCheckbox('setting-tutorial-instructions-hidden', readLS('tutorial-instructions-hidden') === '1');
-    setCheckbox('setting-architecture-studio-auto-run', readLS('architecture-studio-auto-run') === '1');
+    setCheckbox('setting-architecture-studio-auto-run', readLS('architecture-studio-auto-run') !== '0');
+    const studioOverlays = readStudioOverlays();
+    for (const kind of ['allocation', 'workloads', 'results']) {
+      setCheckbox(`setting-architecture-studio-overlay-${kind}`, studioOverlays.includes(kind));
+    }
 
     var color = document.getElementById('setting-uml-color');
     if (color) color.value = normalizeColor(readCookie('uml-accent-color'));
@@ -1325,8 +1382,14 @@ info_nav_title: "My Settings"
       if (target.checked) writeLS('tutorial-instructions-hidden', '1');
       else clearLS('tutorial-instructions-hidden');
     } else if (setting === 'architectureStudioAutoRun') {
-      if (target.checked) writeLS('architecture-studio-auto-run', '1');
-      else clearLS('architecture-studio-auto-run');
+      if (target.checked) clearLS('architecture-studio-auto-run');
+      else writeLS('architecture-studio-auto-run', '0');
+    } else if (setting === 'architectureStudioOverlay') {
+      const checked = new Set(readStudioOverlays());
+      if (target.checked) checked.add(target.dataset.overlayKind);
+      else checked.delete(target.dataset.overlayKind);
+      writeLS('architecture-studio-overlays', JSON.stringify(['allocation', 'workloads', 'results'].filter(kind => checked.has(kind))));
+      announce('Architecture Studio overlays saved.');
       announce(target.checked ? 'Tutorials will open with their instructions hidden.' : 'Tutorials will open with their instructions shown.');
     } else if (setting === 'umlColor') {
       writeCookie('uml-accent-color', normalizeColor(target.value));

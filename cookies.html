@@ -618,7 +618,13 @@ info_nav_title: "Browser storage"
       </tr>
       <tr data-storage="localStorage" data-key="architecture-studio-auto-run">
         <td class="storage-key">architecture-studio-auto-run</td>
-        <td>Set to <code>1</code> only while the <strong>Auto-run simulation</strong> switch beside Run is on, so the Studio re-runs the simulation in the background after each change to the design. Absent while the switch is off.</td>
+        <td>Set to <code>0</code> only after you turn off the <strong>Auto-run simulation</strong> switch beside Run. Auto-run is on by default (absent): the Studio re-runs the simulation in the background after each change to the design.</td>
+        <td class="status-cell"></td>
+        <td class="action-cell"></td>
+      </tr>
+      <tr data-storage="localStorage" data-key="architecture-studio-overlays">
+        <td class="storage-key">architecture-studio-overlays</td>
+        <td>The diagram overlays you checked under <strong>Overlays</strong> in <a href="{{ '/SEBook/tools/architecture-studio' | relative_url }}">Architecture Studio</a> (Allocation, Workloads, Results), saved when you check or uncheck one so they come back on your next visit.</td>
         <td class="status-cell"></td>
         <td class="action-cell"></td>
       </tr>

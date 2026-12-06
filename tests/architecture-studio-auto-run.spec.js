@@ -8,6 +8,12 @@ const canvas = studio => studio.getByRole('region', { name: 'Diagram canvas', ex
 const autoRun = studio => button(studio.getByRole('group', { name: 'Run', exact: true }), 'Auto-run simulation');
 const overlaysOn = (studio, name) => canvas(studio).getByRole('group', { name: `Overlays on ${name}`, exact: true });
 const resultsRow = (studio, name) => overlaysOn(studio, name).locator('[data-overlay="results"]');
+/** Set the Auto-run switch to `on`, pressing it only when it is not so already (it is on by default). */
+async function setAutoRun(studio, on) {
+  const toggle = autoRun(studio);
+  if ((await toggle.getAttribute('aria-pressed')) !== String(on)) await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', String(on));
+}
 
 /** Run the relay once and come back to the diagram. */
 async function runOnce(studio) {
@@ -44,10 +50,15 @@ async function setProcessingTime(studio, ms) {
   await field.press('Enter');
 }
 
-test('the Auto-run switch appears beside Run once the design has run', async ({ page }) => {
+test('Auto-run is on by default and shows beside Run; turned off, it waits for the first run to show', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const studio = await openStudio(page);
-  await expect(autoRun(studio), 'nothing to re-run before the first run').toBeHidden();
+  // On by default, it shows from the start so it can be switched off before any run.
+  await expect(autoRun(studio)).toBeVisible();
+  await expect(autoRun(studio)).toHaveAttribute('aria-pressed', 'true');
+  await setAutoRun(studio, false);
+  await page.reload();
+  await expect(autoRun(studio), 'off, nothing to re-run before the first run').toBeHidden();
   await runOnce(studio);
   await expect(autoRun(studio)).toBeVisible();
   await expect(autoRun(studio)).toHaveAttribute('aria-pressed', 'false');
@@ -63,8 +74,7 @@ test('with Auto-run on, an edit updates the results in the background and the di
   await runOnce(studio);
   await showResultsOverlay(studio);
   const before = (await resultsRow(studio, 'decoder2').first().textContent()).trim();
-  await autoRun(studio).click();
-  await expect(autoRun(studio)).toHaveAttribute('aria-pressed', 'true');
+  await setAutoRun(studio, true);
 
   await setProcessingTime(studio, 100);
   // No Run press: the results come back on their own, on the diagram, without opening the Results sheet.
@@ -79,6 +89,8 @@ test('with Auto-run on, an edit updates the results in the background and the di
 test('the Results overlay stays on while results are stale and shows the next run without being checked again', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const studio = await openStudio(page);
+  // With Auto-run off, results stay stale after an edit until the next run.
+  await setAutoRun(studio, false);
   await runOnce(studio);
   await showResultsOverlay(studio);
   await expect(resultsRow(studio, 'decoder2')).not.toHaveCount(0);
@@ -92,17 +104,16 @@ test('the Results overlay stays on while results are stale and shows the next ru
   await expect(resultsRow(studio, 'decoder2'), 'the next run shows again by itself').not.toHaveCount(0);
 });
 
-test('Auto-run is remembered in this browser', async ({ page }) => {
+test('turning Auto-run off is remembered in this browser; on, the default, stores nothing', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const studio = await openStudio(page);
-  await runOnce(studio);
-  await autoRun(studio).click();
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('architecture-studio-auto-run'))).toBe('1');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('architecture-studio-auto-run'))).toBeNull();
+  await setAutoRun(studio, false);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('architecture-studio-auto-run'))).toBe('0');
   await page.reload();
-  // On, it shows from the start, so it can be switched off before any run.
-  await expect(autoRun(studio)).toBeVisible();
-  await expect(autoRun(studio)).toHaveAttribute('aria-pressed', 'true');
-  await autoRun(studio).click();
+  await runOnce(studio);
+  await expect(autoRun(studio)).toHaveAttribute('aria-pressed', 'false');
+  await setAutoRun(studio, true);
   await expect.poll(() => page.evaluate(() => localStorage.getItem('architecture-studio-auto-run'))).toBeNull();
 });
 
@@ -118,7 +129,7 @@ test('while Auto-run updates, results stay in place as placeholders, so nothing 
   await runOnce(studio);
   await showResultsOverlay(studio);
   const before = await cardBoxes(studio);
-  await autoRun(studio).click();
+  await setAutoRun(studio, true);
   // Watch every frame: the decoder2 card must never lose its results row, and no card may change size.
   await page.evaluate(() => {
     window.studioJitter = [];
@@ -147,10 +158,9 @@ test('turning Auto-run off while results wait hides them as stale', async ({ pag
   const studio = await openStudio(page);
   await runOnce(studio);
   await showResultsOverlay(studio);
-  await autoRun(studio).click();
+  await setAutoRun(studio, true);
   await setProcessingTime(studio, 200);
-  await autoRun(studio).click();
-  await expect(autoRun(studio)).toHaveAttribute('aria-pressed', 'false');
+  await setAutoRun(studio, false);
   await expect(resultsRow(studio, 'decoder2')).toHaveCount(0);
   await expect(studio.locator('[data-studio-results]')).not.toHaveAttribute('aria-busy', 'true');
 });
