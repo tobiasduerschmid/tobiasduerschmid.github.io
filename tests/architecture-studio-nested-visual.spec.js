@@ -1,5 +1,5 @@
 const { expect, test } = require('@playwright/test');
-const { chooseView, closeMenu, openMenu, paletteTool, showAllMeasurements } = require('./helpers/architecture-studio');
+const { chooseView, closeMenu, openMenu, paletteTool, showAllMeasurements, withAutoRunOff } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 
 const studioPath = '/SEBook/tools/architecture-studio';
@@ -119,6 +119,7 @@ async function download(studio) {
 }
 
 test('a visually authored reusable assembly preserves its shared placement and serial timing after export and import', async ({ page, browser }) => {
+  await withAutoRunOff(page);
   const studio = await openStudio(page);
   const canvas = canvasFor(studio);
   await openMenu(studio);

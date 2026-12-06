@@ -1,5 +1,5 @@
 const { expect, test } = require('@playwright/test');
-const { chooseView, openMenu, paletteTool, showAllMeasurements } = require('./helpers/architecture-studio');
+const { chooseView, openMenu, paletteTool, showAllMeasurements, withAutoRunOff } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 
 const button = (root, name) => root.getByRole('button', { name, exact: typeof name === 'string' });
@@ -206,6 +206,7 @@ test('selecting a duplicate milestone error opens its exact draft field', async 
 });
 
 test('a new graphical publish–subscribe design can be repaired, deployed and run across two devices', async ({ page }) => {
+  await withAutoRunOff(page);
   test.setTimeout(90_000);
   const studio = await blankDesign(page);
   const drawing = canvas(studio);

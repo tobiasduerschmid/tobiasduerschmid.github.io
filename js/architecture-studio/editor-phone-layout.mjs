@@ -1,7 +1,8 @@
 /**
  * The moves of the phone layout (spec section 9, css/architecture-studio-phone.css). On a phone a few controls change
  * places, so each keeps one place in the reading order and needs no copy:
- * - the design name heads the Menu, then its *Find*, the Version control, *Run readiness* and the simulation help;
+ * - the design name heads the Menu, then its *Find*, the Version control, *Run readiness*, the simulation help and
+ *   *Auto-run simulation*;
  * - the design path goes below the top bar;
  * - the canvas panel keeps *Undo*, *Redo*, *Fit* and *More canvas actions*, under which go the zoom, *Overlays*, the
  *   canvas help and *Hide panels*.
@@ -19,6 +20,8 @@ export function createStudioPhoneLayout(root) {
     [get('[data-studio-version]'), element => menuHead.append(element)],
     [get('[data-studio-readiness]'), element => menuHead.append(element)],
     [get('[data-studio-hint="run"]'), element => menuHead.append(element)],
+    // Auto-run (on by default, so it shows from the start) joins them: the phone's top bar has room for Run only.
+    [get('[data-studio-auto-run]'), element => menuHead.append(element)],
     [get('[data-studio-guide]'), element => topRow.after(element)],
     [get('[data-studio-canvas-controls] .studio-zoom'), element => more.prepend(element)],
     [get('[data-studio-overlays]'), element => more.append(element)],

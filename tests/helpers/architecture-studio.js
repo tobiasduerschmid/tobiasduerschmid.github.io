@@ -286,7 +286,15 @@ async function showText(studio, on = true) {
   await expect(text).toHaveAttribute('aria-pressed', String(on));
 }
 
+/**
+ * Turn Auto-run off for this test before the Studio loads (it is on by default): for tests about what happens while
+ * results are stale, which Auto-run would refresh by itself.
+ */
+async function withAutoRunOff(page) {
+  await page.addInitScript(() => localStorage.setItem('architecture-studio-auto-run', '0'));
+}
+
 module.exports = {
-  canvasTool, chooseView, closeMenu, expectDesignName, menuToggle, openCanvasCorner, closeVersions, deleteOpenVersion, loadExample, newDesign, newVersion, openMenu, openStudio, openVersion,
+  withAutoRunOff, canvasTool, chooseView, closeMenu, expectDesignName, menuToggle, openCanvasCorner, closeVersions, deleteOpenVersion, loadExample, newDesign, newVersion, openMenu, openStudio, openVersion,
   paletteTool, renameOpenVersion, showProperties, showAllMeasurements, showText, showVersions, versionSummary, viewButton, viewControl,
 };

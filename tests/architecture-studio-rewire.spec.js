@@ -1,5 +1,5 @@
 const { expect, test } = require('@playwright/test');
-const { chooseView, closeMenu, expectDesignName, openMenu, showAllMeasurements, showText } = require('./helpers/architecture-studio');
+const { chooseView, closeMenu, expectDesignName, openMenu, showAllMeasurements, showText, withAutoRunOff } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 
 const studioPath = '/SEBook/tools/architecture-studio';
@@ -191,6 +191,7 @@ test('dragging a dispatch destination preserves the selected branch weight, dela
 });
 
 test('dragging a queued source changes the next simulation in one undoable edit', async ({ page }) => {
+  await withAutoRunOff(page);
   await page.setViewportSize({ width: 1560, height: 1000 });
   const pipeline = await example('pipeline');
   pipeline.title = 'Switchable inspection';

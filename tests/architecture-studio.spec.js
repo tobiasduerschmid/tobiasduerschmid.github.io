@@ -1,5 +1,5 @@
 const { expect, test } = require('@playwright/test');
-const { chooseView, menuToggle, openMenu, showAllMeasurements, viewButton } = require('./helpers/architecture-studio');
+const { chooseView, menuToggle, openMenu, showAllMeasurements, viewButton, withAutoRunOff } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 
 const studioPath = '/SEBook/tools/architecture-studio';
@@ -127,6 +127,7 @@ test('the Tools index leads to an interactive architecture design', async ({ pag
 });
 
 test('editing handler duration invalidates the existing run and changes the simulated latency', async ({ page }) => {
+  await withAutoRunOff(page);
   const studio = await openTimingDesign(page, 'Timing experiment');
   await runSimulation(studio);
   await expectMetric(latencyTable(studio), 'request', 'Mean (ms)', '10');
