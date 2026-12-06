@@ -2,7 +2,7 @@ import { canonicalJson, runKey } from './comparison-runs.mjs';
 import { resultFindings, timeRows, hostRows } from './result-findings.mjs';
 import { estimate } from './result-numbers.mjs';
 import { scenarioChecks } from './scenario-checks.mjs';
-import { versionOutcomes } from './version-comparison.mjs';
+import { comparisonTable, versionOutcomes } from './version-comparison.mjs';
 
 // Each provider group owns its own in-memory runs. The engine cannot change
 // during that group's lifetime. Keep the full trace available for follow-ups.
@@ -66,6 +66,57 @@ export function diagnosis(entry, inspection, failures) {
   };
 }
 
+// A different stream of arrivals can affect every workload through contention.
+// Changes to what we observe only affect the rows that use that measurement.
+function offeredLoad({ design }) {
+  return canonicalJson(Object.fromEntries((design.workloads ?? []).map(workload => {
+    const { id, completion, deadlineMs, onTimeTarget, assertions, observations, ...input } = workload;
+    return [id, input];
+  })));
+}
+
+function milestone(workload, id) {
+  const observation = workload.observations?.find(item => item.id === id);
+  if (!observation) return null;
+  return canonicalJson({ output: observation.output, deadlineMs: observation.deadlineMs ?? workload.deadlineMs,
+    requestClasses: observation.requestClasses?.slice().sort() });
+}
+
+function sameMeasure(before, after, metric) {
+  if (!before || !after) return false;
+  if (metric.startsWith('on-time:')) {
+    const id = metric.slice('on-time:'.length);
+    return milestone(before, id) === milestone(after, id);
+  }
+  if (before.completion !== after.completion) return false;
+  if (metric === 'on-time-share') return before.deadlineMs === after.deadlineMs;
+  // Throughput counts successful completions, including the workload's output checks.
+  if (metric === 'completed-per-second') {
+    const checks = workload => canonicalJson((workload.assertions ?? []).map(canonicalJson).sort());
+    return checks(before) === checks(after);
+  }
+  return true;
+}
+
+/** Share the same per-measure decisions between the proposal panel, agent tools and alternative summaries. */
+export function proposalComparison(baseline, candidate) {
+  const table = comparisonTable([baseline, candidate]);
+  const loadChanged = offeredLoad(baseline) !== offeredLoad(candidate);
+  const byId = entry => new Map((entry.design.workloads ?? []).map(workload => [workload.id, workload]));
+  const before = byId(baseline);
+  const after = byId(candidate);
+  for (const group of table.groups) {
+    for (const row of group.rows) {
+      const proposed = row.cells[1];
+      if (row.structural || !proposed.judgement) continue;
+      const id = group.id.startsWith('performance:') ? group.id.slice('performance:'.length)
+        : row.id.startsWith('readiness:') ? row.id.slice('readiness:'.length) : null;
+      if (loadChanged || (id && !sameMeasure(before.get(id), after.get(id), row.id))) proposed.judgement = 'unmatched';
+    }
+  }
+  return { ...table, loadChanged };
+}
+
 // Use the same uncertainty judgements as Compare versions. A missing reading
 // on only one side, an overlapping interval or a different workload cannot
 // establish dominance. Measures absent from both sides provide no evidence.
@@ -93,7 +144,8 @@ export function compareExperiments(baseline, candidates, compare) {
     if (error) return { error };
     const { groups } = compare(baseline, entry);
     const differences = groups.flatMap(group => group.notes.filter(Boolean));
-    if (canonicalJson(baseline.design.review?.scenarios ?? []) !== canonicalJson(entry.design.review?.scenarios ?? [])) {
+    const scenariosChanged = canonicalJson(baseline.design.review?.scenarios ?? []) !== canonicalJson(entry.design.review?.scenarios ?? []);
+    if (scenariosChanged) {
       differences.push('The quality scenarios or their targets changed. Evaluate against the original requirements.');
     }
     if (!differences.length && !factor) comparable.set(designId, entry);
@@ -104,7 +156,7 @@ export function compareExperiments(baseline, candidates, compare) {
         if (!row.direction || after.judgement === 'same') continue;
         if (before.display === after.display && !after.judgement) continue;
         changes.push([group.id, row.id, before.display, after.display,
-          differences.length && !row.structural ? 'not comparable' : after.judgement]);
+          !after.judgement || after.judgement === 'unmatched' || (scenariosChanged && !row.structural) ? 'not comparable' : after.judgement]);
       }
     }
     return { designId, ...measurements(entry), ...(factor && { arrivalRateFactor: factor }),

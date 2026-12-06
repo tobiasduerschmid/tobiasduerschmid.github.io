@@ -85,7 +85,7 @@ test('phone Properties takes priority while chat keeps its draft and finishes re
   await page.route(provider, async route => { await pending; await answer(route, 'Measure decoder throughput.'); });
   await composer(chat).fill('What should I measure?');
   await composer(chat).press('Enter');
-  await expect(chat.getByText('Waiting for the assistant…', { exact: true })).toBeVisible();
+  await expect(chat.getByText(/considering your question/i)).toBeVisible();
   await composer(chat).fill('A follow-up draft');
   try {
     await openMenu(studio, 'Find');
@@ -252,7 +252,7 @@ test('detaching and returning chat keeps the same pending request, draft, creden
     button(chat, 'Pop out chat').click(),
   ]);
   const remote = chatIn(popup);
-  await expect(remote.getByText('Waiting for the assistant…', { exact: true })).toBeVisible();
+  await expect(remote.getByText(/considering your question/i)).toBeVisible();
   await expect(chat).toBeHidden();
   await answer(requests[0], 'The decoder is the first bottleneck to check.');
   await expect(remote.getByRole('log')).toContainText('The decoder is the first bottleneck to check.');

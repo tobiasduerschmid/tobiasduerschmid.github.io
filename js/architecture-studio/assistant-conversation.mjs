@@ -20,6 +20,9 @@ export function createConversation({ viewport, compose }, studio) {
   const pending = document.createElement('div');
   pending.className = 'studio-actions studio-pending-errors';
   compose.prepend(pending);
+  const addPrompt = document.createElement('button');
+  addPrompt.type = 'button';
+  addPrompt.textContent = 'Add suggested prompt to draft';
   const history = [];
   const memory = {};
   let usage;
@@ -41,7 +44,7 @@ export function createConversation({ viewport, compose }, studio) {
     continueButton.hidden = !next;
   }
 
-  function endRequest(notice = '') {
+  function endRequest(notice = '', { failed = false } = {}) {
     request?.abort();
     request = undefined;
     find('cancel').hidden = true;
@@ -51,7 +54,7 @@ export function createConversation({ viewport, compose }, studio) {
     find('review').disabled = false;
     if (active()) review.busy(false);
     find('discard').disabled = false;
-    const interrupted = transcript.interrupt(notice);
+    const interrupted = transcript.interrupt(notice, failed);
     status.textContent = interrupted ? '' : notice;
     showActivity();
     return interrupted;
@@ -104,6 +107,12 @@ export function createConversation({ viewport, compose }, studio) {
       return;
     }
     const view = host.selectedView();
+    // Capture the originating chat's draft before any await can switch the shared review panel.
+    let pendingProposal;
+    if (!resume && proposal?.base === design) {
+      const { design, dsl, reason } = proposal.draft;
+      pendingProposal = { design, dsl, reason, decisions: review.progress().decisions };
+    }
     const sent = retry?.sent ?? messageTime();
     const controller = new AbortController();
     request = controller;
@@ -113,7 +122,10 @@ export function createConversation({ viewport, compose }, studio) {
       if (!retry) {
         studio.titleFromPrompt(prompt);
         transcript.addMessage('You', prompt, true);
-        if (!preserveDraft) message.value = '';
+        if (!preserveDraft) {
+          message.value = '';
+          addPrompt.remove();
+        }
       }
     }
     message.focus({ preventScroll: true });
@@ -154,7 +166,8 @@ export function createConversation({ viewport, compose }, studio) {
       };
       const reply = resume
         ? await resume.run(turn)
-        : await startAnalysis({ ...turn, provider: account.provider, model: account.model, prompt, history, memory, design, result, chats: studio.reader });
+        : await startAnalysis({ ...turn, provider: account.provider, model: account.model, prompt, history, memory,
+          design, result, pendingProposal, chats: studio.reader });
       if (controller.signal.aborted || request !== controller || !host.enabled() || host.snapshot().design !== design) return;
       const response = await transcript.showReply(reply.text, controller.signal, spending);
       if (controller.signal.aborted || request !== controller) return;
@@ -170,7 +183,7 @@ export function createConversation({ viewport, compose }, studio) {
       if (active()) { speech.reply(reading); transcript.fitReply(); }
     } catch (error) {
       if (controller.signal.aborted || request !== controller) return;
-      const failed = endRequest(error.message || 'The request could not finish.');
+      const failed = endRequest(error.message || 'The request could not finish.', { failed: true });
       if (!failed) return;
       failed.sent = sent;
       if (resume) { resume.retry = failed; return; }
@@ -236,15 +249,32 @@ export function createConversation({ viewport, compose }, studio) {
   }
   find('discard').addEventListener('click', discardProposal);
 
+  function suggest(prompt) {
+    addPrompt.remove();
+    if (!message.value.trim()) message.value = prompt;
+    else if (!message.value.includes(prompt.trim())) {
+      addPrompt.title = prompt;
+      addPrompt.onclick = () => {
+        const combined = message.value.trim() ? message.value + '\n\n' + prompt : prompt;
+        if (combined.length > message.maxLength) {
+          status.textContent = 'Shorten your draft to make room for the suggested prompt.';
+        } else {
+          message.value = combined;
+          addPrompt.remove();
+          status.textContent = '';
+        }
+        message.focus();
+      };
+      pending.append(addPrompt);
+    }
+    message.focus();
+  }
+
   function ask(prompt, draftOnly = false) {
     if (!host.enabled()) return;
     review.back(false);
     opener.click();
-    if (draftOnly) {
-      if (!message.value.trim()) message.value = prompt;
-      message.focus();
-      return;
-    }
+    if (draftOnly) return suggest(prompt);
     if (!request && !studio.connected.hidden) {
       void runTurn({ prompt, preserveDraft: true });
       return;
@@ -267,6 +297,7 @@ export function createConversation({ viewport, compose }, studio) {
   }
 
   function changed() {
+    addPrompt.remove();
     if (continuation) {
       setContinuation();
       status.textContent = 'The design changed. Send a new message to analyze the current version.';

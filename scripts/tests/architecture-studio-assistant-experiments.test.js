@@ -18,6 +18,31 @@ async function setup(id = 'network') {
 const bandwidth = speed => ({ edits: [{ find: 'Bandwidth 1 Mbps;', replace: 'Bandwidth ' + speed + ' Mbps;' }] });
 const batch = (w, ...alternatives) => w.executeTool('evaluate_alternatives', { alternatives });
 
+test('progress counts distinct alternatives and waits for both parallel runs before reporting results', async () => {
+  const { workspace } = await setup();
+  const updates = [];
+  await workspace().executeTool('evaluate_alternatives', {
+    alternatives: [bandwidth(2), bandwidth(4), bandwidth(2)],
+  }, { onStatus: text => updates.push(text) });
+  const start = updates.findIndex(text => text.includes('0 of 2'));
+  assert.ok(start >= 0);
+  assert.match(updates[start + 1], /1 of 2/);
+  assert.match(updates.at(-1), /Comparing 2 alternatives/);
+  assert.ok(!updates.slice(0, -1).some(text => /Comparing/.test(text)));
+});
+
+test('progress distinguishes a partial comparison from a batch with no usable alternatives', async () => {
+  const { workspace } = await setup();
+  const w = workspace();
+  const invalid = { edits: [] };
+  const updates = [];
+  const observe = { onStatus: text => updates.push(text) };
+  await w.executeTool('evaluate_alternatives', { alternatives: [invalid, bandwidth(2)] }, observe);
+  assert.match(updates.at(-1), /1 of 2 alternatives failed/);
+  await w.executeTool('evaluate_alternatives', { alternatives: [invalid] }, observe);
+  assert.match(updates.at(-1), /why the alternatives failed/);
+});
+
 test('a batch returns the measured frontier and a selectable draft without changing the editor', async () => {
   const { design, workspace, simulations } = await setup();
   const before = structuredClone(design);
@@ -50,6 +75,50 @@ test('invalid drafts are isolated and changed experiment or workload cannot earn
   assert.deepEqual(result.nonDominated, [valid.designId]);
   assert.equal(simulations.length, 3);
   await assert.rejects(batch(w, ...Array(9).fill(bandwidth(3))), /eight/);
+});
+
+test('changing a survey milestone does not hide a measured latency gain or earn a better ranking', async () => {
+  const { workspace } = await setup('keyed-reduction');
+  const w = workspace();
+  const { alternatives: [trial], nonDominated } = await batch(w, { edits: [
+    { find: 'Observe busy At job.busy', replace: 'Observe busy At job.completed' },
+    { find: 'Duration 3 ms;', replace: 'Duration 2 ms;' },
+  ] });
+  assert.deepEqual(nonDominated, ['baseline']);
+  assert.deepEqual(trial.changes.find(row => row[1] === 'mean-latency'),
+    ['performance:survey', 'mean-latency', '3 ms', '2 ms', 'better']);
+  await w.executeTool('propose_design', { designId: trial.designId, reason: 'Check the faster mapper.' });
+  const { rows } = w.getProposal().comparison.groups.find(group => group.id === 'performance:survey');
+  const judgement = id => rows.find(row => row.id === id).cells[1].judgement;
+  assert.equal(judgement('on-time:busy'), 'unmatched', 'identical shares at different outputs are not comparable');
+  assert.equal(judgement('on-time-share'), 'same');
+  assert.equal(judgement('mean-latency'), 'better');
+});
+
+test('a different completion deadline affects the on-time share but not an explicitly timed milestone', async () => {
+  const { workspace } = await setup('keyed-reduction');
+  const w = workspace();
+  const { alternatives: [trial] } = await batch(w, { edits: [{ find: 'Deadline 10 ms;', replace: 'Deadline 2 ms;' }] });
+  await w.executeTool('propose_design', { designId: trial.designId, reason: 'Check the tighter deadline.' });
+  const { rows } = w.getProposal().comparison.groups.find(group => group.id === 'performance:survey');
+  const judgement = id => rows.find(row => row.id === id).cells[1].judgement;
+  assert.equal(judgement('on-time-share'), 'unmatched');
+  assert.equal(judgement('on-time:busy'), 'same');
+  assert.equal(judgement('mean-latency'), 'same');
+  assert.equal(judgement('within-95'), null, 'two missing percentiles do not establish equality');
+});
+
+test('changing the required output count only invalidates successful throughput', async () => {
+  const { workspace } = await setup('keyed-reduction');
+  const w = workspace();
+  const { alternatives: [trial] } = await batch(w, { edits: [
+    { find: 'Assert ferns.three {\n        Count 1;', replace: 'Assert ferns.three {\n        Count 2;' },
+  ] });
+  assert.deepEqual(trial.changes.map(row => [row[1], row.at(-1)]), [['completed-per-second', 'not comparable']]);
+  await w.executeTool('propose_design', { designId: trial.designId, reason: 'Check two outputs.' });
+  const { rows } = w.getProposal().comparison.groups.find(group => group.id === 'performance:survey');
+  assert.equal(rows.find(row => row.id === 'on-time-share').cells[1].judgement, 'same');
+  assert.equal(rows.find(row => row.id === 'completed-per-second').cells[1].judgement, 'unmatched');
 });
 
 test('relaxing a scenario rechecks the same readings and cannot earn a better ranking', async () => {

@@ -84,6 +84,23 @@ for (const [provider, model, expectedModel] of [
   });
 }
 
+test('a spoken abstract keeps the finding between two oversized listings within the input budget', async () => {
+  const { summarizeForSpeech } = await import('../../js/architecture-studio/assistant-session.mjs');
+  const listing = ['```', 'sample: 123 ms\n'.repeat(1400), '```'].join('\n');
+  const finding = 'Only the second run met the deadline, with 18 ms to spare.';
+  const text = ['Compare both runs.', listing, finding, listing, 'Check the energy cost next.'].join('\n\n');
+  const requests = [];
+  await summarizeForSpeech({ ...common, provider: 'anthropic', text }, async (_url, { body }) => {
+    requests.push(JSON.parse(body));
+    return answered('anthropic', finding);
+  });
+  const input = requests[0].messages[0].content;
+  assert.ok(input.length <= 24000);
+  assert.ok(input.startsWith('Compare both runs.'));
+  assert.ok(input.includes(finding));
+  assert.ok(input.endsWith('Check the energy cost next.'));
+});
+
 test('missing Haiku access retries only the summary on the selected Anthropic model', async () => {
   const { summarizeForSpeech } = await import('../../js/architecture-studio/assistant-session.mjs');
   const requests = [];
@@ -231,6 +248,11 @@ const answered = (provider, text) => requested(provider, provider === 'openai'
   ? [{ type: 'message', content: [{ type: 'output_text', text }] }] : [{ type: 'text', text }]);
 
 for (const provider of ['openai', 'anthropic']) {
+  test(provider + ' rejects a whitespace-only reply instead of recording an empty chat bubble', async () => {
+    const { runAssistant } = await protocol;
+    await assert.rejects(runAssistant({ ...common, provider }, async () => answered(provider, '  \n ')), /no answer/i);
+  });
+
   test(provider + ' answers an availability question from completed evidence when the model repeats a lookup', async () => {
     const { runAssistant } = await protocol;
     const model = provider === 'openai' ? 'gpt-6.2-sol' : 'claude-sonnet-5-5';

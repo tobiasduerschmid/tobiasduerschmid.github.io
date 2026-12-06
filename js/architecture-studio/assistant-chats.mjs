@@ -49,7 +49,8 @@ export function mountAssistantChats(chat, { provider, create, activate }) {
   }
 
   const sessions = set => set.chats.map(item => item.session).filter(Boolean);
-  const nextUnread = () => group.chats.find(item => item !== group.current && item.session?.transcript.hasUnread());
+  const unreadLabel = item => item !== group.current && item.session?.transcript.unreadLabel();
+  const nextUnread = () => group.chats.find(unreadLabel);
 
   context.addEventListener('click', () => {
     details.hidden = !details.hidden;
@@ -59,15 +60,15 @@ export function mountAssistantChats(chat, { provider, create, activate }) {
   function refresh() {
     showContextMeter(context, details, group.current.session);
     for (const item of group.chats) {
-      const waiting = item !== group.current && item.session?.transcript.hasUnread();
-      const suffix = item.session?.request ? ' · Working' : waiting ? ' · New reply' : '';
+      const state = item.session?.request ? 'Working' : unreadLabel(item);
+      const suffix = state ? ' · ' + state : '';
       const label = item.name + suffix;
       if (item.option.text !== label) item.option.text = label;
     }
     description.textContent = group.current.description;
     const waiting = nextUnread();
     unread.hidden = !waiting;
-    unread.textContent = waiting ? 'New reply in ' + waiting.name : '';
+    unread.textContent = waiting ? unreadLabel(waiting) + ' in ' + waiting.name : '';
     pin.setAttribute('aria-pressed', String(group.pinned));
   }
 

@@ -64,11 +64,13 @@ for (const provider of ['openai', 'anthropic']) {
     assert.deepEqual(simulationSignals, [initial.signal, resumed.signal], 'the candidate run is reused and the new baseline run uses the active signal');
     const resumedRequests = requests.slice(4);
     for (const { headers, body, signal } of resumedRequests) {
-      assert.equal(signal, resumed.signal);
+      assert.equal(signal.aborted, false);
       assert.ok(Object.values(headers).some(value => value.includes('second-temporary-key')));
       assert.ok(!JSON.stringify(headers).includes('first-temporary-key'));
       assert.doesNotMatch(body, /temporary-key/);
     }
+    resumed.abort();
+    assert.ok(resumedRequests.every(request => request.signal.aborted), 'the new controller cancels all resumed requests');
     const transcript = JSON.parse(resumedRequests[0].body);
     const messages = transcript.input ?? transcript.messages;
     assert.ok(messages.some(message => message.role === 'assistant' && message.content === first.text));
@@ -141,6 +143,74 @@ test('a compaction failure keeps user constraints and the latest raw turn availa
   assert.equal(input.findLast(item => item.role === 'assistant').content, 'Measure the current uplink first.');
   const notes = input.find(item => item.content.includes(firstRequest));
   assert.match(notes.content, /ThinkMate[^\n]*baseline uses all three devices/);
+});
+
+for (const [problem, interrupt, notice] of [
+  ['a rate limit', () => new Response('', { status: 429 }), /429/],
+  ['a provider credit limit', () => new Response('', { status: 402 }), /credit balance/],
+  ['a provider outage', () => new Response('', { status: 503 }), /503/],
+  ['a dropped connection', () => { throw new Error('private request details'); }, /connection/i],
+  ['a blank final response', () => reply('openai', '  \n '), /no answer/i],
+  ['a truncated response', () => Response.json({ status: 'incomplete' }), /stopped/i],
+  ['a missing response body', () => Response.json(null), /unreadable/i],
+  ['a malformed message', () => reply('openai', [{ type: 'message', content: [null] }]), /unreadable/i],
+  ['a missing call ID', () => reply('openai', [call('openai', '', 'simulate_design', simulateCandidate)]), /incomplete tool call/i],
+]) {
+  test(problem + ' after tool work preserves the proposal until the user continues', async () => {
+    const { optimizeArchitecture, analyzeArchitecture, design } = await fixture();
+    const provider = 'openai';
+    const requests = [];
+    const first = await optimizeArchitecture({ design, provider, prompt: 'Test and propose a faster link.', apiKey: 'test-key' }, {
+      simulate: candidate => analyzeArchitecture(candidate),
+      async fetchRequest(_url, { body }) {
+        requests.push(JSON.parse(body));
+        if (requests.length === 1) return reply(provider, [
+          call(provider, 'edit', 'edit_design', bandwidthEdit),
+          call(provider, 'measure', 'simulate_design', simulateCandidate),
+          call(provider, 'select', 'propose_design', { ...simulateCandidate, reason: 'Faster transfer.' }),
+        ]);
+        if (requests.length === 2) return interrupt();
+        return reply(provider, 'Mean latency fell to 14.5 ms.');
+      },
+    });
+    assert.equal(requests.length, 2, 'there is no automatic retry');
+    assert.match(first.text, notice);
+    assert.doesNotMatch(first.text, /private request details/);
+    assert.equal(first.proposal.candidate.outcomes[0].latency.typicalMs, 14.5);
+    const last = await first.continueAnalysis({ apiKey: 'test-key' });
+    assert.match(last.text, /14\.5 ms/);
+    const results = request => request.input.filter(item => item.type === 'function_call_output');
+    assert.deepEqual(results(requests[2]).map(item => item.call_id), ['edit', 'measure', 'select']);
+    assert.deepEqual(results(requests[2]), results(requests[1]));
+  });
+}
+
+test('a second compaction retains user constraints from an earlier failed summary', async () => {
+  const { optimizeArchitecture, design } = await fixture();
+  const constraint = 'Keep the existing device count.';
+  const longAnswer = ' measured'.repeat(17000);
+  const history = [
+    { role: 'user', content: 'Compare the uplinks.' },
+    { role: 'assistant', content: 'Which constraints matter?' },
+    { role: 'user', content: constraint },
+    { role: 'assistant', content: longAnswer },
+  ];
+  const memory = {};
+  const requests = [];
+  const turn = () => optimizeArchitecture({ design, provider: 'openai', history, memory, apiKey: 'test-key',
+    prompt: 'What was our constraint?' }, {
+    async fetchRequest(_url, { body }) {
+      const request = JSON.parse(body);
+      requests.push(request);
+      return request.tools ? reply('openai', 'Checking constraints.') : new Response('', { status: 503 });
+    },
+  });
+  await turn();
+  history.push({ role: 'user', content: 'Compare mean latency.' }, { role: 'assistant', content: longAnswer });
+  await turn();
+  assert.equal(requests.length, 4);
+  assert.ok(JSON.stringify(requests[2].input).includes(constraint), 'the next summarizer needs the student constraint');
+  assert.ok(JSON.stringify(requests[3].input).includes(constraint), 'the main response needs it even during an outage');
 });
 
 test('an interrupted parallel experiment and a provider outage can be retried with the same continuation', async () => {

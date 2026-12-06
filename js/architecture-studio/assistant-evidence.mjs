@@ -1,4 +1,5 @@
 import { element } from './editor-result-format.mjs';
+import { PERCENTILE_MINIMUM } from './result-findings.mjs';
 import { judgementText } from './version-comparison.mjs';
 
 function badge(judgement, label) {
@@ -26,11 +27,18 @@ function metricRow(row, label, judgement) {
   const pair = element('span');
   const arrow = element('span', ' → ');
   arrow.setAttribute('aria-hidden', 'true');
-  pair.append(element('span', 'Baseline ', 'sr-only'), before.display, arrow,
-    element('span', ' Proposal ', 'sr-only'), element('strong', after.display));
+  if (!judgement && before.display === after.display) {
+    pair.textContent = before.display + ' in both versions';
+  } else {
+    pair.append(element('span', 'Baseline ', 'sr-only'), before.display, arrow,
+      element('span', ' Proposal ', 'sr-only'), element('strong', after.display));
+  }
   values.append(pair);
   if (after.change) values.append(element('span', after.change, 'studio-evidence-delta'));
   item.append(heading, values);
+  if (!judgement && row.id === 'within-95') {
+    item.append(element('span', 'This percentile needs at least ' + PERCENTILE_MINIMUM + ' completed requests in each version.', 'studio-notice'));
+  }
   if (after.change && ['unclear', 'not-judged'].includes(judgement)) {
     item.append(element('span', row.direction === 'higher' ? 'Higher is better.' : 'Lower is better.', 'studio-notice'));
   }
@@ -54,13 +62,13 @@ function renderComparison(container, counts, table) {
   for (const group of differences) {
     container.append(element('p', group.label + ' · ' + group.notes.filter(Boolean).join(' ')));
   }
-  if (differences.length) container.append(element('p', 'Workloads differ. Only resource counts are judged.'));
+  if (table.loadChanged) container.append(element('p', 'Workloads differ in offered load. Only resource counts are judged.'));
+  else if (differences.length) container.append(element('p', 'The offered load is unchanged. Only measurements defined the same way are compared.'));
   for (const group of table.groups) {
     for (const row of group.rows) {
       // Workload headlines and scenario checks are shown below with their own targets.
       if (!row.direction) continue;
-      const proposed = row.cells[1];
-      const judgement = differences.length && !row.structural ? 'unmatched' : proposed.judgement;
+      const { judgement } = row.cells[1];
       const label = group.id.startsWith('performance:') ? row.label + ' · ' + group.id.slice('performance:'.length) : row.label;
       const item = metricRow(row, label, judgement);
       if (judgement === 'unclear' || judgement === 'not-judged') {

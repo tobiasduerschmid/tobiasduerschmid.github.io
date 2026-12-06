@@ -48,10 +48,13 @@ export function retiredContext(history, retiring, previous) {
   const recentRequests = retiring.filter(message => message.role === 'user').slice(-3)
     .map(message => excerpt(message.content, 1400));
   const material = retiring.map(message => ({ ...message, content: excerpt(message.content, 1700) }));
-  // Keep suggestions attributed even if the provider cannot summarize the dialogue.
-  const replies = retiring.filter(message => message.role === 'assistant').slice(-3)
-    .map(message => 'ThinkMate said “' + excerpt(message.content, 800) + '”').join('\n');
-  const fallback = [excerpt(previous, 4200 - replies.length - 1), replies].filter(Boolean).join('\n');
+  // The next compaction inherits only the brief. Keep both sides of the
+  // exchange so a failed summary cannot turn suggestions into decisions.
+  const dialogue = retiring.slice(-6).map(message => {
+    const speaker = message.role === 'user' ? 'Student' : 'ThinkMate';
+    return speaker + ' said “' + excerpt(message.content, 450) + '”';
+  }).join('\n');
+  const fallback = [excerpt(previous, 4200 - dialogue.length - 1), dialogue].filter(Boolean).join('\n');
   return { firstRequest, recentRequests, material, fallback };
 }
 

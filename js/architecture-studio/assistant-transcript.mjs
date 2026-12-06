@@ -2,10 +2,10 @@
 export function mountAssistantTranscript(viewport, latest) {
   const log = viewport.querySelector('[data-chat-log]');
   let pending;
-  let unreadEntry;
+  let unread;
 
   function markRead() {
-    unreadEntry = undefined;
+    unread = undefined;
     latest.hidden = true;
   }
   function reveal(entry) {
@@ -14,15 +14,15 @@ export function mountAssistantTranscript(viewport, latest) {
     markRead();
   }
   latest.addEventListener('click', () => {
-    if (!unreadEntry) return;
-    const entry = unreadEntry;
+    if (!unread) return;
+    const { entry } = unread;
     entry.tabIndex = -1;
     entry.focus({ preventScroll: true });
     reveal(entry);
   });
   viewport.addEventListener('scroll', () => {
-    if (!unreadEntry || !viewport.getClientRects().length || latest === viewport.ownerDocument.activeElement) return;
-    const y = unreadEntry.getBoundingClientRect().top;
+    if (!unread || !viewport.getClientRects().length || latest === viewport.ownerDocument.activeElement) return;
+    const y = unread.entry.getBoundingClientRect().top;
     const bounds = viewport.getBoundingClientRect();
     if (y >= bounds.top - 2 && y < bounds.bottom - 16) markRead();
   });
@@ -51,7 +51,7 @@ export function mountAssistantTranscript(viewport, latest) {
     const indicator = document.createElement('p');
     indicator.className = 'studio-chat-waiting';
     indicator.setAttribute('role', 'status');
-    indicator.textContent = 'Waiting for the assistant…';
+    indicator.textContent = 'Gathering your project context…';
     body.replaceChildren(indicator);
     pending = { entry, body, indicator, notes: new Set() };
     if (viewport.getClientRects().length) {
@@ -60,7 +60,17 @@ export function mountAssistantTranscript(viewport, latest) {
     }
   }
 
-  function interrupt(notice) {
+  function trackUnread({ entry, body }, label) {
+    const y = body.getBoundingClientRect().top;
+    const bounds = viewport.getBoundingClientRect();
+    if (!viewport.getClientRects().length || y < bounds.top - 2 || y > bounds.bottom - 4) {
+      unread = { entry, label };
+      latest.textContent = label === 'New reply' ? 'Latest reply' : label;
+      latest.hidden = false;
+    } else markRead();
+  }
+
+  function interrupt(notice, failed) {
     if (!pending) return;
     const { entry, body } = pending;
     pending = undefined;
@@ -68,6 +78,7 @@ export function mountAssistantTranscript(viewport, latest) {
       const message = document.createElement('p');
       message.textContent = notice;
       body.replaceChildren(message);
+      if (failed) trackUnread({ entry, body }, 'Request failed');
     } else entry.remove();
     return { entry, body };
   }
@@ -93,12 +104,7 @@ export function mountAssistantTranscript(viewport, latest) {
     const receipt = turn.entry.ownerDocument.createElement('span');
     spending.attach(receipt);
     turn.entry.append(receipt);
-    const y = turn.body.getBoundingClientRect().top;
-    const bounds = viewport.getBoundingClientRect();
-    if (!viewport.getClientRects().length || y < bounds.top - 2 || y > bounds.bottom - 4) {
-      unreadEntry = turn.entry;
-      latest.hidden = false;
-    } else markRead();
+    trackUnread(turn, 'New reply');
     return reading;
   }
 
@@ -106,7 +112,7 @@ export function mountAssistantTranscript(viewport, latest) {
     addMessage, beginReply, showReply, interrupt,
     fitReply() {
       // Playback controls can wrap after the first reply on a short screen.
-      if (unreadEntry || !viewport.getClientRects().length) return;
+      if (unread || !viewport.getClientRects().length) return;
       const entry = log.lastElementChild;
       const body = entry?.querySelector('.studio-chat-reply');
       if (body && body.getBoundingClientRect().top + 24 > viewport.getBoundingClientRect().bottom) reveal(entry);
@@ -120,8 +126,8 @@ export function mountAssistantTranscript(viewport, latest) {
       pending.entry.append(source);
     },
     progress(text) { if (pending) pending.indicator.textContent = text; },
-    hasUnread: () => Boolean(unreadEntry),
-    reopen() { if (unreadEntry) reveal(unreadEntry); },
+    unreadLabel: () => unread?.label,
+    reopen() { if (unread) reveal(unread.entry); },
     moveTo(move) {
       const scroll = viewport.scrollTop;
       move();

@@ -1,5 +1,5 @@
 import { charge, modelPrice, prices } from './assistant-prices.mjs';
-import { DEFAULT_MODELS } from './assistant-provider.mjs';
+import { DEFAULT_MODELS, InterruptedReply } from './assistant-provider.mjs';
 
 const key = 'architecture-studio-spending';
 const unit = 1e9;
@@ -126,13 +126,13 @@ export function mountSpending(find, title, refresh) {
               return;
             }
             if ([row, ledger.total].some(item => item?.limit && item.cost >= item.limit)) {
-              throw new Error('Spending limit reached. Adjust your budgets in ThinkMate options.');
+              throw new InterruptedReply('Spending limit reached. Adjust your budgets in ThinkMate options.');
             }
             if (freeRoute(provider, model)) return;
             const incomplete = [row, ledger.total].some(item => item?.limit && item.missing);
             const price = modelPrice(await prices(), provider, model);
             if (incomplete || charge(price, { input: 1, output: 1 }) === undefined) {
-              throw new Error('Cannot verify spending. Check pricing or adjust budget stopping in ThinkMate options.');
+              throw new InterruptedReply('Cannot verify spending. Check pricing or adjust budget stopping in ThinkMate options.');
             }
           },
           record(provider, model, usage) {

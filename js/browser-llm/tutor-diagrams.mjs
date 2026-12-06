@@ -13,13 +13,16 @@ export function inferDiagramType(source) {
 
 // Consume unknown code fences intact so marker-like text inside Python/HTML
 // cannot accidentally become a diagram. Bare UML still needs complete markers.
-export function tutorReplyParts(reply) {
+export function tutorReplyParts(reply, { requireUmlHint = false } = {}) {
   const parts = [];
   const blocks = /^[ \t]*```([^\n]*)\n([\s\S]*?)(?:^[ \t]*```[ \t]*\r?$|(?![\s\S]))|^[ \t]*(@startuml[ \t]*\r?\n[\s\S]*?^[ \t]*@enduml[ \t]*\r?$)/gm;
   let end = 0, diagrams = 0;
   for (const match of reply.matchAll(blocks)) {
     const language = (match[1] || '').trim().toLowerCase();
     const source = (match[2] ?? match[3]).trim();
+    // A plain programming example can start with "class" or "interface".
+    // Studio also accepts markerless diagrams, so require a stronger cue there.
+    if (requireUmlHint && !language && !/^(?:@startuml\b|caption[:\s]|participant\s+\w+\s*:)/i.test(source)) continue;
     const generic = ['uml','archuml','plantuml',''].includes(language);
     if (!generic && !/^(?:archuml|uml)-/.test(language)) continue;
     const type = generic ? inferDiagramType(source) : language.replace(/^(?:archuml|uml)-/, '');
@@ -38,7 +41,7 @@ export function normalizeDiagramSource(source) {
   return source.replace(/^([ \t]*[\w.]+)[ \t]+→[ \t]+([\w.]+)/gm,'$1 --> $2');
 }
 
-export function diagramSVG(type,source,signal) {
+export function diagramSVG(type,source,signal,timeoutMs = 10000) {
   return new Promise((resolve,reject)=>{
     signal.throwIfAborted();
     const worker = new Worker(new URL('../uml-worker.js',import.meta.url));
@@ -47,7 +50,7 @@ export function diagramSVG(type,source,signal) {
       if (error) reject(error); else resolve(svg);
     };
     const abort = ()=>finish(new DOMException('Reply stopped.','AbortError'));
-    const timer = setTimeout(()=>finish(new Error('Diagram rendering timed out.')),10000);
+    const timer = setTimeout(()=>finish(new DOMException('Diagram rendering timed out.', 'TimeoutError')),timeoutMs);
     signal.addEventListener('abort',abort,{once:true});
     worker.onerror = ()=>finish(new Error('Diagram renderer is unavailable.'));
     worker.onmessageerror = ()=>finish(new Error('Could not read the diagram.'));

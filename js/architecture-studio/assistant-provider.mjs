@@ -11,8 +11,17 @@ export const DEFAULT_MODELS = Object.freeze({
 });
 const maxToolRounds = 24;
 const maxToolCalls = 64;
+const responseLimitMinutes = 3;
+// An interrupted request can resume at the last complete tool exchange.
+// Every continuation must pass the same credential and budget checks again.
+export class InterruptedReply extends Error {}
+
+function validBlocks(blocks) {
+  return Array.isArray(blocks) && blocks.every(block => block && typeof block === 'object' && !Array.isArray(block));
+}
 
 const openAI = {
+  name: 'OpenAI',
   endpoint: 'https://api.openai.com/v1/responses',
   headers: key => ({ Authorization: 'Bearer ' + key }),
   request(options, history) {
@@ -25,9 +34,11 @@ const openAI = {
     };
   },
   read(response) {
-    if (response.status === 'failed' || response.error) throw new Error('The provider could not complete this request. Check model access and credits.');
-    if (response.status === 'incomplete') throw new Error('The provider stopped before completing its response. Try a smaller change.');
-    if (!Array.isArray(response.output)) throw new Error('The provider returned an unreadable response.');
+    if (response.status === 'failed' || response.error) throw new InterruptedReply('The provider could not complete this request. Check model access and credits.');
+    if (response.status === 'incomplete') throw new InterruptedReply('The provider stopped before completing its response. Try a smaller change.');
+    if (!validBlocks(response.output) || response.output.some(item => item.type === 'message' && !validBlocks(item.content))) {
+      throw new InterruptedReply('The provider returned an unreadable response.');
+    }
     const calls = response.output.filter(item => item.type === 'function_call')
       .map(item => ({ id: item.call_id, name: item.name, argumentsText: item.arguments }));
     const text = response.output.filter(item => item.type === 'message').flatMap(item => item.content)
@@ -38,6 +49,7 @@ const openAI = {
 };
 
 const anthropic = {
+  name: 'Anthropic',
   endpoint: 'https://api.anthropic.com/v1/messages',
   headers: key => ({ 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }),
   request(options, history) {
@@ -49,8 +61,8 @@ const anthropic = {
     };
   },
   read(response) {
-    if (response.stop_reason === 'max_tokens') throw new Error('Anthropic reached its output limit. Try a smaller change.');
-    if (!Array.isArray(response.content)) throw new Error('Anthropic returned an unreadable response.');
+    if (response.stop_reason === 'max_tokens') throw new InterruptedReply('Anthropic reached its output limit. Try a smaller change.');
+    if (!validBlocks(response.content)) throw new InterruptedReply('Anthropic returned an unreadable response.');
     const calls = response.content.filter(item => item.type === 'tool_use')
       .map(item => ({ id: item.id, name: item.name, input: item.input }));
     const text = response.content.filter(item => item.type === 'text').map(item => item.text).join('\n');
@@ -61,7 +73,7 @@ const anthropic = {
   })) }],
 };
 
-const openRouter = { ...openAI, endpoint: 'https://openrouter.ai/api/v1/responses' };
+const openRouter = { ...openAI, name: 'OpenRouter', endpoint: 'https://openrouter.ai/api/v1/responses' };
 const providers = new Map([['openai', openAI], ['anthropic', anthropic], ['openrouter', openRouter]]);
 
 function providerForRequest(provider, apiKey) {
@@ -72,24 +84,46 @@ function providerForRequest(provider, apiKey) {
   return adapter;
 }
 
+// Bound each network round, including the response body. The conversation's
+// own signal must stay live so the user can resume completed tool work.
+async function fetchTurn(adapter, options, history, fetchRequest) {
+  const { apiKey, signal, onStatus } = options;
+  const deadline = new AbortController();
+  const round = signal ? AbortSignal.any([signal, deadline.signal]) : deadline.signal;
+  const start = Date.now();
+  const progress = onStatus && setInterval(() => {
+    if (round.aborted) return;
+    const seconds = Math.floor((Date.now() - start) / 1000);
+    onStatus(`Waiting for ${adapter.name} · ${seconds} s elapsed…`);
+  }, 15_000);
+  const timeout = setTimeout(() => deadline.abort(new InterruptedReply(
+    `The request to ${adapter.name} timed out after ${responseLimitMinutes} minutes.`,
+  )), responseLimitMinutes * 60_000);
+  try {
+    return await fetchProviderJson(adapter.endpoint, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', ...adapter.headers(apiKey) },
+      body: JSON.stringify(adapter.request(options, history)), signal: round,
+    }, fetchRequest);
+  } finally {
+    clearInterval(progress);
+    clearTimeout(timeout);
+  }
+}
+
 async function requestTurn(adapter, selection, history, fetchRequest) {
   // Enforce the free route at the transport boundary, including summaries, retries and continuations.
   const options = selection.provider === 'free'
     ? { ...selection, provider: 'openrouter', model: DEFAULT_MODELS.free, effort: '' } : selection;
-  const { apiKey, signal } = options;
   await options.spending?.before(options.provider, options.model);
-  signal?.throwIfAborted();
+  options.signal?.throwIfAborted();
   let response;
   try {
-    response = await fetchProviderJson(adapter.endpoint, {
-      method: 'POST', headers: { 'Content-Type': 'application/json', ...adapter.headers(apiKey) },
-      body: JSON.stringify(adapter.request(options, history)), signal,
-    }, fetchRequest);
+    response = await fetchTurn(adapter, options, history, fetchRequest);
   } catch (error) {
     if (selection.provider === 'free' && error instanceof ProviderRequestError) {
-      if (error.status === 401) throw new Error('Your OpenRouter session expired. Disconnect in ThinkMate options and sign in again.');
+      if (error.status === 401) throw new InterruptedReply('Your OpenRouter session expired. Disconnect in ThinkMate options and sign in again.');
       if ([402, 403, 404, 429, 503].includes(error.status)) {
-        throw new Error('OpenRouter has no free model available for this request. Check your free request limits or try again later.');
+        throw new InterruptedReply('OpenRouter has no free model available for this request. Check your free request limits or try again later.');
       }
     }
     throw error;
@@ -115,12 +149,12 @@ export function summaryModel(provider, model) {
 }
 
 /** Summaries have no tools or workspace. Only a rejected model choice warrants another request. */
-export async function requestBriefText({ provider, model, apiKey, instructions, prompt, signal, spending, maxOutputTokens = 384 }, fetchRequest = globalThis.fetch) {
+export async function requestBriefText({ provider, model, apiKey, instructions, prompt, signal, onStatus, spending, maxOutputTokens = 384 }, fetchRequest = globalThis.fetch) {
   signal?.throwIfAborted();
   const adapter = providerForRequest(provider, apiKey);
   const selected = model || DEFAULT_MODELS[provider];
   const preferred = summaryModel(provider, selected);
-  const settings = { provider, spending, apiKey, instructions, signal, maxOutputTokens, effort: 'none' };
+  const settings = { provider, spending, apiKey, instructions, signal, onStatus, maxOutputTokens, effort: 'none' };
   const send = id => requestTurn(adapter, { ...settings, model: id }, [{ role: 'user', content: prompt }], fetchRequest);
   let reply;
   try {
@@ -146,15 +180,16 @@ async function fetchProviderJson(endpoint, init, fetchRequest) {
     });
   } catch {
     signal?.throwIfAborted();
-    throw new Error('Could not reach the selected AI provider. Check your connection.');
+    throw new InterruptedReply('Could not reach the selected AI provider. Check your connection.');
   }
   if (!response.ok) throw await requestError(response, signal);
   let data;
   try { data = await response.json(); }
   catch {
     signal?.throwIfAborted();
-    throw new Error('The provider returned an unreadable response.');
+    throw new InterruptedReply('The provider returned an unreadable response.');
   }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw new InterruptedReply('The provider returned an unreadable response.');
   return { data, headers: response.headers };
 }
 
@@ -253,24 +288,26 @@ export async function runAssistantSegment(options, transcript, fetchRequest = gl
     let reply;
     try {
       reply = await requestWithHistory(adapter, settings, transcript, fetchRequest);
+      if (!reply.calls.length && !reply.text?.trim()) throw new InterruptedReply('The provider returned no answer.');
+      if (reply.calls.some(call => typeof call.id !== 'string' || !call.id.trim())) {
+        throw new InterruptedReply('The provider returned an incomplete tool call.');
+      }
     } catch (error) {
       signal?.throwIfAborted();
-      if (!callCount || !settings.localSummary || !(error instanceof ProviderRequestError) ||
-          ![400, 413].includes(error.status)) throw error;
-      // Keep the workspace for Continue instead of starting the entire experiment over.
-      transcript.summarizeTools();
-      return { text: settings.localSummary(error.message), paused: true };
+      if (!callCount || !settings.localSummary) throw error;
+      if (error instanceof ProviderRequestError && [400, 413].includes(error.status)) {
+        // A rejected history needs a smaller record before the next request.
+        transcript.summarizeTools();
+        return { text: settings.localSummary(error.message), paused: true };
+      }
+      if (error instanceof InterruptedReply || error instanceof ProviderRequestError) {
+        return { text: error.message + ' Choose **Continue analysis** to resume with the completed tool results.', paused: true };
+      }
+      throw error;
     }
     signal?.throwIfAborted();
-    if (!reply.calls.length) {
-      if (!reply.text) throw new Error('The provider returned no answer. Try rephrasing the request.');
-      return { text: reply.text, paused: false };
-    }
-    const batch = reply.calls.map(call => {
-      if (typeof call.id !== 'string' || !call.id) throw new Error('The provider returned an incomplete tool call.');
-      const args = toolArguments(call);
-      return { call, args };
-    });
+    if (!reply.calls.length) return { text: reply.text, paused: false };
+    const batch = reply.calls.map(call => ({ call, args: toolArguments(call) }));
     // A repeated batch can only repeat the previous evidence. Keep the previous completed exchange for synthesis.
     const signature = canonicalJson(batch.map(({ call, args }) => [call.name, args]));
     if (signature === previousBatch) break;
@@ -294,6 +331,7 @@ export async function runAssistantSegment(options, transcript, fetchRequest = gl
         .map(result => result.content);
       transcript.add([...reply.assistantItems, ...adapter.results(results)], keep);
     }
+    if (results.some(result => result.failed)) settings.onStatus?.('Reviewing what went wrong…');
     // A later tool in a mixed batch may have supplied a prerequisite that an earlier tool was missing.
     previousBatch = results.every(result => result.failed === results[0].failed) ? signature : undefined;
   }

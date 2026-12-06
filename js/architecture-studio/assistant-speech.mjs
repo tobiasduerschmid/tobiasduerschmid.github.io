@@ -39,6 +39,10 @@ export function mountAssistantSpeech(root, summarize) {
     select.value = preferredAvailable ? preferred : (google ?? choices[0])?.voice.voiceURI ?? '';
   }
 
+  function selectedVoice() {
+    return window.TTSPlayer.getVoices().find(({ voice }) => voice.voiceURI === select.value)?.voice;
+  }
+
   function stop() {
     summaryRequest?.abort();
     summaryRequest = undefined;
@@ -54,7 +58,8 @@ export function mountAssistantSpeech(root, summarize) {
     const player = window.TTSPlayer;
     if (!latest || !player?.isSupported()) return;
     stop();
-    if (!latest.spoken) {
+    let spoken = latest.spoken;
+    if (!spoken) {
       const request = new AbortController();
       summaryRequest = request;
       showPlaybackAction();
@@ -62,31 +67,30 @@ export function mountAssistantSpeech(root, summarize) {
       try {
         const summary = await summarize(latest.source, request.signal, latest.spending);
         if (request.signal.aborted) return;
-        latest.spoken = summary.trim();
-        if (!latest.spoken) throw new Error('The provider returned an empty spoken summary.');
+        spoken = summary.trim();
+        if (!spoken) throw new Error('The provider returned an empty spoken summary.');
+        latest.spoken = spoken;
+        status.textContent = '';
       } catch (error) {
         if (request.signal.aborted) return;
-        if (latest.fallback) latest.spoken = latest.fallback;
-        else {
-          status.textContent = 'Spoken summary unavailable. ' + error.message;
-          return;
-        }
+        // A temporary failure must not permanently replace the summary on replay.
+        spoken = latest.fallback;
+        status.textContent = 'Spoken summary unavailable. ' + (spoken ? 'Reading a short excerpt.' : error.message);
+        if (!spoken) return;
       } finally {
         if (summaryRequest === request) {
           summaryRequest = undefined;
           showPlaybackAction();
         }
       }
-      status.textContent = '';
     }
     previousVoice = player.getVoice();
     // The book reader and the chat share the browser's speech queue.
     player.stop();
-    const choice = player.getVoices().find(({ voice }) => voice.voiceURI === select.value);
-    player.setVoice(choice?.voice);
+    player.setVoice(selectedVoice());
     playing = true;
     showPlaybackAction();
-    player.speak(latest.spoken, {
+    player.speak(spoken, {
       onUpdate() {
         if (!player.isSpeaking() && playing) {
           playing = false;
@@ -99,7 +103,8 @@ export function mountAssistantSpeech(root, summarize) {
   select.addEventListener('change', () => {
     preferred = select.value;
     saveAssistantPreferences({ voiceURI: preferred });
-    if (playing) void speak();
+    // The player resumes at the current word. Switching voices should never bill a summary.
+    if (playing) window.TTSPlayer.setVoice(selectedVoice());
   });
   auto.addEventListener('change', () => {
     saveAssistantPreferences({ autoRead: auto.checked });

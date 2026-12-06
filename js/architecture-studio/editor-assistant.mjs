@@ -79,11 +79,14 @@ export function mountStudioAssistant(root, host) {
     chats.refresh();
     spending.render();
     const items = chats.visible();
-    const activity = chat.hidden && (items.some(item => item.request) ? 'waiting'
-      : items.some(item => item.transcript.hasUnread()) ? 'unread' : '');
+    const unread = items.find(item => item.transcript.unreadLabel());
+    const activity = chat.hidden && (items.some(item => item.request) ? 'waiting' : unread ? 'unread' : '');
     if (activity) opener.dataset.chatActivity = activity;
     else delete opener.dataset.chatActivity;
-    opener.title = activity === 'waiting' ? 'Analysis in progress' : activity === 'unread' ? 'New assistant reply' : 'Open ThinkMate chat';
+    const notice = activity === 'waiting' ? 'Analysis in progress' : unread?.transcript.unreadLabel();
+    opener.title = notice || 'Open ThinkMate chat';
+    if (notice) opener.setAttribute('aria-description', notice);
+    else opener.removeAttribute('aria-description');
   }
 
   function showControls() {

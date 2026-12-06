@@ -2,7 +2,7 @@ const { readFile } = require('node:fs/promises');
 const { createHash } = require('node:crypto');
 const path = require('node:path');
 const { test, expect } = require('@playwright/test');
-const { openStudio, openMenu, closeMenu, chooseView, viewButton } = require('./helpers/architecture-studio');
+const { openStudio, openMenu, closeMenu, chooseView, viewButton, loadExample } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 
 const providerUrl = 'https://api.openai.com/v1/responses';
@@ -82,6 +82,47 @@ test('a worker comparison stays a draft and its evidence follows the project int
   expect(evidence).toContain('previousExperiments');
   expect(evidence).toContain('Duration 820 ms;');
   expect(evidence).toContain('Duration 430 ms;');
+});
+
+test('a follow-up can revise the unapplied draft in its own chat until the student discards it', async ({ page }) => {
+  const chat = await openChat(await openStudio(page));
+  await useTestKey(chat);
+  const log = chat.getByRole('log');
+  const proposal = chat.getByRole('region', { name: 'Proposed changes' });
+  const picker = chat.getByRole('combobox', { name: 'Switch chat' });
+  const requests = [];
+  const replies = [
+    call('edit_design', { designId: 'baseline', edits: [{ find: 'Duration 820 ms;', replace: 'Duration 410 ms;' }] }),
+    call('propose_design', { designId: 'candidate-1', reason: 'Try a shorter decoder duration.' }),
+    answer('Ready to review.'),
+    answer('Checking the original design.'),
+    call('edit_design', { designId: 'pending-proposal', edits: [{ find: 'Duration 410 ms;', replace: 'Duration 450 ms;' }] }),
+    call('propose_design', { designId: 'candidate-1', reason: 'Revise the draft to 450 ms.' }),
+    answer('Finished revising.'),
+    answer('Checked the current design.'),
+  ];
+  await page.route(providerUrl, route => {
+    requests.push(route.request().postDataJSON());
+    return route.fulfill({ json: { output: [replies.shift()] } });
+  });
+  await send(chat, 'Draft a quicker decoder without running it.');
+  await expect(proposal).toContainText('410');
+  await picker.selectOption({ label: 'Results' });
+  await send(chat, 'Is there a draft in this chat?');
+  await expect(log).toContainText('Checking the original design.');
+  expect(JSON.stringify(requests.at(-1).input)).not.toContain('pending-proposal');
+  await picker.selectOption({ label: 'Architecture' });
+  await send(chat, 'Revise your draft to 450 ms.');
+  await expect(log).toContainText('Finished revising.');
+  expect(JSON.stringify(requests[4].input)).toContain('pending-proposal');
+  await expect(proposal).toContainText('Revise the draft to 450 ms.');
+  await proposal.getByText('Proposed design DSL').click();
+  await expect(proposal.locator('pre')).toContainText('Duration 450 ms;');
+  await button(proposal, 'Discard proposal').click();
+  await send(chat, 'What is in the current design?');
+  await expect(log).toContainText('Checked the current design.');
+  expect(JSON.stringify(requests.at(-1).input)).not.toContain('pending-proposal');
+  expect(JSON.stringify(requests.at(-1).input)).toContain('Duration 820 ms;');
 });
 
 test('new projects start with chat off and keep the chosen setting after reload', async ({ page }) => {
@@ -410,13 +451,13 @@ test('retrying a failed send preserves the next draft and shows the original que
 
   await send(chat, question);
   await expect(retry).toBeVisible();
-  await expect(log.getByText(/waiting for the assistant/i)).toBeHidden();
+  await expect(log.getByText(/considering your question/i)).toBeHidden();
   await expect(log.getByText(question, { exact: true })).toHaveCount(1);
   await expect(composer).toHaveValue('');
   await composer.fill(nextDraft);
   await retry.click();
   await expect.poll(() => Boolean(retryRequest)).toBe(true);
-  await expect(log.getByText(/waiting for the assistant/i)).toBeInViewport({ ratio: 1 });
+  await expect(log.getByText(/considering your question/i)).toBeInViewport({ ratio: 1 });
   await retryRequest.fulfill({ json: { output: [answer('Compare recovery strategies.')] } });
   await expect(log).toContainText('Compare recovery strategies.');
   expect(requests[1]).toEqual(expect.stringContaining(question));
@@ -466,6 +507,83 @@ test('an assistant reply uses semantic Markdown and an accessible inline archite
   await expect(figure.getByRole('img')).toHaveAccessibleName(/Receiver.*Decoder|Decoder.*Receiver/i);
   await expect(figure.locator('figcaption')).toContainText(/Receiver.*Decoder|Decoder.*Receiver|Follow the frame/i);
   await a11yCheckpoint(page, 'Formatted chat reply with a sequence diagram', { feature: 'architecture-studio', include: '[data-assistant-chat]' });
+});
+
+test('a slow provider after a guide lookup shows elapsed time and resumes with the guide results', async ({ page }) => {
+  await page.clock.install();
+  const chat = await openChat(await openStudio(page));
+  await useTestKey(chat);
+  const log = chat.getByRole('log');
+  const requests = [];
+  await page.route(providerUrl, route => {
+    requests.push(route.request().postDataJSON());
+    if (requests.length === 2) return;
+    const response = requests.length === 1
+      ? call('load_skills', { topics: ['tactics/availability'] })
+      : answer('Check whether the standby shares a host.');
+    return route.fulfill({ json: { output: [response] } });
+  });
+  await send(chat, 'hot standby please');
+  await expect.poll(() => requests.length).toBe(2);
+  await expect(log).not.toContainText('Consulting the Studio guides');
+  await page.clock.fastForward(60_000);
+  await expect(log).toContainText(/Waiting for OpenAI.*6\d s/i);
+  await expect(button(chat, 'Cancel request')).toBeVisible();
+  await page.clock.fastForward(121_000);
+  await expect(log).toContainText(/timed out/i);
+  expect(requests).toHaveLength(2);
+  await button(chat, 'Continue analysis').click();
+  await expect(log).toContainText('Check whether the standby shares a host.');
+  const guide = request => request.input.find(item => item.type === 'function_call_output' && item.call_id === 'load_skills');
+  expect(guide(requests[1]).output).toContain('## tactics/availability');
+  expect(guide(requests[2])).toEqual(guide(requests[1]));
+  await expect(log.getByText('hot standby please', { exact: true })).toHaveCount(1);
+});
+
+test('a stalled first request can be retried without resending automatically or losing a draft', async ({ page }) => {
+  await page.clock.install();
+  const chat = await openChat(await openStudio(page));
+  await useTestKey(chat);
+  let calls = 0;
+  await page.route(providerUrl, route => {
+    if (++calls === 1) return;
+    return route.fulfill({ json: { output: [answer('The decoder is on Compute.')] } });
+  });
+  await send(chat, 'Where is the decoder?');
+  await expect.poll(() => calls).toBe(1);
+  const draft = chat.getByRole('textbox', { name: 'Message' });
+  await draft.fill('What else is on that host?');
+  await page.clock.fastForward(181_000);
+  await expect(chat.getByRole('log')).toContainText(/timed out/i);
+  expect(calls).toBe(1);
+  await button(chat, 'Retry message').click();
+  await expect(chat.getByRole('log')).toContainText('The decoder is on Compute.');
+  await expect(draft).toHaveValue('What else is on that host?');
+  expect(calls).toBe(2);
+});
+
+test('cancelling a slow reply clears its timer and leaves the next request independent', async ({ page }) => {
+  await page.clock.install();
+  const chat = await openChat(await openStudio(page));
+  await useTestKey(chat);
+  const log = chat.getByRole('log');
+  const pending = [];
+  await page.route(providerUrl, route => { pending.push(route); });
+  await send(chat, 'Check the decoder.');
+  await expect.poll(() => pending.length).toBe(1);
+  await page.clock.fastForward(160_000);
+  await expect(log).toContainText('Waiting for OpenAI');
+  await button(chat, 'Cancel request').click();
+  await expect(log).toContainText('Request cancelled.');
+  await send(chat, 'Check the receiver.');
+  await expect.poll(() => pending.length).toBe(2);
+  await page.clock.fastForward(31_000);
+  await expect(log).toContainText(/Waiting for OpenAI.*3\d s/);
+  await pending[1].fulfill({ json: { output: [answer('The receiver is on Antenna.')] } });
+  await expect(log).toContainText('The receiver is on Antenna.');
+  await page.clock.fastForward(181_000);
+  await expect(log).not.toContainText(/timed out|Waiting for OpenAI/i);
+  await expect(button(chat, 'Retry message')).toBeHidden();
 });
 
 test('a requirements draft supplies INVEST up front and the agent can request the SE Book examples together', async ({ page }) => {
@@ -613,6 +731,158 @@ test('an Opus reply draws the QS-4 sequence after a component view and uses comp
   await a11yCheckpoint(page, 'Compact chat diagrams', { feature: 'architecture-studio', include: '[data-assistant-chat]' });
 });
 
+test('Sonnet receives complete, drawable ArchUML examples even without a diagram request', async ({ page }) => {
+  const chat = await openChat(await openStudio(page));
+  const options = await openOptions(chat);
+  await options.getByRole('combobox', { name: 'Provider' }).selectOption('anthropic');
+  await options.getByRole('combobox', { name: 'Model', exact: true }).selectOption('claude-sonnet-5-5');
+  await button(options, 'Done').click();
+  await useTestKey(chat);
+  const examples = [];
+  await page.route('https://api.anthropic.com/v1/messages', route => {
+    const { system } = route.request().postDataJSON();
+    const prompt = system.map(block => block.text).join('\n');
+    examples.push(...prompt.matchAll(/^```archuml-(sequence|component)\n@startuml\ncaption: (.+)\n[\s\S]*?\n@enduml\n```$/gm));
+    const text = examples.map(match => match[0]).join('\n\n') || 'No complete diagrams.';
+    return route.fulfill({ json: { content: [{ type: 'text', text }] } });
+  });
+  await send(chat, 'How does the handoff work?');
+  const figures = chat.getByRole('log').getByRole('figure');
+  await expect(figures).toHaveCount(2);
+  expect(examples.map(match => match[1]).sort()).toEqual(['component', 'sequence']);
+  for (const [i, [, type, caption]] of examples.entries()) {
+    const figure = figures.nth(i);
+    await expect(figure.locator('figcaption')).toHaveText(caption);
+    await expect(figure.locator('svg')).toBeVisible();
+    await expect(figure.getByRole('img')).toHaveAccessibleName(type === 'sequence'
+      ? /sequence diagram.*calls.*replies to.*asynchronously messages/i : /component diagram/i);
+  }
+});
+
+test('ThinkMate recovers the Map Shuffle Reduce sequence without UML markers or a caption colon', async ({ page }) => {
+  const chat = await openChat(await openStudio(page));
+  await useTestKey(chat);
+  const caption = 'Map → Shuffle → Reduce: one survey, two regions, two species';
+  const lines = [
+    'caption ' + caption,
+    'participant coord : Actor',
+    'participant job : SurveyJob',
+    'participant north : NorthMap',
+    'participant south : SouthMap',
+    'participant ferns : SpeciesCounter',
+    'participant mosses : SpeciesCounter',
+    'coord -> job : start',
+    'job ->> north : scan (broadcast)',
+    'job ->> south : scan (broadcast)',
+    'north ->> ferns : fern ×2',
+    'north ->> mosses : moss ×1',
+    'south ->> ferns : fern ×1',
+    'south ->> mosses : moss ×1',
+    'north ->> job : finished',
+    'south ->> job : finished',
+    'job ->> ferns : close (flush)',
+    'job ->> mosses : close (flush)',
+    'ferns ->> job : tallied (3)',
+    'mosses ->> job : tallied (2)',
+    'job --> coord : completed',
+  ];
+  const replies = [
+    ['Here is one survey.', '```archuml-sequence', ...lines, '```', 'Both counters return a tally.'].join('\n'),
+    '**' + lines.join(' ') + '**',
+    lines.join('\n'),
+  ];
+  await page.route(providerUrl, route => route.fulfill({ json: { output: [answer(replies.shift())] } }));
+  for (const [i, question] of ['Trace the survey.', 'Repeat the sequence.', 'Just the diagram please.'].entries()) {
+    await send(chat, question);
+    const figure = chat.getByRole('log').getByRole('figure').nth(i);
+    await expect(figure.locator('figcaption')).toHaveText(caption);
+    await expect(figure.getByRole('img')).toHaveAccessibleName(/6 participants.*coord calls job.*north asynchronously messages ferns.*fern ×2.*job replies to coord.*completed/);
+    await expect(figure.locator('svg')).toContainText('tallied (3)');
+    await expect(figure.locator('svg')).toContainText('tallied (2)');
+    await expect(figure.locator('pre')).toBeHidden();
+    await figure.getByText('Diagram source (ArchUML)').click();
+    const source = await figure.locator('pre').innerText();
+    expect(source.split('\n')).toEqual(['@startuml', 'caption: ' + caption, expect.stringMatching(/^layout compact/),
+      'layout wrap 110', ...lines.slice(1), '@enduml']);
+  }
+  await expect(chat.getByText('Both counters return a tally.')).toBeVisible();
+});
+
+test('chat restores missing component markers only in diagram blocks and preserves incomplete source', async ({ page }) => {
+  const chat = await openChat(await openStudio(page));
+  await useTestKey(chat);
+  const body = ['component Sensor', 'component Relay', 'Sensor --> Relay : frames'];
+  const reply = [
+    '```text', ...body, '```',
+    '```archuml', 'caption Sensor sends frames to Relay.', ...body, '```',
+    '```archuml-component', '@startuml', 'component Hub {', ...body, '```',
+  ].join('\n');
+  await page.route(providerUrl, route => route.fulfill({ json: { output: [answer(reply)] } }));
+  await send(chat, 'Show the relay.');
+  const log = chat.getByRole('log');
+  await expect(log.getByRole('img')).toHaveAccessibleName(/component.*Sensor.*Relay/i);
+  await expect(log.getByRole('figure').first().locator('figcaption')).toHaveText('Sensor sends frames to Relay.');
+  await expect(log.locator('pre').filter({ hasText: 'component Hub {' })).toBeVisible();
+  await expect(log.getByRole('figure')).toHaveCount(2);
+});
+
+test('a compact module view draws dependencies across all three packages in chat', async ({ page }) => {
+  test.setTimeout(90000);
+  const chat = await openChat(await openStudio(page));
+  await useTestKey(chat);
+  const source = `@startuml
+caption: Four component types and four connector types share five event contracts
+layout compact 697x529
+package "Event contracts" {
+  class Survey <<event>>
+  class Partition <<event>>
+  class Flush <<event>>
+  class Tally <<event>>
+  class Unit <<event>>
+}
+package "Component types" {
+  class SurveyJob <<module>>
+  class NorthMap <<module>>
+  class SouthMap <<module>>
+  class SpeciesCounter <<module>>
+}
+package "Connector types" {
+  class PartitionWork <<connector>>
+  class PartitionBarrier <<connector>>
+  class EndOfShuffle <<connector>>
+  class CompletedTallies <<connector>>
+}
+SurveyJob ..> Survey
+SurveyJob ..> Partition
+SurveyJob ..> Flush
+SurveyJob ..> Tally
+NorthMap ..> Survey
+NorthMap ..> Unit
+NorthMap ..> Partition
+SouthMap ..> Survey
+SouthMap ..> Unit
+SouthMap ..> Partition
+SpeciesCounter ..> Unit
+SpeciesCounter ..> Flush
+SpeciesCounter ..> Tally
+PartitionWork ..> Survey
+PartitionBarrier ..> Partition
+EndOfShuffle ..> Flush
+CompletedTallies ..> Tally
+@enduml`;
+  const reply = ['```archuml-class', source, '```'].join('\n');
+  await page.route(providerUrl, route => route.fulfill({ json: { output: [answer(reply)] } }));
+  await send(chat, 'Show which event contracts the modules and connectors depend on.');
+  const figure = chat.getByRole('log').getByRole('figure');
+  await expect(figure.locator('svg')).toBeVisible({ timeout: 65000 });
+  await expect(figure.getByRole('img')).toHaveAccessibleName(/SurveyJob/);
+  for (const label of ['Event contracts', 'Component types', 'Connector types', 'Unit', 'SpeciesCounter', 'CompletedTallies']) {
+    await expect(figure.locator('svg')).toContainText(label);
+  }
+  await expect(figure).toContainText('Four component types and four connector types share five event contracts');
+  await expect(figure.getByRole('region', { name: 'ArchUML diagram source' })).toBeHidden();
+});
+
 test('compact layout also applies to state, deployment, activity, class and on-demand use case diagrams', async ({ page }) => {
   const chat = await openChat(await openStudio(page));
   await useTestKey(chat);
@@ -711,9 +981,9 @@ test('short and long answers begin where their waiting message appeared beneath 
     await expect.poll(() => pendingRequests.length).toBe(index + 1);
     const questionLine = log.getByText(question, { exact: true });
     const author = log.getByText('ThinkMate', { exact: true }).last();
-    const waiting = log.getByText(/waiting for the assistant/i);
+    const waiting = log.getByText(/considering your question/i);
     await expect(waiting).toBeInViewport({ ratio: 1 });
-    await expect(chat.getByText(/waiting for the assistant/i)).toHaveCount(1);
+    await expect(chat.getByText(/considering your question/i)).toHaveCount(1);
     if (index === 0) await a11yCheckpoint(page, 'Pending inline assistant reply', { feature: 'architecture-studio', include: '[data-assistant-chat]' });
     const asked = await questionLine.boundingBox();
     const signed = await author.boundingBox();
@@ -725,7 +995,7 @@ test('short and long answers begin where their waiting message appeared beneath 
     const firstLine = log.getByText(lines[0], { exact: true });
     await expect(firstLine).toBeInViewport({ ratio: 1 });
     await expect(log.getByText(lines.at(-1), { exact: true })).toBeAttached();
-    await expect(chat.getByText(/waiting for the assistant/i)).toBeHidden();
+    await expect(chat.getByText(/considering your question/i)).toBeHidden();
     const reply = await firstLetter(firstLine);
     const signature = await author.boundingBox();
     expect(Math.abs(reply.x - start.x), 'the reply keeps the waiting line’s left edge').toBeLessThanOrEqual(2);
@@ -758,7 +1028,7 @@ test('reading an earlier reply keeps the reader in place until they select Lates
   const earlierReply = log.getByText('Check the queue in run 1.', { exact: true });
   try {
     const conversation = chat.getByRole('region', { name: 'Conversation and proposals' });
-    const waiting = log.getByText(/waiting for the assistant/i);
+    const waiting = log.getByText(/considering your question/i);
     await expect(waiting).toBeInViewport({ ratio: 1 });
     const noticeBounds = await waiting.boundingBox();
     const conversationBounds = await conversation.boundingBox();
@@ -771,7 +1041,7 @@ test('reading an earlier reply keeps the reader in place until they select Lates
   }
   const newest = log.getByText('Compare queue depth across runs.', { exact: true });
   await expect(newest).toBeAttached();
-  await expect(chat.getByText(/waiting for the assistant/i)).toBeHidden();
+  await expect(chat.getByText(/considering your question/i)).toBeHidden();
   await expect(chat.getByText('Reply received.', { exact: true })).toBeHidden();
   await expect(earlierReply).toBeInViewport();
   await expect(newest).not.toBeInViewport();
@@ -856,7 +1126,7 @@ async function installChromeVoices(page) {
   });
 }
 
-test('Chrome voices read a structured takeaway on demand or automatically and keep reading when minimized', async ({ page }) => {
+test('Chrome voices summarize evidence beyond the opening paragraph on demand and automatically', async ({ page }) => {
   await installChromeVoices(page);
   const studio = await openStudio(page);
   const chat = await openChat(studio);
@@ -864,7 +1134,7 @@ test('Chrome voices read a structured takeaway on demand or automatically and ke
   const options = await openSpeechOptions(chat);
   await expect(options.getByRole('combobox', { name: 'Reading voice' })).toHaveValue('google-en');
   await button(options, 'Done').click();
-  const takeaway = 'Start with the decoder queue because it holds incoming frames while workers are busy.';
+  const abstract = 'The decoder queue held 140 frames instead of 180. Check whether the workers can keep up during a burst.';
   const structuredReply = [
     'Start with the **decoder** `queue` because it holds incoming frames while workers are busy.',
     '',
@@ -887,18 +1157,21 @@ test('Chrome voices read a structured takeaway on demand or automatically and ke
     'receiver ->> decoder: enqueue',
     '@enduml',
     '```',
+    '',
+    'The remaining question is whether the workers can keep up during a burst.',
   ].join('\n');
-  let requests = 0;
+  const summaries = [];
   await page.route(providerUrl, async route => {
-    requests++;
-    await route.fulfill({ json: { output: [answer(structuredReply)] } });
+    const request = route.request().postDataJSON();
+    if (!request.tools?.length) summaries.push(request.input);
+    await route.fulfill({ json: { output: [answer(request.tools?.length ? structuredReply : abstract)] } });
   });
   await send(chat, 'Where should I look?');
   await expect(chat.getByRole('log')).toContainText('Inspect the waiting frames.');
   expect(await page.evaluate(() => window.spoken)).toEqual([]);
   await button(chat, 'Read latest reply').click();
-  await expect.poll(() => page.evaluate(() => window.spoken)).toEqual([{ voice: 'Google US English', text: takeaway }]);
-  expect(requests).toBe(1);
+  await expect.poll(() => page.evaluate(() => window.spoken)).toEqual([{ voice: 'Google US English', text: abstract }]);
+  expect(summaries).toEqual([[{ role: 'user', content: structuredReply }]]);
   await expect(button(chat, 'Read latest reply')).toBeHidden();
   await button(chat, 'Stop reading').click();
   await expect(button(chat, 'Stop reading')).toBeHidden();
@@ -909,15 +1182,48 @@ test('Chrome voices read a structured takeaway on demand or automatically and ke
   await button(options, 'Done').click();
   await send(chat, 'What next?');
   await expect.poll(() => page.evaluate(() => window.spoken)).toEqual([
-    { voice: 'Google US English', text: takeaway }, { voice: 'System English', text: takeaway },
+    { voice: 'Google US English', text: abstract }, { voice: 'System English', text: abstract },
   ]);
-  expect(requests).toBe(2);
+  expect(summaries).toHaveLength(2);
   await button(chat, 'Minimize chat').click();
   await expect(chat).toBeHidden();
   expect(await page.evaluate(() => window.speechSynthesis.speaking)).toBe(true);
   await button(studio, 'Open ThinkMate chat').click();
   await button(chat, 'Stop reading').click();
   expect(await page.evaluate(() => window.speechSynthesis.speaking)).toBe(false);
+});
+
+test('short prose plays directly while a long conversational reply gets a spoken abstract', async ({ page }) => {
+  await installChromeVoices(page);
+  const chat = await openChat(await openStudio(page));
+  await useTestKey(chat);
+  const short = 'Both decoders share one host.';
+  const long = [
+    short,
+    'An outage on that host takes both decoders offline at once. Moving one to a different host gives you a way to keep processing frames during the outage.',
+    'That still leaves the link from the receiver. Both paths use the same link, so an interruption there can stop both streams even if the hosts are healthy.',
+    'In the last run, the surviving decoder handled 90 of the 100 frames before the deadline. The other ten arrived too late to help the operator.',
+    'I would check the deadline with just one decoder running before relying on this design. We also need a separate test for the shared link.',
+  ].join('\n\n');
+  const abstract = 'Separate hosts help, but ten frames still missed the deadline. The shared link also needs a test.';
+  const replies = [short, long, abstract];
+  const requests = [];
+  await page.route(providerUrl, route => {
+    requests.push(route.request().postDataJSON());
+    return route.fulfill({ json: { output: [answer(replies.shift())] } });
+  });
+  const spoken = () => page.evaluate(() => window.spoken.map(item => item.text));
+  await send(chat, 'Where are the decoders?');
+  await button(chat, 'Read latest reply').click();
+  await expect.poll(spoken).toEqual([short]);
+  expect(requests).toHaveLength(1);
+  await button(chat, 'Stop reading').click();
+  await send(chat, 'What changes if we separate them?');
+  await expect(chat.getByRole('log')).toContainText('a separate test for the shared link');
+  expect(requests).toHaveLength(2);
+  await button(chat, 'Read latest reply').click();
+  await expect.poll(spoken).toEqual([short, abstract]);
+  expect(requests[2].input).toEqual([{ role: 'user', content: long }]);
 });
 
 test('reading a list-first reply requests one spoken summary and reuses it for replay', async ({ page }) => {
@@ -1118,6 +1424,44 @@ test('spending combines tool rounds per message, persists across reload and enfo
   await expect(options).toContainText('Project $0.0300 · $0.0150/message');
 });
 
+test('a budget stop between tool rounds retains the draft and requires explicit continuation', async ({ page }) => {
+  const chat = await openChat(await openStudio(page));
+  await useTestKey(chat);
+  const requests = [];
+  const replies = [
+    call('edit_design', { designId: 'baseline', edits: [{ find: 'Duration 820 ms;', replace: 'Duration 410 ms;' }] }),
+    call('propose_design', { designId: 'candidate-1', reason: 'Try the faster decoder.' }),
+    answer('The draft is ready.'),
+  ];
+  await page.route(providerUrl, route => {
+    requests.push(route.request().postDataJSON());
+    return route.fulfill({ json: { output: [replies.shift()], usage: { input_tokens: 10000, output_tokens: 0 } } });
+  });
+  async function setBudget(amount) {
+    const options = await openOptions(chat);
+    const budget = options.getByLabel('Project budget in USD');
+    if (!await budget.isVisible()) await options.getByText('Spending and budgets', { exact: true }).click();
+    await budget.fill(amount);
+    await options.getByLabel('Stop new requests at either budget').check();
+    await button(options, 'Save budgets').click();
+    await expect(options).toContainText('Budgets saved.');
+    await button(options, 'Done').click();
+  }
+  await setBudget('0.01');
+  await send(chat, 'Propose a faster decoder.');
+  await expect(chat.getByRole('log')).toContainText('Spending limit reached');
+  const resume = button(chat, 'Continue analysis');
+  await expect(resume).toBeVisible();
+  await resume.click();
+  await expect(chat.getByRole('log').getByText(/Spending limit reached/)).toHaveCount(2);
+  await setBudget('0.05');
+  expect(requests).toHaveLength(1);
+  await resume.click();
+  await expect(chat.getByRole('log')).toContainText('The draft is ready.');
+  await expect(chat.getByRole('region', { name: 'Proposed changes' })).toContainText('410');
+  expect(requests).toHaveLength(3);
+});
+
 test('a new project has its own average and shares the total budget with previous projects', async ({ page }) => {
   const studio = await openStudio(page);
   const chat = await openChat(studio);
@@ -1258,6 +1602,39 @@ test('simulation evidence shows the energy gain and lane cost, with uncertain la
   await expect(metric('Hosts')).toContainText('Unchanged');
   expect(requests).toBe(4);
   await a11yCheckpoint(page, 'Chat simulation evidence', { feature: 'architecture-studio', include: '[data-chat-evidence]' });
+});
+
+test('removing the busy observation keeps the survey completion metrics comparable', async ({ page }) => {
+  const studio = await openStudio(page);
+  await loadExample(studio, 'keyed-reduction', 'Plant survey · shuffle by species and reduce');
+  const chat = await openChat(studio);
+  await useTestKey(chat);
+  const replies = [
+    call('simulate_design', { designId: 'baseline' }),
+    call('edit_design', { designId: 'baseline', edits: [
+      { find: 'Observe busy At job.busy {\n        Deadline 1 ms;\n      }', replace: '' },
+    ] }),
+    call('simulate_design', { designId: 'candidate-1' }),
+    call('propose_design', { designId: 'candidate-1', reason: 'Remove the busy observation.' }),
+    answer('Review the survey measurements.'),
+  ];
+  await page.route(providerUrl, route => route.fulfill({ json: { output: [replies.shift()] } }));
+  await send(chat, 'Remove only the busy milestone and compare the runs.');
+  const proposal = chat.getByRole('region', { name: 'Proposed changes' });
+  await proposal.getByText('Simulation evidence', { exact: true }).click();
+  await expect(proposal.getByText(/Defined differently/)).toContainText('output milestones');
+  await proposal.getByText(/^Unchanged \(/).click();
+  const metric = label => proposal.getByRole('listitem').filter({ has: page.getByText(label + ' · survey', { exact: true }) });
+  for (const label of ['On-time share', 'Mean latency', 'Completed per second']) {
+    await expect(metric(label)).toContainText('Unchanged');
+  }
+  await expect(metric('On-time share')).toContainText('100% →');
+  await expect(metric('Mean latency')).toContainText('3 ms →');
+  await proposal.getByText(/^Not compared \(/).click();
+  await expect(metric('On time at busy')).toContainText('Not in this version');
+  await expect(metric('95% finish within')).toContainText('Unavailable in both versions');
+  await expect(metric('95% finish within')).toContainText('at least 20 completed requests');
+  await expect(proposal).not.toContainText('Only resource counts are judged');
 });
 
 test('chat does not count energy saved by reducing the workload as a design improvement', async ({ page }) => {

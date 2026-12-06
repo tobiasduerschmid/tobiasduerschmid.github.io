@@ -6,17 +6,24 @@ import { estimate, finePercent } from './result-numbers.mjs';
 import { parseDesignDsl, printDesignDsl } from './studio-dsl.mjs';
 import { studioDslReference } from './studio-dsl-reference.mjs';
 import { maximumSourceLength } from './studio-dsl-syntax.mjs';
-import { comparisonModel, comparisonTable, versionOutcomes } from './version-comparison.mjs';
+import { comparisonModel, versionOutcomes } from './version-comparison.mjs';
 import { simulateInWorker } from './assistant-simulation.mjs';
 import { viewEvidence } from './assistant-view.mjs';
 import { tokens } from './assistant-tokens.mjs';
 import { createSkillReader, skillTool } from './assistant-skills.mjs';
-import { compareExperiments, diagnosis, experimentStore, measurements } from './assistant-experiments.mjs';
+import { compareExperiments, diagnosis, experimentStore, measurements, proposalComparison } from './assistant-experiments.mjs';
 import { stressedModel } from './result-findings.mjs';
+import { proposalChanges } from './proposal-changes.mjs';
 
-const designId = { type: 'string', description: 'baseline or a candidate ID returned by edit_design or edit_requirements.' };
+const designId = { type: 'string', description: 'baseline, the pending proposal ID, or a design ID supplied in this request or returned by a tool.' };
 const object = (properties, required) => ({ type: 'object', properties, required, additionalProperties: false });
-const sources = ['dsl', 'language', 'requirements', 'definitions', 'assumptions', 'result', 'comparison', 'diagnosis', 'singleFailures'];
+const sourceLabels = {
+  dsl: 'the architecture DSL', language: 'the DSL reference', requirements: 'requirements and quality scenarios',
+  definitions: 'model definitions', assumptions: 'failure assumptions', result: 'simulation results',
+  comparison: 'the design comparison', diagnosis: 'bottlenecks and failure risks', singleFailures: 'single points of failure',
+  reviewDecisions: 'the student’s review decisions',
+};
+const sources = Object.keys(sourceLabels);
 const string = { type: 'string' };
 const pageSize = 6000;
 const edits = { type: 'array', minItems: 1, maxItems: 32, items: object({ find: string, replace: string }, ['find', 'replace']) };
@@ -150,7 +157,7 @@ function inspection(entry) {
 }
 
 function compareEntries(baseline, candidate) {
-  return comparisonTable([baseline, candidate].map(item => ({ ...item, inspection: inspection(item) })));
+  return proposalComparison({ ...baseline, inspection: inspection(baseline) }, { ...candidate, inspection: inspection(candidate) });
 }
 
 // Keep only the two designs and the readings needed for an optional local
@@ -206,6 +213,10 @@ function recordedFindings(name, entry) {
 
 function sourceFor(name, entry, baseline) {
   if (name === 'dsl') return entry.dsl;
+  if (name === 'reviewDecisions') {
+    if (!entry.reviewed) throw new Error('Choose the pending proposal to read its review decisions.');
+    return entry.reviewed;
+  }
   if (name === 'requirements') {
     const { requirements = [], scenarios = [] } = entry.design.review ?? {};
     return { requirements, scenarios, checks: scenarioChecks(entry.design, entry.result) };
@@ -265,7 +276,7 @@ function contextSummary(baseline) {
 }
 
 /** One request owns these drafts and evidence. Only the editor can commit a returned proposal. */
-export function createAssistantWorkspace({ design, result, simulate = simulateInWorker, readSkill, chats,
+export function createAssistantWorkspace({ design, result, pendingProposal, simulate = simulateInWorker, readSkill, chats,
   experiments = new Map(), singleFailures = (model, signal) => simulateInWorker(model, signal, 'single-failures') }) {
   const skills = createSkillReader(readSkill);
   const baseline = { design, dsl: printDesignDsl(design), result };
@@ -276,6 +287,23 @@ export function createAssistantWorkspace({ design, result, simulate = simulateIn
     ? { text: source, total: source.length, nextOffset: null } : page(source);
   const requirements = openingRequirements(design, openingDsl.nextOffset === null);
   const entries = new Map([['baseline', baseline], ...runs.recalled]);
+  let pending;
+  if (pendingProposal) {
+    const { design: draft, dsl, reason, decisions = [] } = pendingProposal;
+    const designId = 'pending-proposal';
+    const entry = { design: draft, dsl, result: runs.find(draft), reviewed: [] };
+    entries.set(designId, entry);
+    pending = { designId, reason: reason.slice(0, 500), measured: Boolean(entry.result) };
+    if (decisions.some(decision => decision !== 'Pending')) {
+      const { changes } = proposalChanges(design, draft);
+      entry.reviewed = changes.flatMap(({ label }, i) => {
+        const decision = decisions[i];
+        return decision && decision !== 'Pending' ? [{ label, decision }] : [];
+      });
+      pending.reviewed = JSON.stringify(entry.reviewed).length <= pageSize ? entry.reviewed
+        : { count: entry.reviewed.length, readWith: 'read_studio', source: 'reviewDecisions', designId };
+    }
+  }
   let serial = 0;
   let proposal = null;
 
@@ -295,15 +323,12 @@ export function createAssistantWorkspace({ design, result, simulate = simulateIn
   async function measure(id, signal, onStatus) {
     const entry = entries.get(id);
     if (entry.result) return;
-    onStatus('Simulating ' + id + '…');
-    try {
-      const completed = runs.find(entry.design) ?? await simulate(entry.design, signal);
-      signal?.throwIfAborted();
-      entry.result = completed;
-      runs.remember(entry);
-    } finally {
-      if (!signal?.aborted) onStatus('Waiting for the assistant…');
-    }
+    const cached = runs.find(entry.design);
+    if (!cached) onStatus?.(id === 'baseline' ? 'Simulating your current design…' : `Simulating ${id}…`);
+    const completed = cached ?? await simulate(entry.design, signal);
+    signal?.throwIfAborted();
+    entry.result = completed;
+    runs.remember(entry);
   }
 
   async function evaluate({ alternatives = [], loadFactors = [] }, signal, onStatus) {
@@ -330,18 +355,29 @@ export function createAssistantWorkspace({ design, result, simulate = simulateIn
     // Bound worker concurrency even for eight alternatives, and run equal drafts only once.
     await measure('baseline', signal, onStatus);
     const queue = [...new Set(candidates.flatMap(c => c.error ? [] : [c.designId]))];
+    const total = queue.length;
+    let completed = 0;
+    function reportProgress() {
+      onStatus(`Testing alternatives… ${completed} of ${total} checked`);
+    }
+    if (total) reportProgress();
     async function work() {
       while (queue.length) {
         signal?.throwIfAborted();
         const id = queue.shift();
-        try { await measure(id, signal, onStatus); }
+        try { await measure(id, signal); }
         catch (error) {
           signal?.throwIfAborted();
           for (const c of candidates) if (c.designId === id) c.error = error.message;
         }
+        if (++completed < total) reportProgress();
       }
     }
     await Promise.all([work(), work()]);
+    const failed = candidates.filter(candidate => candidate.error).length;
+    if (failed === count) onStatus('Checking why the alternatives failed…');
+    else if (failed) onStatus(`Reviewing results · ${failed} of ${count} alternatives failed…`);
+    else onStatus(`Comparing ${total === 1 ? 'one alternative' : total + ' alternatives'} with your current design…`);
     return compareExperiments(baseline, candidates, compareEntries);
   }
 
@@ -350,6 +386,7 @@ export function createAssistantWorkspace({ design, result, simulate = simulateIn
     if (!args || typeof args !== 'object' || Array.isArray(args)) throw new Error('Supply an object of tool arguments.');
     if (chats && name === 'list_chats') {
       const result = page(chats.list(), [], args.offset);
+      onStatus('Looking through your chat topics…');
       chats.report('Listed chat names');
       return result;
     }
@@ -357,39 +394,56 @@ export function createAssistantWorkspace({ design, result, simulate = simulateIn
       const { messages, ...range } = chats.recent(args);
       const result = page(messages, [], args.offset);
       const names = [...new Set(messages.map(message => message.name))];
+      onStatus('Reviewing recent chat messages…');
       chats.report(names.length ? 'Read recent messages · ' + names.join(', ') : 'Checked recent messages');
       return { ...range, ...result };
     }
     if (chats && name === 'read_chat') {
       const { messages, ...range } = chats.read(args.name, args.endTurn);
       const result = page(messages, [], args.offset);
+      onStatus(`Reading “${range.name}”…`);
       chats.report('Read chat · ' + range.name);
       return { ...range, ...result };
     }
-    if (name === skillTool.name) return skills.load(args.topics, signal);
+    if (name === skillTool.name) {
+      onStatus('Opening the Studio guides…');
+      const guides = await skills.load(args.topics, signal);
+      onStatus('Studio guides checked. Waiting for the model…');
+      return guides;
+    }
     if (name === 'evaluate_alternatives') return evaluate(args, signal, onStatus);
     const id = name === 'read_studio' && args.designId === undefined ? 'baseline' : args.designId;
     const entry = entries.get(id);
     if (!entry) throw new Error('Choose baseline or an existing candidate ID.');
     if (name === 'read_studio' && ['singleFailures', 'diagnosis'].includes(args.source)) {
+      if (!entry.failures) onStatus('Checking for single points of failure…');
       entry.failures ??= await singleFailures(entry.design, signal);
+      onStatus('Reviewing single points of failure…');
       if (args.source === 'singleFailures') return page(entry.failures, args.path, args.offset);
       await measure(id, signal, onStatus);
+      onStatus('Looking for bottlenecks and failure risks…');
       return page(diagnosis(entry, inspection(entry), entry.failures), args.path, args.offset);
     }
-    if (name === 'read_studio') return page(sourceFor(args.source, entry, baseline), args.path, args.offset);
+    if (name === 'read_studio') {
+      const content = sourceFor(args.source, entry, baseline);
+      onStatus(`Reviewing ${sourceLabels[args.source]}…`);
+      return page(content, args.path, args.offset);
+    }
     if (name === 'edit_design' || name === 'edit_requirements') {
       const source = name === 'edit_requirements' ? editRequirements(entry.design, args) : editedSource(entry.dsl, args.edits);
       return { designId: createDraft(entry, source, entry === baseline ? args.edits : undefined) };
     }
     if (name === 'simulate_design') {
       await measure(id, signal, onStatus);
+      if (id === pending?.designId && !proposal) proposal = { designId: id, entry, reason: pendingProposal.reason };
+      onStatus(id === 'baseline' ? 'Reviewing your current design’s results…' : `Reviewing results for ${id}…`);
       return simulationSummary(entry);
     }
     if (name === 'propose_design') {
       if (entry === baseline || entry.dsl === baseline.dsl) throw new Error('Choose a changed candidate to propose.');
       if (typeof args.reason !== 'string' || !args.reason.trim()) throw new Error('Explain why the user should consider this change.');
       proposal = { designId: id, entry, reason: args.reason.trim() };
+      onStatus('Preparing the changes for your review…');
       return { readyForReview: true, designId: id };
     }
     throw new Error('Unknown assistant tool.');
@@ -397,9 +451,10 @@ export function createAssistantWorkspace({ design, result, simulate = simulateIn
 
   return {
     executeTool,
-    async prepareEvidence(prompt, signal) {
+    async prepareEvidence(prompt, signal, onStatus) {
       if (!/\b(single (?:points? of failure|host|component|outage)|structural readiness|shared failure domains?)\b/i.test(prompt)) return;
       try {
+        onStatus?.('Checking for single points of failure…');
         const failures = await singleFailures(design, signal);
         if (JSON.stringify(failures).length <= pageSize) baseline.failures = failures;
       } catch { signal?.throwIfAborted(); } // Optional evidence. A tool can retry or explain invalid input.
@@ -420,6 +475,7 @@ export function createAssistantWorkspace({ design, result, simulate = simulateIn
     },
     context: () => ({
       dsl: openingDsl, requirements,
+      ...(pending && { pendingProposal: pending }),
       ...(baseline.failures && { structuralSingleFailures: baseline.failures }),
       ...contextSummary(baseline),
       ...(runs.recalled.size && { previousExperiments: [...runs.recalled].map(([designId, entry]) => ({
