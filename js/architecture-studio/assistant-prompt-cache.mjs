@@ -29,7 +29,7 @@ function supportsBreakpoints(model) {
   return version && (+version[1] >= 6 || (+version[1] === 5 && +version[2] >= 6));
 }
 
-/** Responses API prompt for direct OpenAI or a future OpenRouter transport.
+/** Responses API prompt for direct OpenAI or OpenRouter.
  * OpenRouter accepts Responses breakpoints and translates them for Claude.
  * Its opaque session ID should belong to a single in-memory conversation. */
 export function responsesPrompt(options, history) {

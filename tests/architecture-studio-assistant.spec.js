@@ -1247,3 +1247,63 @@ test('chat does not count energy saved by reducing the workload as a design impr
   await expect(energy).toContainText('J less');
   await expect(energy).toContainText('Not comparable');
 });
+
+test('OpenRouter discovers tool models, runs a simulation and restores its encrypted connection', async ({ page }) => {
+  const studio = await openStudio(page);
+  const chat = await openChat(studio);
+  const options = await openOptions(chat);
+  const provider = options.getByRole('combobox', { name: 'Provider', exact: true });
+  const model = options.getByRole('combobox', { name: 'Model', exact: true });
+  const key = 'router-test-only';
+  const phrase = 'a unique test passphrase';
+  const requests = [];
+  await page.route('https://openrouter.ai/api/v1/**', route => {
+    const request = route.request();
+    expect(request.headers().authorization).toBe('Bearer ' + key);
+    if (request.method() === 'GET') {
+      expect(request.url()).toContain('/models?supported_parameters=tools');
+      return route.fulfill({ json: { data: [
+        { id: 'vendor/text', supported_parameters: ['temperature'] },
+        { id: 'vendor/agent', name: 'Agent', supported_parameters: ['tools'], context_length: 64000 },
+      ] } });
+    }
+    expect(request.url()).toBe('https://openrouter.ai/api/v1/responses');
+    requests.push(request.postDataJSON());
+    const output = requests.length === 1 ? call('simulate_design', { designId: 'baseline' }) : answer('Baseline measured.');
+    return route.fulfill({ json: { output: [output], usage: { input_tokens: 400, output_tokens: 80, cost: 0.0025 } } });
+  });
+  await provider.selectOption('openrouter');
+  await expect(model).toHaveValue('moonshotai/kimi-k2.7-code');
+  await expect(model.getByRole('option', { name: 'z-ai/glm-5.3', exact: true })).toHaveCount(1);
+  await options.getByLabel('API key', { exact: true }).fill(key);
+  await button(options, 'Load available models').click();
+  await model.selectOption('vendor/agent');
+  await expect(model.getByRole('option', { name: /vendor\/text/ })).toHaveCount(0);
+  await options.getByRole('combobox', { name: 'Key storage' }).selectOption('save');
+  await options.getByLabel('Vault passphrase').fill(phrase);
+  await button(options, 'Encrypt and use key').click();
+  await expect(button(options, 'Lock key')).toBeVisible();
+  await button(options, 'Done').click();
+  await send(chat, 'Run the baseline.');
+  await expect(chat.getByRole('log')).toContainText('Baseline measured.');
+  await expect(chat.getByRole('log')).toContainText('Estimated $0.0050');
+  expect(requests).toHaveLength(2);
+  expect(requests[0].model).toBe('vendor/agent');
+  expect(requests[0].session_id).toBeTruthy();
+  expect(requests[1].session_id).toBe(requests[0].session_id);
+  expect(JSON.parse(requests[1].input.find(item => item.type === 'function_call_output').output).available).toBe(true);
+  expect(JSON.stringify(requests)).not.toContain(key);
+  await chat.getByRole('button', { name: /400 of 64,000/ }).click();
+  await expect(chat.getByRole('link', { name: /OpenRouter billing/ })).toHaveAttribute('href', 'https://openrouter.ai/settings/credits');
+  await page.reload();
+  await button(studio, 'Open assistant chat').click();
+  await expect(provider).toHaveValue('openrouter');
+  await expect(model).toHaveValue('vendor/agent');
+  await options.getByLabel('Vault passphrase').fill(phrase);
+  await button(options, 'Unlock key').click();
+  await expect(options).toBeHidden();
+  await openOptions(chat);
+  await provider.selectOption('openai');
+  await expect(options.getByLabel('API key', { exact: true })).toHaveValue('');
+  await expect(button(options, 'Lock key')).toBeHidden();
+});

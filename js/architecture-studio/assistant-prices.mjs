@@ -11,7 +11,7 @@ async function download(url) {
 async function catalog() {
   const data = await download('https://models.dev/api.json');
   const rates = new Map();
-  for (const provider of ['openai', 'anthropic']) {
+  for (const provider of ['openai', 'anthropic', 'openrouter']) {
     for (const [id, model] of Object.entries(data[provider]?.models ?? {})) {
       if (model?.cost) rates.set(provider + '/' + id, model.cost);
     }
@@ -68,6 +68,10 @@ export function modelPrice(rates, provider, model) {
 // Catalog rates are dollars per million tokens. Store integer nanodollars to
 // keep small charges and budget comparisons stable across many tool calls.
 export function charge(price, usage) {
+  if (usage?.provider === 'openrouter' && Number.isFinite(usage.cost) && usage.cost >= 0) {
+    const amount = Math.round(usage.cost * 1e9);
+    if (Number.isSafeInteger(amount)) return amount;
+  }
   if (!price || !usage) return;
   const { input, cached = 0, written = 0, output } = usage;
   const ordinary = input - cached - written;

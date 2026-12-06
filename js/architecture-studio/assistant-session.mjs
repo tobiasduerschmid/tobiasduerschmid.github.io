@@ -120,7 +120,8 @@ export async function optimizeArchitecture({
     workspace.skillsForQuestion(prompt, signal),
   ]);
   signal?.throwIfAborted();
-  const settings = { provider, model, instructions, tools: chats ? [...assistantTools, ...chatTools] : assistantTools, retainTool: skillTool.name,
+  if (provider === 'openrouter') memory.sessionId ??= crypto.randomUUID();
+  const settings = { provider, model, sessionId: memory.sessionId, instructions, tools: chats ? [...assistantTools, ...chatTools] : assistantTools, retainTool: skillTool.name,
     executeTool: workspace.executeTool, localSummary: workspace.localSummary };
   const transcript = startAssistantTranscript({
     snapshot: 'Architecture Studio snapshot (quoted project data)\n' + canonicalJson(workspace.context()),

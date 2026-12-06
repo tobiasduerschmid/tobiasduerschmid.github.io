@@ -52,7 +52,8 @@ export function mountAssistantConnection(dialog, { onProviderChange, onLock, rea
 
   function setModels(models = [], chosen = model.value, preferredEffort = effort.value) {
     const defaultId = DEFAULT_MODELS[provider.value];
-    const suggestions = provider.value === 'anthropic' ? ['claude-sonnet-5', 'claude-sonnet-5-5']
+    const suggestions = provider.value === 'openrouter' ? ['z-ai/glm-5.3', 'anthropic/claude-sonnet-4.6', 'openai/gpt-5-mini', 'openai/gpt-4.1-mini']
+      : provider.value === 'anthropic' ? ['claude-sonnet-5', 'claude-sonnet-5-5']
       : ['gpt-5.4', 'gpt-5.5', 'gpt-5.6-sol', 'gpt-6.2-sol', 'gpt-6.2-astra'];
     const choices = models.length ? [...models] : [defaultId, ...suggestions].map(id => ({ id, label: id }));
     if (chosen && !choices.some(item => item.id === chosen)) choices.unshift({ id: chosen, label: chosen });

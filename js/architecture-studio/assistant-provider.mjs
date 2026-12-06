@@ -5,7 +5,9 @@ import { providerUsage } from './assistant-usage.mjs';
 import { canonicalJson } from './comparison-runs.mjs';
 import { anthropicPrompt, responsesPrompt } from './assistant-prompt-cache.mjs';
 
-export const DEFAULT_MODELS = Object.freeze({ openai: 'gpt-4.1-mini', anthropic: 'claude-sonnet-4-6' });
+export const DEFAULT_MODELS = Object.freeze({
+  openai: 'gpt-4.1-mini', anthropic: 'claude-sonnet-4-6', openrouter: 'moonshotai/kimi-k2.7-code',
+});
 const maxToolRounds = 24;
 const maxToolCalls = 64;
 
@@ -22,8 +24,9 @@ const openAI = {
     };
   },
   read(response) {
-    if (response.status === 'incomplete') throw new Error('OpenAI stopped before completing its response. Try a smaller change.');
-    if (!Array.isArray(response.output)) throw new Error('OpenAI returned an unreadable response.');
+    if (response.status === 'failed' || response.error) throw new Error('The provider could not complete this request. Check model access and credits.');
+    if (response.status === 'incomplete') throw new Error('The provider stopped before completing its response. Try a smaller change.');
+    if (!Array.isArray(response.output)) throw new Error('The provider returned an unreadable response.');
     const calls = response.output.filter(item => item.type === 'function_call')
       .map(item => ({ id: item.call_id, name: item.name, argumentsText: item.arguments }));
     const text = response.output.filter(item => item.type === 'message').flatMap(item => item.content)
@@ -57,12 +60,13 @@ const anthropic = {
   })) }],
 };
 
-const providers = new Map([['openai', openAI], ['anthropic', anthropic]]);
+const openRouter = { ...openAI, endpoint: 'https://openrouter.ai/api/v1/responses' };
+const providers = new Map([['openai', openAI], ['anthropic', anthropic], ['openrouter', openRouter]]);
 
 function providerForRequest(provider, apiKey) {
   if (globalThis.isSecureContext === false) throw new Error('Open Architecture Studio over HTTPS or localhost to use an API key.');
   const adapter = providers.get(provider);
-  if (!adapter) throw new Error('Choose OpenAI or Anthropic.');
+  if (!adapter) throw new Error('Choose a supported provider.');
   if (typeof apiKey !== 'string' || !/^[\x21-\x7e]+$/.test(apiKey)) throw new Error('Enter a provider API key without whitespace.');
   return adapter;
 }
@@ -119,16 +123,21 @@ export async function listProviderModels({ provider, apiKey, signal }, fetchRequ
   if (globalThis.isSecureContext === false) throw new Error('Open Architecture Studio over HTTPS or localhost.');
   const adapter = providers.get(provider);
   if (!adapter || !apiKey) throw new Error('Choose a provider and enter or unlock its key first.');
-  const url = new URL('/v1/models', adapter.endpoint);
+  const url = new URL('models', adapter.endpoint);
+  if (provider === 'openrouter') url.searchParams.set('supported_parameters', 'tools');
   const ids = new Map();
   const cursors = new Set();
   if (provider === 'anthropic') url.searchParams.set('limit', '1000');
   while (true) {
     const { data: page } = await fetchProviderJson(url.href, { headers: adapter.headers(apiKey), signal }, fetchRequest);
     if (!Array.isArray(page.data)) throw new Error('The provider returned an unreadable model list.');
-    for (const { id, display_name, max_input_tokens } of page.data) {
-      if (typeof id === 'string' && id) ids.set(id, { id, label: display_name || id,
-        ...(Number.isSafeInteger(max_input_tokens) && max_input_tokens > 0 && { inputLimit: max_input_tokens }) });
+    for (const item of page.data) {
+      const { id, display_name } = item;
+      const router = provider === 'openrouter';
+      if (router && Array.isArray(item.supported_parameters) && !item.supported_parameters.includes('tools')) continue;
+      const limit = router ? item.context_length : item.max_input_tokens;
+      if (typeof id === 'string' && id) ids.set(id, { id, label: router && item.name ? item.name + ' · ' + id : display_name || id,
+        ...(Number.isSafeInteger(limit) && limit > 0 && { inputLimit: limit }) });
     }
     if (provider !== 'anthropic' || !page.has_more) break;
     if (!page.last_id || cursors.has(page.last_id)) throw new Error('The provider returned an incomplete model list.');

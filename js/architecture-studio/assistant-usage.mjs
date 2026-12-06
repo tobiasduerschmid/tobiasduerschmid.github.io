@@ -4,6 +4,7 @@ export const chatTokenLimit = 16 * 1024;
 // Only documented IDs. Prefer the selected account's model metadata and
 // leave the denominator unknown for unrecognized or custom deployments.
 const modelWindows = new Map([
+  ['moonshotai/kimi-k2.7-code', 262144],
   ['openai/gpt-4.1-mini', 1047576], ['openai/gpt-4o', 128000],
   ['openai/gpt-5-mini', 400000], ['openai/gpt-5.4', 1050000],
   ['openai/gpt-5.5', 1050000], ['openai/gpt-5.6-sol', 1050000], ['openai/gpt-6.2-sol', 1050000],
@@ -37,8 +38,9 @@ export function providerUsage({ provider, model, inputLimit }, usage, headers) {
   // OpenAI's input total already includes cache hits and writes. Claude reports three disjoint counts.
   const input = usage.input_tokens + (claude ? (cached ?? 0) + (written ?? 0) : 0);
   if (!valid(input)) return;
-  const limit = valid(inputLimit) && inputLimit > 0 ? inputLimit : modelWindows.get(provider + '/' + model);
+  const limit = valid(inputLimit) && inputLimit > 0 ? inputLimit : modelWindows.get(provider === 'openrouter' ? model : provider + '/' + model);
   return { provider, model, input, limit, cached, written, output: usage.output_tokens,
+    ...(provider === 'openrouter' && { cost: usage.cost }),
     remaining: rateSnapshot(provider, headers), time: new Date().toLocaleTimeString() };
 }
 
@@ -77,9 +79,10 @@ export function showContextMeter(button, details, { usage, lastRequest, spending
     : 'Remaining rate limits unavailable in this browser.';
   const billing = details.ownerDocument.createElement('a');
   const claude = provider === 'anthropic';
-  billing.href = claude ? 'https://platform.claude.com/spending/billing' : 'https://platform.openai.com/settings/organization/billing/overview';
+  const router = provider === 'openrouter';
+  billing.href = router ? 'https://openrouter.ai/settings/credits' : claude ? 'https://platform.claude.com/spending/billing' : 'https://platform.openai.com/settings/organization/billing/overview';
   billing.target = '_blank';
   billing.rel = 'noopener noreferrer';
-  billing.textContent = 'Check ' + (claude ? 'Anthropic' : 'OpenAI') + ' billing and credits (new tab)';
+  billing.textContent = 'Check ' + (router ? 'OpenRouter' : claude ? 'Anthropic' : 'OpenAI') + ' billing and credits (new tab)';
   details.append('\n' + limits + ' ', billing);
 }

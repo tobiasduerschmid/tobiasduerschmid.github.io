@@ -34,7 +34,7 @@ export class ProviderRequestError extends Error {
 
 export async function requestError(response, signal) {
   const { status } = response;
-  const kinds = { 401: 'credentials', 403: 'credentials', 404: 'model', 413: 'context', 429: 'rate' };
+  const kinds = { 401: 'credentials', 402: 'billing', 403: 'credentials', 404: 'model', 413: 'context', 429: 'rate' };
   if (status !== 400) return new ProviderRequestError(status, kinds[status] ?? 'other');
   let error;
   try { ({ error } = await response.json()); }

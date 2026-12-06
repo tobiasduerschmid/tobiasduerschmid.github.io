@@ -15,7 +15,7 @@ export function withCredentialStoreLock(operation) {
 }
 
 function requireProvider(provider) {
-  if (provider !== 'openai' && provider !== 'anthropic') throw new Error('Choose OpenAI or Anthropic.');
+  if (!['openai', 'anthropic', 'openrouter'].includes(provider)) throw new Error('Choose a supported provider.');
 }
 
 async function deriveKey(passphrase, salt) {

@@ -123,7 +123,7 @@
     <form class="studio-form studio-form-card" method="dialog" data-chat-credentials>
       <div class="studio-field-grid">
         <label class="studio-field">Provider
-          <select name="provider"><option value="openai">OpenAI</option><option value="anthropic">Anthropic</option></select>
+          <select name="provider"><option value="openai">OpenAI</option><option value="anthropic">Anthropic</option><option value="openrouter">OpenRouter</option></select>
         </label>
         <label class="studio-field">Model
           <select name="model"></select>
@@ -138,7 +138,7 @@
       </label>
       <p id="studio-effort-help" class="studio-notice" data-chat-effort-help></p>
       <p>This browser remembers your provider, model and reasoning effort. With a saved key, open chat after a reload and enter your vault passphrase to reconnect.</p>
-      <p>Sending a message shares this version’s design and requirements, your view and selection, requested simulation evidence and the current conversation with your provider. The assistant can list chat names and read completed messages and timestamps in other chats for this version and provider. Drafts stay in this tab.</p>
+      <p>Sending a message shares this version’s design and requirements, your view and selection, requested simulation evidence and the current conversation with your provider. The assistant can list chat names and read completed messages and timestamps in other chats for this version and provider. OpenRouter forwards requests to a model provider. Drafts stay in this tab.</p>
       <label class="studio-field" data-chat-mode-field>Key storage
         <select name="mode">
           <option value="session">Keep key in this tab</option>
@@ -175,7 +175,7 @@
       <p role="status" data-chat-budget-status></p>
     </form>
     <details><summary>Project totals</summary><ul data-chat-project-costs></ul></details>
-    <p>Estimates use standard token rates from <a href="https://models.dev/" target="_blank" rel="noopener noreferrer">Models.dev (new tab)</a> with LiteLLM as a fallback. Studio downloads the public catalog without sending your model, key or project. Totals cover this browser only. Replacing a project starts a new entry. Clearing a chat keeps its charges.</p>
+    <p>Estimates use standard token rates from <a href="https://models.dev/" target="_blank" rel="noopener noreferrer">Models.dev (new tab)</a> with LiteLLM as a fallback. Studio downloads the public catalog without sending your model, key or project. OpenRouter charges use its reported cost when available. Totals cover this browser only. Replacing a project starts a new entry. Clearing a chat keeps its charges.</p>
   </details>
   <details data-chat-speech hidden>
     <summary>Read aloud</summary>

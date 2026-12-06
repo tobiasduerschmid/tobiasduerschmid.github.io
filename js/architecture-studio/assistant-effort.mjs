@@ -32,6 +32,12 @@ const profiles = [
 ];
 
 export function effortProfile(provider, model) {
+  if (provider === 'openrouter') {
+    const [vendor, name] = model.split('/');
+    if (!name || !['openai', 'anthropic'].includes(vendor)) return { levels: [] };
+    const { levels } = effortProfile(vendor, name.replace(/(claude-\w+-\d+)\.(\d+)/, '$1-$2'));
+    return { levels: levels.filter(level => ['none', 'minimal', 'low', 'medium', 'high', 'xhigh'].includes(level)) };
+  }
   const id = provider + '/' + model.replace(/-(?:\d{4}-\d{2}-\d{2}|\d{8})$/, '');
   const [, levels = [], label] = profiles.find(([pattern]) => pattern.test(id)) ?? [];
   return { levels, label };
@@ -39,7 +45,7 @@ export function effortProfile(provider, model) {
 
 export function reasoningOptions({ provider, model, effort }) {
   if (!effort || !effortProfile(provider, model).levels.includes(effort)) return {};
-  if (provider === 'openai') return { reasoning: { effort } };
+  if (provider === 'openai' || provider === 'openrouter') return { reasoning: { effort } };
   if (effort === 'none') return { thinking: { type: 'disabled' } };
   if (effort === 'between_tools') return { thinking: { type: 'between_tools' } };
   return { thinking: { type: 'adaptive' }, output_config: { effort } };
