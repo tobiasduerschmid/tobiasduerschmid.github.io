@@ -22,24 +22,93 @@ function recordFetch(replies, requests) {
   };
 }
 
-for (const provider of ['openai', 'anthropic']) {
-  test(provider + ' summarizes only the selected reply in one bounded text-only request', async () => {
+test('Free pins tool rounds and background summaries to the free route despite a stale paid model', async () => {
+  const { runAssistant, requestBriefText } = await protocol;
+  const options = { ...common, provider: 'free', model: 'anthropic/claude-sonnet-4.6', effort: 'high' };
+  const requests = [];
+  const measured = { output: [{ type: 'message', content: [{ text: 'Twelve milliseconds.' }] }] };
+  const fetch = recordFetch([
+    { output: [{ type: 'function_call', call_id: 'a', name: 'simulate', arguments: '{"replicas":2}' }] },
+    measured, measured,
+  ], requests);
+  assert.equal(await runAssistant(options, fetch), 'Twelve milliseconds.');
+  assert.equal(await requestBriefText(options, fetch), 'Twelve milliseconds.');
+  assert.equal(requests.length, 3);
+  for (const { url, payload } of requests) {
+    assert.equal(url, 'https://openrouter.ai/api/v1/responses');
+    assert.equal(payload.model, 'openrouter/free');
+    assert.equal(payload.models, undefined);
+    assert.equal(payload.reasoning, undefined);
+  }
+});
+
+test('Free never tries a paid fallback when the quota is exhausted', async t => {
+  const { runAssistant } = await protocol;
+  const fetch = t.mock.fn(async () => new Response('private provider response', { status: 429 }));
+  await assert.rejects(runAssistant({ ...common, provider: 'free' }, fetch), /free request limits/);
+  assert.equal(fetch.mock.callCount(), 1);
+});
+
+for (const [provider, model, expectedModel] of [
+  ['openai', 'gpt-6.2-astra', 'gpt-6-luna'],
+  ['anthropic', 'claude-opus-5-5', 'claude-haiku-5-5'],
+  ['openrouter', 'anthropic/claude-sonnet-4.6', 'anthropic/claude-haiku-5.5'],
+  ['openrouter', 'openai/gpt-6.2-sol', 'openai/gpt-6-luna'],
+  ['openrouter', 'openrouter/free', 'openrouter/free'],
+  ['openrouter', 'openai/gpt-6.2-sol:free', 'openai/gpt-6.2-sol:free'],
+  ['openrouter', 'another/model', 'another/model'],
+  ['anthropic', 'private-model', 'private-model'],
+  ['openai', 'gpt-5-nano', 'gpt-5-nano'],
+]) {
+  test(model + ' summarizes only the selected reply and accounts for the model used', async t => {
     const { summarizeForSpeech } = await import('../../js/architecture-studio/assistant-session.mjs');
     const text = '| Option | Latency |\n|---|---|\n| Two replicas | 12 ms |';
     const spoken = 'The two-replica run took twelve milliseconds.';
     const content = [{ type: 'text', text: spoken }];
-    const response = provider === 'openai' ? { output: [{ type: 'message', content }] } : { content };
+    const response = provider === 'anthropic' ? { content } : { output: [{ type: 'message', content }] };
+    response.usage = { input_tokens: 78, output_tokens: 12 };
     const requests = [];
-    const result = await summarizeForSpeech({ ...common, provider, text }, recordFetch([response], requests));
+    const spending = { before: t.mock.fn(), record: t.mock.fn() };
+    const result = await summarizeForSpeech({ ...common, provider, model, text, spending }, recordFetch([response], requests));
     assert.equal(result, spoken);
     assert.equal(requests.length, 1);
     const { payload } = requests[0];
+    assert.equal(payload.model, expectedModel);
+    assert.deepEqual(spending.before.mock.calls.map(call => call.arguments), [[provider, expectedModel]]);
+    assert.deepEqual(spending.record.mock.calls.map(call => call.arguments.slice(0, 2)), [[provider, expectedModel]]);
     assert.deepEqual(payload.input || payload.messages, [{ role: 'user', content: text }]);
     assert.equal(payload.tools, undefined);
     assert.ok((payload.max_tokens || payload.max_output_tokens) <= 512);
     assert.equal(requests[0].body.includes(common.apiKey), false);
   });
 }
+
+test('missing Haiku access retries only the summary on the selected Anthropic model', async () => {
+  const { summarizeForSpeech } = await import('../../js/architecture-studio/assistant-session.mjs');
+  const requests = [];
+  const options = { ...common, provider: 'anthropic', model: 'claude-sonnet-4-6', text: '1. Keep the existing devices.' };
+  const text = await summarizeForSpeech(options, async (_url, { body }) => {
+    requests.push(JSON.parse(body));
+    return requests.length === 1 ? new Response(null, { status: 404 }) : answered('anthropic', 'Keep the existing devices.');
+  });
+  assert.equal(text, 'Keep the existing devices.');
+  assert.deepEqual(requests.map(request => request.model), ['claude-haiku-5-5', options.model]);
+  assert.deepEqual(requests[0].thinking, { type: 'disabled' });
+  assert.deepEqual(requests[1].messages, [{ role: 'user', content: options.text }]);
+  assert.equal(requests[1].tools, undefined);
+});
+
+test('rate limits do not trigger a more expensive summary request', async () => {
+  const { summarizeForSpeech } = await import('../../js/architecture-studio/assistant-session.mjs');
+  const models = [];
+  await assert.rejects(summarizeForSpeech({
+    ...common, provider: 'openai', model: 'gpt-6.2-sol', text: '1. Test failover.',
+  }, async (_url, { body }) => {
+    models.push(JSON.parse(body).model);
+    return new Response(null, { status: 429 });
+  }), /429/);
+  assert.deepEqual(models, ['gpt-6-luna']);
+});
 
 for (const [provider, model, effort, expected] of [
   ['openai', 'gpt-4.1-mini', 'high', {}],
@@ -163,13 +232,15 @@ const answered = (provider, text) => requested(provider, provider === 'openai'
 for (const provider of ['openai', 'anthropic']) {
   test(provider + ' answers an availability question from completed evidence when the model repeats a lookup', async () => {
     const { runAssistant } = await protocol;
+    const model = provider === 'openai' ? 'gpt-6.2-sol' : 'claude-sonnet-5-5';
     let requests = 0;
     let executions = 0;
     const reply = await runAssistant({
-      ...common, provider, prompt: optimizationQuestion, tools: [{ name: 'read_studio' }],
+      ...common, provider, model, prompt: optimizationQuestion, tools: [{ name: 'read_studio' }],
       executeTool() { executions++; return { observedReadyShare: 0.91 }; },
     }, async (_url, { body }) => {
       const payload = JSON.parse(body);
+      assert.equal(payload.model, model);
       requests++;
       if (!payload.tool_choice) return requested(provider, [readCall(provider, 'read-' + requests, 0)]);
       assert.deepEqual(payload.tool_choice, provider === 'openai' ? 'none' : { type: 'none' });

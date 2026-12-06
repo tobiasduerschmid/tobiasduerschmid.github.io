@@ -9168,6 +9168,20 @@ function inspectArchitecture(model) {
   const elaborated = elaborateArchitecture2(model);
   return { ...elaborated, ...buildDefinitionGraph(elaborated, model) };
 }
+function singlePointsOfFailure(design) {
+  const { model, namedConnectors, network } = requireModel(design, true);
+  const reachable = compileReachability(model, namedConnectors, network);
+  return model.workloads.map(({ id: id3, target, completion, requestClass }) => {
+    const ready = (host2, component2) => reachable(target, completion, (h) => h !== host2, requestClass, (c) => c !== component2);
+    if (!ready()) return { id: id3, reachable: false, hosts: [], components: [] };
+    return {
+      id: id3,
+      reachable: true,
+      hosts: model.hosts.filter((h) => !ready(h.id)).map((h) => h.id),
+      components: model.instances.filter((c) => !ready(void 0, c.id)).map((c) => c.id)
+    };
+  });
+}
 function planTactic2(model, request) {
   try {
     return planAuthoredTactic(model, requireModel(model), request);
@@ -9261,6 +9275,7 @@ export {
   routingLibrary,
   scenarioChecks,
   settingTargets,
+  singlePointsOfFailure,
   siteOf,
   siteTable,
   styleProfiles,

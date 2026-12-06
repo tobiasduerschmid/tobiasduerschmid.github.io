@@ -1,5 +1,5 @@
 /** Run the regular studio engine in a dedicated worker. The editor's active run has its own lifecycle. */
-export function simulateInWorker(design, signal) {
+export function simulateInWorker(design, signal, action = 'simulate') {
   signal?.throwIfAborted();
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL('./worker.mjs', import.meta.url), {
@@ -25,7 +25,7 @@ export function simulateInWorker(design, signal) {
     worker.onmessageerror = () => finish(reject, new Error('The assistant could not read its simulation result.'));
     signal?.addEventListener('abort', stop, { once: true });
     try {
-      worker.postMessage({ action: 'simulate', model: design });
+      worker.postMessage({ action, model: design });
     } catch (error) {
       finish(reject, error);
     }

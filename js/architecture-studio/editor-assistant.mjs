@@ -41,6 +41,9 @@ export function mountStudioAssistant(root, host) {
       for (const item of chats.all()) item.cancel();
     },
     ready() {
+      const label = credentials.selection().provider === 'free' ? 'Connected to free models' : 'API key ready';
+      find('connected').setAttribute('aria-label', label);
+      find('connected').title = label;
       find('connected').hidden = false;
       if (unlockingForChat) closeOptions();
       else find('options-done').focus();

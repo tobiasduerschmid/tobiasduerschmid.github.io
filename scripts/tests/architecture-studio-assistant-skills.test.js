@@ -55,16 +55,32 @@ test('routine questions, opt-outs and quoted diagnostics do not preload large re
   }
 });
 
-test('automatic drawing requests, explicit names and tool-selected subtopics all include the entire ArchUML reference once', async () => {
+test('explicit names, ambiguous drawing requests and broad tool lookups include the complete ArchUML reference once', async () => {
   const { createSkillReader } = await skills;
   const manual = await archuml;
-  for (const prompt of ['Draw a sequence diagram of the checkout.', '$archuml', '/archuml/structure', null]) {
+  for (const prompt of ['Draw a diagram of the checkout.', '$archuml', '/archuml/structure', null]) {
     const reader = createSkillReader(read);
     const text = prompt ? (await reader.forQuestion(prompt)).join('\n') : await reader.load(['archuml/sequence', 'archuml/structure']);
     assert.ok(text.includes(manual), prompt);
     assert.equal(text.split(manual).length, 2);
     assert.ok(!(await reader.load(['archuml/sequence', 'archuml/structure'])).includes(manual));
   }
+});
+
+test('automatic ArchUML selection preserves complete sections, examples and the full-manual fallback', async () => {
+  const { createSkillReader } = await skills;
+  const manual = await archuml;
+  const reader = createSkillReader(read);
+  const text = (await reader.forQuestion('Draw a sequence diagram for the relay.')).join('\n');
+  for (const heading of ['Sequence Diagrams', 'Notes & Annotations', 'Global Directives']) {
+    const start = manual.indexOf('## ' + heading + '\n');
+    assert.ok(start > 0);
+    assert.ok(text.includes(manual.slice(start, manual.indexOf('\n## ', start))));
+  }
+  assert.doesNotMatch(text, /## C4 Model Diagrams|## Deployment Diagrams/);
+  assert.match(await reader.load(['archuml/sequence']), /Already supplied/);
+  assert.ok((await reader.load(['archuml'])).includes(manual));
+  assert.match(await reader.load(['archuml']), /Already supplied/);
 });
 
 test('technical guidance includes the live grammar, profiles, connector contracts and tactic catalog', async () => {

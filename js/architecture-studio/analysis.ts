@@ -7,6 +7,7 @@ import type { TacticRequest } from './design-rules.ts';
 import { elaborateDesign, planAuthoredTactic } from './tactic-applications.ts';
 import { buildDefinitionGraph } from './definitions.ts';
 import { analyzeServiceLaws } from './reliability.ts';
+import { compileReachability } from './reachability.ts';
 import { elaborateArchitecture as elaborateRouting, validateRouting } from './router.ts';
 import { analyzeExact, simulate } from './simulator.ts';
 import { runSweep } from './sweep.ts';
@@ -190,6 +191,23 @@ export function watchExpectations(model: ArchitectureModel): WatchExpectation[] 
 export function inspectArchitecture(model: ArchitectureModel) {
   const elaborated = elaborateArchitecture(model);
   return { ...elaborated, ...buildDefinitionGraph(elaborated, model) };
+}
+
+/** Single outages under the same structural readiness test as the simulator.
+ * A dependency can be critical even if its failure law has not been modeled. */
+export function singlePointsOfFailure(design: ArchitectureModel) {
+  const { model, namedConnectors, network } = requireModel(design, true);
+  const reachable = compileReachability(model, namedConnectors, network);
+  return model.workloads.map(({ id, target, completion, requestClass }) => {
+    const ready = (host?: string, component?: string) =>
+      reachable(target, completion, h => h !== host, requestClass, c => c !== component);
+    if (!ready()) return { id, reachable: false, hosts: [], components: [] };
+    return {
+      id, reachable: true,
+      hosts: model.hosts.filter(h => !ready(h.id)).map(h => h.id),
+      components: model.instances.filter(c => !ready(undefined, c.id)).map(c => c.id),
+    };
+  });
 }
 
 /** Preview the actual edits and supply a canonical before/after pair ready for comparison or saving. */

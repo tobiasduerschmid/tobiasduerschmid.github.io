@@ -23,6 +23,26 @@ async function tacticGuide() {
 
 export const archumlReference = '../../ArchUML/REFERENCE.md';
 
+const diagramSections = new Map([
+  ['sequence', 'Sequence Diagrams'], ['component', 'Component Diagrams'], ['class', 'Class Diagrams'],
+  ['deployment', 'Deployment Diagrams'], ['activity', 'Activity Diagrams'], ['state', 'State Machine Diagrams'],
+  ['use case', 'Use Case Diagrams'],
+]);
+
+/** Select whole sections, keeping all examples, global directives and annotation rules verbatim.
+ * Ambiguity, an explicit manual request or a renamed section falls back to the complete reference. */
+export function diagramReference(manual, request) {
+  if (/(?:^|\s)[$/]archuml\b|\b(?:manual|reference)\b/i.test(request)) return manual;
+  const types = [...diagramSections].filter(([name]) => new RegExp('\\b' + name.replace(' ', '[ -]?') + '\\b', 'i').test(request));
+  if (!types.length) return manual;
+  const headings = new Set(['Global Directives', 'Element Highlighting', 'Teaching Callouts', 'Notes & Annotations',
+    ...types.map(([, heading]) => heading)]);
+  const sections = manual.split(/(?=^## )/m);
+  const selected = sections.filter(section => headings.delete(section.split('\n', 1)[0].slice(3).trim()));
+  if (headings.size) return manual;
+  return '# ArchUML Syntax Reference (selected sections)\nUse load_skills with archuml for the full manual.\n' + selected.join('');
+}
+
 export const knowledge = new Map([
   ['archuml', read => read(archumlReference)],
   ['dsl', studioDslDetails],

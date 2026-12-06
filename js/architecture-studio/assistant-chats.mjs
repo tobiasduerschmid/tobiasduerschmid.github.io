@@ -75,7 +75,7 @@ export function mountAssistantChats(chat, { provider, create, activate }) {
     if (manager.open) closeManager();
     group.current = next;
     preload();
-    next.session ??= create(chatReader(group.chats, next));
+    next.session ??= create(chatReader(group.chats, next, group.experiments));
     activate(next.session);
     refresh();
     picker.replaceChildren(...group.chats.map(item => item.option));
@@ -91,7 +91,7 @@ export function mountAssistantChats(chat, { provider, create, activate }) {
   function useProvider(key) {
     group = groups.get(key);
     if (!group) {
-      group = { chats: activityChats.map(entry => fresh(...entry)), pinned: false };
+      group = { chats: activityChats.map(entry => fresh(...entry)), pinned: false, experiments: new Map() };
       groups.set(key, group);
     }
     select(group.pinned ? group.current : group.chats.find(item => item.id === activity) ?? group.chats[0]);
@@ -168,6 +168,7 @@ export function mountAssistantChats(chat, { provider, create, activate }) {
     const index = group.chats.indexOf(item);
     closeManager();
     item.session.cancel();
+    group.experiments.clear();
     group.chats.splice(index, 1);
     if (!deleting) {
       const replacement = fresh(item.id, item.named ? item.name : undefined, item.description, item.skills);

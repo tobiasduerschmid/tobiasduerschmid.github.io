@@ -58,11 +58,13 @@ export function retiredContext(history, retiring, previous) {
  * provider reasoning, tool calls and their matching results. Raw tool data is
  * still available in the workspace through its original IDs.
  */
-export function startAssistantTranscript({ history = [], snapshot, guidance, notes, prompt, describeWorkspace }) {
+export function startAssistantTranscript({ history = [], snapshot, currentFacts, guidance, notes, prompt, describeWorkspace }) {
   const question = { role: 'user', content: prompt };
   const opening = [];
   if (notes) opening.push({ role: 'user', content: 'Earlier conversation notes (historical evidence)\n' + JSON.stringify(notes) });
   opening.push(...conversationContext(history).recent);
+  const historyEnd = opening.length;
+  if (currentFacts) opening.push({ role: 'user', content: currentFacts });
   const focusIndex = opening.length;
   let focus;
   if (guidance?.[1]) opening.push({ role: 'user', content: 'Additional Studio guidance\n' + guidance[1] });
@@ -127,6 +129,7 @@ export function startAssistantTranscript({ history = [], snapshot, guidance, not
 
   return {
     snapshot,
+    historyEnd,
     guidance,
     add,
     dropThinking,

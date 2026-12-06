@@ -78,7 +78,10 @@ for (const provider of ['openai', 'anthropic']) {
   });
 }
 
-for (const provider of ['openai', 'anthropic']) {
+for (const [provider, model, summaryModel] of [
+  ['openai', 'gpt-6.2-sol', 'gpt-6-luna'],
+  ['anthropic', 'claude-sonnet-5-5', 'claude-haiku-5-5'],
+]) {
   test(provider + ' keeps the original goal and recent dialogue when older turns become a reusable brief', async () => {
     const { optimizeArchitecture, design } = await fixture();
     const firstRequest = 'Keep the 30 ms deadline and the existing device count.';
@@ -96,15 +99,18 @@ for (const provider of ['openai', 'anthropic']) {
       return reply(provider, request.tools ? 'The design is ready to compare.' : brief);
     };
     for (const prompt of ['Can we change uplink bandwidth?', 'Which workload crosses the uplink?']) {
-      await optimizeArchitecture({ design, provider, history, memory, prompt, apiKey: 'test-key' }, { fetchRequest: mock });
+      await optimizeArchitecture({ design, provider, model, history, memory, prompt, apiKey: 'test-key' }, { fetchRequest: mock });
     }
     assert.deepEqual(history, original);
     const [summary, ...analysis] = bodies;
+    assert.equal(summary.model, summaryModel);
     assert.equal(summary.tools, undefined);
     assert.equal(analysis.length, 2);
     for (const request of analysis) {
+      assert.equal(request.model, model);
       const messages = request.input ?? request.messages;
-      assert.equal(messages.at(-2).content, 'Result from experiment 12');
+      const newest = messages.findLast(item => item.role === 'assistant').content;
+      assert.equal(typeof newest === 'string' ? newest : newest[0].text, 'Result from experiment 12');
       const notes = messages.find(item => typeof item.content === 'string' && item.content.includes('historical evidence'));
       assert.ok(notes.content.includes(firstRequest) && notes.content.includes(brief));
       assert.ok(!messages.some(message => message.content === history[3].content));
@@ -131,7 +137,7 @@ test('a compaction failure keeps user constraints and the latest raw turn availa
   });
   assert.equal(bodies.length, 2);
   const { input } = bodies[1];
-  assert.equal(input.at(-2).content, 'Measure the current uplink first.');
+  assert.equal(input.findLast(item => item.role === 'assistant').content, 'Measure the current uplink first.');
   const notes = input.find(item => item.content.includes(firstRequest));
   assert.match(notes.content, /baseline uses all three devices/);
 });

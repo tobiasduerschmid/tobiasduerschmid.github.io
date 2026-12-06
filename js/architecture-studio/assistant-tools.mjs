@@ -11,12 +11,15 @@ import { simulateInWorker } from './assistant-simulation.mjs';
 import { viewEvidence } from './assistant-view.mjs';
 import { tokens } from './assistant-tokens.mjs';
 import { createSkillReader, skillTool } from './assistant-skills.mjs';
+import { compareExperiments, diagnosis, experimentStore, measurements } from './assistant-experiments.mjs';
+import { stressedModel } from './result-findings.mjs';
 
 const designId = { type: 'string', description: 'baseline or a candidate ID returned by edit_design or edit_requirements.' };
 const object = (properties, required) => ({ type: 'object', properties, required, additionalProperties: false });
-const sources = ['dsl', 'language', 'requirements', 'definitions', 'assumptions', 'result', 'comparison'];
+const sources = ['dsl', 'language', 'requirements', 'definitions', 'assumptions', 'result', 'comparison', 'diagnosis', 'singleFailures'];
 const string = { type: 'string' };
 const pageSize = 6000;
+const edits = { type: 'array', minItems: 1, maxItems: 32, items: object({ find: string, replace: string }, ['find', 'replace']) };
 
 function requirementRecords(section) {
   const { fields, extensions = [] } = reviewSections[section];
@@ -38,7 +41,7 @@ export const assistantTools = [
   skillTool,
   {
     name: 'read_studio',
-    description: 'Read project DSL, requirements (functional requirements, quality scenarios and checks), its language reference, executable definitions ({roots, nodes} keyed by node ID), failure assumptions, complete simulation result, or candidate comparison. An optional path selects object keys or array indexes, e.g. ["simulated","workloads","0"]. Read subsequent pages at nextOffset.',
+    description: 'Page current DSL, requirements and checks, language, definitions by node ID, assumptions, singleFailures (structural host/component cuts), result, comparison or diagnosis (simulates bottlenecks, causes and scenario checks). Select keys/indexes via path. Continue at nextOffset.',
     parameters: object({
       source: { type: 'string', enum: sources }, designId,
       path: { type: 'array', items: string }, offset: { type: 'integer', minimum: 0 },
@@ -48,13 +51,21 @@ export const assistantTools = [
     name: 'edit_design',
     description: 'Create a separate draft by applying literal DSL replacements in order. Each find must occur exactly once in the current text at its step. The entire draft is validated atomically. Returns its new designId.',
     parameters: object({
-      designId, edits: { type: 'array', minItems: 1, maxItems: 32, items: object({ find: string, replace: string }, ['find', 'replace']) },
+      designId, edits,
     }, ['designId', 'edits']),
   },
   {
     name: 'edit_requirements',
     description: 'Add or update requirements and scenarios by ID in a separate DSL draft. Omitted fields are preserved. New requirements need title and can use markdown or story {asA,iWant,soThat}. Supply the full criteria array to replace it. Each criterion has its own stable id and either given, when, then or markdown. New scenarios need source, stimulus, environment, artifact, response, measure. Supply metric and threshold in %, ms, requests/s or J, and deadlineMs for on-time. Workload maps the stimulus and artifact input. Omit milestone for the completion output. Use propose_design for review.',
     parameters: object({ designId, requirements: requirementRecords('requirements'), scenarios: requirementRecords('scenarios') }, ['designId']),
+  },
+  {
+    name: 'evaluate_alternatives',
+    description: 'Simulate baseline and up to 8 independent DSL edit sets or arrival-rate factors in one call. Returns IDs, metrics, checks, changes and non-dominated designs. Keep experiment settings fixed. Never applies changes.',
+    parameters: object({
+      alternatives: { type: 'array', maxItems: 8, items: object({ edits }, ['edits']) },
+      loadFactors: { type: 'array', maxItems: 8, items: { type: 'number', exclusiveMinimum: 0, maximum: 10 } },
+    }, []),
   },
   {
     name: 'simulate_design',
@@ -124,7 +135,7 @@ function editRequirements(design, edits) {
 function simulationSummary({ design, result }) {
   if (!result) return { available: false };
   return {
-    available: true, experiment: result.experiment, stochastic: result.stochastic,
+    available: true, experiment: result.experiment, stochastic: result.stochastic, energyJ: estimate(result.simulated.energyJ),
     checks: scenarioChecks(design, result), sections: Object.keys(result), outcomes: versionOutcomes(result, design),
     availability: result.simulated.workloads.map(workload => ({
       id: workload.id, simulatedReadiness: workload.availability, runsWithServiceLoss: workload.firstFailures,
@@ -254,16 +265,85 @@ function contextSummary(baseline) {
 }
 
 /** One request owns these drafts and evidence. Only the editor can commit a returned proposal. */
-export function createAssistantWorkspace({ design, result, simulate = simulateInWorker, readSkill, chats }) {
+export function createAssistantWorkspace({ design, result, simulate = simulateInWorker, readSkill, chats,
+  experiments = new Map(), singleFailures = (model, signal) => simulateInWorker(model, signal, 'single-failures') }) {
   const skills = createSkillReader(readSkill);
   const baseline = { design, dsl: printDesignDsl(design), result };
+  const runs = experimentStore(experiments, baseline);
   // Bound tokenization work on large imports. The original is always pageable.
   const source = baseline.dsl;
   const openingDsl = source.length <= 96000 && tokens(source) <= 16 * 1024
     ? { text: source, total: source.length, nextOffset: null } : page(source);
   const requirements = openingRequirements(design, openingDsl.nextOffset === null);
-  const entries = new Map([['baseline', baseline]]);
+  const entries = new Map([['baseline', baseline], ...runs.recalled]);
+  let serial = 0;
   let proposal = null;
+
+  function createDraft(entry, source, change, requiredExperiment) {
+    const next = parseDesignDsl(source);
+    if (requiredExperiment && canonicalJson(next.experiment) !== requiredExperiment) {
+      throw new Error('Keep seed, horizon and replications fixed.');
+    }
+    const dsl = printDesignDsl(next);
+    if (dsl === entry.dsl) throw new Error('The edits leave the architecture unchanged.');
+    for (const [id, existing] of entries) if (existing.dsl === dsl) return id;
+    const id = 'candidate-' + ++serial;
+    entries.set(id, { design: next, dsl, change, result: runs.find(next) });
+    return id;
+  }
+
+  async function measure(id, signal, onStatus) {
+    const entry = entries.get(id);
+    if (entry.result) return;
+    onStatus('Simulating ' + id + '…');
+    try {
+      const completed = runs.find(entry.design) ?? await simulate(entry.design, signal);
+      signal?.throwIfAborted();
+      entry.result = completed;
+      runs.remember(entry);
+    } finally {
+      if (!signal?.aborted) onStatus('Waiting for the assistant…');
+    }
+  }
+
+  async function evaluate({ alternatives = [], loadFactors = [] }, signal, onStatus) {
+    const count = Array.isArray(alternatives) && Array.isArray(loadFactors) ? alternatives.length + loadFactors.length : 0;
+    if (!count || count > 8) {
+      throw new Error('Supply one to eight independent alternatives or arrival-rate factors.');
+    }
+    const experiment = canonicalJson(design.experiment);
+    if (baseline.result && canonicalJson(baseline.result.experiment) !== experiment) {
+      throw new Error('The baseline result used different settings. Run the current design first.');
+    }
+    const trials = [...alternatives.map(item => ({ edits: item?.edits })), ...loadFactors.map(factor => ({ factor }))];
+    const candidates = trials.map(({ edits, factor }) => {
+      try {
+        if (factor !== undefined && (!Number.isFinite(factor) || factor <= 0 || factor > 10 || factor === 1)) {
+          throw new Error('Choose a different positive arrival-rate factor up to 10.');
+        }
+        const draft = factor ? printDesignDsl(stressedModel(design, factor)) : editedSource(source, edits);
+        const designId = createDraft(baseline, draft, factor ? { arrivalRateFactor: factor } : edits, experiment);
+        const entry = entries.get(designId);
+        return { designId, entry, factor };
+      } catch (error) { return { error: error.message }; }
+    });
+    // Bound worker concurrency even for eight alternatives, and run equal drafts only once.
+    await measure('baseline', signal, onStatus);
+    const queue = [...new Set(candidates.flatMap(c => c.error ? [] : [c.designId]))];
+    async function work() {
+      while (queue.length) {
+        signal?.throwIfAborted();
+        const id = queue.shift();
+        try { await measure(id, signal, onStatus); }
+        catch (error) {
+          signal?.throwIfAborted();
+          for (const c of candidates) if (c.designId === id) c.error = error.message;
+        }
+      }
+    }
+    await Promise.all([work(), work()]);
+    return compareExperiments(baseline, candidates, compareEntries);
+  }
 
   async function executeTool(name, args, { signal, onStatus = () => {} } = {}) {
     signal?.throwIfAborted();
@@ -287,33 +367,23 @@ export function createAssistantWorkspace({ design, result, simulate = simulateIn
       return { ...range, ...result };
     }
     if (name === skillTool.name) return skills.load(args.topics, signal);
+    if (name === 'evaluate_alternatives') return evaluate(args, signal, onStatus);
     const id = name === 'read_studio' && args.designId === undefined ? 'baseline' : args.designId;
     const entry = entries.get(id);
     if (!entry) throw new Error('Choose baseline or an existing candidate ID.');
+    if (name === 'read_studio' && ['singleFailures', 'diagnosis'].includes(args.source)) {
+      entry.failures ??= await singleFailures(entry.design, signal);
+      if (args.source === 'singleFailures') return page(entry.failures, args.path, args.offset);
+      await measure(id, signal, onStatus);
+      return page(diagnosis(entry, inspection(entry), entry.failures), args.path, args.offset);
+    }
     if (name === 'read_studio') return page(sourceFor(args.source, entry, baseline), args.path, args.offset);
     if (name === 'edit_design' || name === 'edit_requirements') {
       const source = name === 'edit_requirements' ? editRequirements(entry.design, args) : editedSource(entry.dsl, args.edits);
-      const next = parseDesignDsl(source);
-      const dsl = printDesignDsl(next);
-      if (dsl === entry.dsl) throw new Error('The edits leave the architecture unchanged.');
-      for (const [existingId, existing] of entries) {
-        if (existing.dsl === dsl) return { designId: existingId };
-      }
-      const nextId = 'candidate-' + entries.size;
-      entries.set(nextId, { design: next, dsl });
-      return { designId: nextId };
+      return { designId: createDraft(entry, source, entry === baseline ? args.edits : undefined) };
     }
     if (name === 'simulate_design') {
-      if (!entry.result) {
-        onStatus('Simulating ' + id + '…');
-        try {
-          const run = await simulate(entry.design, signal);
-          signal?.throwIfAborted();
-          entry.result = run;
-        } finally {
-          if (!signal?.aborted) onStatus('Waiting for the assistant…');
-        }
-      }
+      await measure(id, signal, onStatus);
       return simulationSummary(entry);
     }
     if (name === 'propose_design') {
@@ -327,6 +397,13 @@ export function createAssistantWorkspace({ design, result, simulate = simulateIn
 
   return {
     executeTool,
+    async prepareEvidence(prompt, signal) {
+      if (!/\b(single (?:points? of failure|host|component|outage)|structural readiness|shared failure domains?)\b/i.test(prompt)) return;
+      try {
+        const failures = await singleFailures(design, signal);
+        if (JSON.stringify(failures).length <= pageSize) baseline.failures = failures;
+      } catch { signal?.throwIfAborted(); } // Optional evidence. A tool can retry or explain invalid input.
+    },
     skillsForQuestion: (prompt, signal) => skills.forQuestion(prompt, signal, chats?.skills),
     getProposal() {
       if (!proposal) return null;
@@ -338,12 +415,17 @@ export function createAssistantWorkspace({ design, result, simulate = simulateIn
       if (!view && !chats) return;
       const currentView = viewEvidence(view, design, { complete: openingDsl.nextOffset === null,
         source, hasRequirements: Boolean(requirements.records) });
-      if (view?.view === 'requirements') currentView.checks = scenarioChecks(design, result);
+      if (view?.view === 'requirements') currentView.checks = scenarioChecks(design, baseline.result);
       return { currentChat: chats?.name, currentView };
     },
     context: () => ({
       dsl: openingDsl, requirements,
+      ...(baseline.failures && { structuralSingleFailures: baseline.failures }),
       ...contextSummary(baseline),
+      ...(runs.recalled.size && { previousExperiments: [...runs.recalled].map(([designId, entry]) => ({
+        designId, change: JSON.stringify(entry.change ?? '').length <= 280 ? entry.change : undefined,
+        experiment: entry.result.experiment, ...measurements(entry, 2),
+      })) }),
     }),
     resumeOverview() {
       const measured = [...entries].filter(([id, entry]) => id !== 'baseline' && entry.result);
@@ -353,7 +435,7 @@ export function createAssistantWorkspace({ design, result, simulate = simulateIn
       // of workload readings when many designs and workloads are present.
       const workloadLimit = Math.max(1, Math.min(8, Math.floor(48 / reviewed.size)));
       return {
-        designIds: entries.size === 1 ? 'baseline' : 'baseline, candidate-1 through candidate-' + (entries.size - 1),
+        designIds: [...entries.keys()].join(', '),
         earlierSimulatedIds: measured.slice(0, -12).map(([id]) => id),
         proposedDesignId: proposal?.designId ?? null,
         simulations: [...reviewed].map(([id, entry]) => {

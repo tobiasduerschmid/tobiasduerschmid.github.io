@@ -1,4 +1,5 @@
 const { readFile } = require('node:fs/promises');
+const { createHash } = require('node:crypto');
 const path = require('node:path');
 const { test, expect } = require('@playwright/test');
 const { openStudio, openMenu, closeMenu, chooseView, viewButton } = require('./helpers/architecture-studio');
@@ -52,6 +53,37 @@ async function send(chat, text) {
 const call = (name, args) => ({ type: 'function_call', name, arguments: JSON.stringify(args), call_id: name });
 const answer = text => ({ type: 'message', role: 'assistant', content: [{ type: 'output_text', text }] });
 
+test('a worker comparison stays a draft and its evidence follows the project into Results', async ({ page }) => {
+  const studio = await openStudio(page);
+  const chat = await openChat(studio);
+  await useTestKey(chat);
+  const requests = [];
+  const responses = [
+    call('evaluate_alternatives', { alternatives: [{ edits: [{ find: 'Duration 820 ms;', replace: 'Duration 430 ms;' }] }] }),
+    answer('Compared the two durations.'),
+    answer('The previous experiment is available.'),
+  ];
+  await page.route(providerUrl, route => {
+    requests.push(route.request().postDataJSON());
+    return route.fulfill({ json: { output: [responses.shift()] } });
+  });
+  await send(chat, 'Which single host outages break structural readiness? Also test a 430 ms decoder.');
+  await expect(chat.getByRole('log')).toContainText('Compared the two durations.');
+  expect(JSON.stringify(requests[0].input)).toContain('structuralSingleFailures');
+  const output = requests[1].input.find(item => item.type === 'function_call_output');
+  const { baseline, alternatives } = JSON.parse(output.output);
+  expect(baseline.workloads[0].meanMs).toBe(841);
+  expect(alternatives[0].workloads[0].meanMs).toBe(451);
+  await expect(chat.getByRole('region', { name: 'Proposed changes' })).toBeHidden();
+  await chat.getByRole('combobox', { name: 'Switch chat' }).selectOption({ label: 'Results' });
+  await send(chat, 'What was the previous experiment?');
+  await expect(chat.getByRole('log')).toContainText('The previous experiment is available.');
+  const evidence = JSON.stringify(requests[2].input);
+  expect(evidence).toContain('previousExperiments');
+  expect(evidence).toContain('Duration 820 ms;');
+  expect(evidence).toContain('Duration 430 ms;');
+});
+
 test('new projects start with chat off and keep the chosen setting after reload', async ({ page }) => {
   const studio = await openStudio(page);
   await openMenu(studio);
@@ -83,6 +115,7 @@ test('project options configure the docked chat while the canvas remains availab
   await toggle(studio).check();
   const options = await openOptions(studio);
   await expect(options.getByRole('textbox', { name: 'Message', exact: true })).toHaveCount(0);
+  await expect(options.getByRole('combobox', { name: 'Model', exact: true })).toHaveAccessibleDescription(/gpt-6-luna/);
   await options.getByLabel('API key', { exact: true }).fill('test-key-used-from-project-options');
   await button(options, 'Use key').click();
   await expect(button(options, 'Lock key')).toBeVisible();
@@ -477,7 +510,11 @@ for (const [type, topic] of [['sequence', 'sequence'], ['component', 'structure'
     await expect(figure.locator('figcaption')).toHaveText(caption);
     expect(requests).toHaveLength(1);
     const input = requests[0].input.map(message => message.content).join('\n');
-    expect(input.includes(manual), 'the entire deployed reference reaches the provider').toBe(true);
+    const heading = type === 'sequence' ? '## Sequence Diagrams' : '## Component Diagrams';
+    const start = manual.indexOf(heading + '\n');
+    expect(start).toBeGreaterThan(0);
+    expect(input.includes(manual.slice(start, manual.indexOf('\n## ', start)))).toBe(true);
+    expect(input).not.toContain('## C4 Model Diagrams');
     expect(input.includes(guide.trim()), 'the relevant guide accompanies the first request').toBe(true);
     expect(input).toContain('## archuml\n');
     expect(input).not.toContain('archuml unavailable');
@@ -914,7 +951,8 @@ test('reading a list-first reply requests one spoken summary and reuses it for r
   await expect.poll(() => page.evaluate(() => window.spoken)).toEqual([utterance]);
   expect(requests).toHaveLength(2);
   const summaryRequest = requests[1];
-  expect(summaryRequest.model).toBe(requests[0].model);
+  expect(requests[0].model).toBe('gpt-4.1-mini');
+  expect(summaryRequest.model).toBe('gpt-6-luna');
   expect(summaryRequest.tool_choice === 'none' || !summaryRequest.tools?.length).toBe(true);
   expect(JSON.stringify(summaryRequest.input)).toContain('whether the backlog clears afterward');
   await expect(log.getByRole('listitem')).toHaveCount(3);
@@ -929,8 +967,10 @@ test('a reloaded chat restores the selected custom model and unlocks with just i
   const chat = await openChat(studio);
   const options = await openOptions(chat);
   await options.getByRole('combobox', { name: 'Provider', exact: true }).selectOption('anthropic');
+  await expect(options.getByRole('combobox', { name: 'Model', exact: true })).toHaveAccessibleDescription(/claude-haiku-5-5/);
   await options.getByRole('combobox', { name: 'Model', exact: true }).selectOption({ label: 'Enter a custom model ID' });
   await options.getByRole('textbox', { name: 'Custom model ID', exact: true }).fill('private-custom-model');
+  await expect(options.getByRole('textbox', { name: 'Custom model ID', exact: true })).toHaveAccessibleDescription(/selected model/);
   await options.getByRole('combobox', { name: 'Key storage' }).selectOption('save');
   await options.getByLabel('API key', { exact: true }).fill('test-only-anthropic-key');
   await options.getByLabel('Vault passphrase', { exact: false }).fill('test only unique long passphrase');
@@ -1246,6 +1286,102 @@ test('chat does not count energy saved by reducing the workload as a design impr
   const energy = proposal.getByRole('listitem').filter({ has: page.getByText('Mean energy', { exact: true }) });
   await expect(energy).toContainText('J less');
   await expect(energy).toContainText('Not comparable');
+});
+
+async function startFreeSignIn(page, options) {
+  await page.context().route('https://openrouter.ai/auth?*', route =>
+    route.fulfill({ contentType: 'text/html', body: '<title>Test authorization</title>' }));
+  await options.getByRole('combobox', { name: 'Provider', exact: true }).selectOption({ label: 'Free via OpenRouter' });
+  await expect(options.getByLabel('API key', { exact: true })).toBeHidden();
+  await expect(options.getByLabel('Key storage')).toBeHidden();
+  await expect(button(options, 'Load available models')).toBeHidden();
+  await expect(options.getByRole('combobox', { name: 'Model', exact: true })).toBeDisabled();
+  const opened = page.context().waitForEvent('page');
+  await button(options, 'Sign in with OpenRouter').click();
+  const popup = await opened;
+  await popup.waitForURL(/^https:\/\/openrouter\.ai\/auth\?/);
+  expect(await popup.evaluate(() => window.opener === null)).toBe(true);
+  const authorization = new URL(popup.url()).searchParams;
+  const callback = new URL(authorization.get('callback_url'));
+  expect(callback.origin).toBe(new URL(page.url()).origin);
+  expect(authorization.get('code_challenge_method')).toBe('S256');
+  expect(authorization.has('code_verifier')).toBe(false);
+  expect(authorization.get('expiration')).toBe('1-hour');
+  callback.searchParams.set('state', authorization.get('state'));
+  callback.searchParams.set('code', 'one-time-test-code');
+  return { popup, callback, authorization };
+}
+
+test('Free via OpenRouter signs in without a pasted key, runs tools at zero cost and forgets the key on reload', async ({ page }) => {
+  const studio = await openStudio(page);
+  const chat = await openChat(studio);
+  const options = await openOptions(chat);
+  const key = 'synthetic-openrouter-session-secret';
+  const exchanges = [];
+  const turns = [];
+  await page.route('https://openrouter.ai/api/v1/auth/keys', route => {
+    exchanges.push(route.request().postDataJSON());
+    return route.fulfill({ json: { key } });
+  });
+  await page.route('https://openrouter.ai/api/v1/responses', route => {
+    expect(route.request().headers().authorization).toBe('Bearer ' + key);
+    turns.push(route.request().postDataJSON());
+    const output = turns.length === 1 ? call('simulate_design', { designId: 'baseline' }) : answer('Free simulation complete.');
+    return route.fulfill({ json: { output: [output] } });
+  });
+  const { popup, callback, authorization } = await startFreeSignIn(page, options);
+  const forged = new URL(callback);
+  forged.searchParams.set('state', 'a'.repeat(43));
+  forged.searchParams.set('code', 'other-code');
+  await popup.goto(forged.href);
+  await expect(popup.getByRole('status')).toContainText('Returning to Architecture Studio');
+  expect(new URL(popup.url()).search).toBe('');
+  await expect(button(options, 'Cancel sign-in')).toBeVisible();
+  await popup.goto(callback.href).catch(error => { if (!popup.isClosed()) throw error; });
+  await expect(button(options, 'Disconnect')).toBeVisible();
+  expect(exchanges).toHaveLength(1);
+  expect(exchanges[0].code).toBe('one-time-test-code');
+  expect(exchanges[0].code_challenge_method).toBe('S256');
+  expect(createHash('sha256').update(exchanges[0].code_verifier).digest('base64url')).toBe(authorization.get('code_challenge'));
+  await a11yCheckpoint(page, 'Connected to free models', { feature: 'architecture-studio', include: '[data-assistant-options]' });
+  await button(options, 'Done').click();
+  await send(chat, 'Simulate the baseline.');
+  await expect(chat.getByRole('log')).toContainText('Free simulation complete.');
+  await expect(chat.getByRole('log')).toContainText('Estimated $0.0000');
+  expect(turns.map(turn => turn.model)).toEqual(['openrouter/free', 'openrouter/free']);
+  expect(turns[0].session_id).toBeTruthy();
+  expect(turns[1].session_id).toBe(turns[0].session_id);
+  expect(JSON.parse(turns[1].input.find(item => item.type === 'function_call_output').output).available).toBe(true);
+  const storage = await page.context().storageState({ indexedDB: true });
+  const exposed = JSON.stringify([storage, turns, await page.evaluate(() => ({ ...sessionStorage })), await page.content()]);
+  for (const secret of [key, exchanges[0].code_verifier, exchanges[0].code]) expect(exposed).not.toContain(secret);
+  await page.reload();
+  await button(studio, 'Open assistant chat').click();
+  await send(chat, 'Try again.');
+  await expect(options.getByRole('combobox', { name: 'Provider', exact: true })).toHaveValue('free');
+  await expect(button(options, 'Sign in with OpenRouter')).toBeFocused();
+  expect(turns).toHaveLength(2);
+});
+
+test('Canceling OpenRouter sign-in rejects a late callback and restores manual provider options', async ({ page }) => {
+  const chat = await openChat(await openStudio(page));
+  const options = await openOptions(chat);
+  const { callback } = await startFreeSignIn(page, options);
+  const exchanges = [];
+  await page.route('https://openrouter.ai/api/v1/auth/keys', route => {
+    exchanges.push(route.request());
+    return route.fulfill({ json: { key: 'late-credential' } });
+  });
+  await button(options, 'Cancel sign-in').click();
+  await expect(button(options, 'Sign in with OpenRouter')).toBeFocused();
+  const late = await page.context().newPage();
+  await late.goto(callback.href);
+  await expect(late.getByRole('status')).toContainText('original sign-in is no longer available', { timeout: 10000 });
+  expect(exchanges).toHaveLength(0);
+  await options.getByRole('combobox', { name: 'Provider', exact: true }).selectOption('openrouter');
+  await expect(options.getByLabel('API key', { exact: true })).toBeVisible();
+  await expect(options.getByLabel('API key', { exact: true })).toHaveValue('');
+  await expect(options.getByRole('combobox', { name: 'Model', exact: true })).toBeEnabled();
 });
 
 test('OpenRouter discovers tool models, runs a simulation and restores its encrypted connection', async ({ page }) => {

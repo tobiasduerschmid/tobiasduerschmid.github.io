@@ -5,21 +5,32 @@ const ephemeral = { type: 'ephemeral' };
 const claudeBlock = text => ({ type: 'text', text, cache_control: ephemeral });
 const responsesBlock = text => ({ type: 'input_text', text, prompt_cache_breakpoint: { mode: 'explicit' } });
 
-function prefixMessages({ guidance = [], snapshot }, block) {
+function prefixMessages({ guidance = [], snapshot }, block, cacheGuide = true) {
   const [primary] = guidance;
   const boundary = text => ({ role: 'user', content: block ? [block(text)] : text });
   const messages = [];
-  if (primary) messages.push(boundary('Studio skills supplied for this question\n' + primary));
+  if (primary) {
+    const text = 'Studio skills supplied for this question\n' + primary;
+    messages.push(cacheGuide ? boundary(text) : { role: 'user', content: text });
+  }
   if (snapshot) messages.push(boundary(snapshot));
   return messages;
 }
 
 export function anthropicPrompt(options, history) {
   if (!options.tools) return { system: options.instructions, messages: history };
-  // At most three fixed boundaries plus the automatically advancing last turn.
+  // Keep three explicit boundaries plus the advancing tool turn. With substantial
+  // history move the guide marker to the last shared message before live evidence.
+  const end = options.historyEnd ?? 0;
+  const shared = end > 0 && history.slice(0, end).reduce((n, m) => n + m.content.length, 0) >= 4096;
+  const messages = [...prefixMessages(options, claudeBlock, !shared), ...history];
+  if (shared) {
+    const index = messages.length - history.length + end - 1;
+    messages[index] = { ...messages[index], content: [claudeBlock(messages[index].content)] };
+  }
   return {
     system: [claudeBlock(options.instructions)],
-    messages: [...prefixMessages(options, claudeBlock), ...history],
+    messages,
     cache_control: ephemeral,
   };
 }

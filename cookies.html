@@ -635,7 +635,7 @@ info_nav_title: "Browser storage"
       </tr>
       <tr data-storage="cookie" data-key="architecture-studio-assistant-connection">
         <td class="storage-key">architecture-studio-assistant-connection</td>
-        <td>The provider, model ID and optional reasoning effort you chose in Assistant options, including a custom or account-specific model. Opening chat uses this selection to find the matching encrypted key in this browser. Saved for one year across the site with SameSite=Lax and Secure on HTTPS.</td>
+        <td>The provider, model ID and optional reasoning effort you chose in Assistant options, including a custom or account-specific model. Opening chat uses this selection to find the matching encrypted key in this browser. For Free via OpenRouter, the cookie remembers the free route and you sign in again after reloading. Saved for one year across the site with SameSite=Lax and Secure on HTTPS.</td>
         <td class="status-cell"></td><td class="action-cell"></td>
       </tr>
       <tr data-storage="cookie" data-key="architecture-studio-assistant-auto-read">
@@ -693,6 +693,8 @@ info_nav_title: "Browser storage"
       open page. If you choose to save it, the <code>architecture-studio-credentials</code> IndexedDB
       database holds a passphrase-encrypted record for that provider in the <code>providers</code> store.
       Opening chat after a reload prompts for the saved provider’s passphrase. Minimizing chat keeps an unlocked key in this tab.
+      With <strong>Free via OpenRouter</strong>, sign-in creates a key on your OpenRouter account. Studio keeps its copy only in memory.
+      Disconnect or reload to release it. To revoke the key on OpenRouter, use <a href="https://openrouter.ai/settings/keys">OpenRouter key settings</a>.
       Chats, descriptions and drafts stay in memory for this version and provider. Reloading, changing versions or projects, or disabling the assistant resets them.
       When you ask for help, the browser sends the current chat name and context, design (including requirements), current view and selection, errors you choose to share and requested simulation evidence directly to the provider you select.
       The assistant can also list chat names and read completed messages and timestamps from other chats for this version and provider. The reply shows which chats it read.
@@ -777,6 +779,7 @@ info_nav_title: "Browser storage"
       instructions / debugger / output / UML pop-out windows (channel names
       <code>ttsync-&lt;path&gt;-&lt;session&gt;</code>, <code>uml-sync-&lt;path&gt;</code>).
       UML messages also synchronize the current Design focus or Implementation details view.
+      Architecture Studio uses <code>studio-openrouter-&lt;state&gt;</code> during free sign-in to return a one-time authorization code to the requesting tab. The key stays out of this channel.
       Messages live only while at least one of the windows is open and are not written to disk.
       The browser-based Linux VM (v86) also uses a <code>v86-inbrowser-&lt;n&gt;</code> channel for
       its virtual networking; same lifetime, no persistence.

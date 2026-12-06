@@ -34,7 +34,7 @@ const stamped = message => ({ ...message, ...times.get(message) });
 
 /** Bind to the originating provider and chat, even while a different conversation is on screen.
  * Resolve each lookup against the live collection so clearing or deleting a chat revokes future reads. */
-export function chatReader(chats, origin) {
+export function chatReader(chats, origin, experiments) {
   const others = () => chats.filter(item => item !== origin);
   const turns = item => (item.session?.history.length ?? 0) / 2;
   function named(name) {
@@ -45,6 +45,7 @@ export function chatReader(chats, origin) {
   }
   return {
     get name() { return origin.name; },
+    experiments,
     skills: origin.skills,
     list: () => others().map(item => ({ name: item.name, turns: turns(item) })),
     read(name, endTurn) {

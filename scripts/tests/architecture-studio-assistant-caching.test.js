@@ -160,7 +160,7 @@ test('one-off summaries skip paid cache writes on supported models and omit all 
   assert.deepEqual(anthropicPrompt(options, input), { system: 'Summarize', messages: input });
 });
 
-test('different diagram questions reuse the same complete manual before the topic-specific examples', async () => {
+test('different diagram questions cache common instructions before type-specific ArchUML sections', async () => {
   const { optimizeArchitecture } = await session;
   const { blankModel } = await modelModule;
   const provider = 'anthropic';
@@ -171,10 +171,81 @@ test('different diagram questions reuse the same complete manual before the topi
     });
   }
   const [first, second] = requests.map(request => request.messages);
-  assert.ok(first[0].content[0].text.includes(await readSkill('../../ArchUML/REFERENCE.md')));
   assert.equal(first[0].content[0].cache_control.type, 'ephemeral');
   assert.ok(first[0].content[0].text === second[0].content[0].text);
   assert.deepEqual(first[1], second[1]);
   assert.match(first.at(-2).content, /## archuml\/sequence/);
   assert.match(second.at(-2).content, /## archuml\/structure/);
+  assert.match(first.at(-2).content, /## Sequence Diagrams/);
+  assert.doesNotMatch(first.at(-2).content, /## Component Diagrams/);
+  assert.match(second.at(-2).content, /## Component Diagrams/);
+  assert.doesNotMatch(second.at(-2).content, /## Sequence Diagrams/);
+});
+
+test('an edit preserves the cacheable DSL and history, applies one lossless patch and exposes the live canonical source', async () => {
+  const { studioExamples } = await import('../../js/architecture-studio/examples.mjs');
+  const { printDesignDsl, parseDesignDsl } = await import('../../js/architecture-studio/analysis.mjs');
+  const { optimizeArchitecture } = await session;
+  const design = studioExamples.find(e => e.id === 'relay').model;
+  const original = printDesignDsl(design);
+  const changed = original.replace('Duration 820 ms;', 'Duration 430 ms;');
+  const memory = {};
+  const provider = 'anthropic';
+  const requests = [];
+  const history = [{ role: 'user', content: 'Explain the baseline.' }, { role: 'assistant', content: 'Old measurement. '.repeat(350) }];
+  for (const source of [original, changed]) {
+    await optimizeArchitecture({ design: parseDesignDsl(source), provider, model: 'claude-sonnet-4-6', memory, history, apiKey,
+      prompt: 'Check the decoder.', chats: { skills: ['views'] } }, { readSkill,
+      async fetchRequest(_url, { body }) {
+        requests.push(JSON.parse(body));
+        return reply(provider, requests.length === 2 ? [call(provider, 'source', 'read_studio', { source: 'dsl' })] : undefined);
+      },
+    });
+  }
+  const [before, after, followup] = requests;
+  const historyEnd = before.messages.findIndex(m => m.role === 'assistant');
+  assert.ok(historyEnd > 0);
+  assert.deepEqual(before.messages.slice(0, historyEnd + 1), after.messages.slice(0, historyEnd + 1));
+  assert.equal(after.messages[historyEnd].content[0].cache_control.type, 'ephemeral');
+  assert.ok(JSON.stringify(after).match(/"cache_control"/g).length <= 4);
+  const patch = JSON.parse(after.messages.find(m => typeof m.content === 'string' && m.content.includes('Current DSL update')).content.split('\n')[1]);
+  assert.equal(original.replace(patch.find, () => patch.replace), changed);
+  assert.equal(JSON.parse(followup.messages.at(-1).content[0].content).text, changed.slice(0, 6000));
+  assert.equal(history[1].content, 'Old measurement. '.repeat(350));
+});
+
+test('successive small edits reconstruct the current design without chaining patches and periodically refresh', async () => {
+  const { projectSnapshot } = await import('../../js/architecture-studio/assistant-snapshot.mjs');
+  const memory = {};
+  const baseline = 'System "Example" {\n' + '  // unchanged declaration\n'.repeat(80) + '  Duration 820 ms;\n}';
+  for (let i = 0; i <= 5; i++) {
+    const text = baseline.replace('820', String(820 - i));
+    const { snapshot, currentFacts } = projectSnapshot({ dsl: { text, nextOffset: null } }, memory, 'openai', 'one', i);
+    const source = JSON.parse(snapshot.split('\n')[1]).dsl.text;
+    if (i === 0 || i === 5) {
+      assert.equal(source, text);
+      assert.doesNotMatch(currentFacts, /DSL update/);
+    } else {
+      assert.equal(source, baseline);
+      const patch = JSON.parse(currentFacts.split('\n')[1]);
+      assert.equal(source.replace(patch.find, () => patch.replace), text);
+    }
+  }
+});
+
+test('a stale, paged, large or different-model update gets an independent current snapshot', async () => {
+  const { projectSnapshot } = await import('../../js/architecture-studio/assistant-snapshot.mjs');
+  const memory = {};
+  const source = 'Model\n' + 'other declaration\n'.repeat(100) + 'duration 20\n';
+  const snapshot = (text, time, model = 'first', nextOffset = null) =>
+    projectSnapshot({ dsl: { text, nextOffset } }, memory, 'anthropic', model, time);
+  snapshot(source, 0);
+  for (const [text, time, model, offset] of [
+    [source.replace('20', '21'), 300001], [source.replace('20', '22'), 300002, 'second'],
+    [source.replaceAll('other', 'new'), 300003, 'second'], [source.slice(0, 500), 300004, 'second', 500],
+  ]) {
+    const part = snapshot(text, time, model, offset);
+    assert.equal(JSON.parse(part.snapshot.split('\n')[1]).dsl.text, text);
+    assert.doesNotMatch(part.currentFacts, /DSL update/);
+  }
 });

@@ -1,8 +1,10 @@
 import { charge, modelPrice, prices } from './assistant-prices.mjs';
+import { DEFAULT_MODELS } from './assistant-provider.mjs';
 
 const key = 'architecture-studio-spending';
 const unit = 1e9;
 const empty = () => ({ cost: 0, messages: 0, missing: 0 });
+const freeRoute = (provider, model) => provider === 'openrouter' && model === DEFAULT_MODELS.free;
 const money = n => n > 0 && n < 100000 ? '<$0.0001' : '$' + (n / unit).toFixed(4);
 function describe(label, row, showAverage = true) {
   if (row.missing && !row.cost) return label + ' unavailable (' + row.missing + ' unpriced)';
@@ -120,12 +122,13 @@ export function mountSpending(find, title, refresh) {
             read();
             const row = ledger.projects.find(item => item.id === which);
             if (!ledger.stop || !(row?.limit || ledger.total.limit)) {
-              void prices();
+              if (!freeRoute(provider, model)) void prices();
               return;
             }
             if ([row, ledger.total].some(item => item?.limit && item.cost >= item.limit)) {
               throw new Error('Spending limit reached. Adjust your budgets in Assistant options.');
             }
+            if (freeRoute(provider, model)) return;
             const incomplete = [row, ledger.total].some(item => item?.limit && item.missing);
             const price = modelPrice(await prices(), provider, model);
             if (incomplete || charge(price, { input: 1, output: 1 }) === undefined) {
@@ -136,8 +139,8 @@ export function mountSpending(find, title, refresh) {
             pending++;
             display();
             const apply = async () => {
-              const rate = modelPrice(await prices(), provider, model);
-              const amount = charge(rate, usage);
+              const amount = freeRoute(provider, model)
+                ? charge(undefined, usage) ?? 0 : charge(modelPrice(await prices(), provider, model), usage);
               await update(() => {
                 const first = !turn.messages;
                 for (const row of [turn, chat, session, ensureProject(which, name), ledger.total]) {

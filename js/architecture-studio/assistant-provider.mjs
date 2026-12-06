@@ -7,6 +7,7 @@ import { anthropicPrompt, responsesPrompt } from './assistant-prompt-cache.mjs';
 
 export const DEFAULT_MODELS = Object.freeze({
   openai: 'gpt-4.1-mini', anthropic: 'claude-sonnet-4-6', openrouter: 'moonshotai/kimi-k2.7-code',
+  free: 'openrouter/free',
 });
 const maxToolRounds = 24;
 const maxToolCalls = 64;
@@ -65,34 +66,73 @@ const providers = new Map([['openai', openAI], ['anthropic', anthropic], ['openr
 
 function providerForRequest(provider, apiKey) {
   if (globalThis.isSecureContext === false) throw new Error('Open Architecture Studio over HTTPS or localhost to use an API key.');
-  const adapter = providers.get(provider);
+  const adapter = provider === 'free' ? openRouter : providers.get(provider);
   if (!adapter) throw new Error('Choose a supported provider.');
   if (typeof apiKey !== 'string' || !/^[\x21-\x7e]+$/.test(apiKey)) throw new Error('Enter a provider API key without whitespace.');
   return adapter;
 }
 
-async function requestTurn(adapter, options, history, fetchRequest) {
+async function requestTurn(adapter, selection, history, fetchRequest) {
+  // Enforce the free route at the transport boundary, including summaries, retries and continuations.
+  const options = selection.provider === 'free'
+    ? { ...selection, provider: 'openrouter', model: DEFAULT_MODELS.free, effort: '' } : selection;
   const { apiKey, signal } = options;
   await options.spending?.before(options.provider, options.model);
   signal?.throwIfAborted();
-  const { data, headers } = await fetchProviderJson(adapter.endpoint, {
-    method: 'POST', headers: { 'Content-Type': 'application/json', ...adapter.headers(apiKey) },
-    body: JSON.stringify(adapter.request(options, history)), signal,
-  }, fetchRequest);
+  let response;
+  try {
+    response = await fetchProviderJson(adapter.endpoint, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', ...adapter.headers(apiKey) },
+      body: JSON.stringify(adapter.request(options, history)), signal,
+    }, fetchRequest);
+  } catch (error) {
+    if (selection.provider === 'free' && error instanceof ProviderRequestError) {
+      if (error.status === 401) throw new Error('Your OpenRouter session expired. Disconnect in Assistant options and sign in again.');
+      if ([402, 403, 404, 429, 503].includes(error.status)) {
+        throw new Error('OpenRouter has no free model available for this request. Check your free request limits or try again later.');
+      }
+    }
+    throw error;
+  }
+  const { data, headers } = response;
   const usage = providerUsage(options, data.usage, headers);
   await options.spending?.record(options.provider, options.model, usage);
   options.onUsage?.(usage);
   return adapter.read(data);
 }
 
-/** A single text request with no workspace, tool definitions, transcript, or follow-up requests. */
+/** Only switch known paid models. Preserve custom deployments, router suffixes and the selected vendor. */
+export function summaryModel(provider, model) {
+  const router = provider === 'openrouter';
+  const id = (router ? model : provider + '/' + model).replace(/-(?:\d{4}-\d{2}-\d{2}|\d{8})$/, '');
+  if (/^anthropic\/claude-(?:sonnet|opus|fable|mythos)-[45](?:[.-]\d+)?$/.test(id)) {
+    return router ? 'anthropic/claude-haiku-5.5' : 'claude-haiku-5-5';
+  }
+  if (/^openai\/(?:gpt-(?:4o|4\.1|5(?:\.\d+)?|6(?:\.\d+)?)(?:-mini|-sol|-astra|-terra)?|o3|o3-mini|o4-mini)$/.test(id)) {
+    return router ? 'openai/gpt-6-luna' : 'gpt-6-luna';
+  }
+  return model;
+}
+
+/** Summaries have no tools or workspace. Only a rejected model choice warrants another request. */
 export async function requestBriefText({ provider, model, apiKey, instructions, prompt, signal, spending, maxOutputTokens = 384 }, fetchRequest = globalThis.fetch) {
   signal?.throwIfAborted();
   const adapter = providerForRequest(provider, apiKey);
-  const settings = { provider, spending, model: model || DEFAULT_MODELS[provider], apiKey, instructions, signal, maxOutputTokens };
-  const reply = await requestTurn(adapter, settings, [{ role: 'user', content: prompt }], fetchRequest);
+  const selected = model || DEFAULT_MODELS[provider];
+  const preferred = summaryModel(provider, selected);
+  const settings = { provider, spending, apiKey, instructions, signal, maxOutputTokens, effort: 'none' };
+  const send = id => requestTurn(adapter, { ...settings, model: id }, [{ role: 'user', content: prompt }], fetchRequest);
+  let reply;
+  try {
+    reply = await send(preferred);
+  } catch (error) {
+    signal?.throwIfAborted();
+    if (selected === preferred || !(error instanceof ProviderRequestError) ||
+        (error.kind !== 'model' && error.status !== 403)) throw error;
+    reply = await send(selected);
+  }
   signal?.throwIfAborted();
-  if (reply.calls.length || !reply.text?.trim()) throw new Error('The provider returned no spoken summary.');
+  if (reply.calls.length || !reply.text?.trim()) throw new Error('The provider returned no summary.');
   return reply.text.trim();
 }
 
@@ -205,7 +245,7 @@ export async function runAssistantSegment(options, transcript, fetchRequest = gl
   const { provider, apiKey, signal } = options;
   const adapter = providerForRequest(provider, apiKey);
   const settings = { ...options, model: options.model || DEFAULT_MODELS[provider],
-    snapshot: transcript.snapshot, guidance: transcript.guidance };
+    snapshot: transcript.snapshot, guidance: transcript.guidance, historyEnd: transcript.historyEnd };
   let callCount = 0;
   let previousBatch;
   for (let turn = 0; turn < maxToolRounds && callCount < maxToolCalls; turn++) {

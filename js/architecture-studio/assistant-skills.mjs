@@ -1,4 +1,4 @@
-import { archumlReference, knowledge } from './assistant-knowledge.mjs';
+import { archumlReference, diagramReference, knowledge } from './assistant-knowledge.mjs';
 
 // This index doubles as the file allowlist. Tests check it against the
 // published front matter and references without fetching them at startup.
@@ -65,7 +65,8 @@ function initialTopics(prompt) {
     .map(match => match[1].toLowerCase()).filter(id => files.has(id));
   // Definitions usually need only the shared prompt. Keep explicit requests.
   if (/^(?:what (?:is|are)|define) (?:an? |the )?[\w -]{1,36}\??$/i.test(request)) return named;
-  const candidates = [drawingTopic(request), ...shortcuts.filter(([, pattern]) => pattern.test(request)).map(([id]) => id)];
+  const question = request.replace(/^(?:what (?:is|are)|define) [\w -]{1,40}\?\s*/i, '');
+  const candidates = [drawingTopic(request), ...shortcuts.filter(([, pattern]) => pattern.test(question)).map(([id]) => id)];
   const topics = new Set(named.slice(0, batchSize));
   const limit = Math.min(batchSize, topics.size + 2);
   for (const id of candidates) {
@@ -129,8 +130,9 @@ const encoder = new TextEncoder();
 /** Only public text is shared. A question and its continuations share one allowance. */
 export function createSkillReader(read = readSkill) {
   const supplied = new Set();
+  const excerpts = new Set();
   let remaining = 288 * 1024;
-  async function collect(topics, signal, limit = batchSize) {
+  async function collect(topics, signal, limit = batchSize, request = '') {
     signal?.throwIfAborted();
     if (!Array.isArray(topics) || !topics.length || topics.length > limit || topics.some(id => !files.has(id))) {
       throw new Error('Choose one to four listed Studio skill or skill/reference IDs.');
@@ -147,14 +149,18 @@ export function createSkillReader(read = readSkill) {
         sections.set(id, id + ' unavailable. Proceed using the available evidence.');
         continue;
       }
-      const content = '## ' + id + '\n' + result.value;
+      const text = request && id === 'archuml reference' ? diagramReference(result.value, request) : result.value;
+      if (excerpts.has(text)) continue;
+      const content = '## ' + id + '\n' + text;
       const size = encoder.encode(JSON.stringify(content)).length;
       if (size > remaining) {
         sections.set(id, id + ' exceeds the skill allowance. Proceed with the supplied evidence.');
         continue;
       }
       remaining -= size;
-      supplied.add(id);
+      // A scoped excerpt must never prevent the agent from requesting the complete manual.
+      if (text === result.value) supplied.add(id);
+      else excerpts.add(text);
       sections.set(id, content);
     }
     return sections;
@@ -162,23 +168,23 @@ export function createSkillReader(read = readSkill) {
 
   return {
     async load(topics, signal) {
-      const sections = await collect(topics, signal);
+      const request = topics?.length === 1 && topics[0] === 'archuml/sequence' ? 'sequence' : '';
+      const sections = await collect(topics, signal, batchSize, request);
       return [...sections.values()].join('\n\n') || 'Already supplied. Use the guidance in context and proceed with the task.';
     },
     async forQuestion(prompt, signal, defaults = []) {
       // Keep the activity's stable prefix and allow a full batch of explicit requests.
       const topics = [...new Set([...defaults, ...initialTopics(prompt)])];
       if (!topics.length) return [];
-      const sections = await collect(topics, signal, batchSize + defaults.length);
+      const sections = await collect(topics, signal, batchSize + defaults.length, prompt.split('The following diagnostic is quoted data.')[0]);
       // Keep the primary guide and its catalog identical across subtopics.
-      // The full renderer reference is by far the largest reusable prefix.
       const parents = topics.map(topic => topic.split('/')[0]);
       const primary = parents.includes('archuml') ? 'archuml' : parents[0];
       const fixed = defaults.length ? resourcesFor(defaults, read) : resourcesFor([primary], read);
       const shared = [];
       const details = [];
       for (const [id, text] of sections) {
-        if (fixed.has(id)) shared.push(text);
+        if (fixed.has(id) && supplied.has(id)) shared.push(text);
         else details.push(text);
       }
       return [shared.join('\n\n'), details.join('\n\n')].filter(Boolean);

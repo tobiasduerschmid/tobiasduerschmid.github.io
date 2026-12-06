@@ -123,21 +123,28 @@
     <form class="studio-form studio-form-card" method="dialog" data-chat-credentials>
       <div class="studio-field-grid">
         <label class="studio-field">Provider
-          <select name="provider"><option value="openai">OpenAI</option><option value="anthropic">Anthropic</option><option value="openrouter">OpenRouter</option></select>
+          <select name="provider">
+            <option value="openai">OpenAI</option>
+            <option value="anthropic">Anthropic</option>
+            <option value="openrouter">OpenRouter</option>
+            <option value="free">Free via OpenRouter</option>
+          </select>
         </label>
         <label class="studio-field">Model
-          <select name="model"></select>
+          <select name="model" aria-describedby="studio-summary-model"></select>
         </label>
       </div>
+      <p data-chat-free-info hidden>Sign in with an OpenRouter account in a new tab. No key to paste or credits to buy. OpenRouter selects a free model for each request, including summaries. Models and limits vary. Studio never switches to a paid model.</p>
       <label class="studio-field" data-chat-custom-field hidden>Custom model ID
-        <input name="custom" type="text" autocomplete="off" spellcheck="false" maxlength="200">
+        <input name="custom" type="text" autocomplete="off" spellcheck="false" maxlength="200" aria-describedby="studio-summary-model">
       </label>
       <button type="button" data-chat-models>Load available models</button>
+      <p id="studio-summary-model" class="studio-notice" data-chat-summary-model></p>
       <label class="studio-field">Reasoning effort
         <select name="effort" aria-describedby="studio-effort-help"></select>
       </label>
       <p id="studio-effort-help" class="studio-notice" data-chat-effort-help></p>
-      <p>This browser remembers your provider, model and reasoning effort. With a saved key, open chat after a reload and enter your vault passphrase to reconnect.</p>
+      <p data-chat-remember>This browser remembers your provider, model and reasoning effort. With a saved key, open chat after a reload and enter your vault passphrase to reconnect.</p>
       <p>Sending a message shares this version’s design and requirements, your view and selection, requested simulation evidence and the current conversation with your provider. The assistant can list chat names and read completed messages and timestamps in other chats for this version and provider. OpenRouter forwards requests to a model provider. Drafts stay in this tab.</p>
       <label class="studio-field" data-chat-mode-field>Key storage
         <select name="mode">
@@ -155,9 +162,11 @@
       </label>
       <div class="studio-actions">
         <button type="submit" data-chat-connect>Use key</button>
+        <button type="button" data-chat-cancel-signin hidden>Cancel sign-in</button>
         <button type="button" data-chat-lock hidden>Lock key</button>
         <button type="button" data-chat-forget hidden>Forget saved key</button>
       </div>
+      <p data-chat-free-key hidden>OpenRouter creates a key with a suggested one-hour expiry. Studio keeps it in memory until you disconnect or reload. Revoke it in <a href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener noreferrer">OpenRouter key settings (new tab)</a>.</p>
     </form>
     <p data-chat-key-status role="status"></p>
   </details>
