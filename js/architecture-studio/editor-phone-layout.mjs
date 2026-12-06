@@ -1,7 +1,7 @@
 /**
  * The moves of the phone layout (spec section 9, css/architecture-studio-phone.css). On a phone a few controls change
  * places, so each keeps one place in the reading order and needs no copy:
- * - the design name heads the Menu, then its *Find*, the Version control, *Run readiness* and the simulation help;
+ * - the design name heads the Menu, then its *Find*, the Version control, *Auto-run simulation*, *Run readiness* and the simulation help;
  * - the design path goes below the top bar;
  * - the canvas panel keeps *Undo*, *Redo*, *Fit* and *More canvas actions*, under which go the zoom, *Overlays*, the
  *   canvas help and *Hide panels*.
@@ -17,6 +17,7 @@ export function createStudioPhoneLayout(root) {
   const moves = [
     [get('[data-studio-title]'), element => menuHead.prepend(element)],
     [get('[data-studio-version]'), element => menuHead.append(element)],
+    [get('[data-studio-auto-run]'), element => menuHead.append(element)],
     [get('[data-studio-readiness]'), element => menuHead.append(element)],
     [get('[data-studio-hint="run"]'), element => menuHead.append(element)],
     [get('[data-studio-guide]'), element => topRow.after(element)],

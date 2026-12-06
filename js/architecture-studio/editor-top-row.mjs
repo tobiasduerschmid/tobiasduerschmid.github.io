@@ -150,7 +150,7 @@ export function mountStudioTopRow(root, popOutView) {
       // hands it to its shown twin.
       if (focused.getClientRects().length) focused.focus({ preventScroll: true });
       else if (shownTwin(focused)) shownTwin(focused).focus({ preventScroll: true });
-      else if (menuControls.contains(focused) && menuPopover.hidden) menuToggle.focus({ preventScroll: true });
+      else if (menuPopover.hidden && menuPopover.contains(focused)) menuToggle.focus({ preventScroll: true });
     }
     // The moves above are this module's own; only later changes to the controls call for a new layout.
     changes.takeRecords();

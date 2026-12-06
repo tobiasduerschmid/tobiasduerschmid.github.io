@@ -1,6 +1,6 @@
 const { expect, test } = require('@playwright/test');
 const { a11yCheckpoint } = require('./a11y-helpers');
-const { openStudio } = require('./helpers/architecture-studio');
+const { openStudio, setAutoRun } = require('./helpers/architecture-studio');
 
 const audit = { feature: 'architecture-studio', include: '[data-architecture-studio]' };
 const button = (root, name) => root.getByRole('button', { name, exact: true });
@@ -8,12 +8,6 @@ const canvas = studio => studio.getByRole('region', { name: 'Diagram canvas', ex
 const autoRun = studio => button(studio.getByRole('group', { name: 'Run', exact: true }), 'Auto-run simulation');
 const overlaysOn = (studio, name) => canvas(studio).getByRole('group', { name: `Overlays on ${name}`, exact: true });
 const resultsRow = (studio, name) => overlaysOn(studio, name).locator('[data-overlay="results"]');
-/** Set the Auto-run switch to `on`, pressing it only when it is not so already (it is on by default). */
-async function setAutoRun(studio, on) {
-  const toggle = autoRun(studio);
-  if ((await toggle.getAttribute('aria-pressed')) !== String(on)) await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-pressed', String(on));
-}
 
 /** Run the relay once and come back to the diagram. */
 async function runOnce(studio) {

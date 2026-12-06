@@ -1,7 +1,7 @@
 const { expect, test } = require('@playwright/test');
 const studioFiles = require('./helpers/architecture-studio-files');
 const { a11yCheckpoint } = require('./a11y-helpers');
-const { canvasTool, chooseView, menuToggle, newDesign, openMenu, openStudio, paletteTool, viewButton } = require('./helpers/architecture-studio');
+const { canvasTool, chooseView, menuToggle, newDesign, openMenu, openStudio, paletteTool, setAutoRun, viewButton } = require('./helpers/architecture-studio');
 
 const audit = { feature: 'architecture-studio', include: '[data-architecture-studio]' };
 const button = (root, name) => root.getByRole('button', { name, exact: true });
@@ -63,6 +63,7 @@ const intersects = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y <
 test('one status line reports saving and the run, and offers the results', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const studio = await openStudio(page);
+  await setAutoRun(studio, false);
   const statusPanel = panel(studio, 'status');
   const viewResults = button(statusPanel, 'View results');
   await button(studio, 'Run simulation').click();
@@ -537,7 +538,7 @@ test('the views unfold again when the window widens, ahead of the long Run label
   for (const name of ['Architecture', 'Availability', 'Deployment', 'Workloads', 'Library', 'Results']) {
     await expect(button(views, name)).toBeVisible();
   }
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize({ width: 1500, height: 900 });
   for (const name of ['Architecture', 'Results']) await expect(button(views, name)).toBeVisible();
   await expect(button(studio, 'View: Architecture')).toBeHidden();
 });
@@ -577,7 +578,7 @@ test('with the panels hidden the status line still speaks and problems still sho
 });
 
 test('the top panels sit close to the top, with the style chip beside the design name', async ({ page }) => {
-  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.setViewportSize({ width: 1760, height: 900 });
   const studio = await openStudio(page);
   const frame = await studio.boundingBox();
   const menu = await panel(studio, 'menu').boundingBox();
@@ -621,7 +622,7 @@ test('view controls waiting in the Menu are counted on the Menu button', async (
   await expect(popover.getByRole('heading', { level: 2 }).first(), 'This view comes first in the Menu').toHaveText('This view');
   await expect(button(popover, 'Style: none declared')).toBeVisible();
 
-  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.setViewportSize({ width: 1760, height: 900 });
   await expect(button(studio, 'Menu'), 'with room the chip is beside the name, and nothing is counted').toBeVisible();
 });
 
@@ -635,7 +636,7 @@ test('a view keeps as many controls beside the name as fit, before the long labe
     'Network settings sits beside the design name').toBe(true);
 
   // Narrower, the views keep their row and a control waits in the Menu: Run keeps its short label.
-  await page.setViewportSize({ width: 1450, height: 900 });
+  await page.setViewportSize({ width: 1500, height: 900 });
   await expect(button(studio, 'Menu, 1 view control inside')).toBeVisible();
   await expect(button(studio.getByRole('group', { name: 'Studio views', exact: true }), 'Deployment')).toBeVisible();
   expect(await button(studio, 'Run simulation').innerText(), 'no long label while a control waits in the Menu').toBe('Run');
@@ -699,7 +700,7 @@ test('the top row settles at every window width, whatever the design name', asyn
 });
 
 test('a focused control that moves into the closed Menu hands focus to the Menu button', async ({ page }) => {
-  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.setViewportSize({ width: 1760, height: 900 });
   const studio = await openStudio(page);
   const chip = button(studio, 'Style: none declared');
   await chip.focus();

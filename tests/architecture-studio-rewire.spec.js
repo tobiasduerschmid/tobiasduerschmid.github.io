@@ -1,6 +1,6 @@
 const { expect, test } = require('@playwright/test');
 const studioFiles = require('./helpers/architecture-studio-files');
-const { chooseView, closeMenu, expectDesignName, openMenu, showAllMeasurements, showText } = require('./helpers/architecture-studio');
+const { chooseView, closeMenu, expectDesignName, openMenu, setAutoRun, showAllMeasurements, showText } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 
 const studioPath = '/SEBook/tools/architecture-studio';
@@ -198,6 +198,7 @@ test('dragging a queued source changes the next simulation in one undoable edit'
     'instance:inspect': { x: 32, y: 60 }, 'instance:reserve': { x: 32, y: 234 }, 'instance:pack': { x: 430, y: 130 },
   } };
   const { studio, canvas } = await open(page, pipeline);
+  await setAutoRun(studio, false);
   await button(studio, 'Run simulation').click();
   await expect(studio.getByText('Simulation complete.', { exact: true })).toBeVisible();
   await chooseView(studio, 'Architecture');

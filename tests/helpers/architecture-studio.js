@@ -276,6 +276,13 @@ async function chooseView(studio, name) {
   await button(views, name).click();
 }
 
+/** Set the visible Auto-run switch to the mode the scenario exercises. */
+async function setAutoRun(studio, on) {
+  const toggle = button(studio, 'Auto-run simulation');
+  if ((await toggle.getAttribute('aria-pressed')) !== String(on)) await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', String(on));
+}
+
 /**
  * Show the current scope as text (`on`) or as the diagram, with the build bar's *Text* button, unless it already is;
  * the text opens as a sheet over the diagram.
@@ -288,5 +295,5 @@ async function showText(studio, on = true) {
 
 module.exports = {
   canvasTool, chooseView, closeMenu, expectDesignName, menuToggle, openCanvasCorner, closeVersions, deleteOpenVersion, loadExample, newDesign, newVersion, openMenu, openStudio, openVersion,
-  paletteTool, renameOpenVersion, showProperties, showAllMeasurements, showText, showVersions, versionSummary, viewButton, viewControl,
+  paletteTool, renameOpenVersion, setAutoRun, showProperties, showAllMeasurements, showText, showVersions, versionSummary, viewButton, viewControl,
 };

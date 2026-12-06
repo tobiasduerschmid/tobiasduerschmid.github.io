@@ -3,7 +3,7 @@
 const { expect, test } = require('@playwright/test');
 const studioFiles = require('./helpers/architecture-studio-files');
 const { a11yCheckpoint } = require('./a11y-helpers');
-const { chooseView, loadExample, openMenu, openStudio, viewButton } = require('./helpers/architecture-studio');
+const { chooseView, loadExample, openMenu, openStudio, viewButton, viewControl } = require('./helpers/architecture-studio');
 
 const audit = { feature: 'architecture-studio', include: '[data-architecture-studio]' };
 const button = (area, name) => area.getByRole('button', { name, exact: true });
@@ -353,7 +353,7 @@ test('an applied tactic shows the design\'s code before and after it, with its l
 test('a saved style claim shows its roles with their base classes and whether each rule holds in the code', async ({ page }) => {
   const studio = await openStudio(page);
   await loadExample(studio, 'checkout', 'Checkout microservices');
-  await studio.getByRole('button', { name: /^Style: Microservices/ }).click();
+  await (await viewControl(studio, /^Style: Microservices/)).click();
   await button(studio, 'Show style claim checkout-services as code').click();
   await expect(codeHeading(studio)).toHaveText('Code for style claim checkout-services');
   await expect(design(studio)).toContainText('# role store: base class MicroserviceStore, extended by Database');
