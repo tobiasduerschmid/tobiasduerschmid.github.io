@@ -29,7 +29,7 @@ export function mountStudioWindows(root, host) {
     return opened.values();
   }
 
-  function open(descriptor) {
+  function open(descriptor, report = host.report) {
     const key = JSON.stringify(descriptor);
     for (const entry of liveWindows()) {
       if (entry.key === key) { entry.popup.focus(); return; }
@@ -40,7 +40,7 @@ export function mountStudioWindows(root, host) {
     url.searchParams.set(windowParameter, descriptor.kind);
     const size = descriptor.kind === 'chat' ? 'width=600,height=750' : 'width=1200,height=850';
     const popup = win.open(url, '_blank', 'popup,resizable=yes,' + size);
-    if (!popup) { host.report('Allow pop-ups for this site to open a linked Studio window.'); return; }
+    if (!popup) { report('Allow pop-ups for this site to open a linked Studio window.'); return; }
     opened.set(popup, { popup, key, descriptor });
   }
 
@@ -54,6 +54,7 @@ export function mountStudioWindows(root, host) {
     disconnect(entry);
     return {
       descriptor: entry.descriptor,
+      open,
       snapshot: host.snapshot,
       attachChat(slot) { entry.reattach = host.attachChat(slot); },
       subscribe(receive, hasDraft) { Object.assign(entry, { receive, hasDraft }); },

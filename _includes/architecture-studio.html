@@ -148,15 +148,16 @@
           <svg class="studio-float-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M13 8H3m4-4L3 8l4 4"/></svg>
           <span class="studio-icon-label" data-studio-view-back-label>Back</span>
         </button>
-        <button type="button" class="studio-view-fold" data-studio-view-fold aria-expanded="false" aria-controls="architecture-studio-views" hidden><span class="studio-view-fold-prefix">View: </span><span data-studio-view-fold-name>Architecture</span></button>
+        <button type="button" class="studio-view-fold" data-studio-view-fold aria-expanded="false" aria-controls="architecture-studio-views" aria-keyshortcuts="Shift+F10 ContextMenu" hidden><span class="studio-view-fold-prefix">View: </span><span data-studio-view-fold-name>Architecture</span></button>
         <div class="studio-view-switch" id="architecture-studio-views" role="group" aria-label="Studio views">
-          <button type="button" data-studio-view="topology" aria-controls="architecture-studio-visual" aria-pressed="true">Architecture</button>
-          <button type="button" data-studio-view="availability" aria-controls="architecture-studio-visual" aria-pressed="false">Availability</button>
-          <button type="button" data-studio-view="deployment-diagram" aria-controls="architecture-studio-visual" aria-pressed="false">Deployment</button>
-          <button type="button" data-studio-view="workload-diagram" aria-controls="architecture-studio-visual" aria-pressed="false">Workloads</button>
-          <button type="button" data-studio-view="library" aria-controls="architecture-studio-visual" aria-pressed="false">Library</button>
-          <button type="button" data-studio-view="results" aria-controls="architecture-studio-results" aria-pressed="false">Results</button>
+          <button type="button" data-studio-view="topology" aria-controls="architecture-studio-visual" aria-pressed="true" aria-keyshortcuts="Shift+F10 ContextMenu">Architecture</button>
+          <button type="button" data-studio-view="availability" aria-controls="architecture-studio-visual" aria-pressed="false" aria-keyshortcuts="Shift+F10 ContextMenu">Availability</button>
+          <button type="button" data-studio-view="deployment-diagram" aria-controls="architecture-studio-visual" aria-pressed="false" aria-keyshortcuts="Shift+F10 ContextMenu">Deployment</button>
+          <button type="button" data-studio-view="workload-diagram" aria-controls="architecture-studio-visual" aria-pressed="false" aria-keyshortcuts="Shift+F10 ContextMenu">Workloads</button>
+          <button type="button" data-studio-view="library" aria-controls="architecture-studio-visual" aria-pressed="false" aria-keyshortcuts="Shift+F10 ContextMenu">Library</button>
+          <button type="button" data-studio-view="results" aria-controls="architecture-studio-results" aria-pressed="false" aria-keyshortcuts="Shift+F10 ContextMenu">Results</button>
         </div>
+        <div class="studio-context-menu" data-studio-view-menu role="menu" popover="manual" hidden></div>
       </div>
       <div class="studio-float studio-run-panel" data-studio-float="run" role="group" aria-label="Run">
         <button type="button" data-studio-find aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K">Find</button>
@@ -264,7 +265,7 @@
       </div>
     </div>
     <div id="architecture-studio-diagram-pane" data-studio-representation-pane="diagram">
-      <div id="architecture-studio-component-menu" class="studio-component-menu" data-studio-component-menu role="menu" popover="manual" hidden></div>
+      <div id="architecture-studio-component-menu" class="studio-context-menu" data-studio-component-menu role="menu" popover="manual" hidden></div>
       <div class="studio-diagram-workspace" data-studio-diagram-workspace>
         <div class="studio-diagram-board">
           <div class="studio-start-card" data-studio-empty-canvas hidden>

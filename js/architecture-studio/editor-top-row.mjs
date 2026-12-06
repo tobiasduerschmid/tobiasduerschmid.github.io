@@ -2,6 +2,7 @@ import { mountStudioTitleEdit } from './editor-title-edit.mjs';
 import { phoneQuery } from './editor-panels.mjs';
 import { createStudioPhoneLayout } from './editor-phone-layout.mjs';
 import { closesFirst, studioEscape } from './escape-order.mjs';
+import { contextMenuKey, mountStudioContextMenu } from './editor-context-menu.mjs';
 
 /**
  * Fit the top row of panels (Menu panel, views, run panel) to the room it has, by measurement rather than a window
@@ -38,7 +39,7 @@ const nameWrapEm = 8;
 /** The least room (em) the design name keeps. */
 const nameKeptEm = 6;
 
-export function mountStudioTopRow(root) {
+export function mountStudioTopRow(root, popOutView) {
   mountStudioTitleEdit(root);
   const document = root.ownerDocument;
   const window = document.defaultView;
@@ -47,6 +48,7 @@ export function mountStudioTopRow(root) {
   const toggle = viewsPanel.querySelector('[data-studio-view-fold]');
   const current = toggle.querySelector('[data-studio-view-fold-name]');
   const group = viewsPanel.querySelector('.studio-view-switch');
+  const viewMenu = mountStudioContextMenu(viewsPanel.querySelector('[data-studio-view-menu]'));
   const viewBack = viewsPanel.querySelector('[data-studio-view-back]');
   const menuPanel = row.querySelector('[data-studio-float="menu"]');
   const title = menuPanel.querySelector('[data-studio-title]');
@@ -256,6 +258,23 @@ export function mountStudioTopRow(root) {
     current.textContent = pressed?.textContent.trim() ?? '';
   }
 
+  function openViewMenu(event) {
+    const button = event.target.closest('[data-studio-view], [data-studio-view-fold]');
+    if (!button || event.defaultPrevented) return;
+    event.preventDefault();
+    const label = (button === toggle ? current : button).textContent.trim();
+    const point = event.button === 2 ? { x: event.clientX, y: event.clientY } : null;
+    viewMenu.open(`Actions for ${label}`, [{
+      label: 'Pop out view',
+      run() {
+        if (folded()) setOpen(false, { focus: true });
+        popOutView(button);
+      },
+    }], { point, returnTo: () => button.getClientRects().length ? button : toggle });
+  }
+
+  viewsPanel.addEventListener('contextmenu', openViewMenu);
+  viewsPanel.addEventListener('keydown', event => { if (contextMenuKey(event)) openViewMenu(event); });
   toggle.addEventListener('click', () => setOpen(toggle.getAttribute('aria-expanded') !== 'true'));
   group.addEventListener('click', event => {
     // Focus stays where the view put it (a selected element, a heading); left on the chosen button, it returns to View.

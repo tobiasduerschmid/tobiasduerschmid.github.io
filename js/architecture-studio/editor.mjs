@@ -86,7 +86,7 @@ function mountStudio(root, linked) {
   mountStudioPageChrome(root);
   const menu = mountStudioMenu(root, { describeView: () => (shownDiagramView() ? diagram.description() : '') });
   const setTheme = mountStudioThemeButton(root, linked && (dark => linked.change('theme', { dark })));
-  mountStudioTopRow(root);
+  mountStudioTopRow(root, popOutView);
   mountStudioHints(root);
   const find = name => root.querySelector(`[data-studio-${name}]`);
   const title = find('title');
@@ -285,13 +285,16 @@ function mountStudio(root, linked) {
     target?.focus({ preventScroll: true });
   }
 
-  /** The place on screen: the pressed view, and the nested scope open in it when it is a diagram. */
+  /** An active diagram retains its scope. A different view opens at its top level. */
+  function placeFor(button) {
+    const view = button.dataset.studioView;
+    const scope = diagramViews.has(view) && button.getAttribute('aria-pressed') === 'true' ? diagram.scope() : null;
+    return scope ? { view, scope: scope.key, label: scope.title } : { view, scope: null, label: button.textContent.trim() };
+  }
+
   function currentPlace() {
     const pressed = views.find(button => button.getAttribute('aria-pressed') === 'true');
-    if (!pressed) return null;
-    const view = pressed.dataset.studioView;
-    const scope = diagramViews.has(view) ? diagram.scope() : null;
-    return scope ? { view, scope: scope.key, label: scope.title } : { view, scope: null, label: pressed.textContent.trim() };
+    return pressed ? placeFor(pressed) : null;
   }
 
   /**
@@ -1177,14 +1180,14 @@ function mountStudio(root, linked) {
     runStatus.textContent = 'Analysis cancelled.';
   }
 
-  function popOutCurrent(trigger) {
+  function popOutView(trigger) {
     diagram.flushProperties();
-    const place = currentPlace();
-    const presentation = diagramViews.has(place.view) ? diagram.popupPresentation() : undefined;
+    const place = trigger.hasAttribute('data-studio-view') ? placeFor(trigger) : currentPlace();
+    const presentation = place.view === shownDiagramView() ? diagram.popupPresentation() : undefined;
     const selected = trigger.hasAttribute('data-studio-popout-properties') && diagram.selection();
     const label = selected ? `${selected.item.label} · Properties` : place.label;
     if (trigger.closest('[data-studio-menu]')) menu.close({ focus: true });
-    windows.open({ kind: 'view', label, place, presentation });
+    (linked ?? windows).open({ kind: 'view', label, place, presentation }, report);
   }
 
   runButton.addEventListener('click', runSimulation);
@@ -1197,9 +1200,9 @@ function mountStudio(root, linked) {
   notePlace();
   const popoutButton = find('popout-view');
   const popoutProperties = find('popout-properties');
+  popoutButton.addEventListener('click', event => popOutView(event.currentTarget));
+  popoutProperties.addEventListener('click', event => popOutView(event.currentTarget));
   if (linked) {
-    popoutButton.hidden = true;
-    popoutProperties.hidden = true;
     root.querySelector('[data-assistant-enabled]').closest('label').hidden = true;
     const { place, presentation } = linked.descriptor;
     openView(place.view, { focus: true });
@@ -1217,8 +1220,6 @@ function mountStudio(root, linked) {
       snapshot: windowSnapshot, change: handleLinkedChange, hasDraft: hasSourceDraft, report,
       attachChat: assistant.attachToWindow,
     });
-    popoutButton.addEventListener('click', event => popOutCurrent(event.currentTarget));
-    popoutProperties.addEventListener('click', event => popOutCurrent(event.currentTarget));
     new MutationObserver(publish).observe(runStatus, { childList: true });
     new MutationObserver(() => {
       const page = document.documentElement;

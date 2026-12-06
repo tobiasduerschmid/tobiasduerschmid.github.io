@@ -863,7 +863,11 @@ export function mountDiagramEditor(root, host) {
       return { key: JSON.stringify(chain), title: graph.title };
     },
     restoreScope,
-    popupPresentation: () => ({ selection, text: dsl.isTextShown(), code: code.target() }),
+    popupPresentation() {
+      const text = dsl.isTextShown();
+      const target = code.target();
+      return selection || text || target ? { selection, text, code: target } : undefined;
+    },
     restorePopupPresentation(presentation) {
       if (selectedItem(graph, presentation.selection)) {
         select(presentation.selection);

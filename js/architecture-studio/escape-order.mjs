@@ -14,7 +14,7 @@ export const openThings = [
   '[data-studio-view-fold][aria-expanded="true"] + .studio-view-switch',
   'details.studio-popover[open]',
   'details.studio-guide-overview[open]',
-  '[data-studio-component-menu]:not([hidden])',
+  '.studio-context-menu:not([hidden])',
 ].join(', ');
 
 /**

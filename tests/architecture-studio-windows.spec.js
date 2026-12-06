@@ -5,6 +5,8 @@ const { a11yCheckpoint } = require('./a11y-helpers');
 const button = (area, name) => area.getByRole('button', { name, exact: true });
 const studioIn = page => page.getByRole('region', { name: 'Architecture Studio workspace', exact: true });
 const canvas = studio => studio.getByRole('region', { name: 'Diagram canvas', exact: true });
+const viewBar = studio => studio.getByRole('group', { name: 'Studio views', exact: true });
+const popOutAction = studio => studio.getByRole('menuitem', { name: 'Pop out view', exact: true });
 const chatIn = area => area.getByRole('region', { name: 'Architecture assistant', exact: true });
 const composer = chat => chat.getByRole('textbox', { name: 'Message', exact: true });
 
@@ -103,13 +105,17 @@ test('phone Properties takes priority while chat keeps its draft and finishes re
   await expect(chat.getByRole('log')).toContainText('Measure decoder throughput.');
 });
 
-test('linked Results follows the shared simulation and stale results while other views stay open', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+test('right-clicking Results opens a linked simulation window while the original keeps its view', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 900 });
   const studio = await openStudio(page);
-  await chooseView(studio, 'Results');
-  const { linked: results } = await popOut(studio);
+  await button(viewBar(studio), 'Results').click({ button: 'right' });
+  await expect(popOutAction(studio)).toBeFocused();
+  await a11yCheckpoint(page, 'View bar context menu', { feature: 'architecture-studio', include: '[data-architecture-studio]' });
+  const [popup] = await Promise.all([page.waitForEvent('popup'), popOutAction(studio).click()]);
+  const results = studioIn(popup);
   await expect(results.getByRole('heading', { name: 'Results', exact: true })).toBeVisible();
-  await chooseView(studio, 'Architecture');
+  await expect(button(viewBar(studio), 'Architecture')).toHaveAttribute('aria-pressed', 'true');
+  await expect(button(studio, 'Back')).toHaveAttribute('aria-disabled', 'true');
   const { linked: architecture } = await popOut(studio);
   await expect(button(canvas(architecture), 'receiver')).toBeVisible();
   await button(results, 'Run simulation').click();
@@ -118,11 +124,43 @@ test('linked Results follows the shared simulation and stale results while other
   await expect(architecture.getByRole('status').filter({ hasText: 'Simulation complete.' })).toBeVisible();
   await expect(button(canvas(studio), 'receiver')).toBeVisible();
 
+  // Auto-run is on by default. Turn it off in the linked window to inspect the stale result after an edit.
+  await button(results, 'Auto-run simulation').click();
+  await expect(button(studio, 'Auto-run simulation')).toHaveAttribute('aria-pressed', 'false');
   await button(canvas(studio), 'decoder1').press('Enter');
   const properties = await showProperties(studio);
   await properties.getByLabel('Instance ID', { exact: true }).fill('backupDecoder');
   await button(properties, 'Save properties').click();
   await expect(results.getByText(/Results are stale/)).toBeVisible();
+});
+
+test('a folded view button opens its popout menu by keyboard and linked views can open siblings', async ({ page }) => {
+  await page.setViewportSize({ width: 600, height: 800 });
+  const studio = await openStudio(page);
+  const fold = button(studio, 'View: Architecture');
+  await fold.click();
+  const deployment = button(viewBar(studio), 'Deployment');
+  await deployment.press('Shift+F10');
+  await expect(popOutAction(studio)).toBeFocused();
+  await popOutAction(studio).press('Escape');
+  await expect(popOutAction(studio)).toBeHidden();
+  await expect(deployment).toBeFocused();
+
+  await deployment.press('ContextMenu');
+  const [popup] = await Promise.all([page.waitForEvent('popup'), popOutAction(studio).press('Enter')]);
+  const linked = studioIn(popup);
+  await expect(button(canvas(linked), 'Compute')).toBeVisible();
+  await expect(fold).toHaveAttribute('aria-expanded', 'false');
+  await expect(button(canvas(studio), 'receiver')).toBeVisible();
+
+  await popup.setViewportSize({ width: 1920, height: 900 });
+  await button(viewBar(linked), 'Results').click({ button: 'right' });
+  const [sibling] = await Promise.all([page.context().waitForEvent('page'), popOutAction(linked).click()]);
+  await expect(studioIn(sibling).getByRole('heading', { name: 'Results', exact: true })).toBeVisible();
+  await expect(button(viewBar(linked), 'Deployment')).toHaveAttribute('aria-pressed', 'true');
+  await popup.close();
+  await button(studioIn(sibling), 'Run simulation').click();
+  await expect(studio.getByRole('status').filter({ hasText: 'Simulation complete.' })).toBeVisible();
 });
 
 test('a scalability sweep completed in a linked window appears in both views', async ({ page }) => {

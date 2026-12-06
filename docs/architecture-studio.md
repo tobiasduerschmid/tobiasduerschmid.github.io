@@ -962,7 +962,7 @@ Long conversations carry a brief of earlier goals, constraints, decisions and me
 
 ### Use Studio views on another screen
 
-Choose a view and select **Menu → Analysis → Pop out current view**. The window opens on that view, including its current diagram scope, text, or code. **Pop out Properties** opens the selected element in another window. You can move these windows to another display and keep several open while you work.
+Right-click a button in the view bar and choose **Pop out view** to open that view on another screen. The current window keeps its place. With the keyboard, focus the view button and press **Shift+F10** or the **Menu** key to open the same menu. For the currently displayed view, **Menu → Analysis → Pop out current view** also works and preserves its diagram scope, text, or code. **Pop out Properties** opens the selected element in another window.
 
 Linked windows keep their own navigation and share the current project, active version, Undo and Redo, and simulation results. Run a simulation in any window to see the result in every Results view. Completed sweeps, tactic comparisons and version comparisons appear in their corresponding views as well. A committed edit updates every window and marks affected results stale. Each text editor keeps its own unapplied source, and it prompts you to review it if the underlying design changes. The original Studio window keeps the project session open.
 
