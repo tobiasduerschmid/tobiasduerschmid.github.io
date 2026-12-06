@@ -17,6 +17,7 @@ export function mountAssistantConnection(dialog, { onProviderChange, onLock, rea
   let formEdits = 0;
   let listRequest;
 
+  const limits = new Map();
   const selection = () => ({ provider: provider.value, model: model.value || custom.value.trim() });
   const rememberSelection = () => saveAssistantPreferences(selection());
   form.addEventListener('input', () => { formEdits++; }, true);
@@ -166,6 +167,7 @@ export function mountAssistantConnection(dialog, { onProviderChange, onLock, rea
     try {
       const models = await listProviderModels({ provider: provider.value, apiKey, signal: request.signal });
       if (request.signal.aborted) return;
+      for (const { id, inputLimit } of models) limits.set(provider.value + '/' + id, inputLimit);
       setModels(models);
       status.textContent = models.length ? 'Choose a model that supports text and tool calls.' : 'The provider returned no models. You can enter a custom model ID.';
       if (edits === formEdits) model.focus();
@@ -182,7 +184,7 @@ export function mountAssistantConnection(dialog, { onProviderChange, onLock, rea
       if (!key) throw new Error('Enter or unlock a provider key before sending a message.');
       const selected = selection();
       if (!selected.model) throw new Error('Choose a model or enter its API model ID.');
-      return { ...selected, apiKey: key };
+      return { ...selected, apiKey: key, inputLimit: limits.get(selected.provider + '/' + selected.model) };
     },
   };
 }

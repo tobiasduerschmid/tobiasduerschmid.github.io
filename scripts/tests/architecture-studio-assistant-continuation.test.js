@@ -84,7 +84,7 @@ for (const provider of ['openai', 'anthropic']) {
     const firstRequest = 'Keep the 30 ms deadline and the existing device count.';
     const history = Array.from({ length: 13 }, (_, index) => [
       { role: 'user', content: index ? 'Check experiment ' + index : firstRequest },
-      { role: 'assistant', content: 'Result from experiment ' + index },
+      { role: 'assistant', content: 'Result from experiment ' + index + (index < 12 ? ' measured'.repeat(1300) : '') },
     ]).flat();
     const original = structuredClone(history);
     const memory = {};
@@ -105,9 +105,9 @@ for (const provider of ['openai', 'anthropic']) {
     for (const request of analysis) {
       const messages = request.input ?? request.messages;
       assert.equal(messages.at(-2).content, 'Result from experiment 12');
-      assert.match(messages.at(-1).content, /historical evidence/);
-      assert.ok(messages.at(-1).content.includes(firstRequest) && messages.at(-1).content.includes(brief));
-      assert.ok(!messages.some(message => message.content === 'Result from experiment 1'));
+      const notes = messages.find(item => typeof item.content === 'string' && item.content.includes('historical evidence'));
+      assert.ok(notes.content.includes(firstRequest) && notes.content.includes(brief));
+      assert.ok(!messages.some(message => message.content === history[3].content));
     }
   });
 }
@@ -132,8 +132,8 @@ test('a compaction failure keeps user constraints and the latest raw turn availa
   assert.equal(bodies.length, 2);
   const { input } = bodies[1];
   assert.equal(input.at(-2).content, 'Measure the current uplink first.');
-  assert.ok(input.at(-1).content.includes(firstRequest));
-  assert.match(input.at(-1).content, /baseline uses all three devices/);
+  const notes = input.find(item => item.content.includes(firstRequest));
+  assert.match(notes.content, /baseline uses all three devices/);
 });
 
 test('an interrupted parallel experiment and a provider outage can be retried with the same continuation', async () => {

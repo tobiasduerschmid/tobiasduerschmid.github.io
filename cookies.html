@@ -688,8 +688,10 @@ info_nav_title: "Browser storage"
       open page. If you choose to save it, the <code>architecture-studio-credentials</code> IndexedDB
       database holds a passphrase-encrypted record for that provider in the <code>providers</code> store.
       Opening chat after a reload prompts for the saved provider’s passphrase. Minimizing chat keeps an unlocked key in this tab.
-      When you ask the assistant for help, the browser
-      sends the conversation context, design (including requirements), errors you choose to share and requested simulation evidence directly to the provider you select.
+      Chats, descriptions and drafts stay in memory for this version and provider. Reloading, changing versions or projects, or disabling the assistant resets them.
+      When you ask for help, the browser sends the current chat name and context, design (including requirements), current view and selection, errors you choose to share and requested simulation evidence directly to the provider you select.
+      The assistant can also list chat names and read completed messages and timestamps from other chats for this version and provider. The reply shows which chats it read.
+      Clearing history removes the local conversation. It cannot retract material already sent to a provider or quoted in another chat.
       Listing models authenticates with that provider using your key. Reading a reply with an online
       browser voice may send the reply text to that voice service.
       Deleting the encrypted copies here affects this browser. Close open Studio tabs to release

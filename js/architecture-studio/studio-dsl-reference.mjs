@@ -35,21 +35,30 @@ function languageProductions() {
   return [...productions].join('\n');
 }
 
-let cached;
-export function studioDslReference() {
-  if (cached) return cached;
-  const primitives = inspectArchitecture(blankModel()).nodes
-    .filter(node => node.kind === 'axiom' || node.kind === 'connector-operation')
-    .map(({ id, data }) => `${id}: ${data.definition ?? data.description ?? data.title}`);
-  cached = [
+export function studioDslOverview() {
+  return [
     'Architecture Studio language, version 1. A complete design is a System with Library, Deployment and Workloads blocks. Edit System source. Project is a file envelope for named versions and the per-project Assistant setting.',
     'Define component types and their typed ports and input handlers in Library. Instantiate them as Component id : type. Connect an output to an input of the same event type using Attachment endpoint To connector.role. Allocate occurrences to hosts in Deployment. Workloads inject at a target input and observe completion at an output. Experiment sets the observation horizon, replications and seed. Layout records diagram positions.',
-    'Declaration keywords are case-insensitive. Identifiers are case-sensitive. Use a quoted string for descriptive text, braces for blocks and semicolons for leaves. Comments use // or /* ... */. In the grammar below, * permits repetition, ? marks optional children and | separates alternatives. Required sections for a complete file override the projection grammar. Qualify endpoints with instance.port and occurrence paths with slashes. An omitted Links list selects the site network; Links [] explicitly selects a network without physical links. Time uses ms, power W, bandwidth Mbps and payloads B. Outcome Probability is a fraction. OnTime uses percent or an explicit fraction.',
+    'Declaration keywords are case-insensitive. Identifiers are case-sensitive. Use a quoted string for descriptive text, braces for blocks and semicolons for leaves. Comments use // or /* ... */. In the grammar, * permits repetition, ? marks optional children and | separates alternatives. Required sections for a complete file override the projection grammar. Qualify endpoints with instance.port and occurrence paths with slashes. An omitted Links list selects the site network; Links [] explicitly selects a network without physical links. Time uses ms, power W, bandwidth Mbps and payloads B. Outcome Probability is a fraction. OnTime uses percent or an explicit fraction.',
     `Connector protocol names: ${Object.keys(namedConnectorProtocols).join(', ')}.`,
     `Routing policy names: ${Object.keys(routingLibrary).join(', ')}. Style profiles: ${Object.keys(styleProfiles).join(', ')}.`,
     'Review contains Requirement (Title, optional Story { AsA; IWant; SoThat; }, Markdown and repeated Criterion id { Given; When; Then; } or Criterion id { Markdown; }) and six-part Scenario (Source, Stimulus, Environment, Artifact, Response, Measure) records. Scenario Requirement links a functional ID. Workload binds stimulus and artifact input, Milestone optionally selects a named observed output instead of completion. Metric on-time uses minimum Threshold percent within DeadlineMs. mean-latency, p95-latency and recovery use maximum ms, throughput minimum requests/s, readiness minimum percent, energy maximum J across all hosts in the observation window. Manual verification needs only descriptive Measure. Mappings can wait until checking. Rationale records assumptions.',
+  ].join('\n');
+}
+
+let details;
+export function studioDslDetails() {
+  if (details) return details;
+  const primitives = inspectArchitecture(blankModel()).nodes
+    .filter(node => node.kind === 'axiom' || node.kind === 'connector-operation')
+    .map(({ id, data }) => `${id}: ${data.definition ?? data.description ?? data.title}`);
+  details = [
     'Grammar', languageProductions(), 'Executable semantics', ...primitives,
     'Use the design-specific definition graph for resolved connector protocols, role bindings, transformations, style criteria and routing policies. Every definition links to the rules it uses.',
   ].join('\n');
-  return cached;
+  return details;
+}
+
+export function studioDslReference() {
+  return studioDslOverview() + '\n' + studioDslDetails();
 }

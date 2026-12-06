@@ -12,9 +12,11 @@ export function mountStudioWindows(root, host) {
   const win = root.ownerDocument.defaultView;
   const opened = new Map();
   let queued = false;
+  let activeView;
 
   function disconnect(entry) {
-    entry.receive = entry.hasDraft = undefined;
+    if (activeView === entry) activeView = undefined;
+    entry.receive = entry.hasDraft = entry.selectedView = undefined;
     entry.reattach?.();
     entry.reattach = undefined;
   }
@@ -56,6 +58,8 @@ export function mountStudioWindows(root, host) {
       descriptor: entry.descriptor,
       open,
       snapshot: host.snapshot,
+      visitActivity: host.visitActivity,
+      selectView(read) { activeView = entry; entry.selectedView = read; },
       attachChat(slot) { entry.reattach = host.attachChat(slot); },
       subscribe(receive, hasDraft) { Object.assign(entry, { receive, hasDraft }); },
       hasOtherDrafts: () => host.hasDraft() || hasDrafts(entry),
@@ -74,6 +78,8 @@ export function mountStudioWindows(root, host) {
 
   return {
     open, hasDrafts,
+    selectMainView() { activeView = undefined; },
+    linkedView: () => activeView && !activeView.popup.closed ? activeView.selectedView() : undefined,
     publish() {
       if (!opened.size || queued) return;
       queued = true;

@@ -46,7 +46,7 @@ function navigationFor(action) {
  * Render the design path as a chip showing the current step and a mark per step, with the next action as a button,
  * and wire the calls to action of the empty Architecture canvas. Activating the chip opens the steps and the
  * advice for the next one as a popover above it; Escape closes it, returning focus to the chip.
- * host.act(action) performs a design-path action; host.openProject() offers the example designs.
+ * host.act(action, stepId) performs a design-path action; host.openProject() offers the example designs.
  */
 export function mountStudioGuide(root, host) {
   const document = root.ownerDocument;
@@ -80,7 +80,7 @@ export function mountStudioGuide(root, host) {
     // The space keeps the visible label and state two words, as the accessible name has them.
     button.append(icon, name, ' ', word);
     button.addEventListener('click', () => {
-      host.act(navigationFor(currentStep(id).action));
+      host.act(navigationFor(currentStep(id).action), id);
       closeSteps();
     });
     const item = document.createElement('li');
@@ -143,7 +143,7 @@ export function mountStudioGuide(root, host) {
 
   action.addEventListener('click', () => {
     closeSteps();
-    host.act(currentStep(path.next).action);
+    host.act(currentStep(path.next).action, path.next);
   });
   // On the document, wherever focus is (a pressed summary does not take focus in Safari), unless a dialog is open.
   document.addEventListener('keydown', event => {
@@ -155,8 +155,8 @@ export function mountStudioGuide(root, host) {
   document.addEventListener('pointerdown', event => {
     if (overview.open && event.target instanceof Node && !guide.contains(event.target)) overview.open = false;
   });
-  startRequirements.addEventListener('click', () => host.act(currentStep('requirements').action));
-  startComponent.addEventListener('click', () => host.act(startAction));
+  startRequirements.addEventListener('click', () => host.act(currentStep('requirements').action, 'requirements'));
+  startComponent.addEventListener('click', () => host.act(startAction, 'components'));
   start.querySelector('[data-studio-start-example]').addEventListener('click', () => host.openProject());
 
   return {

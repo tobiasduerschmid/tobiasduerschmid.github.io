@@ -39,7 +39,7 @@ async function popOut(studio) {
   return { popup, linked: studioIn(popup) };
 }
 
-test('desktop chat keeps its conversation visible across views and leaves Properties unobstructed', async ({ page }) => {
+test('a pinned desktop chat keeps its conversation visible across views and leaves Properties unobstructed', async ({ page }) => {
   await page.setViewportSize({ width: 1220, height: 850 });
   const studio = await openStudio(page);
   const chat = await connectChat(studio);
@@ -51,6 +51,7 @@ test('desktop chat keeps its conversation visible across views and leaves Proper
   await composer(chat).press('Enter');
   await expect(chat.getByText(reply, { exact: true })).toBeVisible();
   await composer(chat).fill('What is the longest queue?');
+  await button(chat, 'Pin chat across activities').click();
 
   await chooseView(studio, 'Deployment');
   await button(canvas(studio), 'Compute').press('Enter');

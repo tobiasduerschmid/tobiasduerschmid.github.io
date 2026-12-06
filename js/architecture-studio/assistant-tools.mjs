@@ -8,8 +8,11 @@ import { studioDslReference } from './studio-dsl-reference.mjs';
 import { maximumSourceLength } from './studio-dsl-syntax.mjs';
 import { comparisonTable, versionOutcomes } from './version-comparison.mjs';
 import { simulateInWorker } from './assistant-simulation.mjs';
+import { viewEvidence } from './assistant-view.mjs';
+import { tokens } from './assistant-tokens.mjs';
+import { createSkillReader, skillTool } from './assistant-skills.mjs';
 
-const designId = { type: 'string', description: 'baseline or a candidate ID returned by edit_design.' };
+const designId = { type: 'string', description: 'baseline or a candidate ID returned by edit_design or edit_requirements.' };
 const object = (properties, required) => ({ type: 'object', properties, required, additionalProperties: false });
 const sources = ['dsl', 'language', 'requirements', 'definitions', 'assumptions', 'result', 'comparison'];
 const string = { type: 'string' };
@@ -32,6 +35,7 @@ function requirementRecords(section) {
 }
 
 export const assistantTools = [
+  skillTool,
   {
     name: 'read_studio',
     description: 'Read project DSL, requirements (functional requirements, quality scenarios and checks), its language reference, executable definitions ({roots, nodes} keyed by node ID), failure assumptions, complete simulation result, or candidate comparison. An optional path selects object keys or array indexes, e.g. ["simulated","workloads","0"]. Read subsequent pages at nextOffset.',
@@ -184,12 +188,26 @@ function sourceFor(name, entry, baseline) {
   throw new Error('Choose a declared studio source.');
 }
 
+// A complete System already includes the backlog. When the source is paged,
+// keep records together and preserve stable indexes for targeted follow-ups.
+function openingRequirements({ review = {} }, complete) {
+  const { requirements = [], scenarios = [] } = review;
+  const counts = { functional: requirements.length, scenarios: scenarios.length };
+  if (complete) return { ...counts, included: 'dsl' };
+  const records = { requirements, scenarios };
+  if (tokens(records) <= 12 * 1024) return { ...counts, records };
+  const index = {};
+  for (const [key, items] of Object.entries(records)) {
+    index[key] = items.map(({ id, title, quality }) => ({ id, title: (title || quality || '').slice(0, 80) }));
+  }
+  return { ...counts, index, lookup: 'read_studio source requirements, path [collection, string index]' };
+}
+
 function contextSummary(baseline) {
   const failures = failureAssumptions(baseline);
   const run = simulationSummary(baseline);
   const limit = 12;
   return {
-    requirements: { functional: baseline.design.review?.requirements?.length ?? 0, scenarios: baseline.design.review?.scenarios?.length ?? 0 },
     failureAssumptions: {
       ...failures,
       hostsWithFailureLaws: failures.hostsWithFailureLaws.slice(0, limit),
@@ -205,14 +223,39 @@ function contextSummary(baseline) {
 }
 
 /** One request owns these drafts and evidence. Only the editor can commit a returned proposal. */
-export function createAssistantWorkspace({ design, result, simulate = simulateInWorker }) {
+export function createAssistantWorkspace({ design, result, simulate = simulateInWorker, readSkill, chats }) {
+  const skills = createSkillReader(readSkill);
   const baseline = { design, dsl: printDesignDsl(design), result };
+  // Bound tokenization work on large imports. The original is always pageable.
+  const source = baseline.dsl;
+  const openingDsl = source.length <= 96000 && tokens(source) <= 16 * 1024
+    ? { text: source, total: source.length, nextOffset: null } : page(source);
+  const requirements = openingRequirements(design, openingDsl.nextOffset === null);
   const entries = new Map([['baseline', baseline]]);
   let proposal = null;
 
   async function executeTool(name, args, { signal, onStatus = () => {} } = {}) {
     signal?.throwIfAborted();
     if (!args || typeof args !== 'object' || Array.isArray(args)) throw new Error('Supply an object of tool arguments.');
+    if (chats && name === 'list_chats') {
+      const result = page(chats.list(), [], args.offset);
+      chats.report('Listed chat names');
+      return result;
+    }
+    if (chats && name === 'read_recent_chats') {
+      const { messages, ...range } = chats.recent(args);
+      const result = page(messages, [], args.offset);
+      const names = [...new Set(messages.map(message => message.name))];
+      chats.report(names.length ? 'Read recent messages · ' + names.join(', ') : 'Checked recent messages');
+      return { ...range, ...result };
+    }
+    if (chats && name === 'read_chat') {
+      const { messages, ...range } = chats.read(args.name, args.endTurn);
+      const result = page(messages, [], args.offset);
+      chats.report('Read chat · ' + range.name);
+      return { ...range, ...result };
+    }
+    if (name === skillTool.name) return skills.load(args.topics, signal);
     const id = name === 'read_studio' && args.designId === undefined ? 'baseline' : args.designId;
     const entry = entries.get(id);
     if (!entry) throw new Error('Choose baseline or an existing candidate ID.');
@@ -253,6 +296,7 @@ export function createAssistantWorkspace({ design, result, simulate = simulateIn
 
   return {
     executeTool,
+    skillsForQuestion: (prompt, signal) => skills.forQuestion(prompt, signal, chats?.skills),
     getProposal() {
       if (!proposal) return null;
       const { entry, reason } = proposal;
@@ -260,8 +304,15 @@ export function createAssistantWorkspace({ design, result, simulate = simulateIn
       return { design: entry.design, dsl: entry.dsl, reason,
         baseline: simulationSummary(baseline), candidate: simulationSummary(entry) };
     },
+    viewContext: view => {
+      if (!view && !chats) return;
+      const currentView = viewEvidence(view, design, { complete: openingDsl.nextOffset === null,
+        source, hasRequirements: Boolean(requirements.records) });
+      if (view?.view === 'requirements') currentView.checks = scenarioChecks(design, result);
+      return { currentChat: chats?.name, currentView };
+    },
     context: () => ({
-      dsl: page(baseline.dsl), language: page(studioDslReference()),
+      dsl: openingDsl, requirements,
       ...contextSummary(baseline),
     }),
     resumeOverview() {

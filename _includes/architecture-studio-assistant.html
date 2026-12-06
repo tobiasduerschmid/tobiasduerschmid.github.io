@@ -7,6 +7,9 @@
     <header class="studio-assistant-header">
       <h2 id="studio-assistant-title" tabindex="-1" aria-label="Architecture assistant"><span class="studio-chat-app-name">Architecture </span>assistant</h2>
       <div class="studio-actions studio-chat-header-actions">
+        <button type="button" class="studio-chat-icon-button studio-chat-context" data-chat-context aria-label="Chat context used" aria-expanded="false" aria-controls="studio-chat-context-details">
+          <span class="studio-chat-ring" aria-hidden="true"></span>
+        </button>
         <span class="studio-chat-connection">
           <button type="button" class="studio-chat-icon-button" data-assistant-options-open aria-haspopup="dialog" aria-controls="studio-assistant-options" aria-label="Assistant options" title="Assistant options">
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -24,6 +27,48 @@
         </button>
       </div>
     </header>
+    <p id="studio-chat-context-details" class="studio-notice" data-chat-context-details hidden></p>
+    <div class="studio-chat-topics">
+      <select data-chat-picker aria-label="Switch chat" aria-describedby="studio-chat-description"></select>
+      <button type="button" class="studio-chat-icon-button" data-chat-new aria-label="New chat" title="New chat">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4v16M4 12h16"/></svg>
+        <span class="studio-chat-action-detail">New chat</span>
+      </button>
+      <button type="button" class="studio-chat-icon-button" data-chat-pin aria-pressed="false" aria-label="Pin chat across activities" title="Pin chat across activities">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m14 3 7 7-2 1-4 4v4L5 9h4l4-4zM3 21l7-7"/></svg>
+      </button>
+      <button type="button" class="studio-chat-icon-button" data-chat-manage aria-label="Manage chat" title="Manage chat" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>
+      </button>
+    </div>
+    <p class="studio-chat-description" data-chat-description id="studio-chat-description"></p>
+    <button type="button" data-chat-unread hidden></button>
+    <dialog class="studio-assistant studio-find-dialog studio-chat-manager" data-chat-manager aria-labelledby="studio-chat-manager-title">
+      <div class="studio-find-header">
+        <h3 id="studio-chat-manager-title">Manage chat</h3>
+        <button type="button" data-chat-dismiss>Cancel</button>
+      </div>
+      <div data-chat-edit>
+        <form data-chat-rename>
+          <label class="studio-field">Chat name
+            <input name="topic" type="text" required maxlength="80" autocomplete="off" pattern=".*\S.*">
+          </label>
+          <label class="studio-field">Chat description
+            <textarea name="description" rows="2" maxlength="240" autocomplete="off" aria-describedby="studio-chat-privacy"></textarea>
+          </label>
+          <p id="studio-chat-privacy" class="studio-notice">Descriptions stay in this tab. Chats reset when you reload, switch projects or versions, or disable the assistant.</p>
+          <button class="studio-primary" type="submit">Save changes</button>
+        </form>
+        <div class="studio-actions">
+          <button type="button" data-chat-clear>Clear chat history</button>
+          <button type="button" data-chat-delete>Delete chat</button>
+        </div>
+      </div>
+      <div data-chat-confirmation hidden>
+        <p id="studio-chat-warning"></p>
+        <button type="button" data-chat-confirm aria-describedby="studio-chat-warning"></button>
+      </div>
+    </dialog>
     <div class="studio-assistant-transcript" data-chat-transcript role="region" aria-label="Conversation and proposals" tabindex="0">
       <div role="log" aria-label="Chat messages" aria-live="polite" aria-relevant="additions" data-chat-log></div>
       <p class="studio-notice studio-assistant-status" data-chat-status role="status" aria-atomic="true"></p>
@@ -82,7 +127,7 @@
       </label>
       <button type="button" data-chat-models>Load available models</button>
       <p>This browser remembers your provider and model. With a saved key, open chat after a reload and enter your vault passphrase to reconnect.</p>
-      <p>Sending a message shares this version’s design, requested simulation evidence, and chat history with the selected provider using your account.</p>
+      <p>Sending a message shares this version’s design and requirements, your view and selection, requested simulation evidence and the current conversation with your provider. The assistant can list chat names and read completed messages and timestamps in other chats for this version and provider. Drafts stay in this tab.</p>
       <label class="studio-field" data-chat-mode-field>Key storage
         <select name="mode">
           <option value="session">Keep key in this tab</option>

@@ -1,3 +1,5 @@
+const { readFile } = require('node:fs/promises');
+const path = require('node:path');
 const { test, expect } = require('@playwright/test');
 const { openStudio, openMenu, closeMenu, chooseView, viewButton } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
@@ -266,7 +268,8 @@ test('editing the studio design retires a paused analysis and the next question 
     const latestQuestion = request.input.findLast(item => item.role === 'user').content;
     let response;
     if (latestQuestion.startsWith(followUp)) {
-      const hasUpdatedDsl = latestQuestion.includes('Duration 430 ms;');
+      // The current snapshot can be cached separately from the latest question.
+      const hasUpdatedDsl = request.input.some(item => item.role === 'user' && item.content.includes('Duration 430 ms;'));
       response = answer(hasUpdatedDsl ? 'The current decoder duration is 430 ms.' : 'The current version has the previous duration.');
     } else if (request.tool_choice === 'none') {
       response = answer('Check the decoder service time.');
@@ -372,6 +375,56 @@ test('an assistant reply uses semantic Markdown and an accessible inline archite
   await expect(figure.locator('figcaption')).toContainText(/Receiver.*Decoder|Decoder.*Receiver|Follow the frame/i);
   await a11yCheckpoint(page, 'Formatted chat reply with a sequence diagram', { feature: 'architecture-studio', include: '[data-assistant-chat]' });
 });
+
+test('a requirements draft supplies INVEST up front and the agent can request the SE Book examples together', async ({ page }) => {
+  const chat = await openChat(await openStudio(page));
+  await useTestKey(chat);
+  const requests = [];
+  await page.route(providerUrl, route => {
+    requests.push(route.request().postDataJSON());
+    const response = requests.length === 1
+      ? call('load_skills', { topics: ['requirements/stories', 'requirements/scenarios'] })
+      : answer('Keep one owner for author search.');
+    return route.fulfill({ json: { output: [response] } });
+  });
+  await send(chat, 'Draft requirements for a library catalogue.');
+  await expect(chat.getByRole('log')).toContainText('Keep one owner for author search.');
+  expect(requests).toHaveLength(2);
+  const initial = JSON.stringify(requests[0].input);
+  expect(initial).toContain('INVEST');
+  expect(initial).not.toContain('Octavia Butler');
+  const guides = requests[1].input.find(item => item.type === 'function_call_output' && item.call_id === 'load_skills').output;
+  expect(guides).toContain('Octavia Butler');
+  expect(guides).toContain('deadlineMs 500');
+  expect(guides).not.toContain('## requirements\n');
+});
+
+for (const [type, topic] of [['sequence', 'sequence'], ['component', 'structure']]) {
+  test('chat loads the published ArchUML reference and renders its ' + type + ' guide example', async ({ page }) => {
+    const studio = await openStudio(page);
+    const chat = await openChat(studio);
+    await useTestKey(chat);
+    const manual = await readFile(path.resolve(__dirname, '../js/ArchUML/REFERENCE.md'), 'utf8');
+    const guide = await readFile(path.resolve(__dirname, '../js/architecture-studio/skills/archuml/references', topic + '.md'), 'utf8');
+    const [example, caption] = guide.match(/```archuml-\w+\n@startuml\ncaption: (.+)\n[\s\S]+?\n@enduml\n```/);
+    const requests = [];
+    await page.route(providerUrl, route => {
+      requests.push(route.request().postDataJSON());
+      return route.fulfill({ json: { output: [answer(example)] } });
+    });
+    await send(chat, 'Draw a ' + type + ' diagram showing the handoff.');
+    const figure = chat.getByRole('log').getByRole('figure');
+    await expect(figure.getByRole('img')).toBeVisible();
+    await expect(figure.locator('figcaption')).toHaveText(caption);
+    expect(requests).toHaveLength(1);
+    const input = requests[0].input.map(message => message.content).join('\n');
+    expect(input.includes(manual), 'the entire deployed reference reaches the provider').toBe(true);
+    expect(input.includes(guide.trim()), 'the relevant guide accompanies the first request').toBe(true);
+    expect(input).toContain('## archuml\n');
+    expect(input).not.toContain('archuml unavailable');
+    await a11yCheckpoint(page, 'ArchUML ' + type + ' guide example', { feature: 'architecture-studio', include: '[data-assistant-chat]' });
+  });
+}
 
 test('chat repairs mixed sequence notation and sends the diagram and design guidance', async ({ page }) => {
   const studio = await openStudio(page);

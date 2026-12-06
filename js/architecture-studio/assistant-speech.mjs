@@ -115,12 +115,12 @@ export function mountAssistantSpeech(root, summarize) {
       find('playback').hidden = !supported || !latest;
       voices();
     },
-    reply(reading) {
+    reply(reading, { autoplay = true } = {}) {
       stop();
       latest = reading;
       find('playback').hidden = !reading || !window.TTSPlayer?.isSupported();
       showPlaybackAction();
-      if (reading && auto.checked) void speak();
+      if (autoplay && reading && auto.checked) void speak();
     },
     stop,
   };

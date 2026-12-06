@@ -172,14 +172,15 @@ export function mountProposalReview(root, host, { onApply, onDiscard }) {
   return {
     open, back,
     busy(value) { launcher.disabled = value; },
-    offer(base, draft) {
+    progress() { return { index, decisions: [...decisions] }; },
+    offer(base, draft, progress) {
       if (baseline !== base || candidate !== draft.design) {
         baseline = base;
         candidate = draft.design;
         plan = proposalChanges(base, candidate);
         selection = undefined;
-        index = 0;
-        decisions = plan.changes.map(() => 'Pending');
+        index = progress?.index ?? 0;
+        decisions = progress?.decisions ?? plan.changes.map(() => 'Pending');
         const options = document.createDocumentFragment();
         for (let i = 0; i < decisions.length; i++) options.append(new Option(optionLabel(i), String(i)));
         find('jump').replaceChildren(options);

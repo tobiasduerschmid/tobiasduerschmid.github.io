@@ -23,6 +23,8 @@ import { mountStudioGuide } from './editor-guide.mjs';
 import { mountStudioAutoRun } from './editor-auto-run.mjs';
 import { mountStudioMenu } from './editor-menu.mjs';
 import { mountDiagnosticHelp, showStudioError } from './assistant-diagnostics.mjs';
+import { selectedStudioView } from './assistant-view.mjs';
+import { chatActivity } from './assistant-activities.mjs';
 import { mountStudioAssistant } from './editor-assistant.mjs';
 import { mountProposalDiagram } from './editor-proposal-diagram.mjs';
 import { mountStudioMessageFade } from './editor-message-fade.mjs';
@@ -170,12 +172,16 @@ function mountStudio(root, linked) {
   // The places the student looked at, for Back to the previous view; navigation only, never the design.
   const viewHistory = createViewHistory();
   let placePending = false;
+  let guideActivity;
+  let previousActivity;
+  let explicitNavigation = false;
   // The diagram view a sheet's Back to the diagram returns to.
   let lastDiagramView = 'topology';
-  function askAssistant(prompt, draftOnly = false) {
+  function askAssistant(prompt, draftOnly = false, fromLinked = false) {
     if (project.assistantEnabled !== true) return;
     menu.close();
     for (const popover of root.querySelectorAll('[data-studio-readiness][open], [data-studio-version][open]')) popover.open = false;
+    if (!fromLinked) useThisView();
     if (linked) return changeLinked('ask-assistant', { prompt, draftOnly });
     if (root.querySelector('.studio-assistant-dock').getClientRects().length === 0) diagram.closePropertiesDrawer();
     assistant.ask(prompt, draftOnly);
@@ -209,12 +215,14 @@ function mountStudio(root, linked) {
     overlayButton.hidden = runState !== 'current' && !resultsPending;
   }
 
-  function performGuideAction(action) {
+  function performGuideAction(action, stepId) {
     if (action.kind === 'run') runSimulation();
     else if (action.kind === 'add') diagram.addTool(action.view, action.tool);
     else if (action.kind === 'locate') showDiagramLocation(action.target);
     else if (diagramViews.has(action.view)) showDiagramLocation({ view: diagramViews.get(action.view), tool: action.tool });
     else openView(action.view, { focus: true });
+    guideActivity = stepId;
+    notePlace();
   }
 
   function openProject() {
@@ -259,6 +267,7 @@ function mountStudio(root, linked) {
    * Menu, a sheet's heading takes focus; otherwise focus stays where it was (the view button, or Run).
    */
   function openView(view, { focus = false } = {}) {
+    explicitNavigation = true;
     diagram.flushProperties();
     const visual = diagramViews.has(view);
     if (visual) lastDiagramView = view;
@@ -300,6 +309,19 @@ function mountStudio(root, linked) {
     return scope ? { view, scope: scope.key, label: scope.title } : { view, scope: null, label: button.textContent.trim() };
   }
 
+  function selectedView() {
+    return selectedStudioView(currentPlace(), shownPanel(), diagram, requirements);
+  }
+
+  function useThisView() {
+    if (linked) linked.selectView(selectedView);
+    else windows?.selectMainView();
+  }
+  for (const panel of panels) {
+    panel.addEventListener('pointerdown', useThisView, true);
+    panel.addEventListener('focusin', useThisView);
+  }
+
   function currentPlace() {
     const pressed = views.find(button => button.getAttribute('aria-pressed') === 'true');
     return pressed ? placeFor(pressed) : null;
@@ -315,6 +337,17 @@ function mountStudio(root, linked) {
     queueMicrotask(() => {
       placePending = false;
       renderViewBack();
+      // A render after an edit is not navigation. Preserve a manually chosen topic.
+      const view = currentPlace()?.view;
+      const activity = chatActivity(view, diagramViews.has(view) ? diagram.scope()?.kind : undefined);
+      if (guideActivity || explicitNavigation || activity !== previousActivity) {
+        const visit = linked ? linked.visitActivity : assistant.visit;
+        useThisView();
+        visit(guideActivity ?? activity);
+      }
+      previousActivity = activity;
+      guideActivity = undefined;
+      explicitNavigation = false;
     });
   }
 
@@ -403,6 +436,7 @@ function mountStudio(root, linked) {
       diagram.flushProperties();
       return { design: model, result: latestRun?.inputs === simulationInputs(model) ? latestRun.result : null };
     },
+    selectedView: () => windows?.linkedView() ?? selectedView(),
     hasDraft: () => hasSourceDraft() || hasOtherSourceDrafts(),
     showPreview(preview) {
       proposalDiagram ??= mountProposalDiagram(root);
@@ -583,7 +617,7 @@ function mountStudio(root, linked) {
     if (data.base !== project) return false;
     if (action === 'ask-assistant') {
       window.focus();
-      askAssistant(data.prompt, data.draftOnly);
+      askAssistant(data.prompt, data.draftOnly, true);
       return true;
     }
     if (action === 'evidence') return shareEvidence(data.kind, structuredClone(data.evidence));
@@ -1244,7 +1278,7 @@ function mountStudio(root, linked) {
   } else {
     windows = mountStudioWindows(root, {
       snapshot: windowSnapshot, change: handleLinkedChange, hasDraft: hasSourceDraft, report,
-      attachChat: assistant.attachToWindow,
+      attachChat: assistant.attachToWindow, visitActivity: assistant.visit,
     });
     new MutationObserver(publish).observe(runStatus, { childList: true });
     new MutationObserver(() => {

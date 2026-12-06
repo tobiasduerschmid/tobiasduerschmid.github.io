@@ -815,6 +815,12 @@ export function mountDiagramEditor(root, host) {
       codeOpener = opener;
       codeReturnView = returnView;
     },
+    assistantView() {
+      const item = selectedItem(graph, selection);
+      return { projection: { ...view }, selection: item ? {
+        ...selection, elementKind: item.kind, label: item.label, recordId: item.record?.id,
+      } : null };
+    },
     /** The selected element and its view, or null. */
     selection: () => {
       const item = graph && selectedItem(graph, selection);
@@ -860,7 +866,7 @@ export function mountDiagramEditor(root, host) {
     scope() {
       const chain = scopeChain();
       if (chain.length === 1 && sameChain(chain, [diagramViews.get(shownKey)])) return null;
-      return { key: JSON.stringify(chain), title: graph.title };
+      return { key: JSON.stringify(chain), title: graph.title, kind: view.kind };
     },
     restoreScope,
     popupPresentation() {

@@ -150,6 +150,7 @@ test('review preserves an unapplied DSL draft and retires the proposal when the 
     design.instances.find(item => item.id === 'decoder3').queue = 4;
   });
   await button(review, 'Back to studio').click();
+  await button(chat, 'Pin chat across activities').click();
   await openMenu(studio, 'Model DSL');
   const sheet = studio.getByRole('region', { name: 'Model DSL', exact: true });
   const source = sheet.getByLabel('Model DSL source', { exact: true });
@@ -221,4 +222,25 @@ test('asking for an explanation or receiving the same proposal preserves earlier
   await resumeAfter('Show me the same proposed limits again.', repeated);
   await button(review, 'Previous change').click();
   await expect(button(review, 'Reject change')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('each activity keeps its own proposal and review decisions until the model changes', async ({ page }) => {
+  const { studio, chat, review } = await propose(page, design => {
+    design.instances.find(item => item.id === 'decoder1').queue = 8;
+    design.instances.find(item => item.id === 'decoder2').queue = 12;
+  });
+  await button(review, 'Reject change').click();
+  await button(review, 'Back to studio').click();
+  const picker = chat.getByRole('combobox', { name: 'Switch chat' });
+  await picker.selectOption({ label: 'Requirements' });
+  await expect(button(chat, 'Review changes')).toBeHidden();
+  await expect(button(studio, 'Review proposal')).toBeHidden();
+  await picker.selectOption({ label: 'Architecture' });
+  await button(chat, 'Review changes').click();
+  await expect(review).toContainText('Change 2 of 2');
+  await expect(review).toContainText(/0 accepted.*1 rejected.*1 pending/i);
+  await button(review, 'Accept change').click();
+  await button(review, 'Apply accepted changes').click();
+  await expect(chat.getByRole('log')).toContainText('Accepted 1 of 2');
+  await expect(button(studio, 'Review proposal')).toBeHidden();
 });

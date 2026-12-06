@@ -1,6 +1,7 @@
 /** One user-initiated optimization request. Provider transcripts live only for this call. */
+import { providerUsage } from './assistant-usage.mjs';
 import { canonicalJson } from './comparison-runs.mjs';
-import { startAssistantTranscript } from './assistant-context.mjs';
+import { anthropicPrompt, responsesPrompt } from './assistant-prompt-cache.mjs';
 
 export const DEFAULT_MODELS = Object.freeze({ openai: 'gpt-4.1-mini', anthropic: 'claude-sonnet-4-6' });
 const maxToolRounds = 24;
@@ -9,9 +10,10 @@ const maxToolCalls = 64;
 const openAI = {
   endpoint: 'https://api.openai.com/v1/responses',
   headers: key => ({ Authorization: 'Bearer ' + key }),
-  request({ model, instructions, tools, finalAnswer, maxOutputTokens }, history) {
+  request(options, history) {
+    const { model, tools, finalAnswer, maxOutputTokens } = options;
     return {
-      model, instructions, input: history, store: false,
+      model, ...responsesPrompt(options, history), store: false,
       ...(tools && { include: ['reasoning.encrypted_content'], tools: tools.map(tool => ({ type: 'function', ...tool, strict: false })) }),
       ...(maxOutputTokens && { max_output_tokens: maxOutputTokens }),
       ...(finalAnswer && { tool_choice: 'none' }),
@@ -32,9 +34,10 @@ const openAI = {
 const anthropic = {
   endpoint: 'https://api.anthropic.com/v1/messages',
   headers: key => ({ 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }),
-  request({ model, instructions, tools, finalAnswer, maxOutputTokens }, history) {
+  request(options, history) {
+    const { model, tools, finalAnswer, maxOutputTokens } = options;
     return {
-      model, system: instructions, messages: history, max_tokens: maxOutputTokens || 16384,
+      model, ...anthropicPrompt(options, history), max_tokens: maxOutputTokens || 16384,
       ...(tools && { tools: tools.map(({ name, description, parameters }) => ({ name, description, input_schema: parameters })) }),
       ...(finalAnswer && { tool_choice: { type: 'none' } }),
     };
@@ -76,7 +79,9 @@ async function requestTurn(adapter, options, history, fetchRequest) {
     method: 'POST', headers: { 'Content-Type': 'application/json', ...adapter.headers(apiKey) },
     body: JSON.stringify(adapter.request(options, history)), signal,
   }, fetchRequest);
-  return adapter.read(data);
+  const reply = adapter.read(data);
+  options.onUsage?.(providerUsage(options, data.usage));
+  return reply;
 }
 
 /** A single text request with no workspace, tool definitions, transcript, or follow-up requests. */
@@ -125,8 +130,9 @@ export async function listProviderModels({ provider, apiKey, signal }, fetchRequ
   while (true) {
     const page = await fetchProviderJson(url.href, { headers: adapter.headers(apiKey), signal }, fetchRequest);
     if (!Array.isArray(page.data)) throw new Error('The provider returned an unreadable model list.');
-    for (const { id, display_name } of page.data) {
-      if (typeof id === 'string' && id) ids.set(id, { id, label: display_name || id });
+    for (const { id, display_name, max_input_tokens } of page.data) {
+      if (typeof id === 'string' && id) ids.set(id, { id, label: display_name || id,
+        ...(Number.isSafeInteger(max_input_tokens) && max_input_tokens > 0 && { inputLimit: max_input_tokens }) });
     }
     if (provider !== 'anthropic' || !page.has_more) break;
     if (!page.last_id || cursors.has(page.last_id)) throw new Error('The provider returned an incomplete model list.');
@@ -159,9 +165,8 @@ async function runTool(call, args, options) {
 async function summarize(adapter, settings, history, fetchRequest) {
   settings.signal?.throwIfAborted();
   settings.onStatus?.('Summarizing the available evidence…');
-  const instructions = settings.instructions + '\nAnswer the current question using the evidence already gathered. Before any substantial list, table, code, or diagram, give a short standalone conversational takeaway with what matters and the next step. For a simple question, that takeaway may be the entire answer. Mention a missing measurement when it affects the recommendation. Only call an effect measured if a completed run supports it.';
   try {
-    const final = await requestTurn(adapter, { ...settings, finalAnswer: true, instructions }, history, fetchRequest);
+    const final = await requestTurn(adapter, { ...settings, finalAnswer: true }, history, fetchRequest);
     settings.signal?.throwIfAborted();
     if (!final.calls.length && final.text?.trim()) return final.text;
   } catch (error) {
@@ -177,7 +182,8 @@ async function summarize(adapter, settings, history, fetchRequest) {
 export async function runAssistantSegment(options, transcript, fetchRequest = globalThis.fetch) {
   const { provider, apiKey, signal } = options;
   const adapter = providerForRequest(provider, apiKey);
-  const settings = { ...options, model: options.model || DEFAULT_MODELS[provider] };
+  const settings = { ...options, model: options.model || DEFAULT_MODELS[provider],
+    snapshot: transcript.snapshot, guidance: transcript.guidance };
   let callCount = 0;
   let previousBatch;
   for (let turn = 0; turn < maxToolRounds && callCount < maxToolCalls; turn++) {
@@ -212,7 +218,9 @@ export async function runAssistantSegment(options, transcript, fetchRequest = gl
       for (const { call } of batch.slice(results.length)) {
         results.push({ id: call.id, failed: true, content: 'Interrupted before completion. Retry if this result is still needed.' });
       }
-      transcript.add([...reply.assistantItems, ...adapter.results(results)]);
+      const keep = results.filter((result, i) => !result.failed && batch[i].call.name === settings.retainTool)
+        .map(result => result.content);
+      transcript.add([...reply.assistantItems, ...adapter.results(results)], keep);
     }
     // A later tool in a mixed batch may have supplied a prerequisite that an earlier tool was missing.
     previousBatch = results.every(result => result.failed === results[0].failed) ? signature : undefined;
@@ -222,6 +230,7 @@ export async function runAssistantSegment(options, transcript, fetchRequest = gl
 
 /** One-shot provider interface for callers that only need a reply. */
 export async function runAssistant(options, fetchRequest = globalThis.fetch) {
+  const { startAssistantTranscript } = await import('./assistant-context.mjs');
   const reply = await runAssistantSegment(options, startAssistantTranscript(options), fetchRequest);
   return reply.text;
 }

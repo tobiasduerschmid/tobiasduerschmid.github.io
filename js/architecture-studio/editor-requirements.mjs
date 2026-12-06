@@ -251,6 +251,7 @@ export function mountRequirements(root, host) {
       renderList();
       refreshChecks();
     },
+    selection: () => current() ? { ...selected } : null,
     refreshAssistant() { if (model && !draft) display(); },
   };
 }

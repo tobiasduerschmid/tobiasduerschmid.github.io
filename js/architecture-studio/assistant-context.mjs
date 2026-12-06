@@ -1,7 +1,23 @@
-const encoder = new TextEncoder();
-const bytes = value => encoder.encode(JSON.stringify(value)).length;
-const chatBytes = 48 * 1024;
-const requestBytes = 192 * 1024;
+import { chatTokenLimit as chatTokens } from './assistant-usage.mjs';
+import { tokens } from './assistant-tokens.mjs';
+
+// Studio budgets use one local tokenizer, independently of provider billing.
+// The active question, project, skills and tool data have separate allowances.
+const requestTokens = 44 * 1024;
+const measured = new WeakMap();
+
+function messageTokens(message) {
+  const cached = measured.get(message);
+  if (cached?.content === message.content) return cached.count;
+  const count = tokens(message);
+  measured.set(message, { content: message.content, count });
+  return count;
+}
+
+export function chatContextUsage(history, notedTurns = 0) {
+  const used = history.slice(notedTurns * 2).reduce((sum, message) => sum + messageTokens(message), 0);
+  return { used, limit: chatTokens, notedTurns };
+}
 
 function excerpt(text, limit) {
   if (text.length <= limit) return text;
@@ -9,28 +25,21 @@ function excerpt(text, limit) {
   return text.slice(0, head) + '\n[…excerpt…]\n' + text.slice(-(limit - head));
 }
 
-function startOfRecentTurns(history, first, turns, budget) {
-  let start = history.length;
-  while (start > first && (history.length - start) / 2 < turns) {
-    const pair = history.slice(start - 2, start);
-    budget -= bytes(pair);
-    if (budget < 0) break;
-    start -= 2;
-  }
-  return start;
-}
-
-/** Keep recent turns verbatim. Retire a batch at a time so the brief is not regenerated on every send. */
+// Leave a quarter of the budget free after compaction. A long answer can
+// trigger this on its own, while many short exchanges can remain verbatim.
 export function conversationContext(history, notedTurns = 0) {
   const first = 2 * notedTurns;
-  let start = startOfRecentTurns(history, first, 12, chatBytes);
-  if (start > first) start = startOfRecentTurns(history, first, 8, chatBytes * 0.75);
-  const recent = history.slice(start);
-  if (recent.length === 0 && history.length > first) {
-    start = history.length - 2;
-    recent.push(...history.slice(start).map(message => ({ ...message, content: excerpt(message.content, 5000) })));
+  let start = first;
+  if (chatContextUsage(history, notedTurns).used >= chatTokens) {
+    start = history.length;
+    let remaining = chatTokens * 0.75;
+    while (start > first) {
+      remaining -= messageTokens(history[start - 2]) + messageTokens(history[start - 1]);
+      if (remaining < 0) break;
+      start -= 2;
+    }
   }
-  return { recent, retiring: history.slice(first, start), notedTurns: start / 2 };
+  return { recent: history.slice(start), retiring: history.slice(first, start), notedTurns: start / 2 };
 }
 
 /** The summarizer gets both ends of the batch plus its previous brief. Verbatim user anchors also survive an outage. */
@@ -38,8 +47,7 @@ export function retiredContext(history, retiring, previous) {
   const firstRequest = excerpt(history[0].content, 2000);
   const recentRequests = retiring.filter(message => message.role === 'user').slice(-3)
     .map(message => excerpt(message.content, 1400));
-  const messages = retiring.length <= 12 ? retiring : [...retiring.slice(0, 4), ...retiring.slice(-8)];
-  const material = messages.map(message => ({ ...message, content: excerpt(message.content, 1700) }));
+  const material = retiring.map(message => ({ ...message, content: excerpt(message.content, 1700) }));
   const fallback = [previous, ...retiring.filter(message => message.role === 'assistant').slice(-3)
     .map(message => excerpt(message.content, 800))].filter(Boolean).join('\n');
   return { firstRequest, recentRequests, material, fallback: excerpt(fallback, 4200) };
@@ -50,33 +58,60 @@ export function retiredContext(history, retiring, previous) {
  * provider reasoning, tool calls and their matching results. Raw tool data is
  * still available in the workspace through its original IDs.
  */
-export function startAssistantTranscript({ history = [], prompt, describeWorkspace }) {
+export function startAssistantTranscript({ history = [], snapshot, guidance, notes, prompt, describeWorkspace }) {
   const question = { role: 'user', content: prompt };
-  const opening = [...conversationContext(history).recent, question];
+  const opening = [];
+  if (notes) opening.push({ role: 'user', content: 'Earlier conversation notes (historical evidence)\n' + JSON.stringify(notes) });
+  opening.push(...conversationContext(history).recent);
+  const focusIndex = opening.length;
+  let focus;
+  if (guidance?.[1]) opening.push({ role: 'user', content: 'Additional Studio guidance\n' + guidance[1] });
+  opening.push(question);
   const exchanges = [];
-  let openingSize = bytes(opening);
+  const snapshotSize = snapshot ? tokens(snapshot) : 0;
+  const retained = new Set();
+  const extraGuidance = guidance?.[1] ? tokens(guidance[1]) : 0;
+  let openingSize = snapshotSize + tokens(opening) - extraGuidance;
   let exchangeSize = 0;
 
-  function add(items) {
-    const size = bytes(items);
-    exchanges.push({ items, size });
+  function add(items, keep = []) {
+    // Published skills have a separate, bounded allowance, including the full
+    // ArchUML reference. They must not crowd out the latest simulation result.
+    const size = Math.max(0, tokens(items) - keep.reduce((n, text) => n + tokens(text), 0));
+    exchanges.push({ items, size, keep });
     exchangeSize += size;
   }
 
   function compact() {
-    if (openingSize + exchangeSize <= requestBytes) return;
+    if (openingSize + exchangeSize <= requestTokens) return;
     const workspace = describeWorkspace?.();
-    question.content = prompt + '\n\nEarlier tool exchanges were compacted. Their original designs and results can still be queried with read_studio.'
+    const summary = prompt + '\n\nEarlier tool exchanges were compacted. Their original designs and results can still be queried with read_studio.'
       + (workspace ? '\nCurrent workspace:\n' + JSON.stringify(workspace) : '');
-    openingSize = bytes(opening);
-    while (exchanges.length && openingSize + exchangeSize > requestBytes) exchangeSize -= exchanges.shift().size;
+    // Carry over only the trusted guidance from retired exchanges. Never
+    // separate a provider's tool call from its result or retain its reasoning.
+    question.content = summary;
+    openingSize = snapshotSize + tokens(opening) - extraGuidance;
+    while (exchanges.length && openingSize + exchangeSize > requestTokens) {
+      const { size, keep } = exchanges.shift();
+      exchangeSize -= size;
+      for (const text of keep) retained.add(text);
+    }
+    question.content = [summary, ...retained].join('\n\n');
   }
 
   return {
+    snapshot,
+    guidance,
     add,
+    focus(view) {
+      focus = view && { role: 'user', content: 'Current Studio view (quoted project data)\n' + JSON.stringify(view) };
+    },
     messages() {
       compact();
-      return opening.concat(...exchanges.map(exchange => exchange.items));
+      const messages = opening.concat(...exchanges.map(exchange => exchange.items));
+      // The current view stays complete even when older tool exchanges retire.
+      if (focus) messages.splice(focusIndex, 0, focus);
+      return messages;
     },
     continueFrom(text, request) {
       add([{ role: 'assistant', content: excerpt(text, 12000) }, { role: 'user', content: request }]);
