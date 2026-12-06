@@ -129,10 +129,10 @@ test('a DSL error only goes to an enabled assistant on request and preserves an 
   await openMenu(studio);
   await toggle.check();
   await closeMenu(studio);
-  await button(studio, 'Open assistant chat').click();
-  const chat = studio.getByRole('region', { name: 'Architecture assistant', exact: true });
-  await button(chat, 'Assistant options').click();
-  const dialog = page.getByRole('dialog', { name: 'Assistant options' });
+  await button(studio, 'Open ThinkMate chat').click();
+  const chat = studio.getByRole('region', { name: 'ThinkMate', exact: true });
+  await button(chat, 'ThinkMate options').click();
+  const dialog = page.getByRole('dialog', { name: 'ThinkMate options' });
   await field(dialog, 'API key').fill('private-test-credential');
   await button(dialog, 'Use key').click();
   await expect(button(dialog, 'Lock key')).toBeVisible();
@@ -221,9 +221,9 @@ test('assistant-created stories are reviewed as formatted requirements and can b
   await chooseView(studio, 'Requirements');
   const panel = requirements(studio);
   await button(panel, 'Draft with assistant').click();
-  const chat = studio.getByRole('region', { name: 'Architecture assistant', exact: true });
-  await button(chat, 'Assistant options').click();
-  const dialog = page.getByRole('dialog', { name: 'Assistant options' });
+  const chat = studio.getByRole('region', { name: 'ThinkMate', exact: true });
+  await button(chat, 'ThinkMate options').click();
+  const dialog = page.getByRole('dialog', { name: 'ThinkMate options' });
   await field(dialog, 'API key').fill('private-test-credential');
   await button(dialog, 'Use key').click();
   await expect(button(dialog, 'Lock key')).toBeVisible();

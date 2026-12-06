@@ -4,7 +4,7 @@ const { a11yCheckpoint } = require('./a11y-helpers');
 
 const provider = 'https://api.openai.com/v1/responses';
 const button = (area, name) => area.getByRole('button', { name, exact: true });
-const chatIn = area => area.getByRole('region', { name: 'Architecture assistant', exact: true });
+const chatIn = area => area.getByRole('region', { name: 'ThinkMate', exact: true });
 const composer = chat => chat.getByRole('textbox', { name: 'Message', exact: true });
 const picker = chat => chat.getByRole('combobox', { name: 'Switch chat' });
 const answer = (route, text) => route.fulfill({ json: { output: [
@@ -16,10 +16,10 @@ async function connect(page) {
   await openMenu(studio);
   await studio.getByLabel('Enable AI assistant for this project').check();
   await closeMenu(studio);
-  await button(studio, 'Open assistant chat').click();
+  await button(studio, 'Open ThinkMate chat').click();
   const chat = chatIn(studio);
-  await button(chat, 'Assistant options').click();
-  const options = page.getByRole('dialog', { name: 'Assistant options' });
+  await button(chat, 'ThinkMate options').click();
+  const options = page.getByRole('dialog', { name: 'ThinkMate options' });
   await options.getByLabel('API key', { exact: true }).fill('test-only-topic-key');
   await button(options, 'Use key').click();
   await expect(button(options, 'Lock key')).toBeVisible();
@@ -357,8 +357,8 @@ test('each provider shows the last full input and cache hits separately from the
   await expect(details).toContainText('16,000 cached. 73 output tokens.');
   await expect(details).toContainText('of 16,384 tokens');
   await ring.click();
-  await button(chat, 'Assistant options').click();
-  const options = page.getByRole('dialog', { name: 'Assistant options' });
+  await button(chat, 'ThinkMate options').click();
+  const options = page.getByRole('dialog', { name: 'ThinkMate options' });
   await options.getByRole('combobox', { name: 'Provider', exact: true }).selectOption('anthropic');
   await options.getByLabel('API key', { exact: true }).fill('test-anthropic-only');
   await button(options, 'Use key').click();

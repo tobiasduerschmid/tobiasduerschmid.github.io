@@ -135,7 +135,7 @@ export function mountLinkedStudioWindow(root) {
     slot.hidden = false;
     status.textContent = 'Linked to Architecture Studio';
     close.textContent = 'Return chat to Studio';
-    root.ownerDocument.title = 'Architecture assistant · Architecture Studio';
+    root.ownerDocument.title = 'ThinkMate · Architecture Studio';
     link.attachChat(slot);
     reflectStudioWindowTheme(root, link.snapshot().darkMode);
     link.subscribe(state => reflectStudioWindowTheme(root, state.darkMode));

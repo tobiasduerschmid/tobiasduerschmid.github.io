@@ -1,17 +1,17 @@
 <div class="studio-assistant-dock">
   <button type="button" class="studio-primary studio-assistant-launcher" data-assistant-open data-studio-float="assistant-launcher"
-          aria-controls="studio-assistant-chat" aria-label="Open assistant chat" title="Open assistant chat" aria-expanded="false" hidden>Chat</button>
+          aria-controls="studio-assistant-chat" aria-label="Open ThinkMate chat" title="Open ThinkMate chat" aria-expanded="false" hidden><img class="studio-assistant-mascot" src="/assets/architecture-studio/thinkmate.svg" alt=""></button>
   <section id="studio-assistant-chat" class="studio-assistant studio-assistant-window" role="region"
            data-assistant-chat data-studio-float="assistant-chat" data-studio-float-transient aria-labelledby="studio-assistant-title" hidden>
     {% include architecture-studio-chat-size.html %}
     <header class="studio-assistant-header">
-      <h2 id="studio-assistant-title" tabindex="-1" aria-label="Architecture assistant"><span class="studio-chat-app-name">Architecture </span>assistant</h2>
+      <h2 id="studio-assistant-title" tabindex="-1"><img class="studio-assistant-mascot" src="/assets/architecture-studio/thinkmate.svg" alt="">ThinkMate</h2>
       <div class="studio-actions studio-chat-header-actions">
         <button type="button" class="studio-chat-icon-button studio-chat-context" data-chat-context aria-label="Chat context used" aria-expanded="false" aria-controls="studio-chat-context-details">
           <span class="studio-chat-ring" aria-hidden="true"></span>
         </button>
         <span class="studio-chat-connection">
-          <button type="button" class="studio-chat-icon-button" data-assistant-options-open aria-haspopup="dialog" aria-controls="studio-assistant-options" aria-label="Assistant options" title="Assistant options">
+          <button type="button" class="studio-chat-icon-button" data-assistant-options-open aria-haspopup="dialog" aria-controls="studio-assistant-options" aria-label="ThinkMate options" title="ThinkMate options">
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
               <path d="M10.6 2.1h2.8l.6 2.4 1.7.7 2.1-1.2 2 2-1.2 2.1.7 1.7 2.4.6v2.8l-2.4.6-.7 1.7 1.2 2.1-2 2-2.1-1.2-1.7.7-.6 2.4h-2.8l-.6-2.4-1.7-.7-2.1 1.2-2-2 1.2-2.1-.7-1.7-2.4-.6v-2.8l2.4-.6.7-1.7-1.2-2.1 2-2 2.1 1.2 1.7-.7z"/>
               <circle cx="12" cy="12" r="3.3"/>
@@ -115,7 +115,7 @@
 
 <dialog id="studio-assistant-options" class="studio-assistant studio-find-dialog" data-assistant-options aria-labelledby="studio-assistant-options-title">
   <div class="studio-find-header">
-    <h2 id="studio-assistant-options-title" tabindex="-1">Assistant options</h2>
+    <h2 id="studio-assistant-options-title" tabindex="-1">ThinkMate options</h2>
     <button type="button" data-chat-options-done>Done</button>
   </div>
   <details data-chat-connection open>

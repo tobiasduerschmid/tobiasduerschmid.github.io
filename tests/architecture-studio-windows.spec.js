@@ -7,17 +7,17 @@ const studioIn = page => page.getByRole('region', { name: 'Architecture Studio w
 const canvas = studio => studio.getByRole('region', { name: 'Diagram canvas', exact: true });
 const viewBar = studio => studio.getByRole('group', { name: 'Studio views', exact: true });
 const popOutAction = studio => studio.getByRole('menuitem', { name: 'Pop out view', exact: true });
-const chatIn = area => area.getByRole('region', { name: 'Architecture assistant', exact: true });
+const chatIn = area => area.getByRole('region', { name: 'ThinkMate', exact: true });
 const composer = chat => chat.getByRole('textbox', { name: 'Message', exact: true });
 
 async function connectChat(studio) {
   await openMenu(studio);
   await studio.getByLabel('Enable AI assistant for this project').check();
   await closeMenu(studio);
-  await button(studio, 'Open assistant chat').click();
+  await button(studio, 'Open ThinkMate chat').click();
   const chat = chatIn(studio);
-  await button(chat, 'Assistant options').click();
-  const options = studio.page().getByRole('dialog', { name: 'Assistant options', exact: true });
+  await button(chat, 'ThinkMate options').click();
+  const options = studio.page().getByRole('dialog', { name: 'ThinkMate options', exact: true });
   await options.getByLabel('API key', { exact: true }).fill('test-only-window-key');
   await button(options, 'Use key').click();
   await expect(button(options, 'Lock key')).toBeVisible();
@@ -69,7 +69,7 @@ test('a pinned desktop chat keeps its conversation visible across views and leav
   await expect(studio.getByRole('heading', { name: 'Model DSL', exact: true })).toBeVisible();
   await button(studio, 'Back to the diagram').click();
   await chat.evaluate(window => { window.scrollTop = window.scrollHeight; });
-  await expect(button(chat, 'Assistant options')).toBeInViewport({ ratio: 1 });
+  await expect(button(chat, 'ThinkMate options')).toBeInViewport({ ratio: 1 });
   await expect(composer(chat)).toBeInViewport({ ratio: 1 });
   await expect(composer(chat)).toHaveValue('What is the longest queue?');
   await expect(chat.getByRole('log')).toContainText(question);

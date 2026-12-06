@@ -34,11 +34,26 @@
 }
 .architecture-studio .studio-assistant-launcher {
   flex: none;
-  border-radius: 2em;
-  padding-inline: .6em;
+  border-radius: 30%;
+  padding: 0;
+  border: 0;
+  display: inline-flex;
+  align-items: center;
   box-shadow: var(--studio-float-shadow);
 }
-.studio-assistant-launcher[data-chat-activity]::after { margin-inline-start: .3em; }
+.studio-assistant-mascot { display: block; width: 32px; height: 32px; }
+html.dark-mode .architecture-studio img.studio-assistant-mascot { filter: none !important; }
+.studio-assistant-launcher .studio-assistant-mascot { width: 48px; height: 48px; }
+.studio-assistant-launcher[data-chat-activity]::after {
+  position: absolute;
+  inset: -.25em -.25em auto auto;
+  width: 1.35em;
+  line-height: 1.35;
+  border-radius: 50%;
+  background: var(--studio-accent);
+  color: var(--studio-accent-text);
+  box-shadow: 0 0 0 2px var(--studio-accent-text);
+}
 .studio-assistant-launcher[data-chat-activity="waiting"]::after { content: "…" / ""; }
 .studio-assistant-launcher[data-chat-activity="unread"]::after { content: "●" / ""; }
 .architecture-studio .studio-assistant-window {
@@ -159,7 +174,7 @@
   padding: 0 0 .55em;
   border-block-end: 1px solid var(--studio-divider);
 }
-.studio-assistant-window .studio-assistant-header h2 { margin: 0; }
+.studio-assistant-window .studio-assistant-header h2 { display: flex; align-items: center; gap: .35em; margin: 0; }
 .studio-chat-topics {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto auto;
@@ -206,14 +221,23 @@ html.dark-mode .studio-chat-connected { color: #8edcac; }
   padding: .25em;
 }
 .studio-chat-icon-button svg { inline-size: 1.1em; block-size: 1.1em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.architecture-studio .studio-chat-context:not(:hover, :focus-visible, [aria-expanded="true"]) {
-  background: var(--studio-bg);
-  border-color: transparent;
+.architecture-studio .studio-chat-header-actions .studio-chat-icon-button {
+  border: 0;
+  min-inline-size: 1.9em;
+  min-block-size: 1.9em;
+}
+.studio-chat-header-actions .studio-chat-icon-button svg {
+  inline-size: 1em;
+  block-size: 1em;
+}
+.architecture-studio .studio-chat-context[aria-expanded="true"] {
+  background: var(--studio-emphasis);
+  color: var(--studio-emphasis-text);
 }
 .studio-chat-ring {
   display: grid;
   place-items: center;
-  inline-size: 1.18em;
+  inline-size: 1em;
   aspect-ratio: 1;
   border-radius: 50%;
   background: conic-gradient(currentColor var(--chat-usage, 0%), transparent 0);
@@ -488,8 +512,6 @@ body.sebook-layout #main-content .studio-chat-table th { background: var(--studi
   .studio-assistant-transcript { min-block-size: min(4.5em, 16dvh); }
 }
 @container studio-chat (max-width: 24em) {
-  .studio-assistant-header .studio-chat-app-name { display: none; }
-  .studio-assistant-header h2::first-letter { text-transform: uppercase; }
   .architecture-studio .studio-chat-header-actions { gap: .25em; }
 }
 @container studio-chat (max-width: 18em) {

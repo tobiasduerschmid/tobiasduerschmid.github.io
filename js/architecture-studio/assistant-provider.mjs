@@ -87,7 +87,7 @@ async function requestTurn(adapter, selection, history, fetchRequest) {
     }, fetchRequest);
   } catch (error) {
     if (selection.provider === 'free' && error instanceof ProviderRequestError) {
-      if (error.status === 401) throw new Error('Your OpenRouter session expired. Disconnect in Assistant options and sign in again.');
+      if (error.status === 401) throw new Error('Your OpenRouter session expired. Disconnect in ThinkMate options and sign in again.');
       if ([402, 403, 404, 429, 503].includes(error.status)) {
         throw new Error('OpenRouter has no free model available for this request. Check your free request limits or try again later.');
       }

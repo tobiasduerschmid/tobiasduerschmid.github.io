@@ -44,7 +44,7 @@ export function mountAssistantTranscript(viewport, latest) {
   }
 
   function beginReply(previous) {
-    const entry = previous?.entry ?? addMessage('Assistant');
+    const entry = previous?.entry ?? addMessage('ThinkMate');
     const body = previous?.body ?? document.createElement('div');
     body.className = 'studio-chat-reply';
     if (!previous) entry.append(body);

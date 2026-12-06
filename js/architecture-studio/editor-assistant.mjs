@@ -83,7 +83,7 @@ export function mountStudioAssistant(root, host) {
       : items.some(item => item.transcript.hasUnread()) ? 'unread' : '');
     if (activity) opener.dataset.chatActivity = activity;
     else delete opener.dataset.chatActivity;
-    opener.title = activity === 'waiting' ? 'Analysis in progress' : activity === 'unread' ? 'New assistant reply' : 'Open assistant chat';
+    opener.title = activity === 'waiting' ? 'Analysis in progress' : activity === 'unread' ? 'New assistant reply' : 'Open ThinkMate chat';
   }
 
   function showControls() {

@@ -8,9 +8,9 @@ const guidance = {
   context: 'The request exceeds the provider’s size or context limit. Try a new chat or a model with a larger context window.',
   signature: 'Claude rejected signed reasoning from an earlier step.',
   tools: 'The provider rejected the tool history.',
-  effort: 'The model rejected the thinking settings. Choose Provider default under Reasoning effort in Assistant options.',
-  cache: 'The model rejected the prompt caching settings. Check the selected model in Assistant options.',
-  invalid: 'The provider rejected the request. Check your model and reasoning settings in Assistant options and verify your provider account has credit.',
+  effort: 'The model rejected the thinking settings. Choose Provider default under Reasoning effort in ThinkMate options.',
+  cache: 'The model rejected the prompt caching settings. Check the selected model in ThinkMate options.',
+  invalid: 'The provider rejected the request. Check your model and reasoning settings in ThinkMate options and verify your provider account has credit.',
   other: 'Try again when the provider is available.',
 };
 

@@ -15,9 +15,9 @@ async function enabledStudio(page) {
 test('chat resizes from its top left by mouse or keyboard and remembers its dimensions after minimizing', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   const studio = await enabledStudio(page);
-  const launcher = button(studio, 'Open assistant chat');
+  const launcher = button(studio, 'Open ThinkMate chat');
   await launcher.click();
-  const chat = studio.getByRole('region', { name: 'Architecture assistant', exact: true });
+  const chat = studio.getByRole('region', { name: 'ThinkMate', exact: true });
   const handle = button(chat, 'Resize chat');
   const original = await chat.boundingBox();
   const corner = await handle.boundingBox();
@@ -71,8 +71,8 @@ test('the launcher and open chat clear the phone toolbar without scrolling sidew
   await page.setViewportSize({ width: 320, height: 720 });
   const studio = await enabledStudio(page);
   const toolbar = studio.getByRole('group', { name: 'Canvas', exact: true });
-  const launcher = button(studio, 'Open assistant chat');
-  const chat = studio.getByRole('region', { name: 'Architecture assistant', exact: true });
+  const launcher = button(studio, 'Open ThinkMate chat');
+  const chat = studio.getByRole('region', { name: 'ThinkMate', exact: true });
   async function expectAboveToolbar(surface) {
     await expect(surface).toBeInViewport({ ratio: 1 });
     const box = await surface.boundingBox();

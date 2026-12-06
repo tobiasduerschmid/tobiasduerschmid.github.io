@@ -9,11 +9,11 @@ const providerUrl = 'https://api.openai.com/v1/responses';
 const button = (area, name) => area.getByRole('button', { name, exact: true });
 const toggle = studio => studio.getByLabel('Enable AI assistant for this project');
 
-const chatWindow = studio => studio.getByRole('region', { name: 'Architecture assistant', exact: true });
-const optionsDialog = page => page.getByRole('dialog', { name: 'Assistant options', exact: true });
+const chatWindow = studio => studio.getByRole('region', { name: 'ThinkMate', exact: true });
+const optionsDialog = page => page.getByRole('dialog', { name: 'ThinkMate options', exact: true });
 
 async function openOptions(from) {
-  await button(from, 'Assistant options').click();
+  await button(from, 'ThinkMate options').click();
   const options = optionsDialog(from.page());
   await expect(options).toBeVisible();
   return options;
@@ -31,7 +31,7 @@ async function openChat(studio) {
   await openMenu(studio);
   await toggle(studio).check();
   await closeMenu(studio);
-  await button(studio, 'Open assistant chat').click();
+  await button(studio, 'Open ThinkMate chat').click();
   const chat = chatWindow(studio);
   await expect(chat).toBeVisible();
   return chat;
@@ -90,27 +90,27 @@ test('new projects start with chat off and keep the chosen setting after reload'
   await button(studio, 'New design').click();
   await openMenu(studio);
   await expect(toggle(studio)).not.toBeChecked();
-  await expect(button(studio, 'Assistant options')).toBeHidden();
-  await expect(button(studio, 'Open assistant chat')).toBeHidden();
+  await expect(button(studio, 'ThinkMate options')).toBeHidden();
+  await expect(button(studio, 'Open ThinkMate chat')).toBeHidden();
   const chat = await openChat(studio);
   await chat.getByRole('textbox', { name: 'Message' }).focus();
   await page.keyboard.press('Escape');
   await expect(chat).toBeHidden();
-  await expect(button(studio, 'Open assistant chat')).toBeFocused();
+  await expect(button(studio, 'Open ThinkMate chat')).toBeFocused();
   await page.reload();
   await openMenu(studio);
   await expect(toggle(studio)).toBeChecked();
   await toggle(studio).uncheck();
   await page.reload();
   await openMenu(studio);
-  await expect(button(studio, 'Open assistant chat')).toBeHidden();
+  await expect(button(studio, 'Open ThinkMate chat')).toBeHidden();
 });
 
 test('project options configure the docked chat while the canvas remains available for editing', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const studio = await openStudio(page);
   const chat = chatWindow(studio);
-  const launcher = button(studio, 'Open assistant chat');
+  const launcher = button(studio, 'Open ThinkMate chat');
   await openMenu(studio);
   await toggle(studio).check();
   const options = await openOptions(studio);
@@ -119,7 +119,7 @@ test('project options configure the docked chat while the canvas remains availab
   await options.getByLabel('API key', { exact: true }).fill('test-key-used-from-project-options');
   await button(options, 'Use key').click();
   await expect(button(options, 'Lock key')).toBeVisible();
-  await a11yCheckpoint(page, 'Assistant options opened from the project', { feature: 'architecture-studio', include: '[data-assistant-options]' });
+  await a11yCheckpoint(page, 'ThinkMate options opened from the project', { feature: 'architecture-studio', include: '[data-assistant-options]' });
   await button(options, 'Done').click();
   await expect(chat).toBeHidden();
   await closeMenu(studio);
@@ -168,7 +168,7 @@ test('reasoning follows the selected GPT model and survives reload without the s
   await effort.selectOption('high');
   await button(options, 'Done').click();
   await page.reload();
-  await button(studio, 'Open assistant chat').click();
+  await button(studio, 'Open ThinkMate chat').click();
   await openOptions(chat);
   await expect(model).toHaveValue('gpt-6.2-sol');
   await expect(effort).toHaveValue('high');
@@ -253,7 +253,7 @@ test('chat uses the chosen API model, simulates a DSL change, and applies it as 
   await button(review, 'Accept change').click();
   await button(review, 'Apply accepted changes').click();
   await expect(review).toBeHidden();
-  if (!await chat.isVisible()) await button(studio, 'Open assistant chat').click();
+  if (!await chat.isVisible()) await button(studio, 'Open ThinkMate chat').click();
   await expect(log).toContainText(/applied/i);
   const followUp = 'What duration did the baseline use?';
   const composer = chat.getByRole('textbox', { name: 'Message' });
@@ -710,7 +710,7 @@ test('short and long answers begin where their waiting message appeared beneath 
     await send(chat, question);
     await expect.poll(() => pendingRequests.length).toBe(index + 1);
     const questionLine = log.getByText(question, { exact: true });
-    const author = log.getByText('Assistant', { exact: true }).last();
+    const author = log.getByText('ThinkMate', { exact: true }).last();
     const waiting = log.getByText(/waiting for the assistant/i);
     await expect(waiting).toBeInViewport({ ratio: 1 });
     await expect(chat.getByText(/waiting for the assistant/i)).toHaveCount(1);
@@ -788,7 +788,7 @@ test('Enter sends a multiline draft once and leaves IME confirmation to the text
   await useTestKey(chat);
   await expect(ready).toBeVisible();
   const readyBounds = await ready.boundingBox();
-  const headerButton = await button(chat, 'Assistant options').boundingBox();
+  const headerButton = await button(chat, 'ThinkMate options').boundingBox();
   expect(readyBounds.width).toBeLessThanOrEqual(headerButton.height);
   await expect(chat.getByText('Ready to chat.', { exact: true })).toBeHidden();
 
@@ -915,7 +915,7 @@ test('Chrome voices read a structured takeaway on demand or automatically and ke
   await button(chat, 'Minimize chat').click();
   await expect(chat).toBeHidden();
   expect(await page.evaluate(() => window.speechSynthesis.speaking)).toBe(true);
-  await button(studio, 'Open assistant chat').click();
+  await button(studio, 'Open ThinkMate chat').click();
   await button(chat, 'Stop reading').click();
   expect(await page.evaluate(() => window.speechSynthesis.speaking)).toBe(false);
 });
@@ -984,7 +984,7 @@ test('a reloaded chat restores the selected custom model and unlocks with just i
   });
   await page.reload();
   await expect(options).toBeHidden();
-  await button(studio, 'Open assistant chat').click();
+  await button(studio, 'Open ThinkMate chat').click();
   await expect(options.getByRole('combobox', { name: 'Provider', exact: true })).toHaveValue('anthropic');
   await expect(options.getByRole('combobox', { name: 'Model', exact: true })).toHaveValue('private-custom-model');
   await expect(options.getByRole('combobox', { name: 'Key storage' })).toHaveValue('unlock');
@@ -1040,7 +1040,7 @@ test('account model and read-aloud preferences survive reload when set in differ
   await speechPage.close();
 
   await page.reload();
-  await button(studio, 'Open assistant chat').click();
+  await button(studio, 'Open ThinkMate chat').click();
   await openSpeechOptions(chat);
   await expect(options.getByRole('combobox', { name: 'Provider', exact: true })).toHaveValue('anthropic');
   await expect(options.getByRole('combobox', { name: 'Model', exact: true })).toHaveValue('account-v2');
@@ -1051,7 +1051,7 @@ test('account model and read-aloud preferences survive reload when set in differ
   await voice.selectOption({ label: 'Browser default' });
 
   await page.reload();
-  await button(studio, 'Open assistant chat').click();
+  await button(studio, 'Open ThinkMate chat').click();
   await openSpeechOptions(chat);
   await expect(voice).toHaveValue('');
   expect(modelLists).toBe(1);
@@ -1063,7 +1063,7 @@ test('account model and read-aloud preferences survive reload when set in differ
     await expect(remove).toBeDisabled();
   }
   await openStudio(page);
-  await button(studio, 'Open assistant chat').click();
+  await button(studio, 'Open ThinkMate chat').click();
   await openSpeechOptions(chat);
   await expect(options.getByRole('combobox', { name: 'Provider', exact: true })).toHaveValue('openai');
   await expect(options.getByLabel('Read new replies aloud')).not.toBeChecked();
@@ -1108,7 +1108,7 @@ test('spending combines tool rounds per message, persists across reload and enfo
   expect(catalog[0]).not.toHaveProperty('authorization');
   expect(catalog[0]).not.toHaveProperty('referer');
   await page.reload();
-  await button(studio, 'Open assistant chat').click();
+  await button(studio, 'Open ThinkMate chat').click();
   await useTestKey(chat);
   await send(chat, 'More?');
   await expect(chat).toContainText('Spending limit reached');
@@ -1356,7 +1356,7 @@ test('Free via OpenRouter signs in without a pasted key, runs tools at zero cost
   const exposed = JSON.stringify([storage, turns, await page.evaluate(() => ({ ...sessionStorage })), await page.content()]);
   for (const secret of [key, exchanges[0].code_verifier, exchanges[0].code]) expect(exposed).not.toContain(secret);
   await page.reload();
-  await button(studio, 'Open assistant chat').click();
+  await button(studio, 'Open ThinkMate chat').click();
   await send(chat, 'Try again.');
   await expect(options.getByRole('combobox', { name: 'Provider', exact: true })).toHaveValue('free');
   await expect(button(options, 'Sign in with OpenRouter')).toBeFocused();
@@ -1432,7 +1432,7 @@ test('OpenRouter discovers tool models, runs a simulation and restores its encry
   await chat.getByRole('button', { name: /400 of 64,000/ }).click();
   await expect(chat.getByRole('link', { name: /OpenRouter billing/ })).toHaveAttribute('href', 'https://openrouter.ai/settings/credits');
   await page.reload();
-  await button(studio, 'Open assistant chat').click();
+  await button(studio, 'Open ThinkMate chat').click();
   await expect(provider).toHaveValue('openrouter');
   await expect(model).toHaveValue('vendor/agent');
   await options.getByLabel('Vault passphrase').fill(phrase);
