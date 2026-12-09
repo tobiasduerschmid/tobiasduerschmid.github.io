@@ -293,7 +293,7 @@
 
   .architecture-studio .studio-float-row > .studio-float-stack:not(:has(.studio-diagnostics:not(:empty),
     .studio-diagram-status:not(:empty), .studio-gesture-actions > button:not([hidden]),
-    .studio-status-line > span:not(:empty), .studio-status-panel > button:not([hidden]))) {
+    .studio-status-line > span:not(:empty), .studio-status-panel button:not([hidden]))) {
     flex: 0 0 0;
     gap: 0;
   }
@@ -329,6 +329,11 @@
   .architecture-studio .studio-float-row-bottom {
     position: sticky;
     inset-block-end: 0;
+  }
+
+  /* The open guide can fill the screen. Let its last step and action scroll clear of the toolbar. */
+  .architecture-studio .studio-guide:has(.studio-guide-overview[open]) ~ .studio-float-row-bottom {
+    position: relative;
   }
 
   .architecture-studio > .studio-workspace {

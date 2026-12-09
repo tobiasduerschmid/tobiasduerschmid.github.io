@@ -7,8 +7,9 @@ import { keepTabInside, setModal } from './sheet-focus.mjs';
 /**
  * The build bar and its parts boxes (spec section 3). The bar shows the current view's part categories: a category of
  * one or two plain tools shows them on the bar; any other opens its box beside the bar, with the category's choices
- * first, then its parts, and a row for each nested group (the Connector catalog, More component kinds), which opens a
- * nested box beside it. *Search* opens the box with a field that filters every part of the view by label.
+ * first, then its parts, and a row for each nested group (the Connector catalog, New component type), which opens a
+ * nested box beside it. A box with nothing of its own to place yet says so above its nested rows (the category's
+ * note). *Search* opens the box with a field that filters every part of the view by label.
  *
  * Boxes stay open after a part is placed. A box closes with its × button, with Esc wherever focus is (the innermost
  * first, focus back to the button that opened it) or when another category opens. This module owns what the bar and the boxes show and
@@ -36,8 +37,7 @@ const searchHeading = 'Search';
 /** The sheet's first level, which lists the categories (phone only). */
 const rootId = 'add';
 const categoryIcons = {
-  new: 'M12 3v15M4.5 10.5h15',
-  'reuse-a-type': 'M7 3h14v15H7z M3 6.5h7v3H3z M3 11.5h7v3H3z',
+  components: 'M7 3h14v15H7z M3 6.5h7v3H3z M3 11.5h7v3H3z',
   connectors: 'M3 10.5h15 M15 6.5l4 4-4 4 M3 10.5a1.5 1.5 0 1 0 0 .1',
   'public-ports': 'M14 4h8v13h-8z M2 10.5h12m-4-4 4 4-4 4',
   watchdogs: 'M12 2.5l8 3v5.5c0 4.5-3.5 7.5-8 9-4.5-1.5-8-4.5-8-9V5.5z',
@@ -103,6 +103,14 @@ export function mountDiagramParts(container, host) {
   }
 
   const choiceRow = item => diagramToolChoice(document, item, host.chosen(item.id));
+
+  /** A box's note, such as No component types yet.: plain text read with the box, neither a part nor a stop for Tab. */
+  function noteRow(text) {
+    const note = document.createElement('p');
+    note.className = 'studio-parts-empty';
+    note.textContent = text;
+    return note;
+  }
 
   function nestedRow({ label, tools: entries }) {
     const button = document.createElement('button');
@@ -215,6 +223,7 @@ export function mountDiagramParts(container, host) {
       else if (open === searchId) fill(box, searchHeading, searchRows(), root);
       else {
         fill(box, category.heading, [
+          ...(category.note ? [noteRow(category.note)] : []),
           ...category.choices.map(choiceRow),
           ...category.entries.map(entry => (entry.kind === 'tool' ? partRow(entry.tool, box.id) : nestedRow(entry))),
         ], root);

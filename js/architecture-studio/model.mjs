@@ -1,4 +1,5 @@
 import { parseDocument } from './studio-dsl-codec.mjs';
+import { responsibilityKinds, responsibilityLimits } from './responsibility-limits.mjs';
 
 const VERSION = 1;
 const MAX_TIME_MS = 1e12;
@@ -154,6 +155,41 @@ function checkHeartbeats(list, path, outputs, report) {
   }
 }
 
+const isWritten = value => typeof value === 'string' && value.trim() !== '';
+
+/** A type's purpose, when it has one: written, and at most `responsibilityLimits.purpose` characters. */
+function checkPurpose(purpose, path, report) {
+  if (purpose === undefined) return;
+  if (!isWritten(purpose)) report(path, 'Write the purpose, or leave it out.');
+  else if (purpose.length > responsibilityLimits.purpose) {
+    report(path, `Write the purpose in at most ${responsibilityLimits.purpose} characters.`);
+  }
+}
+
+/** A type's responsibilities: at most `responsibilityLimits.count`, each of a known kind with written text. */
+function checkResponsibilities(list, path, report) {
+  if (list === undefined) return;
+  if (Array.isArray(list) && list.length > responsibilityLimits.count) {
+    report(path, `List at most ${responsibilityLimits.count} responsibilities.`);
+    return;
+  }
+  for (const [responsibility, item] of rows(list, path, report)) {
+    if (!responsibilityKinds.includes(responsibility.kind)) report(`${item}.kind`, 'Choose knows, does or decides.');
+    if (!isWritten(responsibility.text)) report(`${item}.text`, 'Write what the component must know, do or decide.');
+    else if (responsibility.text.length > responsibilityLimits.text) {
+      report(`${item}.text`, `Write the responsibility in at most ${responsibilityLimits.text} characters.`);
+    }
+  }
+}
+
+/** The design as the simulation reads it: its component types without their purpose and responsibilities. */
+export function withoutResponsibilities(design) {
+  return {
+    ...design,
+    types: design.types?.map(({ purpose, responsibilities, ...type }) => type),
+  };
+}
+
 function checkTypes(types, report) {
   indexById(types, report);
   const definitions = new Map();
@@ -180,6 +216,8 @@ function checkTypes(types, report) {
     }
     if (type.watch !== undefined) checkWatch(type.watch, `${path}.watch`, { inputs, outputs }, report);
     if (type.heartbeats !== undefined) checkHeartbeats(type.heartbeats, `${path}.heartbeats`, outputs, report);
+    checkPurpose(type.purpose, `${path}.purpose`, report);
+    checkResponsibilities(type.responsibilities, `${path}.responsibilities`, report);
     definitions.set(type.id, { inputs, outputs, handlers, watchdog: type.watch !== undefined });
   }
   return definitions;

@@ -1,27 +1,8 @@
-import { Marked } from '../vendor/marked/18.4.0/marked.esm.mjs';
-import '../vendor/dompurify/3.4.17/purify.min.js';
-import { tutorReplyParts } from '../browser-llm/tutor-diagrams.mjs';
-
-const escaped = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-const markdown = new Marked({ renderer: {
-  html: ({ text }) => escaped(text),
-  image: ({ text }) => escaped(text),
-} });
-const allowed = ['a', 'blockquote', 'br', 'code', 'del', 'em', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hr',
-  'li', 'ol', 'p', 'pre', 'strong', 'table', 'thead', 'tbody', 'th', 'td', 'tr', 'ul'];
+import { chatReplyParts, drawAssistantDiagram } from './assistant-diagrams.mjs';
+import { formattedText } from './formatted-text.mjs';
 
 function appendProse(body, text, headings) {
-  const fragment = window.DOMPurify.sanitize(markdown.parse(text), {
-    ALLOWED_TAGS: allowed, ALLOWED_ATTR: ['href', 'start'], ALLOW_DATA_ATTR: false, ALLOW_ARIA_ATTR: false,
-    RETURN_DOM_FRAGMENT: true,
-  });
-  for (const link of fragment.querySelectorAll('a')) {
-    if (!link.hasAttribute('href') || !['http:', 'https:'].includes(link.protocol)) link.replaceWith(...link.childNodes);
-    else {
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
-    }
-  }
+  const fragment = formattedText(text);
   for (const original of fragment.querySelectorAll('h1,h2,h3,h4,h5,h6')) {
     const depth = Number(original.tagName.slice(1));
     headings.base ??= depth;
@@ -30,7 +11,6 @@ function appendProse(body, text, headings) {
     heading.append(...original.childNodes);
     original.replaceWith(heading);
   }
-  for (const cell of fragment.querySelectorAll('thead th')) cell.scope = 'col';
   for (const table of fragment.querySelectorAll('table')) {
     const scroll = document.createElement('div');
     scroll.className = 'studio-chat-table';
@@ -44,27 +24,28 @@ function appendProse(body, text, headings) {
 }
 
 const proseText = node => node.textContent.replace(/\s+/g, ' ').trim();
+// Roughly half a minute of speech. Also bound languages without word spaces.
+const brief = text => text && text.length <= 600 && text.split(/\s+/).length <= 90;
 
-/** Present the written answer first. For speech, prefer its conversational takeaway to reciting the supporting detail. */
+/** Only short prose is ready to speak verbatim. A lead paragraph can miss the actual finding. */
 export async function renderAssistantReply(body, source, signal) {
   const headings = { last: 2 };
   const descriptions = [];
-  for (const part of tutorReplyParts(source)) {
+  for (const part of chatReplyParts(source)) {
     signal.throwIfAborted();
     if ('text' in part) appendProse(body, part.text, headings);
     else {
-      const { drawAssistantDiagram } = await import('./assistant-diagrams.mjs');
-      descriptions.push(await drawAssistantDiagram(body, part, signal));
+      descriptions.push(await drawAssistantDiagram(body, part, signal, descriptions.length));
     }
   }
   signal.throwIfAborted();
   const blocks = [...body.children];
-  const structured = blocks.some(block => !block.matches('p')) || /^[\s]*[\[{][\s\S]*[\]}]\s*$/.test(source);
-  if (!structured) return { spoken: blocks.map(proseText).join('\n\n') || source, source };
-
-  const first = body.firstElementChild;
-  const lead = first?.matches('p') ? proseText(first) : '';
-  // A short introduction such as "Here are the results:" needs a summary of the results themselves.
-  const takeaway = lead.length >= 24 && lead.length <= 560 && !/^[\[{]|:$/.test(lead) ? lead : '';
-  return { spoken: takeaway, source, fallback: descriptions.find(Boolean) };
+  const paragraphs = blocks.filter(block => block.matches('p')).map(proseText);
+  const prose = paragraphs.join('\n\n');
+  const structured = paragraphs.length !== blocks.length || /^\s*[\[{][\s\S]*[\]}]\s*$/.test(source);
+  if (!structured && brief(prose)) return { spoken: prose, source };
+  // If summarization fails, avoid reading a whole long reply or a diagram transcript.
+  const opening = paragraphs[0];
+  const fallback = brief(opening) && !/^[\[{]|:$/.test(opening) ? opening : descriptions.find(brief);
+  return { source, fallback };
 }

@@ -1,0 +1,540 @@
+/* The guided tour on a tour page: its panel (_includes/architecture-studio-tour.html, js/architecture-studio/editor-tour.mjs)
+   and its highlight (the layer in _includes/architecture-studio.html, js/architecture-studio/tour-highlight.mjs).
+
+   The panel is one of the Studio's floating panels (.studio-float: the surface, edge, radius and shadow tokens of
+   architecture-studio-workspace.css), in the bottom row's stack just above the status line, at the bottom centre. Its
+   colors are the Studio's tokens, which html.dark-mode sets for the dark theme (architecture-studio.css). The ring has
+   a color of its own, set for both themes below. Text is paragraph size; the subtitle, the narration being spoken, is
+   the largest text in the panel. Print shows no tour. */
+
+.architecture-studio {
+  /* The ring and its label: an orange no other Studio state uses, at least 3:1 against the light and dark surfaces it
+     can sit on (the label's text against it: 6.1:1 in the light theme, 9.2:1 in the dark). */
+  --studio-tour-ring: #a84300;
+  --studio-tour-ring-text: #fff;
+}
+
+html.dark-mode .architecture-studio {
+  --studio-tour-ring: #ffb366;
+  --studio-tour-ring-text: #142130;
+}
+
+.architecture-studio .studio-tour-panel {
+  display: flex;
+  flex-direction: column;
+  gap: .3em;
+  box-sizing: border-box;
+  inline-size: min(46em, 100%);
+  padding: .5em .8em .6em;
+}
+
+.architecture-studio .studio-tour-panel p { margin: 0; }
+
+.architecture-studio .studio-tour-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .2em .8em;
+}
+
+.architecture-studio .studio-tour-step {
+  flex: 1 1 auto;
+  font-weight: 700;
+}
+
+.architecture-studio .studio-tour-head a,
+.architecture-studio .studio-tour-head a:visited { color: var(--studio-accent); }
+
+.architecture-studio .studio-tour-body {
+  display: flex;
+  flex-direction: column;
+  gap: .3em;
+}
+
+.architecture-studio .studio-tour-about { color: var(--studio-muted); }
+
+/* Two or three lines of the sentence being spoken. Four classes: the book's paragraph size (sebook-theme.css, body
+   class plus two) must not win over it. */
+.architecture-studio .studio-float.studio-tour-panel .studio-tour-subtitle {
+  font-size: 1.3em;
+  line-height: 1.4;
+}
+
+/* An empty subtitle stays rendered, so screen readers hear the first sentence of every step from its live region; it
+   takes no room, and its negative margin cancels the body's gap after it. */
+.architecture-studio .studio-tour-subtitle:empty { margin-block-end: -.3em; }
+
+.architecture-studio .studio-tour-message { font-weight: 600; }
+
+/* Your turn: the step's task, marked by a rule at its start (a shape as well as a color). A turn's task, checklist and
+   questions (editor-tour-turn.mjs) can be taller than the panel's room: the block scrolls (it takes focus for that)
+   rather than push the canvas off the window. Taller, it would leave the canvas too little room, and the Studio would
+   put its panels in the flow of the page (editor-panels.mjs, cramped), out of view. */
+.architecture-studio .studio-tour-turn {
+  max-block-size: min(16em, 28vh);
+  overflow-y: auto;
+  border-inline-start: 3px solid var(--studio-accent);
+  padding-inline-start: .6em;
+}
+
+/* An h2 below the usual 1.4em: the spec makes the subtitle the panel's largest text, and the heading stays above body
+   size. */
+.architecture-studio .studio-tour-turn-heading {
+  margin: 0 0 .1em;
+  font-size: 1.25em;
+}
+
+.architecture-studio .studio-tour-turn:focus-visible {
+  outline: 2px solid var(--studio-focus);
+  outline-offset: 2px;
+}
+
+.architecture-studio .studio-tour-task {
+  display: grid;
+  gap: .4em;
+}
+
+.architecture-studio .studio-tour-task[hidden] { display: none; }
+
+.architecture-studio .studio-tour-task-heading {
+  margin: 0;
+  font-size: 1.2em;
+}
+
+.architecture-studio .studio-tour-task-steps {
+  margin: 0;
+  padding-inline-start: 1.6em;
+}
+
+/* The checklist: Done and Open in words, set apart by their outline as well (solid for Done, dashed for Open). */
+.architecture-studio .studio-tour-checks {
+  display: grid;
+  gap: .25em;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.architecture-studio .studio-tour-check {
+  display: flex;
+  align-items: baseline;
+  gap: .5em;
+}
+
+.architecture-studio .studio-tour-check-state {
+  flex: none;
+  min-inline-size: 3.6em;
+  padding: 0 .4em;
+  border: 2px dashed var(--studio-border);
+  border-radius: .3em;
+  font-size: .9em;
+  font-weight: 700;
+  text-align: center;
+}
+
+.architecture-studio .studio-tour-check[data-state="done"] .studio-tour-check-state {
+  border-style: solid;
+  border-color: var(--studio-accent);
+  background: var(--studio-emphasis);
+  color: var(--studio-emphasis-text);
+}
+
+.architecture-studio .studio-tour-finishes { color: var(--studio-muted); }
+
+/* A question: its options as radio buttons with whole-row labels (targets of at least 24 px), its feedback below. */
+.architecture-studio .studio-tour-question {
+  display: grid;
+  gap: .2em;
+  min-inline-size: 0;
+  margin: 0;
+  padding: .3em .6em .5em;
+  border: 1px solid var(--studio-border);
+  border-radius: .4em;
+}
+
+/* The page's legend rule makes a legend a large heading with a rule under it; here it is the question, in the
+   panel's own text. */
+.architecture-studio .studio-tour-question legend {
+  inline-size: auto;
+  margin: 0;
+  padding: 0 .2em;
+  border: 0;
+  color: inherit;
+  font-size: inherit;
+  font-weight: 600;
+}
+
+.architecture-studio .studio-tour-option {
+  display: flex;
+  align-items: center;
+  gap: .4em;
+  min-block-size: 24px;
+}
+
+.architecture-studio .studio-tour-option input {
+  flex: none;
+  inline-size: 1.15em;
+  block-size: 1.15em;
+  margin: 0;
+  accent-color: var(--studio-accent);
+}
+
+.architecture-studio .studio-tour-option label {
+  flex: 1;
+  margin: 0;
+  padding-block: .15em;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* The chosen answer's feedback: a rule marks it, solid for the best answer, dashed for another; its words say which. */
+.architecture-studio .studio-tour-feedback:not(:empty) {
+  margin-block-start: .2em;
+  padding-inline-start: .6em;
+  border-inline-start: 3px solid var(--studio-border);
+}
+
+.architecture-studio .studio-tour-feedback[data-mark="best"] { border-inline-start-color: var(--studio-accent); }
+.architecture-studio .studio-tour-feedback[data-mark="other"] { border-inline-start-style: dashed; border-inline-start-color: var(--studio-tour-ring); }
+
+/* The student's work is kept: a quiet line under the task, with the button that puts the tour's design back. */
+.architecture-studio .studio-tour-panel .studio-tour-kept {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .3em .6em;
+  color: var(--studio-muted);
+}
+
+/* The student's design can change the results, or part of it could not be combined with the tour's here: said beside
+   the subtitle, marked by a rule as well as its words. */
+.architecture-studio :is(.studio-tour-differs, .studio-tour-not-combined) {
+  border-inline-start: 3px solid var(--studio-tour-ring);
+  padding-inline-start: .6em;
+}
+
+/* A question before a step that would lose something: in the panel, set off by its border and surface. */
+.architecture-studio .studio-tour-confirm {
+  display: grid;
+  gap: .4em;
+  padding: .5em .6em;
+  border: 2px solid var(--studio-accent);
+  border-radius: .4em;
+  background: var(--studio-emphasis);
+  color: var(--studio-text);
+}
+
+.architecture-studio :is(.studio-tour-confirm, .studio-tour-panel .studio-tour-kept, .studio-tour-not-combined)[hidden] { display: none; }
+
+.architecture-studio .studio-tour-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4em;
+}
+
+/* The control bar is the narration players' (css/narration-control-bar.css), in the Studio's colors: the --nja-*
+   colors it draws with are the Studio's tokens, which html.dark-mode switches, and the narration's gold play button
+   with its dark ink in both themes. Inside the panel it needs no surface of its own: a rule sets it off from the text
+   above. */
+.architecture-studio .studio-tour-panel {
+  --nja-text: var(--studio-text);
+  --nja-line: var(--studio-border);
+  --nja-hover: var(--studio-emphasis);
+  --nja-accent: var(--studio-accent);
+  --nja-accent-fill: #ffd100;
+  --nja-ink: #0b0f1a;
+  --nja-chrome: var(--studio-bg);
+  --nja-cyan: var(--studio-focus);
+}
+
+.architecture-studio .studio-tour-panel .studio-tour-controls {
+  padding: .15em 0 0;
+  border-block-start: 1px solid var(--studio-divider);
+  background: none;
+}
+
+/* A gap between the steps' segments marks where each step ends on the position line. */
+.architecture-studio .studio-tour-timeline .vn-timeline-segments { gap: 3px; }
+
+/* The line is the narration's slider, not one of the Studio's boxed fields. */
+.architecture-studio .studio-tour-timeline .nja-seek {
+  min-block-size: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+.architecture-studio .studio-tour-timeline .nja-seek:disabled { cursor: default; }
+
+/* Start tour, Continue and Start again show their words beside the play shape; Play and Pause are the round button
+   alone, their names read by screen readers (as the narration's play button is named by its label). */
+.architecture-studio .studio-tour-panel .vn-toolbar .studio-tour-main.has-shown-name {
+  display: inline-flex;
+  gap: .35em;
+  inline-size: auto;
+  padding-inline: .6em .85em;
+  border-radius: 1.2em;
+}
+
+.architecture-studio .studio-tour-main:not(.has-shown-name) .studio-tour-main-name {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.architecture-studio .studio-tour-main-name { font-weight: 700; }
+
+/* Replay step keeps its words: the bar's icon buttons have no shape for it. */
+.architecture-studio .studio-tour-panel .vn-toolbar .studio-tour-text-button {
+  inline-size: auto;
+  padding-inline: .5em;
+}
+
+.architecture-studio .studio-tour-panel :is(button, select, summary, a) {
+  box-sizing: border-box;
+  min-block-size: 24px;
+  font: inherit;
+}
+
+.architecture-studio .studio-tour-controls a,
+.architecture-studio .studio-tour-controls a:visited { color: var(--studio-accent); }
+
+.architecture-studio .studio-tour-speed {
+  display: inline-flex;
+  align-items: center;
+  gap: .3em;
+}
+
+/* The page's label rule leaves a margin under a label; beside its select it sits on the same line. */
+.architecture-studio .studio-tour-speed label { margin: 0; }
+
+.architecture-studio .studio-tour-speed select {
+  border: 1px solid var(--studio-border);
+  border-radius: .3em;
+  background: var(--studio-bg);
+  color: var(--studio-text);
+}
+
+/* Steps opens upwards, towards the canvas, like the canvas panel's popovers, from the bar's right-hand group. */
+.architecture-studio .studio-tour-steps .studio-popover-body {
+  inset-block: auto calc(100% + .28em);
+  inset-inline: auto 0;
+  inline-size: min(24em, calc(100vw - 3.5em));
+}
+
+.architecture-studio .studio-tour-steps-current {
+  margin: 0 0 .4em;
+  font-weight: 700;
+}
+
+.architecture-studio .studio-tour-step-list {
+  display: grid;
+  gap: .2em;
+  margin: 0;
+  padding-inline-start: 1.6em;
+}
+
+.architecture-studio .studio-tour-step-list button {
+  inline-size: 100%;
+  text-align: start;
+}
+
+/* The current step: bold and marked by a rule, not by color alone. */
+.architecture-studio .studio-tour-step-list [aria-current="step"] {
+  font-weight: 700;
+  border-inline-start: 3px solid var(--studio-accent);
+}
+
+.architecture-studio .studio-tour-transcript .studio-popover-body {
+  inset-block: auto calc(100% + .28em);
+  inset-inline: auto 0;
+  inline-size: min(32em, calc(100vw - 3.5em));
+  max-block-size: min(20em, 50vh);
+}
+
+.architecture-studio .studio-tour-transcript-text p + p { margin-block-start: .5em; }
+
+/* Hide tour panel leaves a chip: the step line, the main button and the button that shows the panel again. Hide panels
+   leaves the same chip, without that button, which belongs to the panels' own Show panels then. */
+.architecture-studio :is(.studio-tour-panel.is-chip, .studio-panels-hidden .studio-tour-panel) {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  inline-size: auto;
+  max-inline-size: 100%;
+}
+
+.architecture-studio :is(.studio-tour-panel.is-chip, .studio-panels-hidden .studio-tour-panel)
+  :is(.studio-tour-body, .studio-tour-exit, .studio-tour-timeline, .vn-view-controls, .studio-tour-transport > :not(.studio-tour-main)) {
+  display: none;
+}
+
+.architecture-studio :is(.studio-tour-panel.is-chip, .studio-panels-hidden .studio-tour-panel) .studio-tour-controls {
+  padding: 0;
+  border: 0;
+}
+
+.architecture-studio.studio-panels-hidden .studio-tour-hide { display: none; }
+
+/* Where the panels float, the tour panel takes a line of its own at the bottom centre, with the status line under it
+   (on a tour page it always says that the design is not saved); the design path and the canvas panel keep the bottom
+   line to themselves, as on the Studio page, so none of them is squeezed by the tour. The stack's panels are placed in
+   the row's grid (display: contents); the reading order stays the DOM's: path, tour, status line, canvas panel. */
+@media screen and (width > 680px) and (height >= 560px) {
+  .architecture-studio[data-studio-tour]:where(:not(.studio-panels-in-flow)) .studio-float-row-bottom {
+    display: grid;
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto;
+    align-items: end;
+  }
+
+  .architecture-studio[data-studio-tour]:where(:not(.studio-panels-in-flow)) .studio-float-row-bottom > .studio-float-stack { display: contents; }
+
+  .architecture-studio[data-studio-tour]:where(:not(.studio-panels-in-flow)) .studio-float-stack > * {
+    grid-column: 1 / -1;
+    justify-self: center;
+  }
+
+  .architecture-studio[data-studio-tour]:where(:not(.studio-panels-in-flow)) .studio-float-stack > .studio-gesture-panel { grid-row: 1; }
+  .architecture-studio[data-studio-tour]:where(:not(.studio-panels-in-flow)) .studio-float-stack > .studio-diagnostics-panel { grid-row: 2; }
+  .architecture-studio[data-studio-tour]:where(:not(.studio-panels-in-flow)) .studio-float-stack > .studio-tour-panel { grid-row: 3; }
+  .architecture-studio[data-studio-tour]:where(:not(.studio-panels-in-flow)) .studio-float-stack > .studio-status-panel { grid-row: 4; }
+
+  .architecture-studio[data-studio-tour]:where(:not(.studio-panels-in-flow)) .studio-float-row-bottom > .studio-guide {
+    grid-area: 5 / 1;
+    flex-wrap: nowrap;
+  }
+
+  .architecture-studio[data-studio-tour]:where(:not(.studio-panels-in-flow)) .studio-float-row-bottom .studio-guide-overview {
+    flex-shrink: 1;
+    min-inline-size: 0;
+  }
+
+  .architecture-studio[data-studio-tour]:where(:not(.studio-panels-in-flow)) .studio-float-row-bottom .studio-guide-chip { flex-wrap: nowrap; }
+
+  .architecture-studio[data-studio-tour]:where(:not(.studio-panels-in-flow)) .studio-float-row-bottom > .studio-canvas-panel { grid-area: 5 / 3; }
+}
+
+/* Hide panels leaves the tour on screen, so it can always be paused. */
+.architecture-studio.studio-panels-hidden .studio-float.studio-tour-panel { display: flex; }
+
+/* Skip to tour, like Skip to canvas, is shown while it has focus; unlike it, it stays while a sheet covers the canvas. */
+.architecture-studio:is(.studio-sheet-open, :has(#architecture-studio-diagram-pane[hidden])) [data-studio-tour-skip-link]:not([hidden]) {
+  display: block;
+}
+
+/* Where the panels stop floating (a short window, large text, a phone) the tour keeps its place in the order, at the end
+   of the scrolling workspace, and stays in view at the bottom of the window, so it can be paused wherever the student
+   scrolled; a focused control scrolls clear of it (scroll padding). On a phone the whole bottom row stays there, as it
+   does on the Studio page; wider, only the stack of the tour panel and the status line does, and the design path and
+   the canvas panel stay in the flow below it, so the part that stays in view is no taller than the tour. */
+@media screen {
+  .architecture-studio[data-studio-tour].studio-panels-in-flow > .studio-workspace {
+    scroll-padding-block-end: calc(var(--studio-inset-bottom, 0px) + 4px);
+  }
+}
+
+@media screen and (width <= 680px) {
+  .architecture-studio[data-studio-tour].studio-panels-in-flow .studio-float-row-bottom {
+    position: sticky;
+    inset-block-end: 0;
+  }
+}
+
+/* On a phone the panel keeps most of the window for the Studio: it shows the step line, the subtitle and the playback
+   (the main button, back and forward, the time), and More shows the other controls, the position line among them,
+   which keep their order. The chips keep their own controls. */
+.architecture-studio .studio-tour-more { display: none; }
+
+@media screen and (width <= 680px) {
+  .architecture-studio .studio-tour-panel:not(.is-chip) .studio-tour-more { display: inline-block; }
+  .architecture-studio.studio-panels-hidden .studio-tour-panel .studio-tour-more { display: none; }
+
+  .architecture-studio .studio-tour-more[aria-expanded="true"] {
+    border-color: var(--studio-accent);
+    background: var(--studio-emphasis);
+    color: var(--studio-emphasis-text);
+  }
+
+  .architecture-studio .studio-tour-panel:not(.is-more-open, .is-chip) :is(
+    [data-studio-tour-exit], [data-studio-tour-hide], [data-studio-tour-previous], [data-studio-tour-replay],
+    .studio-tour-steps, .studio-tour-transcript, .studio-tour-speed, [data-studio-tour-sound], .studio-tour-timeline
+  ) {
+    display: none;
+  }
+
+  .architecture-studio .studio-float.studio-tour-panel .studio-tour-subtitle { font-size: 1.1em; }
+
+  /* The turn keeps most of a phone's window for the Studio, where the task is done. */
+  .architecture-studio .studio-tour-turn { max-block-size: 38vh; }
+}
+
+@media screen and (width > 680px) {
+  .architecture-studio[data-studio-tour].studio-panels-in-flow .studio-float-row-bottom { display: contents; }
+
+  .architecture-studio[data-studio-tour].studio-panels-in-flow .studio-float-row-bottom > .studio-float-stack {
+    position: sticky;
+    inset-block-end: 0;
+    z-index: 8;
+    flex: none;
+    box-sizing: border-box;
+    margin-block-start: auto;
+    padding: var(--studio-float-gap);
+  }
+
+  .architecture-studio[data-studio-tour].studio-panels-in-flow .studio-float-row-bottom > :is(.studio-guide, .studio-canvas-panel) {
+    margin: 0 var(--studio-float-gap) var(--studio-float-gap);
+  }
+
+  .architecture-studio[data-studio-tour].studio-panels-in-flow .studio-float-row-bottom > .studio-guide { align-self: flex-start; }
+  .architecture-studio[data-studio-tour].studio-panels-in-flow .studio-float-row-bottom > .studio-canvas-panel { align-self: flex-end; }
+}
+
+/* The highlight: a ring around the target and a caption beside it, over everything in the workspace, never in the way
+   of the pointer. Placed by tour-highlight.mjs. */
+.architecture-studio .studio-tour-highlight {
+  position: absolute;
+  inset: 0 auto auto 0;
+  z-index: 30;
+  pointer-events: none;
+}
+
+.architecture-studio .studio-tour-ring {
+  position: absolute;
+  box-sizing: border-box;
+  border: 3px solid var(--studio-tour-ring);
+  border-radius: .45em;
+  /* A thin halo of the page's own background keeps the ring apart from a dark or busy edge under it. */
+  box-shadow: 0 0 0 2px var(--studio-bg), inset 0 0 0 1px var(--studio-bg);
+}
+
+.architecture-studio .studio-tour-label {
+  position: absolute;
+  display: block;
+  inline-size: max-content;
+  max-inline-size: min(22em, 80vw);
+  margin: 0;
+  padding: .15em .5em;
+  border-radius: .3em;
+  background: var(--studio-tour-ring);
+  color: var(--studio-tour-ring-text);
+  font-size: .95em;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .architecture-studio .studio-tour-ring.is-pulsing { animation: studio-tour-pulse .7s ease-out 1; }
+}
+
+@keyframes studio-tour-pulse {
+  0% { box-shadow: 0 0 0 2px var(--studio-bg), 0 0 0 2px var(--studio-tour-ring); }
+  60% { box-shadow: 0 0 0 2px var(--studio-bg), 0 0 0 10px transparent; }
+  100% { box-shadow: 0 0 0 2px var(--studio-bg), inset 0 0 0 1px var(--studio-bg); }
+}
+
+@media print {
+  .architecture-studio :is(.studio-tour-panel, [data-studio-tour-skip-link], .studio-tour-highlight) { display: none !important; }
+}

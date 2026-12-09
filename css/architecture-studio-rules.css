@@ -1,0 +1,170 @@
+/* The sentence form of a component type's behavior in Properties (js/architecture-studio/diagram-properties-rules.mjs):
+   each rule reads as a sentence whose controls sit inline with its words and wrap with them, down to a 320 px sheet.
+   Text inherits the Properties text size; every control keeps a 24 px target. */
+
+.architecture-studio .studio-rules > * + * { margin-block-start: .6em; }
+.architecture-studio .studio-rules > legend { inline-size: auto; margin: 0 0 .35em; padding: 0 .2em; border: 0; }
+.architecture-studio .studio-rules > legend + * { margin-block-start: 0; }
+
+.architecture-studio .studio-rule {
+  min-inline-size: 0;
+  margin: 0;
+  padding: .45em .6em .55em;
+  border: 1px solid var(--studio-divider);
+  border-inline-start: .22em solid var(--studio-accent);
+  border-radius: .3em;
+  background: var(--studio-bg);
+}
+
+.architecture-studio .studio-rule-monitoring { border-inline-start-color: var(--studio-border); background: var(--studio-surface); }
+
+.architecture-studio .studio-form-line,
+.architecture-studio .studio-rule-clause {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .3em .45em;
+  margin: .3em 0;
+  min-inline-size: 0;
+}
+
+.architecture-studio .studio-form-words { color: var(--studio-text); font-weight: 400; }
+/* A label and its select stay together when the sentence wraps. */
+.architecture-studio .studio-rule-choice { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .3em .45em; min-inline-size: 0; }
+
+.architecture-studio .studio-rule-number { inline-size: 5.5em; }
+.architecture-studio .studio-form-select { inline-size: auto; flex: 0 1 auto; }
+.architecture-studio .studio-form-text { inline-size: 100%; max-inline-size: 16em; flex: 1 1 8em; }
+
+/* The outputs an outcome sends: chips, each with its own remove button. */
+.architecture-studio .studio-rule-chips:empty { display: none; }
+.architecture-studio .studio-rule-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: .3em;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.architecture-studio .studio-rule-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: .2em;
+  min-block-size: 2.2em;
+  padding-inline-start: .55em;
+  border: 1px solid var(--studio-border);
+  border-radius: 1.1em;
+  background: var(--studio-emphasis);
+  color: var(--studio-emphasis-text);
+  font-weight: 600;
+}
+
+.architecture-studio .studio-rule-chip-remove {
+  min-inline-size: 2.2em;
+  border-color: transparent;
+  border-radius: 1.1em;
+  background: transparent;
+  color: inherit;
+  line-height: 1;
+}
+
+/* A clause the form shows but does not edit (a guard, a state change, a timer, routing), beside Edit in diagram. */
+.architecture-studio .studio-rule-clause-text { font-style: italic; color: var(--studio-text); }
+
+/* The tag of a rule or port that a watchdog manages; its word, not its color, says so. */
+.architecture-studio .studio-rule-tag {
+  display: inline-block;
+  padding: 0 .5em;
+  border: 1px solid var(--studio-border);
+  border-radius: .3em;
+  color: var(--studio-text);
+  background: var(--studio-bg);
+  font-size: .9em;
+  font-weight: 700;
+}
+
+/* One outcome of several: a group inside its rule, numbered by its visible legend. */
+.architecture-studio .studio-rule-outcome {
+  min-inline-size: 0;
+  margin: .45em 0 0;
+  padding: .3em .55em .45em;
+  border: 1px dashed var(--studio-border);
+  border-radius: .3em;
+}
+
+.architecture-studio .studio-rule-legend {
+  inline-size: auto;
+  margin: 0;
+  padding-inline: .2em;
+  border: 0;
+  font-size: 1em;
+  font-weight: 700;
+  color: var(--studio-text);
+}
+
+/* The Port ID and Event type of a new port, and the rows of Ports. */
+.architecture-studio :is(.studio-rule-new, .studio-rule-port) {
+  min-inline-size: 0;
+  margin: .4em 0 0;
+  padding: .3em .55em .45em;
+  border: 1px solid var(--studio-divider);
+  border-radius: .3em;
+}
+
+.architecture-studio .studio-rule-ports > .studio-rule-port:first-of-type { margin-block-start: 0; }
+
+/* What a component type is responsible for (js/architecture-studio/diagram-properties-responsibilities.mjs): its
+   purpose, one row per responsibility (Kind, its text, Remove responsibility) that wraps on a narrow sheet, and the
+   types it works with. Each control sits under its visible label. */
+.architecture-studio .studio-duties > * + * { margin-block-start: .6em; }
+.architecture-studio .studio-duties > legend { inline-size: auto; margin: 0 0 .35em; padding: 0 .2em; border: 0; }
+.architecture-studio .studio-duties > legend + * { margin-block-start: 0; }
+
+.architecture-studio .studio-duty-field { display: grid; gap: .15em; min-inline-size: 0; }
+.architecture-studio .studio-duty-field > label { color: var(--studio-text); font-weight: 600; }
+.architecture-studio .studio-duty-text {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: 2.6em;
+  font: inherit;
+  line-height: 1.3;
+  resize: vertical;
+  field-sizing: content;
+}
+
+.architecture-studio .studio-duty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: .4em .6em;
+  min-inline-size: 0;
+  margin-inline: 0;
+  margin-block-end: 0;
+  padding: .45em .6em .55em;
+  border: 1px solid var(--studio-divider);
+  border-radius: .3em;
+  background: var(--studio-bg);
+}
+
+.architecture-studio .studio-duty > .studio-duty-field:has(.studio-duty-text) { flex: 1 1 8em; }
+.architecture-studio .studio-duty > .studio-actions { margin: 0; }
+/* The row of a responsibility not saved yet. */
+.architecture-studio .studio-duty-new { border-style: dashed; }
+
+.architecture-studio .studio-duty-label { font-weight: 600; }
+.architecture-studio :is(.studio-duty-partners, .studio-duty-purpose) { margin: 0; }
+.architecture-studio .studio-duty-items { margin: .3em 0 0; padding-inline-start: 1.2em; }
+.architecture-studio .studio-duty-items > li + li { margin-block-start: .15em; }
+
+/* Dark mode needs no rule of its own here: every color above is a Studio theme variable, which html.dark-mode resets
+   (css/architecture-studio.css). */
+
+@media print {
+  .architecture-studio .studio-duty { background: #fff; color: #111; border-color: #555; }
+  .architecture-studio :is(.studio-rule, .studio-rule-monitoring, .studio-rule-tag) { background: #fff; color: #111; }
+  .architecture-studio .studio-rule { border-color: #555; border-inline-start-color: #111; }
+  .architecture-studio .studio-rule-chip { background: #fff; color: #111; border-color: #555; }
+  .architecture-studio :is(.studio-rule-chip-remove, .studio-rule-edit, .studio-rule-new, .studio-duty-new) { display: none; }
+}

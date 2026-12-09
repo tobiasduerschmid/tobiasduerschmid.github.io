@@ -1,3 +1,4 @@
+import { fixButton, showStudioError } from './assistant-diagnostics.mjs';
 import { evaluateStyleClaim, parseDesignDsl, printDesignDsl, styleProfiles } from './analysis.mjs';
 import { mountDefinitionInspector } from './editor-inspector.mjs';
 import { mountTacticExperiment, mountScalabilitySweep } from './editor-experiments.mjs';
@@ -37,7 +38,7 @@ function mountModelSource(root, host) {
     event.preventDefault();
     try {
       if (printDesignDsl(host.getModel()) !== loadedText) {
-        status.textContent = 'The design changed. Copy your edits, then reload the current model before applying them.';
+        showStudioError(status, 'The design changed. Copy your edits, then reload the current model before applying them.');
         return;
       }
       const model = parseDesignDsl(source.value);
@@ -47,7 +48,7 @@ function mountModelSource(root, host) {
       }
     } catch (error) {
       source.setAttribute('aria-invalid', 'true');
-      status.textContent = error.message;
+      showStudioError(status, error.message);
     }
   });
 
@@ -263,7 +264,7 @@ function mountStyleClaims(root, host, openDefinition) {
       const inspect = element('button', `Inspect ${label}`);
       inspect.type = 'button';
       inspect.addEventListener('click', () => openDefinition(id));
-      item.append(message, ' ', inspect);
+      item.append(message, ' ', inspect, ' ', fixButton(diagnosis.message));
       const location = architectureLocation(diagnosis, claim);
       if (location) {
         const show = element('button', 'Show in Architecture');
@@ -298,12 +299,12 @@ function mountStyleClaims(root, host, openDefinition) {
     if (!form.reportValidity()) return;
     const claim = readClaim();
     if (!claim.id) {
-      status.textContent = 'Enter a name for the style claim.';
+      showStudioError(status, 'Enter a name for the style claim.');
       name.focus();
       return;
     }
     if (claim.id !== saved.value && claims.some(item => item.id === claim.id)) {
-      status.textContent = 'Choose a different name or select the saved claim to edit.';
+      showStudioError(status, 'Choose a different name or select the saved claim to edit.');
       name.focus();
       return;
     }

@@ -1,6 +1,7 @@
 import {
   alternatives, fail, fieldPath, id, keyword, mapped, milliseconds, number, property, record, slot, symbolReference, text,
 } from './studio-dsl-schema.mjs';
+import { responsibilityKinds } from './responsibility-limits.mjs';
 
 const many = { required: true, repeat: true };
 const repeat = empty => ({ repeat: true, empty });
@@ -115,8 +116,12 @@ const watch = record([], [
   property('Input', 'input', symbolReference('localInput'), required),
 ]);
 const heartbeatRoutine = record([id('output', 'localOutput')]);
+// An obligation of the type in the sense of Responsibility-Driven Design: `Responsibility does "…";`.
+const responsibility = record([['kind', alternatives(...responsibilityKinds)], ['text', text]]);
 
 const componentFields = record([id()], [
+  property('Purpose', 'purpose', text),
+  slot('Responsibility', 'responsibilities', responsibility, { repeat: true }),
   slot('Port', 'ports', port, many),
   property('State', 'states', undefined, repeat('States')),
   property('Initial', 'initialState', symbolReference('state')),

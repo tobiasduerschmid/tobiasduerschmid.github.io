@@ -61,7 +61,7 @@ test('a publish–subscribe bus added and attached by keyboard runs and creates 
   const bus = connectors.getByRole('row').filter({ has: page.getByRole('rowheader', { name: 'publishSubscribe1', exact: true }) });
   await expect(bus.getByRole('cell').first()).toHaveText(/^[1-9][\d,]*$/);
 
-  await chooseView(studio, 'Library');
+  await chooseView(studio, 'Components');
   await expect(button(diagram, 'AlertPublishSubscribe')).toBeVisible();
   await expect(button(diagram, /^\w*PublishSubscribe\d*$/)).toHaveCount(1);
 });
@@ -71,7 +71,7 @@ test('a connector placed from the catalog on a new design gets a Library type of
   await newDesign(studio);
   await button(await openCatalog(studio), 'Add Asynchronous call–return').press('Enter');
   await expect(button(canvas(studio), 'asyncCallReturn1')).toBeVisible();
-  await chooseView(studio, 'Library');
+  await chooseView(studio, 'Components');
   await expect(button(canvas(studio), 'AsyncCallReturn')).toBeVisible();
 });
 

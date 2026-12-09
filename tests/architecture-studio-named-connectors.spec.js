@@ -43,7 +43,7 @@ test('a learner can inspect the museum join and change its transfer timing in th
   }
   await expect(studio.getByRole('region', { name: 'Definition data' })).toContainText('original request');
 
-  await chooseView(studio, 'Library');
+  await chooseView(studio, 'Components');
   await showText(studio);
   const source = field(studio, 'DSL source');
   await expect(source).toHaveValue(/Protocol correlated-join;/);
@@ -84,7 +84,7 @@ async function resultCell(table, rowName, header) {
 test('a named publish–subscribe connector delivers one event to each matching attachment', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   const studio = await openModel(page, noticeBoard());
-  await chooseView(studio, 'Library');
+  await chooseView(studio, 'Components');
   const add = await paletteTool(studio, 'Connector type');
   await expect(add).toBeVisible();
   await add.click();
@@ -160,7 +160,7 @@ test('a connector type keeps its attachments when a role is renamed and the chan
   const studio = await openModel(page, model);
   const arm = role => button(diagram(studio), new RegExp(`announcements\\.${role} to primary\\.receive`));
   await expect(arm('deliver')).toBeVisible();
-  await chooseView(studio, 'Library');
+  await chooseView(studio, 'Components');
   await button(diagram(studio), 'NoticeChannel').click();
   await field(properties(studio), 'Output role ID').fill('deliverNotice');
   await button(properties(studio), 'Save properties').click();

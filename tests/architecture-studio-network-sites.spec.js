@@ -135,7 +135,7 @@ test('the Document size class on a port changes the outgoing lane\'s busy share'
   // Record, 1,024 B at 100 Mbps: 0.08192 ms of the 20 ms window.
   await expect(await busy()).toHaveText('0.41%');
 
-  await chooseView(studio, 'Library');
+  await chooseView(studio, 'Components');
   await button(canvas, 'Open Sender behavior').click();
   await button(canvas, 'out').click();
   await expect(field(properties, 'Payload size')).toHaveValue('record');

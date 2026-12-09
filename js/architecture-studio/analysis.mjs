@@ -800,6 +800,10 @@ function writeBody(value, slots2) {
   return result;
 }
 
+// js/architecture-studio/responsibility-limits.mjs
+var responsibilityKinds = Object.freeze(["knows", "does", "decides"]);
+var responsibilityLimits = Object.freeze({ purpose: 200, text: 160, count: 12 });
+
 // js/architecture-studio/studio-dsl-behavior.mjs
 var many = { required: true, repeat: true };
 var repeat = (empty) => ({ repeat: true, empty });
@@ -919,7 +923,10 @@ var watch = record([], [
   property("Input", "input", symbolReference("localInput"), required)
 ]);
 var heartbeatRoutine = record([id("output", "localOutput")]);
+var responsibility = record([["kind", alternatives(...responsibilityKinds)], ["text", text]]);
 var componentFields = record([id()], [
+  property("Purpose", "purpose", text),
+  slot("Responsibility", "responsibilities", responsibility, { repeat: true }),
   slot("Port", "ports", port, many),
   property("State", "states", void 0, repeat("States")),
   property("Initial", "initialState", symbolReference("state")),
@@ -1062,6 +1069,12 @@ function splitConnectorDeclarations(codec) {
 
 // js/architecture-studio/review-schema.mjs
 var field = (key, label, type = "text", required5 = false) => ({ key, label, type, required: required5 });
+var storyParts = [
+  field("asA", "As a", "text", true),
+  field("iWant", "I want", "text", true),
+  field("soThat", "So that", "text", true)
+];
+var criterionParts = [field("given", "Given"), field("when", "When"), field("then", "Then")];
 var reviewSections = {
   modules: { noun: "Module", fields: [
     field("layer", "Logical layer (1 is the base)", "integer"),
@@ -1071,6 +1084,12 @@ var reviewSections = {
     field("realizes", "Component types implemented here", "list"),
     field("file", "Implementation location"),
     field("team", "Responsible team")
+  ] },
+  requirements: { noun: "Requirement", fields: [
+    field("title", "Title", "text", true),
+    field("story", "User story", "story"),
+    field("markdown", "Description", "markdown"),
+    field("criteria", "Acceptance criteria", "criteria")
   ] },
   scenarios: { noun: "Scenario", fields: [
     field("source", "Source of stimulus", "text", true),
@@ -1084,9 +1103,17 @@ var reviewSections = {
     field("parent", "Parent utility goal", "id"),
     field("priority", "Stakeholder priority"),
     field("difficulty", "Estimated difficulty")
+  ], extensions: [
+    field("title", "Title"),
+    field("quality", "Quality attribute"),
+    field("requirement", "Functional requirement", "id"),
+    field("metric", "Metric", "metric"),
+    field("threshold", "Target", "number"),
+    field("deadlineMs", "Deadline (ms)", "number"),
+    field("rationale", "Reason for the target")
   ] },
   decisions: { noun: "Decision", fields: [
-    field("driver", "Driving quality scenario", "scenario"),
+    field("driver", "Driving quality attribute scenario", "scenario"),
     field("alternatives", "Alternatives considered", "text", true),
     field("choice", "Decision", "text", true),
     field("evidence", "Evidence and assumptions"),
@@ -1097,14 +1124,17 @@ var reviewSections = {
 };
 
 // js/architecture-studio/studio-dsl-review.mjs
-var codecs = { integer: number, list: listOf(reference), text };
+var codecs = { integer: number, number, list: listOf(reference), text, markdown: text };
 var capitalized = (key) => key[0].toUpperCase() + key.slice(1);
-var reviewGrammar = record([], Object.entries(reviewSections).map(([key, { noun, fields }]) => slot(
-  noun,
-  key,
-  record([id()], fields.map((field2) => property(capitalized(field2.key), field2.key, codecs[field2.type] ?? reference, { required: field2.required }))),
-  { repeat: true, empty: capitalized(key) }
-)));
+function reviewField({ key, type, required: required5 }) {
+  if (type === "story") return slot("Story", key, record([], storyParts.map(reviewField)));
+  if (type === "criteria") {
+    const fields = [...criterionParts.map(reviewField), property("Markdown", "markdown", text)];
+    return slot("Criterion", key, record([id()], fields), { repeat: true, empty: "Criteria" });
+  }
+  return property(capitalized(key), key, codecs[type] ?? reference, { required: required5 });
+}
+var reviewGrammar = record([], Object.entries(reviewSections).map(([key, { noun, fields, extensions = [] }]) => slot(noun, key, record([id()], [...fields, ...extensions].map(reviewField)), { repeat: true, empty: capitalized(key) })));
 
 // js/architecture-studio/studio-dsl-structure.mjs
 var many3 = { required: true, repeat: true };
@@ -1835,6 +1865,28 @@ function checkHeartbeats(list, path2, outputs, report) {
     used.add(routine.output);
   }
 }
+var isWritten = (value) => typeof value === "string" && value.trim() !== "";
+function checkPurpose(purpose, path2, report) {
+  if (purpose === void 0) return;
+  if (!isWritten(purpose)) report(path2, "Write the purpose, or leave it out.");
+  else if (purpose.length > responsibilityLimits.purpose) {
+    report(path2, `Write the purpose in at most ${responsibilityLimits.purpose} characters.`);
+  }
+}
+function checkResponsibilities(list, path2, report) {
+  if (list === void 0) return;
+  if (Array.isArray(list) && list.length > responsibilityLimits.count) {
+    report(path2, `List at most ${responsibilityLimits.count} responsibilities.`);
+    return;
+  }
+  for (const [responsibility2, item] of rows(list, path2, report)) {
+    if (!responsibilityKinds.includes(responsibility2.kind)) report(`${item}.kind`, "Choose knows, does or decides.");
+    if (!isWritten(responsibility2.text)) report(`${item}.text`, "Write what the component must know, do or decide.");
+    else if (responsibility2.text.length > responsibilityLimits.text) {
+      report(`${item}.text`, `Write the responsibility in at most ${responsibilityLimits.text} characters.`);
+    }
+  }
+}
 function checkTypes(types, report) {
   indexById(types, report);
   const definitions = /* @__PURE__ */ new Map();
@@ -1861,6 +1913,8 @@ function checkTypes(types, report) {
     }
     if (type.watch !== void 0) checkWatch(type.watch, `${path2}.watch`, { inputs, outputs }, report);
     if (type.heartbeats !== void 0) checkHeartbeats(type.heartbeats, `${path2}.heartbeats`, outputs, report);
+    checkPurpose(type.purpose, `${path2}.purpose`, report);
+    checkResponsibilities(type.responsibilities, `${path2}.responsibilities`, report);
     definitions.set(type.id, { inputs, outputs, handlers, watchdog: type.watch !== void 0 });
   }
   return definitions;
@@ -4020,7 +4074,7 @@ function readScope2(scope, members2, types, path2, report, componentTypes, forRu
     names.add(name);
     const type = typeof typeId === "string" ? types.get(typeId) : void 0;
     if (!type) {
-      report(`${item}.type`, "Choose a connector type declared in the library.");
+      report(`${item}.type`, "Choose a connector type declared in Components.");
       continue;
     }
     const overrides = settings2 !== void 0 && checkSettings(settings2, connectorElements(type), type.kind, `${item}.settings`, report) ? settings2 : void 0;
@@ -6505,6 +6559,116 @@ var WatchdogRuntime = class {
   }
 };
 
+// js/architecture-studio/scenario-checks.mjs
+var scenarioMetrics = {
+  manual: { label: "Manual verification" },
+  "on-time": { label: "Requests on time", unit: "%", minimum: true, milestone: true },
+  "mean-latency": { label: "Mean response time", unit: "ms", milestone: true },
+  "p95-latency": { label: "95th percentile response time", unit: "ms", milestone: true },
+  throughput: { label: "Throughput", unit: "requests/s", minimum: true },
+  readiness: { label: "Service readiness", unit: "%", minimum: true },
+  recovery: { label: "Mean time to repair", unit: "ms" },
+  energy: { label: "All hosts\u2019 energy in the observation window", unit: "J" }
+};
+function scenarioTarget(scenario) {
+  const { metric, threshold, deadlineMs } = scenario;
+  const spec = scenarioMetrics[metric];
+  if (!spec?.unit || threshold == null) return scenario.measure;
+  const deadline = metric === "on-time" && deadlineMs != null ? " within " + deadlineMs + " ms" : "";
+  return spec.label + " " + (spec.minimum ? "\u2265 " : "\u2264 ") + threshold + " " + spec.unit + deadline;
+}
+function scenarioBinding(model, scenario) {
+  const workload2 = model.workloads.find((item) => item.id === scenario.workload);
+  const milestone = workload2?.observations?.find((item) => item.id === scenario.milestone);
+  const output = scenario.milestone ? milestone?.output : workload2?.completion;
+  return { workload: workload2, input: workload2?.target, output, milestone };
+}
+function extraDeadline(workload2, scenario) {
+  if (scenario.metric !== "on-time" || scenario.workload !== workload2.id || !scenario.deadlineMs) return;
+  const milestone = workload2.observations?.find((item) => item.id === scenario.milestone);
+  if (scenario.milestone && !milestone) return;
+  if (scenario.deadlineMs === (milestone?.deadlineMs ?? workload2.deadlineMs)) return;
+  return {
+    ...milestone,
+    id: "@" + (scenario.milestone ?? "") + ":" + scenario.deadlineMs,
+    output: milestone?.output ?? workload2.completion,
+    deadlineMs: scenario.deadlineMs
+  };
+}
+function scenarioDeadlines(workload2, scenarios = []) {
+  const unique = /* @__PURE__ */ new Map();
+  for (const scenario of scenarios) {
+    const extra = extraDeadline(workload2, scenario);
+    if (extra) unique.set(extra.id, extra);
+  }
+  return [...unique.values()];
+}
+function observed(model, scenario, workload2, run, simulated) {
+  const extra = extraDeadline(workload2, scenario);
+  const point2 = extra ? run.scenarioDeadlines?.find((item) => item.id === extra.id) : scenario.milestone ? run.observations?.find((item) => item.id === scenario.milestone) : run;
+  const durations = point2?.latency;
+  const completions = (durations?.n ?? 0) + " observed responses";
+  switch (scenario.metric) {
+    case "on-time":
+      if (!point2?.eligible) return { detail: "No eligible requests had a full deadline window." };
+      return { estimate: point2.deadlineProbability, detail: point2.onTime + " of " + point2.eligible + " eligible requests on time" };
+    case "mean-latency":
+      return { value: durations?.meanMs, detail: completions };
+    case "p95-latency":
+      return { value: durations?.p95Ms, detail: completions };
+    case "throughput":
+      return { estimate: run.throughputPerSecond, detail: "Completions in the observation window" };
+    case "readiness":
+      if (![...model.hosts, ...model.instances].some((item) => item.mttfMs != null) && !run.firstFailures && !run.repairs) {
+        return { detail: "Configure host or component failures to test readiness under faults." };
+      }
+      return { estimate: run.availability, detail: "Fraction of run time the service path was ready" };
+    case "recovery":
+      return { value: run.mttrMs, detail: run.repairs ? run.repairs + " completed repairs" : "No completed repairs in this run." };
+    case "energy":
+      return { estimate: simulated.observedWindowEnergyJ, detail: "Total across all hosts and workloads in the observation window" };
+  }
+}
+function checkScenario(model, scenario, result) {
+  const spec = scenarioMetrics[scenario.metric];
+  if (!spec?.unit) return { status: "Manual verification", detail: scenario.measure };
+  const { workload: workload2, input, output } = scenarioBinding(model, scenario);
+  if (!input || !output || scenario.milestone && !spec.milestone) {
+    return {
+      status: "Needs mapping",
+      field: input ? "milestone" : "workload",
+      detail: !input ? "Choose a stimulus workload with an artifact input." : "Choose a compatible response output."
+    };
+  }
+  if (scenario.threshold == null || scenario.metric === "on-time" && !scenario.deadlineMs) {
+    return {
+      status: "Needs target",
+      field: scenario.threshold == null ? "threshold" : "deadlineMs",
+      detail: "Enter a target and, for on-time requests, a deadline."
+    };
+  }
+  if (!result) return { status: "Ready to run", detail: "Run the simulation to measure this scenario." };
+  const run = result.simulated.workloads.find((item) => item.id === workload2.id);
+  const evidence = run && observed(model, scenario, workload2, run, result.simulated);
+  const value = evidence?.value ?? evidence?.estimate?.mean;
+  if (!Number.isFinite(value) || !run.arrivals) {
+    return { status: "Insufficient evidence", detail: !run?.arrivals ? "No arrivals in the observation window." : evidence.detail };
+  }
+  const scale = spec.unit === "%" ? 100 : 1;
+  const actual = value * scale;
+  const met = spec.minimum ? actual >= scenario.threshold : actual <= scenario.threshold;
+  const { low, high } = evidence.estimate ?? {};
+  const interval = Number.isFinite(low) && Number.isFinite(high) && low !== high ? [low * scale, high * scale] : void 0;
+  return { status: met ? "Met" : "Missed", actual, unit: spec.unit, interval, detail: evidence.detail };
+}
+function scenarioChecks(model, result) {
+  return (model.review?.scenarios ?? []).map((scenario) => ({
+    id: scenario.id,
+    target: scenarioTarget(scenario),
+    ...checkScenario(model, scenario, result)
+  }));
+}
+
 // js/architecture-studio/observation-measurements.ts
 var histogramBins = 8;
 var tally = () => ({ eligible: 0, onTime: 0, late: 0, duplicates: 0, earlyObservations: 0 });
@@ -6948,9 +7112,12 @@ var WorkloadMeasurements = class {
   censoredRepairs = 0;
   assertions;
   observations;
-  constructor(workload2) {
+  authoredCount;
+  constructor(workload2, review) {
     this.assertions = (workload2.assertions ?? []).map((assertion2) => new AssertionMeasurements(assertion2));
-    this.observations = (workload2.observations ?? []).map((observation2) => new ObservationMeasurements(observation2, workload2.deadlineMs));
+    const milestones = workload2.observations ?? [];
+    this.authoredCount = milestones.length;
+    this.observations = [...milestones, ...scenarioDeadlines(workload2, review?.scenarios)].map((observation2) => new ObservationMeasurements(observation2, workload2.deadlineMs));
   }
   addRun(workload2, horizon, window) {
     const { counts, readiness } = workload2;
@@ -6984,13 +7151,13 @@ var WorkloadMeasurements = class {
     else this.firstFailures += 1;
   }
   summary(id3, sampling) {
-    const { arrivals, observed, eligible } = this.counts;
+    const { arrivals, observed: observed2, eligible } = this.counts;
     const { n: repairs, mean: mttrMs } = this.repair.interval(sampling);
     const meanLatency = this.meanLatency.interval(sampling, { minimum: 0 });
     return {
       id: id3,
       ...this.counts,
-      unobserved: arrivals - observed,
+      unobserved: arrivals - observed2,
       rightCensored: arrivals - eligible,
       latency: this.latency.durations(),
       deadlineProbability: this.deadlineProbability.interval(sampling, probabilityBounds),
@@ -7008,7 +7175,10 @@ var WorkloadMeasurements = class {
       censoredRepairs: this.censoredRepairs,
       assertions: this.assertions.map((assertion2) => assertion2.summary()),
       ...meanLatency.n > 0 && { meanLatency },
-      ...this.observations.length > 0 && { observations: this.observations.map((observation2) => observation2.summary(sampling)) }
+      ...this.authoredCount > 0 && { observations: this.observations.slice(0, this.authoredCount).map((item) => item.summary(sampling)) },
+      ...this.observations.length > this.authoredCount && {
+        scenarioDeadlines: this.observations.slice(this.authoredCount).map((item) => item.summary(sampling))
+      }
     };
   }
 };
@@ -7125,7 +7295,7 @@ var Measurements = class {
       connector2.reference,
       new ConnectorMeasurements(connector2.elements)
     ]));
-    this.workloads = new Map(model.workloads.map((workload2) => [workload2.id, new WorkloadMeasurements(workload2)]));
+    this.workloads = new Map(model.workloads.map((workload2) => [workload2.id, new WorkloadMeasurements(workload2, model.review)]));
   }
   addRun(hosts, workloads2, horizon, window) {
     let energy = 0;
@@ -7739,8 +7909,11 @@ var SimulationRun = class {
     if (!packet.workload) return;
     const { definition, counts, observations, latency } = packet.workload;
     if (packet.cohort && observations) {
-      const observed = observations.observe(address, packet, this.now);
-      if (output && observed) output.observations = observed;
+      const observed2 = observations.observe(address, packet, this.now);
+      if (output && observed2) {
+        const milestones = observed2.filter((item) => !item.id.startsWith("@"));
+        if (milestones.length) output.observations = milestones;
+      }
     }
     if (packet.assertionMatches) {
       for (const [index, assertion2] of definition.assertions.entries()) {
@@ -8013,8 +8186,8 @@ function unreachableOutputs(model, summaries, reachable) {
     const { id: workloadId, target, completion, requestClass } = definitions.get(summary.id);
     const hasPath = (output) => reachable(target, output, () => true, requestClass);
     if (summary.arrivals && !summary.observed && !hasPath(completion)) unreachable.push({ workloadId });
-    for (const { id: id3, output, applicable, observed } of summary.observations ?? []) {
-      if (applicable && !observed && !hasPath(output)) unreachable.push({ workloadId, milestoneId: id3 });
+    for (const { id: id3, output, applicable, observed: observed2 } of summary.observations ?? []) {
+      if (applicable && !observed2 && !hasPath(output)) unreachable.push({ workloadId, milestoneId: id3 });
     }
   }
   return unreachable;
@@ -8790,11 +8963,26 @@ function runSweep(model, sweep, analyze) {
 // js/architecture-studio/architecture-review.ts
 var isRecord3 = (value) => Boolean(value && typeof value === "object" && !Array.isArray(value));
 var identifier3 = (value) => typeof value === "string" && /^[A-Za-z][A-Za-z0-9_-]{0,39}$/.test(value);
+var validText = (value, limit = 2e3) => typeof value === "string" && value.trim().length > 0 && value.length <= limit;
+function validCriteria(value) {
+  if (!Array.isArray(value) || value.length > 64) return false;
+  const ids = /* @__PURE__ */ new Set();
+  for (const row3 of value) {
+    if (!isRecord3(row3) || !identifier3(row3.id) || ids.has(row3.id)) return false;
+    ids.add(row3.id);
+    if (row3.markdown !== void 0) {
+      if (!validText(row3.markdown, 32e3) || criterionParts.some(({ key }) => row3[key] !== void 0)) return false;
+    } else if (!criterionParts.every(({ key }) => validText(row3[key]))) return false;
+  }
+  return true;
+}
 function reviewIssues(review) {
   if (review === void 0) return [];
   if (!isRecord3(review)) return [{ path: "review", message: "Provide an architecture review record." }];
   const issues = [];
-  for (const [section, { fields, noun }] of Object.entries(reviewSections)) {
+  for (const [section, schema] of Object.entries(reviewSections)) {
+    const { fields, noun } = schema;
+    const extensions = "extensions" in schema ? schema.extensions : [];
     const items = review[section];
     if (items === void 0) continue;
     const path2 = `review.${section}`;
@@ -8810,10 +8998,10 @@ function reviewIssues(review) {
         return;
       }
       ids.add(item.id);
-      for (const { key, type, label, required: required5 } of fields) {
+      for (const { key, type, label, required: required5 } of [...fields, ...extensions]) {
         const value = item[key];
         if (value === void 0 && !required5) continue;
-        const valid = type === "list" ? Array.isArray(value) && value.length <= 64 && value.every(identifier3) && new Set(value).size === value.length : type === "integer" ? typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 64 : type === "text" ? typeof value === "string" && value.trim().length > 0 && value.length <= 2e3 : identifier3(value);
+        const valid = type === "list" ? Array.isArray(value) && value.length <= 64 && value.every(identifier3) && new Set(value).size === value.length : type === "integer" ? typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 64 : type === "story" ? isRecord3(value) && storyParts.every(({ key: key2 }) => validText(value[key2])) : type === "criteria" ? validCriteria(value) : type === "markdown" ? validText(value, 32e3) : type === "metric" ? typeof value === "string" && Object.hasOwn(scenarioMetrics, value) : type === "number" ? typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1e12 && (key !== "deadlineMs" || value >= 1e-6) && (key !== "threshold" || !["on-time", "readiness"].includes(String(item.metric)) || value <= 100) : type === "text" ? validText(value) : identifier3(value);
         if (!valid) issues.push({ path: `${at}.${key}`, message: `Check \u201C${label}\u201D on ${item.id}.` });
       }
     });
@@ -8842,7 +9030,7 @@ function assessArchitectureReview(model) {
   for (const item of modules) {
     checkChain("modules", item, byId, (row3) => row3.parent, "Module decomposition");
     checkChain("modules", item, byId, (row3) => row3.specializes, "Module specialization");
-    for (const id3 of item.realizes ?? []) if (!types.has(id3)) add("modules", item.id, `Component type ${id3} is missing from the Library.`);
+    for (const id3 of item.realizes ?? []) if (!types.has(id3)) add("modules", item.id, `Component type ${id3} is not defined in Components.`);
     for (const id3 of item.uses ?? []) {
       const other = byId.get(id3);
       if (!other) add("modules", item.id, `Module ${id3} is missing.`);
@@ -8853,6 +9041,9 @@ function assessArchitectureReview(model) {
   }
   for (const scenario of scenarios) {
     checkChain("scenarios", scenario, goals, (row3) => row3.parent, "Utility tree");
+    if (scenario.requirement && !model.review?.requirements?.some((item) => item.id === scenario.requirement)) {
+      add("scenarios", scenario.id, `Functional requirement ${scenario.requirement} is missing.`);
+    }
     const load = model.workloads.find((row3) => row3.id === scenario.workload);
     if (scenario.workload && !load) add("scenarios", scenario.id, `Workload ${scenario.workload} is missing.`);
     else if (scenario.milestone && !load?.observations?.some((row3) => row3.id === scenario.milestone)) {
@@ -9008,6 +9199,20 @@ function inspectArchitecture(model) {
   const elaborated = elaborateArchitecture2(model);
   return { ...elaborated, ...buildDefinitionGraph(elaborated, model) };
 }
+function singlePointsOfFailure(design) {
+  const { model, namedConnectors, network } = requireModel(design, true);
+  const reachable = compileReachability(model, namedConnectors, network);
+  return model.workloads.map(({ id: id3, target, completion, requestClass }) => {
+    const ready = (host2, component2) => reachable(target, completion, (h) => h !== host2, requestClass, (c) => c !== component2);
+    if (!ready()) return { id: id3, reachable: false, hosts: [], components: [] };
+    return {
+      id: id3,
+      reachable: true,
+      hosts: model.hosts.filter((h) => !ready(h.id)).map((h) => h.id),
+      components: model.instances.filter((c) => !ready(void 0, c.id)).map((c) => c.id)
+    };
+  });
+}
 function planTactic2(model, request) {
   try {
     return planAuthoredTactic(model, requireModel(model), request);
@@ -9072,6 +9277,7 @@ export {
   architectureDslUsesFullDocument,
   assessArchitectureReview,
   capacityBounds,
+  checkScenario,
   classifyElements,
   connectorElements,
   connectorLabel,
@@ -9098,7 +9304,9 @@ export {
   printDesignDsl,
   randomStream,
   routingLibrary,
+  scenarioChecks,
   settingTargets,
+  singlePointsOfFailure,
   siteOf,
   siteTable,
   styleProfiles,

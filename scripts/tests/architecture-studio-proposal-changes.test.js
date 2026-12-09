@@ -158,3 +158,16 @@ test('renaming a component preserves explicit review of every dependent endpoint
   assert.deepEqual(validateArchitecture(withEndpoints), []);
   assert.deepEqual(plan.merge(() => true), after);
 });
+
+test('a proposal that adds a responsibility offers it as one change of its type, which can be taken alone', async () => {
+  const { proposalChanges } = await proposal;
+  const earlier = { types: [{ id: 'Decoder', purpose: 'Decodes frames', responsibilities: [{ kind: 'knows', text: 'the scheme' }] }] };
+  const later = structuredClone(earlier);
+  later.types[0].responsibilities.push({ kind: 'does', text: 'recovers the telemetry each frame carries' });
+  later.types[0].purpose = 'Turns frames into telemetry';
+  const plan = proposalChanges(earlier, later);
+  assert.deepEqual(plan.changes.map(change => change.label),
+    ['Component type Decoder · purpose', 'Component type Decoder · responsibilities']);
+  const added = choose(plan, change => change.path === 'responsibilities');
+  assert.deepEqual(added.types[0], { ...earlier.types[0], responsibilities: later.types[0].responsibilities });
+});

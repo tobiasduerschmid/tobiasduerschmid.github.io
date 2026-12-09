@@ -600,6 +600,7 @@ info_nav_title: "Browser storage"
   </button>
 
   <h3 id="architecture-studio">Architecture Studio draft, preferences and Python work</h3>
+  <p>The <a href="{{ '/SEBook/tools/architecture-studio-tour' | relative_url }}">Architecture Studio guided tour</a> stores nothing: it neither reads nor changes your draft, your overlay and Auto-run choices, or any assistant data listed here.</p>
   <table class="storage-table" data-category="architecture-studio" aria-labelledby="architecture-studio">
     <thead>
       <tr>
@@ -612,9 +613,14 @@ info_nav_title: "Browser storage"
     <tbody>
       <tr data-storage="localStorage" data-key="architecture-studio-draft">
         <td class="storage-key">architecture-studio-draft</td>
-        <td>The current <a href="{{ '/SEBook/tools/architecture-studio' | relative_url }}">Architecture Studio</a> project, saved in the Studio language when you edit it. The project includes its architecture, experiment inputs, diagram positions, named versions and notes, and whether its assistant is enabled. You can export and import these project settings with the design. Saved provider keys stay in the separate encrypted store described below.</td>
+        <td>The current <a href="{{ '/SEBook/tools/architecture-studio' | relative_url }}">Architecture Studio</a> project, saved in the Studio language when you edit it. The project includes its architecture, functional requirements, quality attribute scenarios and model links, experiment inputs, diagram positions, named versions and notes, and whether its assistant is enabled. You can export and import these project settings with the design. Saved provider keys stay in the separate encrypted store described below.</td>
         <td class="status-cell"></td>
         <td class="action-cell"></td>
+      </tr>
+      <tr data-storage="localStorage" data-key="architecture-studio-spending">
+        <td class="storage-key">architecture-studio-spending</td>
+        <td>Architecture Studio’s project titles, estimated spending, counts of unpriced requests and optional budgets in this browser. Stored until cleared. Deleting this entry resets all Studio spending and budget limits. Public Models.dev and fallback LiteLLM (GitHub) catalogs are fetched without credentials or project data.</td>
+        <td class="status-cell"></td><td class="action-cell"></td>
       </tr>
       <tr data-storage="localStorage" data-key="architecture-studio-auto-run">
         <td class="storage-key">architecture-studio-auto-run</td>
@@ -630,7 +636,7 @@ info_nav_title: "Browser storage"
       </tr>
       <tr data-storage="cookie" data-key="architecture-studio-assistant-connection">
         <td class="storage-key">architecture-studio-assistant-connection</td>
-        <td>The provider and model ID you chose in Assistant options, including a custom or account-specific model. Opening chat uses this selection to find the matching encrypted key in this browser. Saved for one year across the site with SameSite=Lax and Secure on HTTPS.</td>
+        <td>The provider, model ID and optional reasoning effort you chose in ThinkMate options, including a custom or account-specific model. Opening chat uses this selection to find the matching encrypted key in this browser. For Free via OpenRouter, the cookie remembers the free route and you sign in again after reloading. Saved for one year across the site with SameSite=Lax and Secure on HTTPS.</td>
         <td class="status-cell"></td><td class="action-cell"></td>
       </tr>
       <tr data-storage="cookie" data-key="architecture-studio-assistant-auto-read">
@@ -688,9 +694,13 @@ info_nav_title: "Browser storage"
       open page. If you choose to save it, the <code>architecture-studio-credentials</code> IndexedDB
       database holds a passphrase-encrypted record for that provider in the <code>providers</code> store.
       Opening chat after a reload prompts for the saved provider’s passphrase. Minimizing chat keeps an unlocked key in this tab.
-      When you ask the assistant for help, the browser
-      sends the conversation context, design and requested simulation evidence directly to the provider you select.
-      Listing models authenticates with that provider using your key. Reading a reply with an online
+      With <strong>Free via OpenRouter</strong>, sign-in creates a key on your OpenRouter account. Studio keeps its copy only in memory.
+      Disconnect or reload to release it. To revoke the key on OpenRouter, use <a href="https://openrouter.ai/settings/keys">OpenRouter key settings</a>.
+      Chats, descriptions and drafts stay in memory for this version and provider. Reloading, changing versions or projects, or disabling the assistant resets them.
+      When you ask for help, the browser sends the current chat name and context, design (including requirements), current view and selection, errors you choose to share and requested simulation evidence directly to the provider you select.
+      The assistant can also list chat names and read completed messages and timestamps from other chats for this version and provider. The reply shows which chats it read.
+      Clearing history removes the local conversation. It cannot retract material already sent to a provider or quoted in another chat.
+      OpenRouter forwards requests to a model provider. Listing models authenticates with the selected service using your key. Reading a reply with an online
       browser voice may send the reply text to that voice service.
       Deleting the encrypted copies here affects this browser. Close open Studio tabs to release
       in-memory keys, or revoke the key with your provider.
@@ -770,6 +780,7 @@ info_nav_title: "Browser storage"
       instructions / debugger / output / UML pop-out windows (channel names
       <code>ttsync-&lt;path&gt;-&lt;session&gt;</code>, <code>uml-sync-&lt;path&gt;</code>).
       UML messages also synchronize the current Design focus or Implementation details view.
+      Architecture Studio uses <code>studio-openrouter-&lt;state&gt;</code> during free sign-in to return a one-time authorization code to the requesting tab. The key stays out of this channel.
       Messages live only while at least one of the windows is open and are not written to disk.
       The browser-based Linux VM (v86) also uses a <code>v86-inbrowser-&lt;n&gt;</code> channel for
       its virtual networking; same lifetime, no persistence.
@@ -1220,7 +1231,7 @@ info_nav_title: "Browser storage"
   });
 
   document.getElementById('cookies-delete-studio-keys').addEventListener('click', async function () {
-    if (!await confirmDeletion('Delete the encrypted OpenAI and Anthropic keys saved in this browser?')) return;
+    if (!await confirmDeletion('Delete the encrypted OpenAI, Anthropic and OpenRouter keys saved in this browser?')) return;
     await runStorageDeletion(this, deleteStudioKeys, 'Saved Architecture Studio keys deleted');
   });
 

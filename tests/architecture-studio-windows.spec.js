@@ -7,17 +7,17 @@ const studioIn = page => page.getByRole('region', { name: 'Architecture Studio w
 const canvas = studio => studio.getByRole('region', { name: 'Diagram canvas', exact: true });
 const viewBar = studio => studio.getByRole('group', { name: 'Studio views', exact: true });
 const popOutAction = studio => studio.getByRole('menuitem', { name: 'Pop out view', exact: true });
-const chatIn = area => area.getByRole('region', { name: 'Architecture assistant', exact: true });
+const chatIn = area => area.getByRole('region', { name: 'ThinkMate', exact: true });
 const composer = chat => chat.getByRole('textbox', { name: 'Message', exact: true });
 
 async function connectChat(studio) {
   await openMenu(studio);
   await studio.getByLabel('Enable AI assistant for this project').check();
   await closeMenu(studio);
-  await button(studio, 'Open assistant chat').click();
+  await button(studio, 'Open ThinkMate chat').click();
   const chat = chatIn(studio);
-  await button(chat, 'Assistant options').click();
-  const options = studio.page().getByRole('dialog', { name: 'Assistant options', exact: true });
+  await button(chat, 'ThinkMate options').click();
+  const options = studio.page().getByRole('dialog', { name: 'ThinkMate options', exact: true });
   await options.getByLabel('API key', { exact: true }).fill('test-only-window-key');
   await button(options, 'Use key').click();
   await expect(button(options, 'Lock key')).toBeVisible();
@@ -39,7 +39,7 @@ async function popOut(studio) {
   return { popup, linked: studioIn(popup) };
 }
 
-test('desktop chat keeps its conversation visible across views and leaves Properties unobstructed', async ({ page }) => {
+test('a pinned desktop chat keeps its conversation visible across views and leaves Properties unobstructed', async ({ page }) => {
   await page.setViewportSize({ width: 1220, height: 850 });
   const studio = await openStudio(page);
   const chat = await connectChat(studio);
@@ -51,6 +51,7 @@ test('desktop chat keeps its conversation visible across views and leaves Proper
   await composer(chat).press('Enter');
   await expect(chat.getByText(reply, { exact: true })).toBeVisible();
   await composer(chat).fill('What is the longest queue?');
+  await button(chat, 'Pin chat across activities').click();
 
   await chooseView(studio, 'Deployment');
   await button(canvas(studio), 'Compute').press('Enter');
@@ -68,7 +69,7 @@ test('desktop chat keeps its conversation visible across views and leaves Proper
   await expect(studio.getByRole('heading', { name: 'Model DSL', exact: true })).toBeVisible();
   await button(studio, 'Back to the diagram').click();
   await chat.evaluate(window => { window.scrollTop = window.scrollHeight; });
-  await expect(button(chat, 'Assistant options')).toBeInViewport({ ratio: 1 });
+  await expect(button(chat, 'ThinkMate options')).toBeInViewport({ ratio: 1 });
   await expect(composer(chat)).toBeInViewport({ ratio: 1 });
   await expect(composer(chat)).toHaveValue('What is the longest queue?');
   await expect(chat.getByRole('log')).toContainText(question);
@@ -84,7 +85,7 @@ test('phone Properties takes priority while chat keeps its draft and finishes re
   await page.route(provider, async route => { await pending; await answer(route, 'Measure decoder throughput.'); });
   await composer(chat).fill('What should I measure?');
   await composer(chat).press('Enter');
-  await expect(chat.getByText('Waiting for the assistant…', { exact: true })).toBeVisible();
+  await expect(chat.getByText(/considering your question/i)).toBeVisible();
   await composer(chat).fill('A follow-up draft');
   try {
     await openMenu(studio, 'Find');
@@ -251,7 +252,7 @@ test('detaching and returning chat keeps the same pending request, draft, creden
     button(chat, 'Pop out chat').click(),
   ]);
   const remote = chatIn(popup);
-  await expect(remote.getByText('Waiting for the assistant…', { exact: true })).toBeVisible();
+  await expect(remote.getByText(/considering your question/i)).toBeVisible();
   await expect(chat).toBeHidden();
   await answer(requests[0], 'The decoder is the first bottleneck to check.');
   await expect(remote.getByRole('log')).toContainText('The decoder is the first bottleneck to check.');

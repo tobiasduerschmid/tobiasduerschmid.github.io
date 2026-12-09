@@ -1,0 +1,83 @@
+<section class="studio-float studio-tour-panel narration-bar-theme" id="architecture-studio-tour" data-studio-float="tour" data-studio-tour-panel aria-label="Guided tour"{% if jekyll.environment == 'development' or jekyll.environment == 'test' %} data-studio-tour-warnings{% endif %} hidden>
+  <div class="studio-tour-head">
+    <p class="studio-tour-step" data-studio-tour-step></p>
+    <button type="button" class="studio-tour-more" data-studio-tour-more aria-expanded="false">More</button>
+    <a class="studio-tour-exit" href="{{ '/SEBook/tools/architecture-studio' | relative_url }}" data-studio-tour-open-studio hidden>Open the Studio</a>
+    <a class="studio-tour-exit" href="{{ '/SEBook/tools/architecture-studio' | relative_url }}" data-studio-tour-exit>Exit tour</a>
+    <button type="button" class="studio-tour-hide" data-studio-tour-hide aria-expanded="true" aria-controls="architecture-studio-tour-body">Hide tour panel</button>
+  </div>
+  <div class="studio-tour-body" id="architecture-studio-tour-body">
+    <p class="studio-tour-about" data-studio-tour-about></p>
+    <p class="studio-tour-subtitle" data-studio-tour-subtitle aria-live="polite"></p>
+    <p class="studio-tour-differs" data-studio-tour-differs hidden>Your design differs from the tour's, so your numbers can differ from the ones you hear.</p>
+    <p class="studio-tour-message" data-studio-tour-message hidden></p>
+    {%- comment -%}
+      Your turn: the old free text (try), or a turn's task, checks and questions (task, js/architecture-studio/editor-tour-turn.mjs).
+      It scrolls when it is taller than its room, so it can take focus; turn-status says each check that turns Done.
+    {%- endcomment %}
+    <div class="studio-tour-turn" role="group" aria-labelledby="architecture-studio-tour-turn" tabindex="0" data-studio-tour-turn hidden>
+      <h2 class="studio-tour-turn-heading" id="architecture-studio-tour-turn">Your turn</h2>
+      <p data-studio-tour-try></p>
+      <div class="studio-tour-task" data-studio-tour-task hidden></div>
+      <button type="button" class="studio-tour-read-again" data-studio-tour-read-again hidden>Read the task again</button>
+      <p class="sr-only" role="status" data-studio-tour-turn-status></p>
+    </div>
+    <p class="studio-tour-not-combined" data-studio-tour-not-combined hidden></p>
+    <p class="studio-tour-kept" data-studio-tour-kept hidden>Your changes are kept. <button type="button" data-studio-tour-restore>Put the tour's design back</button></p>
+    <div class="studio-tour-confirm" role="group" aria-labelledby="architecture-studio-tour-confirm-text" data-studio-tour-confirm hidden>
+      <p id="architecture-studio-tour-confirm-text" data-studio-tour-confirm-text></p>
+      <div class="studio-tour-confirm-actions">
+        <button type="button" class="studio-primary" data-studio-tour-confirm-yes></button>
+        <button type="button" data-studio-tour-confirm-no></button>
+      </div>
+    </div>
+  </div>
+  <p class="sr-only" role="status" data-studio-tour-status></p>
+  {%- comment -%}
+    The control bar is the narration players' (_includes/narration-player-controls.html, css/narration-control-bar.css):
+    the position line with a segment per step, then playback on the left (the main button, back and forward 5 seconds,
+    Previous step, Replay step, the time) and the tour's view on the right (Steps, Transcript, Speed, mute).
+  {%- endcomment %}
+  <div class="studio-tour-controls nja-controls" role="group" aria-label="Tour controls" data-studio-tour-controls>
+    <div class="vn-timeline studio-tour-timeline">
+      <div class="vn-timeline-track">
+        <div class="vn-timeline-segments" aria-hidden="true" data-studio-tour-segments></div>
+        <label class="nja-seek-label"><span class="sr-only">Tour position</span><input type="range" class="nja-seek" min="0" max="1" step="0.1" value="0" aria-valuetext="0:00" aria-keyshortcuts="ArrowLeft ArrowRight PageUp PageDown Home End" data-studio-tour-seek disabled></label>
+      </div>
+    </div>
+    <div class="vn-toolbar">
+      <div class="vn-toolbar-group studio-tour-transport">
+        <button type="button" class="studio-tour-main vn-play" id="architecture-studio-tour-play" aria-keyshortcuts="k Space" data-studio-tour-play>{% include player-icon.html name='play' %}<span class="studio-tour-main-name" data-studio-tour-play-name>Start tour</span></button>
+        <button type="button" class="vn-skip" aria-label="Back 5 seconds" aria-keyshortcuts="ArrowLeft" data-studio-tour-skip="-5" hidden>{% include player-icon.html name='back' %}<span aria-hidden="true">5</span></button>
+        <button type="button" class="vn-skip" aria-label="Forward 5 seconds" aria-keyshortcuts="ArrowRight" data-studio-tour-skip="5" hidden>{% include player-icon.html name='forward' %}<span aria-hidden="true">5</span></button>
+        <button type="button" class="vn-track" aria-label="Previous step" title="Previous step" data-studio-tour-previous hidden>{% include player-icon.html name='previous' %}</button>
+        <button type="button" class="studio-tour-text-button" data-studio-tour-replay hidden>Replay step</button>
+        <span class="nja-time" data-studio-tour-time></span>
+      </div>
+      <div class="vn-toolbar-group vn-view-controls">
+        <details class="studio-popover studio-tour-steps">
+          <summary>Steps</summary>
+          <div class="studio-popover-body studio-tour-steps-body">
+            <p class="studio-tour-steps-current" data-studio-tour-steps-current></p>
+            <ol class="studio-tour-step-list" aria-label="Tour steps" data-studio-tour-step-list></ol>
+          </div>
+        </details>
+        <details class="studio-popover studio-tour-transcript">
+          <summary>Transcript</summary>
+          <div class="studio-popover-body studio-tour-transcript-text" role="region" aria-label="Transcript" tabindex="0" data-studio-tour-transcript></div>
+        </details>
+        <span class="studio-tour-speed">
+          <label for="architecture-studio-tour-speed">Speed</label>
+          <select id="architecture-studio-tour-speed" data-studio-tour-speed>
+            <option value="0.75">0.75×</option>
+            <option value="1" selected>1×</option>
+            <option value="1.25">1.25×</option>
+            <option value="1.5">1.5×</option>
+          </select>
+        </span>
+        <button type="button" class="vn-mute" aria-label="Mute narration" title="Mute narration" data-studio-tour-sound hidden>{% include player-icon.html name='sound' %}</button>
+      </div>
+    </div>
+  </div>
+</section>
+<script type="application/json" data-studio-tour-spec>{{ site.data.studio_tours[page.studio_tour] | jsonify | replace: '</', '<\/' }}</script>

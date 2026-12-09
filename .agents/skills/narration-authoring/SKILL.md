@@ -334,6 +334,9 @@ follow the [song audio description workflow](../song-video/SKILL.md#render-audio
    Drama 3 server and Whisper on Apple silicon; an unregistered ID is a Kokoro
    voice needing `--model` and `--voices`. Setup and review are in
    `docs/narration-format.md#speech-engines`. Topic discovery is automatic.
+   Guided tours of Architecture Studio render with `--tour <id>` instead
+   (`docs/architecture-studio-tour-audio.md`); they never go under
+   `_data/narrations/`.
    Regenerate audio, captions, script, and timing together; the per-cue cache in
    `~/.cache/sebook-narration/<id>` keeps unchanged cues as published.
 4. Listen to every cue the renderer lists for review. Re-render a dropped or

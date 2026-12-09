@@ -16,7 +16,7 @@ const topics = {
   compare: ['comparing versions',
     'Save a version before a change, then compare the versions. Every version runs with the reference version’s run settings, so differences come from the designs.'],
   review: ['architecture review records',
-    'A quality scenario can link a stakeholder’s target to a measured output. A decision records a choice and its tradeoffs. A static module records source dependencies and their intended layers.'],
+    'A quality attribute scenario can link a stakeholder’s target to a measured output. A decision records a choice and its tradeoffs. A static module records source dependencies and their intended layers.'],
 };
 
 export function studioHint(topic) {

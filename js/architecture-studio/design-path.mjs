@@ -1,5 +1,8 @@
 import { diagramProblems } from './diagram-issues.mjs';
 import { memberDefinition } from './diagram-projection.mjs';
+import {
+  isAvailabilityView, isMonitoringConnector, isMonitoringTypePort, isWatchdog, shownLocation,
+} from './monitoring-filter.mjs';
 
 /*
  * Where a design stands in the modeling method, and what to do next. Reads an authored design, its
@@ -8,8 +11,9 @@ import { memberDefinition } from './diagram-projection.mjs';
  */
 
 const stepLabels = new Map([
-  ['components', 'Components'], ['connectors', 'Connectors'], ['behavior', 'Behavior'], ['deployment', 'Deployment'],
-  ['workload', 'Workload'], ['simulate', 'Simulate'], ['improve', 'Improve'],
+  ['requirements', 'Requirements'], ['types', 'Component types'], ['architecture', 'Architecture'],
+  ['availability', 'Availability'], ['deployment', 'Deployment'], ['workload', 'Workload'], ['simulate', 'Simulate'],
+  ['improve', 'Improve'],
 ]);
 
 const only = list => (list?.length === 1 ? list[0] : undefined);
@@ -37,6 +41,23 @@ const add = (label, view, tool) => ({ label, kind: 'add', view, tool });
 const open = (label, view) => ({ label, kind: 'view', view });
 const locate = (label, target) => ({ label, kind: 'locate', target });
 const run = () => ({ label: 'Run simulation', kind: 'run' });
+const defineType = () => add('Define a component type', 'library', 'component');
+// Watchdog types are added in Availability and are no component type of the work.
+const componentTypesOf = model => model.types.filter(type => !type.watch);
+
+/** The design's first component type (not a watchdog type), the one a first component is placed of; undefined without one. */
+export function firstComponentType(model) {
+  return componentTypesOf(model)[0];
+}
+
+// Place one component of the first component type, or define a type first while there is none.
+const placeOrDefine = first => (first ? add('Place a component', 'topology', `type:${first.id}`) : defineType());
+
+/** The second call to action of the empty Architecture's start card: the Architecture step's own first action. */
+export function startCardAction(model) {
+  return placeOrDefine(firstComponentType(model));
+}
+const editType = typeId => locate(`Edit ${typeId}`, { view: { kind: 'library' }, kind: 'node', id: `type:${typeId}` });
 const count = (amount, noun) => `${amount} ${noun}${amount === 1 ? '' : 's'}`;
 
 function joinNames(names) {
@@ -44,51 +65,71 @@ function joinNames(names) {
 }
 
 const issueCollections = new Map([
-  ['connections', 'connectors'], ['connectorInstances', 'connectors'], ['hosts', 'deployment'],
+  ['connections', 'architecture'], ['connectorInstances', 'architecture'], ['hosts', 'deployment'],
   ['networkLinks', 'deployment'], ['sites', 'deployment'], ['siteLinks', 'deployment'], ['workloads', 'workload'], ['experiment', 'workload'],
 ]);
 
-/** A run-blocking issue points at the one step whose element causes it. */
-function issueStep(issue) {
-  if (issue.missingHandler) return 'behavior';
+/** Whether a located problem is on a watchdog, a monitoring connector or one of their lines, which Availability shows. */
+function concernsMonitoring(model, problem) {
+  const [target] = problem?.targets ?? [];
+  return Boolean(target) && isAvailabilityView(shownLocation(model, target).view);
+}
+
+/** A run-blocking issue points at the one step whose element causes it; `problem` is where the diagrams show it. */
+function issueStep(model, issue, problem) {
+  if (issue.missingHandler) return 'types';
   if (issue.networkRoute || issue.networkSites) return 'deployment';
-  return issueCollections.get(/^(?:assemblyLibrary\[\d+\]\.)?(\w+)/.exec(issue.path)?.[1]);
+  if (/^types\[\d+\]\.(watch|heartbeats)/.test(issue.path)) return 'availability';
+  const step = issueCollections.get(/^(?:assemblyLibrary\[\d+\]\.)?(\w+)/.exec(issue.path)?.[1]);
+  return step === 'architecture' && concernsMonitoring(model, problem) ? 'availability' : step;
 }
 
 function readFacts(model, issues, runState) {
-  const members = [...model.instances, ...(model.assemblies ?? [])];
-  const connectorInstances = model.connectorInstances ?? [];
+  // Architecture counts what its view shows: no watchdog, no monitoring connector, no line to a watchdog.
+  const watchdogIds = new Set(model.instances.filter(item => isWatchdog(model, item)).map(item => item.id));
+  const atWatchdog = address => watchdogIds.has(address.split('.')[0]);
+  const members = [...model.instances.filter(item => !watchdogIds.has(item.id)), ...(model.assemblies ?? [])];
+  const connections = model.connections.filter(link => !atWatchdog(link.from) && !atWatchdog(link.to));
+  const connectorInstances = (model.connectorInstances ?? []).filter(item => !isMonitoringConnector(model, item));
   const located = diagramProblems(model, issues);
   const problems = new Map();
   for (const [index, issue] of issues.entries()) {
-    const step = issueStep(issue);
+    const step = issueStep(model, issue, located[index]);
     if (step) problems.set(step, [...(problems.get(step) ?? []), located[index]]);
   }
-  const typesInUse = new Set([model, ...(model.assemblyLibrary ?? [])].flatMap(scope => (scope.instances ?? []).map(item => item.type)));
+  // Watchdog types belong to Availability: their Watch is their behavior, so they have no rule of their own.
+  const componentTypes = componentTypesOf(model);
+  const scopeInstances = [model, ...(model.assemblyLibrary ?? [])].flatMap(scope => scope.instances ?? []);
   return {
-    model, members, problems, run: runState, typesInUse,
-    memberTypes: new Set(members.map(item => ('definition' in item ? `assembly:${item.definition}` : item.type))).size,
-    connectorCount: model.connections.length + connectorInstances.length,
-    attached: model.connections.length > 0 || connectorInstances.some(item => item.attachments?.length),
-    starterTypes: model.types.filter(type => typesInUse.has(type.id) && isStarterBehavior(type)).map(type => type.id),
+    model, members, problems, run: runState, componentTypes,
+    connectorCount: connections.length + connectorInstances.length,
+    attached: connections.length > 0 || connectorInstances.some(item => item.attachments?.length),
+    starterTypes: componentTypes.filter(isStarterBehavior).map(type => type.id),
+    typesWithoutRule: componentTypes.filter(type => !type.handlers?.length).map(type => type.id),
+    typesWithoutResponsibilities: componentTypes.filter(type => !type.purpose && !type.responsibilities?.length).map(type => type.id),
+    failureTimes: [...scopeInstances, ...model.hosts].filter(item => (item.mttfMs ?? null) !== null).length,
+    watchdogs: scopeInstances.filter(item => isWatchdog(model, item)).length,
   };
 }
 
-function problemGuidance(step) {
+/** A step's guidance while problems need attention there: the first problem, and its action or else `fallback`. */
+function problemGuidance(step, fallback) {
   return facts => {
     const [first, ...others] = facts.problems.get(step);
     const [action] = first.actions;
     return {
       status: count(others.length + 1, 'problem'),
       advice: first.message,
-      action: action ? locate(action.label, action.target) : open('Open Architecture', 'topology'),
+      action: action ? locate(action.label, action.target) : fallback,
     };
   };
 }
 
 function firstOutputPort({ model, members }) {
   for (const member of members) {
-    const port = memberDefinition(model, member)?.outputs[0];
+    // Monitoring ports (echo, heartbeat) are Availability's: Architecture does not show them.
+    const definition = memberDefinition(model, member);
+    const port = definition?.outputs.find(output => !isMonitoringTypePort(model, definition.id, output.id));
     if (!port) continue;
     const kind = 'definition' in member ? 'assembly' : 'instance';
     return locate(`Show ${member.id}.${port.id}`, { view: { kind: 'topology' }, kind: 'node', id: `${kind}:${member.id}`, port: port.id });
@@ -98,48 +139,86 @@ function firstOutputPort({ model, members }) {
 
 /** What each step says, and offers to do, in each of its states. */
 const guidance = {
-  components: {
+  requirements: {
     todo: () => ({
-      status: 'no components yet',
-      advice: 'Start with the runtime components of your system. Each component is an instance of a component type.',
-      action: add('Add component', 'topology', 'component'),
+      status: 'no requirements yet',
+      advice: 'Describe what a user needs or how well the system should respond. You can link a scenario to the model later.',
+      action: open('Define requirements', 'requirements'),
     }),
-    done: facts => ({
-      status: `${count(facts.members.length, 'component')} of ${count(facts.memberTypes, 'type')}`,
-      advice: 'Add components, or place another instance of a type you already have.',
-      action: open('Open Architecture', 'topology'),
+    done: ({ model: { review } }) => ({
+      status: count(review.requirements?.length ?? 0, 'functional requirement') + ' and ' +
+        count(review.scenarios?.length ?? 0, 'quality attribute scenario'),
+      advice: 'Review the requirements and link quality attribute scenarios to your workloads.',
+      action: open('Open Requirements', 'requirements'),
     }),
   },
-  connectors: {
-    todo: facts => ({
+  types: {
+    todo: () => ({
+      status: 'no component types yet',
+      advice: 'Say which kinds of parts the system has. A component type states what it receives, how long it works, and what it sends.',
+      action: defineType(),
+    }),
+    attention: problemGuidance('types', open('Open Components', 'library')),
+    // A type without a rule first, then the starter behavior, then a type that does not say what it is responsible for.
+    defaults: ({ typesWithoutRule, starterTypes, typesWithoutResponsibilities }) => {
+      if (typesWithoutRule.length) {
+        return {
+          status: `${count(typesWithoutRule.length, 'type')} without a rule`,
+          advice: typesWithoutRule.length === 1
+            ? `${typesWithoutRule[0]} receives nothing yet. Say what it receives, how long it works, and what it sends.`
+            : `${joinNames(typesWithoutRule)} receive nothing yet. Say what each receives, how long it works, and what it sends.`,
+          action: editType(typesWithoutRule[0]),
+        };
+      }
+      if (starterTypes.length) {
+        return {
+          status: `${count(starterTypes.length, 'type')} on the starter behavior`,
+          advice: `${joinNames(starterTypes)} still ${starterTypes.length === 1 ? 'uses' : 'use'} the starter behavior: ` +
+            '10 ms of processing, then one event out. Set the processing times your design assumes.',
+          action: editType(starterTypes[0]),
+        };
+      }
+      const [first] = typesWithoutResponsibilities;
+      return {
+        status: `${count(typesWithoutResponsibilities.length, 'type')} without responsibilities`,
+        advice: `${first} has no responsibilities yet. Say what it must know, do or decide.`,
+        action: editType(first),
+      };
+    },
+    done: facts => ({
+      status: count(facts.componentTypes.length, 'component type'),
+      advice: 'Each component type sets how its components process what they receive.',
+      action: open('Open Components', 'library'),
+    }),
+  },
+  architecture: {
+    todo: facts => (facts.members.length ? {
       status: 'no connectors yet',
       advice: 'Connect an output port to an input port that accepts the same event type: select the + on the output, then the input.',
       action: firstOutputPort(facts),
+    } : {
+      status: 'no components yet',
+      advice: 'Place a component of each type the system needs.',
+      action: placeOrDefine(facts.componentTypes[0]),
     }),
-    attention: problemGuidance('connectors'),
+    attention: problemGuidance('architecture', open('Open Architecture', 'topology')),
     done: facts => ({
-      status: facts.connectorCount ? count(facts.connectorCount, 'connector') : 'none needed yet',
-      advice: 'Connectors carry events from an output port to the input ports that accept them.',
+      status: `${count(facts.members.length, 'component')}, ${count(facts.connectorCount, 'connector')}`,
+      advice: 'Components are instances of your types. Connectors carry events from an output port to the input ports that accept them.',
       action: open('Open Architecture', 'topology'),
     }),
   },
-  behavior: {
-    todo: () => ({
-      status: 'no components yet',
-      advice: 'Behavior belongs to component types. Add a component to create its type.',
-      action: add('Add component', 'topology', 'component'),
-    }),
-    attention: problemGuidance('behavior'),
-    defaults: ({ starterTypes }) => ({
-      status: `${count(starterTypes.length, 'type')} on the starter behavior`,
-      advice: `${joinNames(starterTypes)} still ${starterTypes.length === 1 ? 'uses' : 'use'} the starter behavior: ` +
-        '10 ms of processing, then one event out. Set the processing times your design assumes.',
-      action: locate(`Open ${starterTypes[0]} behavior`, { view: { kind: 'behavior', typeId: starterTypes[0] } }),
+  availability: {
+    attention: problemGuidance('availability', open('Open Availability', 'availability')),
+    defaults: () => ({
+      status: 'nothing can fail',
+      advice: 'No component or host fails in this design. Give one a mean time to failure to see how the design copes.',
+      action: open('Open Availability', 'availability'),
     }),
     done: facts => ({
-      status: `${count(facts.typesInUse.size, 'type')} in use`,
-      advice: 'Each component type sets how its instances process the events they receive.',
-      action: open('Open Library', 'library'),
+      status: `${count(facts.failureTimes, 'failure time')}, ${count(facts.watchdogs, 'watchdog')}`,
+      advice: 'Failure times and watchdogs decide how long the system is up.',
+      action: open('Open Availability', 'availability'),
     }),
   },
   deployment: {
@@ -148,7 +227,7 @@ const guidance = {
       advice: 'Hosts are the machines your components run on. Adding a component creates an automatic host.',
       action: add('Add host', 'deployment-diagram', 'host'),
     }),
-    attention: problemGuidance('deployment'),
+    attention: problemGuidance('deployment', open('Open Deployment', 'deployment-diagram')),
     defaults: () => ({
       status: 'one automatic host',
       advice: 'Every component runs on one automatic host with a single processing lane. Add hosts and lanes to model your hardware.',
@@ -166,7 +245,7 @@ const guidance = {
       advice: 'No workload yet. A workload says how the system is used and what response you need.',
       action: add('Add workload', 'workload-diagram', 'workload'),
     }),
-    attention: problemGuidance('workload'),
+    attention: problemGuidance('workload', open('Open Workloads', 'workload-diagram')),
     done: facts => ({
       status: count(facts.model.workloads.length, 'workload'),
       advice: 'Each workload sets how requests arrive and the response they need.',
@@ -194,15 +273,20 @@ const guidance = {
 
 /** Each step's state; Needs attention means a run-blocking problem points at the step. */
 const stateRules = {
-  components: ({ members }) => (members.length ? 'done' : 'todo'),
-  connectors({ members, attached, problems }) {
-    if (problems.has('connectors')) return 'attention';
+  requirements: ({ model: { review } }) => review?.requirements?.length || review?.scenarios?.length ? 'done' : 'todo',
+  types({ componentTypes, problems, starterTypes, typesWithoutRule, typesWithoutResponsibilities }) {
+    if (!componentTypes.length) return 'todo';
+    if (problems.has('types')) return 'attention';
+    return starterTypes.length || typesWithoutRule.length || typesWithoutResponsibilities.length ? 'defaults' : 'done';
+  },
+  architecture({ members, attached, problems }) {
+    if (!members.length) return 'todo';
+    if (problems.has('architecture')) return 'attention';
     return members.length < 2 || attached ? 'done' : 'todo';
   },
-  behavior({ members, problems, starterTypes }) {
-    if (!members.length) return 'todo';
-    if (problems.has('behavior')) return 'attention';
-    return starterTypes.length ? 'defaults' : 'done';
+  availability({ problems, failureTimes, watchdogs }) {
+    if (problems.has('availability')) return 'attention';
+    return failureTimes || watchdogs ? 'done' : 'defaults';
   },
   deployment({ model: { hosts }, problems }) {
     if (!hosts.length) return 'todo';
@@ -229,5 +313,7 @@ export function designPath(model, { issues = [], run: runState = 'none' } = {}) 
     const state = stateRules[id](facts);
     return { id, label, state, ...guidance[id][state](facts) };
   });
-  return { steps, next: nextStep(steps) };
+  // Keep the first step available without interrupting a design that already has runtime components.
+  const suggestions = facts.members.length ? steps.filter(step => step.id !== 'requirements') : steps;
+  return { steps, next: nextStep(suggestions) };
 }

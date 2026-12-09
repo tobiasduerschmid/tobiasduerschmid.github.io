@@ -4,51 +4,26 @@ import {
   fieldGrid, idOptions, node, numberField, readFields, selectField, setOptions, subgroup, wrapField,
 } from './editor-forms.mjs';
 import { choices, disclosure, fieldValues, identifierField } from './diagram-properties-controls.mjs';
-import { authoredScopes } from './diagram-references.mjs';
+import { typeUseCount } from './type-rules.mjs';
 import { siteOf, siteTable, usesSites, watchExpectations } from './analysis.mjs';
 import { messageCrossing } from './diagram-network.mjs';
 import { connectorTypeField } from './diagram-properties-connectors.mjs';
+import { ruleList } from './diagram-properties-rules.mjs';
+import { responsibilitySummary } from './diagram-properties-responsibilities.mjs';
 import { watchedComponentsGroup, watchGroup } from './diagram-properties-watch.mjs';
 import { watchdogMethod } from './watch-edits.mjs';
 import { watchSentence } from './watch-summary.mjs';
 import { isAvailabilityView } from './monitoring-filter.mjs';
 
-const milliseconds = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
-
-function handlerName(handler) {
-  const guards = [handler.state && `in state ${handler.state}`, handler.requestClass && `for class ${handler.requestClass}`];
-  return [handler.input, ...guards.filter(Boolean)].join(' ');
-}
-
 function sharingSentence(model, type) {
-  const users = authoredScopes(model).flatMap(scope => scope.instances).filter(item => item.type === type.id).length;
+  const users = typeUseCount(model, type.id);
   return users === 1 ? `Only this component uses type ${type.id}.` : `Shared by ${users} components of type ${type.id}.`;
 }
 
-/**
- * The instance's type behavior in brief: an editable processing time for each single-outcome handler, a mean for
- * the others. Reads the changed times by handler index; a time edit applies to every instance of the type.
- */
-function typeBehavior(form, model, type) {
-  const group = subgroup(`Behavior of ${type.id}`);
-  const times = new Map();
-  for (const [index, handler] of type.handlers.entries()) {
-    const { outcomes } = handler;
-    if (outcomes.length === 1) {
-      const field = numberField(`Processing time for ${handlerName(handler)} (ms)`, outcomes[0].durationMs);
-      field.control.dataset.studioField = 'processing';
-      times.set(index, field);
-      group.append(field.wrapper);
-    } else {
-      const mean = outcomes.reduce((sum, outcome) => sum + outcome.probability * outcome.durationMs, 0);
-      group.append(node('p', `${handlerName(handler)}: ${outcomes.length} outcomes, mean ${milliseconds.format(mean)} ms`, 'studio-help'));
-    }
-  }
-  if (!type.handlers.length) group.append(node('p', `${type.id} has no handlers yet. Open its behavior to add one.`, 'studio-help'));
+/** The instance's type behavior as sentences, the same rule list as Components shows; an edit applies to every instance of the type. */
+function typeBehavior(form, model, type, host) {
+  const group = ruleList(form, model, type, host.rules, { actions: false });
   group.append(node('p', sharingSentence(model, type), 'studio-help'));
-  form.append(group);
-  return () => Object.fromEntries([...times].filter(([index, field]) => field.read() !== type.handlers[index].outcomes[0].durationMs)
-    .map(([index, field]) => [index, field.read()]));
 }
 
 function scopeHosts(model, view) {
@@ -100,9 +75,12 @@ function instanceProperties(form, record, { model, view, host }) {
     host: selectField(view.assembly ? 'Host role' : 'Assigned host', scopeHosts(model, view), record.host),
     queue: numberField('Waiting capacity', record.queue, { integer: true, max: 10000 }),
   };
-  // The type's processing times, the property a student changes most, sit directly under the type they belong to.
+  // The type's rules, with the processing times a student changes most, sit directly under the type they belong to.
   form.append(fieldGrid({ id: fields.id, type: fields.type }));
-  const readProcessing = typeBehavior(form, model, model.types.find(type => type.id === record.type));
+  const type = model.types.find(item => item.id === record.type);
+  // What the type is responsible for, read-only under its name; it is edited in Components.
+  responsibilitySummary(form, type, host.rules);
+  typeBehavior(form, model, type, host);
   form.append(fieldGrid({ host: fields.host, queue: fields.queue }));
   // Failure and startup, Watch and Watched components concern availability, and the Availability view alone shows them.
   const availability = isAvailabilityView(view);
@@ -118,11 +96,7 @@ function instanceProperties(form, record, { model, view, host }) {
   return () => {
     const values = readFields(fields);
     const sameType = values.type === record.type;
-    const processing = sameType ? readProcessing() : {};
-    return {
-      ...values, ...readLifecycle(), streamId: streamId.read(), ...(Object.keys(processing).length && { processing }),
-      ...(readWatch && sameType && { watch: readWatch() }),
-    };
+    return { ...values, ...readLifecycle(), streamId: streamId.read(), ...(readWatch && sameType && { watch: readWatch() }) };
   };
 }
 

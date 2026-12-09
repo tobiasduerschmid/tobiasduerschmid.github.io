@@ -237,7 +237,7 @@ export function connectorChoices(model, _view, item, style) {
   const current = connectorChoiceOf(item);
   // A monitoring type is listed only on its own connector, so that the field can show it.
   const library = (model.connectorTypes ?? []).filter(type => !isMonitoringType(type) || type.id === current)
-    .map(type => ({ value: type.id, label: `${type.id} (${connectorTypeLabel(type)})`, group: 'Library types' }));
+    .map(type => ({ value: type.id, label: `${type.id} (${connectorTypeLabel(type)})`, group: 'Types of this design' }));
   return inStyleFirst([...drawChoices(), ...library], style).map(choice => ({ ...choice, selected: choice.value === current }));
 }
 

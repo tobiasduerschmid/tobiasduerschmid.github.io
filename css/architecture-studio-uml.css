@@ -22,6 +22,42 @@ html.dark-mode .post-content .architecture-studio svg { filter: none; }
   box-shadow: none;
 }
 
+/* A component type's card in the Components view: wide enough for `port : Event` on both sides and a rule line, and its
+   lines wrap so the card grows rather than clipping. Colors come from the theme and print tokens, as on any component. */
+.architecture-studio .studio-diagram-node[data-kind="type"] { inline-size: 18.5em; }
+.architecture-studio .studio-diagram-port.is-display { cursor: default; }
+.architecture-studio .studio-diagram-port.is-display :is(.studio-diagram-port-name, .studio-diagram-port-event) { display: inline; }
+.architecture-studio .studio-uml-type-rules {
+  display: grid;
+  gap: .2em;
+  margin-block-start: .4em;
+  border-block-start: 1px solid var(--diagram-wire);
+  padding: .35em .33em .1em;
+  line-height: 1.28;
+  overflow-wrap: anywhere;
+}
+.architecture-studio .studio-uml-type-use { color: var(--studio-muted); }
+
+/* What a type is responsible for, as on a CRC card, between its kind line and its ports: the purpose, then one line per
+   responsibility with its kind word (Knows, Does, Decides) in a column of its own and the text wrapping under itself,
+   then the types it works with. The kind is a word, not a color, so it reads the same in light, dark and print. */
+.architecture-studio .studio-uml-type-crc {
+  display: grid;
+  gap: .2em;
+  margin-block-start: .1em;
+  border-block-start: 1px solid var(--diagram-wire);
+  padding: .35em .33em .35em;
+  line-height: 1.28;
+  overflow-wrap: anywhere;
+}
+.architecture-studio .studio-uml-type-duties {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: .12em .5em;
+}
+.architecture-studio .studio-uml-type-duty-kind { font-weight: 600; }
+.architecture-studio .studio-uml-type-more { color: var(--studio-muted); }
+
 /* A connector is an oval, unlike any component: its top and bottom are half-ellipses and its sides stay straight, so
    its ports sit on its edges as a component's do. Its header is centred under the curve, and its last port row keeps
    clear of the lower one. */

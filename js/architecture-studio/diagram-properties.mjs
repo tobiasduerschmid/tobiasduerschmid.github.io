@@ -3,6 +3,8 @@ import { memberConnections } from './diagram-references.mjs';
 import { actions, button, node, subgroup } from './editor-forms.mjs';
 import { behaviorProperties, componentTypeProperties } from './diagram-properties-behavior.mjs';
 import { disclosure } from './diagram-properties-controls.mjs';
+import { ruleList } from './diagram-properties-rules.mjs';
+import { responsibilityList } from './diagram-properties-responsibilities.mjs';
 import { structureProperties } from './diagram-properties-structure.mjs';
 import { experimentProperties, workloadProperties } from './diagram-properties-workload.mjs';
 import { connectorArmsForMember, connectorDefinitionFor, connectorType } from './diagram-connectors.mjs';
@@ -37,7 +39,16 @@ function editSelected(form, item, view, model, activate, host) {
   if (namedConnectorItems.has(item.kind)) return namedConnectorProperties(form, item, view, model, activate);
   if (networkItems.has(item.kind)) return networkProperties(form, item, model);
   if (view.kind === 'behavior') return behaviorProperties(form, item, diagramType(model, view), model);
-  if (item.kind === 'type') return componentTypeProperties(form, item.record);
+  if (item.kind === 'type') {
+    const read = componentTypeProperties(form, item.record);
+    // A type selected in Components is defined here, under its ID: what it is responsible for, then its behavior as
+    // sentences (spec section 3).
+    if (view.kind === 'library') {
+      responsibilityList(form, model, item.record, host.rules);
+      ruleList(form, model, item.record, host.rules, { actions: true });
+    }
+    return read;
+  }
   return workloadProperties(form, item, model, host) ?? structureProperties(form, item, view, model, host);
 }
 
@@ -74,8 +85,9 @@ function nestedActions(item, view, model, host) {
   if (!nestedView) return [];
   if (nestedView.kind === 'connector') return [button('Open connector', () => host.open(nestedView))];
   const behavior = nestedView.kind === 'behavior';
+  // A type in Components opens, is placed and is duplicated from the actions of its rule list.
+  if (behavior && view.kind === 'library' && item.kind === 'type') return [];
   const open = button(behavior ? 'Open behavior' : 'Open assembly', () => host.open(nestedView));
-  if (behavior && view.kind === 'library' && item.kind === 'type') return [open, button('Duplicate type', host.duplicateType)];
   if (behavior) return [open];
   const deployment = button('Open deployment roles', () => host.open({ kind: 'deployment', assembly: nestedView.assembly }));
   return [open, deployment];
@@ -185,6 +197,15 @@ function openInvalidDetails(form) {
 export function mountDiagramProperties(root, host) {
   const live = mountLiveDiagramProperties(root, host);
   let rendered;
+  // The fields of a type's forms that wait to commit (diagram-properties-commit.mjs), one flush per form, flushed with
+  // the live fields.
+  let heldForms = [];
+  const rulesHost = { ...host.rules, hold: flush => { heldForms.push(flush); } };
+  const formHost = { ...host, rules: rulesHost };
+  function flush() {
+    for (const held of heldForms) held();
+    live.flush();
+  }
 
   function render(graph, selection, view, model) {
     const item = selectItem(graph, selection, model);
@@ -202,10 +223,11 @@ export function mountDiagramProperties(root, host) {
     if (reconnect.length) form.append(actions(...reconnect));
     const openers = [...openActions(item, view, model, host), ...host.revealActions(item).map(({ label, run }) => button(label, run))];
     if (openers.length) form.append(actions(...openers));
+    heldForms = [];
     const read = editSelected(form, item, view, model, next => {
       host.select(next);
       root.querySelector('h4')?.focus();
-    }, host);
+    }, formHost);
     if (host.inspection) appendEffectiveValues(form, effectiveValues(item, view, host.inspection()));
     appendTactics(form, item, view, model, host);
     const buttons = [];
@@ -232,7 +254,7 @@ export function mountDiagramProperties(root, host) {
   }
 
   return {
-    flush: live.flush,
+    flush,
     /** The visible label of the selected element's property `field`, or null when the form has no such field. */
     fieldLabel(field) {
       const control = fieldControl(root, field);

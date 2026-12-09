@@ -51,7 +51,8 @@ export function diagramLayers(document) {
   const nodes = document.createElement('div');
   nodes.className = 'studio-diagram-nodes';
   stage.append(nodes, edgeControls);
-  return { stage, links, boundary, boundaryFrame, boundaryTitle, routes, preview, guides, placement, edgeControls, nodes, markerId };
+  const idPrefix = `studio-diagram-${nextDiagram}`;
+  return { stage, links, boundary, boundaryFrame, boundaryTitle, routes, preview, guides, placement, edgeControls, nodes, markerId, idPrefix };
 }
 
 function textSpan(document, className, text) {
@@ -192,7 +193,77 @@ function diagramPort(document, node, port) {
   return { port, control, indicator, pin };
 }
 
-export function diagramNode(document, node) {
+/** A port drawn for display only, as on a type's card: `id : Event` with its pin, and no handle to connect from. */
+function displayPort(document, port) {
+  const row = textSpan(document, 'studio-diagram-port is-display', '');
+  row.dataset.direction = port.direction;
+  row.append(textSpan(document, 'studio-diagram-port-name', port.label));
+  if (port.event) row.append(textSpan(document, 'studio-diagram-port-event', ` : ${port.event}`));
+  row.append(textSpan(document, 'studio-uml-pin', ''));
+  markProposalItem(row, row, port.proposalChange, { compact: true });
+  return { port, element: row };
+}
+
+/** A card's ports beneath its title: inputs in the left column, outputs in the right, each in its own order. */
+function portColumns(document, entries) {
+  const group = document.createElement('div');
+  group.className = 'studio-diagram-ports';
+  for (const direction of ['input', 'output']) {
+    const column = document.createElement('div');
+    column.className = 'studio-diagram-port-column';
+    column.dataset.direction = direction;
+    column.append(...entries.filter(item => item.port.direction === direction).map(item => item.element));
+    group.append(column);
+  }
+  return group;
+}
+
+/**
+ * The rules and the use of a type's card, under a divider. Like the display-only ports, the lines are read once, through
+ * the title's description, so the card's name stays its visible title (WCAG 2.5.3).
+ */
+function typeCardRules(document, node) {
+  const rules = document.createElement('div');
+  rules.className = 'studio-uml-type-rules';
+  rules.append(...node.rules.map(line => textSpan(document, 'studio-uml-type-rule', line)),
+    textSpan(document, 'studio-uml-type-use', node.use));
+  return rules;
+}
+
+/**
+ * What a type's card says of its responsibilities, as on a CRC card, between its kind line and its ports: the purpose,
+ * one line per responsibility led by its kind word in a column of its own, `+ N more`, and the types it works with.
+ * Display-only like the rules: it is read once, through the title's description.
+ */
+function typeCardResponsibilities(document, { purpose, lines, more, collaborators }) {
+  const block = document.createElement('div');
+  block.className = 'studio-uml-type-crc';
+  if (purpose) block.append(textSpan(document, 'studio-uml-type-purpose', purpose));
+  if (lines.length) {
+    const duties = document.createElement('div');
+    duties.className = 'studio-uml-type-duties';
+    for (const { kind, text } of lines) {
+      duties.append(textSpan(document, 'studio-uml-type-duty-kind', kind), textSpan(document, 'studio-uml-type-duty', text));
+    }
+    block.append(duties);
+  }
+  if (more) block.append(textSpan(document, 'studio-uml-type-more', `+ ${more} more`));
+  if (collaborators.length) {
+    const partners = textSpan(document, 'studio-uml-type-partners', '');
+    partners.append(textSpan(document, 'studio-uml-type-duty-kind', 'Works with'), ` ${collaborators.join(', ')}`);
+    block.append(partners);
+  }
+  return block;
+}
+
+/** An element id for `part` of the node, unique per diagram (`idPrefix`) and stable across redraws. */
+const nodePartId = (idPrefix, node, part) => `${idPrefix}-${node.id.replace(/[^A-Za-z0-9_-]/g, '-')}-${part}`;
+
+/**
+ * A card for `node`. `idPrefix` (from diagramLayers) keeps the ids of cards apart when two diagrams show the same
+ * view, as the proposal review does beside the canvas.
+ */
+export function diagramNode(document, node, { idPrefix = 'studio-diagram' } = {}) {
   const card = document.createElement('div');
   card.className = 'studio-diagram-node';
   card.dataset.diagramNode = node.id;
@@ -275,25 +346,33 @@ export function diagramNode(document, node) {
     if (label.tagName === 'BUTTON') label.setAttribute('aria-description', node.tags.join(', '));
   }
 
-  const ports = (node.ports ?? []).map(port => diagramPort(document, node, port));
-  if (ports.length) {
-    const portGroup = document.createElement('div');
-    portGroup.className = 'studio-diagram-ports';
-    for (const direction of ['input', 'output']) {
-      const column = document.createElement('div');
-      column.className = 'studio-diagram-port-column';
-      column.dataset.direction = direction;
-      column.append(...ports.filter(item => item.port.direction === direction).map(item => item.control));
-      portGroup.append(column);
-    }
-    card.append(portGroup);
+  const ports = (node.ports ?? []).filter(port => !port.display).map(port => diagramPort(document, node, port));
+  if (ports.length) card.append(portColumns(document, ports.map(item => ({ port: item.port, element: item.control }))));
+  // A type's card: its responsibilities, its ports for display, its rules and its use, all display-only height (see the
+  // annotations below).
+  const shown = (node.ports ?? []).filter(port => port.display).map(port => displayPort(document, port));
+  const typeLines = [];
+  if (node.responsibilities) typeLines.push(typeCardResponsibilities(document, node.responsibilities));
+  if (shown.length) typeLines.push(portColumns(document, shown));
+  if (node.rules) typeLines.push(typeCardRules(document, node));
+  if (typeLines.length) {
+    for (const line of typeLines) line.setAttribute('aria-hidden', 'true');
+    card.append(...typeLines);
+  }
+  // A type card's responsibilities, ports, rules and use as one text, kept in the card for every screen reader through aria-describedby.
+  if (node.description && label.tagName === 'BUTTON') {
+    const description = textSpan(document, 'sr-only', node.description);
+    description.id = nodePartId(idPrefix, node, 'description');
+    card.append(description);
+    label.dataset.describedBy = description.id;
+    label.setAttribute('aria-describedby', description.id);
   }
   const compartment = document.createElement('div');
   compartment.className = 'studio-uml-compartment';
   card.append(compartment);
   // Display-only lines that make a card taller than where it was placed; the layout keeps them clear of the cards below.
   markProposalItem(card, node.notation === 'initial' ? card : label, node.proposalChange);
-  const annotations = [styleRole, tagLine].filter(Boolean);
+  const annotations = [styleRole, tagLine, ...typeLines].filter(Boolean);
   return { node, card, label, ports, compartment, dot, annotations };
 }
 

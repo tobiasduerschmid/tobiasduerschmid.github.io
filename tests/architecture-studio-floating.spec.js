@@ -1,7 +1,7 @@
 const { expect, test } = require('@playwright/test');
 const studioFiles = require('./helpers/architecture-studio-files');
 const { a11yCheckpoint } = require('./a11y-helpers');
-const { canvasTool, chooseView, menuToggle, newDesign, openMenu, openStudio, paletteTool, setAutoRun, viewButton } = require('./helpers/architecture-studio');
+const { canvasTool, chooseView, contrastRatio, menuToggle, newDesign, openMenu, openStudio, paletteTool, setAutoRun, viewButton } = require('./helpers/architecture-studio');
 
 const audit = { feature: 'architecture-studio', include: '[data-architecture-studio]' };
 const button = (root, name) => root.getByRole('button', { name, exact: true });
@@ -60,7 +60,7 @@ test('a press outside the Menu closes it', async ({ page }) => {
 const panel = (studio, name) => studio.locator(`[data-studio-float="${name}"]`);
 const intersects = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
-test('one status line reports saving and the run, and offers the results', async ({ page }) => {
+test('the status line reports saving and the run while Results is available from the view bar', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const studio = await openStudio(page);
   await setAutoRun(studio, false);
@@ -68,34 +68,29 @@ test('one status line reports saving and the run, and offers the results', async
   const viewResults = button(statusPanel, 'View results');
   await button(studio, 'Run simulation').click();
   await expect(statusPanel.getByRole('status').filter({ hasText: 'Simulation complete.' })).toBeVisible();
-  await expect(viewResults, 'the Results view is already open').toBeHidden();
 
   await chooseView(studio, 'Architecture');
-  await expect(viewResults).toBeVisible();
-  await expect(statusPanel.getByRole('status').getByRole('button'),
-    'View results sits outside the live region, so a new message does not announce it again').toHaveCount(0);
-  await viewResults.click();
+  await expect(viewResults).toHaveCount(0);
+  await chooseView(studio, 'Results');
   await expect(studio.getByRole('heading', { name: 'Results', exact: true })).toBeVisible();
-  await expect(viewResults).toBeHidden();
 
   await chooseView(studio, 'Architecture');
   await (await paletteTool(studio, 'Decoder')).click();
   // Saving and the run share the one live region.
   await expect(studio.getByRole('status').filter({ hasText: 'Draft saved in this browser.' })
     .filter({ hasText: 'Design changed. Run the current design for fresh results.' })).toHaveCount(1);
-  await expect(viewResults, 'stale results are not offered').toBeHidden();
 });
 
 test('the design path is a chip that opens its steps', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const studio = await openStudio(page);
   const path = studio.getByRole('navigation', { name: 'Design path', exact: true });
-  const chip = path.getByText('Step 6 of 7: Simulate', { exact: true });
+  const chip = path.getByText('Step 7 of 8: Simulate', { exact: true });
   const step = name => button(path, new RegExp(`^${name} `));
-  const stepNames = ['Components', 'Connectors', 'Behavior', 'Deployment', 'Workload', 'Simulate', 'Improve'];
+  const stepNames = ['Requirements', 'Component types', 'Architecture', 'Availability', 'Deployment', 'Workload', 'Simulate', 'Improve'];
   await expect(chip).toBeVisible();
   await expect(button(path, 'Run simulation, next step')).toBeVisible();
-  await expect(step('Components'), 'the steps start closed').toBeHidden();
+  await expect(step('Component types'), 'the steps start closed').toBeHidden();
 
   await chip.click();
   for (const name of stepNames) await expect(step(name)).toBeVisible();
@@ -105,7 +100,7 @@ test('the design path is a chip that opens its steps', async ({ page }) => {
   await a11yCheckpoint(page, 'Architecture Studio design path steps', audit);
 
   await page.keyboard.press('Escape');
-  await expect(step('Components')).toBeHidden();
+  await expect(step('Component types')).toBeHidden();
   await expect(chip).toBeVisible();
 });
 
@@ -429,7 +424,7 @@ test('the views fold into a View menu when the top panels have no room', async (
   const studio = await openStudio(page);
   const views = studio.getByRole('group', { name: 'Studio views', exact: true });
   const fold = button(studio, 'View: Architecture');
-  for (const name of ['Architecture', 'Availability', 'Deployment', 'Workloads', 'Library', 'Results']) {
+  for (const name of ['Architecture', 'Availability', 'Deployment', 'Workloads', 'Components', 'Results']) {
     await expect(button(views, name)).toBeVisible();
   }
   await expect(fold).toBeHidden();
@@ -535,7 +530,7 @@ test('the views unfold again when the window widens, ahead of the long Run label
   const views = studio.getByRole('group', { name: 'Studio views', exact: true });
   await expect(button(studio, 'View: Architecture')).toBeVisible();
   await page.setViewportSize({ width: 1600, height: 900 });
-  for (const name of ['Architecture', 'Availability', 'Deployment', 'Workloads', 'Library', 'Results']) {
+  for (const name of ['Architecture', 'Availability', 'Deployment', 'Workloads', 'Components', 'Results']) {
     await expect(button(views, name)).toBeVisible();
   }
   await page.setViewportSize({ width: 1500, height: 900 });
@@ -551,7 +546,7 @@ test('narrowing the window from 1600 to 800 px folds the views or keeps them who
   await expect.poll(async () => {
     if (await fold.isVisible()) return 'folded';
     const box = await panel(studio, 'views').boundingBox();
-    for (const name of ['Architecture', 'Availability', 'Deployment', 'Workloads', 'Library', 'Results']) {
+    for (const name of ['Architecture', 'Availability', 'Deployment', 'Workloads', 'Components', 'Results']) {
       const view = await button(studio.getByRole('group', { name: 'Studio views', exact: true }), name).boundingBox();
       if (!view || view.x < box.x || view.x + view.width > box.x + box.width) return `${name} is cut off`;
     }
@@ -626,8 +621,29 @@ test('view controls waiting in the Menu are counted on the Menu button', async (
   await expect(button(studio, 'Menu'), 'with room the chip is beside the name, and nothing is counted').toBeVisible();
 });
 
+test('at 1440 × 900 every view of the relay keeps all seven view buttons on the bar', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const studio = await openStudio(page);
+  const views = studio.getByRole('group', { name: 'Studio views', exact: true });
+  const names = ['Requirements', 'Components', 'Architecture', 'Availability', 'Deployment', 'Workloads', 'Results'];
+  for (const name of names) {
+    await chooseView(studio, name);
+    await expect(viewButton(studio, name)).toHaveAttribute('aria-pressed', 'true');
+    for (const other of names) await expect(button(views, other), `${other} is on the bar in ${name}`).toBeVisible();
+  }
+});
+
+test('at 1440 × 900 a new blank design keeps all seven view buttons on the bar, Undo and Redo in the canvas panel', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const studio = await openStudio(page);
+  await newDesign(studio);
+  await expect(studio.getByRole('group', { name: 'Studio views', exact: true }).getByRole('button')).toHaveCount(7);
+  await expect(button(studio.getByRole('group', { name: 'Canvas', exact: true }), 'Undo'), 'Undo stays at hand').toBeVisible();
+});
+
 test('a view keeps as many controls beside the name as fit, before the long labels', async ({ page }) => {
-  await page.setViewportSize({ width: 1600, height: 900 });
+  // The widths leave room for the seven view names (Components took the place of the shorter Types).
+  await page.setViewportSize({ width: 1650, height: 900 });
   const studio = await openStudio(page);
   await chooseView(studio, 'Deployment');
   const settings = await button(studio, 'Network settings').boundingBox();
@@ -636,7 +652,7 @@ test('a view keeps as many controls beside the name as fit, before the long labe
     'Network settings sits beside the design name').toBe(true);
 
   // Narrower, the views keep their row and a control waits in the Menu: Run keeps its short label.
-  await page.setViewportSize({ width: 1500, height: 900 });
+  await page.setViewportSize({ width: 1550, height: 900 });
   await expect(button(studio, 'Menu, 1 view control inside')).toBeVisible();
   await expect(button(studio.getByRole('group', { name: 'Studio views', exact: true }), 'Deployment')).toBeVisible();
   expect(await button(studio, 'Run simulation').innerText(), 'no long label while a control waits in the Menu').toBe('Run');
@@ -1211,7 +1227,7 @@ test('each panel is a named group a screen reader can find', async ({ page }) =>
   }
   // The status line shows once it has something to say; its panel is named all along.
   await expect(studio.getByRole('group', { name: 'Status', exact: true }).getByRole('status')).toBeAttached();
-  // At 1280 px the six views wait folded behind View: Architecture, inside the Views panel.
+  // At 1280 px the views wait folded behind View: Architecture, inside the Views panel.
   await expect(button(studio.getByRole('group', { name: 'Views', exact: true }), 'View: Architecture')).toBeVisible();
   await expect(studio.getByRole('navigation', { name: 'Design path', exact: true })).toBeVisible();
   await expect(studio.getByRole('region', { name: 'Diagram canvas', exact: true })).toBeVisible();
@@ -1256,8 +1272,8 @@ test('Esc closes the innermost thing first, full screen last', async ({ page }) 
 
   // A box left open while focus is on a part just placed from it still closes before the full screen.
   await enterFullScreen();
-  await button(bar, 'Types').click();
-  const types = studio.getByRole('region', { name: 'Reuse a type', exact: true });
+  await button(bar, 'Components').click();
+  const types = studio.getByRole('region', { name: 'Components', exact: true });
   await button(types, 'Add Decoder').click();
   await expect(studio.getByRole('region', { name: 'Diagram canvas', exact: true }).locator(':focus')).toHaveCount(1);
   await page.keyboard.press('Escape');
@@ -1284,7 +1300,7 @@ test('Esc closes the innermost thing first, full screen last', async ({ page }) 
   // The design path's steps.
   await enterFullScreen();
   const path = studio.getByRole('navigation', { name: 'Design path', exact: true });
-  await path.getByText(/^Step \d of 7: /).click();
+  await path.getByText(/^Step \d of 8: /).click();
   await expect(path.getByRole('list')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(path.getByRole('list')).toBeHidden();
@@ -1448,12 +1464,12 @@ test('Esc with focus outside the Studio leaves focus where it is', async ({ page
   const bar = studio.getByRole('group', { name: 'Add to Architecture', exact: true });
 
   // An open parts box.
-  await button(bar, 'Types').click();
-  await expect(studio.getByRole('region', { name: 'Reuse a type', exact: true })).toBeVisible();
+  await button(bar, 'Components').click();
+  await expect(studio.getByRole('region', { name: 'Components', exact: true })).toBeVisible();
   await glossary.focus();
   await page.keyboard.press('Escape');
   await expect(glossary, 'a parts box does not pull focus into the Studio').toBeFocused();
-  await button(studio.getByRole('region', { name: 'Reuse a type', exact: true }), 'Close Reuse a type').click();
+  await button(studio.getByRole('region', { name: 'Components', exact: true }), 'Close Components').click();
 
   // An open popover.
   const readiness = studio.getByRole('group', { name: 'Run readiness', exact: true });
@@ -1468,9 +1484,9 @@ test('with a parts box and a popover open, Esc closes the one that holds focus f
   await page.setViewportSize({ width: 1280, height: 800 });
   const studio = await openStudio(page);
   const bar = studio.getByRole('group', { name: 'Add to Architecture', exact: true });
-  const types = button(bar, 'Types');
+  const types = button(bar, 'Components');
   await types.click();
-  const box = studio.getByRole('region', { name: 'Reuse a type', exact: true });
+  const box = studio.getByRole('region', { name: 'Components', exact: true });
   await expect(box).toBeVisible();
   const readiness = studio.getByRole('group', { name: 'Run readiness', exact: true });
   await readiness.click();
@@ -1488,17 +1504,6 @@ test('with a parts box and a popover open, Esc closes the one that holds focus f
   await expect(types).toBeFocused();
 });
 
-/** WCAG contrast ratio between two computed `rgb(…)` colours. */
-function contrastRatio(a, b) {
-  const luminance = rgb => {
-    const [r, g, bl] = rgb.match(/[\d.]+/g).slice(0, 3).map(Number).map(c => c / 255)
-      .map(c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
-    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
-  };
-  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (light + 0.05) / (dark + 0.05);
-}
-
 /** An element's painted edge colour and fill, as the browser computes them. */
 const edgeOf = locator => locator.evaluate(element => {
   const style = getComputedStyle(element);
@@ -1510,13 +1515,13 @@ test('panels and cards have a visible edge in both themes', async ({ page }) => 
   const studio = await openStudio(page);
   const canvas = studio.getByRole('region', { name: 'Diagram canvas', exact: true });
   const bar = studio.getByRole('group', { name: 'Add to Architecture', exact: true });
-  const box = studio.getByRole('region', { name: 'Reuse a type', exact: true });
+  const box = studio.getByRole('region', { name: 'Components', exact: true });
   const properties = studio.getByRole('region', { name: 'Properties', exact: true });
 
   async function expectVisibleEdges(themeName) {
     await button(canvas, 'decoder1').click();
     await expect(properties).toBeVisible();
-    if (!await box.isVisible()) await button(bar, 'Types').click();
+    if (!await box.isVisible()) await button(bar, 'Components').click();
     await expect(box).toBeVisible();
     // Every floating surface sits over the canvas; a card sits on it.
     const paper = await canvas.evaluate(element => getComputedStyle(element).backgroundColor);

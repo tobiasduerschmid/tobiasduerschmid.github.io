@@ -124,7 +124,8 @@ test('on a phone the views wait in the View menu, which opens inside the window'
   await expect(fold).toHaveAttribute('aria-expanded', 'false');
   await fold.click();
   const tabs = views(studio).getByRole('button');
-  await expect(tabs).toHaveCount(6);
+  await expect(tabs).toHaveCount(7);
+  await expect(button(views(studio), 'Requirements')).toBeVisible();
   for (const tab of await tabs.all()) await expect(tab).toBeInViewport({ ratio: 1 });
 
   await button(views(studio), 'Results').click();
@@ -138,7 +139,7 @@ test('on a tablet the design path is a closed chip so the diagram begins on the 
   await page.setViewportSize({ width: 768, height: 1024 });
   const studio = await openStudio(page);
   const path = studio.getByRole('navigation', { name: 'Design path', exact: true });
-  await expect(path.getByText(/^Step \d of 7: /)).toBeVisible();
+  await expect(path.getByText(/^Step \d of 8: /)).toBeVisible();
   await expect(button(path, /^Components /)).toBeHidden();
   // As in the 1280 px layout check: at least 280 px of canvas on the first screen (315 px here; 197 px with the step overview open).
   expect(1024 - (await canvas(studio).boundingBox()).y).toBeGreaterThanOrEqual(280);

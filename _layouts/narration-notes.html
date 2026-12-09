@@ -12,6 +12,7 @@
     {%- comment -%}Stage stills need no narration styles; a closer look (code after its cue) does.{%- endcomment -%}
     {%- include narration-closer-look-count.html topic=page.topic -%}
     {%- if closer_look_count > 0 %}
+    <link rel="stylesheet" href="{{ '/css/narration-control-bar.css' | relative_url }}?v={{ site.asset_version }}">
     <link rel="stylesheet" href="{{ '/css/narrated-explainer.css' | relative_url }}?v={{ site.asset_version }}">
     <link rel="stylesheet" href="{{ '/css/narration-closer-look.css' | relative_url }}?v={{ site.asset_version }}">
     {%- endif %}

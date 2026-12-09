@@ -1,14 +1,19 @@
 <div class="studio-assistant-dock">
+  <button type="button" class="studio-review-shortcut" data-studio-review-proposal data-studio-float="assistant-review" data-studio-float-transient
+          aria-controls="studio-proposal-review" aria-label="Review proposal" hidden><span>Review<span class="studio-review-subject"> proposal</span></span> <span data-review-remaining></span></button>
   <button type="button" class="studio-primary studio-assistant-launcher" data-assistant-open data-studio-float="assistant-launcher"
-          aria-controls="studio-assistant-chat" aria-label="Open assistant chat" title="Open assistant chat" aria-expanded="false" hidden>Chat</button>
+          aria-controls="studio-assistant-chat" aria-label="Open ThinkMate chat" title="Open ThinkMate chat" aria-expanded="false" hidden><img class="studio-assistant-mascot" src="/assets/architecture-studio/thinkmate.svg" alt=""></button>
   <section id="studio-assistant-chat" class="studio-assistant studio-assistant-window" role="region"
            data-assistant-chat data-studio-float="assistant-chat" data-studio-float-transient aria-labelledby="studio-assistant-title" hidden>
     {% include architecture-studio-chat-size.html %}
     <header class="studio-assistant-header">
-      <h2 id="studio-assistant-title" tabindex="-1" aria-label="Architecture assistant"><span class="studio-chat-app-name">Architecture </span>assistant</h2>
+      <h2 id="studio-assistant-title" tabindex="-1"><img class="studio-assistant-mascot" src="/assets/architecture-studio/thinkmate.svg" alt="">ThinkMate</h2>
       <div class="studio-actions studio-chat-header-actions">
+        <button type="button" class="studio-chat-icon-button studio-chat-context" data-chat-context aria-label="Chat context used" aria-expanded="false" aria-controls="studio-chat-context-details">
+          <span class="studio-chat-ring" aria-hidden="true"></span>
+        </button>
         <span class="studio-chat-connection">
-          <button type="button" class="studio-chat-icon-button" data-assistant-options-open aria-haspopup="dialog" aria-controls="studio-assistant-options" aria-label="Assistant options" title="Assistant options">
+          <button type="button" class="studio-chat-icon-button" data-assistant-options-open aria-haspopup="dialog" aria-controls="studio-assistant-options" aria-label="ThinkMate options" title="ThinkMate options">
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
               <path d="M10.6 2.1h2.8l.6 2.4 1.7.7 2.1-1.2 2 2-1.2 2.1.7 1.7 2.4.6v2.8l-2.4.6-.7 1.7 1.2 2.1-2 2-2.1-1.2-1.7.7-.6 2.4h-2.8l-.6-2.4-1.7-.7-2.1 1.2-2-2 1.2-2.1-.7-1.7-2.4-.6v-2.8l2.4-.6.7-1.7-1.2-2.1 2-2 2.1 1.2 1.7-.7z"/>
               <circle cx="12" cy="12" r="3.3"/>
@@ -24,6 +29,49 @@
         </button>
       </div>
     </header>
+    <p id="studio-chat-context-details" class="studio-notice" data-chat-context-details hidden></p>
+    <p class="studio-notice" data-chat-budget-warning role="status" hidden></p>
+    <div class="studio-chat-topics">
+      <select data-chat-picker aria-label="Switch chat" aria-describedby="studio-chat-description"></select>
+      <button type="button" class="studio-chat-icon-button" data-chat-new aria-label="New chat" title="New chat">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4v16M4 12h16"/></svg>
+        <span class="studio-chat-action-detail">New chat</span>
+      </button>
+      <button type="button" class="studio-chat-icon-button" data-chat-pin aria-pressed="false" aria-label="Pin chat across activities" title="Pin chat across activities">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m14 3 7 7-2 1-4 4v4L5 9h4l4-4zM3 21l7-7"/></svg>
+      </button>
+      <button type="button" class="studio-chat-icon-button" data-chat-manage aria-label="Manage chat" title="Manage chat" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>
+      </button>
+    </div>
+    <p class="studio-chat-description" data-chat-description id="studio-chat-description"></p>
+    <button type="button" data-chat-unread hidden></button>
+    <dialog class="studio-assistant studio-find-dialog studio-chat-manager" data-chat-manager aria-labelledby="studio-chat-manager-title">
+      <div class="studio-find-header">
+        <h3 id="studio-chat-manager-title">Manage chat</h3>
+        <button type="button" data-chat-dismiss>Cancel</button>
+      </div>
+      <div data-chat-edit>
+        <form data-chat-rename>
+          <label class="studio-field">Chat name
+            <input name="topic" type="text" required maxlength="80" autocomplete="off" pattern=".*\S.*">
+          </label>
+          <label class="studio-field">Chat description
+            <textarea name="description" rows="2" maxlength="240" autocomplete="off" aria-describedby="studio-chat-privacy"></textarea>
+          </label>
+          <p id="studio-chat-privacy" class="studio-notice">Descriptions stay in this tab. Chats reset when you reload, switch projects or versions, or disable the assistant.</p>
+          <button class="studio-primary" type="submit">Save changes</button>
+        </form>
+        <div class="studio-actions">
+          <button type="button" data-chat-clear>Clear chat history</button>
+          <button type="button" data-chat-delete>Delete chat</button>
+        </div>
+      </div>
+      <div data-chat-confirmation hidden>
+        <p id="studio-chat-warning"></p>
+        <button type="button" data-chat-confirm aria-describedby="studio-chat-warning"></button>
+      </div>
+    </dialog>
     <div class="studio-assistant-transcript" data-chat-transcript role="region" aria-label="Conversation and proposals" tabindex="0">
       <div role="log" aria-label="Chat messages" aria-live="polite" aria-relevant="additions" data-chat-log></div>
       <p class="studio-notice studio-assistant-status" data-chat-status role="status" aria-atomic="true"></p>
@@ -31,10 +79,19 @@
         <h3 id="studio-proposal-title">Proposed changes</h3>
         <p data-chat-reason></p>
         <ul data-chat-changes></ul>
-        <details><summary>Simulation evidence</summary><p>These measurements compare the current design and the full proposal. Run a new simulation to measure a partial selection.</p><ul data-chat-evidence></ul></details>
+        <details data-chat-more-changes hidden>
+          <summary></summary>
+          <ul></ul>
+        </details>
+        <details class="studio-chat-evidence" data-chat-evidence>
+          <summary><span>Simulation evidence</span> <span data-evidence-counts></span></summary>
+          <p data-evidence-notice role="status"></p>
+          <button type="button" data-evidence-run hidden>Run comparison</button>
+          <div data-evidence-metrics></div>
+          <p class="studio-notice">These results cover the full proposal. Run the simulation again if you accept only some changes.</p>
+        </details>
         <details><summary>Proposed design DSL</summary><pre data-chat-dsl tabindex="0" aria-label="Proposed design DSL"></pre></details>
         <div class="studio-actions">
-          <button type="button" data-chat-review aria-controls="studio-proposal-review">Review changes</button>
           <button type="button" data-chat-discard>Discard proposal</button>
         </div>
       </section>
@@ -49,6 +106,8 @@
       </div>
       <div class="studio-actions studio-chat-secondary">
         <span class="studio-chat-send-hint" id="studio-chat-send-hint">Enter to send · Shift+Enter for a new line</span>
+        <button type="button" class="studio-review-shortcut" data-chat-review
+                aria-label="Review changes" hidden>Review changes <span data-review-remaining></span></button>
         <button type="button" data-chat-latest hidden>Latest reply</button>
         <button type="button" data-chat-continue aria-label="Continue analysis" hidden>Continue<span class="studio-chat-action-detail"> analysis</span></button>
         <span class="studio-actions studio-assistant-playback" data-chat-playback hidden>
@@ -63,7 +122,7 @@
 
 <dialog id="studio-assistant-options" class="studio-assistant studio-find-dialog" data-assistant-options aria-labelledby="studio-assistant-options-title">
   <div class="studio-find-header">
-    <h2 id="studio-assistant-options-title" tabindex="-1">Assistant options</h2>
+    <h2 id="studio-assistant-options-title" tabindex="-1">ThinkMate options</h2>
     <button type="button" data-chat-options-done>Done</button>
   </div>
   <details data-chat-connection open>
@@ -71,18 +130,29 @@
     <form class="studio-form studio-form-card" method="dialog" data-chat-credentials>
       <div class="studio-field-grid">
         <label class="studio-field">Provider
-          <select name="provider"><option value="openai">OpenAI</option><option value="anthropic">Anthropic</option></select>
+          <select name="provider">
+            <option value="openai">OpenAI</option>
+            <option value="anthropic">Anthropic</option>
+            <option value="openrouter">OpenRouter</option>
+            <option value="free">Free via OpenRouter</option>
+          </select>
         </label>
         <label class="studio-field">Model
-          <select name="model"></select>
+          <select name="model" aria-describedby="studio-summary-model"></select>
         </label>
       </div>
+      <p data-chat-free-info hidden>Sign in with an OpenRouter account in a new tab. No key to paste or credits to buy. OpenRouter selects a free model for each request, including summaries. Models and limits vary. Studio never switches to a paid model.</p>
       <label class="studio-field" data-chat-custom-field hidden>Custom model ID
-        <input name="custom" type="text" autocomplete="off" spellcheck="false" maxlength="200">
+        <input name="custom" type="text" autocomplete="off" spellcheck="false" maxlength="200" aria-describedby="studio-summary-model">
       </label>
       <button type="button" data-chat-models>Load available models</button>
-      <p>This browser remembers your provider and model. With a saved key, open chat after a reload and enter your vault passphrase to reconnect.</p>
-      <p>Sending a message shares this version’s design, requested simulation evidence, and chat history with the selected provider using your account.</p>
+      <p id="studio-summary-model" class="studio-notice" data-chat-summary-model></p>
+      <label class="studio-field">Reasoning effort
+        <select name="effort" aria-describedby="studio-effort-help"></select>
+      </label>
+      <p id="studio-effort-help" class="studio-notice" data-chat-effort-help></p>
+      <p data-chat-remember>This browser remembers your provider, model and reasoning effort. With a saved key, open chat after a reload and enter your vault passphrase to reconnect.</p>
+      <p>Sending a message shares this version’s design and requirements, your view and selection, requested simulation evidence and the current conversation with your provider. The assistant can list chat names and read completed messages and timestamps in other chats for this version and provider. OpenRouter forwards requests to a model provider. Drafts stay in this tab.</p>
       <label class="studio-field" data-chat-mode-field>Key storage
         <select name="mode">
           <option value="session">Keep key in this tab</option>
@@ -99,16 +169,34 @@
       </label>
       <div class="studio-actions">
         <button type="submit" data-chat-connect>Use key</button>
+        <button type="button" data-chat-cancel-signin hidden>Cancel sign-in</button>
         <button type="button" data-chat-lock hidden>Lock key</button>
         <button type="button" data-chat-forget hidden>Forget saved key</button>
       </div>
+      <p data-chat-free-key hidden>OpenRouter creates a key with a suggested one-hour expiry. Studio keeps it in memory until you disconnect or reload. Revoke it in <a href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener noreferrer">OpenRouter key settings (new tab)</a>.</p>
     </form>
     <p data-chat-key-status role="status"></p>
+  </details>
+  <details data-chat-spending>
+    <summary>Spending and budgets</summary>
+    <p data-chat-spending-summary></p>
+    <form class="studio-form studio-form-card" data-chat-budgets>
+      <div class="studio-field-grid">
+        <label class="studio-field">Project budget in USD<input type="number" name="projectBudget" min="0.01" step="0.01" placeholder="No limit"></label>
+        <label class="studio-field">All projects budget in USD<input type="number" name="totalBudget" min="0.01" step="0.01" placeholder="No limit"></label>
+      </div>
+      <label class="studio-assistant-switch"><input type="checkbox" name="stop"> Stop new requests at either budget</label>
+      <p>Warnings appear at 75%, 90% and 100%. A request already in progress can exceed a budget. With stopping enabled, unavailable prices or missing usage also pause requests.</p>
+      <button type="submit">Save budgets</button>
+      <p role="status" data-chat-budget-status></p>
+    </form>
+    <details><summary>Project totals</summary><ul data-chat-project-costs></ul></details>
+    <p>Estimates use standard token rates from <a href="https://models.dev/" target="_blank" rel="noopener noreferrer">Models.dev (new tab)</a> with LiteLLM as a fallback. Studio downloads the public catalog without sending your model, key or project. OpenRouter charges use its reported cost when available. Totals cover this browser only. Replacing a project starts a new entry. Clearing a chat keeps its charges.</p>
   </details>
   <details data-chat-speech hidden>
     <summary>Read aloud</summary>
     <label class="studio-assistant-switch"><input type="checkbox" data-chat-auto-read> Read new replies aloud</label>
     <label class="studio-field">Reading voice<select data-chat-voice></select></label>
-    <p class="studio-notice">Structured replies are summarized aloud. When a reply needs a spoken summary, playback can request one from your provider. Online voices may send the spoken text to the voice service.</p>
+    <p class="studio-notice">Short answers play as written. For long or structured replies, playback asks your provider for a spoken summary of the main points. This can use credits. Online voices may send the spoken text to the voice service.</p>
   </details>
 </dialog>

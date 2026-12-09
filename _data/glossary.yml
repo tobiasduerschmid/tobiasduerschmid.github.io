@@ -257,6 +257,10 @@
   description: A data pipeline that extracts records from operational systems, transforms them, and loads them into a reporting store such as a data warehouse.
   related: [DB]
 
+- term: FR
+  definition: Functional requirement
+  description: A capability the system must provide. Architecture Studio gives each functional requirement an ID such as FR-1.
+
 - term: FTP
   definition: File Transfer Protocol
   description: An application-layer protocol for transferring files between hosts. Modern systems often prefer SSH-based or HTTPS-based transfer mechanisms for encrypted workflows.
@@ -628,10 +632,19 @@
   description: The runtime model that executes Python bytecode after source code has been compiled by the Python interpreter.
   related: [VM]
 
+- term: QAS
+  definition: Quality attribute scenario
+  description: A testable requirement describing a stimulus, its source, the environment, the affected artifact, the expected response and a measurable criterion for that response.
+
 - term: QR
   definition: Quick Response
   description: A two-dimensional barcode format that can encode text such as a URL, identifier, or short instruction for scanning by a camera.
   related: [URL, NFC]
+
+- term: QS
+  definition: Quality attribute scenario
+  description: The prefix in Architecture Studio identifiers such as QS-1 for a six-part quality attribute scenario.
+  related: [QAS]
 
 - term: RAII
   definition: Resource Acquisition Is Initialization

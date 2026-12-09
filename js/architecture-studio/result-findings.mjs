@@ -19,7 +19,7 @@ const targetFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }
 /** Shares computed from sums of fractions can miss an exact target by rounding error. */
 const TOLERANCE = 1e-9;
 /** Below this many completed requests the 95th percentile is the slowest request, not a percentile. */
-const PERCENTILE_MINIMUM = 20;
+export const PERCENTILE_MINIMUM = 20;
 /** The most runs an experiment accepts (model validation of `experiment.replications`). */
 const MAXIMUM_RUNS = 200;
 /** Stop following blocked time after this many calls, so a long or cyclic chain cannot loop. */

@@ -42,7 +42,7 @@ test('a component opens as the line that creates it, and Back returns to it with
 
 test('a name in the code leads to that element, and Back steps back through the links', async ({ page }) => {
   const studio = await openStudio(page);
-  await chooseView(studio, 'Library');
+  await chooseView(studio, 'Components');
   await button(canvas(studio), 'Decoder').click();
   await button(properties(studio), 'Show component type Decoder as code').click();
   await expect(codeHeading(studio)).toHaveText('Code for component type Decoder');
@@ -88,7 +88,7 @@ test('Copy puts the shown code on the clipboard and says so', async ({ page, con
 
 test('code a later undo removed says so, on the open step and on the Back stack', async ({ page }) => {
   const studio = await openStudio(page);
-  await chooseView(studio, 'Library');
+  await chooseView(studio, 'Components');
   await button(canvas(studio), 'Decoder').click();
   await button(properties(studio), 'Duplicate type').click();
   await expect(button(canvas(studio), 'DecoderCopy')).toBeFocused();
@@ -129,7 +129,7 @@ test('a component an undo removed says it is gone instead of showing its type, a
 test('a long class has a Skip code link that moves focus past the code', async ({ page }) => {
   const studio = await openStudio(page);
   await loadExample(studio, 'greenhouse-control', 'Greenhouse · sampled feedback and edge telemetry');
-  await chooseView(studio, 'Library');
+  await chooseView(studio, 'Components');
   await button(canvas(studio), 'GrowingBed').click();
   await button(properties(studio), 'Show component type GrowingBed as code').click();
   const skip = studio.getByRole('link', { name: 'Skip code', exact: true });
@@ -167,7 +167,7 @@ test('a host with nothing placed on it still has a Code view, which says so', as
 test('Show element on a refused connector element change keeps the connector view on screen', async ({ page }) => {
   const studio = await openStudio(page);
   await loadExample(studio, 'notifications', 'Notification channel');
-  await chooseView(studio, 'Library');
+  await chooseView(studio, 'Components');
   await button(canvas(studio), 'Open NoticeChannel connector').click();
   await button(studio, 'Customize').click();
   await button(canvas(studio), 'Deliver · reject').click();
@@ -180,7 +180,7 @@ test('Show element on a refused connector element change keeps the connector vie
 
 test('printed, the names that lead to other elements keep AA contrast on the code block', async ({ page }) => {
   const studio = await openStudio(page);
-  await chooseView(studio, 'Library');
+  await chooseView(studio, 'Components');
   await button(canvas(studio), 'Decoder').click();
   await button(properties(studio), 'Show component type Decoder as code').click();
   // A port's view: the class around its method is not in focus, so its names sit on the plain code block.
@@ -262,7 +262,7 @@ test('an attachment leads to its connector, on to the framework connector class,
 test('a connector element shows its framework class with the design\'s values, inside its connector\'s composition', async ({ page }) => {
   const studio = await openStudio(page);
   await loadExample(studio, 'notifications', 'Notification channel');
-  await chooseView(studio, 'Library');
+  await chooseView(studio, 'Components');
   await button(canvas(studio), 'Open NoticeChannel connector').click();
   await canvas(studio).getByRole('button', { name: /^Transfer/ }).first().click();
   await button(properties(studio), 'Show connector element NoticeChannel.transfer as code').click();
@@ -462,7 +462,7 @@ test('switching to TypeScript keeps the element in focus and shows it in TypeScr
 
 test('switching to Java keeps the heading and shows the element as a Java class, down to its framework class', async ({ page }) => {
   const studio = await openStudio(page);
-  await chooseView(studio, 'Library');
+  await chooseView(studio, 'Components');
   await button(canvas(studio), 'Decoder').click();
   await button(properties(studio), 'Show component type Decoder as code').click();
   await studio.getByLabel('Language', { exact: true }).selectOption('java');
@@ -476,7 +476,7 @@ test('switching to Java keeps the heading and shows the element as a Java class,
 
 test('switching to C++ keeps the heading and shows the element as a C++ class, down to its framework class', async ({ page }) => {
   const studio = await openStudio(page);
-  await chooseView(studio, 'Library');
+  await chooseView(studio, 'Components');
   await button(canvas(studio), 'Decoder').click();
   await button(properties(studio), 'Show component type Decoder as code').click();
   await studio.getByLabel('Language', { exact: true }).selectOption({ label: 'C++' });
@@ -598,7 +598,7 @@ test('the Code view is a sheet like Results: the same surface, the same side mar
   expect(code).toEqual(results);
 
   const top = await studio.getByRole('group', { name: 'Design and menu', exact: true }).boundingBox();
-  const path = await studio.getByText(/^Step \d of 7:/).first().boundingBox();
+  const path = await studio.getByText(/^Step \d of 8:/).first().boundingBox();
   const box = await codeRegion.boundingBox();
   expect(box.y, 'the sheet starts below the top row').toBeGreaterThanOrEqual(top.y + top.height);
   expect(box.y + box.height, 'the sheet ends above the bottom row').toBeLessThanOrEqual(path.y);

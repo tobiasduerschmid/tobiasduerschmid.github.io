@@ -1,3 +1,4 @@
+import { showStudioError } from './assistant-diagnostics.mjs';
 import { applyArchitectureDsl, architectureDslUsesFullDocument, printArchitectureDsl } from './studio-dsl.mjs';
 import { mountDslAssistance } from './editor-dsl-assist.mjs';
 
@@ -19,6 +20,7 @@ export function mountStudioDsl(root, commit, beforeSelect) {
   const discard = get('discard');
   const error = get('error');
   const status = get('status');
+  const title = get('title');
   const assistant = mountDslAssistance({
     frame: get('editor'), source, mirror: get('mirror'), list: get('suggestions'), trigger: get('suggest'), status: get('suggest-status'),
   });
@@ -50,7 +52,7 @@ export function mountStudioDsl(root, commit, beforeSelect) {
     const conflict = fullConflict || (edited && draft.baseline !== latest);
     apply.disabled = !edited || conflict;
     discard.disabled = !edited;
-    error.textContent = draft.error ?? '';
+    showStudioError(error, draft.error ?? '');
     if (draft.error) source.setAttribute('aria-invalid', 'true');
     else source.removeAttribute('aria-invalid');
     status.textContent = conflict ? 'This view changed while you were editing. Your draft is kept. Review the current design text before applying.' : draft.status ?? '';
@@ -145,6 +147,8 @@ export function mountStudioDsl(root, commit, beforeSelect) {
       model = architecture;
       view = nextView;
       key = scopeId(view);
+      // The Components view's text is the Library block of the text form.
+      title.textContent = view.kind === 'library' ? 'Components as text' : 'Text';
       show();
     },
     hasDraft,

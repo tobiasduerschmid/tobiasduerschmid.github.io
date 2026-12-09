@@ -36,7 +36,7 @@ export function mountDiagramContextMenu({ menu, toggle, viewport }, host) {
       label: choice.id, issue: choice.issue,
       run: () => host.changeType(item, choice.id),
     }));
-    submenu(`Component types for ${item.label}`, choices.length ? choices : [{ label: 'No other component types', issue: 'Create a type in the library first.' }]);
+    submenu(`Component types for ${item.label}`, choices.length ? choices : [{ label: 'No other component types', issue: 'Create a type in Components first.' }]);
   }
 
   function chooseTactic(item, offers) {

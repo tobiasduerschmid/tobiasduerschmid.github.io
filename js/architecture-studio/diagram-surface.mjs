@@ -353,6 +353,19 @@ export function mountDiagramSurface(viewport, callbacks, { readOnly = false } = 
     return element;
   }
 
+  /**
+   * The element that draws `target` ({ kind, id, port? }) on the canvas, brought into view as a selected element is:
+   * an edge's line, a node's port, or a node's card; null when the diagram does not draw it.
+   */
+  function showTarget(target) {
+    const element = target.kind === 'edge' ? edges.get(target.id)?.control
+      : target.port !== undefined ? ports.get(diagramEndpointKey({ node: target.id, port: target.port }))?.control
+        : cards.get(target.id)?.card;
+    if (!element) return null;
+    ensureVisible(element);
+    return element;
+  }
+
   /** The client rectangle of node `id`'s card, or null when the diagram does not show it. */
   function boxOnScreen(id) {
     const card = cards.get(id)?.card;
@@ -595,7 +608,9 @@ export function mountDiagramSurface(viewport, callbacks, { readOnly = false } = 
     function mark(visual, control, key) {
       const messages = marks?.get(key);
       visual.classList.toggle('has-model-error', Boolean(messages));
-      if (messages) control.setAttribute('aria-describedby', [...messages].join(' '));
+      // A control's own description (a type card's text) stays, ahead of any problem.
+      const described = [control.dataset.describedBy, ...(messages ?? [])].filter(Boolean);
+      if (described.length) control.setAttribute('aria-describedby', described.join(' '));
       else control.removeAttribute('aria-describedby');
     }
     for (const [id, { card, label }] of cards) mark(card, label, id);
@@ -842,6 +857,7 @@ export function mountDiagramSurface(viewport, callbacks, { readOnly = false } = 
     const placement = point ?? diagramPlacement(geometry, boxes, preferred);
     endConnection();
     showAttachmentChooser(document, definition, {
+      studio: viewport.closest('[data-architecture-studio]'),
       commit: choice => callbacks.createAttached(endpoint, choice, placement),
       close: added => {
         if (typeof added === 'string') {
@@ -995,7 +1011,9 @@ export function mountDiagramSurface(viewport, callbacks, { readOnly = false } = 
   function add(id, point) {
     const added = callbacks.add?.(id, point);
     if (typeof added !== 'string') return;
-    focusItem(added);
+    // The host may take focus on to the new element's first field, as for a new component type's name.
+    if (callbacks.focusAdded?.(added)) reveal(added);
+    else focusItem(added);
   }
 
   function focusItem(id) {
@@ -1158,7 +1176,7 @@ export function mountDiagramSurface(viewport, callbacks, { readOnly = false } = 
     resize.observe(viewport);
     for (const node of graph.nodes) {
       if (node.presentation === 'settings') continue;
-      const item = diagramNode(document, node);
+      const item = diagramNode(document, node, { idPrefix: layers.idPrefix });
       cards.set(node.id, item);
       resize.observe(item.card);
       for (const port of item.ports) {
@@ -1397,6 +1415,7 @@ export function mountDiagramSurface(viewport, callbacks, { readOnly = false } = 
       markPorts();
     },
     revealTarget,
+    showTarget,
     focusTarget(target) { revealTarget(target)?.focus(); },
     addAt: add, placementAt: pointerPlacement, placementNear, focusItem,
     startReconnect, chooseAttachment: () => chooseAttachment() };

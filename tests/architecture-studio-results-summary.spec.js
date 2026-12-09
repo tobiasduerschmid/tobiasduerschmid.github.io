@@ -84,8 +84,7 @@ test('a finding selects its element on the diagram and opens the matching tactic
 
 /** Halve the relay's decoding: Decoder's service time becomes 400 ms. */
 async function fasterDecoder(studio) {
-  await openMenu(studio);
-  await button(studio, 'Components').click();
+  await openMenu(studio, 'Component forms');
   await studio.getByLabel('Component type to edit', { exact: true }).selectOption('Decoder');
   await studio.getByText('Behavior for decode', { exact: true }).click();
   await studio.getByLabel('Service time (ms)', { exact: true }).fill('400');

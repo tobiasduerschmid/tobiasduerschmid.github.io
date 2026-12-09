@@ -1,3 +1,4 @@
+import { showStudioError } from './assistant-diagnostics.mjs';
 import { printDesignDsl } from './studio-dsl.mjs';
 
 /** The source on each side comes from the same design objects displayed by the reviewer. */
@@ -57,12 +58,12 @@ export function mountProposalPatch(panel) {
         current.onerror = () => {
           if (worker !== current) return;
           stop();
-          notice.textContent = 'The DSL patch could not be generated. Reopen this view to retry.';
+          showStudioError(notice, 'The DSL patch could not be generated. Reopen this view to retry.');
         };
         current.postMessage({ before: earlier, after: later });
       } catch {
         stop();
-        notice.textContent = 'The studio cannot print this combination yet. Review the related changes to resolve it.';
+        showStudioError(notice, 'The studio cannot print this combination yet. Review the related changes to resolve it.');
       }
     },
   };

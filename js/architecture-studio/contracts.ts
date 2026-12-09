@@ -40,6 +40,15 @@ export interface ComponentType {
   watch?: Watch;
   /** Outputs that send a heartbeat while the component serves, every interval of the watchdog they are attached to. */
   heartbeats?: { output: string }[];
+  /** Why the type exists, in one sentence. Documentation for the student: the simulation never reads it. */
+  purpose?: string;
+  /** What the type must know, do or decide (Responsibility-Driven Design). The simulation never reads them. */
+  responsibilities?: Responsibility[];
+}
+
+export interface Responsibility {
+  kind: 'knows' | 'does' | 'decides';
+  text: string;
 }
 
 export type WatchMethod = 'ping-echo' | 'heartbeat';
@@ -396,6 +405,7 @@ export interface SimulatedWorkload {
   successfulOnTime?: number;
   successfulDeadlineProbability?: MeanEstimate;
   observations?: SimulatedObservation[];
+  scenarioDeadlines?: SimulatedObservation[];
   assertions?: {
     output: string;
     count: number;

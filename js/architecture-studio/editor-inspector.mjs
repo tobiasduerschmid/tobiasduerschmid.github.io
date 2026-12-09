@@ -1,5 +1,5 @@
 const groupLabels = {
-  assembly: 'Assemblies', 'assembly-definition': 'Assembly library', component: 'Component types', instance: 'Instances', connection: 'Connections',
+  assembly: 'Assembly instances', 'assembly-definition': 'Assemblies', component: 'Component types', instance: 'Instances', connection: 'Connections',
   protocol: 'Connector protocols', routing: 'Routing policies', style: 'Style profiles', tactic: 'Tactics',
   'connector-type': 'Named connector types', 'connector-instance': 'Named connector instances',
   attachment: 'Connector attachments', 'connector-operation': 'Connector protocol operations',

@@ -21,6 +21,15 @@ async function showView(studio, label) {
   await control.click();
 }
 
+/**
+ * Open a model form from the Menu. The Menu is searched alone, since *Components* also names the build bar's group in
+ * Architecture.
+ */
+async function showModelForm(studio, label) {
+  await openMenu(studio);
+  await studio.locator('#architecture-studio-menu').getByRole('button', { name: label, exact: true }).click();
+}
+
 async function openProject(studio) {
   if (!await studio.getByRole('button', { name: 'Download DSL', exact: true }).isVisible()) {
     await menuToggle(studio).press('Enter');
@@ -129,7 +138,7 @@ test('editing handler duration invalidates the existing run and changes the simu
   await runSimulation(studio);
   await expectMetric(latencyTable(studio), 'request', 'Mean (ms)', '10');
 
-  await showView(studio, 'Components');
+  await showModelForm(studio, 'Component forms');
   await studio.getByText('Behavior for execute', { exact: true }).click();
   await studio.getByLabel('Service time (ms)', { exact: true }).fill('35');
   await studio.getByRole('button', { name: 'Save component type', exact: true }).click();
@@ -154,7 +163,7 @@ test('an imported model and its edits survive reload and export as valid design 
 
   await openProject(studio);
   await expect(studio.getByRole('textbox', { name: 'Design name', exact: true })).toHaveValue('Reviewed model');
-  await showView(studio, 'Components');
+  await showModelForm(studio, 'Component forms');
   await expect(studio.getByLabel('Component type to edit', { exact: true })).toHaveValue('Worker');
   const model = await downloadDesign(studio);
   expect(model.title).toBe('Reviewed model');
@@ -207,7 +216,7 @@ test('a DSL source edit is reflected in the component view and the next run', as
   await showView(studio, 'Model DSL');
   await studio.getByLabel('Model DSL source', { exact: true }).fill(await studioFiles.writeDesign(design));
   await studio.getByRole('button', { name: 'Apply DSL model', exact: true }).click();
-  await showView(studio, 'Components');
+  await showModelForm(studio, 'Component forms');
   await studio.getByText('Behavior for execute', { exact: true }).click();
 
   await expect(studio.getByLabel('Service time (ms)', { exact: true })).toHaveValue('42');
@@ -239,8 +248,8 @@ test('definition links trace a nested input to its deployed host and queue rule'
 
 test('a load balancer is reusable as a typed component with its selected routing program', async ({ page }) => {
   const studio = await openStudio(page);
-  await showView(studio, 'Components');
-  await studio.getByText('Component library', { exact: true }).click();
+  await showModelForm(studio, 'Component forms');
+  await studio.getByText('Types of this design', { exact: true }).click();
   const library = studio.getByRole('form', { name: 'Load balancer component', exact: true });
   await library.getByLabel('Load balancer type ID', { exact: true }).fill('ParcelBalancer');
   await library.getByLabel('Port event type', { exact: true }).fill('Parcel');

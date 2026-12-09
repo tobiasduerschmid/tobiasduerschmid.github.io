@@ -85,7 +85,7 @@ test.describe('phone source editing', () => {
   test.use({ viewport: { width: 320, height: 760 }, isMobile: true, hasTouch: true });
 
   test('a touch-selected Library suggestion uses the component being edited', async ({ page }) => {
-    const { studio, source, list } = await openSource(page, 'Library');
+    const { studio, source, list } = await openSource(page, 'Components');
     await selectText(source, 'Emit save', 'save'.length);
     await page.keyboard.press('Backspace');
     await named(studio, 'button', 'Suggest').tap();

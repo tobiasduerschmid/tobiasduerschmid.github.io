@@ -1,3 +1,4 @@
+import { showStudioError } from './assistant-diagnostics.mjs';
 import { elaborateArchitecture, planTactic, printDesignDsl, routingLibrary, tacticDefinitions } from './analysis.mjs';
 import { codeTargetLabel } from './code-targets.mjs';
 import { number, percent, table } from './editor-results.mjs';
@@ -237,7 +238,7 @@ export function mountTacticExperiment(root, host, openDefinition) {
         tactic.focus();
       }
     } catch (error) {
-      status.textContent = error.message;
+      showStudioError(status, error.message);
     }
   }
 
@@ -260,7 +261,7 @@ export function mountTacticExperiment(root, host, openDefinition) {
       compare.disabled = false;
       apply.disabled = false;
     } catch (error) {
-      status.textContent = error.message;
+      showStudioError(status, error.message);
     }
   });
 
@@ -411,7 +412,7 @@ export function mountScalabilitySweep(root, host) {
     event.preventDefault();
     const specification = readSpecification();
     if (instance.value && !ingress.value) {
-      status.textContent = 'Choose the connection that feeds the replica template.';
+      showStudioError(status, 'Choose the connection that feeds the replica template.');
       ingress.focus();
       return;
     }

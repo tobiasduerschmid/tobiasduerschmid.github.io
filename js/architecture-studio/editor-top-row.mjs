@@ -8,9 +8,12 @@ import { contextMenuKey, mountStudioContextMenu } from './editor-context-menu.mj
  * Fit the top row of panels (Menu panel, views, run panel) to the room it has, by measurement rather than a window
  * width, so no two panels overlap and nothing clips, whatever the window, the text size or the panels' contents.
  *
- * In order of priority, with about 12em kept for the design name:
- * 1. the six view buttons, after Back to the previous view; without room they fold into one *View: <current view>*
- *    button that opens them as a list, and Back stays beside it;
+ * In order of priority, with a shorter design name when this lets all views stay on screen:
+ * 1. the view buttons, after Back to the previous view. Before they fold, the run readiness shows its short label
+ *    (*Ready*, *Check run*; studio-readiness-compact), then the design name gives up room down to 6em, and then Undo
+ *    and Redo leave for their copies in the canvas panel (studio-history-in-canvas). Without room even then they fold
+ *    into one *View: <current view>* button that opens them as a list, and Back stays beside it, with the readiness's
+ *    full label, the name's usual room and Undo and Redo beside the name;
  * 2. the current view's own controls (`[data-studio-scope-controls]`: the alternate view, settings, the style chip,
  *    Open Architecture) beside the design name, as many as fit; the rest, last first, wait in the Menu under *This
  *    view*, and the Menu button counts them (a badge, and "Menu, 1 view control inside" as its name). Inside an
@@ -38,6 +41,8 @@ const nameRoomEm = 12;
 const nameWrapEm = 8;
 /** The least room (em) the design name keeps. */
 const nameKeptEm = 6;
+/** The room (em) the design name is first measured with beside the unfolded view bar: a readable short title. */
+const nameBesideViewsEm = 7;
 
 export function mountStudioTopRow(root, popOutView) {
   mountStudioTitleEdit(root);
@@ -186,7 +191,7 @@ export function mountStudioTopRow(root, popOutView) {
   function fitRow() {
     // Measure the full candidate first: views unfolded, short labels, the controls beside the name at the top level.
     setFolded(false);
-    runPanel.classList.remove('studio-run-labels');
+    runPanel.classList.remove('studio-run-labels', 'studio-readiness-compact');
     if (nested()) {
       if (controls.parentElement !== scopePanel) crumbs.after(controls);
     } else if (controls.parentElement !== menuPanel) {
@@ -195,7 +200,9 @@ export function mountStudioTopRow(root, popOutView) {
     const rowStyle = window.getComputedStyle(row);
     const available = row.clientWidth - px(rowStyle.paddingInlineStart) - px(rowStyle.paddingInlineEnd);
     const gaps = 2 * px(rowStyle.columnGap);
-    const nameRoom = nameRoomEm * px(window.getComputedStyle(menuPanel).fontSize);
+    const em = px(window.getComputedStyle(menuPanel).fontSize);
+    // Keep a readable short title beside the full view bar. Once folded, give the name its usual room.
+    let nameRoom = nameBesideViewsEm * em;
     // The Menu button grows with its count, so every width is measured with the count the candidate would show, never
     // with the one the previous pass left: a count left over would decide the fold and then change, and so on forever.
     const menuWidth = () => intrinsicWidth(menuPanel, [title]) + nameRoom;
@@ -203,18 +210,41 @@ export function mountStudioTopRow(root, popOutView) {
     const waitingFrom = index => shownButtons(units.slice(index).flat());
     // The narrowest Menu panel beside unfolded views: at the top level, every control waiting in the Menu, counted.
     showCount(nested() ? 0 : waitingFrom(0));
-    const menuWithout = intrinsicWidth(menuPanel, [title, controls]) + nameRoom;
+    let menuWithout = intrinsicWidth(menuPanel, [title, controls]) + nameRoom;
     showCount(0);
     const viewsStyle = window.getComputedStyle(viewsPanel);
     // Back to the previous view leads the panel whether the views are folded or not.
     const viewsWide = viewBack.getBoundingClientRect().width + px(viewsStyle.columnGap) + group.scrollWidth
       + px(viewsStyle.paddingInlineStart) + px(viewsStyle.paddingInlineEnd)
       + px(viewsStyle.borderInlineStartWidth) + px(viewsStyle.borderInlineEndWidth);
-    const run = intrinsicWidth(runPanel);
+    let run = intrinsicWidth(runPanel);
+    const fits = () => menuWithout + viewsWide + run + gaps <= available;
 
-    // 1. The views, unless even the Menu panel's own controls leave them no room.
-    const fold = menuWithout + viewsWide + run + gaps > available;
+    // 1. The views, unless even the Menu panel's own controls leave them no room: before they fold, the readiness's
+    // short label, then the least room for the name, then Undo and Redo move to the canvas panel. Folded, all three
+    // come back.
+    if (!fits()) {
+      runPanel.classList.add('studio-readiness-compact');
+      run = intrinsicWidth(runPanel);
+    }
+    if (!fits()) {
+      menuWithout += (nameKeptEm - nameBesideViewsEm) * em;
+      nameRoom = nameKeptEm * em;
+    }
+    if (!fits()) {
+      root.classList.add('studio-history-in-canvas');
+      showCount(nested() ? 0 : waitingFrom(0));
+      menuWithout = intrinsicWidth(menuPanel, [title, controls]) + nameRoom;
+      showCount(0);
+    }
+    const fold = !fits();
     setFolded(fold);
+    if (fold) {
+      nameRoom = nameRoomEm * em;
+      root.classList.remove('studio-history-in-canvas');
+      runPanel.classList.remove('studio-readiness-compact');
+      run = intrinsicWidth(runPanel);
+    }
     if (!fold) setOpen(false);
     const views = fold ? intrinsicWidth(viewsPanel) : viewsWide;
 

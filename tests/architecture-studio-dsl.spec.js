@@ -15,7 +15,9 @@ async function open(page) {
 const canvas = studio => studio.getByRole('region', { name: 'Diagram canvas', exact: true });
 const properties = studio => studio.getByRole('region', { name: 'Properties', exact: true });
 const source = studio => studio.getByLabel('DSL source', { exact: true });
-const textAction = (studio, name) => studio.getByRole('region', { name: 'Text', exact: true }).getByRole('button', { name, exact: true });
+// The text sheet is named Text, and in the Components view Components as text.
+const textSheet = studio => studio.getByRole('region', { name: /^(Text|Components as text)$/ });
+const textAction = (studio, name) => textSheet(studio).getByRole('button', { name, exact: true });
 
 async function apply(studio, view, text) {
   await chooseView(studio, view);
@@ -39,7 +41,7 @@ test('create an executable design in scoped text views, edit the diagram, and re
   const studio = await open(page);
   await openMenu(studio);
   await studio.getByRole('button', { name: 'New design', exact: true }).click();
-  await apply(studio, 'Library', `Library {
+  await apply(studio, 'Components', `Library {
   ComponentType Echo {
     Port in Input Pulse;
     Port out Output Pulse;
@@ -145,7 +147,7 @@ test('invalid source and a conflicting diagram edit both remain recoverable', as
 
 test('a System draft with an embedded Library protects an intervening library edit', async ({ page }) => {
   const studio = await open(page);
-  await chooseView(studio, 'Library');
+  await chooseView(studio, 'Components');
   await showText(studio);
   const library = await source(studio).inputValue();
 
@@ -155,7 +157,7 @@ test('a System draft with an embedded Library protects an intervening library ed
   const combined = topology.replace(/}\s*$/, `${library}\n}`);
   await source(studio).fill(combined);
 
-  await chooseView(studio, 'Library');
+  await chooseView(studio, 'Components');
   await showText(studio, false);
   await (await paletteTool(studio, 'Component type')).click();
   await chooseView(studio, 'Architecture');

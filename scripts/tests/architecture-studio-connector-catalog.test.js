@@ -240,7 +240,7 @@ test('a line’s caption is its connector type, with its non-default properties 
   assert.equal(edges.find(item => item.id === 'connection:archive-frame').tags, undefined);
 });
 
-test('a line offers the three line modes, the catalog and the Library types, grouped, with the line’s mode chosen', async () => {
+test('a line offers the three line modes, the catalog and the types of this design, grouped, with the line’s mode chosen', async () => {
   const { connectorChoices, diagramSnapshot, typedConnectorKinds } = await api();
   const model = await exampleModel('relay');
   model.connectorTypes = [{ id: 'Bus', kind: 'broadcast', roles: [
@@ -250,7 +250,7 @@ test('a line offers the three line modes, the catalog and the Library types, gro
   assert.deepEqual(choices.map(({ value, group }) => [value, group]), [
     ['direct:queue', 'Lines'], ['direct:call', 'Lines'], ['direct:dispatch', 'Lines'],
     ...typedConnectorKinds.map(entry => [`kind:${entry.id}`, 'Catalog connectors']),
-    ['Bus', 'Library types'],
+    ['Bus', 'Types of this design'],
   ]);
   assert.deepEqual(choices.slice(0, 3).map(choice => choice.label), ['Queued', 'Blocking call', 'Dispatch']);
   assert.deepEqual(choices.slice(3, 11).map(choice => choice.label), typedConnectorKinds.map(entry => entry.label));
@@ -262,7 +262,7 @@ test('a connector instance offers the same groups and has its Library type chose
   const model = await exampleModel('notifications');
   const bus = diagramSnapshot(model, topology).nodes.find(item => item.id === 'connector-instance:notifications');
   const choices = connectorChoices(model, topology, bus);
-  assert.deepEqual([...new Set(choices.map(choice => choice.group))], ['Lines', 'Catalog connectors', 'Library types']);
+  assert.deepEqual([...new Set(choices.map(choice => choice.group))], ['Lines', 'Catalog connectors', 'Types of this design']);
   assert.deepEqual(choices.filter(choice => choice.selected).map(choice => choice.value), ['NoticeChannel']);
   assert.equal(choices.find(choice => choice.value === 'NoticeChannel').label, 'NoticeChannel (Publish–subscribe)');
 });

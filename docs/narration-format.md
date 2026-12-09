@@ -220,6 +220,10 @@ cue's chosen clip under the speaker's identity and the spoken words, so an edit
 re-renders only the cues it changed, and every other cue keeps its published
 delivery. The site never contacts an engine; it serves the rendered files.
 
+`--tour <id>` in place of `--topic <id>` renders a guided tour of Architecture
+Studio from `_data/studio_tours/<id>.yml`; see
+[Spoken narration for Architecture Studio tours](architecture-studio-tour-audio.md).
+
 ### Fish Audio Drama 3
 
 `voices/drama3-female6/` defines the voice of every lesson: `voice.json` holds
@@ -417,6 +421,10 @@ and verification screenshots outside the repository.
   then play, back and forward 5 seconds, previous and next scene, and the
   clock (position and length) on the left; a lesson's code language, mute,
   volume, captions (CC), the settings toggle, and full screen on the right.
+  The bar's shapes and states are `css/narration-control-bar.css`, loaded
+  before `css/narrated-explainer.css` (`SHARED_STYLES` in
+  `scripts/narration/compile.js` and the reader and notes layouts); the
+  Architecture Studio tour's panel draws the same bar in its own colors.
   Its settings panel floats over the player's lower right
   (`js/song-video/settings-panel.js`, shared with the song player) and holds
   the scene select, speed, caption size, and landscape in full screen. A

@@ -1,0 +1,28 @@
+---
+sitemap: false
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="referrer" content="no-referrer">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OpenRouter sign-in · Architecture Studio</title>
+  {% include ai-training-opt-out-meta.html %}
+  {% include print-light-controller.html %}
+  <link rel="stylesheet" href="{{ '/css/main.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/css/print-light.css' | relative_url }}">
+</head>
+<body>
+  <main class="wrapper">
+    <h1>OpenRouter sign-in</h1>
+    <p role="status">Sign-in is incomplete. Close this tab and try again from ThinkMate options in Architecture Studio.</p>
+  </main>
+  <script type="module">
+    const params = new URLSearchParams(location.search);
+    history.replaceState(null, '', location.pathname);
+    const { returnToStudio } = await import("{{ '/js/architecture-studio/assistant-openrouter-signin.mjs' | relative_url }}");
+    returnToStudio(params, document.querySelector('[role="status"]'));
+  </script>
+</body>
+</html>

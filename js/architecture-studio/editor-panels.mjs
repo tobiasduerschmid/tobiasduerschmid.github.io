@@ -19,7 +19,8 @@
  * `.studio-panels-in-flow` on the Studio and the panels sit in the flow of the scrolling workspace, so none covers
  * another. The rows' heights are the same in either layout, so the choice does not flip back and forth.
  *
- * A *Skip to canvas* link (`[data-studio-skip-link]`) comes first in the workspace and moves focus to the canvas.
+ * A *Skip to canvas* link (`[data-studio-skip-link]`) comes first in the workspace and moves focus to the canvas; on a
+ * tour page a *Skip to tour* link follows it and moves focus to the tour's main button.
  *
  * *Hide panels* and Ctrl+\ or Cmd+\ (while focus is in the workspace, outside text fields) hide every panel but one
  * *Show panels* button, which takes focus; it, or the shortcut again, brings them back and returns focus to the control
@@ -71,6 +72,7 @@ export function mountStudioPanels(root, { onChange = () => {} } = {}) {
   const properties = root.querySelector('[data-studio-float="properties"]');
   const propertiesTitle = properties.querySelector('h3');
   const assistantDock = root.querySelector('.studio-assistant-dock');
+  const notices = root.querySelector('.studio-float-stack');
   const notation = root.querySelector('[data-studio-float="notation"]');
   const canvasTools = root.querySelector('[data-studio-canvas-controls]');
   const topRow = workspace.querySelector('.studio-float-row-top');
@@ -92,16 +94,23 @@ export function mountStudioPanels(root, { onChange = () => {} } = {}) {
     const bar = canvasTools.getBoundingClientRect();
     const header = topRow.getBoundingClientRect();
     const visible = bar.width > 0 && bar.top < bottom && bar.bottom > top;
+    // On a sheet the canvas toolbar disappears. The status and error actions can then reach the right edge.
+    const stack = notices.getBoundingClientRect();
+    const aboveNotices = !visible && stack.width > 0 && stack.right > right - gap - assistantDock.offsetWidth &&
+      stack.top < bottom && stack.bottom > top;
+    const usableBottom = aboveNotices ? Math.min(bottom, stack.top) : bottom;
     const headerBottom = header.top <= top + gap && header.bottom > top ? header.bottom : top;
     // In the scrolling layout an offscreen toolbar gives way to the workspace edge.
     return {
       left: left + gap, top: headerBottom + gap,
       right: visible ? Math.min(right - gap, bar.right) : right - gap,
-      bottom: (visible ? Math.min(bottom, bar.top) : bottom) - gap,
+      bottom: (visible ? Math.min(usableBottom, bar.top) : usableBottom) - gap,
     };
   }
 
   function positionAssistant(frame, card, gap, fontSize) {
+    // A tour page has no assistant.
+    if (!assistantDock) return;
     const room = assistantRoom(frame, gap);
     const propertiesInRoom = card.width > 0 && card.height > 0 && card.left < room.right &&
       card.right > room.left && card.top < room.bottom && card.bottom > room.top;
@@ -232,15 +241,16 @@ export function mountStudioPanels(root, { onChange = () => {} } = {}) {
   hideButton.addEventListener('click', hide);
   showButton.addEventListener('click', show);
   // Skip to canvas, first in the workspace, leads past the panels into the diagram without changing the page's address
-  // or scrolling the page. Caught on the way down (capture), so the site's handler for in-page links, bound on the link
-  // itself, never sees the click (Enter on the link is a click too).
-  const skipLink = workspace.querySelector('[data-studio-skip-link]');
+  // or scrolling the page; on a tour page Skip to tour, after it, leads to the tour's main button. Caught on the way
+  // down (capture), so the site's handler for in-page links, bound on the link itself, never sees the click (Enter on
+  // the link is a click too).
+  const skipLinks = [...workspace.querySelectorAll('[data-studio-skip-link]')];
   workspace.addEventListener('click', event => {
-    if (event.target !== skipLink) return;
+    if (!skipLinks.includes(event.target)) return;
     event.preventDefault();
     event.stopPropagation();
-    const canvas = document.getElementById(skipLink.hash.slice(1));
-    if (canvas?.getClientRects().length) canvas.focus();
+    const destination = document.getElementById(event.target.hash.slice(1));
+    if (destination?.getClientRects().length) destination.focus();
   }, { capture: true });
   workspace.addEventListener('keydown', event => {
     if (!isPanelsShortcut(event) || event.defaultPrevented || isTextField(event.target) ||

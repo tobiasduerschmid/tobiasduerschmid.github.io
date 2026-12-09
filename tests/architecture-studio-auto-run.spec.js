@@ -39,7 +39,7 @@ async function showResultsOverlay(studio) {
 async function setProcessingTime(studio, ms) {
   await button(canvas(studio), 'decoder2').click();
   const field = studio.getByRole('region', { name: 'Properties', exact: true })
-    .getByLabel('Processing time for decode (ms)', { exact: true });
+    .getByRole('group', { name: 'Rule for decode', exact: true }).getByLabel('it works for', { exact: true });
   await field.fill(String(ms));
   await field.press('Enter');
 }
@@ -144,7 +144,6 @@ test('while Auto-run updates, results stay in place as placeholders, so nothing 
   const jitter = await page.evaluate(() => { window.studioWatching = false; return window.studioJitter; });
   expect(jitter, 'the results row stays on the card throughout').toEqual([]);
   expect(await cardBoxes(studio), 'no card changed size').toEqual(before);
-  await expect(button(studio, 'View results'), 'View results stays where it was').toBeVisible();
 });
 
 test('turning Auto-run off while results wait hides them as stale', async ({ page }) => {

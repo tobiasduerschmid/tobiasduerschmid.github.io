@@ -51,7 +51,7 @@ test('components can be placed and wired left of and above the original drawing'
   await expect(receiver).toBeInViewport({ ratio: .95 });
 
   await panCanvas(page, canvas, -660, -370);
-  // The corner is taken once the Types box is open, so the drop lands beside it.
+  // The corner is taken once the Components box is open, so the drop lands beside it.
   const tool = await paletteTool(studio(page), 'Decoder');
   const corner = await openCanvasCorner(studio(page));
   await tool.dragTo(canvas, { targetPosition: { x: corner.x + 120, y: corner.y + 100 } });
@@ -86,7 +86,7 @@ test('Fit includes elements separated by many viewport heights', async ({ page }
   await expect(receiver).toBeInViewport({ ratio: .95 });
 
   await panCanvas(page, canvas, 0, 7000);
-  // The corner is taken once the Types box is open, so the drop lands beside it.
+  // The corner is taken once the Components box is open, so the drop lands beside it.
   const tool = await paletteTool(studio(page), 'Decoder');
   const corner = await openCanvasCorner(studio(page));
   await tool.dragTo(canvas, { targetPosition: { x: corner.x + 140, y: corner.y + 180 } });

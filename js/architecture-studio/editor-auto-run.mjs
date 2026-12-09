@@ -30,13 +30,14 @@ function writePreference(storage, on) {
 /**
  * `host.run()` starts a background run and returns whether it started; `host.stale()` tells whether the shown results
  * no longer describe the design; `host.busy()` whether another analysis is running now; `host.stop()` hears that the
- * switch was turned off.
+ * switch was turned off. Without `remember` (a session that is not saved, as on the tour page) the switch starts on and
+ * its stored preference is neither read nor written.
  */
-export function mountStudioAutoRun(root, host, { delay = autoRunDelay } = {}) {
+export function mountStudioAutoRun(root, host, { delay = autoRunDelay, remember = true } = {}) {
   const window = root.ownerDocument.defaultView;
   const storage = window.localStorage;
   const button = root.querySelector('[data-studio-auto-run]');
-  let on = readPreference(storage);
+  let on = remember ? readPreference(storage) : true;
   let offered = false;
   let timer;
 
@@ -62,7 +63,7 @@ export function mountStudioAutoRun(root, host, { delay = autoRunDelay } = {}) {
 
   function setOn(next) {
     on = next;
-    writePreference(storage, on);
+    if (remember) writePreference(storage, on);
     render();
     if (on) schedule();
     else {

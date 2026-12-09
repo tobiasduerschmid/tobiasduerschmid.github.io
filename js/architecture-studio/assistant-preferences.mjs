@@ -33,12 +33,14 @@ export function readAssistantPreferences() {
   const connection = readJsonCookie(connectionCookie);
   const voice = readJsonCookie(voiceCookie);
   const { provider, model } = validConnection(connection) ? connection : { provider: 'openai', model: DEFAULT_MODELS.openai };
-  return { provider, model, autoRead: readCookie(autoReadCookie) === '1', voiceURI: typeof voice === 'string' ? voice : undefined };
+  return { provider, model, effort: connection?.effort, autoRead: readCookie(autoReadCookie) === '1', voiceURI: typeof voice === 'string' ? voice : undefined };
 }
 
 /** The provider and its model are atomic. Independent voice controls can change in other tabs. */
 export function saveAssistantPreferences(changes) {
-  if (validConnection(changes)) writeCookie(connectionCookie, JSON.stringify({ provider: changes.provider, model: changes.model }));
+  if (validConnection(changes)) writeCookie(connectionCookie, JSON.stringify({
+    provider: changes.provider, model: changes.model, effort: changes.effort || undefined,
+  }));
   if (typeof changes.autoRead === 'boolean') writeCookie(autoReadCookie, changes.autoRead ? '1' : '0');
   if (typeof changes.voiceURI === 'string' && changes.voiceURI.length <= 500) writeCookie(voiceCookie, JSON.stringify(changes.voiceURI));
 }

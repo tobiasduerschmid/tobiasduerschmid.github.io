@@ -37,39 +37,185 @@ body.sebook-layout #main-content :is(.studio-proposal-review, .studio-proposal-r
   min-block-size: 0;
   min-inline-size: 0;
 }
-.architecture-studio :is(.studio-review-decisions, .studio-proposal-evidence) {
+/* The ordered list is the navigation, while the decision always acts on the displayed comparison. */
+.architecture-studio .studio-proposal-review :is(.studio-review-decisions, .studio-proposal-evidence, .studio-review-finish) {
   min-inline-size: 0;
-  padding: clamp(.7em, 1.8vw, 1.4em);
+  min-block-size: 0;
+  overflow-wrap: anywhere;
 }
-.architecture-studio .studio-review-decisions {
+.architecture-studio .studio-review-decisions,
+.architecture-studio .studio-review-finish {
   background: var(--studio-surface);
-  border-block-end: 1px solid var(--studio-panel-edge);
 }
-.architecture-studio .studio-review-decisions > * { margin: 0 0 .65em; }
-.architecture-studio .studio-review-decisions > :last-child,
-.architecture-studio .studio-review-decisions > :empty { margin: 0; }
-.architecture-studio .studio-review-decisions :is([data-review-progress], [data-review-count]) {
+.architecture-studio .studio-review-overview,
+.architecture-studio .studio-review-finish {
+  padding: .85em 1em;
+}
+.architecture-studio .studio-proposal-review :is(h3, [data-review-count], [data-review-help], [data-review-list], [data-review-list] li) { margin: 0; }
+.architecture-studio .studio-review-overview-title,
+.architecture-studio .studio-review-navigation,
+.architecture-studio .studio-review-tabs,
+.architecture-studio .studio-review-choices {
+  display: flex;
+  align-items: center;
+  gap: .55em;
+  flex-wrap: wrap;
+}
+.architecture-studio .studio-review-overview-title { justify-content: space-between; }
+.architecture-studio .studio-review-overview progress {
+  display: block;
+  inline-size: 100%;
+  block-size: .65em;
+  margin: .5em 0;
+  accent-color: var(--studio-accent);
+}
+.architecture-studio .studio-proposal-review :is([data-review-total], [data-review-count], [data-review-help], [data-review-preview-note]) {
   color: var(--studio-muted);
+  font-size: .94em;
   font-variant-numeric: tabular-nums;
-  font-weight: 650;
 }
-.architecture-studio .studio-review-decisions [data-review-count] {
-  padding-block-start: .7em;
+.architecture-studio [data-review-list] {
+  display: none;
+  list-style: none;
+  padding: 0;
+}
+.architecture-studio [data-review-list] button {
+  display: grid;
+  inline-size: 100%;
+  align-items: start;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: .55em;
+  padding: .8em .85em;
+  text-align: start;
+  line-height: 1.35;
+  border: 0;
+  border-inline-start: 4px solid transparent;
+  border-block-end: 1px solid var(--studio-divider);
+  border-radius: 0;
+}
+.architecture-studio [data-review-list] button[aria-current] {
+  background: var(--studio-emphasis);
+  border-inline-start-color: var(--studio-accent);
+}
+.architecture-studio [data-review-list] button:focus-visible { outline-offset: -4px; }
+.architecture-studio .studio-review-summary { display: grid; gap: .15em; }
+.architecture-studio .studio-review-marker {
+  color: var(--proposal-ink);
+  background: var(--proposal-bg);
+  border: 2px var(--proposal-stroke) currentColor;
+  border-radius: .35em;
+  font-weight: 750;
+  text-align: center;
+  inline-size: 1.5em;
+}
+.architecture-studio .studio-review-excerpt {
+  font-variant-numeric: tabular-nums;
+  color: var(--studio-muted);
+}
+.architecture-studio :is(.studio-review-state, [data-review-decision]) {
+  color: var(--studio-muted);
+  font-size: .94em;
+  font-weight: 600;
+  padding: .15em .35em;
+  border-radius: .3em;
+}
+.architecture-studio :is([data-decision="Accepted"] .studio-review-state, [data-review-decision][data-decision="Accepted"]) {
+  color: var(--proposal-added-ink);
+  background: var(--proposal-added-bg);
+}
+.architecture-studio :is([data-decision="Rejected"] .studio-review-state, [data-review-decision][data-decision="Rejected"]) {
+  color: var(--proposal-removed-ink);
+  background: var(--proposal-removed-bg);
+}
+.architecture-studio .studio-review-finish {
+  display: grid;
+  align-content: center;
+  gap: .5em;
+  text-align: center;
   border-block-start: 1px solid var(--studio-divider);
 }
+.architecture-studio .studio-review-finish [data-review-discard] {
+  color: var(--studio-error);
+  background: transparent;
+  border-color: transparent;
+}
+.architecture-studio .studio-proposal-evidence {
+  padding: .85em 1em 1em;
+  container-type: inline-size;
+}
+.architecture-studio .studio-review-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .5em 1em;
+}
+.architecture-studio .studio-review-browse,
+.architecture-studio .studio-review-zoom {
+  display: inline-flex;
+  align-items: stretch;
+}
+.architecture-studio .studio-review-browse button {
+  font-size: 1.3em;
+  font-family: system-ui, sans-serif;
+  font-weight: 650;
+  line-height: 1;
+  min-block-size: 1.75em;
+  min-inline-size: 1.8em;
+  padding: 0;
+}
+.architecture-studio :is(.studio-review-browse, .studio-review-zoom) button:first-child { border-radius: .3em 0 0 .3em; }
+.architecture-studio :is(.studio-review-browse, .studio-review-zoom) button:last-child { border-radius: 0 .3em .3em 0; }
+.architecture-studio .studio-review-zoom button:nth-child(2) { border-inline: 0; border-radius: 0; }
+.architecture-studio [data-review-jump-field] {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: .45em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  padding-inline: .6em;
+  border-block: 1px solid var(--studio-border);
+}
+.architecture-studio [data-review-jump-field]:has(select:enabled)::after { content: '▾'; }
+.architecture-studio [data-review-jump-field] select {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.architecture-studio [data-review-jump-field]:focus-within { outline: 3px solid var(--studio-focus); }
+.architecture-studio .studio-review-choices {
+  grid-column: 2;
+  grid-row: 1;
+  justify-content: end;
+}
+.architecture-studio .studio-review-choices [data-review-reject] {
+  border-color: var(--proposal-removed-ink);
+  color: var(--proposal-removed-ink);
+}
+.architecture-studio .studio-review-detail :is(h3, .studio-review-compare) { grid-column: 1 / -1; }
+.architecture-studio .studio-review-compare {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(15em, 100%), 1fr));
+  gap: .65em;
+}
 .architecture-studio .studio-review-value {
-  padding: .45em .65em;
-  border-inline-start: 3px dashed var(--proposal-removed-ink);
+  min-inline-size: 0;
+  padding: .5em .8em;
+  border-inline-start: 4px dashed var(--proposal-removed-ink);
+  border-radius: .35em;
   background: var(--proposal-removed-bg);
   color: var(--proposal-removed-ink);
 }
 .architecture-studio .studio-review-value[data-review-new] {
-  border-inline-start: 3px solid var(--proposal-added-ink);
+  border-inline-start: 4px solid var(--proposal-added-ink);
   background: var(--proposal-added-bg);
   color: var(--proposal-added-ink);
 }
 body.sebook-layout #main-content .studio-review-value pre {
-  max-block-size: 10em;
+  max-block-size: 8em;
   margin: .1em 0 0;
   padding: 0;
   overflow: auto;
@@ -79,6 +225,34 @@ body.sebook-layout #main-content .studio-review-value pre {
   color: inherit;
   border: 0;
   font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+body.sebook-layout #main-content .studio-review-value pre.is-short { font-size: 1.18em; font-weight: 650; }
+body.sebook-layout #main-content .studio-review-value pre.is-record {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(8.4em, 100%), 1fr));
+  gap: .45em 1em;
+}
+.architecture-studio .studio-review-value pre.is-record strong { display: block; }
+.architecture-studio .studio-review-tabs {
+  margin-block: .65em;
+  border-block-end: 1px solid var(--studio-divider);
+}
+.architecture-studio .studio-review-tabs button {
+  border: none;
+  border-radius: .3em .3em 0 0;
+}
+.architecture-studio .studio-review-tabs .studio-notice { margin-inline-start: auto; }
+@container (max-width: 41em) {
+  .architecture-studio .studio-review-detail { grid-template-columns: minmax(0,1fr); }
+  .architecture-studio .studio-review-choices { grid-column: 1; grid-row: auto; justify-content: start; }
+  .architecture-studio .studio-review-choices button { flex: 1 1 auto; }
+}
+@container (max-width: 24em) {
+  body.sebook-layout #main-content .studio-review-value pre.is-record {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-block-size: none;
+  }
 }
 .architecture-studio .studio-proposal-review button[aria-pressed="true"] {
   color: var(--studio-emphasis-text);
@@ -96,18 +270,6 @@ body.sebook-layout #main-content .studio-review-value pre {
 .architecture-studio .studio-proposal-review [data-review-issues] ul {
   padding-inline-start: 1.15em;
   margin: 0;
-}
-.architecture-studio .studio-proposal-evidence > .studio-actions {
-  align-items: center;
-  padding-block-end: .65em;
-  margin-block-end: .7em;
-  border-block-end: 1px solid var(--studio-divider);
-}
-.architecture-studio .studio-review-jump {
-  display: inline-flex;
-  align-items: center;
-  min-block-size: 2.2em;
-  margin-block-start: .25em;
 }
 .architecture-studio [data-review-patch-panel] label {
   display: flex;
@@ -171,18 +333,30 @@ body.sebook-layout #main-content .studio-proposal-review .studio-review-patch {
     overflow: auto;
   }
   .architecture-studio .studio-proposal-columns {
-    grid-template-columns: clamp(18em, 29%, 24em) minmax(0, 1fr);
-  }
-  .architecture-studio :is(.studio-review-decisions, .studio-proposal-evidence) {
-    overflow: auto;
-    overscroll-behavior: contain;
+    grid-template-columns: clamp(20em, 27%, 25em) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
   }
   .architecture-studio .studio-review-decisions {
-    border-block-end: 0;
-    border-inline-end: 1px solid var(--studio-panel-edge);
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    border-inline-end: 1px solid var(--studio-divider);
   }
-  .architecture-studio .studio-proposal-evidence { container-type: size; }
-  .architecture-studio .studio-review-jump { display: none; }
+  .architecture-studio [data-review-list] {
+    display: block;
+    overflow: auto;
+    border-block-start: 1px solid var(--studio-divider);
+  }
+  .architecture-studio .studio-review-finish { border-inline-end: 1px solid var(--studio-divider); }
+  .architecture-studio .studio-proposal-evidence {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    overflow: auto;
+    overscroll-behavior: contain;
+    display: grid;
+    grid-template-rows: auto auto auto minmax(18em, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    container-type: size;
+  }
 }
 @media (pointer: coarse) {
   .architecture-studio .studio-proposal-review :is(button, select):not(.studio-proposal-canvas *) {

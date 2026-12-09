@@ -35,7 +35,7 @@ test('a fork/join claim checks its two assigned branches and exposes the operati
   await expect(definitions).toContainText(/correlated-join/);
 });
 
-test('a style example supplies current measured evidence for a documented quality scenario', async ({ page }) => {
+test('a style example supplies current measured evidence for a documented quality attribute scenario', async ({ page }) => {
   const studio = await openMuseum(page);
   await studio.getByRole('button', { name: 'Run simulation', exact: true }).click();
   await expect(studio.getByText('Simulation complete.', { exact: true })).toBeVisible();

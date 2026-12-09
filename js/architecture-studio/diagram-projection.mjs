@@ -13,9 +13,10 @@ import {
 } from './connector-catalog.mjs';
 import { styleRoleLabels, styleVocabulary } from './style-guidance.mjs';
 import { connectorElementsView, connectorView } from './diagram-connector-view.mjs';
-import { lifecycleTags, watchdogTags } from './watch-summary.mjs';
+import { lifecycleTags, watchDetail, watchdogTags } from './watch-summary.mjs';
 import { typePortAttached } from './watch-edits.mjs';
 import { availabilityFocus, isAvailabilityView, withoutMonitoring } from './monitoring-filter.mjs';
+import { guardText, ruleLines, typeCardDescription, typeCardResponsibilities, typeUseText } from './type-rules.mjs';
 
 const handle = (node, port) => ({ node, port });
 const port = (id, label, direction, event) => ({ id, label, direction, event });
@@ -24,11 +25,12 @@ const output = (id, label, event) => port(id, label, 'output', event);
 const tool = (id, label, disabled) => ({ id, label, ...(disabled && { disabled }) });
 const inGroup = (group, tools) => tools.map(item => ({ ...item, group }));
 const moreKinds = 'More component kinds';
+const newComponentType = 'New component type';
 const kindTool = kind => ({ ...tool(`component-kind:${kind.id}`, kind.label), note: kind.describe });
-// New component already makes the processor; the other kinds wait behind More component kinds.
-const kindTools = () => componentKinds.filter(kind => kind.id !== 'processor').map(kind => ({ ...kindTool(kind), menu: moreKinds }));
+// New component already makes the processor; the other kinds wait behind a menu.
+const kindTools = (menu = moreKinds) => componentKinds.filter(kind => kind.id !== 'processor').map(kind => ({ ...kindTool(kind), menu }));
 // The Architecture offers no watchdog kind: watchdogs are added in the Availability view (spec section 6).
-const workKindTools = () => kindTools().filter(item => !isWatchdogKind(item.id.slice('component-kind:'.length)));
+const workKindTools = menu => kindTools(menu).filter(item => !isWatchdogKind(item.id.slice('component-kind:'.length)));
 const watchdogTools = () => inGroup('Watchdogs', componentKinds.filter(kind => isWatchdogKind(kind.id)).map(kindTool));
 const connectorCatalog = 'Connector catalog';
 /** Tools whose choice value a declared style allows come first, marked `inStyle` and noted as allowed by the style. */
@@ -100,13 +102,16 @@ export function diagramAddresses(scope, nodes) {
 }
 
 /** A member's card; an assembly opens in the topology view `from` was, Architecture or Availability. */
+/** A definition's ports as a card draws them: its inputs, then its outputs, each in its own order. */
+const definitionPorts = definition => [...definition.inputs.map(item => input(item.id, item.id, item.event)),
+  ...definition.outputs.map(item => output(item.id, item.id, item.event))];
+
 function memberNode(model, record, from) {
   const definition = memberDefinition(model, record);
   return node(memberKind(record), record, {
     notation: 'component',
     detail: definitionLabel(definition),
-    ports: [...definition.inputs.map(item => input(item.id, item.id, item.event)),
-      ...definition.outputs.map(item => output(item.id, item.id, item.event))],
+    ports: definitionPorts(definition),
     open: 'definition' in record ? assemblyView(record.definition, from) : typeView(record.type),
   });
 }
@@ -231,21 +236,23 @@ function withMonitoringAfter(architecture, drawn, nested) {
 const architectureDescription = 'Architecture shows the runtime components of the design and the connections between their ports.';
 const deploymentDescription = 'Deployment places component instances on hosts. Instances on a host share its processing lanes and its failures.';
 const workloadDescription = 'Workloads set where requests arrive, which output completes them, and the experiment that measures them.';
-const libraryDescription = 'Library holds the component types, assemblies, and connector types the design reuses.';
+const libraryDescription = 'Components holds the component types, with what each is responsible for, and the assemblies and connector types the design reuses.';
 const availabilityHint = 'Availability shows the Architecture diagram with what concerns availability: failure and startup times, '
   + 'watchdogs, and their Ping/echo or Heartbeat connectors. Add a watchdog from the palette, then drag from its port onto a component.';
 
 /**
- * The palette of a topology: the Availability view offers only the watchdog kinds, which the Architecture leaves out,
- * together with the watchdog types, whose occurrences the Architecture would not show.
+ * The palette of a topology. The Architecture offers the design's own component types and assemblies first, then New
+ * component type, whose tools each create a type and place one component of it. The Availability view offers only the
+ * watchdog kinds, which the Architecture leaves out, together with the watchdog types, whose occurrences the
+ * Architecture would not show.
  */
 function topologyPalette(model, scope, view, publicPorts) {
   if (isAvailabilityView(view)) return watchdogTools();
   const style = view.assembly ? null : styleVocabulary(model);
   return [
-    ...inGroup('New', [tool('component', 'New component'), ...workKindTools()]),
-    ...inGroup('Reuse a type', [...model.types.filter(item => !item.watch).map(item => tool(`type:${item.id}`, item.id)),
-      ...assemblyTools(model, scope)]),
+    ...inGroup('Components', [...model.types.filter(item => !item.watch).map(item => tool(`type:${item.id}`, item.id)),
+      ...assemblyTools(model, scope),
+      { ...tool('component', 'New component'), menu: newComponentType }, ...workKindTools(newComponentType)]),
     ...inGroup('Connectors', [newConnectors(style), ...catalogTools(style), ...libraryConnectorTools(model, style)]),
     ...inGroup('Public ports', publicPorts),
   ];
@@ -424,15 +431,26 @@ function workload(model) {
     description: canPlace ? workloadDescription : prerequisite };
 }
 
+/**
+ * A component type's card in the Components view: its purpose, responsibilities and collaborators as on a CRC card, its
+ * ports for display only (no connection starts or ends on a type), its rules as lines, and how many components use it.
+ */
+const typeCard = (model, record) => node('type', record, {
+  notation: 'component', detail: 'Component type', open: typeView(record.id),
+  responsibilities: typeCardResponsibilities(model, record),
+  ports: definitionPorts(record).map(item => ({ ...item, display: true })),
+  rules: ruleLines(model, record), use: typeUseText(model, record.id), description: typeCardDescription(model, record),
+});
+
 function library(model) {
-  const types = model.types.map(record => node('type', record, { notation: 'component', detail: 'Component type', open: typeView(record.id) }));
+  const types = model.types.map(record => typeCard(model, record));
   const assemblies = (model.assemblyLibrary ?? []).map(record => node('assembly', record, {
     notation: 'component', label: definitionLabel(record), detail: record.kind === 'connector' ? 'Reusable connector' : 'Reusable assembly', open: assemblyView(record.id),
   }));
   const connectors = (model.connectorTypes ?? []).map(record => node('connector-type', record, {
     notation: 'named-connector', detail: connectorTypeLabel(record), open: connectorView(record.id), openLabel: 'connector',
   }));
-  return { key: 'library', title: 'Library', description: libraryDescription, nodes: [...types, ...assemblies, ...connectors], edges: [],
+  return { key: 'library', title: 'Components', description: libraryDescription, nodes: [...types, ...assemblies, ...connectors], edges: [],
     palette: [tool('component', 'Component type'), ...kindTools(), tool('assembly', 'Assembly'), tool('connector-type', 'Connector type'), tool('connector', 'Connector assembly')] };
 }
 
@@ -446,13 +464,9 @@ function behaviorPort(record, direction, receivesTimer = false) {
     : node('output', record, { notation: 'event', eventDirection: 'send', detail: record.event, column: 3, ports: [input('emit', 'Emit event')] });
 }
 
-function authoredGuard(handler) {
-  return [handler.state && `state = ${handler.state}`, handler.requestClass && `request class = ${handler.requestClass}`].filter(Boolean).join(', ');
-}
-
 function handlerDiagram(handler, handlerIndex) {
   const id = `handler:${handlerIndex}`;
-  const guard = authoredGuard(handler);
+  const guard = guardText(handler);
   const entry = node('handler', handler, { id, label: `Handle ${handler.input}`, notation: 'action',
     column: 1, ports: [input('trigger', 'Input event'), output('alternative', 'Outcomes')] });
   const nodes = [entry];
@@ -481,7 +495,6 @@ function handlerDiagram(handler, handlerIndex) {
   return { nodes, edges };
 }
 
-const watchMethods = { 'ping-echo': 'Ping/echo', heartbeat: 'Heartbeat' };
 
 /**
  * A watchdog type's Watch element, which belongs to its kind and is not removed, and each Heartbeat routine, removable
@@ -492,7 +505,7 @@ function monitoringBehavior(model, type) {
   const routines = type.heartbeats ?? [];
   return [
     ...(watch ? [node('watch', watch, { id: 'watch', label: 'Watch', notation: 'action', column: 4, removable: false,
-      detail: `${watchMethods[watch.method]} · ${watchdogTags(watch).join(', ')}` })] : []),
+      detail: watchDetail(watch) })] : []),
     ...routines.map(routine => node('heartbeat', routine, {
       id: `heartbeat:${routine.output}`, label: routines.length > 1 ? `Heartbeat routine on ${routine.output}` : 'Heartbeat routine',
       detail: `Sends on ${routine.output}`, notation: 'action', column: 4, removable: !typePortAttached(model, type.id, routine.output),

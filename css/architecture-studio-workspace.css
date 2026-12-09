@@ -476,6 +476,7 @@ html.dark-mode .architecture-studio {
   text-align: start;
 }
 .architecture-studio .studio-views-panel .studio-view-switch button { padding-inline: .32em; }
+.architecture-studio .studio-views-panel:not(.studio-views-folded) .studio-view-switch button { padding-inline: .16em; }
 
 .architecture-studio .studio-float-row > .studio-run-panel {
   flex: 1 1 0;
@@ -488,6 +489,11 @@ html.dark-mode .architecture-studio {
 .architecture-studio .studio-float-row-top > .studio-float > button,
 .architecture-studio .studio-float-row-top > .studio-float > details > summary,
 .architecture-studio .studio-float-row-top :is(.studio-history, .studio-view-switch) > button { white-space: nowrap; }
+
+/* The run readiness shows its short label (Ready, Check run) when that keeps the view buttons on the bar
+   (editor-top-row.mjs sets studio-readiness-compact). */
+.architecture-studio .studio-run-panel.studio-readiness-compact .studio-desktop-label { display: none; }
+.architecture-studio .studio-run-panel.studio-readiness-compact .studio-phone-label { display: inline; }
 
 /* Run simulation shows Run, and Dark mode its icon, unless the top row has room for their long labels after the views
    and the scope controls (editor-top-row.mjs sets studio-run-labels). */
@@ -685,7 +691,7 @@ html.dark-mode .architecture-studio {
   box-shadow: none;
 }
 
-/* The status line, then View results beside it (outside the live region). */
+/* Status messages and their diagnostic actions. */
 .architecture-studio .studio-status-panel {
   display: flex;
   flex-wrap: wrap;
@@ -715,7 +721,7 @@ html.dark-mode .architecture-studio {
   }
 }
 .architecture-studio :is(.studio-status-line, .studio-diagram-status).is-fading,
-.architecture-studio .studio-status-panel:has(> .studio-status-line.is-fading):not(:has(> button:not([hidden]))),
+.architecture-studio .studio-status-panel:has(> .studio-status-line.is-fading):not(:has(button:not([hidden]))),
 .architecture-studio .studio-gesture-panel:has(> .studio-diagram-status.is-fading):not(:has(button:not([hidden]))) {
   opacity: 0;
 }
@@ -733,7 +739,7 @@ html.dark-mode .architecture-studio {
   white-space: nowrap;
 }
 
-/* A rule between the messages; the View results button keeps its own border. */
+/* A rule between the messages. */
 .architecture-studio .studio-status-line > span:not(:empty) ~ span:not(:empty) {
   padding-inline-start: .5em;
   border-inline-start: 1px solid var(--studio-divider);

@@ -22,22 +22,142 @@ function recordFetch(replies, requests) {
   };
 }
 
-for (const provider of ['openai', 'anthropic']) {
-  test(provider + ' summarizes only the selected reply in one bounded text-only request', async () => {
+test('Free pins tool rounds and background summaries to the free route despite a stale paid model', async () => {
+  const { runAssistant, requestBriefText } = await protocol;
+  const options = { ...common, provider: 'free', model: 'anthropic/claude-sonnet-4.6', effort: 'high' };
+  const requests = [];
+  const measured = { output: [{ type: 'message', content: [{ text: 'Twelve milliseconds.' }] }] };
+  const fetch = recordFetch([
+    { output: [{ type: 'function_call', call_id: 'a', name: 'simulate', arguments: '{"replicas":2}' }] },
+    measured, measured,
+  ], requests);
+  assert.equal(await runAssistant(options, fetch), 'Twelve milliseconds.');
+  assert.equal(await requestBriefText(options, fetch), 'Twelve milliseconds.');
+  assert.equal(requests.length, 3);
+  for (const { url, payload } of requests) {
+    assert.equal(url, 'https://openrouter.ai/api/v1/responses');
+    assert.equal(payload.model, 'openrouter/free');
+    assert.equal(payload.models, undefined);
+    assert.equal(payload.reasoning, undefined);
+  }
+});
+
+test('Free never tries a paid fallback when the quota is exhausted', async t => {
+  const { runAssistant } = await protocol;
+  const fetch = t.mock.fn(async () => new Response('private provider response', { status: 429 }));
+  await assert.rejects(runAssistant({ ...common, provider: 'free' }, fetch), /free request limits/);
+  assert.equal(fetch.mock.callCount(), 1);
+});
+
+for (const [provider, model, expectedModel] of [
+  ['openai', 'gpt-6.2-astra', 'gpt-6-luna'],
+  ['anthropic', 'claude-opus-5-5', 'claude-haiku-5-5'],
+  ['openrouter', 'anthropic/claude-sonnet-4.6', 'anthropic/claude-haiku-5.5'],
+  ['openrouter', 'openai/gpt-6.2-sol', 'openai/gpt-6-luna'],
+  ['openrouter', 'openrouter/free', 'openrouter/free'],
+  ['openrouter', 'openai/gpt-6.2-sol:free', 'openai/gpt-6.2-sol:free'],
+  ['openrouter', 'another/model', 'another/model'],
+  ['anthropic', 'private-model', 'private-model'],
+  ['openai', 'gpt-5-nano', 'gpt-5-nano'],
+]) {
+  test(model + ' summarizes only the selected reply and accounts for the model used', async t => {
     const { summarizeForSpeech } = await import('../../js/architecture-studio/assistant-session.mjs');
     const text = '| Option | Latency |\n|---|---|\n| Two replicas | 12 ms |';
     const spoken = 'The two-replica run took twelve milliseconds.';
     const content = [{ type: 'text', text: spoken }];
-    const response = provider === 'openai' ? { output: [{ type: 'message', content }] } : { content };
+    const response = provider === 'anthropic' ? { content } : { output: [{ type: 'message', content }] };
+    response.usage = { input_tokens: 78, output_tokens: 12 };
     const requests = [];
-    const result = await summarizeForSpeech({ ...common, provider, text }, recordFetch([response], requests));
+    const spending = { before: t.mock.fn(), record: t.mock.fn() };
+    const result = await summarizeForSpeech({ ...common, provider, model, text, spending }, recordFetch([response], requests));
     assert.equal(result, spoken);
     assert.equal(requests.length, 1);
     const { payload } = requests[0];
+    assert.equal(payload.model, expectedModel);
+    assert.deepEqual(spending.before.mock.calls.map(call => call.arguments), [[provider, expectedModel]]);
+    assert.deepEqual(spending.record.mock.calls.map(call => call.arguments.slice(0, 2)), [[provider, expectedModel]]);
     assert.deepEqual(payload.input || payload.messages, [{ role: 'user', content: text }]);
     assert.equal(payload.tools, undefined);
+    assert.doesNotMatch(payload.instructions ?? payload.system, /teaching assistant/i);
     assert.ok((payload.max_tokens || payload.max_output_tokens) <= 512);
     assert.equal(requests[0].body.includes(common.apiKey), false);
+  });
+}
+
+test('a spoken abstract keeps the finding between two oversized listings within the input budget', async () => {
+  const { summarizeForSpeech } = await import('../../js/architecture-studio/assistant-session.mjs');
+  const listing = ['```', 'sample: 123 ms\n'.repeat(1400), '```'].join('\n');
+  const finding = 'Only the second run met the deadline, with 18 ms to spare.';
+  const text = ['Compare both runs.', listing, finding, listing, 'Check the energy cost next.'].join('\n\n');
+  const requests = [];
+  await summarizeForSpeech({ ...common, provider: 'anthropic', text }, async (_url, { body }) => {
+    requests.push(JSON.parse(body));
+    return answered('anthropic', finding);
+  });
+  const input = requests[0].messages[0].content;
+  assert.ok(input.length <= 24000);
+  assert.ok(input.startsWith('Compare both runs.'));
+  assert.ok(input.includes(finding));
+  assert.ok(input.endsWith('Check the energy cost next.'));
+});
+
+test('missing Haiku access retries only the summary on the selected Anthropic model', async () => {
+  const { summarizeForSpeech } = await import('../../js/architecture-studio/assistant-session.mjs');
+  const requests = [];
+  const options = { ...common, provider: 'anthropic', model: 'claude-sonnet-4-6', text: '1. Keep the existing devices.' };
+  const text = await summarizeForSpeech(options, async (_url, { body }) => {
+    requests.push(JSON.parse(body));
+    return requests.length === 1 ? new Response(null, { status: 404 }) : answered('anthropic', 'Keep the existing devices.');
+  });
+  assert.equal(text, 'Keep the existing devices.');
+  assert.deepEqual(requests.map(request => request.model), ['claude-haiku-5-5', options.model]);
+  assert.deepEqual(requests[0].thinking, { type: 'disabled' });
+  assert.deepEqual(requests[1].messages, [{ role: 'user', content: options.text }]);
+  assert.equal(requests[1].tools, undefined);
+});
+
+test('rate limits do not trigger a more expensive summary request', async () => {
+  const { summarizeForSpeech } = await import('../../js/architecture-studio/assistant-session.mjs');
+  const models = [];
+  await assert.rejects(summarizeForSpeech({
+    ...common, provider: 'openai', model: 'gpt-6.2-sol', text: '1. Test failover.',
+  }, async (_url, { body }) => {
+    models.push(JSON.parse(body).model);
+    return new Response(null, { status: 429 });
+  }), /429/);
+  assert.deepEqual(models, ['gpt-6-luna']);
+});
+
+for (const [provider, model, effort, expected] of [
+  ['openai', 'gpt-4.1-mini', 'high', {}],
+  ['openai', 'gpt-5.4', 'none', { reasoning: { effort: 'none' } }],
+  ['openai', 'gpt-5.5', '', {}],
+  ['openai', 'gpt-5.5', 'medium', { reasoning: { effort: 'medium' } }],
+  ['openai', 'gpt-5.6-sol', 'max', { reasoning: { effort: 'max' } }],
+  ['openai', 'gpt-6.2-sol', 'none', {}],
+  ['openai', 'unknown-model', 'high', {}],
+  ['anthropic', 'claude-sonnet-4-6', 'xhigh', {}],
+  ['anthropic', 'claude-sonnet-5', 'none', { thinking: { type: 'disabled' } }],
+  ['anthropic', 'claude-sonnet-5-5', 'none', {}],
+  ['anthropic', 'claude-sonnet-5-5', 'between_tools', { thinking: { type: 'between_tools' } }],
+  ['anthropic', 'claude-sonnet-5-5', 'low', { thinking: { type: 'adaptive' }, output_config: { effort: 'low' } }],
+]) {
+  test(model + ' validates ' + (effort || 'default') + ' effort throughout a simulation', async () => {
+    const { runAssistant } = await protocol;
+    const requests = [];
+    const input = { replicas: 2 };
+    const content = [{ type: 'text', text: 'Compare latency.' }];
+    const replies = provider === 'openai' ? [
+      { output: [{ type: 'function_call', call_id: 'one', name: 'simulate', arguments: JSON.stringify(input) }] },
+      { output: [{ type: 'message', content }] },
+    ] : [
+      { content: [{ type: 'tool_use', id: 'one', name: 'simulate', input }] }, { content },
+    ];
+    await runAssistant({ ...common, provider, model, effort }, recordFetch(replies, requests));
+    assert.equal(requests.length, 2);
+    for (const { payload } of requests) {
+      for (const key of ['reasoning', 'thinking', 'output_config']) assert.deepEqual(payload[key], expected[key]);
+    }
   });
 }
 
@@ -128,15 +248,22 @@ const answered = (provider, text) => requested(provider, provider === 'openai'
   ? [{ type: 'message', content: [{ type: 'output_text', text }] }] : [{ type: 'text', text }]);
 
 for (const provider of ['openai', 'anthropic']) {
+  test(provider + ' rejects a whitespace-only reply instead of recording an empty chat bubble', async () => {
+    const { runAssistant } = await protocol;
+    await assert.rejects(runAssistant({ ...common, provider }, async () => answered(provider, '  \n ')), /no answer/i);
+  });
+
   test(provider + ' answers an availability question from completed evidence when the model repeats a lookup', async () => {
     const { runAssistant } = await protocol;
+    const model = provider === 'openai' ? 'gpt-6.2-sol' : 'claude-sonnet-5-5';
     let requests = 0;
     let executions = 0;
     const reply = await runAssistant({
-      ...common, provider, prompt: optimizationQuestion, tools: [{ name: 'read_studio' }],
+      ...common, provider, model, prompt: optimizationQuestion, tools: [{ name: 'read_studio' }],
       executeTool() { executions++; return { observedReadyShare: 0.91 }; },
     }, async (_url, { body }) => {
       const payload = JSON.parse(body);
+      assert.equal(payload.model, model);
       requests++;
       if (!payload.tool_choice) return requested(provider, [readCall(provider, 'read-' + requests, 0)]);
       assert.deepEqual(payload.tool_choice, provider === 'openai' ? 'none' : { type: 'none' });
@@ -222,4 +349,20 @@ test('Anthropic paginates by cursor and keeps credentials on its own origin', as
   });
   assert.equal(urls.length, 2);
   assert.deepEqual(models, [{ id: 'one', label: 'One' }, { id: 'two', label: 'Two' }]);
+});
+
+test('a Claude billing 400 is actionable and never retried or echoed', async () => {
+  const { runAssistant } = await protocol;
+  let sent = 0;
+  await assert.rejects(runAssistant({ ...common, provider: 'anthropic', model: 'claude-sonnet-5-5' }, async () => {
+    sent++;
+    return Response.json({ error: { type: 'invalid_request_error',
+      message: 'Your credit balance is too low. ' + common.apiKey + ' PRIVATE DESIGN' } }, { status: 400 });
+  }), error => {
+    assert.match(error.message, /credit balance/);
+    assert.ok(!error.message.includes(common.apiKey));
+    assert.doesNotMatch(error.message, /PRIVATE DESIGN/);
+    return true;
+  });
+  assert.equal(sent, 1);
 });

@@ -186,8 +186,10 @@ const unavailableReasons = {
 /**
  * The Overlays control in the diagram toolbar. `host.change(active)` receives the checked overlays.
  * update({ view, resultsCurrent }) shows the control for the top-level Architecture and Deployment views
- * and enables the overlays that apply there; show(kind) checks one. Results stays checked once the student checks it:
- * its rows show while results are current and hide while there are none (clearResults), with the reason beside it.
+ * and enables the overlays that apply there; show(kind) checks one and set(kind, on) switches one. Results stays checked
+ * once the student checks it: its rows show while results are current and hide while there are none (clearResults),
+ * with the reason beside it. Without `remember` (a session that is not saved, as on the tour page) the markup's
+ * defaults stand and the stored choice is neither read nor written.
  */
 /** The overlays a student checked, remembered in this browser (listed on /cookies/ and /settings/). */
 export const overlaysStorageKey = 'architecture-studio-overlays';
@@ -209,14 +211,16 @@ function writeOverlays(storage, checked) {
   }
 }
 
-export function mountStudioOverlays(root, host) {
+export function mountStudioOverlays(root, host, { remember: remembering = true } = {}) {
   const control = root.querySelector('[data-studio-overlays]');
   const boxes = new Map([...control.querySelectorAll('input[type="checkbox"]')].map(box => [box.value, box]));
   const storage = root.ownerDocument.defaultView.localStorage;
   // The overlays checked on the last visit come back checked; with nothing stored, the markup's defaults stand.
-  const remembered = readOverlays(storage);
+  const remembered = remembering ? readOverlays(storage) : null;
   if (remembered) for (const [kind, box] of boxes) box.checked = remembered.has(kind);
-  const remember = () => writeOverlays(storage, new Set([...boxes].filter(([, box]) => box.checked).map(([kind]) => kind)));
+  const remember = () => {
+    if (remembering) writeOverlays(storage, new Set([...boxes].filter(([, box]) => box.checked).map(([kind]) => kind)));
+  };
   const reasons = new Map([...boxes.keys()].map(kind => [kind, control.querySelector(`[data-studio-overlay-reason="${kind}"]`)]));
   let resultsCurrent = false;
   let view = { kind: 'topology' };
@@ -253,6 +257,16 @@ export function mountStudioOverlays(root, host) {
   control.ownerDocument.addEventListener('pointerdown', event => {
     if (control.open && !control.contains(event.target)) control.open = false;
   });
+  /** Switch overlay `kind` on or off, as its checkbox does. */
+  function setOverlay(kind, on) {
+    const box = boxes.get(kind);
+    if (!box || box.checked === on) return;
+    box.checked = on;
+    remember();
+    render();
+    notify();
+  }
+
   render();
   return {
     update(state) {
@@ -261,14 +275,8 @@ export function mountStudioOverlays(root, host) {
       render();
       if ([...active()].join() !== before) notify();
     },
-    show(kind) {
-      const box = boxes.get(kind);
-      if (!box || box.checked) return;
-      box.checked = true;
-      remember();
-      render();
-      notify();
-    },
+    show: kind => setOverlay(kind, true),
+    set: setOverlay,
     clearResults() {
       resultsCurrent = false;
       render();

@@ -1,11 +1,13 @@
+import { showStudioError } from './assistant-diagnostics.mjs';
 import { diagramButton } from './diagram-surface-markup.mjs';
 
 let nextChooser = 0;
 
 /** The host transaction creates the chosen element and its connector in the same model update. */
-export function showAttachmentChooser(document, { anchorLabel, direction, choices }, { commit, close }) {
+export function showAttachmentChooser(document, { anchorLabel, direction, choices }, { studio, commit, close }) {
   const dialog = document.createElement('dialog');
-  dialog.className = 'architecture-studio studio-attachment-dialog';
+  dialog.className = 'studio-attachment-dialog';
+  if (!studio) dialog.classList.add('architecture-studio');
   const heading = document.createElement('h2');
   heading.id = `studio-attachment-title-${++nextChooser}`;
   heading.textContent = 'Add and connect element';
@@ -53,12 +55,15 @@ export function showAttachmentChooser(document, { anchorLabel, direction, choice
     if (!selected || selected.issue) return;
     added = commit({ toolId: selected.toolId, portId: selected.portId });
     if (typeof added === 'string') dialog.close();
-    else status.textContent = 'The element could not be connected. Choose another element or cancel.';
+    else showStudioError(status, `Could not connect ${selected.label} ${direction === 'output' ? 'to' : 'from'} ${anchorLabel}. Choose another element or cancel.`);
+  });
+  dialog.addEventListener('click', event => {
+    if (event.target.closest('.studio-assistant-fix')) dialog.close('help');
   });
   dialog.addEventListener('close', () => {
     dialog.remove();
-    close(added);
+    if (dialog.returnValue !== 'help') close(added);
   }, { once: true });
-  (document.fullscreenElement ?? document.body).append(dialog);
+  (studio ?? document.fullscreenElement ?? document.body).append(dialog);
   dialog.showModal();
 }

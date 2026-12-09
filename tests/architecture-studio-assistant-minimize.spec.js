@@ -3,18 +3,18 @@ const { openStudio, openMenu, closeMenu } = require('./helpers/architecture-stud
 
 const providerUrl = 'https://api.openai.com/v1/responses';
 const button = (area, name) => area.getByRole('button', { name, exact: true });
-const assistant = page => page.getByRole('region', { name: 'Architecture assistant', exact: true });
-const optionsDialog = page => page.getByRole('dialog', { name: 'Assistant options', exact: true });
+const assistant = page => page.getByRole('region', { name: 'ThinkMate', exact: true });
+const optionsDialog = page => page.getByRole('dialog', { name: 'ThinkMate options', exact: true });
 
 async function connectChat(page, { autoRead = false } = {}) {
   const studio = await openStudio(page);
   await openMenu(studio);
   await studio.getByLabel('Enable AI assistant for this project').check();
   await closeMenu(studio);
-  const launcher = button(studio, 'Open assistant chat');
+  const launcher = button(studio, 'Open ThinkMate chat');
   await launcher.click();
   const chat = assistant(page);
-  await button(chat, 'Assistant options').click();
+  await button(chat, 'ThinkMate options').click();
   const options = optionsDialog(page);
   await options.getByLabel('API key', { exact: true }).fill('test-only-memory-key');
   await button(options, 'Use key').click();
@@ -90,7 +90,7 @@ for (const action of ['locking the key', 'reloading the tab']) {
     });
     await button(chat, 'Minimize chat').click();
     if (action === 'locking the key') {
-      await openMenu(studio, 'Assistant options');
+      await openMenu(studio, 'ThinkMate options');
       await button(options, 'Lock key').click();
       await button(options, 'Done').click();
       await closeMenu(studio);

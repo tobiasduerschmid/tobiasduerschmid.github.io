@@ -1,3 +1,8 @@
+.architecture-studio:not(.studio-assistant-enabled) .studio-assistant-fix { display: none; }
+.architecture-studio .studio-assistant-fix { font: inherit; overflow-wrap: anywhere; }
+
+.architecture-studio .studio-pending-errors:empty { display: none; }
+
 .architecture-studio .studio-assistant-switch {
   display: flex;
   align-items: center;
@@ -15,6 +20,10 @@
   --studio-chat-width: clamp(min(16em, var(--chat-max-width)), var(--chat-preferred-width, clamp(20em, 42vw, 38em)), var(--chat-max-width));
 }
 .studio-assistant-dock {
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  gap: .5em;
   position: absolute;
   z-index: 8;
   inset-inline-end: max(var(--studio-chat-end, 6px), env(safe-area-inset-right));
@@ -27,13 +36,56 @@
     display: none;
   }
 }
+/* Keep the canvas controls independent of proposal state. An open chat owns
+   the action in its footer. A minimized or detached chat leaves it by the mascot. */
+.studio-assistant-dock:has([data-assistant-open][hidden]) [data-studio-review-proposal] { display: none; }
+.architecture-studio .studio-review-shortcut {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: .2em .55em;
+  color: var(--studio-emphasis-text);
+  background: var(--studio-emphasis);
+  border-color: var(--studio-accent);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.architecture-studio [data-studio-review-proposal] { box-shadow: var(--studio-float-shadow); }
+.studio-review-shortcut [data-review-remaining] {
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+}
+/* Leave the phone's Diagram notation control beside the two shortcuts. */
+@media screen and (max-width: 520px) {
+  [data-studio-review-proposal] [data-review-remaining] { display: none; }
+}
+@media screen and (max-width: 420px) {
+  [data-studio-review-proposal] .studio-review-subject { display: none; }
+}
 .architecture-studio .studio-assistant-launcher {
+  position: relative;
   flex: none;
-  border-radius: 2em;
-  padding-inline: .6em;
+  border-radius: 30%;
+  padding: 0;
+  border: 0;
+  display: inline-flex;
+  align-items: center;
   box-shadow: var(--studio-float-shadow);
 }
-.studio-assistant-launcher[data-chat-activity]::after { margin-inline-start: .3em; }
+.studio-assistant-mascot { display: block; width: 32px; height: 32px; }
+html.dark-mode .architecture-studio img.studio-assistant-mascot { filter: none !important; }
+.studio-assistant-launcher .studio-assistant-mascot { width: 48px; height: 48px; }
+.studio-assistant-launcher[data-chat-activity]::after {
+  position: absolute;
+  inset: -.25em -.25em auto auto;
+  width: 1.35em;
+  line-height: 1.35;
+  border-radius: 50%;
+  background: var(--studio-accent);
+  color: var(--studio-accent-text);
+  box-shadow: 0 0 0 2px var(--studio-accent-text);
+}
 .studio-assistant-launcher[data-chat-activity="waiting"]::after { content: "…" / ""; }
 .studio-assistant-launcher[data-chat-activity="unread"]::after { content: "●" / ""; }
 .architecture-studio .studio-assistant-window {
@@ -154,7 +206,38 @@
   padding: 0 0 .55em;
   border-block-end: 1px solid var(--studio-divider);
 }
-.studio-assistant-window .studio-assistant-header h2 { margin: 0; }
+.studio-assistant-window .studio-assistant-header h2 { display: flex; align-items: center; gap: .35em; margin: 0; }
+.studio-chat-topics {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  gap: .35em;
+}
+.architecture-studio .studio-chat-topics [data-chat-new] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .25em;
+}
+.studio-chat-topics [data-chat-pin][aria-pressed="true"] svg { fill: currentColor; }
+@container studio-chat (max-width: 24em) {
+  .studio-chat-topics .studio-chat-action-detail { display: none; }
+}
+.architecture-studio .studio-chat-topics select { inline-size: 100%; text-overflow: ellipsis; }
+.architecture-studio .studio-chat-description {
+  margin: 0;
+  color: var(--studio-muted);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.studio-chat-description:empty { display: none; }
+.studio-assistant-window [data-chat-unread] { overflow-wrap: anywhere; }
+.architecture-studio .studio-chat-manager { inline-size: min(26em, calc(100% - 1.5em)); overflow-wrap: anywhere; }
+.architecture-studio .studio-chat-manager h3 { margin: 0; }
+.studio-chat-manager [data-chat-edit], .studio-chat-manager form {
+  display: grid;
+  gap: .65em;
+}
+.studio-chat-manager form button { justify-self: start; }
 .studio-assistant-window .studio-chat-header-actions,
 .studio-chat-connection { align-items: center; }
 .studio-chat-connection { display: inline-flex; gap: .25em; }
@@ -170,6 +253,48 @@ html.dark-mode .studio-chat-connected { color: #8edcac; }
   padding: .25em;
 }
 .studio-chat-icon-button svg { inline-size: 1.1em; block-size: 1.1em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.architecture-studio .studio-chat-header-actions .studio-chat-icon-button {
+  border: 0;
+  min-inline-size: 1.9em;
+  min-block-size: 1.9em;
+}
+.studio-chat-header-actions .studio-chat-icon-button svg {
+  inline-size: 1em;
+  block-size: 1em;
+}
+.architecture-studio .studio-chat-context[aria-expanded="true"] {
+  background: var(--studio-emphasis);
+  color: var(--studio-emphasis-text);
+}
+.studio-chat-ring {
+  display: grid;
+  place-items: center;
+  inline-size: 1em;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: conic-gradient(currentColor var(--chat-usage, 0%), transparent 0);
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+.studio-chat-ring::before {
+  content: "";
+  inline-size: 62%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--studio-bg);
+}
+@media (forced-colors: active) {
+  .studio-chat-ring { forced-color-adjust: none; color: ButtonText; }
+  .studio-chat-ring::before { background: ButtonFace; }
+}
+.architecture-studio .studio-assistant-window [data-chat-context-details] {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  margin: 0;
+  padding: .4em .6em;
+  background: var(--studio-surface);
+  color: var(--studio-text);
+  border-radius: .4em;
+}
 body.sebook-layout #main-content .studio-assistant h2::after { display: none; }
 dialog.studio-assistant > * + *, .studio-assistant details > * + * { margin-block-start: .65em; }
 .studio-assistant :is(p, ul) { margin-block-end: .4em; }
@@ -310,6 +435,12 @@ body.sebook-layout #main-content .studio-chat-table th { background: var(--studi
   background: var(--studio-bg);
 }
 .studio-chat-diagram-canvas svg { display: block; margin-inline: auto; }
+@media screen {
+  /* Worker SVGs use ArchUML's light palette, even on Studio's themed canvas. */
+  html.dark-mode:not(.print-light-mode) .architecture-studio .studio-chat-diagram-canvas svg {
+    filter: invert(1) hue-rotate(180deg);
+  }
+}
 .studio-chat-diagram figcaption { font: inherit; color: var(--studio-muted); }
 .studio-chat-diagram details { margin-block-start: .4em; }
 .studio-assistant-transcript > [data-chat-proposal] {
@@ -319,6 +450,55 @@ body.sebook-layout #main-content .studio-chat-table th { background: var(--studi
   border-radius: .4em;
 }
 .studio-assistant-transcript > [data-chat-proposal] > * + * { margin-block-start: .5em; }
+.architecture-studio .studio-chat-evidence {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.architecture-studio .studio-chat-evidence [data-evidence-notice] {
+  margin-block: .5em;
+  color: var(--studio-muted);
+}
+.architecture-studio .studio-chat-evidence [data-evidence-metrics] > * + * { margin-block-start: .6em; }
+.architecture-studio .studio-chat-evidence .studio-evidence-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.architecture-studio .studio-evidence-list > li {
+  margin: 0;
+  padding: .45em 0;
+  border-block-start: 1px solid var(--studio-divider);
+  line-height: 1.45;
+}
+.studio-evidence-line {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .15em .6em;
+}
+.studio-evidence-line + .studio-evidence-line { margin-block-start: .16em; }
+.studio-evidence-line > * { min-inline-size: 0; }
+.studio-evidence-delta { color: var(--studio-muted); }
+.studio-evidence-badge {
+  display: inline-block;
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  border-radius: .35em;
+  padding: .06em .42em;
+  background: var(--studio-surface);
+  color: var(--studio-muted);
+  font-weight: 650;
+  line-height: 1.4;
+}
+.studio-evidence-badge[data-result="better"] {
+  color: var(--proposal-added-ink);
+  background: var(--proposal-added-bg);
+}
+.studio-evidence-badge[data-result="worse"] {
+  color: var(--proposal-removed-ink);
+  background: var(--proposal-removed-bg);
+}
 .studio-assistant-window [data-chat-compose] {
   margin: 0;
   padding: 0;
@@ -350,9 +530,21 @@ body.sebook-layout #main-content .studio-chat-table th { background: var(--studi
   color: var(--studio-muted);
 }
 .studio-assistant-window .studio-assistant-playback { margin-inline-start: auto; }
+/* Keep the keyboard hint available as the textarea description when review takes its place. */
+.studio-chat-secondary:has([data-chat-review]:not([hidden])) .studio-chat-send-hint { display: none; }
+@container studio-chat (max-width: 26em) {
+  .studio-chat-secondary:has([data-chat-review]:not([hidden])) .studio-chat-action-detail { display: none; }
+}
+@container studio-chat (max-width: 19em) {
+  .studio-chat-secondary [data-review-remaining] { display: none; }
+}
 /* Keep room for the conversation on phones, enlarged text, and short desktops. */
 @media (max-width: 680px), (max-height: 680px) {
-  .architecture-studio .studio-assistant-window { gap: .35em; padding: .55em; }
+  .architecture-studio .studio-assistant-window {
+    gap: .35em;
+    padding: .55em;
+    block-size: var(--chat-preferred-height, min(36em, 78dvh));
+  }
   .studio-assistant-window .studio-assistant-header { gap: .2em .4em; padding-block-end: .3em; }
   .studio-assistant-window .studio-assistant-header .studio-actions,
   .studio-assistant-window [data-chat-compose] .studio-actions { gap: .25em; }
@@ -360,8 +552,6 @@ body.sebook-layout #main-content .studio-chat-table th { background: var(--studi
   .studio-assistant-transcript { min-block-size: min(4.5em, 16dvh); }
 }
 @container studio-chat (max-width: 24em) {
-  .studio-assistant-header .studio-chat-app-name { display: none; }
-  .studio-assistant-header h2::first-letter { text-transform: uppercase; }
   .architecture-studio .studio-chat-header-actions { gap: .25em; }
 }
 @container studio-chat (max-width: 18em) {

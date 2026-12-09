@@ -1,4 +1,4 @@
-import { designPath } from './design-path.mjs';
+import { designPath, startCardAction } from './design-path.mjs';
 import { closesFirst, studioEscape } from './escape-order.mjs';
 
 const stateWords = new Map([
@@ -16,8 +16,6 @@ const stateIcons = new Map([
   ['locked', [['M4.25 7.25h7.5v6.25h-7.5z'], ['M5.9 7.25V5.4a2.1 2.1 0 0 1 4.2 0v1.85']]],
   ['open', [ring, ['M4.9 8h5.6M8.3 5.7 10.6 8l-2.3 2.3']]],
 ]);
-
-const startAction = { label: 'Add first component', kind: 'add', view: 'topology', tool: 'component' };
 
 function stateIcon(document, state) {
   const namespace = 'http://www.w3.org/2000/svg';
@@ -43,10 +41,10 @@ function navigationFor(action) {
 }
 
 /**
- * Render the design path as a chip, *Step N of 7: <label>* beside a mark per step, with the next action as a button,
- * and wire the calls to action of the empty Architecture canvas. Activating the chip opens the seven steps and the
+ * Render the design path as a chip showing the current step and a mark per step, with the next action as a button,
+ * and wire the calls to action of the empty Architecture canvas. Activating the chip opens the steps and the
  * advice for the next one as a popover above it; Escape closes it, returning focus to the chip.
- * host.act(action) performs a design-path action; host.openProject() offers the example designs.
+ * host.act(action, stepId) performs a design-path action; host.openProject() offers the example designs.
  */
 export function mountStudioGuide(root, host) {
   const document = root.ownerDocument;
@@ -58,8 +56,12 @@ export function mountStudioGuide(root, host) {
   const advice = guide.querySelector('[data-studio-guide-advice]');
   const action = guide.querySelector('[data-studio-guide-action]');
   const start = root.querySelector('[data-studio-start]');
+  const startRequirements = start.querySelector('[data-studio-start-requirements]');
+  // Define a component type while the design has none, then Place a component (startCardAction).
+  const startFirstPart = start.querySelector('[data-studio-start-first-part]');
   const steps = new Map();
   let path;
+  let firstPart;
 
   const currentStep = id => path.steps.find(step => step.id === id);
 
@@ -78,7 +80,7 @@ export function mountStudioGuide(root, host) {
     // The space keeps the visible label and state two words, as the accessible name has them.
     button.append(icon, name, ' ', word);
     button.addEventListener('click', () => {
-      host.act(navigationFor(currentStep(id).action));
+      host.act(navigationFor(currentStep(id).action), id);
       closeSteps();
     });
     const item = document.createElement('li');
@@ -131,13 +133,19 @@ export function mountStudioGuide(root, host) {
       else parts.button.removeAttribute('aria-current');
     }
     const next = currentStep(path.next);
+    startRequirements.hidden = next.id !== 'requirements';
+    startFirstPart.textContent = firstPart.label;
+    startFirstPart.classList.toggle('studio-primary', startRequirements.hidden);
     advice.textContent = next.advice;
     action.textContent = next.action.label;
     // The toolbar keeps the bare name Run simulation; this one says it is the path's suggestion.
     action.setAttribute('aria-label', `${next.action.label}, next step`);
   }
 
-  action.addEventListener('click', () => host.act(currentStep(path.next).action));
+  action.addEventListener('click', () => {
+    closeSteps();
+    host.act(currentStep(path.next).action, path.next);
+  });
   // On the document, wherever focus is (a pressed summary does not take focus in Safari), unless a dialog is open.
   document.addEventListener('keydown', event => {
     if (!overview.open || !studioEscape(root, event) || !closesFirst(root, overview)) return;
@@ -148,13 +156,15 @@ export function mountStudioGuide(root, host) {
   document.addEventListener('pointerdown', event => {
     if (overview.open && event.target instanceof Node && !guide.contains(event.target)) overview.open = false;
   });
-  start.querySelector('[data-studio-start-component]').addEventListener('click', () => host.act(startAction));
+  startRequirements.addEventListener('click', () => host.act(currentStep('requirements').action, 'requirements'));
+  startFirstPart.addEventListener('click', () => host.act(firstPart, firstPart.view === 'library' ? 'types' : 'architecture'));
   start.querySelector('[data-studio-start-example]').addEventListener('click', () => host.openProject());
 
   return {
     /** issues come from run validation; run is 'none', 'current' or 'stale'. */
     update({ model, issues, run }) {
       path = designPath(model, { issues, run });
+      firstPart = startCardAction(model);
       render();
       guide.hidden = false;
     },

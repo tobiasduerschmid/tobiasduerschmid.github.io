@@ -270,10 +270,10 @@ test.describe('turning a phone', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     const studio = await openStudio(page);
     await button(studio, 'Add').click();
-    await button(studio.getByRole('dialog', { name: 'Add to Architecture', exact: true }), 'Types').click();
-    await expect(studio.getByRole('dialog', { name: 'Reuse a type', exact: true })).toBeVisible();
+    await button(studio.getByRole('dialog', { name: 'Add to Architecture', exact: true }), 'Components').click();
+    await expect(studio.getByRole('dialog', { name: 'Components', exact: true })).toBeVisible();
     await page.setViewportSize({ width: 844, height: 390 });
-    await expect(button(studio.getByRole('group', { name: 'Add to Architecture', exact: true }), 'Types')).toBeFocused();
+    await expect(button(studio.getByRole('group', { name: 'Add to Architecture', exact: true }), 'Components')).toBeFocused();
   });
 
   test('with focus on Find in the Menu hands it to the run panel’s Find', async ({ page }) => {

@@ -67,7 +67,7 @@ test('editing a valid host property redraws the current deployment immediately',
 
 test('renaming a shared type updates every instance in the Architecture DSL', async ({ page }) => {
   const { studio, canvas, properties } = await openStudio(page);
-  await chooseView(studio, 'Library');
+  await chooseView(studio, 'Components');
   await button(canvas, 'Decoder').click();
   await field(properties, 'Component type ID').fill('ImageDecoder');
   await expect(button(canvas, 'ImageDecoder')).toBeVisible();

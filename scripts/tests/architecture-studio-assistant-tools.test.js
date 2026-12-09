@@ -33,8 +33,77 @@ test('a candidate runs on its own DSL and is proposed without touching the open 
   assert.equal(proposal.design.networkLinks[0].bandwidthMbps, 2);
   assert.match(proposal.dsl, /Bandwidth 2 Mbps/);
   assert.equal(proposal.reason, 'Reduce transfer time on the uplink.');
+  assert.deepEqual(proposal.comparison, table, 'chat and the assistant compare the same measurements');
   assert.deepEqual(studio.design, original);
   assert.equal(studio.result.simulated.workloads[0].latency.meanMs, 20.5);
+});
+
+test('a follow-up can inspect review decisions and measure a pending proposal without applying it', async () => {
+  const { createAssistantWorkspace } = await import('../../js/architecture-studio/assistant-tools.mjs');
+  const { analyzeArchitecture } = await import('../../js/architecture-studio/analysis.mjs');
+  const studio = await networkStudio();
+  const edited = await edit(studio, [changeBandwidth]);
+  await studio.executeTool('propose_design', { ...edited, reason: 'Faster transfer.' });
+  const next = createAssistantWorkspace({
+    design: studio.design, result: studio.result, simulate: model => analyzeArchitecture(model),
+    pendingProposal: { ...studio.getProposal(), decisions: ['Rejected'] },
+  });
+  const { designId, reviewed } = next.context().pendingProposal;
+  assert.equal(reviewed.length, 1);
+  assert.match(reviewed[0].label, /bandwidth/i);
+  assert.equal(reviewed[0].decision, 'Rejected');
+  const source = await next.executeTool('read_studio', { source: 'dsl', designId });
+  assert.match(source.text, /Bandwidth 2 Mbps/);
+  assert.equal(next.getProposal(), null);
+  await next.executeTool('simulate_design', { designId });
+  const proposal = next.getProposal();
+  assert.equal(proposal.reason, 'Faster transfer.');
+  assert.equal(proposal.candidate.outcomes[0].latency.typicalMs, 14.5);
+  assert.equal(proposal.baseline.outcomes[0].latency.typicalMs, 20.5);
+  assert.equal(studio.design.networkLinks[0].bandwidthMbps, 1);
+});
+
+test('large reviews keep all the student’s decisions available in pages outside the opening prompt', async () => {
+  const { createAssistantWorkspace } = await import('../../js/architecture-studio/assistant-tools.mjs');
+  const { printDesignDsl } = await import('../../js/architecture-studio/studio-dsl.mjs');
+  const { design } = await networkStudio({ includeRun: false });
+  const requirements = Array.from({ length: 150 }, (_, i) => ({ id: 'story' + i, title: 'Story ' + i }));
+  const draft = { ...design, review: { requirements } };
+  const decisions = requirements.map((_, i) => i % 2 ? 'Accepted' : 'Rejected');
+  const next = createAssistantWorkspace({ design,
+    pendingProposal: { design: draft, dsl: printDesignDsl(draft), reason: 'Organize the backlog.', decisions },
+  });
+  const { reviewed } = next.context().pendingProposal;
+  assert.equal(reviewed.count, decisions.length);
+  let text = '', offset = 0;
+  do {
+    const page = await next.executeTool(reviewed.readWith, { source: reviewed.source, designId: reviewed.designId, offset });
+    text += page.text;
+    offset = page.nextOffset;
+  } while (offset !== null);
+  const records = JSON.parse(text);
+  assert.deepEqual(records.map(record => record.decision), decisions);
+  assert.match(records.at(-1).label, /story149/);
+});
+
+test('chat can fill a missing run locally and compare both designs under the baseline settings', async () => {
+  const studio = await networkStudio({ includeRun: false });
+  const { designId } = await edit(studio, [changeBandwidth, { find: 'Seed 17;', replace: 'Seed 42;' }]);
+  await studio.executeTool('simulate_design', { designId });
+  await studio.executeTool('propose_design', { designId, reason: 'Faster transfer.' });
+  const proposal = studio.getProposal();
+  assert.equal(proposal.baseline.available, false);
+  assert.equal(proposal.candidate.experiment.seed, 42);
+  assert.ok(!proposal.comparison);
+  const matched = await proposal.compare(studio.controller.signal);
+  assert.equal(matched.baseline.experiment.seed, 17);
+  assert.equal(matched.candidate.experiment.seed, 17);
+  const latency = matched.comparison.groups.flatMap(group => group.rows).find(row => row.id === 'mean-latency');
+  assert.equal(latency.cells[1].judgement, 'better');
+  assert.equal(latency.cells[1].change, '6 ms less');
+  assert.equal(proposal.design.experiment.seed, 42);
+  assert.equal(studio.getProposal().candidate.experiment.seed, 42);
+  assert.equal(studio.getProposal().baseline.available, false);
 });
 
 test('the assistant can retrieve the entire existing run, one field, and an applicable executable definition', async () => {

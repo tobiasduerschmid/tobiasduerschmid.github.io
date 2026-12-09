@@ -78,11 +78,18 @@ export function designDifferences(reference, other) {
 }
 
 const valueText = value => (value === undefined ? 'unset' : typeof value === 'string' ? value : JSON.stringify(value));
+/** A property path as a student reads it: a component type's `responsibilities.0.kind` is "Responsibility 1: kind". */
+function pathText(path) {
+  const responsibility = /^responsibilities\.(\d+)(?:\.(\w+))?$/.exec(path);
+  if (!responsibility) return path;
+  const [, index, field] = responsibility;
+  return `Responsibility ${Number(index) + 1}${field ? `: ${field}` : ''}`;
+}
 
 /** One difference as a sentence: "Host spare removed.", "Component type Decoder changed: path from 800 to 400." */
 export function differenceText({ kind, id, change, properties }) {
   const subject = differenceSubject(kind, id);
   if (change !== 'changed') return `${subject} ${change}.`;
-  const changes = properties.map(({ path, before, after }) => `${path ? `${path} ` : ''}from ${valueText(before)} to ${valueText(after)}`);
+  const changes = properties.map(({ path, before, after }) => `${path ? `${pathText(path)} ` : ''}from ${valueText(before)} to ${valueText(after)}`);
   return `${subject} changed: ${changes.join('; ')}.`;
 }

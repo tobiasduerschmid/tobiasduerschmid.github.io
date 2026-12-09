@@ -18,6 +18,7 @@
  *   menu,                             // the Studio's Menu, { close({ focus }) }, which holds the Project section
  * }
  */
+import { showStudioError } from './assistant-diagnostics.mjs';
 import {
   addVersion, branchVersion, deleteVersion, noteIssue, openEntry, renameVersion, setNote, suggestName,
 } from './project-versions.mjs';
@@ -53,7 +54,7 @@ export function mountVersionPanel(root, host) {
 
   function showIssue(name, issue) {
     const { control, error } = fields[name];
-    error.textContent = issue;
+    showStudioError(error, issue);
     error.hidden = false;
     control.setAttribute('aria-invalid', 'true');
     control.setAttribute('aria-describedby', error.id);
