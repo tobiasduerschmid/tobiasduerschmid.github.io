@@ -79,7 +79,7 @@ test('a component’s type behavior comes directly under its component type, bef
   expect(order, 'Component type, then Behavior of Decoder, then Assigned host, then Waiting capacity').toEqual([true, true, true, true]);
 });
 
-for (const [category, name, item] of [['New', 'More component kinds', 'Add Router'], ['Connectors', 'Connector catalog', 'Add Pipe']]) {
+for (const [category, name, item] of [['Components', 'New component type', 'Add Router'], ['Connectors', 'Connector catalog', 'Add Pipe']]) {
   test(`${name} opens beside its box over the canvas without moving it, and Escape closes it`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 1000 });
     const studio = await openStudio(page);
@@ -121,7 +121,7 @@ test('a tool in the connector catalog places its connector from the keyboard and
 test('at 320 px the open parts boxes cause no horizontal page scroll', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   const studio = await openStudio(page);
-  for (const [part, name] of [['Router', 'More component kinds'], ['Pipe', 'Connector catalog']]) {
+  for (const [part, name] of [['Router', 'New component type'], ['Pipe', 'Connector catalog']]) {
     await expect(await paletteTool(studio, part)).toBeVisible();
     // At 320 px each box is a level of the Add sheet, a modal dialog.
     await expect(studio.getByRole('dialog', { name, exact: true })).toBeVisible();
@@ -136,7 +136,7 @@ async function openIncremental(page, width) {
   await openMenu(studio);
   await studio.getByLabel('Example design', { exact: true }).selectOption('batch');
   await button(studio, 'Load example').click();
-  await chooseView(studio, 'Library');
+  await chooseView(studio, 'Components');
   await button(canvas(studio), 'Open Incremental connector').click();
   await expect(studio.getByRole('heading', { name: 'Incremental connector', exact: true })).toBeVisible();
   const frame = await canvas(studio).boundingBox();

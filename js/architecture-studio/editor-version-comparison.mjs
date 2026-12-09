@@ -253,24 +253,34 @@ export function mountVersionComparison(root, host) {
     return true;
   }
 
-  /** Run every checked version without a kept run under the reference's settings, one after another, then show them. */
-  function compare() {
+  /**
+   * Run every checked version without a kept run under the reference's settings, one after another, then show them.
+   * `shown()` hears that the table is shown; `notShown()` that this comparison ended without it.
+   */
+  function compare({ shown = () => {}, notShown = () => {} } = {}) {
     const project = host.getProject();
     const reference = referenceSelect.value;
     const checked = new Set([...chosen.querySelectorAll('input:checked')].map(box => box.value));
-    if (checked.size < 2) return clearComparison(statuses.tooFew);
-    if (!checked.has(reference)) return clearComparison(statuses.noReference);
+    const stop = message => {
+      clearComparison(message);
+      notShown();
+    };
+    if (checked.size < 2) return stop(statuses.tooFew);
+    if (!checked.has(reference)) return stop(statuses.noReference);
     const names = [reference, ...shownNames.filter(name => name !== reference && checked.has(name))];
     const settings = versionNamed(project, reference).design.experiment;
     clearComparison();
-    if (!everyVersionRuns(project, names, settings)) return;
+    if (!everyVersionRuns(project, names, settings)) return notShown();
     current = { names, settings, keys: runKeys(project, names, settings) };
     const submitted = generation;
     const pending = names.filter(name => !host.runs.get(versionNamed(project, name).design, settings));
     const runNext = index => {
-      if (submitted !== generation) return;
+      if (submitted !== generation) return notShown();
       if (index === pending.length) {
-        if (showComparison(host.getProject())) host.shareEvidence('versions', current);
+        if (showComparison(host.getProject())) {
+          host.shareEvidence('versions', current);
+          shown();
+        } else notShown();
         return;
       }
       const name = pending[index];
@@ -285,9 +295,10 @@ export function mountVersionComparison(root, host) {
       }, () => {
         running = false;
         if (submitted === generation) clearComparison(statuses.stopped);
+        notShown();
       });
       running = started;
-      if (!started) clearComparison();
+      if (!started) stop();
     };
     runNext(0);
   }
@@ -299,6 +310,14 @@ export function mountVersionComparison(root, host) {
 
   return {
     update,
+    /** The comparison on show, { names (the reference first), settings }, or null while none is shown. */
+    shown: () => (current && results.hasAttribute('data-studio-comparison-ready')
+      ? { names: [...current.names], settings: current.settings } : null),
+    /** Compare the checked versions as Run and compare does; resolves once the table is shown, rejects when it is not. */
+    run: () => new Promise((resolve, reject) => compare({
+      shown: resolve,
+      notShown: () => reject(new Error(status.textContent || 'The comparison did not finish.')),
+    })),
     showLinked(evidence, project) {
       if (running) return;
       if (runKeys(project, evidence.names, evidence.settings) !== evidence.keys) return;

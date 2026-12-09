@@ -27,7 +27,7 @@ export const reviewSections = {
     field('rationale', 'Reason for the target'),
   ] },
   decisions: { noun: 'Decision', fields: [
-    field('driver', 'Driving quality scenario', 'scenario'), field('alternatives', 'Alternatives considered', 'text', true),
+    field('driver', 'Driving quality attribute scenario', 'scenario'), field('alternatives', 'Alternatives considered', 'text', true),
     field('choice', 'Decision', 'text', true), field('evidence', 'Evidence and assumptions'),
     field('consequences', 'Tradeoffs and risks'), field('owner', 'Decision owner'), field('revisit', 'When to revisit'),
   ] },

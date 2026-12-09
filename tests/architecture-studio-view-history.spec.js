@@ -76,17 +76,17 @@ test('Back from a component behavior returns to the Architecture with the compon
 test('Back skips a scope an Undo removed, so every press changes the place and names a reachable one', async ({ page }) => {
   const studio = await openStudio(page);
   const diagramTitle = studio.locator('[data-studio-diagram-title]');
-  await chooseView(studio, 'Library');
+  await chooseView(studio, 'Components');
   await (await paletteTool(studio, 'Assembly')).press('Enter');
   await expect(diagramTitle).toHaveText('Assembly1');
   await button(studio, 'Undo').click();
-  await expect(diagramTitle).toHaveText('Library');
+  await expect(diagramTitle).toHaveText('Components');
   await chooseView(studio, 'Deployment');
 
-  // Assembly1 no longer exists: Back names the Library, the last place that still does.
-  await historyBack(studio, 'Back to Library').click();
-  await expect(viewButton(studio, 'Library')).toHaveAttribute('aria-pressed', 'true');
-  await expect(diagramTitle).toHaveText('Library');
+  // Assembly1 no longer exists: Back names Components, the last place that still does.
+  await historyBack(studio, 'Back to Components').click();
+  await expect(viewButton(studio, 'Components')).toHaveAttribute('aria-pressed', 'true');
+  await expect(diagramTitle).toHaveText('Components');
   await historyBack(studio, 'Back to Architecture').click();
   await expect(viewButton(studio, 'Architecture')).toHaveAttribute('aria-pressed', 'true');
   await expect(historyBack(studio, 'Back')).toHaveAttribute('aria-disabled', 'true');

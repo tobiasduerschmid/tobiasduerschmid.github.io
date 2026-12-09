@@ -96,7 +96,7 @@ test('students edit rendered text on an empty design and keep formatted requirem
   await chooseView(studio, 'Requirements');
   await button(panel, 'Add linked scenario').click();
   await describeScenario(panel);
-  await button(panel, 'Save quality scenario').click();
+  await button(panel, 'Save quality attribute scenario').click();
   await expect(panel).toContainText('Needs mapping');
   await expect(button(panel, 'FR-1 · Receive and archive')).toBeVisible();
   await button(panel, 'Check scenario').click();
@@ -110,12 +110,12 @@ test('a mapped scenario checks its own deadline, shows evidence in Results and l
   await setAutoRun(studio, false);
   await chooseView(studio, 'Requirements');
   const panel = requirements(studio);
-  await button(panel, '+ Quality scenario').click();
+  await button(panel, '+ Quality attribute scenario').click();
   await describeScenario(panel);
   await field(panel, 'Stimulus workload').selectOption('contact');
   await expect(panel).toContainText('receiver.receive');
   await expect(field(panel, 'Response output')).toContainText('archive.written');
-  await button(panel, 'Save quality scenario').click();
+  await button(panel, 'Save quality attribute scenario').click();
   await button(panel, 'Check scenario').click();
   await expect(panel).toContainText('640 of 640 eligible requests on time');
   await expect(panel).toContainText('Observed 100 %');
@@ -125,13 +125,13 @@ test('a mapped scenario checks its own deadline, shows evidence in Results and l
   await button(results, 'QS-1 · Archive promptly').click();
   await button(panel, 'Edit').click();
   await field(panel, 'Deadline (ms)').fill('1');
-  await button(panel, 'Save quality scenario').click();
+  await button(panel, 'Save quality attribute scenario').click();
   await expect(panel).not.toContainText('640 of 640');
   await expect(panel).toContainText('Ready to run');
   await button(panel, 'Check scenario').click();
   await expect(panel).toContainText('Missed');
   await expect(panel).toContainText('0 of 640 eligible requests on time');
-  await a11yCheckpoint(page, 'Mapped quality scenario with deadline evidence', { feature: 'architecture-studio', include: '[data-architecture-studio]' });
+  await a11yCheckpoint(page, 'Mapped quality attribute scenario with deadline evidence', { feature: 'architecture-studio', include: '[data-architecture-studio]' });
 });
 
 test('a linked Requirements window tracks edits and protects concurrent unsaved changes', async ({ page }) => {

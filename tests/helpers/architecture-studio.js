@@ -1,6 +1,7 @@
 const { expect } = require('@playwright/test');
 
 const studioPath = '/SEBook/tools/architecture-studio';
+const tourPath = '/SEBook/tools/architecture-studio-tour';
 const button = (area, name) => area.getByRole('button', { name, exact: true });
 
 /** The Menu button, whose name also counts the view's controls waiting in the Menu ("Menu, 1 view control inside"). */
@@ -14,6 +15,80 @@ async function openStudio(page) {
   const canvas = studio.getByRole('region', { name: 'Diagram canvas', exact: true });
   await expect(button(canvas, 'receiver')).toBeVisible();
   return studio;
+}
+
+/**
+ * Serve the tour page with `script` as its tour script, in place of the one the page names: a test's own small tour
+ * (fault injection and targets the real tour does not have), never a change to the real one. `script` may also be a
+ * function of the page's own script that returns the one to serve, for a test that needs the real tour under a
+ * condition of its own (such as without its recording).
+ */
+// The tour page's script element, however it is written: its `data-studio-tour-spec` attribute bare (the include) or
+// with an empty value (`=""`, as Jekyll's build writes it), among any other attributes, in any order and white space.
+const tourScriptElement = /(<script\b[^>]*?\sdata-studio-tour-spec(?:\s*=\s*(?:""|''))?(?=[\s/>])[^>]*>)[\s\S]*?(<\/script>)/i;
+
+/**
+ * `html`, the tour page, with `script` as its tour script (or, for a function, with what it returns for the page's
+ * own script); throws when the page has no tour script element.
+ */
+function withTourScript(html, script) {
+  const found = tourScriptElement.exec(html);
+  if (!found) {
+    throw new Error('routeTourScript: the tour page has no tour script element ([data-studio-tour-spec]) to replace.');
+  }
+  const served = typeof script === 'function' ? script(JSON.parse(found[0].slice(found[1].length, -found[2].length))) : script;
+  return html.replace(tourScriptElement, (_all, open, close) => open + JSON.stringify(served).replace(/<\//g, '<\\/') + close);
+}
+
+/** The pages whose tour script routeTourScript replaces, and what went wrong when it could not. */
+const tourScriptFaults = new WeakMap();
+
+async function routeTourScript(page, script) {
+  tourScriptFaults.set(page, null);
+  await page.route(`**${tourPath}`, async route => {
+    const response = await route.fetch();
+    let body;
+    try {
+      body = withTourScript(await response.text(), script);
+    } catch (error) {
+      // Recorded for openTour, which fails the test with it: a page served without the test's script never passes quietly.
+      tourScriptFaults.set(page, error);
+      await route.fulfill({ status: 500, contentType: 'text/plain', body: error.message });
+      return;
+    }
+    await route.fulfill({ response, body });
+  });
+}
+
+/** WCAG contrast ratio between two computed `rgb(…)` colours. */
+function contrastRatio(a, b) {
+  const luminance = rgb => {
+    const [r, g, bl] = rgb.match(/[\d.]+/g).slice(0, 3).map(Number).map(c => c / 255)
+      .map(c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (light + 0.05) / (dark + 0.05);
+}
+
+/**
+ * Open the guided tour's page, at the step `step` names in its address when given, and wait for its panel, the region *Guided tour*, to be shown. Returns the Studio's
+ * region and the tour panel's.
+ */
+/**
+ * Open the tour page (at `#step=<step>` when given). The tour plays with silent timing unless `audio` is set: the
+ * first tour is served without its `media` block, so a test's timing does not depend on whether a build serves the
+ * recording. A test that routes its own script (routeTourScript) gets it as it wrote it.
+ */
+async function openTour(page, { step, audio = false } = {}) {
+  if (!audio && !tourScriptFaults.has(page)) await routeTourScript(page, ({ media, ...silent }) => silent);
+  await page.goto(step === undefined ? tourPath : `${tourPath}#step=${step}`);
+  const fault = tourScriptFaults.get(page);
+  if (fault) throw fault;
+  const studio = page.getByRole('region', { name: 'Architecture Studio workspace', exact: true });
+  const tour = studio.getByRole('region', { name: 'Guided tour', exact: true });
+  await expect(tour).toBeVisible();
+  return { studio, tour };
 }
 
 /**
@@ -294,7 +369,21 @@ async function showText(studio, on = true) {
   await expect(text).toHaveAttribute('aria-pressed', String(on));
 }
 
+/** The accessibility checkpoint's scope for a Studio page: the Studio's own markup. */
+const studioAudit = { feature: 'architecture-studio', include: '[data-architecture-studio]' };
+
+/** A type's card on the canvas of the Components view, found by its name button. */
+const typeCard = (studio, type) => studio.getByRole('region', { name: 'Diagram canvas', exact: true }).locator('[data-diagram-node]')
+  .filter({ has: studio.page().getByRole('button', { name: type, exact: true }) });
+
+/** Switch the site's theme to dark as its toggle does, and wait until the page has it. */
+async function useDarkMode(page) {
+  await page.evaluate(() => document.documentElement.classList.add('dark-mode'));
+  await expect(page.locator('html')).toHaveClass(/(^|\s)dark-mode(\s|$)/);
+}
+
 module.exports = {
-  canvasTool, chooseView, closeMenu, expectDesignName, menuToggle, openCanvasCorner, closeVersions, deleteOpenVersion, loadExample, newDesign, newVersion, openMenu, openStudio, openVersion,
-  paletteTool, renameOpenVersion, setAutoRun, showProperties, showAllMeasurements, showText, showVersions, versionSummary, viewButton, viewControl,
+  studioAudit, typeCard, useDarkMode,
+  canvasTool, chooseView, closeMenu, contrastRatio, expectDesignName, menuToggle, openCanvasCorner, closeVersions, deleteOpenVersion, loadExample, newDesign, newVersion, openMenu, openStudio, openTour, openVersion,
+  paletteTool, renameOpenVersion, routeTourScript, withTourScript, setAutoRun, showProperties, showAllMeasurements, showText, showVersions, versionSummary, viewButton, viewControl,
 };

@@ -92,7 +92,7 @@ export function functionalEditor(form, item, title) {
   function display() {
     const structured = mode.read();
     title.required = !structured;
-    title.placeholder = structured ? 'Uses your goal if left blank' : 'Archive incoming frames';
+    title.placeholder = structured ? 'Uses your goal if left blank' : 'What the system must do, in one sentence';
     story.show(structured);
     details.hidden = !structured;
     if (structured) {

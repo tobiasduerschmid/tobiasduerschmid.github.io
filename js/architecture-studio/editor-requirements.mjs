@@ -6,7 +6,7 @@ import { functionalEditor, functionalText } from './functional-requirement.mjs';
 import { scenarioDetails, scenarioEditor, scenarioSentence } from './scenario-editor.mjs';
 import { checkScenario, scenarioChecks } from './scenario-checks.mjs';
 
-const sections = { requirements: 'Functional requirements', scenarios: 'Quality scenarios' };
+const sections = { requirements: 'Functional requirements', scenarios: 'Quality attribute scenarios' };
 const searchable = value => value && typeof value === 'object' ? Object.values(value).map(searchable).join(' ') : String(value ?? '');
 const label = item => item.title || item.quality || item.stimulus || item.id;
 
@@ -62,7 +62,7 @@ export function mountRequirements(root, host) {
     if (checkBox && current()) checkBox.replaceChildren(verdict(checkScenario(model, current(), result)));
     results.replaceChildren();
     if (!result || !records('scenarios').length) return;
-    results.append(node('h3', 'Quality scenarios'));
+    results.append(node('h3', 'Quality attribute scenarios'));
     for (const check of scenarioChecks(model, result)) {
       const row = node('div', null, 'studio-scenario-result');
       const scenario = lookup('scenarios', check.id);
@@ -90,25 +90,25 @@ export function mountRequirements(root, host) {
     heading.tabIndex = -1;
     if (!item) {
       content.append(heading,
-        node('p', 'Start with a functional requirement. Add a quality scenario to describe how well the system should respond. You can connect it to a model later.'));
+        node('p', 'Start with a functional requirement. Add a quality attribute scenario to describe how well the system should respond. You can connect it to a model later.'));
       if (host.enabled()) content.append(button('Draft with assistant', () => host.ask(
-        'Draft one user story and a linked six-part quality scenario for review. Explain the proposed target and give me one assumption to check. My idea is ')));
+        'Draft one user story and a linked six-part quality attribute scenario for review. Explain the proposed target and give me one assumption to check. My idea is ')));
     } else {
       const { kind, id } = selected;
       const functional = kind === 'requirements';
-      const metadata = [id, functional ? (item.story ? 'User story' : 'Functional requirement') : item.quality || 'Quality scenario'];
+      const metadata = [id, functional ? (item.story ? 'User story' : 'Functional requirement') : item.quality || 'Quality attribute scenario'];
       const edit = button('Edit', () => start(kind, item));
       const remove = button('Delete', event => removeRecord(kind, item, event.currentTarget));
       content.append(node('p', metadata.join(' · '), 'studio-requirement-meta'), heading, actions(edit, remove));
       if (functional) {
-        content.append(functionalText(item), node('h4', 'Linked quality scenarios'));
+        content.append(functionalText(item), node('h4', 'Linked quality attribute scenarios'));
         const links = actions();
         for (const row of records('scenarios').filter(entry => entry.requirement === id)) {
           links.append(button(row.id + ' · ' + label(row), () => choose('scenarios', row.id)));
         }
         links.append(button('Add linked scenario', () => start('scenarios', { requirement: id })));
         if (host.enabled()) links.append(button('Suggest scenarios', () => host.ask(
-          'Suggest two risks for ' + id + '. Draft one measurable six-part quality scenario for review. Show me how to choose a target for the other risk.')));
+          'Suggest two risks for ' + id + '. Draft one measurable six-part quality attribute scenario for review. Show me how to choose a target for the other risk.')));
         content.append(links);
       } else {
         content.append(node('p', scenarioSentence(item), 'studio-scenario-sentence'), scenarioDetails(model, item));
@@ -169,14 +169,14 @@ export function mountRequirements(root, host) {
     error.textContent = '';
     checkBox = undefined;
     const functional = kind === 'requirements';
-    const noun = functional ? 'functional requirement' : 'quality scenario';
+    const noun = functional ? 'functional requirement' : 'quality attribute scenario';
     const form = node('form', null, 'studio-form');
     const id = textEntry('ID', item.id ?? unusedId(functional ? 'FR-' : 'QS-', records(kind).map(record => record.id)), '', true);
     id.control.readOnly = Boolean(item.id);
     id.control.pattern = '[A-Za-z][A-Za-z0-9_\\-]{0,39}';
     id.control.maxLength = 40;
     id.control.title = 'Start with a letter. Use letters, digits, hyphens or underscores.';
-    const title = textEntry('Title', item.title, functional ? 'Archive incoming frames' : 'Timely frame archival', functional);
+    const title = textEntry('Title', item.title, functional ? 'What the system must do, in one sentence' : 'A short name for this scenario', functional);
     form.append(node('h3', (item.id ? 'Edit ' : 'New ') + noun), fieldGrid({ id, title }));
     const editor = functional ? functionalEditor(form, item, title.control) : scenarioEditor(form, model, item);
     const submit = button('Save ' + noun, null, 'submit');

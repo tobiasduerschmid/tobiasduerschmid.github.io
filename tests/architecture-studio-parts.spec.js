@@ -40,7 +40,7 @@ async function openCanvasPoint(studio) {
 test('categories open boxes, and the catalog opens a third level', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   const studio = await openStudio(page);
-  await expect(bar(studio).getByRole('button')).toHaveText(['New', 'Types', 'Connectors', 'Search', 'Text'].map(name => new RegExp(name)));
+  await expect(bar(studio).getByRole('button')).toHaveText(['Components', 'Connectors', 'Search', 'Text'].map(name => new RegExp(name)));
   const connectors = button(bar(studio), 'Connectors');
   await expect(connectors).toHaveAttribute('aria-expanded', 'false');
 
@@ -55,13 +55,13 @@ test('categories open boxes, and the catalog opens a third level', async ({ page
   await a11yCheckpoint(page, 'Architecture Studio parts boxes open', audit);
 
   // Another category replaces the open box, and its nested box closes with it.
-  await button(bar(studio), 'New').click();
-  await expect(region(studio, 'New')).toBeVisible();
+  await button(bar(studio), 'Components').click();
+  await expect(region(studio, 'Components')).toBeVisible();
   await expect(box).toBeHidden();
   await expect(region(studio, 'Connector catalog')).toBeHidden();
   await expect(connectors).toHaveAttribute('aria-expanded', 'false');
-  await button(region(studio, 'New'), 'Close New').click();
-  await expect(region(studio, 'New')).toBeHidden();
+  await button(region(studio, 'Components'), 'Close Components').click();
+  await expect(region(studio, 'Components')).toBeHidden();
 });
 
 test('the Connectors box lists the choice, then the catalog, then the library connector types', async ({ page }) => {
@@ -83,8 +83,8 @@ test('a part placed from a box keeps the box open for the next one', async ({ pa
   await page.setViewportSize({ width: 1440, height: 1000 });
   const studio = await openStudio(page);
   await expect(decoders(studio)).toHaveCount(4);
-  await button(bar(studio), 'Types').click();
-  const box = region(studio, 'Reuse a type');
+  await button(bar(studio), 'Components').click();
+  const box = region(studio, 'Components');
   await button(box, 'Add Decoder').click();
   await expect(button(canvas(studio), 'decoder5')).toBeFocused();
   await expect(box).toBeVisible();
@@ -99,8 +99,8 @@ test('dragging a part from a box places it where it is dropped', async ({ page }
   const studio = await openStudio(page);
   // A camera the student has moved stays put as the drawing grows.
   await button(studio, 'Zoom out').click();
-  await button(bar(studio), 'Types').click();
-  const tool = button(region(studio, 'Reuse a type'), 'Add Decoder');
+  await button(bar(studio), 'Components').click();
+  const tool = button(region(studio, 'Components'), 'Add Decoder');
   const drop = await openCanvasPoint(studio);
   const start = await tool.boundingBox();
   await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
@@ -272,7 +272,7 @@ test.describe('on a phone', () => {
     const box = await sheet.boundingBox();
     expect(Math.round(box.width), 'the sheet spans the width').toBeGreaterThanOrEqual(300);
     expect(Math.round(box.y + box.height), 'the sheet ends at the bottom of the screen').toBeGreaterThanOrEqual(714);
-    for (const name of ['New', 'Types', 'Connectors']) {
+    for (const name of ['Components', 'Connectors']) {
       expect((await button(sheet, name).boundingBox()).height, `${name} is a 44 px row`).toBeGreaterThanOrEqual(44);
     }
     await a11yCheckpoint(page, 'Architecture Studio Add sheet on a phone', audit);
@@ -303,10 +303,10 @@ test.describe('on a phone', () => {
   test('Esc in the Add sheet leads up one level at a time, then closes it onto Add', async ({ page }) => {
     const studio = await openStudio(page);
     await button(studio, 'Add').click();
-    await button(region(studio, 'Add to Architecture'), 'Types').click();
-    await expect(region(studio, 'Reuse a type')).toBeVisible();
+    await button(region(studio, 'Add to Architecture'), 'Components').click();
+    await expect(region(studio, 'Components')).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(button(region(studio, 'Add to Architecture'), 'Types')).toBeFocused();
+    await expect(button(region(studio, 'Add to Architecture'), 'Components')).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(region(studio, 'Add to Architecture')).toBeHidden();
     await expect(button(studio, 'Add')).toBeFocused();

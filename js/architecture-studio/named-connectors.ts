@@ -400,7 +400,7 @@ function readScope(scope: Scope, members: MemberSignatures, types: Map<string, C
     names.add(name);
     const type = typeof typeId === 'string' ? types.get(typeId) : undefined;
     if (!type) {
-      report(`${item}.type`, 'Choose a connector type declared in the library.');
+      report(`${item}.type`, 'Choose a connector type declared in Components.');
       continue;
     }
     const overrides = settings !== undefined && checkSettings(settings, connectorElements(type), type.kind, `${item}.settings`, report)

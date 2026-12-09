@@ -363,25 +363,62 @@ test('attached deployment and behavior edits create only the resource or output 
 const paletteGroups = palette => new Map(palette.map(tool => [tool.id, tool.group]));
 const groupOrder = palette => [...new Set(palette.map(tool => tool.group))];
 
-test('the Architecture palette puts a new component apart from the types it can reuse', async () => {
+const newComponentType = ['New component', 'Sink', 'Splitter', 'Router', 'Request–reply service', 'Load balancer'];
+const components = palette => palette.filter(tool => tool.group === 'Components');
+
+test('the Architecture palette offers the design\'s own types first, then New component type', async () => {
   const { model, diagramSnapshot } = await setup('relay');
   const { palette } = diagramSnapshot(model, topology);
-  assert.equal(paletteGroups(palette).get('component'), 'New');
-  assert.equal(paletteGroups(palette).get('type:Decoder'), 'Reuse a type');
+  assert.deepEqual(groupOrder(palette), ['Components', 'Connectors']);
+  const offered = components(palette);
+  const relayTypes = model.types.map(type => type.id);
+  assert.deepEqual(relayTypes.length, 5);
+  assert.deepEqual(offered.filter(tool => !tool.menu).map(tool => [tool.id, tool.label]), relayTypes.map(id => [`type:${id}`, id]));
+  assert.deepEqual(offered.slice(0, relayTypes.length).map(tool => tool.menu), relayTypes.map(() => undefined), 'the types come first');
+  const nested = offered.slice(relayTypes.length);
+  assert.deepEqual(nested.map(tool => tool.label), newComponentType);
+  assert.ok(nested.every(tool => tool.menu === 'New component type'));
+  assert.equal(nested[0].id, 'component');
+});
+
+test('a blank design offers only New component type among the components', async () => {
+  const { model, diagramSnapshot } = await setup();
+  const offered = components(diagramSnapshot(model, topology).palette);
+  assert.deepEqual(offered.map(tool => [tool.label, tool.menu]), newComponentType.map(label => [label, 'New component type']));
+});
+
+test('the Architecture never offers a watchdog type, which Availability adds', async () => {
+  const { model, diagramSnapshot } = await setup('watched-worker');
+  const watchdogs = model.types.filter(type => type.watch).map(type => `type:${type.id}`);
+  assert.ok(watchdogs.length > 0);
+  const offered = components(diagramSnapshot(model, topology).palette).map(tool => tool.id);
+  assert.deepEqual(offered.filter(id => watchdogs.includes(id)), []);
+});
+
+test('New component and each kind create a type, place one component of it and say so', async () => {
+  const { model, diagramAdd } = await setup('relay');
+  for (const [toolId, typeId] of [['component', 'Component1'], ['component-kind:sink', 'Sink1']]) {
+    const added = diagramAdd(model, topology, toolId);
+    const placed = added.model.instances.find(item => `instance:${item.id}` === added.select.id);
+    assert.equal(placed.type, typeId);
+    assert.ok(added.model.types.some(type => type.id === typeId));
+    assert.equal(added.notice, `Created type ${typeId} and placed ${placed.id}.`);
+  }
+  assert.equal(diagramAdd(model, topology, 'type:Decoder').notice, undefined, 'placing an existing type keeps the usual notice');
 });
 
 test('connector types and an assembly’s public ports have their own palette groups, in order', async () => {
   const channel = await setup('notifications');
   const top = channel.diagramSnapshot(channel.model, topology).palette;
   assert.equal(paletteGroups(top).get('connector-type:NoticeChannel'), 'Connectors');
-  assert.deepEqual(groupOrder(top), ['New', 'Reuse a type', 'Connectors']);
+  assert.deepEqual(groupOrder(top), ['Components', 'Connectors']);
   const nested = await setup('nested');
   const inside = nested.diagramSnapshot(nested.model, { kind: 'topology', assembly: 'Link' }).palette;
-  assert.equal(paletteGroups(inside).get('assembly:Leaf'), 'Reuse a type');
+  assert.equal(paletteGroups(inside).get('assembly:Leaf'), 'Components');
   assert.equal(paletteGroups(inside).get('input'), 'Public ports');
   assert.equal(paletteGroups(inside).get('output'), 'Public ports');
   // The connector catalog is offered in every component view, so an assembly's palette has Connectors too.
-  assert.deepEqual(groupOrder(inside), ['New', 'Reuse a type', 'Connectors', 'Public ports']);
+  assert.deepEqual(groupOrder(inside), ['Components', 'Connectors', 'Public ports']);
 });
 
 test('the Workloads view states each workload as a scenario over the architecture wiring', async () => {
@@ -411,13 +448,13 @@ test('the Workloads view draws each connector as context from its senders to its
 
 const behaviorOf = typeId => ({ kind: 'behavior', typeId });
 
-test('the Architecture and Library palettes offer every component kind beside New component', async () => {
+test('the Architecture and Types palettes offer every component kind beside New component', async () => {
   const { model, diagramSnapshot } = await setup('relay');
   const kinds = ['processor', 'sink', 'splitter', 'router', 'service', 'balancer'].map(kind => `component-kind:${kind}`);
   const top = paletteGroups(diagramSnapshot(model, topology).palette);
-  for (const id of kinds.slice(1)) assert.equal(top.get(id), 'New', `${id} is offered in the Architecture palette`);
+  for (const id of kinds.slice(1)) assert.equal(top.get(id), 'Components', `${id} is offered in the Architecture palette`);
   const shelf = new Set(diagramSnapshot(model, library).palette.map(tool => tool.id));
-  for (const id of kinds.slice(1)) assert.ok(shelf.has(id), `${id} is offered in the Library palette`);
+  for (const id of kinds.slice(1)) assert.ok(shelf.has(id), `${id} is offered in the Types palette`);
 });
 
 test('a component kind from the Architecture palette places an instance of a new type', async () => {
@@ -431,20 +468,66 @@ test('a component kind from the Architecture palette places an instance of a new
   assert.equal(shelved.model.instances.length, 0);
 });
 
+/** A design with one component type that has no ports and no behavior yet, as a type stripped to its name. */
+function withEmptyType(model) {
+  return { ...model, types: [...model.types, { id: 'Empty', inputs: [], outputs: [], handlers: [] }] };
+}
+
+test('the Components view’s Component type tool adds a starter type and stays in the view', async () => {
+  const { model, diagramAdd } = await setup();
+  const { isStarterBehavior } = await import('../../js/architecture-studio/design-path.mjs');
+  const added = diagramAdd(model, library, 'component');
+  const [type] = added.model.types;
+  assert.equal(isStarterBehavior(type), true);
+  assert.deepEqual(added.select, node(`type:${type.id}`));
+  assert.equal(added.open, undefined, 'the type’s diagram does not open');
+  assert.equal(added.model.instances.length, 0);
+});
+
+test('a type card in the Components view lists its ports for display, its rule lines and its use', async () => {
+  const { model, diagramSnapshot } = await setup('relay');
+  const { ruleLines, typeUseText } = await import('../../js/architecture-studio/type-rules.mjs');
+  const decoder = model.types.find(type => type.id === 'Decoder');
+  const card = diagramSnapshot(model, library).nodes.find(item => item.id === 'type:Decoder');
+  assert.deepEqual(card.ports.map(({ id, direction, event, display }) => ({ id, direction, event, display })), [
+    { id: 'decode', direction: 'input', event: 'Frame', display: true },
+    { id: 'decoded', direction: 'output', event: 'Frame', display: true },
+  ]);
+  assert.deepEqual(card.rules, ruleLines(model, decoder));
+  assert.deepEqual(card.rules, ['decode → 820 ms → decoded']);
+  assert.equal(card.use, typeUseText(model, 'Decoder'));
+  assert.equal(card.use, 'Used by 4 components');
+});
+
+test('assemblies and connector types in the Components view keep their cards without ports, rules or use', async () => {
+  for (const [example, id] of [['nested', 'assembly:Leaf'], ['nested', 'assembly:Link'], ['notifications', 'connector-type:NoticeChannel']]) {
+    const { model, diagramSnapshot } = await setup(example);
+    const card = diagramSnapshot(model, library).nodes.find(item => item.id === id);
+    assert.deepEqual(card.ports, [], `${id} has no ports`);
+    assert.equal(card.rules, undefined, `${id} has no rules`);
+    assert.equal(card.use, undefined, `${id} has no use`);
+  }
+});
+
+test('a type card’s ports are not handles a connection can use', async () => {
+  const { model, diagramSnapshot } = await setup('relay');
+  const { diagramHandle } = await import('../../js/architecture-studio/diagram-commands.mjs');
+  const { nodes } = diagramSnapshot(model, library);
+  assert.throws(() => diagramHandle(nodes, handle('type:Decoder', 'decode')), /visible diagram handle/);
+});
+
 test('a new input port in a behavior view comes with its handler and stays selected', async () => {
   const { model, diagramAdd } = await setup();
-  const shelved = diagramAdd(model, library, 'component');
-  const view = behaviorOf(shelved.select.id.split(':')[1]);
-  const added = diagramAdd(shelved.model, view, 'input');
+  const view = behaviorOf('Empty');
+  const added = diagramAdd(withEmptyType(model), view, 'input');
   assert.deepEqual(added.select, node('input:input1'));
   assert.deepEqual(added.model.types[0].handlers, [{ input: 'input1', outcomes: [{ probability: 1, durationMs: 10, emit: [] }] }]);
 });
 
 test('a new output port is emitted by the selected outcome, or by a selected handler’s only outcome', async () => {
   const { model, diagramAdd } = await setup();
-  const shelved = diagramAdd(model, library, 'component');
-  const view = behaviorOf(shelved.select.id.split(':')[1]);
-  const withInput = diagramAdd(shelved.model, view, 'input').model;
+  const view = behaviorOf('Empty');
+  const withInput = diagramAdd(withEmptyType(model), view, 'input').model;
   const fromOutcome = diagramAdd(withInput, view, 'output', node('outcome:0:0'));
   assert.deepEqual(fromOutcome.model.types[0].handlers[0].outcomes[0].emit, ['output1']);
   const fromHandler = diagramAdd(fromOutcome.model, view, 'output', node('handler:0'));
@@ -475,13 +558,14 @@ test('duplicating a library type copies its ports and behavior and leaves the in
   assert.deepEqual(again.select, node('type:DecoderCopy2'));
 });
 
-test('a processing time set from one component changes the simulated service time of every instance of its type', async () => {
-  const { model, diagramAdd, diagramConnect, diagramUpdate, analyzeArchitecture } = await setup();
+test('a processing time set on a component type changes the simulated service time of every instance of the type', async () => {
+  const { model, diagramAdd, diagramConnect, analyzeArchitecture } = await setup();
+  const { setRuleTime } = await import('../../js/architecture-studio/type-rule-edits.mjs');
   const first = diagramAdd(model, topology, 'component');
   const second = diagramAdd(first.model, topology, `type:${first.model.types[0].id}`);
   const wired = diagramConnect(second.model, topology, handle(first.select.id, 'send'), handle(second.select.id, 'receive'));
   const scenario = diagramAdd(wired.model, workload, 'workload').model;
-  const timed = diagramUpdate(scenario, topology, first.select, { processing: { 0: 25 } }).model;
+  const timed = setRuleTime(scenario, scenario.types[0].id, 0, 0, 25);
   assert.equal(timed.types[0].handlers[0].outcomes[0].durationMs, 25);
   const { instances } = analyzeArchitecture(timed, { replications: 1 }).simulated;
   assert.deepEqual(instances.map(item => item.execution.meanMs), [25, 25]);

@@ -1,6 +1,6 @@
 import { elaborateAssemblies } from './analysis.mjs';
 import { diagramMembers, memberDefinition } from './diagram-projection.mjs';
-import { addHost, unusedId } from './diagram-edit-utils.mjs';
+import { addHost, authoredScopes, unusedId } from './diagram-edit-utils.mjs';
 import { connectorMemberEndpoints } from './diagram-connectors.mjs';
 import { renameNetworkHost } from './diagram-network.mjs';
 
@@ -14,7 +14,7 @@ export function updateWorkloadReferences(model, before, after, milestoneRenames 
   for (const { request } of model.tacticApplications ?? []) if (request.workloadId === before) request.workloadId = after;
 }
 
-export const authoredScopes = model => [model, ...(model.assemblyLibrary ?? [])];
+export { authoredScopes };
 
 function allOccurrences(model) {
   const paths = [];
@@ -202,14 +202,24 @@ export function renameConnection(model, scope, before, after) {
   if (before !== after) tacticReferences(model, atEachOccurrence(model, scope, before, after), { rename: true, fields: connectionFields });
 }
 
+/** The ids of the scope's connections, connectors, boundary ports and workloads with an address the predicate matches. */
+function referencingRecords(model, scope, predicate) {
+  const ids = new Set();
+  const uses = (record, ...ends) => { if (ends.some(([address, side]) => address !== undefined && predicate(address, side))) ids.add(record.id); };
+  for (const link of scope.connections) uses(link, [link.from, 'outputs'], [link.to, 'inputs']);
+  for (const { connector, arm, side } of connectorMemberEndpoints(model, scope)) uses(connector, [arm.endpoint, side]);
+  for (const port of scope.inputs ?? []) uses(port, [port.to, 'inputs']);
+  for (const port of scope.outputs ?? []) uses(port, [port.from, 'outputs']);
+  for (const workload of scope.workloads ?? []) {
+    uses(workload, [workload.target, 'inputs'], [workload.completion, 'outputs'],
+      ...(workload.assertions ?? []).map(assertion => [assertion.output, 'outputs']),
+      ...(workload.observations ?? []).map(milestone => [milestone.output, 'outputs']));
+  }
+  return [...ids];
+}
+
 function checkReferencedAddress(model, scope, predicate) {
-  return scope.connections.some(link => predicate(link.from, 'outputs') || predicate(link.to, 'inputs'))
-    || connectorMemberEndpoints(model, scope).some(({ arm, side }) => predicate(arm.endpoint, side))
-    || scope.inputs?.some(port => predicate(port.to, 'inputs'))
-    || scope.outputs?.some(port => predicate(port.from, 'outputs'))
-    || scope.workloads?.some(workload => predicate(workload.target, 'inputs') || predicate(workload.completion, 'outputs')
-      || workload.assertions?.some(assertion => predicate(assertion.output, 'outputs'))
-      || workload.observations?.some(milestone => predicate(milestone.output, 'outputs')));
+  return referencingRecords(model, scope, predicate).length > 0;
 }
 
 /** Check an individual member endpoint without treating other occurrences of its type as uses. */
@@ -243,18 +253,34 @@ export function requireUnusedConnection(model, scope, id) {
   }
 }
 
-export function requireUnusedPort(model, type, direction, id, assembly = false) {
+/**
+ * The ids of what refers to port `id` of the type (or assembly definition) on any of its occurrences in any scope:
+ * connections, connectors, boundary ports, workloads and applied tactics.
+ */
+export function portReferences(model, type, direction, id, assembly = false) {
+  const users = new Set();
   for (const scope of authoredScopes(model)) {
     const uses = assembly ? (scope.assemblies ?? []).filter(item => item.definition === type.id)
       : scope.instances.filter(item => item.type === type.id);
+    if (!uses.length) continue;
     const ids = new Set(uses.map(item => item.id));
-    const outputRefs = uses.flatMap(item => atEachOccurrence(model, scope, `${item.id}.${id}`, '!removed'));
-    if (checkReferencedAddress(model, scope, (address, side) => {
+    const matches = (address, side) => {
       const [member, port] = address.split('.');
       return side === direction && ids.has(member) && port === id;
-    }) || (direction === 'outputs' && tacticReferences(model, outputRefs, { fields: ['branchCompletion'] }).length)) {
-      throw new Error('This port is still referenced by a connection, workload, boundary, or tactic. Edit those references first.');
+    };
+    for (const user of referencingRecords(model, scope, matches)) users.add(user);
+    if (direction === 'outputs') {
+      const outputRefs = uses.flatMap(item => atEachOccurrence(model, scope, `${item.id}.${id}`, '!removed'));
+      for (const tactic of tacticReferences(model, outputRefs, { fields: ['branchCompletion'] })) users.add(tactic);
     }
+  }
+  return [...users];
+}
+
+export function requireUnusedPort(model, type, direction, id, assembly = false) {
+  const users = portReferences(model, type, direction, id, assembly);
+  if (users.length) {
+    throw new Error(`This port is still referenced by a connection, workload, boundary, or tactic (${users.join(', ')}). Edit those references first.`);
   }
 }
 

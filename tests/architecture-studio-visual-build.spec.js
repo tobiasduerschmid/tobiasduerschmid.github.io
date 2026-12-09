@@ -34,11 +34,24 @@ async function connect(from, to) {
   await to.press('Enter');
 }
 
-async function authorComponent(studio, type, inputs, outputs) {
-  await view(studio, 'Library');
+/**
+ * Define a component type in Components, name it and open its behavior with the starter behavior taken away, so the
+ * scenario authors every port and handler itself.
+ */
+async function blankType(studio, type) {
+  await view(studio, 'Components');
   await add(studio, 'Component type');
-  await button(canvas(studio), 'Component1').press('Enter');
   await setText(studio, { 'Component type ID': type });
+  await button(canvas(studio), `Open ${type} behavior`).press('Enter');
+  for (const element of ['Handle receive', 'receive', 'send']) {
+    await button(canvas(studio), element).press('Enter');
+    await button(properties(studio), 'Remove').press('Enter');
+    await expect(button(canvas(studio), element)).toHaveCount(0);
+  }
+}
+
+async function authorComponent(studio, type, inputs, outputs) {
+  await blankType(studio, type);
   for (const [direction, ports] of [['Input', inputs], ['Output', outputs]]) {
     for (const [id, event] of Object.entries(ports)) {
       await add(studio, `${direction} port`);
@@ -120,10 +133,7 @@ async function downloadDesign(studio, name) {
 }
 
 async function createPorts(studio, type, input, output) {
-  await view(studio, 'Library');
-  await add(studio, 'Component type');
-  await button(canvas(studio), 'Component1').press('Enter');
-  await setText(studio, { 'Component type ID': type });
+  await blankType(studio, type);
   await add(studio, 'Input port');
   await setText(studio, { 'Port ID': input, 'Event type': 'Cue' });
   await add(studio, 'Output port');
@@ -232,7 +242,7 @@ test('a new graphical publish–subscribe design can be repaired, deployed and r
     await button(properties(studio), 'Remove').press('Enter');
   }
 
-  await view(studio, 'Library');
+  await view(studio, 'Components');
   await add(studio, 'Connector type');
   await field(panel, 'Connector type ID').fill('CueChannel');
   await field(panel, 'Protocol').selectOption({ label: 'Publish–subscribe' });
@@ -386,7 +396,7 @@ test('from a blank canvas a pipeline can be debugged through its actual receivin
   await authorComponent(studio, 'Collector', { take: 'Frame' }, { done: 'Frame' });
   await authorHandler(studio, 'take', 3, 'done');
 
-  await view(studio, 'Library');
+  await view(studio, 'Components');
   await add(studio, 'Connector type');
   await field(panel, 'Protocol').selectOption({ label: 'Pipe' });
   await setText(studio, { 'Connector type ID': 'FramePipe', 'Event type': 'Frame', 'Transfer delay (ms)': 1 });
@@ -456,7 +466,7 @@ test('from a blank canvas a call-return pair names the wrong return and executes
   await authorHandler(studio, 'query', 5, 'answer');
   await authorHandler(studio, 'spare', 1);
 
-  await view(studio, 'Library');
+  await view(studio, 'Components');
   await add(studio, 'Connector type');
   await field(panel, 'Protocol').selectOption({ label: 'Call–return' });
   await setText(studio, { 'Connector type ID': 'StatusRPC', 'Request delay (ms)': 1, 'Reply delay (ms)': 2, 'Reply timeout (ms)': 45 });

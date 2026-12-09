@@ -800,6 +800,10 @@ function writeBody(value, slots2) {
   return result;
 }
 
+// js/architecture-studio/responsibility-limits.mjs
+var responsibilityKinds = Object.freeze(["knows", "does", "decides"]);
+var responsibilityLimits = Object.freeze({ purpose: 200, text: 160, count: 12 });
+
 // js/architecture-studio/studio-dsl-behavior.mjs
 var many = { required: true, repeat: true };
 var repeat = (empty) => ({ repeat: true, empty });
@@ -919,7 +923,10 @@ var watch = record([], [
   property("Input", "input", symbolReference("localInput"), required)
 ]);
 var heartbeatRoutine = record([id("output", "localOutput")]);
+var responsibility = record([["kind", alternatives(...responsibilityKinds)], ["text", text]]);
 var componentFields = record([id()], [
+  property("Purpose", "purpose", text),
+  slot("Responsibility", "responsibilities", responsibility, { repeat: true }),
   slot("Port", "ports", port, many),
   property("State", "states", void 0, repeat("States")),
   property("Initial", "initialState", symbolReference("state")),
@@ -1106,7 +1113,7 @@ var reviewSections = {
     field("rationale", "Reason for the target")
   ] },
   decisions: { noun: "Decision", fields: [
-    field("driver", "Driving quality scenario", "scenario"),
+    field("driver", "Driving quality attribute scenario", "scenario"),
     field("alternatives", "Alternatives considered", "text", true),
     field("choice", "Decision", "text", true),
     field("evidence", "Evidence and assumptions"),
@@ -1858,6 +1865,28 @@ function checkHeartbeats(list, path2, outputs, report) {
     used.add(routine.output);
   }
 }
+var isWritten = (value) => typeof value === "string" && value.trim() !== "";
+function checkPurpose(purpose, path2, report) {
+  if (purpose === void 0) return;
+  if (!isWritten(purpose)) report(path2, "Write the purpose, or leave it out.");
+  else if (purpose.length > responsibilityLimits.purpose) {
+    report(path2, `Write the purpose in at most ${responsibilityLimits.purpose} characters.`);
+  }
+}
+function checkResponsibilities(list, path2, report) {
+  if (list === void 0) return;
+  if (Array.isArray(list) && list.length > responsibilityLimits.count) {
+    report(path2, `List at most ${responsibilityLimits.count} responsibilities.`);
+    return;
+  }
+  for (const [responsibility2, item] of rows(list, path2, report)) {
+    if (!responsibilityKinds.includes(responsibility2.kind)) report(`${item}.kind`, "Choose knows, does or decides.");
+    if (!isWritten(responsibility2.text)) report(`${item}.text`, "Write what the component must know, do or decide.");
+    else if (responsibility2.text.length > responsibilityLimits.text) {
+      report(`${item}.text`, `Write the responsibility in at most ${responsibilityLimits.text} characters.`);
+    }
+  }
+}
 function checkTypes(types, report) {
   indexById(types, report);
   const definitions = /* @__PURE__ */ new Map();
@@ -1884,6 +1913,8 @@ function checkTypes(types, report) {
     }
     if (type.watch !== void 0) checkWatch(type.watch, `${path2}.watch`, { inputs, outputs }, report);
     if (type.heartbeats !== void 0) checkHeartbeats(type.heartbeats, `${path2}.heartbeats`, outputs, report);
+    checkPurpose(type.purpose, `${path2}.purpose`, report);
+    checkResponsibilities(type.responsibilities, `${path2}.responsibilities`, report);
     definitions.set(type.id, { inputs, outputs, handlers, watchdog: type.watch !== void 0 });
   }
   return definitions;
@@ -4043,7 +4074,7 @@ function readScope2(scope, members2, types, path2, report, componentTypes, forRu
     names.add(name);
     const type = typeof typeId === "string" ? types.get(typeId) : void 0;
     if (!type) {
-      report(`${item}.type`, "Choose a connector type declared in the library.");
+      report(`${item}.type`, "Choose a connector type declared in Components.");
       continue;
     }
     const overrides = settings2 !== void 0 && checkSettings(settings2, connectorElements(type), type.kind, `${item}.settings`, report) ? settings2 : void 0;
@@ -8999,7 +9030,7 @@ function assessArchitectureReview(model) {
   for (const item of modules) {
     checkChain("modules", item, byId, (row3) => row3.parent, "Module decomposition");
     checkChain("modules", item, byId, (row3) => row3.specializes, "Module specialization");
-    for (const id3 of item.realizes ?? []) if (!types.has(id3)) add("modules", item.id, `Component type ${id3} is missing from the Library.`);
+    for (const id3 of item.realizes ?? []) if (!types.has(id3)) add("modules", item.id, `Component type ${id3} is not defined in Components.`);
     for (const id3 of item.uses ?? []) {
       const other = byId.get(id3);
       if (!other) add("modules", item.id, `Module ${id3} is missing.`);

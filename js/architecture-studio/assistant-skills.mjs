@@ -3,7 +3,7 @@ import { archumlReference, diagramReference, knowledge } from './assistant-knowl
 // This index doubles as the file allowlist. Tests check it against the
 // published front matter and references without fetching them at startup.
 export const studioSkills = [
-  { name: 'requirements', description: 'Turn ideas into stories, review INVEST and acceptance criteria, or map quality scenarios.', references: ['stories', 'scenarios'] },
+  { name: 'requirements', description: 'Turn ideas into stories, review INVEST and acceptance criteria, or map quality attribute scenarios.', references: ['stories', 'scenarios'] },
   { name: 'styles', description: 'Choose a style or diagnose role, connector and scope violations using Studio profiles.', references: ['coordination', 'boundaries'] },
   { name: 'tactics', description: 'Choose a quality tactic, check costs and preconditions against the Studio catalog.', references: ['availability', 'performance', 'changeability'] },
   { name: 'views', description: 'Select and reconcile module, runtime, behavior, data and allocation views.', references: ['mappings'] },

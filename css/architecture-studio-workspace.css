@@ -490,6 +490,11 @@ html.dark-mode .architecture-studio {
 .architecture-studio .studio-float-row-top > .studio-float > details > summary,
 .architecture-studio .studio-float-row-top :is(.studio-history, .studio-view-switch) > button { white-space: nowrap; }
 
+/* The run readiness shows its short label (Ready, Check run) when that keeps the view buttons on the bar
+   (editor-top-row.mjs sets studio-readiness-compact). */
+.architecture-studio .studio-run-panel.studio-readiness-compact .studio-desktop-label { display: none; }
+.architecture-studio .studio-run-panel.studio-readiness-compact .studio-phone-label { display: inline; }
+
 /* Run simulation shows Run, and Dark mode its icon, unless the top row has room for their long labels after the views
    and the scope controls (editor-top-row.mjs sets studio-run-labels). */
 .architecture-studio .studio-run-panel:not(.studio-run-labels) .studio-run-long-label { display: none; }

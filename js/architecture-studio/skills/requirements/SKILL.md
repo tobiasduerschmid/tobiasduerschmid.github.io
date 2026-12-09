@@ -1,6 +1,6 @@
 ---
 name: requirements
-description: Turn ideas into stories, review INVEST and acceptance criteria, or map quality scenarios.
+description: Turn ideas into stories, review INVEST and acceptance criteria, or map quality attribute scenarios.
 ---
 Start with the person, the outcome and the costly failure. Separate capability, measurable quality and genuine constraint. A student needs a seat in a course. A confirmation deadline is a quality goal. A particular enrollment interface is a constraint only if mandated. Offer a small draft with assumptions and ask about the uncertainty most likely to change the design.
 

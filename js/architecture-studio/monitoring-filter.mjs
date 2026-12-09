@@ -8,8 +8,10 @@ import { isMonitoringKind } from './analysis.mjs';
 const concern = 'availability';
 
 const typeOf = (model, instance) => model.types.find(type => type.id === instance?.type);
-const isWatchdog = (model, instance) => Boolean(typeOf(model, instance)?.watch);
-const isMonitoringConnector = (model, connector) =>
+/** Whether the instance is a watchdog: its type has a Watch. */
+export const isWatchdog = (model, instance) => Boolean(typeOf(model, instance)?.watch);
+/** Whether the connector instance is of a monitoring kind (Ping/echo or Heartbeat), which belongs to a watchdog. */
+export const isMonitoringConnector = (model, connector) =>
   isMonitoringKind(model.connectorTypes?.find(type => type.id === connector?.type)?.kind);
 const memberOf = address => address?.split('.')[0];
 
@@ -47,6 +49,11 @@ function monitoringPortKeys(model) {
     }
   }
   return keys;
+}
+
+/** Whether monitoring gave the component type this port (`monitoringPortKeys`), whatever else uses it. */
+export function isMonitoringTypePort(model, typeId, portId) {
+  return monitoringPortKeys(model).has(`${typeId}.${portId}`);
 }
 
 /** The graph nodes only the Availability view shows: watchdog cards and monitoring connector boxes. */

@@ -91,3 +91,14 @@ test('the designs are left as they were', async () => {
   designDifferences(reference, other);
   assert.deepEqual([reference, other], before);
 });
+
+test('a changed purpose or responsibility is a change of its component type', async () => {
+  const { designDifferences, differenceText } = await differencesModule;
+  const reference = design({ types: [{ ...decoder(), purpose: 'Decodes items', responsibilities: [{ kind: 'does', text: 'decodes each item' }] }] });
+  const other = structuredClone(reference);
+  other.types[0].responsibilities[0].kind = 'decides';
+  other.types[0].purpose = 'Turns items into readings';
+  assert.deepEqual(designDifferences(reference, other).map(differenceText), [
+    'Component type Decoder changed: purpose from Decodes items to Turns items into readings; Responsibility 1: kind from does to decides.',
+  ]);
+});

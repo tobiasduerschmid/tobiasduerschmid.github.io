@@ -22,6 +22,7 @@ import { availabilityViewOf, isAvailabilityView, isMonitoringElement } from './m
 import { watchWithField } from './diagram-properties-watch.mjs';
 import { styleStatus, styleStatusText } from './style-guidance.mjs';
 import { mountEmptyCanvas } from './diagram-empty-canvas.mjs';
+import { firstComponentType } from './design-path.mjs';
 import { mountSelectionToolbar } from './diagram-selection-toolbar.mjs';
 
 export const diagramViews = new Map([
@@ -184,6 +185,8 @@ export function mountDiagramEditor(root, host) {
       const result = change(() => diagramAdd(model, view, toolId, selection), 'Element added.', position);
       return result?.select?.id;
     },
+    // A component type added in Components is named first: focus goes to its name in Properties (spec section 2).
+    focusAdded: id => view.kind === 'library' && id.startsWith('type:') && focusField('id'),
     attachmentChoices: endpoint => diagramCreationChoices(model, view, endpoint),
     createAttached: (endpoint, choice, position) => change(() => diagramCreateAttached(model, view, endpoint, choice),
       'Element connected.', position)?.select?.id,
@@ -205,7 +208,7 @@ export function mountDiagramEditor(root, host) {
       activeOverlays = active;
       if (graph) renderSurface();
     },
-  });
+  }, { remember: host.rememberOverlays ?? true });
   const contextMenu = mountDiagramContextMenu({ menu: get('component-menu'), toggle: get('component-actions'), viewport: get('viewport') }, {
     select, cancel: surface.cancel, placementAt: surface.placementAt, add: surface.addAt,
     remove: () => remove(),
@@ -281,9 +284,26 @@ export function mountDiagramEditor(root, host) {
     customizeConnector() {
       change(() => diagramUpdate(model, view, selection, { customize: true }), 'Connector type customized.');
     },
-    duplicateType() {
-      const result = change(() => diagramUpdate(model, view, selection, { duplicate: true }), 'Component type duplicated.');
-      if (result) surface.focusItem(result.select.id);
+    // The rule list of a component type (diagram-properties-rules.mjs): each action is one edit of the selected
+    // element's type, committed like any other edit, with the selection kept.
+    rules: {
+      edit: (edit, notice) => Boolean(change(() => ({ model: edit(model, selectedTypeId()), select: selection }), notice)),
+      openInDiagram(target) {
+        properties.flush();
+        const behavior = { kind: 'behavior', typeId: selectedTypeId() };
+        if (target) revealProblem({ view: behavior, ...target });
+        else openScope(behavior);
+      },
+      place() {
+        properties.flush();
+        addTool('topology', `type:${selectedTypeId()}`);
+      },
+      duplicate: duplicateType,
+      // A component's type opens in Components, selected, where its responsibilities are edited.
+      editInComponents() {
+        properties.flush();
+        host.showDiagramLocation({ view: { kind: 'library' }, kind: 'node', id: `type:${selectedTypeId()}` });
+      },
     },
     report: announce,
     useTactic: host.useTactic,
@@ -422,6 +442,26 @@ export function mountDiagramEditor(root, host) {
     if (id) surface.reveal(id);
   }
 
+  /** The component type of the selected element: the type itself in Components, a component's type elsewhere. */
+  function selectedTypeId() {
+    const item = selectedItem(graph, selection);
+    return item.kind === 'type' ? item.record.id : item.record.type;
+  }
+
+  /** Duplicate the type selected in Components; focus goes to the copy's card. */
+  function duplicateType() {
+    const result = change(() => diagramUpdate(model, view, selection, { duplicate: true }), 'Component type duplicated.');
+    if (result) surface.focusItem(result.select.id);
+  }
+
+  /** Open a diagram view and add a palette tool there, as a click on the tool would; an unavailable tool explains why instead. */
+  function addTool(key, toolId) {
+    host.openView(key);
+    dsl.showDiagram();
+    if (graph.palette?.some(tool => tool.id === toolId && !tool.disabled)) surface.placeTool(toolId);
+    else revealProblem({ view, tool: toolId });
+  }
+
   function duplicateComponent(item) {
     const result = change(() => duplicateDiagramComponent(model, view, item.record), 'Component duplicated.', surface.placementNear(item.id));
     if (result) surface.focusItem(result.select.id);
@@ -459,7 +499,7 @@ export function mountDiagramEditor(root, host) {
     if (previousKey !== undefined && graph.key !== previousKey) surface.closePalette();
     if (!selectedItem(graph, selection)) selection = null;
     title.textContent = graph.title;
-    emptyCanvas.show(graph);
+    emptyCanvas.show(graph, view);
     placeEmptyCanvas();
     workloadPrerequisite.hidden = !graph.needsArchitecture;
     // Why Architecture comes first stays readable beside the button when context nodes take the canvas from the card.
@@ -522,7 +562,8 @@ export function mountDiagramEditor(root, host) {
     }
   }
 
-  function openScope(next) {
+  /** Open the nested scope `next` (a behavior, a connector type, an assembly); its title takes focus unless `focus` is false. */
+  function openScope(next, { focus = true } = {}) {
     properties.flush();
     closeCode();
     if (!graphFor(next)) return;
@@ -531,7 +572,7 @@ export function mountDiagramEditor(root, host) {
     selection = null;
     surface.cancel();
     announce();
-    draw({ focus: true });
+    draw({ focus });
     host.placeChanged();
   }
 
@@ -709,9 +750,11 @@ export function mountDiagramEditor(root, host) {
       title.focus();
     }
   });
+  // A workload needs a component: offer the first type to place, or New component while the design has no type.
   workloadPrerequisite.addEventListener('click', () => {
     host.openView('topology');
-    focusPaletteTool('component');
+    const first = firstComponentType(model);
+    focusPaletteTool(first ? `type:${first.id}` : 'component');
   });
   for (const button of root.querySelectorAll('[data-studio-diagram-pan]')) {
     button.addEventListener('click', () => surface.panBy(...panOffset[button.dataset.studioDiagramPan]));
@@ -763,13 +806,7 @@ export function mountDiagramEditor(root, host) {
       if (graph) renderSurface();
     },
     revealProblem,
-    /** Open a diagram view and add a palette tool there, as a click on the tool would; an unavailable tool explains why instead. */
-    addTool(key, toolId) {
-      host.openView(key);
-      dsl.showDiagram();
-      if (graph.palette?.some(tool => tool.id === toolId && !tool.disabled)) surface.placeTool(toolId);
-      else revealProblem({ view, tool: toolId });
-    },
+    addTool,
     /**
      * Add a watchdog of the kind `method` ('ping-echo' or 'heartbeat') in the Availability view, as the tactic catalog
      * does: on the selected component's host, watching it, or unconnected when no component is selected.
@@ -839,6 +876,21 @@ export function mountDiagramEditor(root, host) {
     },
     /** Turn one overlay on, as Show on diagram does for Results. */
     showOverlay: kind => overlays.show(kind),
+    /** Switch overlay `kind` on or off, as its checkbox does. */
+    setOverlay: (kind, on) => overlays.set(kind, on),
+    /** Open the nested scope `next` inside the shown diagram, as its card's Open does, without moving focus. */
+    enterScope: next => openScope(next, { focus: false }),
+    /**
+     * Select the element `target` ({ kind, id }) of the shown diagram and bring it into view, or clear the selection
+     * (null), without moving focus; false when the diagram does not show it.
+     */
+    selectQuietly(target) {
+      if (target && (!graph || !selectedItem(graph, target))) return false;
+      select(target && { kind: target.kind, id: target.id });
+      return true;
+    },
+    /** The element that draws `target` ({ kind, id, port? }) on the canvas, brought into view; null when not drawn. */
+    elementFor: target => (graph ? surface.showTarget(target) : null),
     /** What the open diagram view shows, for About this view; '' for a view without a description. */
     description: () => emptyCanvas.description(),
     update(next, { reset = false, layoutOnly = false, problems: updatedProblems = problems } = {}) {

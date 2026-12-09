@@ -35,25 +35,25 @@ async function connect(canvas, output, input) {
 
 async function buildEcho(studio) {
   const canvas = canvasFor(studio);
-  await chooseView(studio, 'Library');
+  await chooseView(studio, 'Components');
+  // A new type comes with an input receive, an output send and one outcome that sends on it.
   await add(studio, 'Component type');
-  await button(canvas, 'Component1').press('Enter');
   await saveFields(studio, { 'Component type ID': 'Echo' });
-  await add(studio, 'Input port');
-  await saveFields(studio, { 'Port ID': 'receive', 'Event type': 'Ping' });
-  await add(studio, 'Output port');
-  await saveFields(studio, { 'Port ID': 'send', 'Event type': 'Ping' });
+  await button(canvas, 'Open Echo behavior').press('Enter');
+  for (const port of ['receive', 'send']) {
+    await button(canvas, port).press('Enter');
+    await saveFields(studio, { 'Event type': 'Ping' });
+  }
   await button(canvas, 'Outcome 1').press('Enter');
   await saveFields(studio, { 'Service time (ms)': 2 });
-  await connect(canvas, /^Emit event output on Outcome 1$/, /^Emit event input on send$/);
   await expect(button(canvas, /^Emits: Outcome 1\.emit to send\.emit$/)).toBeVisible();
-  await chooseView(studio, 'Library');
+  await chooseView(studio, 'Components');
 }
 
 async function buildWrapper(studio) {
   const canvas = canvasFor(studio);
   await add(studio, 'Assembly');
-  await button(studio.getByRole('navigation', { name: 'Scope', exact: true }), 'Back to Library').press('Enter');
+  await button(studio.getByRole('navigation', { name: 'Scope', exact: true }), 'Back to Components').press('Enter');
   await button(canvas, 'Assembly1').press('Enter');
   await saveFields(studio, { 'Definition ID': 'Wrapper' });
   await button(propertiesFor(studio), 'Open assembly').press('Enter');

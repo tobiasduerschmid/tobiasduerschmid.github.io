@@ -65,7 +65,7 @@ export function mountArchitectureReview(root, host) {
     bindMilestones(record.milestone);
     fields.workload?.control.addEventListener('change', () => bindMilestones());
     const help = { modules: 'List module and component type IDs separated by commas. Layer 1 is the base. A module may use peers and the layer immediately below.',
-      scenarios: 'Describe the six parts of a quality scenario. Open Requirements to set a numeric target and check its evidence.',
+      scenarios: 'Describe the six parts of a quality attribute scenario. Open Requirements to set a numeric target and check its evidence.',
       decisions: 'Record the driver, alternatives and choice. Include observed evidence, assumptions, risks and a condition for revisiting the choice.' };
     get('fields').replaceChildren(node('p', help[kind.value], 'studio-help'), fieldGrid(fields));
     remove.disabled = !record.id;

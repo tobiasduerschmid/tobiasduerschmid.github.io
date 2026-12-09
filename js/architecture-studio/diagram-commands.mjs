@@ -19,14 +19,6 @@ import { parseWatchdogChoice, watchByConnection, watchComponent } from './watch-
 const selectNode = id => ({ select: { kind: 'node', id } });
 const selectEdge = id => ({ select: { kind: 'edge', id } });
 const viewOfAssembly = assembly => ({ kind: 'topology', assembly });
-const viewOfType = typeId => ({ kind: 'behavior', typeId });
-
-function createEmptyType(model) {
-  const id = unusedId('Component', model.types.map(type => type.id));
-  const type = { id, inputs: [], outputs: [], handlers: [] };
-  model.types.push(type);
-  return type;
-}
 
 function lowerInitial(value) {
   return value[0].toLowerCase() + value.slice(1);
@@ -79,11 +71,18 @@ function addBoundary(model, view, direction) {
   return selectNode(`${direction}:${id}`);
 }
 
+/** Create a component type of `kindId` and place one component of it, saying both, since the type is new to the design. */
+function placeNewType(model, scope, kindId) {
+  const type = createComponentKind(model, kindId);
+  const placed = placeType(model, scope, type);
+  return { ...placed, notice: `Created type ${type.id} and placed ${placed.select.id.slice('instance:'.length)}.` };
+}
+
 function addTopology(model, view, toolId) {
   const scope = diagramScope(model, view);
   const [kind, definition] = toolId.split(':');
-  if (kind === 'component') return placeType(model, scope, createComponentKind(model, 'processor'));
-  if (kind === 'component-kind') return placeType(model, scope, createComponentKind(model, definition));
+  if (kind === 'component') return placeNewType(model, scope, 'processor');
+  if (kind === 'component-kind') return placeNewType(model, scope, definition);
   if (kind === 'type') return placeType(model, scope, model.types.find(item => item.id === definition));
   if (kind === 'assembly') return placeAssembly(model, scope, model.assemblyLibrary?.find(item => item.id === definition));
   if (kind === 'connector-type') return placeConnector(model, scope, definition);
@@ -126,10 +125,8 @@ function addWorkload(model, view, toolId) {
 }
 
 function addLibrary(model, view, toolId) {
-  if (toolId === 'component') {
-    const { id } = createEmptyType(model);
-    return { ...selectNode(`type:${id}`), open: viewOfType(id) };
-  }
+  // A new component type starts with the starter behavior, as New component gives it, so the design stays runnable.
+  if (toolId === 'component') return selectNode(`type:${createComponentKind(model, 'processor').id}`);
   if (toolId.startsWith('component-kind:')) return selectNode(`type:${createComponentKind(model, toolId.split(':')[1]).id}`);
   if (toolId === 'connector-type') return addConnectorType(model);
   if (toolId !== 'assembly' && toolId !== 'connector') throw new Error('Choose a component type, assembly or connector.');
@@ -260,7 +257,8 @@ export function diagramWatchWith(model, view, { componentId, choice }) {
 
 export function diagramHandle(nodes, endpoint) {
   const item = nodes.find(node => node.id === endpoint.node);
-  const port = item?.ports.find(port => port.id === endpoint.port);
+  // A port drawn for display only, as on a type's card in the Components view, is no handle.
+  const port = item?.ports.find(port => port.id === endpoint.port && !port.display);
   if (!port) throw new Error('Choose a visible diagram handle.');
   return { item, port, address: `${item.record.id}.${port.id}` };
 }

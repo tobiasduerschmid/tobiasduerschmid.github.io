@@ -39,7 +39,7 @@ async function showResultsOverlay(studio) {
 async function setProcessingTime(studio, ms) {
   await button(canvas(studio), 'decoder2').click();
   const field = studio.getByRole('region', { name: 'Properties', exact: true })
-    .getByLabel('Processing time for decode (ms)', { exact: true });
+    .getByRole('group', { name: 'Rule for decode', exact: true }).getByLabel('it works for', { exact: true });
   await field.fill(String(ms));
   await field.press('Enter');
 }

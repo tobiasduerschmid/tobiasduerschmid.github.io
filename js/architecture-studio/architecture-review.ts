@@ -111,7 +111,7 @@ export function assessArchitectureReview(model: ArchitectureModel): ReviewFindin
   for (const item of modules) {
     checkChain('modules', item, byId, row => row.parent, 'Module decomposition');
     checkChain('modules', item, byId, row => row.specializes, 'Module specialization');
-    for (const id of item.realizes ?? []) if (!types.has(id)) add('modules', item.id, `Component type ${id} is missing from the Library.`);
+    for (const id of item.realizes ?? []) if (!types.has(id)) add('modules', item.id, `Component type ${id} is not defined in Components.`);
     for (const id of item.uses ?? []) {
       const other = byId.get(id);
       if (!other) add('modules', item.id, `Module ${id} is missing.`);

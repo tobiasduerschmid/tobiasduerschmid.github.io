@@ -1,4 +1,4 @@
-<section class="architecture-studio" data-architecture-studio{% if jekyll.environment == 'development' or jekyll.environment == 'test' %} data-assistant-demo{% endif %} aria-label="Architecture Studio workspace">
+<section class="architecture-studio" data-architecture-studio{% if jekyll.environment == 'development' or jekyll.environment == 'test' %} data-assistant-demo{% endif %}{% if page.studio_tour %} data-studio-tour="{{ page.studio_tour }}"{% endif %} aria-label="Architecture Studio workspace">
   <div class="studio-window-bar" data-studio-window-bar hidden>
     <p role="status" data-studio-window-status></p>
     <a href="{{ '/SEBook/tools/architecture-studio' | relative_url }}" data-studio-window-reopen hidden>Open Architecture Studio</a>
@@ -7,6 +7,7 @@
   <div class="studio-window-chat" data-studio-window-chat hidden></div>
   <div class="studio-workspace" data-studio-workspace>
   <a class="studio-skip-link" href="#architecture-studio-canvas" data-studio-skip-link>Skip to canvas</a>
+  {% if page.studio_tour %}<a class="studio-skip-link" href="#architecture-studio-tour-play" data-studio-skip-link data-studio-tour-skip-link hidden>Skip to tour</a>{% endif %}
   <div class="studio-float-row studio-float-row-top">
       <div class="studio-float studio-menu-panel" data-studio-float="menu" role="group" aria-label="Design and menu">
         <button type="button" class="studio-menu-toggle" data-studio-menu-toggle title="Menu" aria-expanded="false" aria-controls="architecture-studio-menu">
@@ -25,8 +26,8 @@
           <div class="studio-menu-section studio-project-body">
             <h2 id="architecture-studio-menu-project">Project</h2>
             <p data-studio-counts></p>
-            <label class="studio-assistant-switch"><input type="checkbox" data-assistant-enabled> Enable AI assistant for this project</label>
-            <button type="button" data-assistant-options-open aria-haspopup="dialog" aria-controls="studio-assistant-options" hidden>ThinkMate options</button>
+            {% unless page.studio_tour %}<label class="studio-assistant-switch"><input type="checkbox" data-assistant-enabled> Enable AI assistant for this project</label>
+            <button type="button" data-assistant-options-open aria-haspopup="dialog" aria-controls="studio-assistant-options" hidden>ThinkMate options</button>{% endunless %}
             <form class="studio-form studio-name-form" data-studio-name-form>
               <div class="studio-field">
                 <label for="architecture-studio-name">Design name</label>
@@ -70,7 +71,7 @@
           <div class="studio-menu-section">
             <h2 id="architecture-studio-menu-forms">Model forms</h2>
             <div class="studio-menu-choices" role="group" aria-labelledby="architecture-studio-menu-forms">
-              <button type="button" data-studio-view="components" aria-controls="architecture-studio-components" aria-pressed="false">Components</button>
+              <button type="button" data-studio-view="components" aria-controls="architecture-studio-components" aria-pressed="false">Component forms</button>
               <button type="button" data-studio-view="connections" aria-controls="architecture-studio-connections" aria-pressed="false">Connections</button>
               <button type="button" data-studio-view="deployment" aria-controls="architecture-studio-deployment" aria-pressed="false">Deployment forms</button>
               <button type="button" data-studio-view="workload" aria-controls="architecture-studio-workload" aria-pressed="false">Workload forms</button>
@@ -87,6 +88,7 @@
               <button type="button" data-studio-menu-about aria-expanded="false" aria-controls="architecture-studio-menu-about">About this view</button>
               <p class="studio-menu-about" id="architecture-studio-menu-about" data-studio-menu-about-text hidden></p>
               <button type="button" data-studio-menu-notation>Diagram notation</button>
+              <a href="{{ '/SEBook/tools/architecture-studio-tour' | relative_url }}">Take the guided tour</a>
               <a href="{{ '/SEBook/tools/architecture-studio-lesson' | relative_url }}">Watch the Studio tutorial</a>
             </div>
           </div>
@@ -151,11 +153,11 @@
         <button type="button" class="studio-view-fold" data-studio-view-fold aria-expanded="false" aria-controls="architecture-studio-views" aria-keyshortcuts="Shift+F10 ContextMenu" hidden><span class="studio-view-fold-prefix">View: </span><span data-studio-view-fold-name>Architecture</span></button>
         <div class="studio-view-switch" id="architecture-studio-views" role="group" aria-label="Studio views">
           <button type="button" data-studio-view="requirements" aria-controls="architecture-studio-requirements" aria-pressed="false" aria-keyshortcuts="Shift+F10 ContextMenu">Requirements</button>
+          <button type="button" data-studio-view="library" aria-controls="architecture-studio-visual" aria-pressed="false" aria-keyshortcuts="Shift+F10 ContextMenu">Components</button>
           <button type="button" data-studio-view="topology" aria-controls="architecture-studio-visual" aria-pressed="true" aria-keyshortcuts="Shift+F10 ContextMenu">Architecture</button>
           <button type="button" data-studio-view="availability" aria-controls="architecture-studio-visual" aria-pressed="false" aria-keyshortcuts="Shift+F10 ContextMenu">Availability</button>
           <button type="button" data-studio-view="deployment-diagram" aria-controls="architecture-studio-visual" aria-pressed="false" aria-keyshortcuts="Shift+F10 ContextMenu">Deployment</button>
           <button type="button" data-studio-view="workload-diagram" aria-controls="architecture-studio-visual" aria-pressed="false" aria-keyshortcuts="Shift+F10 ContextMenu">Workloads</button>
-          <button type="button" data-studio-view="library" aria-controls="architecture-studio-visual" aria-pressed="false" aria-keyshortcuts="Shift+F10 ContextMenu">Library</button>
           <button type="button" data-studio-view="results" aria-controls="architecture-studio-results" aria-pressed="false" aria-keyshortcuts="Shift+F10 ContextMenu">Results</button>
         </div>
         <div class="studio-context-menu" data-studio-view-menu role="menu" popover="manual" hidden></div>
@@ -187,7 +189,7 @@
       </div>
   </div>
 
-  {% include architecture-studio-assistant.html %}
+  {% unless page.studio_tour %}{% include architecture-studio-assistant.html %}{% endunless %}
   <dialog class="studio-find-dialog" data-studio-find-dialog aria-labelledby="architecture-studio-find-title">
     <div class="studio-find-header">
       <h2 id="architecture-studio-find-title">Find in design</h2>
@@ -274,10 +276,10 @@
             <div class="studio-start-actions" data-studio-start>
               <div class="studio-actions">
                 <button type="button" class="studio-primary" data-studio-start-requirements>Define requirements</button>
-                <button type="button" data-studio-start-component>Add first component</button>
+                <button type="button" data-studio-start-first-part>Define a component type</button>
                 <button type="button" data-studio-start-example>Open an example</button>
               </div>
-              <a href="{{ '/SEBook/tools/architecture-studio-lesson' | relative_url }}">Watch the tutorial</a>
+              {% unless page.studio_tour %}<a href="{{ '/SEBook/tools/architecture-studio-tour' | relative_url }}">Take the guided tour</a>{% endunless %}
             </div>
           </div>
           <div class="studio-diagram-viewport" id="architecture-studio-canvas" aria-label="Diagram canvas" role="region" data-studio-viewport></div>
@@ -312,7 +314,7 @@
     </div>
     <section id="architecture-studio-dsl-pane" class="studio-dsl-pane" aria-labelledby="architecture-studio-dsl-title" data-studio-representation-pane="dsl" hidden>
       <div class="studio-sheet-heading">
-        <h3 id="architecture-studio-dsl-title" tabindex="-1">Text</h3>
+        <h3 id="architecture-studio-dsl-title" tabindex="-1" data-studio-dsl-title>Text</h3>
         <button type="button" class="studio-sheet-back" data-studio-sheet-back>Back to the diagram</button>
       </div>
       <p class="studio-help" id="architecture-studio-dsl-help">Edit the domain-specific language for this view. Apply changes to update the diagram and the executable model.</p>
@@ -375,7 +377,7 @@
 
   <section class="studio-panel" data-studio-panel="components" id="architecture-studio-components" aria-labelledby="architecture-studio-components-title" hidden>
     <div class="studio-sheet-heading">
-      <h2 id="architecture-studio-components-title" tabindex="-1">Components and behavior</h2>
+      <h2 id="architecture-studio-components-title" tabindex="-1">Component forms</h2>
       <button type="button" class="studio-sheet-back" data-studio-sheet-back>Back to the diagram</button>
     </div>
     <p>Define a component once, then add its running instances under Deployment.</p>
@@ -419,7 +421,7 @@
     <div class="studio-sheet-heading">
       <h2 id="architecture-studio-requirements-title" tabindex="-1">Requirements</h2>
       <button type="button" data-studio-new-requirement>+ Functional requirement</button>
-      <button type="button" data-studio-new-scenario>+ Quality scenario</button>
+      <button type="button" data-studio-new-scenario>+ Quality attribute scenario</button>
       <button type="button" class="studio-sheet-back" data-studio-sheet-back>Back to the diagram</button>
     </div>
     <div class="studio-requirements">
@@ -444,7 +446,7 @@
       <div class="studio-field-grid">
         <div class="studio-field"><div class="studio-hint-label"><label for="studio-review-kind">Record kind</label><span data-studio-hint="review"></span></div>
           <select id="studio-review-kind" data-studio-review-kind>
-            <option value="scenarios">Quality scenario</option><option value="decisions">Design decision</option><option value="modules">Static module</option>
+            <option value="scenarios">Quality attribute scenario</option><option value="decisions">Design decision</option><option value="modules">Static module</option>
           </select>
         </div>
         <div class="studio-field"><label for="studio-review-saved">Saved record</label><select id="studio-review-saved" data-studio-review-saved></select></div>
@@ -737,6 +739,7 @@
       <div class="studio-float studio-diagnostics-panel" data-studio-float="diagnostics">
         <div class="studio-diagnostics" data-studio-diagnostics role="alert"></div>
       </div>
+      {% if page.studio_tour %}{% include architecture-studio-tour.html %}{% endif %}
       <div class="studio-float studio-status-panel" data-studio-float="status" role="group" aria-label="Status">
         <!-- One space keeps the messages separate for screen readers. -->
         <div class="studio-status-line" role="status"><span data-studio-save-status></span> <span data-studio-run-status></span></div>
@@ -792,5 +795,6 @@
   </div>
   <button type="button" class="studio-float studio-show-panels" data-studio-float="show-panels" data-studio-show-panels hidden>Show panels</button>
   </div>
-  {% include architecture-studio-proposal.html %}
+  {% if page.studio_tour %}<div class="studio-tour-highlight" data-studio-tour-highlight aria-hidden="true" hidden><div class="studio-tour-ring" data-studio-tour-ring data-testid="studio-tour-ring"></div><span class="studio-tour-label" data-studio-tour-label></span></div>{% endif %}
+  {% unless page.studio_tour %}{% include architecture-studio-proposal.html %}{% endunless %}
 </section>

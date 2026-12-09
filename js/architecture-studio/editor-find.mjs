@@ -27,7 +27,7 @@ function locationsIn(model, view, scope) {
     const selection = { kind: 'node' };
     add(item.label, kinds[item.kind] ?? item.kind, item, selection, item.detail);
     for (const port of item.ports) {
-      if (port.editOnly || !port.event || view.kind === 'behavior') continue;
+      if (port.editOnly || port.display || !port.event || view.kind === 'behavior') continue;
       const kind = item.kind === 'connector-instance' ? 'Connector role' : 'Port';
       add(`${item.label}.${port.id}`, kind, item, { ...selection, port: port.id }, port.event);
     }
@@ -48,8 +48,8 @@ function monitoringLocationsIn(model, view, name, scope) {
 
 function designLocations(model) {
   const scopes = [
-    [{ kind: 'topology' }, 'Architecture'], [{ kind: 'deployment' }, 'Deployment'],
-    [{ kind: 'workload' }, 'Workloads'], [{ kind: 'library' }, 'Library'],
+    [{ kind: 'library' }, 'Components'], [{ kind: 'topology' }, 'Architecture'], [{ kind: 'deployment' }, 'Deployment'],
+    [{ kind: 'workload' }, 'Workloads'],
   ];
   const monitoring = [[{ kind: 'topology' }, 'Availability', model]];
   for (const definition of model.assemblyLibrary ?? []) {

@@ -89,8 +89,11 @@ $(function () {
   // Handle initial hash on page load (for links from other pages)
   function performInitialScroll() {
     if (window.location.hash) {
-      var target = $(window.location.hash);
-      target = target.length ? target : $('[name=' + window.location.hash.slice(1) + ']');
+      // The address may hold a state rather than an element's id (the guided tour's #step=types): look the name up
+      // instead of reading it as a selector, which throws on such text.
+      var name = window.location.hash.slice(1);
+      try { name = decodeURIComponent(name); } catch (error) { /* not percent-encoded text, such as #50%: use it as written */ }
+      var target = $(document.getElementById(name) || document.getElementsByName(name)[0] || []);
       if (target.length) {
         // Use browser's instant scroll
         window.scrollTo(0, target.offset().top - getOffset());

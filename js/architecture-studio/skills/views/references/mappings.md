@@ -1,6 +1,6 @@
 # Follow an identity across views
 
-Trace one responsibility to a Library type, its instantiated occurrence paths, the connected ports, and each occurrence's host. Keep authored and tactic-generated instances distinct. Use scoped paths for repeated assemblies. One type can have many instances, one host can run several types and a single interaction can cross several physical links.
+Trace one responsibility to a component type in the Components view (the `Library` block of the text), its instantiated occurrence paths, the connected ports, and each occurrence's host. A type can state its purpose and its responsibilities (`Purpose` and `Responsibility knows|does|decides` in the text); its collaborators follow from the connectors. Keep authored and tactic-generated instances distinct. Use scoped paths for repeated assemblies. One type can have many instances, one host can run several types and a single interaction can cross several physical links.
 
 For a claim that two workers tolerate a device failure, identify the two workers in Architecture, check their host assignments in Deployment, and trace the shared dispatcher and downstream dependencies. Inspect the failure laws and whether the workload can still complete. Two boxes alone establish none of those conditions.
 

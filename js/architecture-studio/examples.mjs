@@ -31,20 +31,42 @@ function link(id, from, to, mode = 'queue', delayMs = 0) {
   return { id, from, to, mode, delayMs };
 }
 
+/** What a type is for and must know, do or decide, as on a CRC card; the simulation never reads it. */
+function responsible(type, purpose, responsibilities) {
+  return { ...type, purpose, responsibilities: responsibilities.map(([kind, text]) => ({ kind, text })) };
+}
+
 const relay = {
   ...blankModel(), title: 'Interplanetary Relay',
   types: [
-    {
+    responsible({
       ...component('Receiver', port('receive'), [port('dispatch')], [outcome(0, ['dispatch'])]),
       routes: [{ output: 'dispatch', policy: 'round-robin', telemetry: { kind: 'live' } }],
-    },
-    component('Decoder', port('decode'), [port('decoded')], [outcome(820, ['decoded'])]),
-    component('Forwarder', port('forward'), [port('save'), port('alert', 'Alert')], [
-      outcome(0, ['save'], 0.8), outcome(0, ['alert', 'save'], 0.2),
+    }, 'Takes in each frame the antenna picks up and hands it to a decoder.', [
+      ['decides', 'which decoder takes each frame'],
+      ['does', 'accepts every frame the antenna picks up'],
     ]),
-    component('Archive', port('write'), [port('written')], [outcome(10, ['written'])]),
-    component('AlertReceiver', port('notify', 'Alert'), [port('delivered', 'Alert')], [
+    responsible(component('Decoder', port('decode'), [port('decoded')], [outcome(820, ['decoded'])]),
+      'Turns a raw frame from deep space into readable telemetry.', [
+        ['knows', 'the coding scheme of the spacecraft'],
+        ['does', 'recovers the telemetry each frame carries'],
+      ]),
+    responsible(component('Forwarder', port('forward'), [port('save'), port('alert', 'Alert')], [
+      outcome(0, ['save'], 0.8), outcome(0, ['alert', 'save'], 0.2),
+    ]), 'Sends each decoded frame where it is needed.', [
+      ['does', 'has every decoded frame archived'],
+      ['decides', 'whether a frame needs the attention of operations'],
+    ]),
+    responsible(component('Archive', port('write'), [port('written')], [outcome(10, ['written'])]),
+      'Keeps every decoded frame for later analysis.', [
+        ['knows', 'which frames it holds'],
+        ['does', 'stores each frame it is given'],
+      ]),
+    responsible(component('AlertReceiver', port('notify', 'Alert'), [port('delivered', 'Alert')], [
       outcome(50, ['delivered'], 0.9), outcome(1200, ['delivered'], 0.1),
+    ]), 'Brings alerts to the operations team.', [
+      ['knows', 'which operators are on duty'],
+      ['does', 'delivers each alert to an operator'],
     ]),
   ],
   hosts: [host('Antenna', { idleW: 6 }), host('Compute', { slots: 4 }), host('Operations', { slots: 3 })],

@@ -146,7 +146,7 @@ export function compareExperiments(baseline, candidates, compare) {
     const differences = groups.flatMap(group => group.notes.filter(Boolean));
     const scenariosChanged = canonicalJson(baseline.design.review?.scenarios ?? []) !== canonicalJson(entry.design.review?.scenarios ?? []);
     if (scenariosChanged) {
-      differences.push('The quality scenarios or their targets changed. Evaluate against the original requirements.');
+      differences.push('The quality attribute scenarios or their targets changed. Evaluate against the original requirements.');
     }
     if (!differences.length && !factor) comparable.set(designId, entry);
     const changes = [];

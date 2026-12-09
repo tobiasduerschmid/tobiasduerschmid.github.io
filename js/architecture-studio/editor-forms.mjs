@@ -699,7 +699,7 @@ function renderComponentLibrary(root, model, context) {
     const type = createLoadBalancerType(readFields({ id, event, policy }));
     context.commit({ ...model, types: [...model.types, type] }, { selection: ['types', type.id], focus: 'types-picker' });
   });
-  library.append(node('summary', 'Component library'), form);
+  library.append(node('summary', 'Types of this design'), form);
   container.append(library);
 }
 

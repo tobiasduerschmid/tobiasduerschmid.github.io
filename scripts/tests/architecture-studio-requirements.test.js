@@ -164,7 +164,7 @@ test('version comparison shows each threshold and its own verdict even when the 
     const design = { ...model, review: { scenarios: [{ ...scenario, metric: 'p95-latency', threshold }] } };
     return { design, result, inspection: inspectArchitecture(design) };
   });
-  const group = comparisonTable(entries).groups.find(row => row.label === 'Quality scenarios');
+  const group = comparisonTable(entries).groups.find(row => row.label === 'Quality attribute scenarios');
   assert.match(group.rows[0].cells[0].display, /10 ms · Missed/);
   assert.match(group.rows[0].cells[1].display, /1500 ms · Met/);
 });

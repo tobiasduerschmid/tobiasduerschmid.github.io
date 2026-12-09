@@ -7,6 +7,9 @@ export function unusedId(prefix, taken) {
   }
 }
 
+/** The scopes a student authors components in: the design itself and every assembly definition. */
+export const authoredScopes = model => [model, ...(model.assemblyLibrary ?? [])];
+
 export function addHost(model) {
   const id = unusedId('Host', model.hosts.map(host => host.id));
   model.hosts.push({ id, slots: 1, mttfMs: null, mttrMs: null, idleW: 0, activeW: 0, downW: 0 });

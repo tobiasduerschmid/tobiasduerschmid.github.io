@@ -107,7 +107,7 @@ function runHeadlines(container, { baseline, candidate }) {
       checks.push(element('li', label + ' · ' + check.id + ' · ' + check.target + ' · ' + check.status + actual));
     }
   }
-  addList(container, checks, 'Quality scenario checks');
+  addList(container, checks, 'Quality attribute scenario checks');
   addList(container, outcomes);
 }
 

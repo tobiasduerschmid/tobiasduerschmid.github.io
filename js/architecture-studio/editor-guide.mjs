@@ -1,4 +1,4 @@
-import { designPath } from './design-path.mjs';
+import { designPath, startCardAction } from './design-path.mjs';
 import { closesFirst, studioEscape } from './escape-order.mjs';
 
 const stateWords = new Map([
@@ -16,8 +16,6 @@ const stateIcons = new Map([
   ['locked', [['M4.25 7.25h7.5v6.25h-7.5z'], ['M5.9 7.25V5.4a2.1 2.1 0 0 1 4.2 0v1.85']]],
   ['open', [ring, ['M4.9 8h5.6M8.3 5.7 10.6 8l-2.3 2.3']]],
 ]);
-
-const startAction = { label: 'Add first component', kind: 'add', view: 'topology', tool: 'component' };
 
 function stateIcon(document, state) {
   const namespace = 'http://www.w3.org/2000/svg';
@@ -59,9 +57,11 @@ export function mountStudioGuide(root, host) {
   const action = guide.querySelector('[data-studio-guide-action]');
   const start = root.querySelector('[data-studio-start]');
   const startRequirements = start.querySelector('[data-studio-start-requirements]');
-  const startComponent = start.querySelector('[data-studio-start-component]');
+  // Define a component type while the design has none, then Place a component (startCardAction).
+  const startFirstPart = start.querySelector('[data-studio-start-first-part]');
   const steps = new Map();
   let path;
+  let firstPart;
 
   const currentStep = id => path.steps.find(step => step.id === id);
 
@@ -134,7 +134,8 @@ export function mountStudioGuide(root, host) {
     }
     const next = currentStep(path.next);
     startRequirements.hidden = next.id !== 'requirements';
-    startComponent.classList.toggle('studio-primary', startRequirements.hidden);
+    startFirstPart.textContent = firstPart.label;
+    startFirstPart.classList.toggle('studio-primary', startRequirements.hidden);
     advice.textContent = next.advice;
     action.textContent = next.action.label;
     // The toolbar keeps the bare name Run simulation; this one says it is the path's suggestion.
@@ -156,13 +157,14 @@ export function mountStudioGuide(root, host) {
     if (overview.open && event.target instanceof Node && !guide.contains(event.target)) overview.open = false;
   });
   startRequirements.addEventListener('click', () => host.act(currentStep('requirements').action, 'requirements'));
-  startComponent.addEventListener('click', () => host.act(startAction, 'components'));
+  startFirstPart.addEventListener('click', () => host.act(firstPart, firstPart.view === 'library' ? 'types' : 'architecture'));
   start.querySelector('[data-studio-start-example]').addEventListener('click', () => host.openProject());
 
   return {
     /** issues come from run validation; run is 'none', 'current' or 'stale'. */
     update({ model, issues, run }) {
       path = designPath(model, { issues, run });
+      firstPart = startCardAction(model);
       render();
       guide.hidden = false;
     },

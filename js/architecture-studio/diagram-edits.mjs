@@ -61,16 +61,6 @@ function updateConnection(model, scope, entry, patch) {
   return selected(entry, `connection:${link.id}`);
 }
 
-/** Set the service time of single-outcome handlers, by handler index. The change applies to every instance of the type. */
-function setProcessingTimes(type, processing) {
-  for (const [index, durationMs] of Object.entries(processing)) {
-    const outcomes = type.handlers[index]?.outcomes;
-    if (outcomes?.length !== 1) throw new Error('Edit a handler with several outcomes in its behavior view.');
-    if (!Number.isFinite(durationMs) || durationMs < 0) throw new Error('Enter a processing time of 0 ms or more.');
-    outcomes[0].durationMs = durationMs;
-  }
-}
-
 /**
  * A component's life cycle as stored: a mean time to failure of never and a startup time of 0 ms are the defaults, kept
  * as absent fields so a design that does not use them stays as it was.
@@ -85,9 +75,8 @@ function lifecycleFields({ mttfMs, startupMs, ...fields }) {
 
 function updateMember(model, scope, entry, patch) {
   const member = entry.record;
-  const { processing, watch, ...rest } = patch;
+  const { watch, ...rest } = patch;
   const fields = lifecycleFields(rest);
-  if (processing) setProcessingTimes(record(model.types, member.type), processing);
   // A watchdog's interval, timeout and reaction belong to its type's Watch, the only place they are stored.
   if (watch) Object.assign(record(model.types, member.type).watch, watch);
   if (fields.id !== undefined) renameMember(model, scope, member.id, fields.id);

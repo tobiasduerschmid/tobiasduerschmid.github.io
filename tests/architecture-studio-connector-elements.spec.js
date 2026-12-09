@@ -16,7 +16,7 @@ const durableContract = 'Each matching subscriber gets its own copy. Each receiv
   + 'The item arrives after 3 ms. A busy receiver is waited for until it can admit the item. The sender continues once the item is accepted.';
 
 async function openConnector(studio, typeId) {
-  await chooseView(studio, 'Library');
+  await chooseView(studio, 'Components');
   await button(canvas(studio), `Open ${typeId} connector`).press('Enter');
   await expect(studio.getByRole('heading', { name: `${typeId} connector`, exact: true })).toBeFocused();
 }
@@ -45,8 +45,11 @@ async function runSimulation(studio) {
 async function overloadConsole(studio) {
   await button(canvas(studio), 'console').press('Enter');
   const panel = properties(studio);
+  const time = field(panel.getByRole('group', { name: 'Rule for receive', exact: true }), 'it works for');
+  await time.fill('5');
+  await time.press('Enter');
+  await expect(time).toHaveValue('5');
   await field(panel, 'Waiting capacity').fill('0');
-  await field(panel, 'Processing time for receive (ms)').fill('5');
   await button(panel, 'Save properties').press('Enter');
   await expect(field(panel, 'Waiting capacity')).toHaveValue('0');
   await chooseView(studio, 'Workloads');
@@ -122,7 +125,7 @@ test('a call–return connector shows its reply row, and its Reply element’s C
   await expect(button(canvas(studio), 'Reply · timeout 1,000 ms · caller continues')).toBeVisible();
   await a11yCheckpoint(page, 'call–return connector made asynchronous', featureAudit);
 
-  await button(studio.getByRole('navigation', { name: 'Scope', exact: true }), 'Back to Library').press('Enter');
+  await button(studio.getByRole('navigation', { name: 'Scope', exact: true }), 'Back to Components').press('Enter');
   await chooseView(studio, 'Architecture');
   await expect(canvas(studio).getByText('caller = continues', { exact: true })).toHaveCount(1);
 });

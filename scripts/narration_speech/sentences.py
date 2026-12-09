@@ -75,12 +75,18 @@ def match_words(text, heard):
 
 def heard_words(path):
     """Transcribe the final MP3, so edits to delivery or silence need no rescaling."""
-    import mlx_whisper
     import soundfile as sf
+
+    samples, rate = sf.read(path, dtype="float32")
+    return words_in(samples, rate)
+
+
+def words_in(samples, rate):
+    """Whisper's words in mono `samples` at `rate`, each with its start and end in seconds."""
+    import mlx_whisper
     from math import gcd
     from scipy.signal import resample_poly
 
-    samples, rate = sf.read(path, dtype="float32")
     divisor = gcd(rate, 16000)
     audio = resample_poly(samples, 16000 // divisor, rate // divisor).astype("float32")
     transcript = mlx_whisper.transcribe(audio, path_or_hf_repo=WHISPER, language="en",

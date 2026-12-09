@@ -1,0 +1,1281 @@
+# The first guided tour of Architecture Studio, played on /SEBook/tools/architecture-studio-tour.
+# The teaching design: docs/superpowers/specs/2026-12-08-architecture-studio-tour-teaching-design.md.
+# The script format is described in docs/architecture-studio-tours.md and checked by js/architecture-studio/tour-spec.mjs.
+# scripts/tests/architecture-studio-tours.test.js replays this file against the engine: every number a `say` states
+# needs an `expect` value in its own cue (or in its step, when the cue has none), or a `given` entry with the unit that
+# follows the number in the narration; `rules: teaching` adds the rules W1-W3 (anchors, named controls, pace).
+# Control paths and figures: .superpowers/sdd/tour-redesign-inventory.md (Parts A-E, seed 115, Stop before 60000).
+# Audio: none yet; the tour plays with subtitle timing until it is rendered (docs/architecture-studio-tour-audio.md).
+version: 1
+id: first-design
+title: 'Your first design: a bookshop checkout'
+summary: Build a small online shop's checkout in the Studio, run it, find why it is slow, and fix it with one decision.
+rules: teaching
+speech:
+  voice: drama3-female6
+  speed: 1
+  pronunciations:
+    FR-1: F R one
+    FR-2: F R two
+    QS-1: Q S one
+    Host1: Host one
+    ShopServer: Shop Server
+    PaymentServer: Payment Server
+    MailServer: Mail Server
+    charge-card: charge card
+    send-mail: send mail
+    checkout.place: checkout dot place
+    checkout.confirmed: checkout dot confirmed
+    mailer.sent: mailer dot sent
+media:
+  audio: /assets/audio/studio-tour-first-design.mp3
+  timing: /assets/narration/studio-tour-first-design-timing.json
+given:
+- value: 50
+  unit: milliseconds
+- value: 250
+  unit: milliseconds
+- value: 600
+  unit: milliseconds
+- value: 900
+  unit: milliseconds
+- value: 300
+  unit: milliseconds
+- value: 1000
+  unit: milliseconds
+- value: 60000
+  unit: milliseconds
+- value: 60
+  unit: seconds
+- value: 70
+  unit: seconds
+- value: 95
+  unit: percent
+start:
+  design: |
+    System "Bookshop checkout" {
+      Library { }
+      Deployment { }
+      Workloads { Experiment { Horizon 70000 ms; Replications 8; Seed 115; } }
+    }
+  view: requirements
+  overlays: []
+steps:
+- id: requirements
+  title: Say what the system must do
+  cues:
+  - id: welcome
+    say: >-
+      In this tour we design the checkout of an online bookshop. A customer places an order, the card is charged, and
+      a confirmation mail goes out. We build the design, run it, find out why it is too slow, and fix it with one decision.
+  - id: where-things-are
+    say: >-
+      First, the screen. The row of views runs along the top; each view answers one question about the design. The design path
+      lists the steps of a design and offers the next one. It starts with Requirements: what must the system do?
+    do:
+    - highlight:
+        panel: views
+      label: The views
+      at: The row of views
+    - highlight:
+        panel: path
+      label: The design path
+      at: The design path
+    - highlight:
+        path: Requirements
+      label: Step 1, Requirements
+      at: Requirements
+  - id: functional-requirement
+    say: >-
+      A functional requirement names one thing the system must do, and says nothing yet about how well. We press + Functional
+      requirement and write ours as its Title: a customer can place an order and pay for it. The confirmation mail is
+      a separate capability and will get its own requirement. We press Save functional requirement: this is FR-1.
+    do:
+    - change:
+        add: Requirement FR-1 { Title "A customer can place an order and pay for it"; }
+        to: Review
+      by:
+        open:
+          control: + Functional requirement
+        fill:
+        - field: Title
+          text: A customer can place an order and pay for it
+          at: its Title
+        submit:
+          control: Save functional requirement
+        submit_at: We press Save functional requirement
+      at: We press + Functional requirement
+  - id: quality-scenario
+    say: >-
+      How well must it do that? A quality attribute scenario answers in a form that can be tested. We press + Quality
+      attribute scenario. Its quality attribute is performance, and it belongs to the functional requirement FR-1. The
+      source of stimulus is a customer, and the stimulus is what the customer does: place an order. The environment fixes
+      the conditions, because a design can pass on a quiet day and fail on a busy one: one order per second. The affected
+      artifact is the part that must respond, the checkout, and the expected response is to confirm the order. Last, the
+      response measure, the part a run can check: Requests on time, at least 95 percent, within a deadline of 1,000 milliseconds.
+      Stimulus workload stays at Link later: nothing produces orders yet. We press Save quality attribute scenario: QS-1.
+    do:
+    - change:
+        add: Scenario QS-1 { Requirement FR-1; Quality Performance; Source "a customer"; Stimulus "place an order"; Environment
+          "At one order per second"; Artifact "Checkout"; Response "confirm the order"; Metric on-time; Threshold 95;
+          DeadlineMs 1000; Measure "Requests on time ≥ 95 % within 1000 ms"; }
+        to: Review
+      by:
+        open:
+          control: + Quality attribute scenario
+        fill:
+        - field: Quality attribute
+          text: Performance
+          at: Its quality attribute
+        - field: Functional requirement
+          choose: FR-1
+          at: the functional requirement
+        - field: Source of stimulus
+          text: a customer
+          at: The source of stimulus
+        - field: Stimulus
+          text: place an order
+          at: the stimulus
+        - field: Environment
+          text: At one order per second
+          at: The environment
+        - field: Affected artifact
+          text: Checkout
+          at: The affected artifact
+        - field: Expected response
+          text: confirm the order
+          at: the expected response
+        - field: Response measure
+          choose: Requests on time
+          at: the response measure
+        - field: At least (%)
+          text: '95'
+          at: at least 95 percent
+        - field: Deadline (ms)
+          text: '1000'
+          at: deadline of 1,000
+        - look: Stimulus workload
+          at: Stimulus workload
+        submit:
+          control: Save quality attribute scenario
+        submit_at: We press Save quality attribute scenario
+      at: We press + Quality attribute scenario
+  - id: scenario-is-the-test
+    say: >-
+      QS-1 is the test this design has to pass. Its card says Needs mapping: it is not yet tied to anything that can run.
+    do:
+    - highlight:
+        control: QS-1
+      label: Needs mapping
+  - id: your-turn
+    opens_turn: true
+    say: >-
+      Your turn. The confirmation mail needs its own requirement. Press + Functional requirement, describe the mail in
+      your own words, and save. The check turns to Done. Continue always works: the tour finishes what is still open.
+  turn:
+    task: Write the second functional requirement.
+    steps:
+    - Press + Functional requirement.
+    - 'Under Title, write what the customer receives for each order, for example: A customer receives a confirmation mail
+      for each order.'
+    - Press Save functional requirement.
+    show:
+      control: + Functional requirement
+    checks:
+    - say: A second functional requirement is saved.
+      value: design.review.requirements.length
+      equals: 2
+    records:
+    - Requirement FR-2
+    complete:
+    - add: Requirement FR-2 { Title "A customer receives a confirmation mail for each order"; }
+      to: Review
+  expect:
+  - value: design.review.requirements.length
+    equals: 1
+  - value: design.review.scenarios.length
+    equals: 1
+- id: types
+  title: Define the component types
+  cues:
+  - id: types-path
+    say: >-
+      We know what the system must do. What is it made of? The path's second step is Component types. A component type
+      describes one kind of part and how it behaves.
+    do:
+    - highlight:
+        path: Component types
+      label: Step 2, Component types
+      at: Component types
+  - id: define-checkout
+    say: >-
+      We press Components in the row of views, and in the path, Define a component type. The Studio adds a type with a
+      starter rule, so that even a new type can run. Under Component type ID we name ours Checkout. In Properties, Enter
+      saves a field.
+    do:
+    - view: components
+      at: We press Components
+    - change:
+        add: |
+          ComponentType Component1 {
+            Port receive Input Event;
+            Port send Output Event;
+            On receive { Outcome { Probability 1; Duration 10 ms; Emit send; } }
+          }
+        to: Library
+      by:
+        open:
+          control: Define a component type
+      at: Define a component type
+    - change:
+        replace: ComponentType Component1 {
+        with: ComponentType Checkout {
+      by:
+        fill:
+        - field: Component type ID
+          text: Checkout
+          at: Under Component type ID
+      at: Under Component type ID
+  - id: checkout-responsibility
+    say: >-
+      Its purpose and responsibilities say what the type is there for. They are added with Add responsibility, and here
+      they are. They do not change the run. They keep the design honest: every port and rule should serve one of them.
+    do:
+    - highlight:
+        control: Add responsibility
+      label: Adds a responsibility
+      at: Add responsibility
+    - change:
+        add: |
+          Responsibility does "has the card charged for each order";
+          Purpose "Takes a customer's order and sees it through to confirmation";
+          Responsibility does "has a confirmation mail sent for each order";
+          Responsibility decides "when an order is confirmed";
+        to: ComponentType Checkout
+      at: here they are
+  - id: checkout-ports
+    say: >-
+      A port is where a component takes something in or hands something on. Connectors attach only at ports, so a port's
+      name should say what passes through it. We open Ports. Orders are placed here: the input port becomes place. The
+      type asks for the card to be charged: the output port becomes charge. Two ports, named for what they carry.
+    do:
+    - change:
+      - replace: Port receive Input Event;
+        with: Port place Input Event;
+      - replace: On receive {
+        with: On place {
+      - replace: Port send Output Event;
+        with: Port charge Output Event;
+      - replace: Emit send;
+        with: Emit charge;
+      by:
+        open:
+          control: Ports
+        fill:
+        - field: Port ID
+          in: Input port receive
+          text: place
+          at: the input port
+          unspoken: the reason, not the label, is spoken
+        - field: Port ID
+          in: Output port send
+          text: charge
+          at: the output port
+          unspoken: the reason, not the label, is spoken
+      at: We open Ports
+  - id: checkout-rule
+    say: >-
+      Now its behaviour. A rule says what happens when something arrives at an input port: how long the component works
+      on it, and what it sends afterwards. The run executes this rule once for every order. Recording an order is quick,
+      so it works for 50 milliseconds. With Add output we give it a port for the mail, and one more, to say that the order
+      is confirmed. That makes three outputs.
+    do:
+    - change:
+        replace: Duration 10 ms;
+        with: Duration 50 ms;
+      by:
+        fill:
+        - field: it works for
+          text: '50'
+          at: it works for
+      at: it works for
+    - change:
+      - replace: Port charge Output Event;
+        with: Port charge Output Event; Port mail Output Event; Port confirmed Output Event;
+      - replace: Emit charge;
+        with: Emit charge; Emit mail; Emit confirmed;
+      by:
+        fill:
+        - field: Add output
+          choose: New output
+          at: With Add output
+        - field: Port ID
+          in: New output
+          text: mail
+          at: a port for the mail
+          unspoken: the reason, not the label, is spoken
+        - field: Add output
+          choose: New output
+          at: one more
+        - field: Port ID
+          in: New output
+          text: confirmed
+          at: the order is confirmed
+          unspoken: the reason, not the label, is spoken
+      at: With Add output
+  - id: checkout-rule-reads
+    say: >-
+      The rule for place now reads as a sentence: when place arrives, it works for 50 milliseconds, then sends charge,
+      mail and confirmed. Mind the order: confirmed comes last, after the mail. We will meet that again.
+    do:
+    - highlight:
+        region: Rule for place
+      label: The rule of Checkout
+  - id: payment-and-mailer
+    say: >-
+      Two more kinds of parts are needed. New types come from Elements, Add Component type, and are filled in the same
+      way, so here they are. We select Mailer: its rule for mail says that sending a mail takes 600 milliseconds. We select
+      Payment: its rule for receive is still the starter rule. That one is yours.
+    do:
+    - highlight:
+        control: Elements
+      label: Elements, Add Component type
+      at: Elements
+    - change:
+        add: |
+          ComponentType Payment {
+            Purpose "Charges the customer's card for an order";
+            Responsibility does "charges the card for each order";
+            Responsibility knows "whether each charge went through";
+            Port receive Input Event;
+            Port send Output Event;
+            On receive { Outcome { Probability 1; Duration 10 ms; Emit send; } }
+          }
+          ComponentType Mailer {
+            Purpose "Tells the customer that the order is confirmed";
+            Responsibility does "sends a confirmation mail for each order";
+            Port mail Input Event;
+            Port sent Output Event;
+            On mail { Outcome { Probability 1; Duration 600 ms; Emit sent; } }
+          }
+        to: Library
+      at: here they are
+    - select:
+        type: Mailer
+      at: We select Mailer
+    - highlight:
+        region: Rule for mail
+      label: The rule of Mailer
+      at: rule for mail
+    - select:
+        type: Payment
+      at: We select Payment
+    - highlight:
+        region: Rule for receive
+      label: Still the starter rule
+      at: its rule for receive
+  - id: your-turn
+    opens_turn: true
+    say: >-
+      Your turn. Charging a card takes a quarter of a second: select Payment and set it works for to 250 milliseconds. Then open Ports
+      and rename its ports to charge and charged, to match Checkout's charge port. Each check turns to Done.
+  turn:
+    task: Give Payment its rule.
+    steps:
+    - Select the card Payment.
+    - Under it works for, type 250 and press Enter.
+    - Open Ports.
+    - Under the Port ID of Input port receive, type charge and press Enter.
+    - Under the Port ID of Output port send, type charged and press Enter.
+    show:
+      type: Payment
+    checks:
+    - say: Payment works for 250 milliseconds.
+      value: design.types.Payment.handlers.0.outcomes.0.durationMs
+      equals: 250
+    - say: Payment's input port is charge.
+      value: design.types.Payment.inputs.0.id
+      equals: charge
+    - say: Payment's output port is charged.
+      value: design.types.Payment.outputs.0.id
+      equals: charged
+    records:
+    - ComponentType Payment
+    complete:
+    - replace: Port receive Input Event;
+      with: Port charge Input Event;
+    - replace: On receive { Outcome { Probability 1; Duration 10 ms; Emit send; } }
+      with: On charge { Outcome { Probability 1; Duration 250 ms; Emit charged; } }
+    - replace: Port send Output Event;
+      with: Port charged Output Event;
+  expect:
+  - value: design.types.length
+    equals: 3
+- id: architecture
+  title: Compose the architecture
+  cues:
+  - id: architecture-path
+    say: >-
+      Types say what kinds of parts exist. The architecture says which parts this system has, and who talks to whom: the
+      path's next step, Architecture. We press Architecture in the row of views.
+    do:
+    - highlight:
+        path: Architecture
+      label: Step 3, Architecture
+      at: the path's next step, Architecture
+    - view: architecture
+      at: We press Architecture
+  - id: instance-of-a-type
+    say: >-
+      A component is one running part of a type, with its own name and its own queue. Components come from the build bar.
+    do:
+    - highlight:
+        panel: build
+      label: The build bar
+  - id: place-checkout
+    say: >-
+      We press Components in the build bar, then Add Checkout. The Studio places one component of the type Checkout and
+      calls it checkout1.
+    do:
+    - change:
+      - add: 'Component checkout1 : Checkout { WaitingCapacity 8; }'
+        to: System
+      - add: |
+          Host Host1 { Lanes 1; MeanFailure never; MeanRepair never; IdlePower 0 W; ActivePower 0 W; DownPower 0 W; }
+          Allocate checkout1 To Host1;
+        to: Deployment
+      by:
+        open:
+          control: Components
+          in: Add to
+        fill:
+        - press: Add Checkout
+          at: then Add Checkout
+      at: We press Components
+  - id: rename-checkout
+    say: >-
+      We press Close Components. Results are reported by component, so under Instance ID we give it a name we will recognise:
+      the component checkout, of the type Checkout.
+    do:
+    - change:
+      - replace: 'Component checkout1 :'
+        with: 'Component checkout :'
+      - replace: Allocate checkout1 To Host1;
+        with: Allocate checkout To Host1;
+      by:
+        fill:
+        - press: Close Components
+          at: We press Close Components
+        - field: Instance ID
+          text: checkout
+          at: under Instance ID
+      at: We press Close Components
+    - highlight:
+        component: checkout
+      label: The component checkout
+      at: the component checkout
+  - id: place-others
+    say: >-
+      The components payment and mailer are placed and named the same way, and here they are.
+    do:
+    - change:
+      - add: |
+          Component payment : Payment { WaitingCapacity 8; }
+          Component mailer : Mailer { WaitingCapacity 8; }
+        to: System
+      - add: |
+          Allocate payment To Host1;
+          Allocate mailer To Host1;
+        to: Deployment
+      at: here they are
+  - id: connect-charge
+    say: >-
+      A connector carries what one component sends to another, from a port that sends to a port that receives. We press
+      charge on checkout, the status line asks for an input port, and we press charge on payment. The Studio calls the
+      connector connection1.
+    do:
+    - change:
+        add: |
+          Connector connection1 { Role source; Role destination; Mode queue; Delay 0 ms;
+            Attachment checkout.charge To connection1.source; Attachment payment.charge To connection1.destination; }
+        to: System
+      by:
+        fill:
+        - press:
+            port: checkout.charge
+          at: We press charge on checkout
+        - press:
+            port: payment.charge
+          at: we press charge on payment
+      at: We press charge on checkout
+    - highlight:
+        connector: connection1
+      label: The new connector
+      at: The Studio calls
+  - id: name-and-type
+    say: >-
+      Under Connector ID we name it for what it carries: charge-card. More important is its Connector type: what does
+      the sender do after sending? The Studio starts with Queued: hand over, and go on. Is that right here?
+    do:
+    - highlight: none
+    - change:
+      - replace: Connector connection1 {
+        with: Connector charge-card {
+      - replace: To connection1.source;
+        with: To charge-card.source;
+      - replace: To connection1.destination;
+        with: To charge-card.destination;
+      by:
+        fill:
+        - field: Connector ID
+          text: charge-card
+          at: Under Connector ID
+      at: Under Connector ID
+  - id: blocking-call
+    say: >-
+      No. The checkout may confirm an order only once the card is charged, so it must wait for payment's answer. We choose
+      Blocking call under Connector type: the caller waits until the callee has finished.
+    do:
+    - change:
+        set: Mode call;
+        in: Connector charge-card
+      by:
+        fill:
+        - field: Connector type
+          choose: Blocking call
+          at: We choose Blocking call
+      at: We choose Blocking call
+  - id: your-turn
+    opens_turn: true
+    say: >-
+      Your turn: the mail connector. Our first design does the simple thing and waits for the mailer too, as code that
+      just calls a send function would. Press mail on checkout, then mail on mailer, name the connector send-mail, and
+      make it a Blocking call. Three checks turn to Done.
+  turn:
+    task: Connect the mail. Our first design also calls the mailer and waits for it.
+    steps:
+    - Press the output port mail on checkout.
+    - Press the input port mail on mailer.
+    - Under Connector ID, type send-mail and press Enter.
+    - Under Connector type, choose Blocking call.
+    show:
+      port: checkout.mail
+    checks:
+    - say: checkout's port mail is connected to mailer's port mail.
+      value: design.connections[from=checkout.mail, to=mailer.mail]
+      exists: true
+    - say: The connector is called send-mail.
+      value: design.connections[from=checkout.mail, to=mailer.mail].id
+      equals: send-mail
+    - say: The connector is a Blocking call.
+      value: design.connections[from=checkout.mail, to=mailer.mail].mode
+      equals: call
+    records:
+    - Connector send-mail
+    complete:
+    - add: |
+        Connector send-mail { Role source; Role destination; Mode call; Delay 0 ms;
+          Attachment checkout.mail To send-mail.source; Attachment mailer.mail To send-mail.destination; }
+      to: System
+  expect:
+  - value: design.instances.length
+    equals: 3
+  - value: design.connections.length
+    equals: 1
+- id: deployment
+  title: Put it on hosts
+  cues:
+  - id: path-defaults
+    say: >-
+      The path now says Workload. It passed over Availability and Deployment, whose defaults let a design run early: nothing
+      fails, and everything shares one automatic host. We change the second now, because where a component runs decides
+      what it has to share.
+    do:
+    - highlight:
+        path: Workload
+      label: Next, says the path
+      at: Workload
+    - highlight:
+        path: Availability
+      label: 'Uses defaults: nothing fails'
+      at: Availability
+    - highlight:
+        path: Deployment
+      label: 'Uses defaults: one automatic host'
+      at: Deployment
+  - id: deployment-view
+    say: >-
+      We press Deployment. A host is a machine, and all three components sit on the automatic one, Host1.
+    do:
+    - view: deployment
+      at: We press Deployment
+    - highlight:
+        host: Host1
+      label: The automatic host
+      at: all three components
+  - id: rename-host
+    say: >-
+      That is where the shop's own software runs, so we select Host1 and, under Host ID, call it ShopServer. The components
+      stay on it.
+    do:
+    - highlight: none
+    - select:
+        host: Host1
+      at: we select Host1
+    - change:
+      - replace: Host Host1 {
+        with: Host ShopServer {
+      - replace: Allocate checkout To Host1;
+        with: Allocate checkout To ShopServer;
+      - replace: Allocate payment To Host1;
+        with: Allocate payment To ShopServer;
+      - replace: Allocate mailer To Host1;
+        with: Allocate mailer To ShopServer;
+      by:
+        fill:
+        - field: Host ID
+          text: ShopServer
+          at: under Host ID
+      at: under Host ID
+    - highlight:
+        host: ShopServer
+      label: Was Host1
+      at: The components stay on it
+      unspoken: the reason, not the label, is spoken
+  - id: add-host
+    say: >-
+      Payment runs at the payment provider, on a machine of its own. We press Add Host and call the new host PaymentServer.
+      MailServer is added the same way, and here it is.
+    do:
+    - change:
+        add: |
+          Host PaymentServer { Lanes 1; MeanFailure never; MeanRepair never; IdlePower 0 W; ActivePower 0 W; DownPower 0 W; }
+        to: Deployment
+      by:
+        open:
+          control: Add Host
+        fill:
+        - field: Host ID
+          text: PaymentServer
+          at: call the new host
+          unspoken: the reason, not the label, is spoken
+      at: We press Add Host
+    - change:
+        add: |
+          Host MailServer { Lanes 1; MeanFailure never; MeanRepair never; IdlePower 0 W; ActivePower 0 W; DownPower 0 W; }
+        to: Deployment
+      at: here it is
+  - id: move-payment
+    say: >-
+      Now each component goes where it belongs. We select the component payment, and under Assigned host we choose PaymentServer.
+    do:
+    - select:
+        component: payment
+      at: We select the component payment
+    - change:
+        replace: Allocate payment To ShopServer;
+        with: Allocate payment To PaymentServer;
+      by:
+        fill:
+        - field: Assigned host
+          choose: PaymentServer
+          at: under Assigned host
+      at: under Assigned host
+  - id: your-turn
+    opens_turn: true
+    say: >-
+      Your turn. The mailer still sits on ShopServer. Select the component mailer, and under Assigned host choose MailServer.
+      The check turns to Done.
+  turn:
+    task: Put mailer on the host MailServer.
+    steps:
+    - Select the component mailer.
+    - Under Assigned host, choose MailServer.
+    show:
+      component: mailer
+    checks:
+    - say: mailer runs on the host MailServer.
+      value: design.instances.mailer.host
+      equals: MailServer
+    records:
+    - Allocate mailer
+    complete:
+    - replace: Allocate mailer To ShopServer;
+      with: Allocate mailer To MailServer;
+  expect:
+  - value: design.hosts.length
+    equals: 3
+- id: workload
+  title: Describe the load
+  cues:
+  - id: workload-path
+    say: >-
+      The design is complete, and nothing happens in it yet. A workload sets it in motion: where requests arrive, how
+      often, and when one counts as done. We press Workloads, the path's next step.
+    do:
+    - view: workloads
+      at: We press Workloads
+    - highlight:
+        path: Workload
+      label: Step 6, Workload
+      at: the path's next step
+  - id: add-workload
+    say: >-
+      We press Add Workload in the build bar and name it for who causes it: under Workload ID, customers. This is the
+      stimulus of our scenario.
+    do:
+    - change:
+        add: |
+          Workload workload1 { Target checkout.place; Completion payment.charged; Schedule once; Start 0 ms; Deadline 1000 ms; }
+        to: Workloads
+      by:
+        open:
+          control: Add Workload
+      at: We press Add Workload
+    - change:
+        replace: Workload workload1 {
+        with: Workload customers {
+      by:
+        fill:
+        - field: Workload ID
+          text: customers
+          at: under Workload ID
+      at: under Workload ID
+  - id: arrives-and-completes
+    say: >-
+      Arrives at is where each order enters: checkout's port place, which the Studio has already picked. Completes at
+      is the moment an order counts as done. For the customer that is the confirmation, so under Completes at we choose
+      checkout.confirmed. The time between the two is the order's response time.
+    do:
+    - highlight:
+        field: Arrives at
+      label: Where orders enter
+      at: Arrives at
+    - change:
+        set: Completion checkout.confirmed;
+        in: Workload customers
+      by:
+        fill:
+        - field: Completes at
+          choose: checkout.confirmed
+          at: under Completes at
+      at: under Completes at
+  - id: arrival
+    say: >-
+      How often? Customers keep no schedule, so under Arrival pattern we choose Stochastic, random arrivals. The Interval
+      of 1,000 milliseconds is then only an average: one order per second, sometimes two close together. Remember that.
+    do:
+    - change:
+      - set: Schedule poisson;
+        in: Workload customers
+      - set: Interval 1000 ms;
+        in: Workload customers
+      by:
+        fill:
+        - field: Arrival pattern
+          choose: Stochastic (random arrivals)
+          at: under Arrival pattern
+      at: under Arrival pattern
+    - highlight:
+        field: Interval (ms)
+      label: Mean time between orders
+      at: The Interval
+  - id: deadline
+    say: >-
+      The Completion deadline says how long an order may take and still count as on time: 1,000 milliseconds, as QS-1
+      asks.
+    do:
+    - highlight:
+        field: Completion deadline (ms)
+      label: The deadline
+  - id: stop-before
+    say: >-
+      One detail keeps the count fair. A run lasts 70 seconds, and an order arriving at the very end cannot finish. So
+      we open Arrival window and request class, and under Stop before we end the arrivals at 60 seconds.
+    do:
+    - change:
+        set: Until 60000 ms;
+        in: Workload customers
+      by:
+        fill:
+        - press: Arrival window and request class
+          at: we open Arrival window and request class
+        - field: Stop before (ms)
+          text: '60000'
+          at: under Stop before
+      at: we open Arrival window and request class
+  - id: link-scenario
+    say: >-
+      Now the scenario can be tied to the design. We press Requirements, select QS-1 in the list, and press Edit in its details. Under Stimulus workload
+      we choose customers: the scenario's stimulus is now this stream of orders. We press Save quality attribute scenario.
+    do:
+    - highlight: none
+    - view: requirements
+      at: We press Requirements
+    - change:
+        set: Workload customers;
+        in: Review / Scenario QS-1
+      by:
+        fill:
+        - press: QS-1
+          at: select QS-1
+        - press: Edit
+          at: press Edit
+        - field: Stimulus workload
+          choose: customers
+          at: Under Stimulus workload
+        submit:
+          control: Save quality attribute scenario
+        submit_at: We press Save quality attribute scenario
+      at: select QS-1
+  - id: can-be-judged
+    say: >-
+      QS-1 now says Ready to run: its stimulus is the workload, its response the confirmation, its measure the share of
+      orders on time. The path has reached Simulate.
+    do:
+    - highlight:
+        control: QS-1
+      label: Ready to run
+      at: QS-1 now says
+    - highlight:
+        path: Simulate
+      label: Step 7, Simulate
+      at: Simulate
+  - id: your-turn
+    opens_turn: true
+    say: >-
+      Your turn, in two parts. First predict. One order needs 900 milliseconds of work and may take 1,000 milliseconds. Will 95 percent
+      be confirmed in time? Choose an answer. Then press Run simulation and see.
+  turn:
+    task: Predict, then run.
+    steps:
+    - Choose your prediction.
+    - Press Run simulation.
+    show:
+      control: Run simulation
+    ask:
+    - question: >-
+        Each order needs 900 milliseconds of work: 50 in checkout, 250 in payment and 600 in mailer. Orders come once
+        per second on average, at random times, and the deadline is 1,000 milliseconds. Will 95 percent of orders be confirmed
+        in time?
+      kind: prediction
+      options:
+      - text: Yes. 900 milliseconds of work fits inside the 1,000 allowed.
+        feedback: >-
+          Your reasoning counts the work of one order: 900 of the 1,000 milliseconds. The run will test it.
+        resolved: >-
+          The run says no: 63 of 483 orders were on time. 900 milliseconds fit only for an order that finds checkout free,
+          and most orders arrive while it is still blocked on the one before.
+      - text: No. Many orders will wait behind the one before them.
+        best: true
+        feedback: >-
+          Your reasoning expects orders to overlap and wait for each other. The run will test it.
+        resolved: >-
+          The run agrees: 63 of 483 orders were on time. While checkout is blocked on one order, the next ones wait in
+          its queue.
+      - text: Only if every order arrives exactly one second after the last.
+        feedback: >-
+          Your reasoning expects the timing of arrivals to decide it. The run will test it.
+        resolved: >-
+          At exactly one second apart every order would fit. These arrivals are random, and the run shows 63 of 483 orders
+          on time.
+    checks:
+    - say: The design has run.
+      run: current
+    records: []
+    complete:
+    - run: simulation
+  expect:
+  - value: design.workloads.length
+    equals: 1
+- id: run
+  title: Run it and find the problem
+  cues:
+  - id: verdict
+    say: >-
+      The run played the workload through the design eight times, each with different random arrivals, so that one lucky
+      minute cannot decide. We open the Results view. Under Quality attribute scenarios, QS-1 is missed: 63 of 483 orders
+      were on time. Not 95 percent. 13 percent.
+    do:
+    - view: results
+      at: We open the Results view
+    - highlight:
+        control: QS-1
+      label: QS-1 · Missed
+      at: Under Quality attribute scenarios
+    expect:
+    - value: run.workloads.customers.deadlineProbability.mean
+      about: 0.13
+      within: 0.001
+    - value: run.workloads.customers.onTime
+      equals: 63
+    - value: run.workloads.customers.eligible
+      equals: 483
+    - scenario: QS-1
+      is: Missed
+  - id: where-the-time-goes
+    say: >-
+      Why? Where the time goes shows what the component checkout does with an order. Mean processing is the 50 milliseconds
+      of its own work. Mean blocked in calls is about 850: 250 milliseconds waiting for payment, 600 milliseconds waiting for the mailer. For all
+      that time it cannot take the next order.
+    do:
+    - highlight:
+        region: Where the time goes
+        row: checkout
+      label: Processing, blocked, waiting
+      at: Where the time goes
+    expect:
+    - value: run.instances.checkout.blocked.meanMs
+      about: 850
+      within: 1
+  - id: why-orders-wait
+    say: >-
+      So every order keeps checkout busy for 900 milliseconds, and orders come once per second, at random. When two arrive
+      close together, the second waits, and before the queue is empty the next one is there. Mean waiting is about 2,200
+      milliseconds: twice the deadline, before checkout even starts.
+    do:
+    - highlight:
+        region: Where the time goes
+        row: checkout
+        cell: Mean waiting (ms)
+      label: Mean waiting
+      at: Mean waiting
+      unspoken: a cell is named by its row and its column; the narration says both
+    expect:
+    - value: run.instances.checkout.waiting.meanMs
+      about: 2200
+      within: 20
+  - id: results-overlay
+    say: >-
+      We press Architecture, then open Overlays, and check Results: an overlay brings the facts of another view onto the diagram,
+      where the decisions were made. Beside checkout: 483 served, wait about 2,200 milliseconds, work 50 milliseconds.
+    do:
+    - highlight: none
+    - view: architecture
+      at: We press Architecture
+    - overlay:
+        results: true
+      at: open Overlays
+    - highlight:
+        component: checkout
+      label: 483 served · wait 2,181.4 ms · work 50 ms
+      at: Beside checkout
+    expect:
+    - value: run.instances.checkout.execution.n
+      equals: 483
+    - value: run.instances.checkout.waiting.meanMs
+      about: 2200
+      within: 20
+  - id: your-turn
+    opens_turn: true
+    say: >-
+      Your turn. The component checkout is blocked for most of every order. Which one decision would you change first,
+      to meet QS-1? Choose an answer; each tells you what it would do.
+  turn:
+    task: Choose the one decision you would change.
+    steps:
+    - Choose one answer.
+    show:
+      component: checkout
+    ask:
+    - question: >-
+        For each order, checkout is blocked 250 milliseconds waiting for payment and 600 milliseconds waiting for mailer.
+        Which one decision would you change first to meet QS-1?
+      options:
+      - text: Let checkout hand the mail over without waiting for it.
+        best: true
+        feedback: >-
+          The mail is the longer of the two waits, and the customer does not need it before the order is confirmed. Not
+          waiting for it removes the largest wait at its cause.
+      - text: Give ShopServer a second processing lane.
+        feedback: >-
+          A lane lets one more component on that host work at the same time. checkout's time goes to waiting for others,
+          not to work; you can test the lane idea later in this tour.
+      - text: Let checkout confirm the order without waiting for the payment.
+        feedback: >-
+          An order is confirmed only once the card is charged, so checkout needs the payment's answer. The mail is not
+          needed before confirmation, and it is the longer wait.
+    records: []
+- id: improve
+  title: Change one decision
+  cues:
+  - id: improve-path
+    say: >-
+      The path points at Availability, which this tour leaves at its default. Its last step, Improve, is open. Improving
+      a design is an experiment: change one decision, keep everything else, and compare, so that we know what made the
+      difference.
+    do:
+    - highlight:
+        path: Availability
+      label: Next, says the path
+      at: Availability
+    - highlight:
+        path: Improve
+      label: Step 8, Improve
+      at: Its last step, Improve
+  - id: new-version
+    say: >-
+      An experiment needs the original to compare with. A version is a copy of the design that we can change while the
+      original stays. We open the Menu, and press New version from this one, name it for the decision we are about to make,
+      queued, and press Create version.
+    do:
+    - version:
+        new: queued
+      by:
+        open:
+          control: Menu
+        fill:
+        - press: New version from this one
+          at: press New version from this one
+        - field: Version name
+          text: queued
+          at: name it
+          unspoken: the reason, not the label, is spoken
+        submit:
+          control: Create version
+        submit_at: press Create version
+      at: We open the Menu
+  - id: select-send-mail
+    say: >-
+      Which decision? The longest wait is the 600 milliseconds for the mailer. Must the customer wait for the mail? QS-1
+      asks only that the order is confirmed in time. So we select the connector send-mail. Its Connector type is Blocking
+      call: that is why confirmed comes after the mail.
+    do:
+    - select:
+        connector: send-mail
+      at: we select the connector send-mail
+    - highlight:
+        field: Connector type
+      label: Blocking call
+      at: Its Connector type
+  - id: what-queued-means
+    say: >-
+      The other choice is Queued. Then checkout hands the mail over and goes straight on to confirm the order, while the
+      mail waits in the mailer's own queue.
+  - id: your-turn
+    opens_turn: true
+    say: >-
+      Your turn. Make the decision: with send-mail selected, set its Connector type to Queued. The check turns to Done.
+  turn:
+    task: Queue the mail.
+    steps:
+    - With send-mail selected, under Connector type, choose Queued.
+    show:
+      field: Connector type
+    checks:
+    - say: send-mail is Queued in the version queued.
+      value: design.connections[from=checkout.mail, to=mailer.mail].mode
+      version: queued
+      equals: queue
+    records:
+    - Connector send-mail
+    complete:
+    - set: Mode queue;
+      in: Connector send-mail
+- id: judge
+  title: Judge the change
+  cues:
+  - id: open-comparison
+    say: >-
+      Did it work? We do not guess; we compare. We press the Version control: its list is where we switch between main
+      and queued. Then Compare versions, and Run and compare. Both versions run under the same workload with the same
+      random arrivals, so any difference comes from our one decision.
+    do:
+    - compare: versions
+      by:
+        open:
+          control: Version
+        fill:
+        - look: Versions
+          at: its list
+        - press: Compare versions
+          at: Then Compare versions
+        - press: Run and compare
+          at: and Run and compare
+      at: We press the Version control
+  - id: comparison
+    say: >-
+      Quality attributes by version puts them side by side. The row QS-1 reads Missed for main, and Met for queued, at
+      100 percent.
+    do:
+    - highlight:
+        region: Quality attributes by version
+      label: main (reference) and queued
+    expect:
+    - scenario: QS-1
+      is: Met
+    - scenario: QS-1
+      version: main
+      is: Missed
+    - value: run.workloads.customers.deadlineProbability.mean
+      equals: 1
+  - id: share-and-latency
+    say: >-
+      The row On-time share goes from 13 percent to 100 percent. The row Mean latency falls from 3,082 milliseconds to 370. Why
+      so much, from one connector? In queued, an order keeps checkout busy for 300 milliseconds instead of 900 milliseconds, so its
+      queue has time to empty.
+    do:
+    - highlight:
+        region: Quality attributes by version
+        row: On-time share
+      label: 13% → 100%, better
+      at: The row On-time share
+    - highlight:
+        region: Quality attributes by version
+        row: Mean latency
+      label: 3,082 ms → 370 ms, better
+      at: The row Mean latency
+    expect:
+    - value: run.workloads.customers.onTime
+      equals: 483
+    - value: run.workloads.customers.deadlineProbability.mean
+      equals: 1
+    - value: run.workloads.customers.latency.meanMs
+      about: 370
+      within: 1
+    - value: run.workloads.customers.deadlineProbability.mean
+      version: main
+      about: 0.13
+      within: 0.001
+    - value: run.workloads.customers.latency.meanMs
+      version: main
+      about: 3082
+      within: 1
+  - id: one-decision
+    say: >-
+      One decision, in a version of its own, judged by a comparison: that is the method. And nothing got worse, as far
+      as this design measures.
+  - id: your-turn
+    opens_turn: true
+    say: >-
+      Your turn: the whole loop, with a rival idea, more capacity. A host's Processing lanes say how many of its components
+      can work at once. From main, make a version called lanes, give ShopServer two Processing lanes, and compare all
+      three. Then answer: did the second lane change the result?
+  turn:
+    task: Test a rival idea in a version of your own.
+    steps:
+    - 'Open main: Version control → main.'
+    - 'Make the version lanes: New version from this one → Version name lanes → Create version.'
+    - 'Change the one decision: Deployment → select ShopServer → Processing lanes 2, Enter.'
+    - 'Compare: Version control → Compare versions → Run and compare. Then answer the question.'
+    checks:
+    - say: A version lanes exists.
+      value: project.versions.lanes
+      exists: true
+    - say: In the version lanes, ShopServer has two processing lanes.
+      value: design.hosts.ShopServer.slots
+      version: lanes
+      equals: 2
+    - say: main, queued and lanes are compared.
+      compared:
+      - main
+      - queued
+      - lanes
+    records:
+    - Version lanes
+    complete:
+    - version:
+        new: lanes
+        from: main
+    - replace: Host ShopServer { Lanes 1;
+      with: Host ShopServer { Lanes 2;
+    - compare: versions
+    ask:
+    - question: Did the second lane on ShopServer change the result?
+      options:
+      - text: No. lanes has the same figures as main, in every row.
+        best: true
+        feedback: >-
+          A component works on one order at a time, and checkout has ShopServer to itself. It is blocked in calls, not
+          short of a processor, so a second lane has nothing to run.
+      - text: Yes. More orders were on time, but QS-1 is still missed.
+        feedback: >-
+          Read the On-time share of lanes beside main: it is the same. A lane helps only where several components on one
+          host wait for a turn.
+      - text: Yes. QS-1 is met, as in queued.
+        feedback: >-
+          Read the row QS-1 for lanes. checkout still waits for mailer on every order, and only queued removed that wait.
+- id: next
+  title: Where to go next
+  cues:
+  - id: tactics
+    say: >-
+      From here on, the design path is a loop: change one decision in a new version, run, compare. Decisions known to
+      work have names: tactics. The Improve step of the path leads to the catalog of styles and tactics, each with what
+      it helps and what it costs. What we did by hand is one of them: Introduce concurrency.
+    do:
+    - highlight:
+        panel: path
+      label: The design path
+      at: the design path
+    - highlight:
+        path: Improve
+      label: Improve
+      at: The Improve step
+  - id: what-is-missing
+    say: >-
+      One requirement is still untested. We press Requirements: FR-2, the confirmation mail, has no quality attribute
+      scenario, so nothing measures whether the mail still goes out in time. That, and a mailer that fails, is the second
+      tour.
+    do:
+    - view: requirements
+      at: We press Requirements
+    - highlight:
+        requirement: FR-2
+      label: No scenario yet
+      at: FR-2
+  - id: your-turn
+    opens_turn: true
+    say: >-
+      Your turn. Three questions, to answer from memory. Then press Open the Studio and model a small system of your own;
+      the design path will guide you.
+  turn:
+    task: Three questions, then a system of your own.
+    steps:
+    - Answer the three questions from memory.
+    - Press Open the Studio, at the top of the tour panel, and model a system of your own, for example a photo upload that
+      makes a thumbnail of each photo.
+    ask:
+    - question: >-
+        Where do you set how long a component works on each event it receives?
+      options:
+      - text: In its type's rule, under it works for.
+        best: true
+        feedback: >-
+          The type's rule says what arrives, how long the work takes and what is sent, and every component of that type
+          shares it.
+      - text: In Properties of the component, in Architecture.
+        feedback: >-
+          A component says which type it is, which host it runs on and how many events may wait. How long it works comes
+          from its type's rule.
+      - text: In the workload, under Interval.
+        feedback: >-
+          The interval sets how often requests arrive, not how long any part works on them.
+    - question: QS-1 is missed after a run. Where do you look first?
+      options:
+      - text: In Results, under Where the time goes.
+        best: true
+        feedback: >-
+          It shows, per component, the time spent waiting, processing and blocked in calls, so it points at the cause
+          of the delay.
+      - text: In Requirements, to lower the scenario's target.
+        feedback: >-
+          The target states what the customers need. Lowering it hides the problem; the results show where the time goes
+          so the design can change.
+      - text: In Deployment, to give each host more lanes.
+        feedback: >-
+          Lanes help only where components share a host and wait for a turn. Where the time goes shows whether that is
+          the cause.
+    - question: How do you try a change without losing the design you have?
+      options:
+      - text: New version from this one, change it, then Compare versions.
+        best: true
+        feedback: >-
+          The first version stays as it was, and the comparison runs both with the same settings, so the change is judged
+          by its numbers.
+      - text: Change the design, run it, and press Undo if it is worse.
+        feedback: >-
+          Undo brings the design back, but there is nothing left to compare it with side by side, under the same settings.
+      - text: Download the design, then change and run it.
+        feedback: >-
+          A download keeps a copy outside the Studio, but the Studio cannot compare it with the changed design.

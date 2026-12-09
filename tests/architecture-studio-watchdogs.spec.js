@@ -239,7 +239,7 @@ test('a watchdog’s Timeout changes its card’s tagged value, the sentence und
   await inDarkMode(page);
   await a11yCheckpoint(page, 'watchdog Watch fields and tagged values in dark mode', audit);
 
-  await chooseView(studio, 'Library');
+  await chooseView(studio, 'Components');
   await button(canvas(studio), 'Open PingEcho connector').press('Enter');
   await expect(studio.getByText('The watchdog continues without waiting. Each watched component answers on its own, '
     + 'and an answer that is later than the watchdog’s timeout counts as missed.', { exact: true })).toBeVisible();
@@ -358,7 +358,7 @@ test.describe('the Availability view', () => {
     }
     await expect(card(studio, 'worker')).not.toHaveAccessibleDescription(/startup|failure/);
     await expect(await paletteTool(studio, 'Load balancer')).toBeVisible();
-    const kinds = studio.getByRole('region', { name: 'More component kinds', exact: true });
+    const kinds = studio.getByRole('region', { name: 'New component type', exact: true });
     await expect(button(kinds, /watchdog/)).toHaveCount(0);
     await page.keyboard.press('Escape');
     await card(studio, 'worker').press('Enter');

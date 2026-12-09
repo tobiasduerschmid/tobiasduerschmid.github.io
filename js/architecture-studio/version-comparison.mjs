@@ -347,7 +347,7 @@ function scenarioGroup(entries) {
       return { display: check ? check.target + ' · ' + check.status + observed : NOT_IN_VERSION, change: null, judgement: null };
     }),
   }));
-  return [{ id: 'scenarios', label: 'Quality scenarios', notes: versions.map(() => null), rows }];
+  return [{ id: 'scenarios', label: 'Quality attribute scenarios', notes: versions.map(() => null), rows }];
 }
 
 /**

@@ -12,6 +12,13 @@ export function watchdogTags(watch) {
   return [`interval = ${millis(watch.intervalMs)}`, `timeout = ${millis(watch.timeoutMs)}`];
 }
 
+const watchMethods = { 'ping-echo': 'Ping/echo', heartbeat: 'Heartbeat' };
+
+/** A Watch element's method and tagged values, as its element and a watchdog type's Watch line show them. */
+export function watchDetail(watch) {
+  return `${watchMethods[watch.method]} · ${watchdogTags(watch).join(', ')}`;
+}
+
 /** A component's mean time to failure and startup time, each only when it differs from its default (never, 0 ms). */
 export function lifecycleTags(instance) {
   const tags = [];

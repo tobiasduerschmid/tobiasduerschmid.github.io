@@ -18,7 +18,7 @@ import { proposalChanges } from './proposal-changes.mjs';
 const designId = { type: 'string', description: 'baseline, the pending proposal ID, or a design ID supplied in this request or returned by a tool.' };
 const object = (properties, required) => ({ type: 'object', properties, required, additionalProperties: false });
 const sourceLabels = {
-  dsl: 'the architecture DSL', language: 'the DSL reference', requirements: 'requirements and quality scenarios',
+  dsl: 'the architecture DSL', language: 'the DSL reference', requirements: 'requirements and quality attribute scenarios',
   definitions: 'model definitions', assumptions: 'failure assumptions', result: 'simulation results',
   comparison: 'the design comparison', diagnosis: 'bottlenecks and failure risks', singleFailures: 'single points of failure',
   reviewDecisions: 'the student’s review decisions',

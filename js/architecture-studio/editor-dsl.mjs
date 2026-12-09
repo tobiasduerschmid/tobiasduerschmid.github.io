@@ -20,6 +20,7 @@ export function mountStudioDsl(root, commit, beforeSelect) {
   const discard = get('discard');
   const error = get('error');
   const status = get('status');
+  const title = get('title');
   const assistant = mountDslAssistance({
     frame: get('editor'), source, mirror: get('mirror'), list: get('suggestions'), trigger: get('suggest'), status: get('suggest-status'),
   });
@@ -146,6 +147,8 @@ export function mountStudioDsl(root, commit, beforeSelect) {
       model = architecture;
       view = nextView;
       key = scopeId(view);
+      // The Components view's text is the Library block of the text form.
+      title.textContent = view.kind === 'library' ? 'Components as text' : 'Text';
       show();
     },
     hasDraft,

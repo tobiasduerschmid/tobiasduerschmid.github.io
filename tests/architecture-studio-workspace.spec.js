@@ -1,5 +1,5 @@
 const { expect, test } = require('@playwright/test');
-const { chooseView, openMenu, viewButton } = require('./helpers/architecture-studio');
+const { chooseView, openMenu, showText, viewButton } = require('./helpers/architecture-studio');
 const { a11yCheckpoint } = require('./a11y-helpers');
 
 const audit = { feature: 'architecture-studio', include: '[data-architecture-studio]' };
@@ -115,4 +115,49 @@ test('Run readiness guides a blank design to the editors that unblock its first 
   await expect(readiness).toContainText('Ready to run');
   await button(studio, 'Run simulation').click();
   await expect(studio.getByRole('region', { name: 'Workload outcomes', exact: true })).toContainText('8 of 8 observed');
+});
+
+test.describe('the view order follows the method', () => {
+  const order = ['Requirements', 'Components', 'Architecture', 'Availability', 'Deployment', 'Workloads', 'Results'];
+  const viewNames = studio => studio.getByRole('group', { name: 'Studio views', exact: true }).getByRole('button').allInnerTexts();
+
+  test('the views read Requirements, Components, Architecture, Availability, Deployment, Workloads, Results', async ({ page }) => {
+    await page.setViewportSize({ width: 1600, height: 900 });
+    const studio = await openStudio(page);
+    expect(await viewNames(studio)).toEqual(order);
+  });
+
+  for (const [where, viewport] of [['the folded View list', { width: 1024, height: 768 }], ['the phone View list', { width: 320, height: 720 }]]) {
+    test(`${where} has the same order`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      const studio = await openStudio(page);
+      const fold = button(studio, 'View: Architecture');
+      await fold.click();
+      await expect(fold).toHaveAttribute('aria-expanded', 'true');
+      expect(await viewNames(studio)).toEqual(order);
+    });
+  }
+
+  test('the Components view is titled Components and its diagrams lead back to it', async ({ page }) => {
+    const studio = await openStudio(page);
+    await chooseView(studio, 'Components');
+    await expect(studio.getByRole('heading', { level: 2, name: 'Components', exact: true })).toBeVisible();
+    await showText(studio);
+    await expect(studio.getByRole('region', { name: 'Components as text', exact: true })).toBeVisible();
+    await showText(studio, false);
+    await button(canvas(studio), 'Open Decoder behavior').press('Enter');
+    await expect(button(canvas(studio), 'decode'), 'the type’s behavior shows its input').toBeVisible();
+    await button(studio.getByRole('navigation', { name: 'Scope', exact: true }), 'Back to Components').press('Enter');
+    await expect(viewButton(studio, 'Components')).toHaveAttribute('aria-pressed', 'true');
+    await expect(studio.getByRole('heading', { level: 2, name: 'Components', exact: true })).toBeVisible();
+  });
+
+  test('the Menu’s form of the components is Component forms, beside Deployment forms and Workload forms', async ({ page }) => {
+    const studio = await openStudio(page);
+    await openMenu(studio);
+    const forms = studio.getByRole('group', { name: 'Model forms', exact: true });
+    await expect(forms.getByRole('button')).toHaveText(['Component forms', 'Connections', 'Deployment forms', 'Workload forms', 'Model DSL']);
+    await button(forms, 'Component forms').click();
+    await expect(studio.getByRole('heading', { level: 2, name: 'Component forms', exact: true })).toBeVisible();
+  });
 });

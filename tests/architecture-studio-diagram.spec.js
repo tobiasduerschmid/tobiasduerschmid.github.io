@@ -60,8 +60,8 @@ test('the first screen supports dragging a library Decoder, wiring its typed por
   await expect(studio.getByLabel('Component type to edit', { exact: true })).toBeHidden();
   const tool = await paletteTool(studio, 'Decoder');
   const frame = await canvas.boundingBox();
-  // Onto open canvas below the open Types box, which a drop onto would refuse.
-  const box = await studio.getByRole('region', { name: 'Reuse a type', exact: true }).boundingBox();
+  // Onto open canvas below the open Components box, which a drop onto would refuse.
+  const box = await studio.getByRole('region', { name: 'Components', exact: true }).boundingBox();
   await drag(page, tool, { x: frame.x + 232, y: box.y + box.height + 90 });
   const properties = studio.getByRole('region', { name: 'Properties', exact: true });
   const actorId = properties.getByLabel('Instance ID', { exact: true });
@@ -284,10 +284,10 @@ for (const variant of [
 
     test(`exposes the last type for ${variant.touch ? 'touch' : 'keyboard'} placement`, async ({ page }) => {
       const { studio } = await openStudio(page);
-      // On a phone the bar is one Add button, whose sheet leads to the types.
+      // On a phone the bar is one Add button, whose sheet leads to the components.
       const add = studio.getByRole('group', { name: 'Add to Architecture', exact: true }).getByRole('button', { name: 'Add', exact: true });
-      const types = studio.getByRole('dialog', { name: 'Add to Architecture', exact: true }).getByRole('button', { name: 'Types', exact: true });
-      const alertReceiver = studio.getByRole('dialog', { name: 'Reuse a type', exact: true })
+      const types = studio.getByRole('dialog', { name: 'Add to Architecture', exact: true }).getByRole('button', { name: 'Components', exact: true });
+      const alertReceiver = studio.getByRole('dialog', { name: 'Components', exact: true })
         .getByRole('button', { name: 'Add AlertReceiver', exact: true });
       await expect(add).toBeInViewport();
 

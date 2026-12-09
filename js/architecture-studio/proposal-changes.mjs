@@ -47,7 +47,7 @@ export function proposalChanges(baseline, candidate) {
     const kind = segments[0];
     const id = record(segments[1]) ? segments[1].id : null;
     const path = segments.slice(id === null ? 1 : 2).map(pathName).join('.');
-    const section = { requirements: 'Functional requirement', scenarios: 'Quality scenario' }[segments[1]];
+    const section = { requirements: 'Functional requirement', scenarios: 'Quality attribute scenario' }[segments[1]];
     const field = kind === 'review' && section && record(segments[2])
       ? [section + ' ' + segments[2].id, ...segments.slice(3).map(pathName)].join(' · ')
       : [differenceSubject(kind, id), path].filter(Boolean).join(' · ');

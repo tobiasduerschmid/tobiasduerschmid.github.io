@@ -40,8 +40,11 @@ test('a blank design becomes a runnable two-stage design from the palette and Pr
   await button(studio, 'Add New component').click();
   const stage = properties(studio).getByRole('group', { name: 'Behavior of Component2', exact: true });
   await expect(stage).toContainText('Only this component uses type Component2.');
-  // 3: one processing time.
-  await stage.getByLabel('Processing time for receive (ms)', { exact: true }).fill('40');
+  // 3: one processing time, in the rule's sentence.
+  const time = stage.getByRole('group', { name: 'Rule for receive', exact: true }).getByLabel('it works for', { exact: true });
+  await time.fill('40');
+  await time.press('Enter');
+  await expect(time).toHaveValue('40');
   // 4: one drag from the first component's output to the second's input.
   await drag(page, port(studio, 'send', 'output', 'component11'), port(studio, 'receive', 'input', 'component21'));
   await expect(button(canvas(studio), /^Queued: component11\.send to component21\.receive/)).toBeVisible();
@@ -58,9 +61,16 @@ test('a blank design becomes a runnable two-stage design from the palette and Pr
 test('elements added by palette click in a behavior view are laid out without overlapping', async ({ page }) => {
   const studio = await openStudio(page);
   await newDesign(studio);
-  await chooseView(studio, 'Library');
+  await chooseView(studio, 'Components');
   await (await paletteTool(studio, 'Component type')).click();
+  await button(canvas(studio), 'Open Component1 behavior').click();
   await expect(studio.getByRole('heading', { name: 'Component1 behavior', exact: true })).toBeVisible();
+  // Start from a type with no ports: take away the starter behavior a new type comes with.
+  for (const element of ['Handle receive', 'receive', 'send']) {
+    await button(canvas(studio), element).click();
+    await button(properties(studio), 'Remove').click();
+    await expect(button(canvas(studio), element)).toHaveCount(0);
+  }
 
   await (await paletteTool(studio, 'Input port')).click();
   await expect(button(canvas(studio), 'input1'), 'the new input stays selected').toHaveAttribute('aria-pressed', 'true');
@@ -82,16 +92,16 @@ test('elements added by palette click in a behavior view are laid out without ov
   await a11yCheckpoint(page, 'behavior view built from palette clicks', audit);
 });
 
-test('More component kinds offers the other starting points and places the chosen one, ready to run', async ({ page }) => {
+test('New component type offers the other starting points and places the chosen one, ready to run', async ({ page }) => {
   const studio = await openStudio(page);
   await newDesign(studio);
-  await button(studio.getByRole('group', { name: 'Add to Architecture', exact: true }), 'New').press('Enter');
-  const more = button(studio.getByRole('region', { name: 'New', exact: true }), 'More component kinds');
+  await button(studio.getByRole('group', { name: 'Add to Architecture', exact: true }), 'Components').press('Enter');
+  const more = button(studio.getByRole('region', { name: 'Components', exact: true }), 'New component type');
   await expect(more).toHaveAttribute('aria-expanded', 'false');
   await more.press('Enter');
   await expect(more).toHaveAttribute('aria-expanded', 'true');
-  const kinds = studio.getByRole('region', { name: 'More component kinds', exact: true });
-  for (const label of ['Sink', 'Splitter', 'Router', 'Request–reply service', 'Load balancer']) {
+  const kinds = studio.getByRole('region', { name: 'New component type', exact: true });
+  for (const label of ['New component', 'Sink', 'Splitter', 'Router', 'Request–reply service', 'Load balancer']) {
     await expect(button(kinds, `Add ${label}`)).toBeVisible();
   }
   await expect(button(kinds, 'Add Router')).toHaveAccessibleDescription('Sends each event to one of its two outputs, with equal chance.');
@@ -100,8 +110,11 @@ test('More component kinds offers the other starting points and places the chose
   await button(kinds, 'Add Router').press('Enter');
   await expect(button(canvas(studio), 'router11')).toBeFocused();
   const behavior = properties(studio).getByRole('group', { name: 'Behavior of Router1', exact: true });
-  await expect(behavior).toContainText('receive: 2 outcomes, mean 10 ms');
-  await expect(behavior.getByRole('spinbutton')).toHaveCount(0);
+  // The router's rule has two outcomes of equal share, each read as its own sentence.
+  const receive = behavior.getByRole('group', { name: 'Rule for receive', exact: true });
+  for (const name of ['Outcome 1', 'Outcome 2']) {
+    await expect(receive.getByRole('group', { name, exact: true }).getByLabel('In', { exact: true })).toHaveValue('50');
+  }
   await a11yCheckpoint(page, 'component properties with its type behavior', audit);
 });
 
@@ -112,7 +125,7 @@ test('Duplicate type copies a library type to reuse, and the original keeps its 
   await expect(shared).toContainText(/^.*Shared by \d+ components of type Decoder\.$/);
   const before = await shared.textContent();
 
-  await chooseView(studio, 'Library');
+  await chooseView(studio, 'Components');
   await button(canvas(studio), 'Decoder').click();
   await button(properties(studio), 'Duplicate type').click();
   await expect(button(canvas(studio), 'DecoderCopy')).toBeFocused();
@@ -120,7 +133,7 @@ test('Duplicate type copies a library type to reuse, and the original keeps its 
 
   await chooseView(studio, 'Architecture');
   await expect(await paletteTool(studio, 'DecoderCopy')).toBeVisible();
-  await expect(studio.getByRole('region', { name: 'Reuse a type', exact: true })).toBeVisible();
+  await expect(studio.getByRole('region', { name: 'Components', exact: true })).toBeVisible();
   await button(canvas(studio), 'decoder1').click();
   await expect(properties(studio).getByRole('group', { name: 'Behavior of Decoder', exact: true })).toHaveText(before);
 });

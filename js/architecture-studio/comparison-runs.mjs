@@ -1,7 +1,9 @@
+import { withoutResponsibilities } from './model.mjs';
 import { measurementInputs } from './scenario-checks.mjs';
 
 // Comparison runs kept for the page session. A run is identified by what decides its numbers: the design without its
-// diagram positions and review, and the run settings it ran with. Pure: no DOM, no storage.
+// diagram positions, review and the responsibilities of its types, and the run settings it ran with. Pure: no DOM, no
+// storage.
 
 /** JSON with object keys in sorted order, so two equal designs give one text whatever order their keys were written in. */
 export function canonicalJson(value) {
@@ -20,7 +22,7 @@ export function comparableResult({ experiment, stochastic, exact, simulated }) {
 
 /** Numeric targets can reuse measurements. A new observation deadline needs fresh evidence. */
 export function runKey(design, settings) {
-  const { diagramLayout, review, ...rest } = design;
+  const { diagramLayout, review, ...rest } = withoutResponsibilities(design);
   return canonicalJson({ ...rest, experiment: settings, deadlines: measurementInputs(design) });
 }
 

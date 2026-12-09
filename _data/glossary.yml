@@ -642,7 +642,7 @@
   related: [URL, NFC]
 
 - term: QS
-  definition: Quality scenario
+  definition: Quality attribute scenario
   description: The prefix in Architecture Studio identifiers such as QS-1 for a six-part quality attribute scenario.
   related: [QAS]
 

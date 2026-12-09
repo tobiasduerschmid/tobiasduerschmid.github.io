@@ -56,7 +56,7 @@ test('activity chats and a custom topic have separate local descriptions', async
   await expect(picker(chat)).toHaveAccessibleDescription(/Components.*connections/);
   await expect(chat.getByRole('log')).toBeHidden();
   await picker(chat).selectOption({ label: 'Requirements' });
-  await expect(picker(chat)).toHaveAccessibleDescription(/User stories.*quality scenarios/);
+  await expect(picker(chat)).toHaveAccessibleDescription(/User stories.*quality attribute scenarios/);
   await expect(chat.getByRole('log')).toBeHidden();
   await button(chat, 'New chat').click();
   await expect(composer(chat)).toBeFocused();
@@ -281,13 +281,13 @@ test('separate guide steps on the same canvas restore their drafts', async ({ pa
     if (!await path.getByRole('list').isVisible()) await path.getByText(/^Step \d of 8: /).click();
     await path.getByRole('button', { name }).click();
   }
-  await step(/^Components /);
-  await expect(picker(chat)).toHaveAccessibleDescription(/Component responsibilities/);
+  await step(/^Architecture /);
+  await expect(picker(chat)).toHaveAccessibleDescription(/Components, connections and the overall design/);
   await composer(chat).fill('Keep component boundaries');
-  await step(/^Connectors /);
-  await expect(picker(chat)).toHaveAccessibleDescription(/Event flow/);
+  await step(/^Availability /);
+  await expect(picker(chat)).toHaveAccessibleDescription(/Failure assumptions/);
   await expect(composer(chat)).toHaveValue('');
-  await step(/^Components /);
+  await step(/^Architecture /);
   await expect(composer(chat)).toHaveValue('Keep component boundaries');
 });
 

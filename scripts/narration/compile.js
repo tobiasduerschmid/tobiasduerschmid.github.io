@@ -1,7 +1,7 @@
 'use strict';
 const { createHash } = require('node:crypto');
 
-const SHARED_STYLES = ['/css/song-video-fonts.css', '/css/narrated-explainer.css', '/css/narration-study.css', '/css/narration-closer-look.css'];
+const SHARED_STYLES = ['/css/song-video-fonts.css', '/css/narration-control-bar.css', '/css/narrated-explainer.css', '/css/narration-study.css', '/css/narration-closer-look.css'];
 const PRESENTATIONS = {
   video: {
     include: 'video-narration.html',
@@ -187,4 +187,4 @@ function validateMatchingKeys(value, expected, at) {
   for (const key of expected) assert(Object.hasOwn(value, key), at, `missing visual for ${key}`);
 }
 
-module.exports = { compileLesson, checkSpeech };
+module.exports = { compileLesson, checkSpeech, speechFingerprint };

@@ -24,6 +24,9 @@
   pointer-events: auto;
 }
 
+/* The bar's width, wide enough for "Components" in bold as it reads while open; the narrow nested box opens beside it. */
+.architecture-studio .studio-build { --studio-build-bar-size: 7.75em; }
+
 /* The bar: one column of icon-over-label buttons. */
 .architecture-studio .studio-build-bar {
   display: flex;
@@ -31,7 +34,7 @@
   flex-direction: column;
   align-items: stretch;
   gap: .25em;
-  inline-size: 7em;
+  inline-size: var(--studio-build-bar-size);
   max-block-size: 100%;
   overflow: hidden auto;
   overscroll-behavior: contain;
@@ -162,6 +165,13 @@
   font-size: .9em;
 }
 
+/* What a box says while it holds nothing of its own to place yet (No component types yet.): plain text, not a part. */
+.architecture-studio .studio-parts-empty {
+  margin: 0;
+  padding: .2em .6em;
+  color: var(--studio-muted);
+}
+
 /* A row that leads to a nested box: its name, how many parts it holds, and a chevron. */
 .architecture-studio .studio-parts-nested {
   display: flex;
@@ -258,8 +268,8 @@
     position: absolute;
     z-index: 1;
     inset-block-start: 0;
-    inset-inline-start: calc(7em + var(--studio-float-gap));
-    inline-size: min(21em, 100% - 7em - var(--studio-float-gap));
+    inset-inline-start: calc(var(--studio-build-bar-size) + var(--studio-float-gap));
+    inline-size: min(21em, 100% - var(--studio-build-bar-size) - var(--studio-float-gap));
     max-block-size: calc(100% - var(--studio-build-room-end, 0px));
   }
 }

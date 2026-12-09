@@ -1,6 +1,6 @@
 import { inspectArchitecture, traceDefinitionIds, validateArchitecture } from './analysis.mjs';
 import {
-  openEntry, parseProject, printProjectDsl, projectOf, switchVersion, withOpenDesign,
+  branchVersion, openEntry, parseProject, printProjectDsl, projectOf, switchVersion, withOpenDesign,
 } from './project-versions.mjs';
 import { maximumFileLength } from './studio-dsl-syntax.mjs';
 import { downloadDsl, fileName } from './editor-download.mjs';
@@ -9,7 +9,7 @@ import { renderStudioPrintSummary, renderStudioResults } from './editor-results.
 import { mountStudioTools } from './editor-tools.mjs';
 import { studioExamples } from './examples.mjs';
 import { mountStudioHints } from './editor-hints.mjs';
-import { blankModel } from './model.mjs';
+import { blankModel, withoutResponsibilities } from './model.mjs';
 import { diagramViewKey, diagramViews, mountDiagramEditor } from './diagram-editor.mjs';
 import { shownLocation } from './monitoring-filter.mjs';
 import { diagramProblems, recordedConnection, runAdvisories } from './diagram-issues.mjs';
@@ -24,7 +24,7 @@ import { mountStudioAutoRun } from './editor-auto-run.mjs';
 import { mountStudioMenu } from './editor-menu.mjs';
 import { mountDiagnosticHelp, showStudioError } from './assistant-diagnostics.mjs';
 import { selectedStudioView } from './assistant-view.mjs';
-import { chatActivity } from './assistant-activities.mjs';
+import { chatActivity, stepActivity } from './assistant-activities.mjs';
 import { mountStudioAssistant } from './editor-assistant.mjs';
 import { mountProposalDiagram } from './editor-proposal-diagram.mjs';
 import { mountStudioMessageFade } from './editor-message-fade.mjs';
@@ -40,14 +40,25 @@ import { mountVersionComparison } from './editor-version-comparison.mjs';
 import { createRunCache } from './comparison-runs.mjs';
 import { createViewHistory, samePlace } from './editor-view-history.mjs';
 import { comparisonModel, versionOutcomes } from './version-comparison.mjs';
+import { createTourHost } from './tour-host.mjs';
+import { mountStudioTour } from './editor-tour.mjs';
 
 const storageKey = 'architecture-studio-draft';
 const historyLimit = 50;
+const unsavedNotice = 'The tour\'s design is not saved in this browser.';
+
+/** Where the assistant is off (a tour page): every call the editor makes to it does nothing. */
+const absentAssistant = {
+  replaceSpendingProject() {}, reset() {}, ask() {}, visit() {}, changed() {}, update() {},
+  attachToWindow: () => () => {},
+};
 
 function semanticDocument({ diagramLayout, ...design }) {
   return JSON.stringify(design);
 }
-function simulationInputs({ diagramLayout, review, ...design }) {
+/** What decides a run's numbers: an edit that leaves it alone (a position, the review, a responsibility) keeps the results. */
+function simulationInputs(model) {
+  const { diagramLayout, review, ...design } = withoutResponsibilities(model);
   return JSON.stringify([design, measurementInputs({ ...design, review })]);
 }
 
@@ -119,7 +130,10 @@ function mountStudio(root, linked) {
   // Every other view is a sheet over the diagram, which stays drawn beneath it.
   const sheets = panels.filter(panel => panel !== diagramPanel);
   let shared = linked?.snapshot();
-  const draft = shared ? { project: structuredClone(shared.project) } : readDraft(root.hasAttribute('data-assistant-demo'));
+  // A tour page runs a session that is not saved: it starts blank, stores nothing and has no assistant.
+  const unsaved = root.hasAttribute('data-studio-tour');
+  const draft = shared ? { project: structuredClone(shared.project) }
+    : unsaved ? { project: projectOf(blankModel()) } : readDraft(root.hasAttribute('data-assistant-demo'));
   let windows;
   let projectGeneration = 0;
   let experimentEvidence = {};
@@ -159,8 +173,14 @@ function mountStudio(root, linked) {
     // Switched off while results wait for it: they are simply stale now.
     stop: () => { if (resultsPending) hideResults(true); },
     request: linked ? on => linked.change('auto-run', { on }) : undefined,
-    changed: publish,
-  });
+    // Switching Auto-run is the student's change: a tour that waits for its results must hear of it, and the run it
+    // brings reports itself, even after a tour's edit.
+    changed() {
+      quietResults = false;
+      publish();
+      onStudioChange();
+    },
+  }, { remember: !unsaved });
   // Runs of any version under given run settings, for the page session: the open version's own runs and comparison runs.
   const runs = shared?.runs ?? createRunCache();
   let readinessIssues = [];
@@ -177,8 +197,23 @@ function mountStudio(root, linked) {
   let explicitNavigation = false;
   // The diagram view a sheet's Back to the diagram returns to.
   let lastDiagramView = 'topology';
+  // Hears every edit, version change and view change, whoever made it (the guided tour's host filters its own).
+  let onStudioChange = () => {};
+  // Hears that a run's results or a comparison are shown (the guided tour's turn checks read them again).
+  let onTourEvidence = () => {};
+  // Waiters for results that describe the open design: { resolve, reject }; see waitForResults.
+  let resultWaiters = [];
+  // While above 0, the guided tour is acting (tourSeam): its edits and runs leave the status lines as they are.
+  let tourActing = 0;
+  // Whether the last change that made the results stale was the tour's, so the Auto-run it brings is quiet too.
+  let quietResults = false;
+  const tourIsActing = () => tourActing > 0;
+  // Whether a comparison the tour started is running: its own runs (compare-run jobs) leave the status lines as they
+  // are, while a student's change meanwhile still reports itself.
+  let tourComparing = false;
+  const assistantOn = () => !unsaved && project.assistantEnabled === true;
   function askAssistant(prompt, draftOnly = false, fromLinked = false) {
-    if (project.assistantEnabled !== true) return;
+    if (!assistantOn()) return;
     menu.close();
     for (const popover of root.querySelectorAll('[data-studio-readiness][open], [data-studio-version][open]')) popover.open = false;
     if (!fromLinked) useThisView();
@@ -187,7 +222,7 @@ function mountStudio(root, linked) {
     assistant.ask(prompt, draftOnly);
   }
   const refreshHelp = mountDiagnosticHelp(root, {
-    enabled: () => project.assistantEnabled === true, view: () => currentPlace()?.label, ask: askAssistant,
+    enabled: assistantOn, view: () => currentPlace()?.label, ask: askAssistant,
   });
   const showProblems = mountStudioProblems(diagnostics, showDiagramLocation);
   const showReadiness = mountStudioReadiness(root, showDiagramLocation);
@@ -195,7 +230,7 @@ function mountStudio(root, linked) {
   function showDiagramLocation(location, { returnTo } = {}) {
     // A monitoring element shown in the Architecture moves to Availability, which shows it.
     const target = shownLocation(model, location);
-    // Views nested in Library (a component's behavior, a connector type's elements) open under the Library section.
+    // Views nested in Components (a component's behavior, a connector type's elements) open under the Components section.
     const section = ['behavior', 'connector'].includes(target.view.kind) ? 'library' : diagramViewKey(target.view);
     openView(section ?? target.view.kind);
     if (returnTo && results.contains(returnTo)) {
@@ -221,7 +256,7 @@ function mountStudio(root, linked) {
     else if (action.kind === 'locate') showDiagramLocation(action.target);
     else if (diagramViews.has(action.view)) showDiagramLocation({ view: diagramViews.get(action.view), tool: action.tool });
     else openView(action.view, { focus: true });
-    guideActivity = stepId;
+    guideActivity = stepActivity(stepId);
     notePlace();
   }
 
@@ -252,7 +287,7 @@ function mountStudio(root, linked) {
 
   function reportIssues(issues, candidate = model) {
     const problems = diagramProblems(candidate, issues);
-    saveStatus.textContent = '';
+    if (!tourIsActing()) saveStatus.textContent = '';
     showProblems(problems, { message: 'Edit rejected. Correct the reported issue to save the edit.' });
     diagram.markProblems(problems);
   }
@@ -285,6 +320,7 @@ function mountStudio(root, linked) {
     if (focus && active) active.querySelector('.studio-sheet-heading [tabindex="-1"]')?.focus();
     refreshGuide();
     notePlace();
+    onStudioChange();
   }
 
   /** The panel on screen: the open sheet, or the diagram. */
@@ -404,7 +440,7 @@ function mountStudio(root, linked) {
   const diagram = mountDiagramEditor(root, {
     commit, report, openView, showDiagramLocation, confirm, openDefinition: tools.openDefinition,
     getInspection: () => inspection, useTactic: tools.useTactic, editTactic: tools.editTactic, openStyles: tools.openStyles,
-    placeChanged: notePlace,
+    placeChanged: notePlace, rememberOverlays: !unsaved,
   });
 
   /** Open the element at `target` with its property `field` focused; a `value` is set there first, as one edit. */
@@ -419,10 +455,10 @@ function mountStudio(root, linked) {
     confirm, openView,
     simulate: () => linked ? changeLinked('simulate', {}) : beginSimulation(),
     ask: prompt => askAssistant(prompt, true),
-    enabled: () => project.assistantEnabled === true,
+    enabled: assistantOn,
   });
   let proposalDiagram;
-  const assistant = mountStudioAssistant(root, {
+  const assistant = unsaved ? absentAssistant : mountStudioAssistant(root, {
     projectTitle: () => model.title,
     enabled: () => !linked && project.assistantEnabled === true,
     setEnabled(enabled) {
@@ -497,6 +533,10 @@ function mountStudio(root, linked) {
 
   function saveDraft(notice) {
     if (linked) return;
+    if (unsaved) {
+      publish();
+      return;
+    }
     try {
       if (localStorage.getItem(storageKey) !== lastStored) {
         showStudioError(saveStatus, 'The saved design changed in another tab. Download this design to keep your local changes.');
@@ -601,6 +641,7 @@ function mountStudio(root, linked) {
     experimentEvidence = { ...experimentEvidence, [kind]: evidence };
     showEvidence(kind, evidence);
     publish();
+    if (kind === 'versions') onTourEvidence();
     return true;
   }
 
@@ -753,6 +794,7 @@ function mountStudio(root, linked) {
     model = next;
     if (switched) assistant.reset();
     else if (changed) assistant.changed();
+    onStudioChange();
   }
 
   function commit(next, { selection, focus, notice, resetProject = false, recordHistory = true, historyGroup, replacement } = {}) {
@@ -794,14 +836,17 @@ function mountStudio(root, linked) {
     if (affectsRun) {
       stopJob();
       revision += 1;
+      quietResults = tourIsActing();
     }
     setModel(next, replacement);
     inspection = inspectArchitecture(model);
     hasDraft = true;
     if (selection) selections.set(...selection);
     if (wasRun) {
-      runStatus.textContent = autoRun.isOn() ? 'Design changed. The results update in a moment.'
-        : 'Design changed. Run the current design for fresh results.';
+      if (!tourIsActing()) {
+        runStatus.textContent = autoRun.isOn() ? 'Design changed. The results update in a moment.'
+          : 'Design changed. Run the current design for fresh results.';
+      }
       clearResults(true);
     } else if (affectsRun && runState === 'stale') autoRun.stale();
     if (resetProject) runState = 'none';
@@ -955,6 +1000,7 @@ function mountStudio(root, linked) {
     lastHistoryGroup = undefined;
     stopJob();
     revision += 1;
+    quietResults = tourIsActing();
     projectGeneration += 1;
     keepComparisonEvidence(false);
     setModel(openEntry(next).design, next);
@@ -967,7 +1013,7 @@ function mountStudio(root, linked) {
     renderModel(undefined, true);
     if (view) diagram.show(view);
     showLatestRun();
-    runStatus.textContent = stoppedJob ? 'Analysis cancelled.' : '';
+    if (!tourIsActing()) runStatus.textContent = stoppedJob ? 'Analysis cancelled.' : '';
     saveDraft(notice);
   }
 
@@ -1001,15 +1047,19 @@ function mountStudio(root, linked) {
   function startJob(action, payload, onResult, onStopped, { background = false } = {}) {
     if (!background) diagram.flushProperties();
     if (linked) return changeLinked('experiment', { action, payload, onResult, onStopped });
+    // The tour's own runs, and the Auto-run its edits bring, leave the run status to the tour's narration.
+    const quiet = tourIsActing() || (background && quietResults) || (action === 'compare-run' && tourComparing);
+    const say = text => { if (!quiet) runStatus.textContent = text; };
     if (worker) {
-      if (!background) runStatus.textContent = 'An analysis is already running. Wait for it to finish or cancel it.';
+      if (!background) say('An analysis is already running. Wait for it to finish or cancel it.');
       return false;
     }
     if (action === 'simulate' || action === 'sweep') {
       const issues = validateArchitecture(model, { forRun: true });
       // An Auto-run waits quietly for a design that cannot run yet; Run names the problems.
       if (issues.length && background) {
-        runStatus.textContent = 'Auto-run waits until the design can run.';
+        say('Auto-run waits until the design can run.');
+        settleResults(new Error('Auto-run waits until the design can run.'));
         return false;
       }
       if (issues.length) {
@@ -1017,12 +1067,12 @@ function mountStudio(root, linked) {
         waitingForRepair = true;
         runProblems = diagramProblems(model, issues);
         report();
-        runStatus.textContent = 'Fix the model problems below before running.';
+        say('Fix the model problems below before running.');
         return false;
       }
     }
     report();
-    const ownStatus = action !== 'compare-run';
+    const ownStatus = action !== 'compare-run' && !quiet;
     if (ownStatus) runStatus.textContent = background ? 'Updating results…' : action === 'simulate' ? 'Running simulation…' : 'Running experiment…';
     // A background run leaves Run and the panel as they are; Run replaces it.
     backgroundJob = background;
@@ -1041,6 +1091,7 @@ function mountStudio(root, linked) {
       if (data.error) {
         if (ownStatus) runStatus.textContent = '';
         report(data.error);
+        if (action === 'simulate') settleResults(new Error(data.error));
         return;
       }
       if (ownStatus) runStatus.textContent = background ? 'Results updated.' : action === 'simulate' ? 'Simulation complete.' : 'Experiment complete.';
@@ -1050,7 +1101,9 @@ function mountStudio(root, linked) {
       if (worker !== active) return;
       stopJob();
       if (ownStatus) runStatus.textContent = '';
-      report('The analysis worker could not run. Reload the workspace before trying again.');
+      const message = 'The analysis worker could not run. Reload the workspace before trying again.';
+      report(message);
+      if (action === 'simulate') settleResults(new Error(message));
     });
     active.postMessage({ action, model, payload });
     publish();
@@ -1180,6 +1233,29 @@ function mountStudio(root, linked) {
     updateResultsOverlayButton();
     refreshGuide();
     publish();
+    settleResults();
+    onTourEvidence();
+  }
+
+  /**
+   * A promise for results that describe the open design: fulfilled at once while they are shown (unless `next`, which
+   * waits for the next run's), else when showRun shows them; rejected when a simulation fails, is cancelled or cannot
+   * run, and when a change stops the Auto-run it waits for. An edit that stops a run Run started leaves it waiting for
+   * the run Auto-run starts next.
+   */
+  function waitForResults({ next = false } = {}) {
+    if (!next && runState === 'current') return Promise.resolve();
+    return new Promise((resolve, reject) => resultWaiters.push({ resolve, reject }));
+  }
+
+  /** Settle every promise waiting for results: fulfilled without `error`, rejected with it. */
+  function settleResults(error) {
+    const waiting = resultWaiters;
+    resultWaiters = [];
+    for (const waiter of waiting) {
+      if (error) waiter.reject(error);
+      else waiter.resolve();
+    }
   }
 
   /** Compare with for the open version's results: the other versions, run under the open version's run settings. */
@@ -1215,9 +1291,13 @@ function mountStudio(root, linked) {
   function runInBackground() {
     // A run that ends without results (an error, Cancel) leaves the placeholders as stale results, unless an edit has
     // already asked for the next run.
-    const started = startJob('simulate', null, showRun, () => window.setTimeout(() => {
-      if (resultsPending && !worker && !autoRun.waiting()) hideResults(true);
-    }), { background: true });
+    // Whatever waited for these results is told they will not come, so nothing is left waiting.
+    const started = startJob('simulate', null, showRun, () => {
+      settleResults(new Error('The results were stopped before they came.'));
+      window.setTimeout(() => {
+        if (resultsPending && !worker && !autoRun.waiting()) hideResults(true);
+      });
+    }, { background: true });
     if (!started && resultsPending) hideResults(true);
     return started;
   }
@@ -1228,18 +1308,104 @@ function mountStudio(root, linked) {
     return startJob('simulate', null, showRun);
   }
 
+  /** Press Run: simulate the open design and open Results. Returns whether the run started. */
   function runSimulation() {
     if (linked) diagram.flushProperties();
     const started = linked ? changeLinked('simulate', {}) : beginSimulation();
-    if (!started) return;
+    if (!started) return false;
     clearRequestLink();
     openView('results');
+    return true;
   }
 
   function cancelSimulation() {
     if (linked) { changeLinked('cancel', {}); return; }
     stopJob();
     runStatus.textContent = 'Analysis cancelled.';
+    // A Cancel is the student's: a tour waiting for this run pauses rather than failing.
+    onStudioChange();
+    settleResults(new Error(runStatus.textContent));
+  }
+
+  /** Replace the project with `next` without asking and without moving focus, as adoptProjectReplacement does. */
+  function showProject(next) {
+    diagram.flushProperties();
+    return adoptProjectReplacement(structuredClone(next));
+  }
+
+  /**
+   * What the guided tour's host is built from (tour-host.mjs): the editor's own functions, reached without the
+   * confirmations a student gets and without moving focus. Every change reaches `onChange`, the tour's own included.
+   */
+  function tourSeam() {
+    /** `action` as the tour's own: while it runs, its edits and runs leave the Studio's status lines alone. */
+    const asTour = action => (...args) => {
+      tourActing += 1;
+      try {
+        return action(...args);
+      } finally {
+        tourActing -= 1;
+      }
+    };
+
+    return {
+      replaceProject: asTour(showProject),
+      apply: asTour(design => commit(design)),
+      design: () => model,
+      project: () => project,
+      openView: asTour(key => openView(key)),
+      enterScope: asTour(scope => diagram.enterScope(scope)),
+      select: asTour(target => diagram.selectQuietly(target)),
+      setOverlay: asTour((kind, on) => diagram.setOverlay(kind, on)),
+      run: asTour(() => (runSimulation() ? waitForResults({ next: true })
+        : Promise.reject(new Error('The simulation could not start.')))),
+      runInBackground: asTour(runInBackground),
+      // `wait: results`: Auto-run brings them. When the student has switched Auto-run off (their choice, which the tour
+      // keeps) and nothing is running, the tour runs the design quietly itself, so the wait cannot hang.
+      results: () => {
+        const nothingComing = runState !== 'current' && !worker && !autoRun.isOn();
+        if (nothingComing && !asTour(runInBackground)()) return Promise.reject(new Error('The simulation could not start.'));
+        return waitForResults();
+      },
+      // The analysis worker takes one job at a time: a comparison waits for an Auto-run already under way, and does not
+      // start when that run is stopped (a student's change) or fails. Its own runs are quiet until it settles; a
+      // student's change made meanwhile reports itself.
+      compare: async () => {
+        asTour(openView)('comparison');
+        if (worker && backgroundJob) await waitForResults();
+        tourComparing = true;
+        try {
+          return await comparison.run();
+        } finally {
+          tourComparing = false;
+        }
+      },
+      newVersion: asTour(name => {
+        diagram.flushProperties();
+        const { project: next, issue } = branchVersion(project, { name });
+        if (issue) throw new Error(issue);
+        adoptProjectVersions(next, `Created version ${name} from ${project.open}.`, {});
+      }),
+      openVersion: asTour(name => {
+        diagram.flushProperties();
+        if (name !== project.open) enterVersion(switchVersion(project, name), project.open, `Opened version ${name}.`);
+      }),
+      elementFor: target => diagram.elementFor(target),
+      // Anything else the tour does through the Studio's own controls (a form it fills in and saves) is the tour's too.
+      act: asTour(action => action()),
+      // Whether a requirement or scenario form holds the student's unsaved edits.
+      hasUnsavedForm: () => requirements.hasDraft(),
+      onChange(listener) { onStudioChange = listener; },
+      // What a turn's checks read (tour-turns.mjs expectContext): the open version's run state ('none', 'current' or
+      // 'stale') and its latest results while current, the comparison on show ({ names, settings } or null, cleared
+      // when a compared version changes), a kept run of any design under given settings, and an event when results
+      // or a comparison are shown.
+      runState: () => runState,
+      result: () => (runState === 'current' ? latestRun?.result ?? null : null),
+      comparison: () => comparison.shown(),
+      cachedRun: (design, settings) => runs.get(design, settings) ?? null,
+      onEvidence(listener) { onTourEvidence = listener; },
+    };
   }
 
   function popOutView(trigger) {
@@ -1256,6 +1422,7 @@ function mountStudio(root, linked) {
   cancelButton.addEventListener('click', cancelSimulation);
   example.replaceChildren(...studioExamples.map(({ id, label }) => new Option(label, id)));
   if (draft.notice) showStudioError(saveStatus, draft.notice);
+  else if (unsaved) saveStatus.textContent = unsavedNotice;
   else if (hasDraft) saveStatus.textContent = 'Draft restored from this browser.';
   clearResults();
   renderModel();
@@ -1265,7 +1432,8 @@ function mountStudio(root, linked) {
   popoutButton.addEventListener('click', event => popOutView(event.currentTarget));
   popoutProperties.addEventListener('click', event => popOutView(event.currentTarget));
   if (linked) {
-    root.querySelector('[data-assistant-enabled]').closest('label').hidden = true;
+    const assistantSwitch = root.querySelector('[data-assistant-enabled]');
+    if (assistantSwitch) assistantSwitch.closest('label').hidden = true;
     const { place, presentation } = linked.descriptor;
     openView(place.view, { focus: true });
     if (place.scope !== null && placeExists(place)) diagram.restoreScope(place.scope);
@@ -1291,6 +1459,7 @@ function mountStudio(root, linked) {
       darkMode = current;
       publish();
     }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    if (unsaved) mountStudioTour(root, createTourHost(tourSeam()));
   }
 }
 

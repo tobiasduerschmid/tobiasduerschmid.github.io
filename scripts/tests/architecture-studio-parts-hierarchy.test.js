@@ -19,30 +19,39 @@ const catalogKinds = [connectorKind('pipe', 'Pipe'), connectorKind('message-queu
 const inGroup = (group, items) => items.map(item => ({ ...item, group }));
 const withMenu = (menu, items) => items.map(item => ({ ...item, menu }));
 
-const newComponent = { id: 'component', label: 'New component', group: 'New' };
-const kindTools = inGroup('New', withMenu(moreKinds, workKinds));
-const decoder = { id: 'type:Decoder', label: 'Decoder', group: 'Reuse a type' };
-const reuseTools = [decoder, ...inGroup('Reuse a type', [{ id: 'type:Encoder', label: 'Encoder' }, { id: 'assembly:Codec', label: 'Codec' }])];
+const newType = 'New component type';
+const newComponent = { id: 'component', label: 'New component', group: 'Components', menu: newType };
+const kindTools = inGroup('Components', withMenu(newType, workKinds));
+const decoder = { id: 'type:Decoder', label: 'Decoder', group: 'Components' };
+const reuseTools = [decoder, ...inGroup('Components', [{ id: 'type:Encoder', label: 'Encoder' }, { id: 'assembly:Codec', label: 'Codec' }])];
 // New connectors is the drag's choice, not a tool: the projection gives it both choices and the catalog's menu.
 const newConnectors = { id: 'new-connectors', label: 'New connectors', group: 'Connectors', menu: catalog,
   choices: [{ value: 'direct:queue', label: 'Queued', group: 'Lines' }, { value: 'kind:pipe', label: 'Pipe', group: 'Catalog connectors' }] };
 const catalogTools = inGroup('Connectors', withMenu(catalog, catalogKinds));
-const architecturePalette = [newComponent, ...kindTools, ...reuseTools, newConnectors, ...catalogTools];
+const architecturePalette = [...reuseTools, newComponent, ...kindTools, newConnectors, ...catalogTools];
 
 const category = (result, id) => result.categories.find(item => item.id === id);
 
-test('the Architecture palette gives New, Types and Connectors, with the kinds and the catalog nested', async () => {
+test('the Architecture palette gives Components and Connectors: the design\'s types first, then New component type', async () => {
   const { partsHierarchy } = await hierarchy;
   const result = partsHierarchy(architecturePalette);
   assert.deepEqual(result.categories.map(item => [item.id, item.label, item.heading, item.direct]), [
-    ['new', 'New', 'New', false], ['reuse-a-type', 'Types', 'Reuse a type', false], ['connectors', 'Connectors', 'Connectors', false]]);
-  assert.deepEqual(category(result, 'new').entries,
-    [{ kind: 'tool', tool: newComponent }, { kind: 'nested', label: moreKinds, tools: kindTools }]);
-  assert.deepEqual(category(result, 'new').choices, []);
-  assert.deepEqual(category(result, 'reuse-a-type').entries, reuseTools.map(tool => ({ kind: 'tool', tool })));
+    ['components', 'Components', 'Components', false], ['connectors', 'Connectors', 'Connectors', false]]);
+  assert.deepEqual(category(result, 'components').entries, [
+    ...reuseTools.map(tool => ({ kind: 'tool', tool })), { kind: 'nested', label: newType, tools: [newComponent, ...kindTools] }]);
+  assert.deepEqual(category(result, 'components').choices, []);
+  assert.equal(category(result, 'components').note, undefined, 'a design with types needs no note');
   const connectors = category(result, 'connectors');
   assert.deepEqual(connectors.choices, [newConnectors]);
   assert.deepEqual(connectors.entries, [{ kind: 'nested', label: catalog, tools: catalogTools }]);
+});
+
+test('without a type to place, the Components box holds only New component type and says there are no types yet', async () => {
+  const { partsHierarchy } = await hierarchy;
+  const [components] = partsHierarchy([newComponent, ...kindTools]).categories;
+  assert.deepEqual([components.id, components.label, components.direct], ['components', 'Components', false]);
+  assert.deepEqual(components.entries, [{ kind: 'nested', label: newType, tools: [newComponent, ...kindTools] }]);
+  assert.equal(components.note, 'No component types yet.');
 });
 
 test('a group with one or two tools and no menu sits on the bar, with its label as the box heading', async () => {
@@ -59,10 +68,10 @@ test('a group of two tools sits on the bar and a group of three gets a box', asy
   assert.equal(partsHierarchy(reuseTools).categories[0].direct, false);
 });
 
-test('a single type to reuse sits on the bar', async () => {
+test('a single plain tool sits on the bar', async () => {
   const { partsHierarchy } = await hierarchy;
   const [types] = partsHierarchy([decoder]).categories;
-  assert.deepEqual([types.id, types.label, types.direct], ['reuse-a-type', 'Types', true]);
+  assert.deepEqual([types.id, types.label, types.direct], ['components', 'Components', true]);
 });
 
 test('Deployment, Workloads and Availability put their one or two tools on the bar', async () => {
@@ -98,7 +107,8 @@ test('the Library palette, ungrouped and with a menu, gets an Elements box', asy
 test('ungrouped tools keep their place among the groups, by first appearance', async () => {
   const { partsHierarchy } = await hierarchy;
   const result = partsHierarchy([decoder, { id: 'host', label: 'Host' }, newComponent, { id: 'site', label: 'Site' }]);
-  assert.deepEqual(result.categories.map(item => item.id), ['reuse-a-type', 'elements', 'new']);
+  assert.deepEqual(category(result, 'components').entries.map(entry => entry.kind), ['tool', 'nested']);
+  assert.deepEqual(result.categories.map(item => item.id), ['components', 'elements']);
   assert.deepEqual(category(result, 'elements').entries.map(entry => entry.tool.id), ['host', 'site']);
 });
 
@@ -111,8 +121,9 @@ test('locatePart finds a nested tool and a top-level tool', async () => {
   const { partsHierarchy, locatePart } = await hierarchy;
   const architecture = partsHierarchy(architecturePalette);
   assert.deepEqual(locatePart(architecture, 'connector-kind:pipe'), { categoryId: 'connectors', nested: catalog });
-  assert.deepEqual(locatePart(architecture, 'component-kind:router'), { categoryId: 'new', nested: moreKinds });
-  assert.deepEqual(locatePart(architecture, 'type:Decoder'), { categoryId: 'reuse-a-type', nested: null });
+  assert.deepEqual(locatePart(architecture, 'component-kind:router'), { categoryId: 'components', nested: newType });
+  assert.deepEqual(locatePart(architecture, 'component'), { categoryId: 'components', nested: newType });
+  assert.deepEqual(locatePart(architecture, 'type:Decoder'), { categoryId: 'components', nested: null });
   assert.deepEqual(locatePart(architecture, 'new-connectors'), { categoryId: 'connectors', nested: null });
   assert.equal(locatePart(architecture, 'component-kind:unknown'), null);
 });
