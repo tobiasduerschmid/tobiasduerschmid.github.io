@@ -332,6 +332,7 @@ test('rejecting every change leaves the saved design and undo history untouched'
   await expect(jump.getByRole('option', { name: /decoder1.*Rejected/i })).toHaveCount(1);
   await jump.selectOption({ index: 0 });
   await expect(review).toContainText('Change 1 of 2');
+  await expect(jump, 'the picker tells a screen reader which change it is on').toHaveAccessibleDescription('Change 1 of 2');
   await expect(button(review, 'Reject change')).toHaveAttribute('aria-pressed', 'true');
   await button(review, 'Discard proposal').click();
   await expect(review).toBeHidden();

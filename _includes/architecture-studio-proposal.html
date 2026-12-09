@@ -23,10 +23,10 @@
         <div class="studio-review-navigation">
           <div role="group" aria-label="Browse changes" class="studio-review-browse">
             <button type="button" data-review-previous aria-label="Previous change" title="Previous change">‹</button>
-            <label data-review-jump-field>
-              <span data-review-progress></span>
-              <select data-review-jump aria-label="Go to change"></select>
-            </label>
+            <span data-review-jump-field>
+              <span id="studio-review-progress" data-review-progress></span>
+              <select data-review-jump aria-label="Go to change" aria-describedby="studio-review-progress"></select>
+            </span>
             <button type="button" data-review-next aria-label="Next change" title="Next change">›</button>
           </div>
           <span data-review-decision></span>
