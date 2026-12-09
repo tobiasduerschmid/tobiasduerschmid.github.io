@@ -12,7 +12,15 @@ export function diagramPosition(geometry, point) {
   return { x: withinDrawingRange(x), y: withinDrawingRange(y) };
 }
 
-export function diagramBoxes(cards, positions = {}, { gap = columnGap, deviceGap = hostGap, balance = false, topInset = 0 } = {}) {
+/**
+ * Where each card is drawn. With `grid` (the snap grid, geometry.SNAP_GRID), every card the layout places, every card
+ * it moves down to keep it clear, and every saved position it shows sits on a crossing of that grid: the only places
+ * a drag or a Move button can put a card. A card shown between grid lines could never be moved back into line with
+ * it. Placed and pushed cards go to the next grid line, so their gaps are never smaller than without the grid.
+ */
+export function diagramBoxes(cards, positions = {}, { gap = columnGap, deviceGap = hostGap, balance = false, topInset = 0, grid } = {}) {
+  const ahead = value => (grid ? Math.ceil(value / grid - 1e-9) * grid : value);
+  const nearest = value => (grid ? Math.round(value / grid) * grid : value);
   const contents = layoutDeploymentContents(cards, positions);
   const standalone = cards.filter(item => !item.parent);
   const columns = new Map();
@@ -30,11 +38,11 @@ export function diagramBoxes(cards, positions = {}, { gap = columnGap, deviceGap
   const columnsX = new Map();
   const columnsY = new Map();
   const tallest = Math.max(0, ...heights.values());
-  let x = diagramMargin;
+  let x = ahead(diagramMargin);
   for (const column of [...columns.keys()].sort((left, right) => left - right)) {
     columnsX.set(column, x);
-    columnsY.set(column, diagramMargin + topInset + (balance ? Math.min(170, (tallest - heights.get(column)) / 2) : 0));
-    x += columns.get(column) + (hosts.length ? deviceGap : gap);
+    columnsY.set(column, ahead(diagramMargin + topInset + (balance ? Math.min(170, (tallest - heights.get(column)) / 2) : 0)));
+    x = ahead(x + columns.get(column) + (hosts.length ? deviceGap : gap));
   }
   const rowsOf = new Map();
   standalone.forEach((item, index) => {
@@ -42,12 +50,13 @@ export function diagramBoxes(cards, positions = {}, { gap = columnGap, deviceGap
     const column = columnOf(node, index);
     const y = columnsY.get(column);
     const saved = Object.hasOwn(positions, node.id) ? positions[node.id] : null;
-    const box = { x: columnsX.get(column), y, ...saved, width: card.offsetWidth, height: card.offsetHeight };
+    const shown = saved && { ...saved, x: nearest(saved.x), y: nearest(saved.y) };
+    const box = { x: columnsX.get(column), y, ...shown, width: card.offsetWidth, height: card.offsetHeight };
     boxes.set(node.id, box);
     rowsOf.set(box, rowsHeight(item));
-    columnsY.set(column, y + card.offsetHeight + rowGap);
+    columnsY.set(column, ahead(y + card.offsetHeight + rowGap));
   });
-  keepCardsApart(boxes, rowsOf);
+  keepCardsApart(boxes, rowsOf, ahead);
   for (const { node, parent } of outerFirst(cards)) {
     if (!parent) continue;
     const local = contents.get(node.id);
@@ -81,7 +90,7 @@ function rowsHeight(item) {
  * the rows make it look free cannot see the saved positions). Cards saved on top of each other with no rows stay as
  * they are, as a drop on a card leaves them, and the saved positions never change.
  */
-function keepCardsApart(boxes, rowsOf) {
+function keepCardsApart(boxes, rowsOf, ahead = value => value) {
   const placed = [];
   const savedBottom = new Map();
   for (const box of [...boxes.values()].sort((left, right) => left.y - right.y || left.x - right.x)) {
@@ -90,7 +99,7 @@ function keepCardsApart(boxes, rowsOf) {
     const separate = above => savedTop >= savedBottom.get(above) || rowsOf.get(above) > 0 || rowsOf.get(box) > 0;
     const covering = () => placed.find(above => box.x < above.x + above.width && above.x < box.x + box.width &&
       separate(above) && box.y < above.y + above.height && above.y < box.y + box.height);
-    for (let above = covering(); above; above = covering()) box.y = above.y + above.height + rowGap;
+    for (let above = covering(); above; above = covering()) box.y = ahead(above.y + above.height + rowGap);
     placed.push(box);
   }
 }

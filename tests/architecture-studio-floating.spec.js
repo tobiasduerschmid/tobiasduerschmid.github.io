@@ -747,7 +747,7 @@ test('the grid moves with the diagram when panning and zooming', async ({ page }
   await expect.poll(async () => Number.parseFloat(await zoom.textContent())).not.toBe(start);
   const zoomed = await gridAndCard(canvas);
   const scale = Number.parseFloat(await zoom.textContent()) / 100;
-  expect(Math.abs(zoomed.grid.size - 21 * scale), 'the dot spacing follows the zoom').toBeLessThanOrEqual(0.5);
+  expect(Math.abs(zoomed.grid.size - 20 * scale), 'the dot spacing follows the zoom').toBeLessThanOrEqual(0.5);
   expect(zoomed.cell.x, 'the card stays on the same grid cell').toBeCloseTo(before.cell.x, 1);
   expect(zoomed.cell.y).toBeCloseTo(before.cell.y, 1);
 });

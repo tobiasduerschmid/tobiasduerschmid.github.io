@@ -559,7 +559,8 @@ export function mountDiagramSurface(viewport, callbacks, { readOnly = false } = 
     // Site frames keep room for a site link caption before the first link exists, so a frame placed now stays usable.
     const linkRoom = graph?.nodes.some(node => node.notation === 'site') ? 180 : 112;
     const deviceGap = links.length || linkRoom > 112 ? Math.max(linkRoom, ...links.map(({ control }) => control.offsetWidth + 40)) : undefined;
-    return diagramBoxes([...cards.values()], saved, { gap, deviceGap, balance, topInset: graph?.internalStructure ? 32 : 0 });
+    return diagramBoxes([...cards.values()], saved, { gap, deviceGap, balance, topInset: graph?.internalStructure ? 32 : 0,
+      grid: geometry.SNAP_GRID });
   }
 
   function select(kind, id) {

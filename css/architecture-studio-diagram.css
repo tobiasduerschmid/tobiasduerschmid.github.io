@@ -262,14 +262,17 @@ html.dark-mode .architecture-studio {
   border-radius: .42em;
   /* The grid is drawn on the diagram, not the window: the camera's pan and zoom (set by drawCamera) move and scale the
      dots with the cards. A dot grows with the zoom but stays between .6px (visible) and 1.6px (not blotchy). */
-  --diagram-grid-spacing: calc(21px * var(--diagram-scale, 1));
+  /* The dots mark the snap grid (geometry.SNAP_GRID, 10 units): one every second grid line, so a card placed or moved
+     on the grid can sit on a dot, and the dots sit at the drawing's origin, where the grid starts. */
+  --diagram-grid-spacing: calc(20px * var(--diagram-scale, 1));
   --diagram-grid-dot: clamp(.6px, calc(.75px * var(--diagram-scale, 1)), 1.6px);
   /* Zoomed far out the dots crowd into a texture that competes with the cards: below 50 % they fade, and at 30 % and
      less they are gone. */
   --diagram-grid-ink: color-mix(in srgb, var(--diagram-grid) clamp(0%, (var(--diagram-scale, 1) - .3) * 500%, 100%), transparent);
   background:
     radial-gradient(circle, var(--diagram-grid-ink) var(--diagram-grid-dot), transparent calc(var(--diagram-grid-dot) + .4px))
-      var(--diagram-pan-x, 0) var(--diagram-pan-y, 0) / var(--diagram-grid-spacing) var(--diagram-grid-spacing),
+      calc(var(--diagram-pan-x, 0px) - var(--diagram-grid-spacing) / 2) calc(var(--diagram-pan-y, 0px) - var(--diagram-grid-spacing) / 2)
+      / var(--diagram-grid-spacing) var(--diagram-grid-spacing),
     var(--diagram-paper);
   color: var(--studio-text);
 }

@@ -131,3 +131,39 @@ test('a route whose ends differ by less than half a unit is drawn straight', asy
   const route = diagramRoute({ x: 100, y: 272.83 }, { x: 300, y: 272.8300000001 });
   assert.equal(route.path, 'M100 272.83 H300');
 });
+
+// The snap grid: every place a student can move a card to (a drag or a Move button) is a crossing of this grid, so
+// the layout shows cards only there. A card it put between grid lines could never be moved back into line with it.
+const grid = 10;
+const onGrid = box => box.x % grid === 0 && box.y % grid === 0;
+
+test('cards without a saved position are placed on the snap grid, whatever their sizes', async () => {
+  const { diagramBoxes } = await layout;
+  const cards = [card('a', 163, 71), card('b', 157, 47), card('c', 171, 93), card('d', 149, 58)]
+    .map((item, index) => ({ ...item, node: { ...item.node, column: index % 2 } }));
+  const boxes = diagramBoxes(cards, {}, { grid });
+  for (const [id, box] of boxes) assert.ok(onGrid(box), `${id} at ${box.x}, ${box.y} is on the grid`);
+  // Still apart: each card in a column starts at least a row gap below the one above it.
+  assert.ok(boxes.get('c').y >= boxes.get('a').y + 71 + gap);
+  assert.ok(boxes.get('d').y >= boxes.get('b').y + 47 + gap);
+});
+
+test('a card pushed below a taller card lands on the snap grid, at least a row gap below it', async () => {
+  const { diagramBoxes } = await layout;
+  // The upper card shows rows that make it 103 px tall; the lower card was saved 80 px below its top.
+  const boxes = diagramBoxes([card('upper', 160, 103, 43), card('lower', 160, 60)],
+    { upper: { x: 100, y: 100 }, lower: { x: 100, y: 180 } }, { grid });
+  const lower = boxes.get('lower');
+  assert.ok(onGrid(lower), `lower at ${lower.y} is on the grid`);
+  assert.ok(lower.y >= 100 + 103 + gap, 'clear of the upper card');
+  assert.ok(lower.y < 100 + 103 + gap + grid, 'and no further than the next grid line');
+});
+
+test('a position saved between grid lines, as older drafts hold, is shown on the nearest grid line', async () => {
+  const { diagramBoxes } = await layout;
+  const positions = { legacy: { x: 24, y: 57 } };
+  const saved = structuredClone(positions);
+  const boxes = diagramBoxes([card('legacy', 160, 60)], positions, { grid });
+  assert.deepEqual([boxes.get('legacy').x, boxes.get('legacy').y], [20, 60]);
+  assert.deepEqual(positions, saved, 'the saved position is not rewritten until the card is moved');
+});
