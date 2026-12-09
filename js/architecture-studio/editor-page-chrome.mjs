@@ -6,6 +6,9 @@
  * paint, so nothing jumps when they move, and prints the heading). The moved elements keep the listeners the layout
  * bound to them.
  *
+ * The page itself does not scroll (css/architecture-studio-workspace.css), so the site footer and the privacy notice
+ * below the workspace move into the Menu too, folded under *About this site*.
+ *
  * The section's `--studio-frame-top` follows the bottom edge of the site bar, so its height can leave the bar room.
  */
 /**
@@ -28,6 +31,15 @@ export function mountStudioPageChrome(root) {
   // The short row of switches comes first, so the long contents list does not push it out of sight when it opens.
   const bookParts = [document.getElementById('togglesContainer'), header?.querySelector('.studio-book-menu')];
   bookSlot.append(...bookParts.filter(Boolean));
+  const siteParts = [document.querySelector('body > footer'), document.querySelector('body > .privacy-notice-region')].filter(Boolean);
+  if (siteParts.length) {
+    const about = document.createElement('details');
+    about.className = 'studio-book-menu studio-site-about';
+    const summary = document.createElement('summary');
+    summary.textContent = 'About this site';
+    about.append(summary, ...siteParts);
+    bookSlot.append(about);
+  }
 
   const siteBar = document.getElementById('navnav');
   nameTheTool(siteBar);

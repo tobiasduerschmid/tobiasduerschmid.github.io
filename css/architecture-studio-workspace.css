@@ -3,7 +3,8 @@
    In the book page the Studio fills the window below the site's top bar: its height is the dynamic viewport height
    minus the bar, whose bottom edge `editor-page-chrome.mjs` keeps in --studio-frame-top. The page header the SEBook
    layout renders above it moves into the Menu, so the section starts right under the bar, edge to edge, and its
-   workspace scrolls inside it. The page footer follows below, reached by scrolling the page. Full screen
+   workspace scrolls inside it. The page itself never scrolls: the site footer and the privacy notice move into the
+   Menu (editor-page-chrome.mjs), so a stray wheel over a panel cannot carry the workspace out of view. Full screen
    (architecture-studio-full-screen.css) takes the whole screen instead. Print shows the page layout.
 
    The panels sit in two rows: Menu, views and run at the top; the design path, the gesture strip and the diagnostics
@@ -60,6 +61,18 @@ html.dark-mode .architecture-studio {
 }
 
 @media screen {
+  /* The workspace fills the page exactly, and the page does not scroll or bounce. The footer and the privacy notice
+     wait out of sight until they move into the Menu, as the header's parts do below. */
+  html:has(> body.architecture-studio-page) {
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  body.architecture-studio-page > :is(footer, .privacy-notice-region) { display: none; }
+  /* The body is the window's height; the content wrapper's top margin (room for the site bar) stays inside it rather
+     than pushing it down, and nothing follows the workspace. */
+  body.architecture-studio-page { display: flow-root; }
+  body.architecture-studio-page > .post-content { margin-block-end: 0; }
+
   body.sebook-layout.architecture-studio-page #main-content { padding: 0 !important; }
   .architecture-studio-page .studio-page-header { margin: 0; padding: 0; }
 
@@ -637,6 +650,15 @@ html.dark-mode .architecture-studio {
 
 .architecture-studio .studio-menu-book .toggle-label { text-transform: none; }
 .architecture-studio .studio-menu-book #tts-read-btn { display: none; }
+
+/* The site footer and the privacy notice, moved here from below the workspace: plain text, left-aligned. */
+.architecture-studio .studio-site-about > :is(footer, .privacy-notice-region) {
+  margin-block-start: .4em;
+  padding: 0;
+  text-align: start;
+}
+.architecture-studio .studio-site-about footer > div { float: none; inline-size: auto; padding: 0; text-align: start; }
+.architecture-studio .studio-site-about footer p { margin: 0 0 .5em; }
 
 /* The Dark mode button shows the theme on screen: a sun while light, a moon while dark (pressed). The Auto-run switch
    is the same small kind of button: its arrows, filled in like Dark mode's while it is on (pressed). */
