@@ -480,7 +480,7 @@ test('a first look at the relay shows it at 100 %, its start clear of the panels
   await page.setViewportSize({ width: 1280, height: 800 });
   const studio = await openStudio(page);
   const canvas = studio.getByRole('region', { name: 'Diagram canvas', exact: true });
-  await expect(studio.getByLabel('Diagram zoom', { exact: true })).toHaveText('100%');
+  await expect(studio.getByRole('status', { name: 'Diagram zoom', exact: true })).toHaveText('100%');
   // The drawing's top-left card starts whole and clear of every panel.
   await expectClearOfPanels(studio, button(canvas, 'receiver'), 'the receiver card');
   // The free area's extent: right of the build bar, below the top row, above the bottom row. A card wholly inside it
@@ -509,7 +509,8 @@ for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) 
   test(`at ${size.width} × ${size.height} the first view is at 100 %, every diagram control at least 24 px`, async ({ page }) => {
     await page.setViewportSize(size);
     const studio = await openStudio(page);
-    await expect(studio.getByLabel('Diagram zoom', { exact: true })).toHaveText('100%');
+    // On a phone the zoom readout folds away with the zoom buttons; it still tells the camera's zoom.
+    await expect(studio.getByRole('status', { name: 'Diagram zoom', exact: true, includeHidden: true })).toHaveText('100%');
     // The WCAG audit's target-size rule (2.5.8) over the canvas's controls, wherever the camera leaves them.
     const small = await studio.getByRole('region', { name: 'Diagram canvas', exact: true }).evaluate(canvas => [...canvas.querySelectorAll(
       'a[href], button, input, select, textarea, [role="button"], [tabindex]:not([tabindex="-1"])',
@@ -749,7 +750,7 @@ test('the grid moves with the diagram when panning and zooming', async ({ page }
   await page.setViewportSize({ width: 1280, height: 800 });
   const studio = await openStudio(page);
   const canvas = studio.getByRole('region', { name: 'Diagram canvas', exact: true });
-  const zoom = studio.getByLabel('Diagram zoom', { exact: true });
+  const zoom = studio.getByRole('status', { name: 'Diagram zoom', exact: true });
   const before = await gridAndCard(canvas);
 
   await (await canvasTool(studio, 'Pan right')).click();
@@ -1428,7 +1429,8 @@ for (const size of [{ width: 390, height: 844 }, { width: 320, height: 720 }]) {
     await page.setViewportSize(size);
     const studio = await openStudio(page);
     const canvas = studio.getByRole('region', { name: 'Diagram canvas', exact: true });
-    await expect(studio.getByLabel('Diagram zoom', { exact: true })).toHaveText('100%');
+    // On a phone the zoom readout folds away with the zoom buttons; it still tells the camera's zoom.
+    await expect(studio.getByRole('status', { name: 'Diagram zoom', exact: true, includeHidden: true })).toHaveText('100%');
     const frame = await canvas.boundingBox();
     const cards = [];
     for (const name of relayCards) cards.push(await button(canvas, name).evaluate(label => label.closest('[data-diagram-node]').getBoundingClientRect().toJSON()));
@@ -1559,7 +1561,7 @@ test('the grid fades out as the diagram zooms far out, so the cards stand out', 
   await page.setViewportSize({ width: 1280, height: 800 });
   const studio = await openStudio(page);
   const canvas = studio.getByRole('region', { name: 'Diagram canvas', exact: true });
-  const zoom = studio.getByLabel('Diagram zoom', { exact: true });
+  const zoom = studio.getByRole('status', { name: 'Diagram zoom', exact: true });
   await expect(zoom).toHaveText('100%');
   expect(await gridDotAlpha(canvas), 'at 100 % the dots are drawn in full').toBe(1);
 

@@ -19,7 +19,7 @@ const left = async locator => Math.round((await locator.boundingBox()).x);
 test('a component type moved away and back lines up with its neighbour again', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const studio = await openStudio(page);
-  await chooseView(studio, 'Library');
+  await chooseView(studio, 'Components');
   const receiver = card(studio, 'type:Receiver');
   const decoder = card(studio, 'type:Decoder');
   await expect(decoder).toBeVisible();

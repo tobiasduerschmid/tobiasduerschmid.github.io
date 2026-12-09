@@ -34,7 +34,7 @@ test('two-axis trackpad movement pans the diagram and a pinch keeps the point un
   await page.keyboard.down('Control');
   await page.mouse.wheel(0, -70);
   await page.keyboard.up('Control');
-  const zoom = page.getByLabel('Diagram zoom', { exact: true });
+  const zoom = page.getByRole('status', { name: 'Diagram zoom', exact: true });
   await expect(zoom).not.toHaveText('100%');
   const after = await center();
   expect(after.x).toBeCloseTo(anchor.x, 0);
@@ -97,7 +97,7 @@ test('Fit includes elements separated by many viewport heights', async ({ page }
   await expect(receiver).toBeInViewport({ ratio: .95 });
   await expect(button(canvas, 'decoder5')).toBeInViewport({ ratio: .95 });
 
-  const zoom = page.getByLabel('Diagram zoom', { exact: true });
+  const zoom = page.getByRole('status', { name: 'Diagram zoom', exact: true });
   const overview = await zoom.textContent();
   await button(page, 'Zoom in').click();
   await expect(zoom).not.toHaveText(overview);

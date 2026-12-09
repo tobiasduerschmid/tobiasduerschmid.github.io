@@ -92,7 +92,7 @@ test('the first screen supports dragging a library Decoder, wiring its typed por
   await expect.poll(() => gapFromInput(canvas, edge, input)).toBeLessThan(2);
 
   // The first screen fits the relay into the free canvas; Zoom in enlarges it by a fifth from there.
-  const zoom = studio.getByLabel('Diagram zoom', { exact: true });
+  const zoom = studio.getByRole('status', { name: 'Diagram zoom', exact: true });
   const start = Number.parseFloat(await zoom.textContent());
   await studio.getByRole('button', { name: 'Zoom in', exact: true }).click();
   await expect.poll(async () => Number.parseFloat(await zoom.textContent())).toBeCloseTo(start * 1.2, -0.5);
@@ -188,7 +188,7 @@ test('fitting Relay deployment keeps the three physical hosts readable side by s
   expect(hosts.map(host => Math.round(host.y))).toEqual(Array(3).fill(Math.round(hosts[0].y)));
   expect(hosts[0].x).toBeLessThan(hosts[1].x);
   expect(hosts[1].x).toBeLessThan(hosts[2].x);
-  const zoom = await studio.getByLabel('Diagram zoom', { exact: true }).textContent();
+  const zoom = await studio.getByRole('status', { name: 'Diagram zoom', exact: true }).textContent();
   // Fit uses the canvas the panels leave free: right of the build bar, about 1600 of the 1728 px (90 %).
   expect(Number.parseInt(zoom, 10)).toBeGreaterThanOrEqual(90);
 });
