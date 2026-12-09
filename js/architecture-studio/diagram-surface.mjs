@@ -259,13 +259,20 @@ export function mountDiagramSurface(viewport, callbacks, { readOnly = false } = 
     drawCamera();
   }
 
-  viewport.addEventListener('scroll', () => {
+  /**
+   * The browser scrolls the viewport to bring a focused control into view. The camera holds every view position, so that
+   * scroll becomes a pan and the viewport returns to its origin. This runs on the scroll event, and before a reveal
+   * measures anything: otherwise the reveal pans from the scrolled position, the pan shrinks what the viewport can
+   * scroll, and the browser takes back part of the pan when it clamps the scroll.
+   */
+  function absorbScroll() {
     const { scrollLeft, scrollTop } = viewport;
     if (!scrollLeft && !scrollTop) return;
-    // The browser can scroll a focused control into view. Keep that movement in the camera.
     viewport.scrollTo(0, 0);
     panBy(-scrollLeft, -scrollTop);
-  });
+  }
+
+  viewport.addEventListener('scroll', absorbScroll);
 
   // The stage follows the UML editor's top-left transform contract. The pointer's drawing point
   // must stay fixed under the cursor when changing zoom.
@@ -328,6 +335,7 @@ export function mountDiagramSurface(viewport, callbacks, { readOnly = false } = 
 
   /** Pan just enough to bring `element` 12 px inside the part of the canvas no panel covers. */
   function ensureVisible(element) {
+    absorbScroll();
     const { left, top, width, height } = element.getBoundingClientRect();
     const { dx, dy } = revealDelta({ left, top, width, height }, workArea(), []);
     if (dx || dy) panBy(dx, dy);

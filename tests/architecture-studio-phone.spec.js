@@ -127,8 +127,11 @@ test.describe('a 320 × 720 phone', () => {
     await expect(studio.getByRole('dialog', { name: 'Properties', exact: true })).toBeHidden();
     await expect(toggle).toBeFocused();
 
-    // A connection has no component actions, but its Properties open the same way.
-    await canvas(studio).getByRole('button', { name: /receiver\.\w+ to decoder1\.\w+/ }).first().click();
+    // A connection has no component actions, but its Properties open the same way. Find left the camera on decoder1,
+    // so the line may lie off the canvas: selecting it from the keyboard brings it into view first.
+    const line = canvas(studio).getByRole('button', { name: /receiver\.\w+ to decoder1\.\w+/ }).first();
+    await line.focus();
+    await line.press('Enter');
     const edgeToggle = button(studio.getByRole('group', { name: /actions$/ }), 'Properties');
     await expect(edgeToggle).toBeVisible();
     await edgeToggle.click();
