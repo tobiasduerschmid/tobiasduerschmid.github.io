@@ -163,6 +163,24 @@ html.dark-mode .architecture-studio {
   .architecture-studio:where(:not(.studio-panels-in-flow)) .studio-float-row-top { inset-block-start: 0; }
   .architecture-studio:where(:not(.studio-panels-in-flow)) .studio-float-row-bottom { inset-block-end: 0; }
 
+  /* Passing notices float at the bottom edge, centred in the room between the bottom row's panels: coming and going,
+     they move no panel, and a long one wraps upward. */
+  .architecture-studio:where(:not(.studio-panels-in-flow)) .studio-float-stack { position: relative; align-self: stretch; }
+  .architecture-studio:where(:not(.studio-panels-in-flow)) .studio-float-stack > .studio-status-panel {
+    position: absolute;
+    z-index: 10;
+    inset-block-end: 0;
+    inset-inline-start: 50%;
+    translate: -50% 0;
+    inline-size: max-content;
+    max-inline-size: 100%;
+  }
+  /* While problems are listed, the status line stays under them, in the column, so neither covers the other. */
+  .architecture-studio:where(:not(.studio-panels-in-flow)) .studio-float-stack:has(> .studio-diagnostics-panel > .studio-diagnostics:not(:empty)) > .studio-status-panel {
+    position: static;
+    translate: none;
+  }
+
   /* The diagram view: the canvas lies under everything, edge to edge; the scope panel and the build bar start below the top
      row, and the code view takes the room below them and scrolls there. */
   .architecture-studio:where(:not(.studio-panels-in-flow)) > .studio-workspace > .studio-visual-panel {

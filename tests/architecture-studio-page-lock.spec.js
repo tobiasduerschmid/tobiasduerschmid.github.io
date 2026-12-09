@@ -53,3 +53,14 @@ test("the footer's links and notices are in the Menu, under About this site", as
   await expect(about.getByRole('link', { name: /View, manage, and learn how data is handled/ })).toBeVisible();
   await expect(page.locator('footer:visible')).toHaveCount(1);
 });
+
+test('a passing notice on the tour page moves no panel when it comes or goes', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/SEBook/tools/architecture-studio-tour');
+  const status = page.getByRole('group', { name: 'Status', exact: true });
+  const tour = page.getByRole('region', { name: /tour/i }).first();
+  await expect(status.getByText("The tour's design is not saved in this browser.")).toBeVisible();
+  const shown = await tour.boundingBox();
+  await expect(status.getByRole('status')).toHaveClass(/is-faded/, { timeout: 15000 });
+  expect(await tour.boundingBox(), 'the tour panel stays where it was').toEqual(shown);
+});

@@ -379,14 +379,15 @@ html.dark-mode .architecture-studio {
 
 .architecture-studio.studio-panels-hidden .studio-tour-hide { display: none; }
 
-/* Where the panels float, the tour panel takes a line of its own at the bottom centre, with the status line under it
-   (on a tour page it always says that the design is not saved); the design path and the canvas panel keep the bottom
+/* Where the panels float, the tour panel takes a line of its own at the bottom centre, with the status line's
+   reserved line under it (on a tour page it first says that the design is not saved); the design path and the canvas panel keep the bottom
    line to themselves, as on the Studio page, so none of them is squeezed by the tour. The stack's panels are placed in
    the row's grid (display: contents); the reading order stays the DOM's: path, tour, status line, canvas panel. */
 @media screen and (width > 680px) and (height >= 560px) {
   .architecture-studio[data-studio-tour]:where(:not(.studio-panels-in-flow)) .studio-float-row-bottom {
     display: grid;
     grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto;
+    grid-template-rows: repeat(3, auto) minmax(2.3em, auto) auto;
     align-items: end;
   }
 
@@ -400,7 +401,14 @@ html.dark-mode .architecture-studio {
   .architecture-studio[data-studio-tour]:where(:not(.studio-panels-in-flow)) .studio-float-stack > .studio-gesture-panel { grid-row: 1; }
   .architecture-studio[data-studio-tour]:where(:not(.studio-panels-in-flow)) .studio-float-stack > .studio-diagnostics-panel { grid-row: 2; }
   .architecture-studio[data-studio-tour]:where(:not(.studio-panels-in-flow)) .studio-float-stack > .studio-tour-panel { grid-row: 3; }
-  .architecture-studio[data-studio-tour]:where(:not(.studio-panels-in-flow)) .studio-float-stack > .studio-status-panel { grid-row: 4; }
+  /* The bottom line has no room left for the status line, so it keeps a line of its own under the tour panel, held
+     open while empty: a passing notice comes and goes there without moving the tour panel. */
+  .architecture-studio[data-studio-tour]:where(:not(.studio-panels-in-flow)) .studio-float-stack > .studio-status-panel {
+    position: static;
+    grid-row: 4;
+    align-self: end;
+    translate: none;
+  }
 
   .architecture-studio[data-studio-tour]:where(:not(.studio-panels-in-flow)) .studio-float-row-bottom > .studio-guide {
     grid-area: 5 / 1;
