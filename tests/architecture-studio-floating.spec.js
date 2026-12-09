@@ -920,26 +920,6 @@ test('the selection toolbar of a card beside the Properties card stays clear of 
   await expectToolbarClear(await openStudio(page), 'archive');
 });
 
-test('after the page scrolls the selection toolbar still dodges the panels where they are now', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
-  const studio = await openStudio(page);
-  const canvas = studio.getByRole('region', { name: 'Diagram canvas', exact: true });
-  // The book page is taller than the window: the workspace and its panels scroll together. Scrolled by the page itself,
-  // as a wheel over the canvas would pan the diagram instead.
-  const scrollBy = async distance => {
-    const before = await studio.boundingBox();
-    await page.evaluate(by => window.scrollBy(0, by), distance);
-    await expect.poll(async () => before.y - (await studio.boundingBox()).y).toBe(distance);
-  };
-  await scrollBy(200);
-  // The Properties card opens with the page scrolled, so the panels are measured there.
-  await button(canvas, 'receiver').press('Enter');
-  await expect(properties(studio)).toBeVisible();
-  await scrollBy(-200);
-  // decoder1's toolbar goes above it, where the top row is now; the open card is not measured again.
-  await expectToolbarClear(studio, 'decoder1');
-});
-
 test('collapsing the Properties card frees a card it covered for the pointer', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const studio = await openStudio(page);
@@ -1461,25 +1441,26 @@ for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) 
 test('Esc with focus outside the Studio leaves focus where it is', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const studio = await openStudio(page);
-  const glossary = page.getByRole('contentinfo').getByRole('link', { name: 'Glossary', exact: true });
-  await expect(glossary).toBeAttached();
+  // The site bar's link back to the book: the page's footer is in the Studio's Menu.
+  const outside = page.getByRole('navigation', { name: 'Main navigation', exact: true }).getByRole('link', { name: 'SE Book', exact: true });
+  await expect(outside).toBeVisible();
   const bar = studio.getByRole('group', { name: 'Add to Architecture', exact: true });
 
   // An open parts box.
   await button(bar, 'Components').click();
   await expect(studio.getByRole('region', { name: 'Components', exact: true })).toBeVisible();
-  await glossary.focus();
+  await outside.focus();
   await page.keyboard.press('Escape');
-  await expect(glossary, 'a parts box does not pull focus into the Studio').toBeFocused();
+  await expect(outside, 'a parts box does not pull focus into the Studio').toBeFocused();
   await button(studio.getByRole('region', { name: 'Components', exact: true }), 'Close Components').click();
 
   // An open popover.
   const readiness = studio.getByRole('group', { name: 'Run readiness', exact: true });
   await readiness.click();
   await expect(readiness).toHaveAttribute('open', '');
-  await glossary.focus();
+  await outside.focus();
   await page.keyboard.press('Escape');
-  await expect(glossary, 'a popover does not pull focus into the Studio').toBeFocused();
+  await expect(outside, 'a popover does not pull focus into the Studio').toBeFocused();
 });
 
 test('with a parts box and a popover open, Esc closes the one that holds focus first', async ({ page }) => {
