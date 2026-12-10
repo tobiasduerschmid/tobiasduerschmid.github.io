@@ -17,6 +17,55 @@ interface Request {
 
 const factsOf = (item: unknown): Request => (typeof item === "object" && item !== null ? item : {});
 
+/** An event type of a design: a class, whose subclasses are its subtypes. */
+type EventClass = abstract new (...args: never[]) => object;
+
+/** The parents an event class names with `alsoIs`, beside the class it extends. */
+const furtherParents = new Map<EventClass, EventClass[]>();
+
+/** The direct parents of an event class: the class it extends, if any, and those it names with `alsoIs`. */
+function parentsOf(type: EventClass): EventClass[] {
+  const base = Object.getPrototypeOf(type) as EventClass;
+  return [...(base === Function.prototype ? [] : [base]), ...furtherParents.get(type) ?? []];
+}
+
+/** Whether an event class is `general` or one of its subtypes. */
+function isSubtype(type: EventClass, general: EventClass): boolean {
+  return type === general || parentsOf(type).some(parent => isSubtype(parent, general));
+}
+
+/** `instanceof` for an event class that has subtypes by `alsoIs` as well as by `extends`. */
+function hasEventInstance(this: EventClass, item: unknown): boolean {
+  return typeof item === "object" && item !== null && isSubtype(item.constructor as EventClass, this);
+}
+
+/**
+ * Declares further parents of an event type. A class extends one class, so an event type with several parents
+ * extends the first and names the others here, after which `item instanceof Parent` holds for its events too.
+ */
+export function alsoIs(type: EventClass, ...parents: EventClass[]): void {
+  furtherParents.set(type, [...furtherParents.get(type) ?? [], ...parents]);
+  for (const parent of parents) {
+    for (let each = parent; each !== Function.prototype; each = Object.getPrototypeOf(each) as EventClass) {
+      if (!Object.hasOwn(each, Symbol.hasInstance)) Object.defineProperty(each, Symbol.hasInstance, { value: hasEventInstance });
+    }
+  }
+}
+
+/**
+ * The join of the event types of `items`: the one most specific class that every item is an instance of, or null
+ * when there is none or more than one.
+ */
+function joinedType(items: unknown[]): EventClass | null {
+  const ancestors = (type: EventClass): Set<EventClass> => new Set([type, ...parentsOf(type).flatMap(parent => [...ancestors(parent)])]);
+  const classes = items.map(item => (typeof item === "object" && item !== null ? item.constructor as EventClass : null));
+  if (classes.some(type => type === null)) return null;
+  const common = classes.map(type => ancestors(type!)).reduce((left, right) => new Set([...left].filter(type => right.has(type))));
+  common.delete(Object);
+  const minimal = [...common].filter(type => ![...common].some(other => other !== type && isSubtype(other, type)));
+  return minimal.length === 1 ? minimal[0] : null;
+}
+
 /** Resolves after `ms` milliseconds, letting everything else that is ready run first. */
 const sleep = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -249,9 +298,10 @@ export function Output<T>(owner: Component | null = null,
 // region studio:element:join Join
 /**
  * Releases one item per original request once every attached branch has arrived; the branches of one request share
- * its `requestId`. The item released is the one that completed the set, of the event type the branches and the
- * complete role carry. A branch that arrives twice counts once, and a set still incomplete after `timeoutMs` is
- * dropped.
+ * its `requestId`. The item released is the one that completed the set; where the branches carry different event
+ * types, it is a new event of their join, the one most specific type every branch is, for the same request (with no
+ * such type, of the type of the role that delivers it, or else the item as it is). A branch that arrives twice counts once, and a set still incomplete after
+ * `timeoutMs` is dropped.
  */
 export class Join {
   readonly slot = "join";
@@ -262,9 +312,11 @@ export class Join {
     this.timeoutMs = timeoutMs;
   }
 
-  /** Add what a branch sent to the set of its request: the item that completed the set, once every one of
-   * `branches` has arrived, else null. */
-  arrive(branch: unknown, item: unknown, branches: unknown[]): unknown {
+  /** Add what a branch sent to the set of its request: the item to release once every one of `branches` has arrived,
+   * else null. The item released is the one that completed the set, as an event of the branches' joined type when
+   * they have one other than its own (the one most specific type every branch is), else of `fallback`, the type of
+   * the role that delivers it, when given. */
+  arrive(branch: unknown, item: unknown, branches: unknown[], fallback: EventClass | null = null): unknown {
     const key = factsOf(item).requestId;
     if (key === undefined) throw new TypeError("An item that reaches a join carries the requestId of its request.");
     let parts = this.sets.get(key);
@@ -280,7 +332,10 @@ export class Join {
     if (!parts.has(branch)) parts.set(branch, item);
     if (parts.size < branches.length) return null;
     this.sets.delete(key);
-    return item;
+    const joined = joinedType([...parts.values()]) ?? fallback;
+    if (joined === null || joined === (item as object).constructor) return item;
+    const { requestClass, requestId } = factsOf(item);
+    return Object.assign(new (joined as new () => object)(), { requestClass, requestId });
   }
 }
 // endregion
@@ -585,6 +640,8 @@ export interface Attachment {
   readonly match?: string | null;
   readonly buffer?: Buffer | null;
   readonly transfer?: Transfer | null;
+  /** The event type of the role it attaches to, where a Join needs it. */
+  readonly event?: EventClass | null;
 }
 
 /**
@@ -594,9 +651,12 @@ export interface Attachment {
 export class Role {
   constructor(readonly connector: Connector, readonly direction: Direction, readonly phase: Phase = "request") {}
 
-  attach(port: Input | Output<never>, { match = null }: { match?: string | null } = {}): void {
+  /** Attach a port. A receiver of a connector with a Join may name the role's event type (`event`), which the Join
+   * releases where the branches' types have no one join. */
+  attach(port: Input | Output<never>,
+    { match = null, event = null }: { match?: string | null; event?: EventClass | null } = {}): void {
     if (this.direction === "input") this.connector.addSender(port as Output<never>, this.phase);
-    else this.connector.addReceiver(port as Input, match, this.phase);
+    else this.connector.addReceiver(port as Input, match, this.phase, event);
   }
 }
 // endregion
@@ -687,9 +747,9 @@ export class Connector {
     output.sinks.push(item => this.offer(item, output));
   }
 
-  addReceiver(port: Input, match: string | null, phase: Phase = "request"): void {
+  addReceiver(port: Input, match: string | null, phase: Phase = "request", event: EventClass | null = null): void {
     const own = this.elements.receiver?.copy() ?? null;
-    (phase === "request" ? this.receivers : this.returns).push({ port, match, buffer: own });
+    (phase === "request" ? this.receivers : this.returns).push({ port, match, buffer: own, event });
   }
 
   /** What a sender's send does. It resolves when the sender may continue. */
@@ -853,7 +913,7 @@ export class Connector {
    * goes on, with its own call. */
   async #branch(sender: Sender | null, { item, call }: Parcel): Promise<void> {
     const { join, transfer, deliver } = this.elements;
-    const complete = join!.arrive(sender, await transfer.carry(item), this.senders);
+    const complete = join!.arrive(sender, await transfer.carry(item), this.senders, this.receivers[0]?.event ?? null);
     if (complete === null) return;
     for (const receiver of this.chosen(complete)) await deliver.to(receiver.port, complete as never, call);
   }
@@ -1145,8 +1205,8 @@ export class PingEcho extends Connector {
     for (const receiver of this.receivers) watchdog.watch(componentOf(receiver.port));
   }
 
-  override addReceiver(port: Input, match: string | null, phase: Phase = "request"): void {
-    super.addReceiver(port, match, phase);
+  override addReceiver(port: Input, match: string | null, phase: Phase = "request", event: EventClass | null = null): void {
+    super.addReceiver(port, match, phase, event);
     if (phase === "request") this.#watching?.watch(componentOf(port));
   }
 
@@ -1199,8 +1259,8 @@ export class Heartbeat extends Connector {
   }
 
   /** The watchdog's input: it watches every component attached to send heartbeats. */
-  override addReceiver(port: Input, match: string | null, phase: Phase = "request"): void {
-    super.addReceiver(port, match, phase);
+  override addReceiver(port: Input, match: string | null, phase: Phase = "request", event: EventClass | null = null): void {
+    super.addReceiver(port, match, phase, event);
     const watchdog = this.listening();
     for (const sender of this.senders) if (watchdog && sender.owner) watchdog.watch(sender.owner);
   }

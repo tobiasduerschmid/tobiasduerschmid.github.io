@@ -508,6 +508,72 @@ class CorrelatedJoinContract(unittest.IsolatedAsyncioTestCase):
         await settle()
         self.assertEqual(len(receiver.received), 1, "a set still incomplete at the timeout is dropped")
 
+    async def test_branches_of_different_event_types_release_one_event_of_their_join(self) -> None:
+        @dataclass(eq=False)
+        class Reply:
+            request_id: int = 0
+            request_class: str | None = None
+
+        class Stored(Reply):
+            pass
+
+        class Failed(Reply):
+            pass
+
+        class TimedOut(Failed):
+            pass
+
+        join = CorrelatedJoin(timeout_ms=200)
+        left, right, receiver = Output(), Output(), Sink()
+        join.branch.attach(left)
+        join.branch.attach(right)
+        join.complete.attach(receiver.on_item)
+        await left.send(Stored(3, "photo"))
+        await right.send(TimedOut(3, "photo"))
+        await until(lambda: receiver.received)
+        released = receiver.received[0]
+        self.assertIs(type(released), Reply, "Stored and TimedOut are both Replies, and nothing more specific")
+        self.assertEqual((released.request_id, released.request_class), (3, "photo"))
+
+        await left.send(Failed(4))
+        await right.send(TimedOut(4))
+        await until(lambda: len(receiver.received) == 2)
+        self.assertIs(type(receiver.received[1]), Failed, "a TimedOut is a Failed, so the join is Failed")
+
+    async def test_branches_with_no_one_join_release_an_event_of_the_role_that_delivers(self) -> None:
+        @dataclass(eq=False)
+        class Large:
+            request_id: int = 0
+            request_class: str | None = None
+
+        class Failed(Large):
+            pass
+
+        class LargeFailure(Failed):
+            pass
+
+        class LargeAlarm(Failed):
+            pass
+
+        class Odd(LargeFailure, LargeAlarm):
+            pass
+
+        class Even(LargeFailure, LargeAlarm):
+            pass
+
+        # Odd and Even are both a LargeFailure and a LargeAlarm, neither of which is the other: no one join.
+        join = CorrelatedJoin(timeout_ms=200)
+        left, right, receiver = Output(), Output(), Sink()
+        join.branch.attach(left)
+        join.branch.attach(right)
+        join.complete.attach(receiver.on_item, event=Failed)
+        await left.send(Odd(5, "photo"))
+        await right.send(Even(5, "photo"))
+        await until(lambda: receiver.received)
+        released = receiver.received[0]
+        self.assertIs(type(released), Failed, "the complete role carries Failed")
+        self.assertEqual((released.request_id, released.request_class), (5, "photo"))
+
     async def test_a_set_is_complete_when_every_branch_arrived_not_when_enough_items_did(self) -> None:
         join = CorrelatedJoin(timeout_ms=200)
         left, right, receiver = Output(), Output(), Sink()

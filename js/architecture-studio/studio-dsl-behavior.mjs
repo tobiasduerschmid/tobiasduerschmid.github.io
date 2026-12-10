@@ -1,5 +1,5 @@
 import {
-  alternatives, fail, fieldPath, id, keyword, mapped, milliseconds, number, property, record, slot, symbolReference, text,
+  alternatives, fail, fieldPath, id, introduced, keyword, mapped, milliseconds, number, property, record, slot, symbolReference, text,
 } from './studio-dsl-schema.mjs';
 import { responsibilityKinds } from './responsibility-limits.mjs';
 
@@ -9,15 +9,38 @@ const required = { required: true };
 
 const port = record([id(), ['direction', alternatives('Input', 'Output')], id('event', 'event')]);
 const timer = record([id('input', 'localInput'), 'After', ['delayMs', milliseconds]]);
-const outcome = record([], [
+const eventType = symbolReference('eventType');
+// A send reads *as*: `Emit reply As Stored;` sends a Stored on reply.
+const emission = record([id('output', 'localOutput'), ['as', introduced('As', eventType)]]);
+const outcomeFields = record([], [
   property('Probability', 'probability', number, required),
   property('Duration', 'durationMs', milliseconds, required),
-  property('Emit', 'emit', symbolReference('localOutput'), many),
+  slot('Emit', 'emit', emission, many),
   property('NextState', 'nextState', symbolReference('state')),
   slot('Timer', 'timers', timer, repeat('Timers')),
 ]);
+
+/** `emit` lists the outputs; `emitAs` holds the event type an outcome sends on an output, the same for each of its Emit lines. */
+const outcome = mapped(outcomeFields, (value, _note, { locations }, path) => {
+  const sent = new Map();
+  const emit = value.emit.map(({ output, as }, index) => {
+    const at = `${path}.emit[${index}]`;
+    locations.copyPrefix(`${at}.output`, at);
+    if (sent.has(output) && sent.get(output) !== as) {
+      fail(`Send ${output} as one event type in this outcome: give each Emit ${output} the same As.`, locations.get(at), at);
+    }
+    sent.set(output, as);
+    if (as !== undefined) locations.copyPrefix(`${at}.as`, `${path}.emitAs.${output}`);
+    return output;
+  });
+  const emitAs = Object.fromEntries([...sent].filter(([, as]) => as !== undefined));
+  return Object.keys(emitAs).length ? { ...value, emit, emitAs } : { ...value, emit };
+}, ({ emit, emitAs, ...value }) => ({ ...value, emit: emit.map(output => ({ output, as: emitAs?.[output] })) }));
+
 const handler = record([id('input', 'localInput')], [
   property('InState', 'state', symbolReference('state')),
+  // A rule guard reads *is*: the rule handles a message of this type or a subtype.
+  property('Is', 'event', eventType),
   property('RequestClass', 'requestClass', symbolReference('requestClass')), slot('Outcome', 'outcomes', outcome, many),
 ]);
 

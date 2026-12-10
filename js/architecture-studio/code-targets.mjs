@@ -7,7 +7,7 @@
 // (a connector instance), `attachment` (`{connector}#{index}`), and the parts of an assembly definition, its
 // `public-input` and `public-output` ports and its `host-role`s, are scoped; `assembly-definition`,
 // `connector-type`, `connector-element` (`{connector type}.{slot}`), `role` (`{connector type}.{role}`), `host`,
-// `site`, `site-link`, `network-link`, `workload`, `experiment` and `route` (`{type}.{output}`) are not.
+// `site`, `site-link`, `network-link`, `workload`, `event-type`, `experiment` and `route` (`{type}.{output}`) are not.
 // A `concept` target names a class of the framework by its concept id (`element:buffer`, `connector:pipe`); it has
 // no place in a diagram. Nor do the targets of Styles and tactics: `style-claim` (the claim id), its `style-role` and
 // `style-rule` (`{claim}/{role}`, `{claim}/{rule}`), and `tactic` (the application id, such as `tactic-1`).
@@ -133,6 +133,7 @@ const wiringLabels = {
   'site-link': 'site link',
   'network-link': 'network link',
   workload: 'workload',
+  'event-type': 'event type',
   route: 'routing attachment',
   'public-input': 'public input',
   'public-output': 'public output',
@@ -201,6 +202,7 @@ const wiringTargets = {
   'site-link': item => ({ kind: 'site-link', id: item.record.id }),
   'network-link': item => ({ kind: 'network-link', id: item.record.id }),
   workload: item => ({ kind: 'workload', id: item.record.id }),
+  'event-type': item => ({ kind: 'event-type', id: item.record.id }),
   experiment: () => ({ kind: 'experiment', id: 'experiment' }),
   // Only an assembly's own Architecture and Deployment roles draw its public ports and its host roles.
   input: (item, view) => scoped({ kind: 'public-input', id: item.record.id }, view),
@@ -267,6 +269,7 @@ const locations = {
   'site-link': ({ id }) => edge({ kind: 'deployment' }, siteLinkEdgeId(id)),
   'network-link': ({ id }) => edge({ kind: 'deployment' }, networkLinkId(id)),
   workload: ({ id }) => node({ kind: 'workload' }, `workload:${id}`),
+  'event-type': ({ id }) => node(library, `event-type:${id}`),
   experiment: () => node({ kind: 'workload' }, 'experiment:settings'),
 };
 

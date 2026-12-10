@@ -17,6 +17,8 @@ import { effectiveValues, tacticsFor, watchOfferFor } from './tactic-catalog.mjs
 import { watchWithFields } from './diagram-properties-watch.mjs';
 import { isAvailabilityView } from './monitoring-filter.mjs';
 import { codeTargetLabel } from './code-targets.mjs';
+import { eventTypeProperties, generalizationProperties } from './diagram-properties-event-type.mjs';
+import { withArticle } from './event-type-edits.mjs';
 
 const requiredRelationships = new Set(['allocation', 'binding', 'workload-target', 'workload-completion', 'trigger', 'alternative', 'network-settings']);
 const networkItems = new Set(['network-link', 'network-settings', 'site', 'site-link']);
@@ -36,6 +38,8 @@ function selectItem(graph, selection, model) {
 function editSelected(form, item, view, model, activate, host) {
   if (item.kind === 'experiment') return experimentProperties(form, item.record);
   if (item.kind === 'connector-element') return connectorElementProperties(form, item);
+  if (item.kind === 'event-type') return eventTypeProperties(form, model, item, host.rules);
+  if (item.kind === 'generalization') return generalizationProperties(form, item);
   if (namedConnectorItems.has(item.kind)) return namedConnectorProperties(form, item, view, model, activate);
   if (networkItems.has(item.kind)) return networkProperties(form, item, model);
   if (view.kind === 'behavior') return behaviorProperties(form, item, diagramType(model, view), model);
@@ -55,6 +59,7 @@ function editSelected(form, item, view, model, activate, host) {
 function headingFor(item) {
   const { from, to } = item.record;
   if (item.kind === 'connection') return `Connector ${item.record.id}`;
+  if (item.kind === 'generalization') return `${item.record.type} is ${withArticle(item.record.parent)}`;
   if (item.kind === 'network-link') return `${from} ${item.record.bidirectional ? '↔' : '→'} ${to}`;
   if (item.kind === 'site-link') return `${from} ↔ ${to}`;
   if (item.kind === 'connector-attachment') return `${item.connectorId}.${item.record.role} with ${item.record.endpoint}`;
@@ -65,6 +70,8 @@ function removeLabel(item, view, model) {
   if (item.kind === 'network-link') return 'Remove device link';
   if (item.kind === 'site-link') return 'Remove site link';
   if (item.kind === 'connector-attachment') return 'Remove attachment';
+  if (item.kind === 'event-type') return 'Remove event type';
+  if (item.kind === 'generalization') return 'Remove generalization';
   if (item.kind === 'connector-instance') {
     const count = item.record.attachments.length;
     return count ? `Remove with ${count} ${count === 1 ? 'attachment' : 'attachments'}` : 'Remove connector';

@@ -5,7 +5,8 @@ import {
 } from './diagram-properties-controls.mjs';
 import { routingProperties } from './diagram-properties-routing.mjs';
 import { watchGroup } from './diagram-properties-watch.mjs';
-import { watchExpectations } from './analysis.mjs';
+import { eventTypeOrder, monitoringEventTypes, watchExpectations } from './analysis.mjs';
+import { eventTypePayload, payloadText } from './event-type-edits.mjs';
 import { watchSentence } from './watch-summary.mjs';
 
 const stateOptions = type => (type.states ?? []).map(value => ({ value }));
@@ -32,10 +33,27 @@ function payloadFields(bytes) {
   return { sizeClass, exact };
 }
 
+/**
+ * The event types a port can choose from, offered under its Event type field; a name typed there that is not offered
+ * makes a new type, as before. Monitoring types are left to the ports watchdogs manage.
+ */
+function knownTypeList(field, model) {
+  const list = node('datalist');
+  list.id = `${field.control.id}-types`;
+  list.append(...eventTypeOrder(model).types.filter(type => !monitoringEventTypes.has(type)).map(type => new Option(type)));
+  field.control.setAttribute('list', list.id);
+  field.wrapper.append(list);
+}
+
 function portProperties(form, record, type, model) {
   const fields = { id: identifierField('Port ID', record.id), event: identifierField('Event type', record.event) };
-  const { sizeClass, exact } = payloadFields(model.eventSizes?.[record.event] ?? defaultSizeClass.bytes);
-  form.append(fieldGrid({ ...fields, sizeClass, exact }),
+  knownTypeList(fields.event, model);
+  const payload = eventTypePayload(model, record.event);
+  const { sizeClass, exact } = payloadFields(payload.own ?? payload.inherited ?? defaultSizeClass.bytes);
+  // A size this type inherits says where it comes from; the field edits the type's own size, as before.
+  const inherited = payload.inherited !== undefined || payload.conflict
+    ? [node('p', `${record.event} ${payloadText(payload)}.`, 'studio-help')] : [];
+  form.append(fieldGrid({ ...fields, sizeClass, exact }), ...inherited,
     node('p', 'The payload size belongs to the event type, so every port that carries it sends this many bytes between devices.', 'studio-help'));
   return () => ({ ...readFields(fields), payloadBytes: exact.read() });
 }

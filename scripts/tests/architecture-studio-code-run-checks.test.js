@@ -203,3 +203,36 @@ test('a solution that differs from its specification fails at least one check, w
       `${name}: no failed check names the difference: ${JSON.stringify(failed.map(result => result.message))}`);
   }
 });
+
+test('a check of a rule for an event type delivers an event of that type, and states the type it sends', async () => {
+  const { replyDiamond } = require('./architecture-studio-code-runners/designs.js');
+  const { checks } = await printed(replyDiamond(), 'solution');
+  assert.deepEqual(descriptions(checks), [
+    'on_save (75 %): works 4 ms, sends reply as Stored',
+    'on_save (25 %): works 9 ms, sends reply as TimedOut',
+    'on_answer only for Failed: works 3 ms, sends on done and alarm',
+    'on_answer otherwise: works 2 ms, sends on done and alarm',
+  ]);
+  const [, , failed, other] = checks;
+  assert.match(failed.command, /^Desk, Failed, = fresh\("desk\.Desk", "events\.Failed"\)$/m);
+  assert.match(failed.command, /alternative=0, event=Failed, expected=/);
+  assert.match(failed.command, /"sends": \[\("done", "done", "Failed"\), \("alarm", "alarm", "Failed"\)\]/,
+    'a Failed passes on as itself, on a Reply output and on an Alert output alike');
+  assert.match(other.command, /alternative=0, event=Reply, expected=/);
+  assert.match(other.command, /"sends": \[\("done", "done", "Reply"\), \("alarm", "alarm", "Alert"\)\]/,
+    'a Reply is no Alert, so the other rule sends a new Alert');
+});
+
+test('a solution that sends the output\'s type where its specification sends a stated type fails, naming both types', { skip }, async () => {
+  const { replyDiamond } = require('./architecture-studio-code-runners/designs.js');
+  const model = replyDiamond();
+  const { checks } = await printed(model, 'solution');
+  const plain = replyDiamond();
+  for (const outcome of plain.types.find(type => type.id === 'Store').handlers[0].outcomes) delete outcome.emitAs;
+  const { files } = await printed(plain, 'solution');
+  const [{ results }] = await checked([{ name: 'sends a Reply', files, checks: checks.filter(check => check.typeId === 'Store') }]);
+  assert.deepEqual(results.map(result => result.message), [
+    'Sent a Reply on reply; the specification sends a Stored.',
+    'Sent a Reply on reply; the specification sends a TimedOut.',
+  ]);
+});

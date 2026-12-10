@@ -435,3 +435,233 @@ test('complete files retain layout, empty maps and lists, and authored target pr
     assert.throws(() => parseDesignDsl('System "Incomplete" {}'), /complete System needs a Library/);
   }
 });
+
+// Event types: declarations with parents, rule guards (`Is`), sends (`Emit o As T`), arrival mixes and output filters.
+// A test reads *is*, a send reads *as*.
+
+const eventLibrary = `Library {
+  Event Stored Is Reply;
+  Event Failed Is Reply;
+  Event TimedOut Is Failed;
+  Event SmallUpload Is Upload;
+  Event LargeUpload Is Upload;
+  ComponentType Gateway {
+    Port upload Input Upload;
+    Port answer Input Reply;
+    Port send Output Upload;
+    Port done Output Reply;
+    On upload {
+      Outcome {
+        Probability 1;
+        Duration 1 ms;
+        Emit send;
+      }
+    }
+    On answer {
+      Outcome {
+        Probability 1;
+        Duration 1 ms;
+        Emit done;
+      }
+    }
+  }
+  ComponentType Store {
+    Port save Input Upload;
+    Port reply Output Reply;
+    On save {
+      Is LargeUpload;
+      Outcome {
+        Probability 0.9;
+        Duration 400 ms;
+        Emit reply As Stored;
+      }
+      Outcome {
+        Probability 0.1;
+        Duration 2000 ms;
+        Emit reply As TimedOut;
+      }
+    }
+    On save {
+      Outcome {
+        Probability 0.99;
+        Duration 40 ms;
+        Emit reply As Stored;
+      }
+      Outcome {
+        Probability 0.01;
+        Duration 900 ms;
+        Emit reply As TimedOut;
+      }
+    }
+  }
+}
+`;
+
+const eventWorkloads = `Workloads {
+  Workload upload {
+    Target gateway.upload;
+    Completion gateway.done Is Stored;
+    Schedule poisson;
+    Mix SmallUpload 80 %;
+    Mix LargeUpload 20 %;
+    Start 0 ms;
+    Interval 200 ms;
+    Until none;
+    Deadline 1200 ms;
+    Observe failed At gateway.done Is Failed {}
+  }
+  Experiment {
+    Horizon 5000 ms;
+    Replications 1;
+    Seed 7;
+  }
+}
+`;
+
+const indent = text => text.trimEnd().split('\n').map(line => `  ${line}`).join('\n');
+
+/** The spec's upload example as a complete design: a gateway hands uploads to a store, which replies Stored or TimedOut. */
+function uploadDesign() {
+  return `System "Uploads" {
+  Component gateway : Gateway;
+  Component store : Store;
+  Connector hand {
+    Role source;
+    Role destination;
+    Mode queue;
+    Delay 0 ms;
+    Attachment gateway.send To hand.source;
+    Attachment store.save To hand.destination;
+  }
+  Connector back {
+    Role source;
+    Role destination;
+    Mode queue;
+    Delay 0 ms;
+    Attachment store.reply To back.source;
+    Attachment gateway.answer To back.destination;
+  }
+${indent(eventLibrary)}
+  Deployment {
+    ${alwaysUpHost('machine')}
+    EventSize Upload 2000 B;
+    EventSize LargeUpload 5000000 B;
+    Allocate gateway To machine;
+    Allocate store To machine;
+  }
+${indent(eventWorkloads)}
+}`;
+}
+
+test('text: event types, guards, sends, mixes and filters round-trip', async () => {
+  const { parseDesignDsl, printDesignDsl, printArchitectureDsl } = await api();
+  const model = parseDesignDsl(uploadDesign());
+  assert.deepEqual(model.eventTypes, [
+    { id: 'Stored', parents: ['Reply'] }, { id: 'Failed', parents: ['Reply'] }, { id: 'TimedOut', parents: ['Failed'] },
+    { id: 'SmallUpload', parents: ['Upload'] }, { id: 'LargeUpload', parents: ['Upload'] },
+  ]);
+  const store = model.types.find(type => type.id === 'Store');
+  assert.equal(store.handlers[0].event, 'LargeUpload');
+  assert.equal(Object.hasOwn(store.handlers[1], 'event'), false, 'a rule without Is has no event guard');
+  assert.deepEqual(store.handlers[0].outcomes.map(outcome => [outcome.emit, outcome.emitAs]),
+    [[['reply'], { reply: 'Stored' }], [['reply'], { reply: 'TimedOut' }]]);
+  const gateway = model.types.find(type => type.id === 'Gateway');
+  assert.equal(Object.hasOwn(gateway.handlers[0].outcomes[0], 'emitAs'), false, 'a plain Emit sends no stated type');
+  const [upload] = model.workloads;
+  assert.deepEqual(upload.mix, [{ event: 'SmallUpload', share: 0.8 }, { event: 'LargeUpload', share: 0.2 }]);
+  assert.equal(upload.completion, 'gateway.done');
+  assert.equal(upload.completionEvent, 'Stored');
+  assert.deepEqual(upload.observations, [{ id: 'failed', output: 'gateway.done', event: 'Failed' }]);
+  assert.deepEqual(model.eventSizes, { Upload: 2000, LargeUpload: 5000000 });
+
+  assert.equal(printArchitectureDsl(model, library), eventLibrary, 'Event lines come first, then the guard, then the sends');
+  assert.equal(printArchitectureDsl(model, workload), eventWorkloads, 'Mix lines follow RequestClass and precede Start');
+  assert.deepEqual(parseDesignDsl(printDesignDsl(model)), model);
+});
+
+test('text: "Event X Is A, B;" keeps the parents\' order', async () => {
+  const { applyArchitectureDsl, printArchitectureDsl } = await api();
+  const base = await example('relay');
+  for (const parents of [['Large', 'Failed'], ['Failed', 'Large']]) {
+    const declarations = `Library {\n  Event Large;\n  Event Failed;\n  Event LargeFailure Is ${parents.join(', ')};\n`;
+    const source = printArchitectureDsl(base, library).replace('Library {\n', declarations);
+    const changed = applyArchitectureDsl(base, library, source);
+    assert.deepEqual(changed.eventTypes, [{ id: 'Large', parents: [] }, { id: 'Failed', parents: [] }, { id: 'LargeFailure', parents }]);
+    assert.equal(printArchitectureDsl(changed, library), source);
+  }
+});
+
+test('text: an undeclared or impossible type is an error on its line and column', async () => {
+  const { parseDesignDsl, ArchitectureDslError } = await api();
+  const design = uploadDesign();
+  /** Replace `before` once in the design and expect a refusal at the first character of `token` on that line. */
+  function refused(before, after, token, message) {
+    const source = design.replace(before, after);
+    assert.notEqual(source, design, before);
+    const lineIndex = source.split('\n').findIndex(line => line.includes(after.split('\n')[0]));
+    const line = source.split('\n')[lineIndex];
+    assert.throws(() => parseDesignDsl(source), error => {
+      assert.ok(error instanceof ArchitectureDslError, String(error));
+      assert.deepEqual([error.line, error.column], [lineIndex + 1, line.indexOf(token) + 1], `${after}: ${error.message}`);
+      assert.match(error.message, message);
+      return true;
+    });
+  }
+  refused('Is LargeUpload;', 'Is HugeUpload;', 'HugeUpload', /declares or a port carries/);
+  refused('Is LargeUpload;', 'Is Stored;', 'Stored', /No Stored can arrive at save/);
+  refused('Emit reply As TimedOut;', 'Emit reply As SmallUpload;', 'SmallUpload', /Send a Reply or one of its subtypes on reply/);
+  refused('Mix LargeUpload 20 %;', 'Mix Failed 20 %;', 'Failed', /Choose Upload or one of its subtypes/);
+  refused('Completion gateway.done Is Stored;', 'Completion gateway.done Is Upload;', 'Upload', /No Upload can leave gateway\.done/);
+  refused('Observe failed At gateway.done Is Failed {}', 'Observe failed At gateway.done Is Missing {}', 'Missing', /declares or a port carries/);
+  refused('Event TimedOut Is Failed;', 'Event TimedOut Is Failed, Unknown;', 'Unknown', /Choose a known event type as a parent/);
+  // One outcome sends an output as one type, so every Emit of it states the same As.
+  const twice = design.replace('Emit reply As TimedOut;', 'Emit reply As TimedOut;\n        Emit reply As Stored;');
+  assert.throws(() => parseDesignDsl(twice), /Send reply as one event type in this outcome/);
+});
+
+test('text: Suggest after "Emit reply As " lists Reply\'s subtypes', async () => {
+  const { parseDesignDsl } = await api();
+  const { readArchitectureDslDraft } = await import('../../js/architecture-studio/studio-dsl-assist.mjs');
+  const model = parseDesignDsl(uploadDesign());
+  const view = { kind: 'behavior', typeId: 'Store' };
+  const draft = 'Behavior Store {\n  Port save Input Upload;\n  Port reply Output Reply;\n  On save { Outcome { Emit reply As ';
+  const labels = source => readArchitectureDslDraft(source, view).suggest(model, source.length)?.options.map(option => option.label);
+  assert.deepEqual(labels(draft), ['Stored', 'Failed', 'TimedOut']);
+  assert.deepEqual(labels(`${draft}T`), ['TimedOut'], 'the typed prefix narrows the subtypes');
+});
+
+test('text: Suggest offers the event types valid at a guard, a mix, a filter and a parent', async () => {
+  const { parseDesignDsl } = await api();
+  const { readArchitectureDslDraft } = await import('../../js/architecture-studio/studio-dsl-assist.mjs');
+  const model = parseDesignDsl(uploadDesign());
+  const labels = (view, source) => readArchitectureDslDraft(source, view).suggest(model, source.length)?.options.map(option => option.label);
+  const behavior = { kind: 'behavior', typeId: 'Store' };
+  // Is in On: the types that can occur together with the input's Upload, so no Reply.
+  assert.deepEqual(labels(behavior, 'Behavior Store {\n  Port save Input Upload;\n  On save { Is ').sort(), ['LargeUpload', 'SmallUpload', 'Upload']);
+  const workloads = { kind: 'workload' };
+  // Mix: the target's Upload or one of its subtypes.
+  assert.deepEqual(labels(workloads, 'Workloads {\n  Workload upload {\n    Target gateway.upload;\n    Mix ').sort(), ['LargeUpload', 'SmallUpload', 'Upload']);
+  // Completion and Observe: the types that can leave gateway.done, a Reply output.
+  const replies = ['Failed', 'Reply', 'Stored', 'TimedOut'];
+  assert.deepEqual(labels(workloads, 'Workloads {\n  Workload upload {\n    Completion gateway.done Is ').sort(), replies);
+  assert.deepEqual(labels(workloads, 'Workloads {\n  Workload upload {\n    Observe late At gateway.done Is ').sort(), replies);
+  // A parent: any known type that is not the declared type or one of its subtypes, so no cycle.
+  const draft = eventLibrary.replace('Event Failed Is Reply;', 'Event Failed Is ;');
+  const caret = draft.indexOf('Is ;') + 3;
+  const parents = readArchitectureDslDraft(draft, { kind: 'library' }).suggest(model, caret).options.map(option => option.label);
+  assert.ok(parents.includes('Reply') && parents.includes('Upload'), parents.join());
+  assert.ok(!parents.includes('Failed') && !parents.includes('TimedOut'), parents.join());
+});
+
+test('text: every example round-trips through its whole document and through each view', async () => {
+  const { applyArchitectureDsl, parseDesignDsl, printArchitectureDsl, printDesignDsl } = await api();
+  const { studioExamples } = await examples;
+  for (const { id, model: shipped } of studioExamples) {
+    const model = JSON.parse(JSON.stringify(shipped));
+    assert.deepEqual(parseDesignDsl(printDesignDsl(model)), model, `${id} document`);
+    for (const view of [topology, deployment, workload, library, ...model.types.map(type => ({ kind: 'behavior', typeId: type.id }))]) {
+      assert.deepEqual(applyArchitectureDsl(model, view, printArchitectureDsl(model, view)), model, `${id} ${view.kind} ${view.typeId ?? ''}`);
+    }
+  }
+  assert.ok(studioExamples.some(({ model }) => model.eventTypes), 'an example with event types round-trips too');
+});

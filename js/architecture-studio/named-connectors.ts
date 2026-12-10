@@ -1,6 +1,7 @@
 import type { AssemblyDefinition, AssemblyExpansion } from './assembly.ts';
 import type { ArchitectureModel, ComponentType, ModelIssue } from './contracts.ts';
 import { missingHandlerIssue } from './model.mjs';
+import { EventTypeOrder } from './event-types.ts';
 import { classifyElements, connectorElements, elementIssues, elementPipeline, presetElements, settingTargets } from './connector-elements.ts';
 import type { ConnectorElement } from './connector-elements.ts';
 import { isMonitoringKind, isWatchedAttachment, monitoringIssues, monitoringLegs, watchRules, withWatchdogTimeout } from './watch.ts';
@@ -184,7 +185,7 @@ function checkSettings(value: unknown, elements: readonly ConnectorElement[], ki
   return valid;
 }
 
-function checkRoles(value: unknown, protocol: Protocol, path: string, report: Report): ConnectorRole[] {
+function checkRoles(value: unknown, protocol: Protocol, path: string, order: EventTypeOrder, report: Report): ConnectorRole[] {
   const roles: ConnectorRole[] = [];
   const names = new Set<string>();
   for (const [role, field] of records(value, path, report, protocol.roles.length)) {
@@ -202,7 +203,10 @@ function checkRoles(value: unknown, protocol: Protocol, path: string, report: Re
   }
   for (const input of roles.filter(role => role.direction === 'input')) {
     const output = roles.find(role => role.direction === 'output' && role.phase === input.phase);
-    if (output && output.event !== input.event) report(path, 'The input and output for the same phase must carry the same event type.');
+    if (output && !order.conforms(input.event, output.event)) {
+      report(path, order.declared ? 'The input role\'s event type must be the output role\'s type or one of its subtypes.'
+        : 'The input and output for the same phase must carry the same event type.');
+    }
   }
   return roles;
 }
@@ -216,7 +220,7 @@ function checkElements(value: unknown, protocol: Protocol, path: string, report:
   return issues.length === 0;
 }
 
-function readTypes(value: unknown, report: Report): Map<string, ConnectorType> {
+function readTypes(value: unknown, order: EventTypeOrder, report: Report): Map<string, ConnectorType> {
   const result = new Map<string, ConnectorType>();
   for (const [record, path] of records(value === undefined ? [] : value, 'connectorTypes', report)) {
     const { id: name, kind: program, roles, settings, elements } = record;
@@ -229,7 +233,7 @@ function readTypes(value: unknown, report: Report): Map<string, ConnectorType> {
       continue;
     }
     const descriptor = namedConnectorProtocols[program];
-    const fields = checkRoles(roles, descriptor, `${path}.roles`, report);
+    const fields = checkRoles(roles, descriptor, `${path}.roles`, order, report);
     if (elements !== undefined && isMonitoringKind(program)) report(`${path}.elements`, watchRules.fixedElements);
     const authored = elements !== undefined && !isMonitoringKind(program) && checkElements(elements, descriptor, `${path}.elements`, report)
       ? elements : undefined;
@@ -262,7 +266,19 @@ function attachmentPort(members: MemberSignatures, endpoint: unknown): PortSigna
   return extra === undefined ? members.get(member)?.get(port) : undefined;
 }
 
-function readAttachments(value: unknown, type: ConnectorType, members: MemberSignatures, connector: { name: string; path: string }, report: Report) {
+/** Attaching to an input-direction role sends a member output's messages; an output-direction role delivers to a member input. */
+function attachmentRefusal(roleName: string, role: ConnectorRole, endpoint: string, port: PortSignature, order: EventTypeOrder) {
+  const required = role.direction === 'input' ? 'output' : 'input';
+  const fits = port.direction === required
+    && (required === 'output' ? order.conforms(port.event, role.event) : order.conforms(role.event, port.event));
+  if (fits) return undefined;
+  const wanted = !order.declared ? `carrying ${role.event}`
+    : required === 'output' ? `carrying ${role.event} or one of its subtypes` : `accepting ${role.event} or one of its supertypes`;
+  return `${roleName} requires a component ${required} ${wanted}. ${endpoint} is an ${port.direction} carrying ${port.event}. Choose a matching port for this attachment.`;
+}
+
+function readAttachments(value: unknown, type: ConnectorType, members: MemberSignatures, connector: { name: string; path: string },
+  order: EventTypeOrder, report: Report) {
   const roles = new Map(type.roles.map(role => [role.id, role]));
   const subscribes = elementPipeline(connectorElements(type)).distribute.to === 'matching';
   const attachments: ResolvedConnectorAttachment[] = [];
@@ -281,8 +297,9 @@ function readAttachments(value: unknown, type: ConnectorType, members: MemberSig
       report(`${field}.endpoint`, `Connect ${roleName} to an existing component ${required} that carries ${role.event}.`);
       continue;
     }
-    if (port.direction !== required || port.event !== role.event) {
-      report(`${field}.endpoint`, `${roleName} requires a component ${required} carrying ${role.event}. ${endpoint} is an ${port.direction} carrying ${port.event}. Choose a matching port for this attachment.`);
+    const refusal = attachmentRefusal(roleName, role, endpoint, port, order);
+    if (refusal) {
+      report(`${field}.endpoint`, refusal);
       continue;
     }
     if (endpoints.has(endpoint)) report(`${field}.endpoint`, 'Attach this member port only once to this connector.');
@@ -385,7 +402,7 @@ function checkCallPairing(name: string, field: string, roles: readonly Connector
 }
 
 function readScope(scope: Scope, members: MemberSignatures, types: Map<string, ConnectorType>, path: string, report: Report,
-  componentTypes: ReadonlyMap<string, ComponentType>, forRun: boolean) {
+  componentTypes: ReadonlyMap<string, ComponentType>, forRun: boolean, order: EventTypeOrder) {
   const memberTypes = new Map(scope.instances.map(instance => [instance.id, componentTypes.get(instance.type)]));
   const names = new Set([...members.keys(), ...scope.connections.map(connection => connection.id)]);
   const outputs = new Set(scope.connections.map(connection => connection.from));
@@ -406,7 +423,7 @@ function readScope(scope: Scope, members: MemberSignatures, types: Map<string, C
     const overrides = settings !== undefined && checkSettings(settings, connectorElements(type), type.kind, `${item}.settings`, report)
       ? settings : undefined;
     const connector = { id: name, type: type.id, kind: type.kind, path: item, elements: connectorElements(type, overrides),
-      attachments: readAttachments(attachments, type, members, { name, path: `${item}.attachments` }, report) };
+      attachments: readAttachments(attachments, type, members, { name, path: `${item}.attachments` }, order, report) };
     if (isMonitoringKind(type.kind)) {
       for (const message of monitoringIssues(connector, member => memberTypes.get(member), forRun)) report(`${item}.attachments`, message);
     } else checkedCounts(connector, type.roles, report, false);
@@ -468,12 +485,13 @@ export function compileNamedConnectors(model: ArchitectureModel, expansion: Asse
   if (model.connectorTypes === undefined && model.connectorInstances === undefined && !model.assemblyLibrary?.some(item => item.connectorInstances !== undefined)) {
     return { active, issues };
   }
-  const types = readTypes(model.connectorTypes, report);
+  const order = EventTypeOrder.of(model);
+  const types = readTypes(model.connectorTypes, order, report);
   const members = signatures(model);
   const componentTypes = new Map(model.types.map(type => [type.id, type]));
-  const root = readScope(model, members(model), types, '', report, componentTypes, forRun);
+  const root = readScope(model, members(model), types, '', report, componentTypes, forRun, order);
   for (const [index, definition] of (model.assemblyLibrary ?? []).entries()) {
-    templates.set(definition.id, readScope(definition, members(definition), types, `assemblyLibrary[${index}].`, report, componentTypes, forRun));
+    templates.set(definition.id, readScope(definition, members(definition), types, `assemblyLibrary[${index}].`, report, componentTypes, forRun, order));
   }
   if (issues.length) return { active, issues };
   active.push(...expandConnectors(root, [], expansion));

@@ -1,5 +1,6 @@
-import { validateArchitecture } from './analysis.mjs';
+import { eventTypeOrder, validateArchitecture } from './analysis.mjs';
 import { diagramAdd, diagramConnect, diagramHandle } from './diagram-commands.mjs';
+import { eventsMeet } from './diagram-port-contract.mjs';
 import { diagramScope, diagramSnapshot } from './diagram-projection.mjs';
 import { isNetworkPort, networkIn, networkOut } from './diagram-network.mjs';
 
@@ -74,8 +75,9 @@ function prepareCandidate(model, view, anchor, tool) {
   const added = diagramAdd(model, placement, tool.id, selection, { wireBehavior: false });
   matchEvent(added.model, view, anchor, tool, added);
   const node = diagramSnapshot(added.model, view).nodes.find(candidate => candidate.id === added.select.id);
+  const order = eventTypeOrder(added.model);
   const ports = node.ports.filter(port => port.direction === opposite(anchor.port.direction)
-    && (!port.event || !anchor.port.event || port.event === anchor.port.event || adaptsEvent(tool))
+    && (!port.event || !anchor.port.event || eventsMeet(order, port.direction, anchor.port.event, port.event) || adaptsEvent(tool))
     && (tool.portId === undefined || tool.portId === port.id));
   return { added, ports };
 }

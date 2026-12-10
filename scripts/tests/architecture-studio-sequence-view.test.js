@@ -93,3 +93,15 @@ test('a nonblocking call uses an open arrow and keeps a witnessed return dashed'
   assert.match(messages[0].label, /Nonblocking call/);
   assert.equal(rows[0].label, 'Nonblocking call');
 });
+
+test('a message sent as a more specific event type is labelled with that type, not its port\'s', async () => {
+  const { projectExecutionSequence } = await view;
+  const sample = { workloadId: 'upload', startedAtMs: 0, messages: [
+    { kind: 'arrival', from: null, to: 'edge.read', event: 'Frame', sentAs: 'LargeFrame', timeMs: 0 },
+    { kind: 'async', from: 'edge.work', to: 'api.receive', event: 'Job', timeMs: 2 },
+  ] };
+  const { source, rows } = projectExecutionSequence(sample, participants);
+  const { messages } = sandbox.UMLSequenceDiagram.parse(source);
+  assert.deepEqual(Array.from(messages, message => message.label.split(' · ')[0]), ['LargeFrame', 'Job']);
+  assert.deepEqual(rows.map(row => row.event), ['LargeFrame', 'Job']);
+});

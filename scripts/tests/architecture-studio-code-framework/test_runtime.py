@@ -13,6 +13,7 @@ import random
 import sys
 import unittest
 from contextlib import asynccontextmanager
+from dataclasses import dataclass
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "js" / "architecture-studio" / "code-frameworks" / "python"))
@@ -137,6 +138,69 @@ class TimerContract(unittest.IsolatedAsyncioTestCase):
         for _ in range(3):  # the timer's item is admitted, then handled
             await asyncio.sleep(0)
         self.assertEqual(received, [500])
+
+
+@dataclass(eq=False)
+class Upload:
+    """Event types of a design, as events.py declares them: a LargeUpload is an Upload; a Note is neither."""
+
+    request_id: str | None = None
+
+    @classmethod
+    def of(cls, item: object) -> Upload:
+        return cls(getattr(item, "request_id", None))
+
+
+class LargeUpload(Upload):
+    pass
+
+
+class Note:
+    """An unrelated event type."""
+
+    def __init__(self, request_id: str | None = None) -> None:
+        self.request_id = request_id
+
+    @classmethod
+    def of(cls, item: object) -> Note:
+        return cls(getattr(item, "request_id", None))
+
+
+class Resizer(Component):
+    """Sets two timers for each upload: one to an input of the upload's own type, one to an input of an unrelated type."""
+
+    def __init__(self, received: list[object]) -> None:
+        super().__init__()
+        self.received = received
+
+    async def on_photo(self, upload: Upload) -> None:
+        self.after(5, self.on_again)
+        self.after(5, self.on_note)
+
+    async def on_again(self, upload: Upload) -> None:
+        self.received.append(upload)
+
+    async def on_note(self, note: Note) -> None:
+        self.received.append(note)
+
+
+class TimerTypeContract(unittest.IsolatedAsyncioTestCase):
+    async def test_a_timer_delivers_the_item_handled_as_the_type_of_its_input(self) -> None:
+        platform = FakePlatform()
+        received: list[object] = []
+        resizer = Resizer(received)
+        resizer.platform = platform
+        large = LargeUpload("uploads:1")
+        resizer.admit(resizer.on_photo, large)
+        for _ in range(3):
+            await asyncio.sleep(0)
+        platform.clock.advance_to(5)
+        for _ in range(6):
+            await asyncio.sleep(0)
+        again, note = received
+        self.assertIs(again, large, "a LargeUpload is an Upload, so it passes on as it is")
+        self.assertIs(type(note), Note, "a LargeUpload is no Note, so the timer delivers a new Note")
+        self.assertEqual(note.request_id, "uploads:1", "for the same request")
 
 
 class FailureParameterContract(unittest.TestCase):

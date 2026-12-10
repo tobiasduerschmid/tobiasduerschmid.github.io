@@ -34,7 +34,14 @@ export function diagramLayers(document) {
     markerUnits: 'userSpaceOnUse', refX: '8', refY: '4', orient: 'auto-start-reverse',
   });
   marker.append(svgElement(document, 'path', { class: 'studio-diagram-arrow', d: 'M1 1 L8 4 L1 7' }));
-  definitions.append(marker);
+  // UML's generalization: a hollow triangle at the parent, filled with the paper so the line stops at its base.
+  const generalizationId = `studio-diagram-generalization-${nextDiagram}`;
+  const generalization = svgElement(document, 'marker', {
+    id: generalizationId, viewBox: '0 0 16 16', markerWidth: '16', markerHeight: '16',
+    markerUnits: 'userSpaceOnUse', refX: '15', refY: '8', orient: 'auto',
+  });
+  generalization.append(svgElement(document, 'path', { class: 'studio-diagram-generalization', d: 'M1 1 L15 8 L1 15 Z' }));
+  definitions.append(marker, generalization);
   const boundary = svgElement(document, 'g', { visibility: 'hidden' });
   const boundaryFrame = svgElement(document, 'rect', { class: 'studio-uml-structure-frame' });
   const boundaryTitle = svgElement(document, 'text', { class: 'studio-uml-structure-title' });
@@ -52,7 +59,8 @@ export function diagramLayers(document) {
   nodes.className = 'studio-diagram-nodes';
   stage.append(nodes, edgeControls);
   const idPrefix = `studio-diagram-${nextDiagram}`;
-  return { stage, links, boundary, boundaryFrame, boundaryTitle, routes, preview, guides, placement, edgeControls, nodes, markerId, idPrefix };
+  const markerIds = { arrow: markerId, generalization: generalizationId };
+  return { stage, links, boundary, boundaryFrame, boundaryTitle, routes, preview, guides, placement, edgeControls, nodes, markerId, markerIds, idPrefix };
 }
 
 function textSpan(document, className, text) {
@@ -376,9 +384,12 @@ export function diagramNode(document, node, { idPrefix = 'studio-diagram' } = {}
   return { node, card, label, ports, compartment, dot, annotations };
 }
 
-export function diagramEdge(document, markerId, edge, name) {
+/** A line, its hit area and its caption control. `markerIds` names the arrowhead (`arrow`) and the triangle (`generalization`). */
+export function diagramEdge(document, markerIds, edge, name) {
+  const markerId = markerIds.arrow;
+  const head = edge.notation === 'generalization' ? markerIds.generalization : markerId;
   const route = svgElement(document, 'path', {
-    class: 'studio-diagram-route', 'marker-end': `url(#${markerId})`, 'data-kind': edge.kind,
+    class: 'studio-diagram-route', 'marker-end': `url(#${head})`, 'data-kind': edge.kind,
   });
   if (edge.bidirectional) route.setAttribute('marker-start', `url(#${markerId})`);
   if (edge.notation) route.dataset.notation = edge.notation;

@@ -96,3 +96,25 @@ test('named connector and physical-link completions use typed roles and the curr
   const deployment = 'Deployment { Host DeviceA {} Host DeviceB {} Link live { From DeviceA; To Device¦; } }';
   assert.deepEqual(completion(support, { kind: 'deployment' }, deployment).options.map(row => row.label), ['DeviceB']);
 });
+
+test('connector attachment completions follow the event type order in each role direction', async () => {
+  const { readArchitectureDslDraft } = await import('../../js/architecture-studio/studio-dsl-assist.mjs');
+  const { replyTypesDesign } = require('./helpers/architecture-studio-reply-types.js');
+  const model = replyTypesDesign();
+  model.connectorTypes = [{ id: 'FailedPipe', kind: 'pipe', roles: [
+    { id: 'writer', direction: 'input', event: 'Failed' }, { id: 'reader', direction: 'output', event: 'Failed' }] }];
+  model.connectorInstances = [{ id: 'alerts', type: 'FailedPipe', attachments: [] }];
+  const members = 'Component store : Store; Component gateway : Gateway; Component alarm : Alarm;';
+  const labels = text => {
+    const { source, caret } = atCaret(`System "Reply types" { ${members} Connector alerts : FailedPipe { ${text} } }`);
+    return (readArchitectureDslDraft(source, { kind: 'topology' }).suggest(model, caret)?.options ?? []).map(row => row.label).sort();
+  };
+  // A TimedOut output may write to a Failed role, a Reply output may not; a Failed role reads into a Reply input.
+  assert.deepEqual(labels('Attachment alarm.timeout To alerts.¦;'), ['alerts.writer']);
+  assert.deepEqual(labels('Attachment store.reply To alerts.¦;'), []);
+  assert.deepEqual(labels('Attachment gateway.result To alerts.¦;'), ['alerts.reader']);
+  assert.deepEqual(labels('Attachment alarm.late To alerts.¦;'), []);
+  // From the role: the outputs that send a Failed or a subtype of it.
+  assert.deepEqual(labels('Attachment alarm.¦ To alerts.writer;'), ['alarm.raised', 'alarm.timeout']);
+  assert.deepEqual(labels('Attachment gateway.¦ To alerts.reader;'), ['gateway.result']);
+});

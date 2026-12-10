@@ -4,6 +4,7 @@ import type { Sampling } from './statistics.ts';
 import { milliseconds, ticks } from './simulation-time.ts';
 import { defaultProfile, defaultSizeClass, implicitSiteId, serializationMs } from './network-profiles.mjs';
 import type { Ticks } from './simulation-time.ts';
+import { EventTypeOrder, resolvedEventSizes } from './event-types.ts';
 
 export interface NetworkLink {
   id: string;
@@ -224,11 +225,13 @@ export class PhysicalNetwork {
   #paths = new Map<string, readonly Direction[] | null>();
   #sites?: { of: ReadonlyMap<string, string>; egress: ReadonlyMap<string, Direction> };
 
+  /** A network whose payload sizes are resolved through the event type order: a subtype without a size takes its parents'. */
   static forModel(model: ArchitectureModel): PhysicalNetwork {
-    return usesSites(model) ? PhysicalNetwork.#siteNetwork(model) : new PhysicalNetwork(model.networkLinks, model.eventSizes);
+    const { sizes } = resolvedEventSizes(model, EventTypeOrder.of(model));
+    return usesSites(model) ? PhysicalNetwork.#siteNetwork(model, sizes) : new PhysicalNetwork(model.networkLinks, sizes);
   }
 
-  static #siteNetwork(model: ArchitectureModel): PhysicalNetwork {
+  static #siteNetwork(model: ArchitectureModel, sizes: Record<string, number>): PhysicalNetwork {
     const table = siteTable(model);
     const of = new Map(model.hosts.map(host => [host.id, siteOf(host)]));
     const egress = new Map(model.hosts.map(host => {
@@ -240,7 +243,7 @@ export class PhysicalNetwork {
       { id: `${id}:${from}>${to}`, from, to, latencyMs, bandwidthMbps },
       { id: `${id}:${to}>${from}`, from: to, to: from, latencyMs, bandwidthMbps },
     ]);
-    return new PhysicalNetwork([], model.eventSizes, { connections, of, egress });
+    return new PhysicalNetwork([], sizes, { connections, of, egress });
   }
 
   /** Site ids and host ids may coincide, so only connections between sites enter the routing graph in site mode. */

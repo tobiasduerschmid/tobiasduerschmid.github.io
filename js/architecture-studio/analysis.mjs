@@ -1,420 +1,10 @@
 // Generated from analysis.ts by npm run build:architecture-studio.
 
-// js/architecture-studio/assembly-validation.ts
-var ID = /^[A-Za-z][A-Za-z0-9_-]{0,39}$/;
-var ADDRESS = /^[A-Za-z][A-Za-z0-9_-]{0,39}\.[A-Za-z][A-Za-z0-9_-]{0,39}$/;
-function isRow(value) {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-function isId(value) {
-  return typeof value === "string" && ID.test(value);
-}
-function records(value, path2, report, optional2 = false) {
-  if (value === void 0 && optional2) return [];
-  if (!Array.isArray(value)) {
-    report(path2, "Enter a list.");
-    return [];
-  }
-  const result = [];
-  for (const [index, row3] of value.entries()) {
-    const item = `${path2}[${index}]`;
-    if (isRow(row3)) result.push({ row: row3, path: item });
-    else report(item, "Enter an object.");
-  }
-  return result;
-}
-function named(rows2, report) {
-  const result = /* @__PURE__ */ new Map();
-  for (const entry of rows2) {
-    const { row: row3, path: path2 } = entry;
-    if (!isId(row3.id) || result.has(row3.id)) report(`${path2}.id`, "Enter a unique identifier in this scope.");
-    else result.set(row3.id, entry);
-  }
-  return result;
-}
-function portEvents(ports, report) {
-  const result = /* @__PURE__ */ new Map();
-  for (const [id3, { row: row3, path: path2 }] of ports) {
-    if (isId(row3.event)) result.set(id3, row3.event);
-    else report(`${path2}.event`, "Enter a valid event type.");
-  }
-  return result;
-}
-function primitiveSignatures(model) {
-  const signature = /* @__PURE__ */ new Map();
-  const eventMap = (ports) => new Map((Array.isArray(ports) ? ports : []).filter(isRow).flatMap((port2) => isId(port2.id) && isId(port2.event) ? [[port2.id, port2.event]] : []));
-  for (const type of (Array.isArray(model.types) ? model.types : []).filter(isRow)) {
-    if (isId(type.id)) signature.set(type.id, { input: eventMap(type.inputs), output: eventMap(type.outputs) });
-  }
-  return signature;
-}
-function readRoleNames(value, path2, report) {
-  const roles = /* @__PURE__ */ new Set();
-  if (!Array.isArray(value)) report(path2, "List the assembly host roles.");
-  else value.forEach((role3, index) => {
-    if (!isId(role3) || roles.has(role3)) report(`${path2}[${index}]`, "Enter a unique host role identifier.");
-    else roles.add(role3);
-  });
-  return roles;
-}
-function readScope({ row: row3, path: path2 }, report) {
-  const inputs = named(records(row3.inputs, `${path2}.inputs`, report), report);
-  const outputs = named(records(row3.outputs, `${path2}.outputs`, report), report);
-  for (const [id3, item] of outputs) {
-    if (inputs.has(id3)) report(`${item.path}.id`, "Use distinct input and output names.");
-  }
-  return {
-    hostRoles: readRoleNames(row3.hostRoles, `${path2}.hostRoles`, report),
-    ports: { input: portEvents(inputs, report), output: portEvents(outputs, report) },
-    inputs,
-    outputs,
-    instances: named(records(row3.instances, `${path2}.instances`, report), report),
-    occurrences: named(records(row3.assemblies, `${path2}.assemblies`, report, true), report),
-    connections: named(records(row3.connections, `${path2}.connections`, report), report)
-  };
-}
-function checkHostBindings(occurrence2, enclosing, desired, report) {
-  const { hosts } = occurrence2.row;
-  const path2 = `${occurrence2.path}.hosts`;
-  if (!isRow(hosts)) {
-    report(path2, "Map each declared role to a host in the enclosing scope.");
-    return;
-  }
-  for (const role3 of desired) {
-    const host2 = hosts[role3];
-    if (!Object.hasOwn(hosts, role3) || typeof host2 !== "string" || !enclosing.has(host2)) {
-      report(`${path2}.${role3}`, "Choose a host in the enclosing scope for this role.");
-    }
-  }
-  for (const role3 of Object.keys(hosts)) {
-    if (!desired.has(role3)) report(`${path2}.${role3}`, "This assembly does not declare that host role.");
-  }
-}
-function memberPorts(scope, scopes, types, report) {
-  const result = /* @__PURE__ */ new Map();
-  for (const [id3, { row: row3, path: path2 }] of scope.instances) {
-    if (!isId(row3.type) || !types.has(row3.type)) report(`${path2}.type`, "Choose an existing component type.");
-    else result.set(id3, types.get(row3.type));
-    if (typeof row3.host !== "string" || !scope.hostRoles.has(row3.host)) report(`${path2}.host`, "Choose a host role in this scope.");
-    if (typeof row3.queue !== "number" || !Number.isInteger(row3.queue) || row3.queue < 0 || row3.queue > 1e4) {
-      report(`${path2}.queue`, "Enter a queue capacity from 0 to 10000.");
-    }
-  }
-  for (const [id3, occurrence2] of scope.occurrences) {
-    if (scope.instances.has(id3)) report(`${occurrence2.path}.id`, "An instance or occurrence already uses this identifier.");
-    const definition = occurrence2.row.definition;
-    const nested = isId(definition) && scopes.get(definition);
-    if (!nested) report(`${occurrence2.path}.definition`, "Choose an existing assembly definition.");
-    else {
-      result.set(id3, nested.ports);
-      checkHostBindings(occurrence2, scope.hostRoles, nested.hostRoles, report);
-    }
-  }
-  return result;
-}
-function endpointEvent(address, direction2, members2, path2, report) {
-  if (typeof address === "string" && ADDRESS.test(address)) {
-    const [member, port2] = address.split(".");
-    const event = members2.get(member)?.[direction2].get(port2);
-    if (event !== void 0) return event;
-  }
-  report(path2, `Choose a ${direction2} port in this scope.`);
-  return void 0;
-}
-function checkBoundary(ports, direction2, members2, report) {
-  const field2 = direction2 === "input" ? "to" : "from";
-  for (const { row: row3, path: path2 } of ports.values()) {
-    const event = endpointEvent(row3[field2], direction2, members2, `${path2}.${field2}`, report);
-    if (event && isId(row3.event) && event !== row3.event) report(`${path2}.event`, "The boundary and bound port must carry the same event type.");
-  }
-}
-function checkConnections(connections, members2, report) {
-  for (const { row: row3, path: path2 } of connections.values()) {
-    const from = endpointEvent(row3.from, "output", members2, `${path2}.from`, report);
-    const to = endpointEvent(row3.to, "input", members2, `${path2}.to`, report);
-    if (from && to && from !== to) report(path2, "Both ports must carry the same event type.");
-    if (row3.mode !== "queue" && row3.mode !== "call" && row3.mode !== "dispatch") report(`${path2}.mode`, "Choose queued, blocking call, or dispatch.");
-    if (typeof row3.delayMs !== "number" || !Number.isFinite(row3.delayMs) || row3.delayMs < 0 || row3.delayMs > 1e12) {
-      report(`${path2}.delayMs`, "Enter a finite delay in milliseconds from 0 to one trillion.");
-    }
-    if (row3.weight !== void 0 && (row3.mode !== "dispatch" || typeof row3.weight !== "number" || !Number.isFinite(row3.weight) || row3.weight <= 0 || row3.weight > 1e12)) {
-      report(`${path2}.weight`, "Give a dispatch connection a positive finite weight of at most one trillion.");
-    }
-  }
-}
-function checkRecursion(scopes, report) {
-  const complete = /* @__PURE__ */ new Set();
-  const chain = /* @__PURE__ */ new Set();
-  function visit(id3) {
-    if (complete.has(id3)) return;
-    chain.add(id3);
-    for (const { row: row3, path: path2 } of scopes.get(id3).occurrences.values()) {
-      const next = row3.definition;
-      if (typeof next !== "string" || !scopes.has(next)) continue;
-      if (chain.has(next)) report(`${path2}.definition`, "An assembly library cannot recursively contain itself.");
-      else visit(next);
-    }
-    chain.delete(id3);
-    complete.add(id3);
-  }
-  for (const id3 of scopes.keys()) visit(id3);
-}
-function checkAssemblySource(model) {
-  const issues = [];
-  const definitions = /* @__PURE__ */ new Map();
-  const report = (path2, message) => {
-    issues.push({ path: path2, message });
-  };
-  const declared = named(records(model.assemblyLibrary, "assemblyLibrary", report, true), report);
-  const scopes = /* @__PURE__ */ new Map();
-  if (declared.size > 96) report("assemblyLibrary", "Keep the library within 96 definitions.");
-  if (issues.some((issue) => issue.path === "assemblyLibrary")) return { issues, definitions };
-  for (const [id3, item] of declared) {
-    const { row: row3, path: path2 } = item;
-    if (row3.kind !== "component" && row3.kind !== "connector") report(`${path2}.kind`, "Choose a component or connector definition.");
-    if (row3.label !== void 0 && typeof row3.label !== "string") report(`${path2}.label`, "Enter a text label.");
-    scopes.set(id3, readScope(item, report));
-    definitions.set(id3, { definition: row3, path: path2 });
-  }
-  checkRecursion(scopes, report);
-  const types = primitiveSignatures(model);
-  for (const scope of scopes.values()) {
-    const members2 = memberPorts(scope, scopes, types, report);
-    checkBoundary(scope.inputs, "input", members2, report);
-    checkBoundary(scope.outputs, "output", members2, report);
-    checkConnections(scope.connections, members2, report);
-  }
-  const rootOccurrences = named(records(model.assemblies, "assemblies", report, true), report);
-  const rootInstances = new Set((Array.isArray(model.instances) ? model.instances : []).filter(isRow).map((instance) => instance.id));
-  const hosts = new Set((Array.isArray(model.hosts) ? model.hosts : []).filter(isRow).map((host2) => host2.id).filter(isId));
-  for (const [id3, occurrence2] of rootOccurrences) {
-    if (rootInstances.has(id3)) report(`${occurrence2.path}.id`, "A top-level instance already uses this identifier.");
-    const definition = occurrence2.row.definition;
-    const scope = isId(definition) && scopes.get(definition);
-    if (!scope) report(`${occurrence2.path}.definition`, "Choose an existing assembly definition.");
-    else checkHostBindings(occurrence2, hosts, scope.hostRoles, report);
-  }
-  return { issues, definitions };
-}
-
-// js/architecture-studio/assembly.ts
-var AssemblyModelError = class extends Error {
-  issues;
-  constructor(issues) {
-    const [first] = issues;
-    super(`${first.path}: ${first.message}`);
-    this.name = "AssemblyModelError";
-    this.issues = issues;
-  }
-};
-var INSTANCE_LIMIT = 64;
-var CONNECTION_LIMIT = 192;
-var OCCURRENCE_LIMIT = INSTANCE_LIMIT + CONNECTION_LIMIT;
-var IDENTIFIER_LENGTH = 40;
-function fail(path2, message) {
-  throw new AssemblyModelError([{ path: path2, message }]);
-}
-function pathHash(path2) {
-  let hash = 2166136261;
-  for (const character of path2) hash = Math.imul(hash ^ character.charCodeAt(0), 16777619);
-  return (hash >>> 0).toString(16).padStart(8, "0");
-}
-function allocateMemberId(scope, local, allocated) {
-  const parts = [...scope, local];
-  const expanded = parts.join("--");
-  const preferred = expanded.length <= IDENTIFIER_LENGTH ? expanded : `${expanded.slice(0, IDENTIFIER_LENGTH - 9)}-${pathHash(parts.join("/"))}`;
-  let id3 = preferred;
-  for (let suffix = 2; allocated.has(id3); suffix += 1) {
-    const ending = `--${suffix}`;
-    id3 = `${preferred.slice(0, IDENTIFIER_LENGTH - ending.length)}${ending}`;
-  }
-  allocated.add(id3);
-  return id3;
-}
-function memberOrigin(origin, localId) {
-  return { ...origin, localId, reference: [...origin.scope, localId].join("/") };
-}
-function boundAddress(address, direction2, members2, path2) {
-  if (typeof address !== "string") fail(path2, "Choose a member and a port in this scope.");
-  const [member, port2, extra] = address.split(".");
-  if (!member || !port2 || extra !== void 0) fail(path2, "Choose a member and a port in this scope.");
-  const instance = members2.instances.get(member);
-  if (instance !== void 0) return `${instance}.${port2}`;
-  const boundary2 = members2.occurrences.get(member)?.[direction2].find((candidate) => candidate.id === port2);
-  if (!boundary2) fail(path2, `Choose an ${direction2 === "inputs" ? "input" : "output"} exposed by an assembly or instance in this scope.`);
-  return boundary2.address;
-}
-function expandInstance(instance, roles, origin, state) {
-  const { scope, path: path2 } = origin;
-  if (state.instances.length >= INSTANCE_LIMIT) fail(path2, `The expanded design exceeds ${INSTANCE_LIMIT} component instances.`);
-  const id3 = allocateMemberId(scope, instance.id, state.allocatedInstances);
-  const host2 = roles.get(instance.host);
-  const streamId = [...scope, instance.streamId ?? instance.id].join("/");
-  const result = { ...instance, id: id3, host: host2, streamId };
-  state.instances.push(result);
-  state.records.instances[id3] = memberOrigin(origin, instance.id);
-  return id3;
-}
-function expandConnection(connection, members2, origin, state) {
-  const { scope, path: path2 } = origin;
-  if (state.connections.length >= CONNECTION_LIMIT) fail(path2, `The expanded design exceeds ${CONNECTION_LIMIT} connections.`);
-  const id3 = scope.length ? allocateMemberId(scope, connection.id, state.allocatedConnections) : connection.id;
-  const from = boundAddress(connection.from, "outputs", members2, `${path2}.from`);
-  const to = boundAddress(connection.to, "inputs", members2, `${path2}.to`);
-  const weight2 = connection.weight ?? dispatchWeight(connection, from, state);
-  state.connections.push({ ...connection, id: id3, from, to, ...weight2 !== void 0 && { weight: weight2 } });
-  state.records.connections[id3] = { ...memberOrigin(origin, connection.id), from: connection.from, to: connection.to };
-}
-function dispatchWeight(connection, from, state) {
-  if (connection.mode !== "dispatch") return void 0;
-  const [owner2, output] = from.split(".");
-  const instance = state.instances.find((item) => item.id === owner2);
-  const routes = instance && state.types.get(instance.type)?.routes;
-  if (!Array.isArray(routes)) return void 0;
-  const weight2 = routes.find((route3) => route3?.output === output)?.weights?.[connection.to];
-  return typeof weight2 === "number" && weight2 > 0 && weight2 <= 1e12 ? weight2 : void 0;
-}
-function expandBoundary(definition, members2) {
-  const { path: path2 } = definition;
-  const { inputs, outputs } = definition.definition;
-  return {
-    inputs: inputs.map(({ id: id3, event, to }, i) => ({
-      id: id3,
-      event,
-      address: boundAddress(to, "inputs", members2, `${path2}.inputs[${i}].to`),
-      path: `${path2}.inputs[${i}]`
-    })),
-    outputs: outputs.map(({ id: id3, event, from }, i) => ({
-      id: id3,
-      event,
-      address: boundAddress(from, "outputs", members2, `${path2}.outputs[${i}].from`),
-      path: `${path2}.outputs[${i}]`
-    }))
-  };
-}
-function expandOccurrence(occurrence2, enclosing, origin, state) {
-  const { scope, path: path2 } = origin;
-  state.entered += 1;
-  if (state.entered > OCCURRENCE_LIMIT) fail(path2, `The expanded design exceeds ${OCCURRENCE_LIMIT} assembly occurrences.`);
-  const template2 = state.definitions.get(occurrence2.definition);
-  const { definition } = template2;
-  const roles = new Map(definition.hostRoles.map((role3) => [role3, enclosing.get(occurrence2.hosts[role3])]));
-  const members2 = { instances: /* @__PURE__ */ new Map(), occurrences: /* @__PURE__ */ new Map() };
-  for (const [index, instance] of definition.instances.entries()) {
-    const id4 = expandInstance(instance, roles, { scope, path: `${template2.path}.instances[${index}]` }, state);
-    members2.instances.set(instance.id, id4);
-  }
-  for (const [index, child] of (definition.assemblies ?? []).entries()) {
-    const childOrigin = { scope: [...scope, child.id], path: `${template2.path}.assemblies[${index}]` };
-    members2.occurrences.set(child.id, expandOccurrence(child, roles, childOrigin, state));
-  }
-  for (const [index, connection] of definition.connections.entries()) {
-    expandConnection(connection, members2, { scope, path: `${template2.path}.connections[${index}]` }, state);
-  }
-  const id3 = scope.join("/");
-  const result = {
-    ...origin,
-    id: id3,
-    definition: definition.id,
-    kind: definition.kind,
-    ...definition.label !== void 0 && { label: definition.label },
-    hosts: Object.fromEntries(roles),
-    ...expandBoundary(template2, members2)
-  };
-  state.occurrences.push(result);
-  state.records.occurrences[id3] = origin;
-  return result;
-}
-function expandWorkload(workload2, members2, path2) {
-  return {
-    ...workload2,
-    target: boundAddress(workload2.target, "inputs", members2, `${path2}.target`),
-    completion: boundAddress(workload2.completion, "outputs", members2, `${path2}.completion`),
-    ...Array.isArray(workload2.assertions) && {
-      assertions: workload2.assertions.map((assertion2, index) => assertion2 && typeof assertion2 === "object" ? {
-        ...assertion2,
-        output: boundAddress(assertion2.output, "outputs", members2, `${path2}.assertions[${index}].output`)
-      } : assertion2)
-    },
-    ...Array.isArray(workload2.observations) && {
-      observations: workload2.observations.map((observation2, index) => observation2 && typeof observation2 === "object" ? {
-        ...observation2,
-        output: boundAddress(observation2.output, "outputs", members2, `${path2}.observations[${index}].output`)
-      } : observation2)
-    }
-  };
-}
-var emptySourceMap = () => ({
-  instances: /* @__PURE__ */ Object.create(null),
-  connections: /* @__PURE__ */ Object.create(null),
-  occurrences: /* @__PURE__ */ Object.create(null)
-});
-function elaborateAssemblies(model) {
-  const { assemblyLibrary, assemblies, ...remaining } = model;
-  const sourceMap = emptySourceMap();
-  for (const [index, instance] of (Array.isArray(model.instances) ? model.instances : []).entries()) {
-    if (instance && typeof instance.id === "string") {
-      sourceMap.instances[instance.id] = memberOrigin({ scope: [], path: `instances[${index}]` }, instance.id);
-    }
-  }
-  for (const [index, connection] of (Array.isArray(model.connections) ? model.connections : []).entries()) {
-    if (connection && typeof connection.id === "string") {
-      sourceMap.connections[connection.id] = {
-        ...memberOrigin({ scope: [], path: `connections[${index}]` }, connection.id),
-        from: connection.from,
-        to: connection.to
-      };
-    }
-  }
-  if (assemblyLibrary === void 0 && assemblies === void 0) return { model, occurrences: [], sourceMap };
-  const { issues, definitions } = checkAssemblySource(model);
-  if (issues.length) throw new AssemblyModelError(issues);
-  if (!assemblies?.length) return { model: remaining, occurrences: [], sourceMap };
-  const { instances, hosts, connections, workloads: workloads2 } = remaining;
-  if (!Array.isArray(instances) || !Array.isArray(hosts) || !Array.isArray(connections) || !Array.isArray(workloads2)) {
-    fail("assemblies", "Provide the top-level instance, host, connection, and workload lists.");
-  }
-  const members2 = { instances: /* @__PURE__ */ new Map(), occurrences: /* @__PURE__ */ new Map() };
-  for (const [index, instance] of instances.entries()) {
-    if (!instance || typeof instance.id !== "string") fail(`instances[${index}]`, "Enter a component instance with an identifier.");
-    members2.instances.set(instance.id, instance.id);
-  }
-  const roles = new Map(hosts.filter((host2) => host2 && typeof host2.id === "string").map((host2) => [host2.id, host2.id]));
-  const state = {
-    definitions,
-    types: new Map(Array.isArray(remaining.types) ? remaining.types.filter((type) => type && typeof type.id === "string").map((type) => [type.id, type]) : []),
-    records: sourceMap,
-    instances: [...instances],
-    connections: [],
-    occurrences: [],
-    allocatedInstances: new Set(members2.instances.keys()),
-    allocatedConnections: new Set(connections.filter((link2) => link2 && typeof link2.id === "string").map((link2) => link2.id)),
-    entered: 0
-  };
-  for (const [index, occurrence2] of assemblies.entries()) {
-    const origin = { scope: [occurrence2.id], path: `assemblies[${index}]` };
-    members2.occurrences.set(occurrence2.id, expandOccurrence(occurrence2, roles, origin, state));
-  }
-  for (const [index, connection] of connections.entries()) {
-    if (!connection || typeof connection.id !== "string") fail(`connections[${index}]`, "Enter a connection with an identifier.");
-    expandConnection(connection, members2, { scope: [], path: `connections[${index}]` }, state);
-  }
-  const inputs = workloads2.map((workload2, index) => {
-    if (!workload2 || typeof workload2 !== "object") fail(`workloads[${index}]`, "Enter a workload object.");
-    return expandWorkload(workload2, members2, `workloads[${index}]`);
-  });
-  return {
-    model: { ...remaining, instances: state.instances, connections: state.connections, workloads: inputs },
-    occurrences: state.occurrences,
-    sourceMap
-  };
-}
-
 // js/architecture-studio/studio-dsl-syntax.mjs
 var maximumSourceLength = 2 * 1024 * 1024;
 var maximumFileLength = 8 * 1024 * 1024;
 var maximumDesignBytes = 512 * 1024;
-var byteLength = (text2) => new TextEncoder().encode(text2).length;
+var byteLength = (text3) => new TextEncoder().encode(text3).length;
 var maximumBlockDepth = 32;
 var referencePattern = /^[A-Za-z_@][A-Za-z0-9_.@-]*(?:\/[A-Za-z0-9_.@-]+)*$/;
 var ArchitectureDslError = class extends Error {
@@ -438,19 +28,19 @@ function scanDsl(source, { tolerateEdits = false, skipTrivia = false } = {}) {
   const string = /"(?:[^"\\\r\n]|\\[^\r\n])*(?:"|\\)?/y;
   const name = /[A-Za-z_@][A-Za-z0-9_.@-]*(?:\/[A-Za-z0-9_.@-]+)*/y;
   const number2 = /[+-]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?/y;
-  function advance(text2) {
-    offset += text2.length;
-    const lines = text2.split(/\r\n?|\n/);
+  function advance(text3) {
+    offset += text3.length;
+    const lines = text3.split(/\r\n?|\n/);
     line += lines.length - 1;
-    column = lines.length === 1 ? column + text2.length : lines.at(-1).length + 1;
+    column = lines.length === 1 ? column + text3.length : lines.at(-1).length + 1;
   }
   function match(pattern) {
     pattern.lastIndex = offset;
     return pattern.exec(source)?.[0];
   }
   while (offset < source.length) {
-    let push2 = function(kind2, text2, value = text2) {
-      advance(text2);
+    let push2 = function(kind2, text3, value = text3) {
+      advance(text3);
       if (!skipTrivia || kind2 !== "space" && kind2 !== "comment") tokens.push({ kind: kind2, value, at, start, end: offset });
     };
     var push = push2;
@@ -595,7 +185,7 @@ var DslLocations = class {
 function keyword(value, expected) {
   return typeof value === "string" && value.toLowerCase() === expected.toLowerCase();
 }
-function fail2(message, location, path2) {
+function fail(message, location, path2) {
   throw new ArchitectureDslError(message, location, path2);
 }
 var syntaxArgument = (kind2, details = {}) => [[{ kind: kind2, ...details }]];
@@ -605,7 +195,7 @@ function argumentType(syntax, description, accepts, encode, decode = (token) => 
     syntax,
     read(cursor, path2) {
       const token = cursor.peek();
-      if (!token || !accepts(token)) fail2(`Expected ${description}.`, token?.at ?? cursor.end, path2);
+      if (!token || !accepts(token)) fail(`Expected ${description}.`, token?.at ?? cursor.end, path2);
       cursor.take();
       return decode(token);
     },
@@ -669,6 +259,42 @@ function nullable(type, nullWord) {
     write: (value) => value === null ? [nullWord] : type.write(value)
   };
 }
+function introduced(word, type) {
+  return {
+    syntax: [[], ...type.syntax.map((sequence) => [literalSyntax(word), ...sequence])],
+    describe: (describeToken) => `(${word} ${describeSyntax(type, describeToken)})?`,
+    read(cursor, path2, context) {
+      if (cursor.peek()?.kind !== "word" || !keyword(cursor.peek().value, word)) return void 0;
+      cursor.take();
+      context?.locations.set(path2, cursor.peek()?.at ?? cursor.end);
+      return type.read(cursor, path2, context);
+    },
+    write: (value) => value === void 0 ? [] : [word, ...type.write(value)]
+  };
+}
+var isComma = (token) => token?.kind === "symbol" && token.value === ",";
+function commaSeparated(type, limit) {
+  const [item] = type.syntax;
+  const sequence = (count) => Array.from({ length: count }, (_, index) => index ? [literalSyntax(","), ...item] : item).flat();
+  return {
+    syntax: Array.from({ length: limit }, (_, count) => sequence(count + 1)),
+    describe: (describeToken) => `${describeSyntax(type, describeToken)}, ...`,
+    read(cursor, path2, context) {
+      const values = [];
+      do {
+        if (values.length) cursor.take();
+        const field2 = `${path2}[${values.length}]`;
+        context?.locations.set(field2, cursor.peek()?.at ?? cursor.end);
+        values.push(type.read(cursor, field2, context));
+      } while (isComma(cursor.peek()));
+      return values;
+    },
+    write: (values) => values.map((value, index) => `${type.write(value).join(" ")}${index < values.length - 1 ? "," : ""}`)
+  };
+}
+function describeSyntax(type, describeToken) {
+  return type.describe?.(describeToken) ?? type.syntax.map((sequence) => sequence.map(describeToken).join(" ")).join(" or ");
+}
 function cursorFor(tokens, end) {
   let offset = 0;
   return { peek: () => tokens[offset], take: () => tokens[offset++], end };
@@ -678,7 +304,7 @@ function listOf(type) {
     syntax: syntaxArgument("list", { item: type.syntax[0][0] }),
     read(cursor, path2) {
       const token = cursor.peek();
-      if (token?.kind !== "list") fail2("Expected a list in brackets.", token?.at ?? cursor.end, path2);
+      if (token?.kind !== "list") fail("Expected a list in brackets.", token?.at ?? cursor.end, path2);
       cursor.take();
       return token.value.map((value, index) => type.read(cursorFor([value], value.at), `${path2}[${index}]`));
     },
@@ -694,16 +320,17 @@ function argsOf(note, signature, context, path2) {
   for (const part of signature) {
     if (typeof part === "string") {
       const token = cursor.peek();
-      if (!token || token.kind === "string" || !keyword(token.value, part)) fail2(`Expected ${part}.`, token?.at ?? cursor.end, path2);
+      if (!token || token.kind === "string" || !keyword(token.value, part)) fail(`Expected ${part}.`, token?.at ?? cursor.end, path2);
       cursor.take();
     } else {
       const [key, type] = part;
       const field2 = fieldPath(path2, key);
       context.locations.set(field2, cursor.peek()?.at ?? note.end);
-      values[key] = type.read(cursor, field2);
+      const value = type.read(cursor, field2, context);
+      if (value !== void 0) values[key] = value;
     }
   }
-  if (cursor.peek()) fail2(`Unexpected value in ${note.name}.`, cursor.peek().at, path2);
+  if (cursor.peek()) fail(`Unexpected value in ${note.name}.`, cursor.peek().at, path2);
   return values;
 }
 function printArgs(signature, values) {
@@ -719,10 +346,10 @@ function record(signature = [], slots2, { optionalBody = false } = {}) {
       context.locations.set(path2, note.at);
       const header = argsOf(note, signature, context, path2);
       if (!slots2) {
-        if (note.body !== void 0) fail2(`${note.name} is a single declaration.`, note.end, path2);
+        if (note.body !== void 0) fail(`${note.name} is a single declaration.`, note.end, path2);
         return header;
       }
-      if (note.body === void 0 && !optionalBody) fail2(`${note.name} needs a block in braces.`, note.end, path2);
+      if (note.body === void 0 && !optionalBody) fail(`${note.name} needs a block in braces.`, note.end, path2);
       return { ...header, ...readBody(note, slots2, context, path2) };
     },
     write(name, value) {
@@ -764,26 +391,26 @@ function readBody(note, slots2, context, path2) {
   const explicitEmpty = /* @__PURE__ */ new Set();
   for (const statement of note.body ?? []) {
     const definition = descriptors.get(statement.name.toLowerCase());
-    if (!definition) fail2(`${statement.name} cannot appear inside ${note.name}.`, statement.at, path2);
+    if (!definition) fail(`${statement.name} cannot appear inside ${note.name}.`, statement.at, path2);
     const { name, key, codec, repeat: repeat3, empty } = definition;
     const field2 = fieldPath(path2, key);
     const present = Object.hasOwn(result, key);
-    if (!repeat3 && present || explicitEmpty.has(key)) fail2(`Enter ${name} only once here.`, statement.at, field2);
+    if (!repeat3 && present || explicitEmpty.has(key)) fail(`Enter ${name} only once here.`, statement.at, field2);
     if (!present) context.locations.set(field2, statement.at);
     if (empty && keyword(statement.name, empty)) {
       const values = record([["values", listOf(reference)]]).read(statement, context, field2).values;
-      if (present || values.length) fail2(`Use ${empty} [] only for an empty list.`, statement.at, field2);
+      if (present || values.length) fail(`Use ${empty} [] only for an empty list.`, statement.at, field2);
       explicitEmpty.add(key);
       result[key] = [];
     } else if (repeat3) {
-      const list = result[key] ??= [];
-      list.push(codec.read(statement, context, `${field2}[${list.length}]`));
+      const list2 = result[key] ??= [];
+      list2.push(codec.read(statement, context, `${field2}[${list2.length}]`));
     } else result[key] = codec.read(statement, context, field2);
   }
   for (const { name, key, required: required5, repeat: repeat3 } of slots2) {
     if (!required5 || Object.hasOwn(result, key)) continue;
     if (repeat3) result[key] = [];
-    else fail2(`Add ${name} inside ${note.name}.`, note.end, fieldPath(path2, key));
+    else fail(`Add ${name} inside ${note.name}.`, note.end, fieldPath(path2, key));
   }
   return result;
 }
@@ -810,15 +437,34 @@ var repeat = (empty) => ({ repeat: true, empty });
 var required = { required: true };
 var port = record([id(), ["direction", alternatives("Input", "Output")], id("event", "event")]);
 var timer = record([id("input", "localInput"), "After", ["delayMs", milliseconds]]);
-var outcome = record([], [
+var eventType = symbolReference("eventType");
+var emission = record([id("output", "localOutput"), ["as", introduced("As", eventType)]]);
+var outcomeFields = record([], [
   property("Probability", "probability", number, required),
   property("Duration", "durationMs", milliseconds, required),
-  property("Emit", "emit", symbolReference("localOutput"), many),
+  slot("Emit", "emit", emission, many),
   property("NextState", "nextState", symbolReference("state")),
   slot("Timer", "timers", timer, repeat("Timers"))
 ]);
+var outcome = mapped(outcomeFields, (value, _note, { locations }, path2) => {
+  const sent = /* @__PURE__ */ new Map();
+  const emit = value.emit.map(({ output, as }, index) => {
+    const at = `${path2}.emit[${index}]`;
+    locations.copyPrefix(`${at}.output`, at);
+    if (sent.has(output) && sent.get(output) !== as) {
+      fail(`Send ${output} as one event type in this outcome: give each Emit ${output} the same As.`, locations.get(at), at);
+    }
+    sent.set(output, as);
+    if (as !== void 0) locations.copyPrefix(`${at}.as`, `${path2}.emitAs.${output}`);
+    return output;
+  });
+  const emitAs = Object.fromEntries([...sent].filter(([, as]) => as !== void 0));
+  return Object.keys(emitAs).length ? { ...value, emit, emitAs } : { ...value, emit };
+}, ({ emit, emitAs, ...value }) => ({ ...value, emit: emit.map((output) => ({ output, as: emitAs?.[output] })) }));
 var handler = record([id("input", "localInput")], [
   property("InState", "state", symbolReference("state")),
+  // A rule guard reads *is*: the rule handles a message of this type or a subtype.
+  property("Is", "event", eventType),
   property("RequestClass", "requestClass", symbolReference("requestClass")),
   slot("Outcome", "outcomes", outcome, many)
 ]);
@@ -850,7 +496,7 @@ function instructions(variants) {
       const name = note.args[0];
       const variant = variants[name?.value?.toLowerCase?.()];
       if (!variant || name.kind !== "word" || !Object.hasOwn(variants, name.value.toLowerCase())) {
-        fail2(`Choose ${Object.keys(variants).join(", ")} after ${note.name}.`, name?.at ?? note.end, path2);
+        fail(`Choose ${Object.keys(variants).join(", ")} after ${note.name}.`, name?.at ?? note.end, path2);
       }
       return variant.choose(note).read(note, context, path2);
     },
@@ -892,13 +538,13 @@ var routeFields = record([id("output", "localOutput")], [
   slot("Weight", "weights", weight, repeat("Weights"))
 ]);
 var route = mapped(routeFields, ({ preset, policy: policy2, weights, ...value }, note, { locations }, path2) => {
-  if (preset === void 0 === (policy2 === void 0)) fail2("Choose one library policy with Use or define a Policy block.", note.at, `${path2}.policy`);
+  if (preset === void 0 === (policy2 === void 0)) fail("Choose one library policy with Use or define a Policy block.", note.at, `${path2}.policy`);
   if (preset !== void 0) locations.copyPrefix(`${path2}.preset`, `${path2}.policy`);
   if (!weights) return { ...value, policy: preset ?? policy2 };
   const byDestination = /* @__PURE__ */ new Map();
   for (const [index, item] of weights.entries()) {
     const weightPath = `${path2}.weights[${index}]`;
-    if (byDestination.has(item.destination)) fail2(`Give ${item.destination} only one destination weight.`, locations.get(weightPath), weightPath);
+    if (byDestination.has(item.destination)) fail(`Give ${item.destination} only one destination weight.`, locations.get(weightPath), weightPath);
     byDestination.set(item.destination, item.weight);
     locations.copyPrefix(`${weightPath}.weight`, `${path2}.weights.${item.destination}`);
   }
@@ -939,10 +585,10 @@ var behavior = mapped(componentFields, ({ ports, ...value }, _note, { locations 
   const directions = { Input: "inputs", Output: "outputs" };
   const typedPorts = { inputs: [], outputs: [] };
   for (const [index, { direction: direction2, ...port2 }] of ports.entries()) {
-    const list = directions[direction2];
-    const target = `${fieldPath(path2, list)}[${typedPorts[list].length}]`;
+    const list2 = directions[direction2];
+    const target = `${fieldPath(path2, list2)}[${typedPorts[list2].length}]`;
     locations.copyPrefix(`${fieldPath(path2, "ports")}[${index}]`, target);
-    typedPorts[list].push(port2);
+    typedPorts[list2].push(port2);
   }
   return { ...value, ...typedPorts };
 }, ({ inputs, outputs, ...value }) => ({
@@ -999,7 +645,7 @@ var connectorElement = {
   read(note, context, path2) {
     const [name] = note.args;
     const element = Object.keys(elementBlocks).find((candidate) => name?.kind === "word" && keyword(name.value, candidate));
-    if (!element) fail2(`Name an element: ${Object.keys(elementBlocks).join(", ")}.`, name?.at ?? note.end, path2);
+    if (!element) fail(`Name an element: ${Object.keys(elementBlocks).join(", ")}.`, name?.at ?? note.end, path2);
     return { element, ...elementBlocks[element].read(note, context, path2) };
   },
   write: (name, { element, ...value }) => elementBlocks[element].write(name, value)
@@ -1025,7 +671,7 @@ var namedConnector = mapped(namedFields, ({ id: id3, attachments, ...value }, _n
   attachments: attachments.map((attachment2, index) => {
     if (!attachment2.role.startsWith(`${id3}.`)) {
       const field2 = `${path2}.attachments[${index}].role`;
-      fail2(`Refer to a role owned by ${id3}.`, locations.get(field2), field2);
+      fail(`Refer to a role owned by ${id3}.`, locations.get(field2), field2);
     }
     return { ...attachment2, role: attachment2.role.slice(id3.length + 1) };
   })
@@ -1050,14 +696,14 @@ function splitConnectorDeclarations(codec) {
     const connections = [];
     const connectorInstances = [];
     for (const [index, item] of connectorDeclarations2.entries()) {
-      const list = item.type === void 0 ? connections : connectorInstances;
-      const field2 = list === connections ? "connections" : "connectorInstances";
-      locations.copyPrefix(fieldPath(path2, `connectorDeclarations[${index}]`), fieldPath(path2, `${field2}[${list.length}]`));
-      list.push(item);
+      const list2 = item.type === void 0 ? connections : connectorInstances;
+      const field2 = list2 === connections ? "connections" : "connectorInstances";
+      locations.copyPrefix(fieldPath(path2, `connectorDeclarations[${index}]`), fieldPath(path2, `${field2}[${list2.length}]`));
+      list2.push(item);
     }
     const clearPath = fieldPath(path2, "clearConnectors");
     if (clearConnectors && (clearConnectors.length || connectorInstances.length)) {
-      fail2("Use ConnectorInstances [] only for an empty list of named connectors.", locations.get(clearPath), clearPath);
+      fail("Use ConnectorInstances [] only for an empty list of named connectors.", locations.get(clearPath), clearPath);
     }
     return { ...rest, connections, ...(connectorInstances.length || clearConnectors) && { connectorInstances } };
   }, ({ connections, connectorInstances, ...rest }) => ({
@@ -1155,7 +801,7 @@ var occurrence = mapped(
     const hosts = /* @__PURE__ */ new Map();
     for (const [index, { role: role3, host: host2 }] of bindings.entries()) {
       const authored2 = `${path2}.bindings[${index}]`;
-      if (hosts.has(role3)) fail2(`Bind ${role3} only once for this occurrence.`, locations.get(authored2), `${path2}.hosts.${role3}`);
+      if (hosts.has(role3)) fail(`Bind ${role3} only once for this occurrence.`, locations.get(authored2), `${path2}.hosts.${role3}`);
       hosts.set(role3, host2);
       locations.copyPrefix(`${authored2}.host`, `${path2}.hosts.${role3}`);
     }
@@ -1176,7 +822,7 @@ function scopedAttachments(codec) {
         const authored2 = `${fieldPath(path2, "scopeAttachments")}[${index}]`;
         const { role: role3 } = connectorAttachment.read(statement, context, authored2);
         const connector2 = connectors.get(role3.slice(0, role3.lastIndexOf(".")));
-        if (!connector2) fail2(`No connector in this scope declares ${role3}.`, context.locations.get(`${authored2}.role`), authored2);
+        if (!connector2) fail(`No connector in this scope declares ${role3}.`, context.locations.get(`${authored2}.role`), authored2);
         const queued = pending.get(connector2) ?? [];
         queued.push(statement);
         pending.set(connector2, queued);
@@ -1199,19 +845,19 @@ var connectorFields = record([id()], [
 ]);
 var connector = mapped(connectorFields, ({ id: id3, roles, attachments, ...value }, note, { locations }, path2) => {
   if (roles.length !== 2 || !roles.includes("source") || !roles.includes("destination")) {
-    fail2("Declare Role source and Role destination exactly once on this connector.", note.at, `${path2}.roles`);
+    fail("Declare Role source and Role destination exactly once on this connector.", note.at, `${path2}.roles`);
   }
   const endpoints = {};
   for (const [index, { endpoint, role: role3 }] of attachments.entries()) {
     const authored2 = `${path2}.attachments[${index}]`;
     const field2 = role3 === `${id3}.source` ? "from" : role3 === `${id3}.destination` ? "to" : null;
-    if (!field2) fail2(`Attach to ${id3}.source or ${id3}.destination.`, locations.get(`${authored2}.role`), authored2);
-    if (Object.hasOwn(endpoints, field2)) fail2(`The role ${role3} already has an attachment.`, locations.get(authored2), authored2);
+    if (!field2) fail(`Attach to ${id3}.source or ${id3}.destination.`, locations.get(`${authored2}.role`), authored2);
+    if (Object.hasOwn(endpoints, field2)) fail(`The role ${role3} already has an attachment.`, locations.get(authored2), authored2);
     endpoints[field2] = endpoint;
     locations.copyPrefix(`${authored2}.endpoint`, `${path2}.${field2}`);
   }
   if (endpoints.from === void 0 || endpoints.to === void 0) {
-    fail2(`Attach an output to ${id3}.source and an input to ${id3}.destination.`, note.at, `${path2}.attachments`);
+    fail(`Attach an output to ${id3}.source and an input to ${id3}.destination.`, note.at, `${path2}.attachments`);
   }
   return { id: id3, ...endpoints, ...value };
 }, ({ from, to, ...value }) => ({
@@ -1227,7 +873,7 @@ var boundary = {
     const direction2 = note.args[1];
     if (keyword(direction2?.value, "Input")) return inputBoundary.read(note, context, path2);
     if (keyword(direction2?.value, "Output")) return outputBoundary.read(note, context, path2);
-    fail2("Choose Input or Output for this boundary.", direction2?.at ?? note.end, path2);
+    fail("Choose Input or Output for this boundary.", direction2?.at ?? note.end, path2);
   },
   write(name, value) {
     return (Object.hasOwn(value, "to") ? inputBoundary : outputBoundary).write(name, value);
@@ -1248,10 +894,10 @@ var assemblyFields = record([id()], [
 var representation = scopedAttachments(splitConnectorDeclarations(mapped(assemblyFields, ({ boundaries, ...value }, _note, { locations }, path2) => {
   const ports = { inputs: [], outputs: [] };
   for (const [index, port2] of boundaries.entries()) {
-    const list = Object.hasOwn(port2, "to") ? "inputs" : "outputs";
-    const canonical = `${fieldPath(path2, list)}[${ports[list].length}]`;
+    const list2 = Object.hasOwn(port2, "to") ? "inputs" : "outputs";
+    const canonical = `${fieldPath(path2, list2)}[${ports[list2].length}]`;
     locations.copyPrefix(`${fieldPath(path2, "boundaries")}[${index}]`, canonical);
-    ports[list].push(port2);
+    ports[list2].push(port2);
   }
   return { ...value, ...ports };
 }, ({ inputs, outputs, ...value }) => ({ ...value, boundaries: [...inputs, ...outputs] }))));
@@ -1268,10 +914,10 @@ var styleFields = record(typedId("profile", "styleProfile"), [
   slot("Role", "roles", styleRole, many3)
 ]);
 var style = mapped(styleFields, ({ simpleScope, scope, roles, ...value }, note, { locations }, path2) => {
-  if (simpleScope !== void 0 && scope !== void 0) fail2("Choose Members or a Scope block for this style.", note.at, `${path2}.scope`);
+  if (simpleScope !== void 0 && scope !== void 0) fail("Choose Members or a Scope block for this style.", note.at, `${path2}.scope`);
   const roleMap = /* @__PURE__ */ new Map();
   for (const [index, role3] of roles.entries()) {
-    if (roleMap.has(role3.role)) fail2(`Set the style role ${role3.role} only once.`, locations.get(`${path2}.roles[${index}]`), `${path2}.roles`);
+    if (roleMap.has(role3.role)) fail(`Set the style role ${role3.role} only once.`, locations.get(`${path2}.roles[${index}]`), `${path2}.roles`);
     roleMap.set(role3.role, role3.members);
   }
   const scopeValue = scope ?? simpleScope;
@@ -1307,7 +953,7 @@ var tactic = {
   read(note, context, path2) {
     const name = note.args[2]?.value;
     if (typeof name !== "string" || !Object.hasOwn(tacticFields, name.toLowerCase())) {
-      fail2("Choose increase-waiting-capacity, replicate-and-distribute, or decouple-blocking.", note.args[2]?.at ?? note.end, `${path2}.request.id`);
+      fail("Choose increase-waiting-capacity, replicate-and-distribute, or decouple-blocking.", note.args[2]?.at ?? note.end, `${path2}.request.id`);
     }
     const { id: id3, tactic: tactic2, ...fields } = tacticCodec(name.toLowerCase()).read(note, context, path2);
     context.locations.copyPrefix(`${path2}.tactic`, `${path2}.request.id`);
@@ -1375,7 +1021,7 @@ var deployment = mapped(deploymentFields, ({ eventSizeRecords, ...design }, _not
   for (const [index, { event, bytes }] of eventSizeRecords.entries()) {
     const source = fieldPath(path2, `eventSizeRecords[${index}]`);
     const target = fieldPath(path2, `eventSizes.${event}`);
-    if (sizes.has(event)) fail2(`Give ${event} one payload size.`, locations.get(source), target);
+    if (sizes.has(event)) fail(`Give ${event} one payload size.`, locations.get(source), target);
     sizes.set(event, bytes);
     locations.copyPrefix(`${source}.bytes`, target);
   }
@@ -1389,15 +1035,20 @@ var assertion = record([id("output", "outputEndpoint")], [
   property("Count", "count", number, required4),
   property("Within", "withinMs", milliseconds)
 ]);
-var observation = record([id(), "At", id("output", "outputEndpoint")], [
+var eventType2 = symbolReference("eventType");
+var ofEventType = introduced("Is", eventType2);
+var observation = record([id(), "At", id("output", "outputEndpoint"), ["event", ofEventType]], [
   property("Deadline", "deadlineMs", milliseconds),
   property("RequestClasses", "requestClasses", listOf(symbolReference("requestClass")))
 ], { optionalBody: true });
-var workload = record([id()], [
+var completionOutput = record([id("output", "outputEndpoint"), ["event", ofEventType]]);
+var arrivingEventType = record([id("event", "eventType"), ["share", percentage]]);
+var workloadFields = record([id()], [
   property("Target", "target", symbolReference("inputEndpoint"), required4),
-  property("Completion", "completion", symbolReference("outputEndpoint"), required4),
+  slot("Completion", "completion", completionOutput, required4),
   property("Schedule", "schedule", alternatives("once", "periodic", "poisson"), required4),
   property("RequestClass", "requestClass", symbolReference("requestClass")),
+  slot("Mix", "mix", arrivingEventType, { repeat: true }),
   property("Start", "startMs", milliseconds, required4),
   property("Interval", "intervalMs", nullable(milliseconds, "none")),
   property("Until", "untilMs", nullable(milliseconds, "none")),
@@ -1406,6 +1057,14 @@ var workload = record([id()], [
   slot("Assert", "assertions", assertion, repeat2("Assertions")),
   slot("Observe", "observations", observation, repeat2("Observations"))
 ]);
+var workload = mapped(workloadFields, (value, _note, { locations }, path2) => {
+  const { output, event } = value.completion;
+  const at = fieldPath(path2, "completion");
+  locations.copyPrefix(`${at}.output`, at);
+  if (event === void 0) return { ...value, completion: output };
+  locations.copyPrefix(`${at}.event`, fieldPath(path2, "completionEvent"));
+  return { ...value, completion: output, completionEvent: event };
+}, ({ completion, completionEvent, ...value }) => ({ ...value, completion: { output: completion, event: completionEvent } }));
 var experiment = record([], [
   property("Horizon", "horizonMs", milliseconds, required4),
   property("Replications", "replications", number, required4),
@@ -1417,7 +1076,14 @@ var workloads = record([], [
   slot("Workload", "workloads", workload, many4),
   slot("Experiment", "experiment", experiment, required4)
 ]);
+var mostParents = 8;
+var eventDeclaration = mapped(
+  record([id(), ["parents", introduced("Is", commaSeparated(eventType2, mostParents))]]),
+  ({ id: id3, parents = [] }) => ({ id: id3, parents }),
+  ({ id: id3, parents }) => ({ id: id3, ...parents.length && { parents } })
+);
 var library = record([], [
+  slot("Event", "eventTypes", eventDeclaration, { repeat: true }),
   slot("ComponentType", "types", behavior, many4),
   slot("ConnectorType", "connectorTypes", connectorDefinition, repeat2("ConnectorTypes")),
   slot("Representation", "assemblyLibrary", representation, repeat2("Representations"))
@@ -1434,7 +1100,7 @@ var positions = mapped(
   ({ name, positions: positions2 }, _note, { locations }, path2) => {
     const points = /* @__PURE__ */ new Map();
     for (const [index, { name: member, x, y }] of positions2.entries()) {
-      if (points.has(member)) fail2("Position a member only once per view.", locations.get(`${path2}.positions[${index}]`), path2);
+      if (points.has(member)) fail("Position a member only once per view.", locations.get(`${path2}.positions[${index}]`), path2);
       points.set(member, { x, y });
     }
     return { name, points: Object.fromEntries(points) };
@@ -1444,7 +1110,7 @@ var positions = mapped(
 var layout = mapped(record([], [slot("View", "views", positions, many4)]), ({ views }, _note, { locations }, path2) => {
   const result = /* @__PURE__ */ new Map();
   for (const [index, { name, points }] of views.entries()) {
-    if (result.has(name)) fail2("Declare a layout view only once.", locations.get(`${path2}.views[${index}]`), path2);
+    if (result.has(name)) fail("Declare a layout view only once.", locations.get(`${path2}.views[${index}]`), path2);
     result.set(name, points);
   }
   return Object.fromEntries(result);
@@ -1553,7 +1219,7 @@ function initializeInstances(owner2, previous, firstHost) {
 function applyRepresentation(model, view, parsed, locations) {
   const { owner: owner2, path: path2 } = ownerOf(model, view);
   if (parsed.id !== view.assembly) {
-    fail2(`This view edits Representation ${view.assembly}. Rename definitions in the Library or the diagram.`, locations.get(`${path2}.id`), `${path2}.id`);
+    fail(`This view edits Representation ${view.assembly}. Rename definitions in the Library or the diagram.`, locations.get(`${path2}.id`), `${path2}.id`);
   }
   const oldInstances = owner2.instances;
   for (const key of ["id", "kind", "label", "hostRoles", "inputs", "outputs", "instances", "connections", "assemblies", "connectorInstances"]) {
@@ -1561,8 +1227,9 @@ function applyRepresentation(model, view, parsed, locations) {
   }
   initializeInstances(owner2, oldInstances, owner2.hostRoles[0]);
 }
-function applyLibrary(model, { types, assemblyLibrary, connectorTypes }) {
+function applyLibrary(model, { eventTypes, types, assemblyLibrary, connectorTypes }) {
   const oldDefinitions = new Map((model.assemblyLibrary ?? []).map((item) => [item.id, item]));
+  setOptional(model, "eventTypes", eventTypes);
   model.types = types;
   setOptional(model, "connectorTypes", connectorTypes);
   setOptional(model, "assemblyLibrary", assemblyLibrary);
@@ -1581,8 +1248,8 @@ function applyAllocations(owner2, rows2, locations, parsePath, ownerPath) {
   for (const [position, { instance, host: host2 }] of rows2.entries()) {
     const authored2 = `${parsePath}allocations[${position}]`;
     const index = indexOf.get(instance);
-    if (index === void 0) fail2(`No component ${instance} is declared in this scope.`, locations.get(`${authored2}.instance`), authored2);
-    if (seen.has(instance)) fail2(`Allocate ${instance} only once.`, locations.get(authored2), authored2);
+    if (index === void 0) fail(`No component ${instance} is declared in this scope.`, locations.get(`${authored2}.instance`), authored2);
+    if (seen.has(instance)) fail(`Allocate ${instance} only once.`, locations.get(authored2), authored2);
     seen.add(instance);
     owner2.instances[index].host = host2;
     locations.copyPrefix(`${authored2}.host`, `${ownerPath}instances[${index}].host`);
@@ -1598,9 +1265,9 @@ function applyBindings(model, owner2, rows2, locations, parsePath, ownerPath) {
     const occurrence2 = owner2.assemblies?.[index];
     const definition = model.assemblyLibrary?.find((item) => item.id === occurrence2?.definition);
     if (!role3 || extra !== void 0 || !definition?.hostRoles.includes(role3)) {
-      fail2(`No assembly host role ${memberRole} is declared in this scope.`, locations.get(`${authored2}.memberRole`), authored2);
+      fail(`No assembly host role ${memberRole} is declared in this scope.`, locations.get(`${authored2}.memberRole`), authored2);
     }
-    if (seen.has(memberRole)) fail2(`Bind ${memberRole} only once.`, locations.get(authored2), authored2);
+    if (seen.has(memberRole)) fail(`Bind ${memberRole} only once.`, locations.get(authored2), authored2);
     seen.add(memberRole);
     occurrence2.hosts[role3] = host2;
     locations.copyPrefix(`${authored2}.host`, `${ownerPath}assemblies[${index}].hosts.${role3}`);
@@ -1609,7 +1276,7 @@ function applyBindings(model, owner2, rows2, locations, parsePath, ownerPath) {
 function applyDeployment(model, view, parsed, locations, embeddedPath) {
   const { owner: owner2, path: path2 } = ownerOf(model, view);
   if (view.assembly && parsed.id !== view.assembly) {
-    fail2(`This view edits Deployment ${view.assembly}.`, locations.get(`${path2}.id`), `${path2}.id`);
+    fail(`This view edits Deployment ${view.assembly}.`, locations.get(`${path2}.id`), `${path2}.id`);
   }
   const authoredPath = embeddedPath ?? path2;
   const parsePath = authoredPath ? `${authoredPath}.` : "";
@@ -1640,7 +1307,7 @@ function rejectConflictingPlacements(structure, deployment2, locations) {
     const earlier2 = inlineHosts.get(key);
     if (earlier2 && earlier2.host !== host2) {
       const { line } = locations.get(earlier2.path);
-      fail2(`${key} is assigned to ${earlier2.host} on line ${line} and to ${host2} here. Use one declaration or make the hosts agree.`, locations.get(path2), path2);
+      fail(`${key} is assigned to ${earlier2.host} on line ${line} and to ${host2} here. Use one declaration or make the hosts agree.`, locations.get(path2), path2);
     }
   }
 }
@@ -1649,6 +1316,7 @@ function applySystem(model, parsed, locations, completeDocument) {
   if (completeDocument || parsed.diagramLayout !== void 0) setOptional(model, "diagramLayout", parsed.diagramLayout);
   if (deploymentSection) rejectConflictingPlacements(parsed, deploymentSection, locations);
   if (librarySection) {
+    locations.copyPrefix("librarySection.eventTypes", "eventTypes");
     locations.copyPrefix("librarySection.types", "types");
     locations.copyPrefix("librarySection.connectorTypes", "connectorTypes");
     locations.copyPrefix("librarySection.assemblyLibrary", "assemblyLibrary");
@@ -1679,7 +1347,7 @@ function applyView(model, view, parsed, locations) {
     const { collection, position, declaration, noun } = definitionOf(model, view);
     if (parsed.id !== view.typeId) {
       const path2 = `${collection}[${position}].id`;
-      fail2(`This view edits ${declaration} ${view.typeId}. Rename the ${noun} in the Library or the diagram.`, locations.get(path2), path2);
+      fail(`This view edits ${declaration} ${view.typeId}. Rename the ${noun} in the Library or the diagram.`, locations.get(path2), path2);
     }
     model[collection][position] = parsed;
   } else if (view.assembly) applyRepresentation(model, view, parsed, locations);
@@ -1724,7 +1392,7 @@ function readView(model, view, statements, validate) {
   const next = structuredClone(model);
   applyView(next, view, parsed, locations);
   const [issue] = validate(next);
-  if (issue) fail2(issue.message, locations.get(issue.path), issue.path);
+  if (issue) fail(issue.message, locations.get(issue.path), issue.path);
   return sameDesign(model, next) ? model : next;
 }
 
@@ -1733,8 +1401,8 @@ var VERSION = 1;
 var MAX_TIME_MS = 1e12;
 var MAX_HORIZON_MS = 8e9;
 var MAX_FILE_LENGTH = 512 * 1024;
-var ID2 = /^[A-Za-z][A-Za-z0-9_-]{0,39}$/;
-var ADDRESS2 = /^[A-Za-z][A-Za-z0-9_-]{0,39}\.[A-Za-z][A-Za-z0-9_-]{0,39}$/;
+var ID = /^[A-Za-z][A-Za-z0-9_-]{0,39}$/;
+var ADDRESS = /^[A-Za-z][A-Za-z0-9_-]{0,39}\.[A-Za-z][A-Za-z0-9_-]{0,39}$/;
 var MODES = ["queue", "call", "dispatch"];
 var SCHEDULES = ["once", "periodic", "poisson"];
 var monitoringEvents = Object.freeze({ ping: "Ping", echo: "Echo", heartbeat: "Heartbeat" });
@@ -1743,28 +1411,28 @@ var ON_FAILURE = ["restart", "report"];
 function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
-function isId2(value) {
-  return typeof value === "string" && ID2.test(value);
+function isId(value) {
+  return typeof value === "string" && ID.test(value);
 }
-function rows(list, path2, report, limit = 32) {
-  if (!Array.isArray(list) || list.length > limit) {
+function rows(list2, path2, report, limit = 32) {
+  if (!Array.isArray(list2) || list2.length > limit) {
     report(path2, `Enter a list with at most ${limit} items.`);
     return [];
   }
   const entries = [];
-  for (const [index, row3] of list.entries()) {
+  for (const [index, row4] of list2.entries()) {
     const itemPath = `${path2}[${index}]`;
-    if (isRecord(row3)) entries.push([row3, itemPath]);
+    if (isRecord(row4)) entries.push([row4, itemPath]);
     else report(itemPath, "Enter an object.");
   }
   return entries;
 }
 function indexById(entries, report) {
   const indexed = /* @__PURE__ */ new Map();
-  for (const [row3, path2] of entries) {
-    if (!isId2(row3.id)) report(`${path2}.id`, "Use an identifier up to 40 characters that starts with a letter and contains only letters, digits, underscores, or hyphens.");
-    else if (indexed.has(row3.id)) report(`${path2}.id`, `The identifier ${row3.id} is already in use here.`);
-    else indexed.set(row3.id, row3);
+  for (const [row4, path2] of entries) {
+    if (!isId(row4.id)) report(`${path2}.id`, "Use an identifier up to 40 characters that starts with a letter and contains only letters, digits, underscores, or hyphens.");
+    else if (indexed.has(row4.id)) report(`${path2}.id`, `The identifier ${row4.id} is already in use here.`);
+    else indexed.set(row4.id, row4);
   }
   return indexed;
 }
@@ -1778,10 +1446,10 @@ function checkQuantity(value, path2, report, { positive = false, max = MAX_TIME_
     report(path2, `Enter a finite number ${positive ? "greater than zero" : "at least zero"} and at most ${max}.`);
   }
 }
-function checkPorts(list, path2, report) {
-  const ports = rows(list, path2, report);
+function checkPorts(list2, path2, report) {
+  const ports = rows(list2, path2, report);
   for (const [port2, portPath] of ports) {
-    if (!isId2(port2.event)) report(`${portPath}.event`, "Enter a valid event type identifier.");
+    if (!isId(port2.event)) report(`${portPath}.event`, "Enter a valid event type identifier.");
   }
   return indexById(ports, report);
 }
@@ -1817,7 +1485,7 @@ function checkStates(type, path2, report) {
     report(`${path2}.states`, "Enter up to 32 state identifiers.");
   } else {
     for (const state of type.states ?? []) {
-      if (!isId2(state) || states.has(state)) report(`${path2}.states`, "Use unique state identifiers.");
+      if (!isId(state) || states.has(state)) report(`${path2}.states`, "Use unique state identifiers.");
       else states.add(state);
     }
   }
@@ -1857,9 +1525,9 @@ function checkWatch(watch2, path2, { inputs, outputs }, report) {
     checkPortChoice(inputs, watch2.input, monitoringEvents.heartbeat, `${path2}.input`, "Choose an input with event Heartbeat.", report);
   }
 }
-function checkHeartbeats(list, path2, outputs, report) {
+function checkHeartbeats(list2, path2, outputs, report) {
   const used = /* @__PURE__ */ new Set();
-  for (const [routine, item] of rows(list, path2, report)) {
+  for (const [routine, item] of rows(list2, path2, report)) {
     checkPortChoice(outputs, routine.output, monitoringEvents.heartbeat, `${item}.output`, "Choose an output with event Heartbeat.", report);
     if (used.has(routine.output)) report(`${item}.output`, "Give each output one Heartbeat routine.");
     used.add(routine.output);
@@ -1873,13 +1541,13 @@ function checkPurpose(purpose, path2, report) {
     report(path2, `Write the purpose in at most ${responsibilityLimits.purpose} characters.`);
   }
 }
-function checkResponsibilities(list, path2, report) {
-  if (list === void 0) return;
-  if (Array.isArray(list) && list.length > responsibilityLimits.count) {
+function checkResponsibilities(list2, path2, report) {
+  if (list2 === void 0) return;
+  if (Array.isArray(list2) && list2.length > responsibilityLimits.count) {
     report(path2, `List at most ${responsibilityLimits.count} responsibilities.`);
     return;
   }
-  for (const [responsibility2, item] of rows(list, path2, report)) {
+  for (const [responsibility2, item] of rows(list2, path2, report)) {
     if (!responsibilityKinds.includes(responsibility2.kind)) report(`${item}.kind`, "Choose knows, does or decides.");
     if (!isWritten(responsibility2.text)) report(`${item}.text`, "Write what the component must know, do or decide.");
     else if (responsibility2.text.length > responsibilityLimits.text) {
@@ -1902,10 +1570,10 @@ function checkTypes(types, report) {
     for (const [handler2, item] of rows(type.handlers, `${path2}.handlers`, report)) {
       if (!inputs.has(handler2.input)) report(`${item}.input`, "Choose an input port on this component type.");
       if (handler2.state !== void 0 && !states.has(handler2.state)) report(`${item}.state`, "Choose a declared guard state.");
-      if (handler2.requestClass !== void 0 && !isId2(handler2.requestClass)) {
+      if (handler2.requestClass !== void 0 && !isId(handler2.requestClass)) {
         report(`${item}.requestClass`, "Enter a valid request class identifier.");
       }
-      const guard = JSON.stringify([handler2.input, handler2.state, handler2.requestClass]);
+      const guard = JSON.stringify([handler2.input, handler2.state, handler2.event, handler2.requestClass]);
       if (guards.has(guard)) report(`${item}.input`, "Use one handler for each input and guard. Put its alternatives in that handler.");
       guards.add(guard);
       checkHandler(handler2, item, { inputs, outputs, states }, report);
@@ -1953,7 +1621,7 @@ function indexPorts(instances, types, hosts, report) {
       report(`${path2}.streamId`, "Each instance must have a distinct behavior stream identity.");
     }
     streams.add(stream);
-    if (!definition || !isId2(instance.id)) continue;
+    if (!definition || !isId(instance.id)) continue;
     for (const [id3, port2] of definition.inputs) {
       inputs.set(`${instance.id}.${id3}`, { event: port2.event, typeId: instance.type, hasHandler: definition.handlers.has(id3) });
     }
@@ -1969,7 +1637,7 @@ function missingHandlerIssue(path2, endpoint, typeId, portId, event) {
   };
 }
 function checkEndpoint(ports, address, path2, direction2, report, requireHandler = false) {
-  const port2 = typeof address === "string" && ADDRESS2.test(address) && ports.get(address);
+  const port2 = typeof address === "string" && ADDRESS.test(address) && ports.get(address);
   if (!port2) report(path2, `Choose an existing instance ${direction2} port.`);
   else if (requireHandler && !port2.hasHandler) {
     const issue = missingHandlerIssue(path2, address, port2.typeId, address.split(".")[1], port2.event);
@@ -1991,14 +1659,18 @@ function hasCallCycle(graph) {
   }
   return [...graph.keys()].some(visit);
 }
-function checkConnections2(connections, ports, report, forRun) {
+function sameEventType(from, to) {
+  return from === to ? void 0 : "Both ports must have the same event type.";
+}
+function checkConnections(connections, ports, report, forRun, connectionEvents) {
   indexById(connections, report);
   const routes = /* @__PURE__ */ new Map();
   const calls2 = /* @__PURE__ */ new Map();
   for (const [link2, path2] of connections) {
     const output = checkEndpoint(ports.outputs, link2.from, `${path2}.from`, "output", report);
     const input = checkEndpoint(ports.inputs, link2.to, `${path2}.to`, "input", report, forRun);
-    if (output && input && output.event !== input.event) report(path2, "Both ports must have the same event type.");
+    const refusal = output && input && connectionEvents(output.event, input.event);
+    if (refusal) report(path2, refusal);
     if (!MODES.includes(link2.mode)) report(`${path2}.mode`, "Choose queued, blocking call, or dispatch.");
     checkQuantity(link2.delayMs, `${path2}.delayMs`, report);
     if (link2.weight !== void 0) {
@@ -2028,7 +1700,7 @@ function checkWorkloadObservations(value, outputs, path2, report) {
     checkEndpoint(outputs, observation2.output, `${item}.output`, "output", report);
     if (observation2.deadlineMs !== void 0) checkQuantity(observation2.deadlineMs, `${item}.deadlineMs`, report, { positive: true });
     const { requestClasses } = observation2;
-    if (requestClasses !== void 0 && (!Array.isArray(requestClasses) || requestClasses.length > 32 || requestClasses.some((value2) => !isId2(value2)) || new Set(requestClasses).size !== requestClasses.length)) {
+    if (requestClasses !== void 0 && (!Array.isArray(requestClasses) || requestClasses.length > 32 || requestClasses.some((value2) => !isId(value2)) || new Set(requestClasses).size !== requestClasses.length)) {
       report(`${item}.requestClasses`, "Use up to 32 distinct request class identifiers.");
     }
   }
@@ -2039,7 +1711,7 @@ function checkWorkloads(workloads2, ports, report, forRun, hasWatchdog) {
   for (const [workload2, path2] of workloads2) {
     checkEndpoint(ports.inputs, workload2.target, `${path2}.target`, "input", report, forRun);
     checkEndpoint(ports.outputs, workload2.completion, `${path2}.completion`, "output", report);
-    if (workload2.requestClass !== void 0 && !isId2(workload2.requestClass)) {
+    if (workload2.requestClass !== void 0 && !isId(workload2.requestClass)) {
       report(`${path2}.requestClass`, "Enter a valid request class identifier.");
     }
     if (workload2.assertions !== void 0) {
@@ -2085,7 +1757,7 @@ function checkExperiment(experiment2, report) {
     }
   }
 }
-function validateModel(model, { forRun = false } = {}) {
+function validateModel(model, { forRun = false, connectionEvents = sameEventType } = {}) {
   const issues = [];
   const report = (path2, message, detail = {}) => issues.push({ path: path2, message, ...detail });
   if (!isRecord(model) || model.version !== VERSION) {
@@ -2101,9 +1773,2320 @@ function validateModel(model, { forRun = false } = {}) {
   const instances = rows(model.instances, "instances", report, 64);
   const ports = indexPorts(instances, types, hosts, report);
   const hasWatchdog = instances.some(([instance]) => types.get(instance.type)?.watchdog === true);
-  checkConnections2(rows(model.connections, "connections", report, 192), ports, report, forRun);
+  checkConnections(rows(model.connections, "connections", report, 192), ports, report, forRun, connectionEvents);
   checkWorkloads(rows(model.workloads, "workloads", report), ports, report, forRun, hasWatchdog);
   return issues;
+}
+
+// js/architecture-studio/event-types.ts
+var monitoringEventTypes = new Set(Object.values(monitoringEvents));
+var row = (value) => Boolean(value && typeof value === "object" && !Array.isArray(value));
+var list = (value) => Array.isArray(value) ? value : [];
+var text2 = (value) => typeof value === "string" && value !== "";
+function namedEventTypes(model) {
+  const names = /* @__PURE__ */ new Set();
+  const add = (value) => {
+    if (text2(value)) names.add(value);
+  };
+  for (const declaration of list(model.eventTypes)) if (row(declaration)) add(declaration.id);
+  for (const template2 of [...list(model.types), ...list(model.assemblyLibrary)]) {
+    if (!row(template2)) continue;
+    for (const port2 of [...list(template2.inputs), ...list(template2.outputs)]) if (row(port2)) add(port2.event);
+  }
+  for (const type of list(model.connectorTypes)) {
+    if (row(type)) {
+      for (const role3 of list(type.roles)) if (row(role3)) add(role3.event);
+    }
+  }
+  if (row(model.eventSizes)) Object.keys(model.eventSizes).forEach(add);
+  return names;
+}
+var EventTypeOrder = class _EventTypeOrder {
+  /** True when the design declares at least one event type. */
+  declared;
+  /** Known types: declarations first, in declaration order, then the other names the design uses. */
+  types;
+  #known;
+  #parents = /* @__PURE__ */ new Map();
+  #ancestors = /* @__PURE__ */ new Map();
+  static of(model) {
+    return new _EventTypeOrder(model);
+  }
+  constructor(model) {
+    const declarations = list(model.eventTypes).filter(row);
+    this.declared = declarations.length > 0;
+    for (const { id: id3, parents } of declarations) {
+      if (text2(id3) && !this.#parents.has(id3)) this.#parents.set(id3, [...new Set(list(parents).filter(text2))]);
+    }
+    const types = new Set(namedEventTypes(model));
+    for (const parents of this.#parents.values()) parents.forEach((parent) => types.add(parent));
+    this.types = [...types];
+    this.#known = types;
+  }
+  has(type) {
+    return this.#known.has(type);
+  }
+  /** Direct generalizations, in declared order. */
+  parents(type) {
+    return [...this.#parents.get(type) ?? []];
+  }
+  /** Reflexive and transitive. */
+  isA(type, general) {
+    return this.#ancestorsOf(type).has(general);
+  }
+  /** The type every compatibility test reads: a message of `from` may travel where `to` is expected. */
+  conforms(from, to) {
+    return this.isA(from, to);
+  }
+  /** Some known type is both an `a` and a `b`. */
+  canOccurTogether(a, b) {
+    return a === b || this.types.some((type) => this.isA(type, a) && this.isA(type, b));
+  }
+  /** The unique minimal common ancestor of the types, or null when there is none or more than one. */
+  join(types) {
+    let common;
+    for (const type of types) {
+      const ancestors = this.#ancestorsOf(type);
+      common = common ? new Set([...common].filter((candidate) => ancestors.has(candidate))) : new Set(ancestors);
+    }
+    const minimal = [...common ?? []].filter((candidate) => ![...common].some((other) => other !== candidate && this.isA(other, candidate)));
+    return minimal.length === 1 ? minimal[0] : null;
+  }
+  /** Proper descendants, in declaration order. */
+  subtypes(type) {
+    return this.types.filter((candidate) => candidate !== type && this.isA(candidate, type));
+  }
+  #ancestorsOf(type) {
+    let ancestors = this.#ancestors.get(type);
+    if (!ancestors) {
+      const found = /* @__PURE__ */ new Set();
+      const pending = [type];
+      while (pending.length) {
+        const next = pending.pop();
+        if (found.has(next)) continue;
+        found.add(next);
+        pending.push(...this.#parents.get(next) ?? []);
+      }
+      ancestors = found;
+      this.#ancestors.set(type, ancestors);
+    }
+    return ancestors;
+  }
+};
+function carriedEventType(order, event, expected) {
+  return order.conforms(event, expected) ? event : expected;
+}
+function sentEventType(order, handled, outputEvent, sentAs) {
+  return sentAs ?? carriedEventType(order, handled, outputEvent);
+}
+function joinedEventType(order, branches, roleEvent) {
+  return order.join(branches) ?? roleEvent;
+}
+function resolvedEventSizes(model, order) {
+  const own = row(model.eventSizes) ? model.eventSizes : {};
+  const resolved = /* @__PURE__ */ new Map();
+  const conflicts = [];
+  const visiting = /* @__PURE__ */ new Set();
+  const resolve = (type) => {
+    if (Object.hasOwn(own, type)) return own[type];
+    if (resolved.has(type)) return resolved.get(type);
+    if (visiting.has(type)) return void 0;
+    visiting.add(type);
+    const inherited = order.parents(type).flatMap((from) => {
+      const bytes2 = resolve(from);
+      return bytes2 === void 0 ? [] : [{ from, bytes: bytes2 }];
+    });
+    visiting.delete(type);
+    const distinct = new Set(inherited.map((entry) => entry.bytes));
+    if (distinct.size > 1) conflicts.push({ type, inherited });
+    const bytes = distinct.size === 1 ? inherited[0].bytes : void 0;
+    resolved.set(type, bytes);
+    return bytes;
+  };
+  const sizes = { ...own };
+  for (const type of order.types) {
+    const bytes = resolve(type);
+    if (bytes !== void 0) sizes[type] = bytes;
+  }
+  return { sizes, conflicts };
+}
+
+// js/architecture-studio/assembly-validation.ts
+var ID2 = /^[A-Za-z][A-Za-z0-9_-]{0,39}$/;
+var ADDRESS2 = /^[A-Za-z][A-Za-z0-9_-]{0,39}\.[A-Za-z][A-Za-z0-9_-]{0,39}$/;
+function isRow(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function isId2(value) {
+  return typeof value === "string" && ID2.test(value);
+}
+function records(value, path2, report, optional2 = false) {
+  if (value === void 0 && optional2) return [];
+  if (!Array.isArray(value)) {
+    report(path2, "Enter a list.");
+    return [];
+  }
+  const result = [];
+  for (const [index, row4] of value.entries()) {
+    const item = `${path2}[${index}]`;
+    if (isRow(row4)) result.push({ row: row4, path: item });
+    else report(item, "Enter an object.");
+  }
+  return result;
+}
+function named(rows2, report) {
+  const result = /* @__PURE__ */ new Map();
+  for (const entry of rows2) {
+    const { row: row4, path: path2 } = entry;
+    if (!isId2(row4.id) || result.has(row4.id)) report(`${path2}.id`, "Enter a unique identifier in this scope.");
+    else result.set(row4.id, entry);
+  }
+  return result;
+}
+function portEvents(ports, report) {
+  const result = /* @__PURE__ */ new Map();
+  for (const [id3, { row: row4, path: path2 }] of ports) {
+    if (isId2(row4.event)) result.set(id3, row4.event);
+    else report(`${path2}.event`, "Enter a valid event type.");
+  }
+  return result;
+}
+function primitiveSignatures(model) {
+  const signature = /* @__PURE__ */ new Map();
+  const eventMap = (ports) => new Map((Array.isArray(ports) ? ports : []).filter(isRow).flatMap((port2) => isId2(port2.id) && isId2(port2.event) ? [[port2.id, port2.event]] : []));
+  for (const type of (Array.isArray(model.types) ? model.types : []).filter(isRow)) {
+    if (isId2(type.id)) signature.set(type.id, { input: eventMap(type.inputs), output: eventMap(type.outputs) });
+  }
+  return signature;
+}
+function readRoleNames(value, path2, report) {
+  const roles = /* @__PURE__ */ new Set();
+  if (!Array.isArray(value)) report(path2, "List the assembly host roles.");
+  else value.forEach((role3, index) => {
+    if (!isId2(role3) || roles.has(role3)) report(`${path2}[${index}]`, "Enter a unique host role identifier.");
+    else roles.add(role3);
+  });
+  return roles;
+}
+function readScope({ row: row4, path: path2 }, report) {
+  const inputs = named(records(row4.inputs, `${path2}.inputs`, report), report);
+  const outputs = named(records(row4.outputs, `${path2}.outputs`, report), report);
+  for (const [id3, item] of outputs) {
+    if (inputs.has(id3)) report(`${item.path}.id`, "Use distinct input and output names.");
+  }
+  return {
+    hostRoles: readRoleNames(row4.hostRoles, `${path2}.hostRoles`, report),
+    ports: { input: portEvents(inputs, report), output: portEvents(outputs, report) },
+    inputs,
+    outputs,
+    instances: named(records(row4.instances, `${path2}.instances`, report), report),
+    occurrences: named(records(row4.assemblies, `${path2}.assemblies`, report, true), report),
+    connections: named(records(row4.connections, `${path2}.connections`, report), report)
+  };
+}
+function checkHostBindings(occurrence2, enclosing, desired, report) {
+  const { hosts } = occurrence2.row;
+  const path2 = `${occurrence2.path}.hosts`;
+  if (!isRow(hosts)) {
+    report(path2, "Map each declared role to a host in the enclosing scope.");
+    return;
+  }
+  for (const role3 of desired) {
+    const host2 = hosts[role3];
+    if (!Object.hasOwn(hosts, role3) || typeof host2 !== "string" || !enclosing.has(host2)) {
+      report(`${path2}.${role3}`, "Choose a host in the enclosing scope for this role.");
+    }
+  }
+  for (const role3 of Object.keys(hosts)) {
+    if (!desired.has(role3)) report(`${path2}.${role3}`, "This assembly does not declare that host role.");
+  }
+}
+function memberPorts(scope, scopes, types, report) {
+  const result = /* @__PURE__ */ new Map();
+  for (const [id3, { row: row4, path: path2 }] of scope.instances) {
+    if (!isId2(row4.type) || !types.has(row4.type)) report(`${path2}.type`, "Choose an existing component type.");
+    else result.set(id3, types.get(row4.type));
+    if (typeof row4.host !== "string" || !scope.hostRoles.has(row4.host)) report(`${path2}.host`, "Choose a host role in this scope.");
+    if (typeof row4.queue !== "number" || !Number.isInteger(row4.queue) || row4.queue < 0 || row4.queue > 1e4) {
+      report(`${path2}.queue`, "Enter a queue capacity from 0 to 10000.");
+    }
+  }
+  for (const [id3, occurrence2] of scope.occurrences) {
+    if (scope.instances.has(id3)) report(`${occurrence2.path}.id`, "An instance or occurrence already uses this identifier.");
+    const definition = occurrence2.row.definition;
+    const nested = isId2(definition) && scopes.get(definition);
+    if (!nested) report(`${occurrence2.path}.definition`, "Choose an existing assembly definition.");
+    else {
+      result.set(id3, nested.ports);
+      checkHostBindings(occurrence2, scope.hostRoles, nested.hostRoles, report);
+    }
+  }
+  return result;
+}
+function endpointEvent(address, direction2, members2, path2, report) {
+  if (typeof address === "string" && ADDRESS2.test(address)) {
+    const [member, port2] = address.split(".");
+    const event = members2.get(member)?.[direction2].get(port2);
+    if (event !== void 0) return event;
+  }
+  report(path2, `Choose a ${direction2} port in this scope.`);
+  return void 0;
+}
+function checkBoundary(ports, direction2, members2, order, report) {
+  const field2 = direction2 === "input" ? "to" : "from";
+  for (const { row: row4, path: path2 } of ports.values()) {
+    const event = endpointEvent(row4[field2], direction2, members2, `${path2}.${field2}`, report);
+    if (!event || !isId2(row4.event)) continue;
+    const [from, to] = direction2 === "input" ? [row4.event, event] : [event, row4.event];
+    if (order.conforms(from, to)) continue;
+    report(`${path2}.event`, !order.declared ? "The boundary and bound port must carry the same event type." : direction2 === "input" ? "The boundary's event type must be the bound input's type or one of its subtypes." : "The bound output's event type must be the boundary's type or one of its subtypes.");
+  }
+}
+function checkConnections2(connections, members2, order, report) {
+  for (const { row: row4, path: path2 } of connections.values()) {
+    const from = endpointEvent(row4.from, "output", members2, `${path2}.from`, report);
+    const to = endpointEvent(row4.to, "input", members2, `${path2}.to`, report);
+    if (from && to && !order.conforms(from, to)) {
+      report(path2, order.declared ? "The output's event type must be the input's type or one of its subtypes." : "Both ports must carry the same event type.");
+    }
+    if (row4.mode !== "queue" && row4.mode !== "call" && row4.mode !== "dispatch") report(`${path2}.mode`, "Choose queued, blocking call, or dispatch.");
+    if (typeof row4.delayMs !== "number" || !Number.isFinite(row4.delayMs) || row4.delayMs < 0 || row4.delayMs > 1e12) {
+      report(`${path2}.delayMs`, "Enter a finite delay in milliseconds from 0 to one trillion.");
+    }
+    if (row4.weight !== void 0 && (row4.mode !== "dispatch" || typeof row4.weight !== "number" || !Number.isFinite(row4.weight) || row4.weight <= 0 || row4.weight > 1e12)) {
+      report(`${path2}.weight`, "Give a dispatch connection a positive finite weight of at most one trillion.");
+    }
+  }
+}
+function checkRecursion(scopes, report) {
+  const complete = /* @__PURE__ */ new Set();
+  const chain = /* @__PURE__ */ new Set();
+  function visit(id3) {
+    if (complete.has(id3)) return;
+    chain.add(id3);
+    for (const { row: row4, path: path2 } of scopes.get(id3).occurrences.values()) {
+      const next = row4.definition;
+      if (typeof next !== "string" || !scopes.has(next)) continue;
+      if (chain.has(next)) report(`${path2}.definition`, "An assembly library cannot recursively contain itself.");
+      else visit(next);
+    }
+    chain.delete(id3);
+    complete.add(id3);
+  }
+  for (const id3 of scopes.keys()) visit(id3);
+}
+function checkAssemblySource(model) {
+  const issues = [];
+  const definitions = /* @__PURE__ */ new Map();
+  const report = (path2, message) => {
+    issues.push({ path: path2, message });
+  };
+  const declared = named(records(model.assemblyLibrary, "assemblyLibrary", report, true), report);
+  const scopes = /* @__PURE__ */ new Map();
+  if (declared.size > 96) report("assemblyLibrary", "Keep the library within 96 definitions.");
+  if (issues.some((issue) => issue.path === "assemblyLibrary")) return { issues, definitions };
+  for (const [id3, item] of declared) {
+    const { row: row4, path: path2 } = item;
+    if (row4.kind !== "component" && row4.kind !== "connector") report(`${path2}.kind`, "Choose a component or connector definition.");
+    if (row4.label !== void 0 && typeof row4.label !== "string") report(`${path2}.label`, "Enter a text label.");
+    scopes.set(id3, readScope(item, report));
+    definitions.set(id3, { definition: row4, path: path2 });
+  }
+  checkRecursion(scopes, report);
+  const types = primitiveSignatures(model);
+  const order = EventTypeOrder.of(model);
+  for (const scope of scopes.values()) {
+    const members2 = memberPorts(scope, scopes, types, report);
+    checkBoundary(scope.inputs, "input", members2, order, report);
+    checkBoundary(scope.outputs, "output", members2, order, report);
+    checkConnections2(scope.connections, members2, order, report);
+  }
+  const rootOccurrences = named(records(model.assemblies, "assemblies", report, true), report);
+  const rootInstances = new Set((Array.isArray(model.instances) ? model.instances : []).filter(isRow).map((instance) => instance.id));
+  const hosts = new Set((Array.isArray(model.hosts) ? model.hosts : []).filter(isRow).map((host2) => host2.id).filter(isId2));
+  for (const [id3, occurrence2] of rootOccurrences) {
+    if (rootInstances.has(id3)) report(`${occurrence2.path}.id`, "A top-level instance already uses this identifier.");
+    const definition = occurrence2.row.definition;
+    const scope = isId2(definition) && scopes.get(definition);
+    if (!scope) report(`${occurrence2.path}.definition`, "Choose an existing assembly definition.");
+    else checkHostBindings(occurrence2, hosts, scope.hostRoles, report);
+  }
+  return { issues, definitions };
+}
+
+// js/architecture-studio/assembly.ts
+var AssemblyModelError = class extends Error {
+  issues;
+  constructor(issues) {
+    const [first] = issues;
+    super(`${first.path}: ${first.message}`);
+    this.name = "AssemblyModelError";
+    this.issues = issues;
+  }
+};
+var INSTANCE_LIMIT = 64;
+var CONNECTION_LIMIT = 192;
+var OCCURRENCE_LIMIT = INSTANCE_LIMIT + CONNECTION_LIMIT;
+var IDENTIFIER_LENGTH = 40;
+function fail2(path2, message) {
+  throw new AssemblyModelError([{ path: path2, message }]);
+}
+function pathHash(path2) {
+  let hash = 2166136261;
+  for (const character of path2) hash = Math.imul(hash ^ character.charCodeAt(0), 16777619);
+  return (hash >>> 0).toString(16).padStart(8, "0");
+}
+function allocateMemberId(scope, local, allocated) {
+  const parts = [...scope, local];
+  const expanded = parts.join("--");
+  const preferred = expanded.length <= IDENTIFIER_LENGTH ? expanded : `${expanded.slice(0, IDENTIFIER_LENGTH - 9)}-${pathHash(parts.join("/"))}`;
+  let id3 = preferred;
+  for (let suffix = 2; allocated.has(id3); suffix += 1) {
+    const ending = `--${suffix}`;
+    id3 = `${preferred.slice(0, IDENTIFIER_LENGTH - ending.length)}${ending}`;
+  }
+  allocated.add(id3);
+  return id3;
+}
+function memberOrigin(origin, localId) {
+  return { ...origin, localId, reference: [...origin.scope, localId].join("/") };
+}
+function boundAddress(address, direction2, members2, path2) {
+  if (typeof address !== "string") fail2(path2, "Choose a member and a port in this scope.");
+  const [member, port2, extra] = address.split(".");
+  if (!member || !port2 || extra !== void 0) fail2(path2, "Choose a member and a port in this scope.");
+  const instance = members2.instances.get(member);
+  if (instance !== void 0) return `${instance}.${port2}`;
+  const boundary2 = members2.occurrences.get(member)?.[direction2].find((candidate) => candidate.id === port2);
+  if (!boundary2) fail2(path2, `Choose an ${direction2 === "inputs" ? "input" : "output"} exposed by an assembly or instance in this scope.`);
+  return boundary2.address;
+}
+function expandInstance(instance, roles, origin, state) {
+  const { scope, path: path2 } = origin;
+  if (state.instances.length >= INSTANCE_LIMIT) fail2(path2, `The expanded design exceeds ${INSTANCE_LIMIT} component instances.`);
+  const id3 = allocateMemberId(scope, instance.id, state.allocatedInstances);
+  const host2 = roles.get(instance.host);
+  const streamId = [...scope, instance.streamId ?? instance.id].join("/");
+  const result = { ...instance, id: id3, host: host2, streamId };
+  state.instances.push(result);
+  state.records.instances[id3] = memberOrigin(origin, instance.id);
+  return id3;
+}
+function expandConnection(connection, members2, origin, state) {
+  const { scope, path: path2 } = origin;
+  if (state.connections.length >= CONNECTION_LIMIT) fail2(path2, `The expanded design exceeds ${CONNECTION_LIMIT} connections.`);
+  const id3 = scope.length ? allocateMemberId(scope, connection.id, state.allocatedConnections) : connection.id;
+  const from = boundAddress(connection.from, "outputs", members2, `${path2}.from`);
+  const to = boundAddress(connection.to, "inputs", members2, `${path2}.to`);
+  const weight2 = connection.weight ?? dispatchWeight(connection, from, state);
+  state.connections.push({ ...connection, id: id3, from, to, ...weight2 !== void 0 && { weight: weight2 } });
+  state.records.connections[id3] = { ...memberOrigin(origin, connection.id), from: connection.from, to: connection.to };
+}
+function dispatchWeight(connection, from, state) {
+  if (connection.mode !== "dispatch") return void 0;
+  const [owner2, output] = from.split(".");
+  const instance = state.instances.find((item) => item.id === owner2);
+  const routes = instance && state.types.get(instance.type)?.routes;
+  if (!Array.isArray(routes)) return void 0;
+  const weight2 = routes.find((route3) => route3?.output === output)?.weights?.[connection.to];
+  return typeof weight2 === "number" && weight2 > 0 && weight2 <= 1e12 ? weight2 : void 0;
+}
+function expandBoundary(definition, members2) {
+  const { path: path2 } = definition;
+  const { inputs, outputs } = definition.definition;
+  return {
+    inputs: inputs.map(({ id: id3, event, to }, i) => ({
+      id: id3,
+      event,
+      address: boundAddress(to, "inputs", members2, `${path2}.inputs[${i}].to`),
+      path: `${path2}.inputs[${i}]`
+    })),
+    outputs: outputs.map(({ id: id3, event, from }, i) => ({
+      id: id3,
+      event,
+      address: boundAddress(from, "outputs", members2, `${path2}.outputs[${i}].from`),
+      path: `${path2}.outputs[${i}]`
+    }))
+  };
+}
+function expandOccurrence(occurrence2, enclosing, origin, state) {
+  const { scope, path: path2 } = origin;
+  state.entered += 1;
+  if (state.entered > OCCURRENCE_LIMIT) fail2(path2, `The expanded design exceeds ${OCCURRENCE_LIMIT} assembly occurrences.`);
+  const template2 = state.definitions.get(occurrence2.definition);
+  const { definition } = template2;
+  const roles = new Map(definition.hostRoles.map((role3) => [role3, enclosing.get(occurrence2.hosts[role3])]));
+  const members2 = { instances: /* @__PURE__ */ new Map(), occurrences: /* @__PURE__ */ new Map() };
+  for (const [index, instance] of definition.instances.entries()) {
+    const id4 = expandInstance(instance, roles, { scope, path: `${template2.path}.instances[${index}]` }, state);
+    members2.instances.set(instance.id, id4);
+  }
+  for (const [index, child] of (definition.assemblies ?? []).entries()) {
+    const childOrigin = { scope: [...scope, child.id], path: `${template2.path}.assemblies[${index}]` };
+    members2.occurrences.set(child.id, expandOccurrence(child, roles, childOrigin, state));
+  }
+  for (const [index, connection] of definition.connections.entries()) {
+    expandConnection(connection, members2, { scope, path: `${template2.path}.connections[${index}]` }, state);
+  }
+  const id3 = scope.join("/");
+  const result = {
+    ...origin,
+    id: id3,
+    definition: definition.id,
+    kind: definition.kind,
+    ...definition.label !== void 0 && { label: definition.label },
+    hosts: Object.fromEntries(roles),
+    ...expandBoundary(template2, members2)
+  };
+  state.occurrences.push(result);
+  state.records.occurrences[id3] = origin;
+  return result;
+}
+function expandWorkload(workload2, members2, path2) {
+  return {
+    ...workload2,
+    target: boundAddress(workload2.target, "inputs", members2, `${path2}.target`),
+    completion: boundAddress(workload2.completion, "outputs", members2, `${path2}.completion`),
+    ...Array.isArray(workload2.assertions) && {
+      assertions: workload2.assertions.map((assertion2, index) => assertion2 && typeof assertion2 === "object" ? {
+        ...assertion2,
+        output: boundAddress(assertion2.output, "outputs", members2, `${path2}.assertions[${index}].output`)
+      } : assertion2)
+    },
+    ...Array.isArray(workload2.observations) && {
+      observations: workload2.observations.map((observation2, index) => observation2 && typeof observation2 === "object" ? {
+        ...observation2,
+        output: boundAddress(observation2.output, "outputs", members2, `${path2}.observations[${index}].output`)
+      } : observation2)
+    }
+  };
+}
+var emptySourceMap = () => ({
+  instances: /* @__PURE__ */ Object.create(null),
+  connections: /* @__PURE__ */ Object.create(null),
+  occurrences: /* @__PURE__ */ Object.create(null)
+});
+function elaborateAssemblies(model) {
+  const { assemblyLibrary, assemblies, ...remaining } = model;
+  const sourceMap = emptySourceMap();
+  for (const [index, instance] of (Array.isArray(model.instances) ? model.instances : []).entries()) {
+    if (instance && typeof instance.id === "string") {
+      sourceMap.instances[instance.id] = memberOrigin({ scope: [], path: `instances[${index}]` }, instance.id);
+    }
+  }
+  for (const [index, connection] of (Array.isArray(model.connections) ? model.connections : []).entries()) {
+    if (connection && typeof connection.id === "string") {
+      sourceMap.connections[connection.id] = {
+        ...memberOrigin({ scope: [], path: `connections[${index}]` }, connection.id),
+        from: connection.from,
+        to: connection.to
+      };
+    }
+  }
+  if (assemblyLibrary === void 0 && assemblies === void 0) return { model, occurrences: [], sourceMap };
+  const { issues, definitions } = checkAssemblySource(model);
+  if (issues.length) throw new AssemblyModelError(issues);
+  if (!assemblies?.length) return { model: remaining, occurrences: [], sourceMap };
+  const { instances, hosts, connections, workloads: workloads2 } = remaining;
+  if (!Array.isArray(instances) || !Array.isArray(hosts) || !Array.isArray(connections) || !Array.isArray(workloads2)) {
+    fail2("assemblies", "Provide the top-level instance, host, connection, and workload lists.");
+  }
+  const members2 = { instances: /* @__PURE__ */ new Map(), occurrences: /* @__PURE__ */ new Map() };
+  for (const [index, instance] of instances.entries()) {
+    if (!instance || typeof instance.id !== "string") fail2(`instances[${index}]`, "Enter a component instance with an identifier.");
+    members2.instances.set(instance.id, instance.id);
+  }
+  const roles = new Map(hosts.filter((host2) => host2 && typeof host2.id === "string").map((host2) => [host2.id, host2.id]));
+  const state = {
+    definitions,
+    types: new Map(Array.isArray(remaining.types) ? remaining.types.filter((type) => type && typeof type.id === "string").map((type) => [type.id, type]) : []),
+    records: sourceMap,
+    instances: [...instances],
+    connections: [],
+    occurrences: [],
+    allocatedInstances: new Set(members2.instances.keys()),
+    allocatedConnections: new Set(connections.filter((link2) => link2 && typeof link2.id === "string").map((link2) => link2.id)),
+    entered: 0
+  };
+  for (const [index, occurrence2] of assemblies.entries()) {
+    const origin = { scope: [occurrence2.id], path: `assemblies[${index}]` };
+    members2.occurrences.set(occurrence2.id, expandOccurrence(occurrence2, roles, origin, state));
+  }
+  for (const [index, connection] of connections.entries()) {
+    if (!connection || typeof connection.id !== "string") fail2(`connections[${index}]`, "Enter a connection with an identifier.");
+    expandConnection(connection, members2, { scope: [], path: `connections[${index}]` }, state);
+  }
+  const inputs = workloads2.map((workload2, index) => {
+    if (!workload2 || typeof workload2 !== "object") fail2(`workloads[${index}]`, "Enter a workload object.");
+    return expandWorkload(workload2, members2, `workloads[${index}]`);
+  });
+  return {
+    model: { ...remaining, instances: state.instances, connections: state.connections, workloads: inputs },
+    occurrences: state.occurrences,
+    sourceMap
+  };
+}
+
+// js/architecture-studio/rule-choice.ts
+var matches = (rule, { state, requestClass, event }, order) => (rule.state === void 0 || rule.state === state) && (rule.requestClass === void 0 || rule.requestClass === requestClass) && (rule.event === void 0 || order.isA(event, rule.event));
+var generalizes = (rule, other, order) => other.event !== void 0 && other.event !== rule.event && (rule.event === void 0 || order.isA(other.event, rule.event));
+function mostSpecificRules(rules, situation, order) {
+  let candidates = rules.filter((rule) => matches(rule, situation, order));
+  if (candidates.some((rule) => rule.state !== void 0)) candidates = candidates.filter((rule) => rule.state !== void 0);
+  return candidates.filter((rule) => !candidates.some((other) => generalizes(rule, other, order)));
+}
+function chooseRule(rules, situation, order) {
+  const specific = mostSpecificRules(rules, situation, order);
+  return specific.find((rule) => rule.requestClass !== void 0) ?? specific[0];
+}
+function ruleChooser(rules, order) {
+  if (rules.some((rule) => rule.event !== void 0)) {
+    return (state, requestClass, event) => chooseRule(rules, { state, requestClass, event }, order);
+  }
+  const precedence = (rule) => 2 * Number(rule.state !== void 0) + Number(rule.requestClass !== void 0);
+  const ranked = [...rules].sort((first, second) => precedence(second) - precedence(first));
+  return (state, requestClass) => {
+    for (const rule of ranked) {
+      if ((rule.state === void 0 || rule.state === state) && (rule.requestClass === void 0 || rule.requestClass === requestClass)) {
+        return rule;
+      }
+    }
+    return void 0;
+  };
+}
+
+// js/architecture-studio/statistics.ts
+var STUDENT_95 = [
+  12.7062,
+  4.3027,
+  3.1824,
+  2.7764,
+  2.5706,
+  2.4469,
+  2.3646,
+  2.306,
+  2.2622,
+  2.2281,
+  2.201,
+  2.1788,
+  2.1604,
+  2.1448,
+  2.1314,
+  2.1199,
+  2.1098,
+  2.1009,
+  2.093,
+  2.086,
+  2.0796,
+  2.0739,
+  2.0687,
+  2.0639,
+  2.0595,
+  2.0555,
+  2.0518,
+  2.0484,
+  2.0452,
+  2.0423
+];
+function criticalValue(degrees) {
+  if (degrees <= STUDENT_95.length) return STUDENT_95[degrees - 1];
+  const normal = 1.959964;
+  return normal + (normal ** 3 + normal) / (4 * degrees) + (5 * normal ** 5 + 16 * normal ** 3 + 3 * normal) / (96 * degrees ** 2);
+}
+var probabilityBounds = { minimum: 0, maximum: 1 };
+function withBounds(mean, halfWidth, bounds) {
+  return {
+    low: Math.max(bounds?.minimum ?? -Infinity, mean - halfWidth),
+    high: Math.min(bounds?.maximum ?? Infinity, mean + halfWidth)
+  };
+}
+function agreedBounds(mean, runs, sampling, bounds) {
+  if (!sampling.stochastic) return { low: mean, high: mean };
+  const unseen = 0.05 ** (1 / runs);
+  if (bounds === probabilityBounds && mean === 1) return { low: unseen, high: 1 };
+  if (bounds === probabilityBounds && mean === 0) return { low: 0, high: 1 - unseen };
+  return { low: null, high: null };
+}
+var Samples = class {
+  #count = 0;
+  #mean = 0;
+  #squareSum = 0;
+  #min = Infinity;
+  #max = -Infinity;
+  #durations;
+  constructor(options = {}) {
+    this.#durations = options.quantiles ? [] : null;
+  }
+  add(value) {
+    const delta = value - this.#mean;
+    this.#count += 1;
+    this.#mean += delta / this.#count;
+    this.#squareSum += delta * (value - this.#mean);
+    this.#min = Math.min(this.#min, value);
+    this.#max = Math.max(this.#max, value);
+    this.#durations?.push(value);
+  }
+  durations() {
+    const n = this.#count;
+    this.#durations?.sort((first, second) => first - second);
+    return {
+      n,
+      minMs: n ? this.#min : null,
+      maxMs: n ? this.#max : null,
+      meanMs: n ? this.#mean : null,
+      rangeMs: n ? this.#max - this.#min : null,
+      jitterMs: n ? Math.sqrt(Math.max(0, this.#squareSum / n)) : null,
+      p95Ms: this.#durations?.[Math.ceil(0.95 * n) - 1] ?? null
+    };
+  }
+  /** Summarize the retained observations in equal-width bins, including the maximum in the last bin. */
+  histogram(limit) {
+    if (!this.#durations?.length) return [];
+    const span = this.#max - this.#min;
+    if (!span) return [{ minMs: this.#min, maxMs: this.#max, count: this.#count }];
+    const size = Math.min(limit, this.#count);
+    const boundary2 = (i) => this.#min + span * (i / size);
+    const bins = Array.from({ length: size }, (_, i) => ({ minMs: boundary2(i), maxMs: boundary2(i + 1), count: 0 }));
+    for (const duration2 of this.#durations) {
+      const index = Math.min(size - 1, Math.floor((duration2 - this.#min) / span * size));
+      bins[index].count += 1;
+    }
+    return bins;
+  }
+  /** One sample per replication: the Student interval of the mean, or `agreedBounds` when every sample is equal. */
+  interval(sampling, bounds) {
+    const n = this.#count;
+    if (!n) return { n, mean: null, low: null, high: null };
+    const mean = this.#mean;
+    if (!sampling.stochastic || n < 2 || this.#squareSum <= 0) return { n, mean, ...agreedBounds(mean, n, sampling, bounds) };
+    const standardError = Math.sqrt(this.#squareSum / (n - 1) / n);
+    const halfWidth = criticalValue(n - 1) * standardError;
+    return { n, mean, ...withBounds(this.#mean, halfWidth, bounds) };
+  }
+};
+var ReplicationRatio = class {
+  #observations = [];
+  add(numerator, denominator) {
+    this.#observations.push({ numerator, denominator });
+  }
+  /** The ratio of sums with a linearized replication interval, or `agreedBounds` when every replication has the same ratio. */
+  interval(sampling, bounds) {
+    const n = this.#observations.length;
+    const denominator = this.#observations.reduce((total, observation2) => total + observation2.denominator, 0);
+    if (!denominator) return { n: 0, mean: null, low: null, high: null };
+    const numerator = this.#observations.reduce((total, observation2) => total + observation2.numerator, 0);
+    const mean = numerator / denominator;
+    const residuals = this.#observations.map((observation2) => observation2.numerator - mean * observation2.denominator);
+    const availableRuns = this.#observations.filter((observation2) => observation2.denominator > 0).length;
+    const residualSquares = residuals.reduce((total, residual) => total + residual ** 2, 0);
+    const agreed = residualSquares <= (Number.EPSILON * denominator) ** 2;
+    if (!sampling.stochastic || availableRuns < 2 || agreed) return { n, mean, ...agreedBounds(mean, availableRuns, sampling, bounds) };
+    const standardError = Math.sqrt(residualSquares * n / (n - 1)) / denominator;
+    return { n, mean, ...withBounds(mean, criticalValue(n - 1) * standardError, bounds) };
+  }
+};
+function handlerStatistics(type, handler2) {
+  const outcomes = handler2.outcomes.filter((outcome2) => outcome2.probability > 0);
+  const weight2 = outcomes.reduce((sum, outcome2) => sum + outcome2.probability, 0);
+  const meanMs = outcomes.reduce((sum, outcome2) => sum + outcome2.probability * outcome2.durationMs, 0) / weight2;
+  const varianceMs2 = outcomes.reduce((sum, outcome2) => {
+    return sum + outcome2.probability * (outcome2.durationMs - meanMs) ** 2;
+  }, 0) / weight2;
+  const times = outcomes.map((outcome2) => outcome2.durationMs);
+  const minMs = Math.min(...times);
+  const maxMs = Math.max(...times);
+  return {
+    type,
+    input: handler2.input,
+    minMs,
+    maxMs,
+    meanMs,
+    varianceMs2,
+    ...handler2.state === void 0 ? {} : { state: handler2.state },
+    ...handler2.requestClass === void 0 ? {} : { requestClass: handler2.requestClass },
+    ...handler2.event === void 0 ? {} : { event: handler2.event },
+    rangeMs: maxMs - minMs,
+    jitterMs: Math.sqrt(varianceMs2)
+  };
+}
+function analyzeExact(model) {
+  return {
+    handlers: model.types.flatMap((type) => type.handlers.map((handler2) => handlerStatistics(type.id, handler2))),
+    hosts: model.hosts.map(({ id: id3, mttfMs, mttrMs }) => ({
+      id: id3,
+      mttfMs,
+      mttrMs,
+      availability: mttfMs === null ? 1 : mttfMs / (mttfMs + mttrMs),
+      survival: mttfMs === null ? 1 : Math.exp(-model.experiment.horizonMs / mttfMs)
+    }))
+  };
+}
+
+// js/architecture-studio/simulation-time.ts
+var ticksPerMillisecond = 1e6;
+function ticks(ms) {
+  return Math.round(ms * ticksPerMillisecond);
+}
+function milliseconds2(time) {
+  return time / ticksPerMillisecond;
+}
+
+// js/architecture-studio/network-profiles.mjs
+var networkProfiles = Object.freeze([
+  { id: "lan", label: "LAN", bandwidthMbps: 1e3, latencyMs: 0.2 },
+  { id: "wifi", label: "Wi-Fi", bandwidthMbps: 100, latencyMs: 2 },
+  { id: "internet", label: "Internet", bandwidthMbps: 50, latencyMs: 40 },
+  { id: "mobile", label: "Mobile", bandwidthMbps: 10, latencyMs: 80 },
+  { id: "satellite", label: "Satellite", bandwidthMbps: 2, latencyMs: 600 }
+].map((entry) => Object.freeze(entry)));
+var sizeClasses = Object.freeze([
+  { id: "signal", label: "Signal", bytes: 128 },
+  { id: "record", label: "Record", bytes: 1024 },
+  { id: "document", label: "Document", bytes: 102400 },
+  { id: "media", label: "Media", bytes: 10485760 }
+].map((entry) => Object.freeze(entry)));
+var defaultProfile = networkProfiles[0];
+var defaultSizeClass = sizeClasses[1];
+var implicitSiteId = "Local";
+function serializationMs(bytes, bandwidthMbps) {
+  return bytes * 8 / (1e3 * bandwidthMbps);
+}
+
+// js/architecture-studio/network.ts
+var hopHosts = (hop) => [hop.device, hop.receiver].filter((host2) => host2 !== void 0);
+var pairKey = (from, to) => `${from}>${to}`;
+var defaultBytes = defaultSizeClass.bytes;
+var idPattern = /^[A-Za-z][A-Za-z0-9_-]{0,39}$/;
+var amount = (value, minimum, maximum) => typeof value === "number" && Number.isFinite(value) && value >= minimum && value <= maximum;
+var duration = serializationMs;
+var isRecord2 = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+var usesSites = (model) => model.networkLinks === void 0;
+function siteTable(model) {
+  const table = /* @__PURE__ */ new Map([[implicitSiteId, { id: implicitSiteId, latencyMs: defaultProfile.latencyMs, bandwidthMbps: defaultProfile.bandwidthMbps }]]);
+  for (const site2 of Array.isArray(model.sites) ? model.sites : []) if (isRecord2(site2)) table.set(site2.id, site2);
+  return table;
+}
+var siteOf = (host2) => host2.site ?? implicitSiteId;
+function siteIssues({ hosts, sites, siteLinks }, report) {
+  const declared = /* @__PURE__ */ new Set();
+  if (sites !== void 0) {
+    if (!Array.isArray(sites) || sites.length > 64) report("sites", "Enter up to 64 sites.");
+    else for (const [index, site2] of sites.entries()) {
+      const path2 = `sites[${index}]`;
+      if (!isRecord2(site2)) {
+        report(path2, "Enter a site.");
+        continue;
+      }
+      if (typeof site2.id !== "string" || !idPattern.test(site2.id) || declared.has(site2.id)) report(`${path2}.id`, "Enter a unique site identifier.");
+      declared.add(site2.id);
+      if (!amount(site2.latencyMs, 0, 1e12)) report(`${path2}.latencyMs`, "Use a delay from zero to one trillion milliseconds.");
+      if (!amount(site2.bandwidthMbps, 1e-3, 1e9)) report(`${path2}.bandwidthMbps`, "Use a bandwidth from 0.001 to one billion megabits per second.");
+    }
+  }
+  const known = (id3) => id3 === implicitSiteId || typeof id3 === "string" && declared.has(id3);
+  for (const [index, host2] of hosts.entries()) {
+    if (host2.site !== void 0 && !known(host2.site)) report(`hosts[${index}].site`, "Choose a declared site.");
+  }
+  if (siteLinks === void 0) return;
+  if (!Array.isArray(siteLinks) || siteLinks.length > 192) {
+    report("siteLinks", "Enter up to 192 site links.");
+    return;
+  }
+  const ids = /* @__PURE__ */ new Set();
+  const joined = /* @__PURE__ */ new Set();
+  for (const [index, link2] of siteLinks.entries()) {
+    const path2 = `siteLinks[${index}]`;
+    if (!isRecord2(link2)) {
+      report(path2, "Enter a site link.");
+      continue;
+    }
+    if (typeof link2.id !== "string" || !idPattern.test(link2.id) || ids.has(link2.id)) report(`${path2}.id`, "Enter a unique site link identifier.");
+    ids.add(link2.id);
+    if (!amount(link2.latencyMs, 0, 1e12)) report(`${path2}.latencyMs`, "Use a delay from zero to one trillion milliseconds.");
+    if (!amount(link2.bandwidthMbps, 1e-3, 1e9)) report(`${path2}.bandwidthMbps`, "Use a bandwidth from 0.001 to one billion megabits per second.");
+    if (!known(link2.from)) report(`${path2}.from`, "Choose a site.");
+    if (!known(link2.to) || link2.to === link2.from) report(`${path2}.to`, "Choose a different site.");
+    else if (known(link2.from)) {
+      const pair = [link2.from, link2.to].sort().join(">");
+      if (joined.has(pair)) report(path2, `A site link already joins ${link2.from} and ${link2.to}.`);
+      joined.add(pair);
+    }
+  }
+}
+function networkIssues(model) {
+  const { hosts, networkLinks, eventSizes } = model;
+  const faults = [];
+  const report = (path2, message) => faults.push({ path: path2, message });
+  siteIssues(model, report);
+  if (eventSizes !== void 0) {
+    if (!eventSizes || typeof eventSizes !== "object" || Array.isArray(eventSizes)) {
+      report("eventSizes", "Enter event names and their payload sizes in bytes.");
+    } else {
+      for (const [event, bytes] of Object.entries(eventSizes)) {
+        if (!idPattern.test(event) || !Number.isInteger(bytes) || !amount(bytes, 0, 1e9)) {
+          report(`eventSizes.${event}`, "Use an event type and a whole size from zero to one billion bytes.");
+        }
+      }
+    }
+  }
+  if (networkLinks === void 0) return faults;
+  if (!Array.isArray(networkLinks) || networkLinks.length > 192) {
+    report("networkLinks", "Enter up to 192 physical links.");
+    return faults;
+  }
+  const hostIds = new Set(hosts.map((host2) => host2.id));
+  const ids = /* @__PURE__ */ new Set();
+  const connected = /* @__PURE__ */ new Set();
+  function addDirection(from, to, path2) {
+    const key = pairKey(from, to);
+    if (connected.has(key)) report(path2, `A link already supplies the direction ${from} to ${to}.`);
+    connected.add(key);
+  }
+  for (const [index, link2] of networkLinks.entries()) {
+    const path2 = `networkLinks[${index}]`;
+    if (!link2 || typeof link2 !== "object" || Array.isArray(link2)) {
+      report(path2, "Enter a physical link.");
+      continue;
+    }
+    if (typeof link2.id !== "string" || !idPattern.test(link2.id) || ids.has(link2.id)) {
+      report(`${path2}.id`, "Enter a unique link identifier.");
+    }
+    ids.add(link2.id);
+    if (!amount(link2.latencyMs, 0, 1e12)) report(`${path2}.latencyMs`, "Use a propagation delay from zero to one trillion milliseconds.");
+    if (!amount(link2.bandwidthMbps, 1e-3, 1e9)) report(`${path2}.bandwidthMbps`, "Use a bandwidth from 0.001 to one billion megabits per second.");
+    if (link2.bidirectional !== void 0 && typeof link2.bidirectional !== "boolean") {
+      report(`${path2}.bidirectional`, "Choose one-way or bidirectional delivery.");
+    }
+    if (!hostIds.has(link2.from)) report(`${path2}.from`, "Choose a source device.");
+    if (!hostIds.has(link2.to) || link2.to === link2.from) report(`${path2}.to`, "Choose a different destination device.");
+    if (hostIds.has(link2.from) && hostIds.has(link2.to) && link2.from !== link2.to) {
+      addDirection(link2.from, link2.to, path2);
+      if (link2.bidirectional) addDirection(link2.to, link2.from, path2);
+    }
+  }
+  return faults;
+}
+var PhysicalNetwork = class _PhysicalNetwork {
+  /** Site ids and host ids may coincide, so only connections between sites enter the routing graph in site mode. */
+  constructor(links = [], sizes = {}, sites) {
+    this.sizes = sizes;
+    const graph = sites?.connections ?? links.flatMap(({ bidirectional, ...link2 }) => bidirectional ? [{ ...link2, device: link2.from, receiver: link2.to }, { ...link2, from: link2.to, to: link2.from, device: link2.to, receiver: link2.from }] : [{ ...link2, device: link2.from, receiver: link2.to }]);
+    this.directions = sites ? [...sites.egress.values(), ...graph] : graph;
+    if (sites) this.#sites = { of: sites.of, egress: sites.egress };
+    for (const direction2 of graph) {
+      const edges = this.#outgoing.get(direction2.from) ?? [];
+      edges.push(direction2);
+      this.#outgoing.set(direction2.from, edges);
+    }
+    for (const edges of this.#outgoing.values()) edges.sort((a, b) => a.id < b.id ? -1 : Number(a.id > b.id));
+  }
+  directions;
+  #outgoing = /* @__PURE__ */ new Map();
+  #paths = /* @__PURE__ */ new Map();
+  #sites;
+  /** A network whose payload sizes are resolved through the event type order: a subtype without a size takes its parents'. */
+  static forModel(model) {
+    const { sizes } = resolvedEventSizes(model, EventTypeOrder.of(model));
+    return usesSites(model) ? _PhysicalNetwork.#siteNetwork(model, sizes) : new _PhysicalNetwork(model.networkLinks, sizes);
+  }
+  static #siteNetwork(model, sizes) {
+    const table = siteTable(model);
+    const of = new Map(model.hosts.map((host2) => [host2.id, siteOf(host2)]));
+    const egress = new Map(model.hosts.map((host2) => {
+      const site2 = table.get(siteOf(host2));
+      return [host2.id, {
+        id: `egress:${host2.id}`,
+        from: host2.id,
+        to: site2.id,
+        latencyMs: site2.latencyMs,
+        bandwidthMbps: site2.bandwidthMbps,
+        device: host2.id
+      }];
+    }));
+    const connections = (model.siteLinks ?? []).flatMap(({ id: id3, from, to, latencyMs, bandwidthMbps }) => [
+      { id: `${id3}:${from}>${to}`, from, to, latencyMs, bandwidthMbps },
+      { id: `${id3}:${to}>${from}`, from: to, to: from, latencyMs, bandwidthMbps }
+    ]);
+    return new _PhysicalNetwork([], sizes, { connections, of, egress });
+  }
+  /** Every explicit direction is reported; a site lane is reported once a frame used it. */
+  get reportsUnusedDirections() {
+    return !this.#sites;
+  }
+  bytes(event) {
+    if (event === null) return 0;
+    return Object.hasOwn(this.sizes, event) ? this.sizes[event] : defaultBytes;
+  }
+  route(from, to, event) {
+    if (from === to) return [];
+    const bytes = this.bytes(event);
+    const key = `${from}>${to}:${bytes}`;
+    if (!this.#paths.has(key)) this.#paths.set(key, this.#resolve(from, to, bytes));
+    return this.#paths.get(key);
+  }
+  /** The two sites no chain of site links joins, for a pair of hosts that cannot exchange a frame; otherwise undefined. */
+  unjoinedSites(fromHost, toHost) {
+    if (!this.#sites || this.route(fromHost, toHost, null)) return void 0;
+    return { from: this.#sites.of.get(fromHost), to: this.#sites.of.get(toHost) };
+  }
+  #resolve(from, to, bytes) {
+    if (!this.#sites) return this.#shortest(from, to, bytes);
+    const chain = this.#shortest(this.#sites.of.get(from), this.#sites.of.get(to), bytes);
+    return chain && [this.#sites.egress.get(from), ...chain];
+  }
+  #shortest(from, to, bytes) {
+    const pending = /* @__PURE__ */ new Map([[from, 0]]);
+    const settled = /* @__PURE__ */ new Set();
+    const previous = /* @__PURE__ */ new Map();
+    while (pending.size) {
+      const [node, cost] = [...pending].reduce((best, next) => next[1] < best[1] ? next : best);
+      if (node === to) {
+        const path2 = [];
+        for (let hop = previous.get(to); hop; hop = previous.get(hop.from)) path2.push(hop);
+        return path2.reverse();
+      }
+      pending.delete(node);
+      settled.add(node);
+      for (const direction2 of this.#outgoing.get(node) ?? []) {
+        if (settled.has(direction2.to)) continue;
+        const next = cost + direction2.latencyMs + duration(bytes, direction2.bandwidthMbps);
+        if (next >= (pending.get(direction2.to) ?? Infinity)) continue;
+        pending.set(direction2.to, next);
+        previous.set(direction2.to, direction2);
+      }
+    }
+    return null;
+  }
+};
+var NetworkTransport = class {
+  constructor(network, window, schedule, isHostUp) {
+    this.network = network;
+    this.window = window;
+    this.schedule = schedule;
+    this.isHostUp = isHostUp;
+    for (const direction2 of network.directions) {
+      this.#lanes.set(direction2, {
+        nextFree: 0,
+        waiting: [],
+        head: 0,
+        wakeScheduled: false,
+        sample: { enqueuedFrames: 0, deliveredFrames: 0, deliveredBytes: 0, totalLatency: 0, busy: 0 }
+      });
+    }
+  }
+  #lanes = /* @__PURE__ */ new Map();
+  /** Frames wait in the link FIFO while their sending device is down; an in-flight frame finishes its hop. */
+  #startWaiting(direction2, now) {
+    const lane = this.#lanes.get(direction2);
+    if (lane.wakeScheduled || direction2.device !== void 0 && !this.isHostUp(direction2.device)) return;
+    while (lane.head < lane.waiting.length) {
+      if (lane.nextFree > now) {
+        const freeAt = lane.nextFree;
+        lane.wakeScheduled = true;
+        this.schedule(freeAt, () => {
+          lane.wakeScheduled = false;
+          this.#startWaiting(direction2, freeAt);
+        });
+        return;
+      }
+      lane.nextFree = lane.waiting[lane.head++](now);
+      if (lane.head >= 256 && lane.head * 2 >= lane.waiting.length) {
+        lane.waiting = lane.waiting.slice(lane.head);
+        lane.head = 0;
+      }
+    }
+    lane.waiting.length = 0;
+    lane.head = 0;
+  }
+  deviceRepaired(host2, now) {
+    for (const direction2 of this.network.directions) {
+      if (direction2.device === host2) this.#startWaiting(direction2, now);
+    }
+  }
+  send({ fromHost, toHost, event, time }, deliver, observe) {
+    const path2 = this.network.route(fromHost, toHost, event);
+    if (!path2) return false;
+    const bytes = this.network.bytes(event);
+    const { start: windowStart, end: windowEnd } = this.window;
+    const advance = (index, arrival) => {
+      const direction2 = path2[index];
+      if (!direction2) return deliver();
+      const lane = this.#lanes.get(direction2);
+      lane.sample.enqueuedFrames += 1;
+      lane.waiting.push((begins) => {
+        const finishes = begins + ticks(duration(bytes, direction2.bandwidthMbps));
+        const reaches = finishes + ticks(direction2.latencyMs);
+        lane.sample.busy += Math.max(0, Math.min(finishes, windowEnd) - Math.max(begins, windowStart));
+        const { id: id3, from, to } = direction2;
+        observe?.({ id: id3, from, to, enqueued: arrival, starts: begins, finishes, arrives: reaches, bytes });
+        this.schedule(reaches, () => {
+          if (reaches >= windowStart && reaches < windowEnd) {
+            lane.sample.deliveredFrames += 1;
+            lane.sample.deliveredBytes += bytes;
+            lane.sample.totalLatency += reaches - arrival;
+          }
+          advance(index + 1, reaches);
+        });
+        return finishes;
+      });
+      this.#startWaiting(direction2, arrival);
+    };
+    advance(0, time);
+    return true;
+  }
+  samples() {
+    return new Map([...this.#lanes].map(([direction2, lane]) => [direction2, lane.sample]));
+  }
+};
+function summarizeNetwork(network, window, runs, sampling) {
+  const width = window.end - window.start;
+  return {
+    observationStartMs: window.start,
+    observationEndMs: window.end,
+    links: network.directions.filter((direction2) => network.reportsUnusedDirections || runs.some((run) => run.get(direction2).enqueuedFrames > 0)).map((direction2) => {
+      const rate = new Samples();
+      const busy = new Samples();
+      const latency = new ReplicationRatio();
+      let deliveredFrames = 0;
+      let deliveredBytes = 0;
+      for (const run of runs) {
+        const sample2 = run.get(direction2);
+        rate.add(sample2.deliveredBytes * 8 / (width * 1e3));
+        busy.add(milliseconds2(sample2.busy) / width);
+        latency.add(milliseconds2(sample2.totalLatency), sample2.deliveredFrames);
+        deliveredFrames += sample2.deliveredFrames;
+        deliveredBytes += sample2.deliveredBytes;
+      }
+      const { id: id3, from, to, latencyMs, bandwidthMbps } = direction2;
+      return {
+        id: id3,
+        from,
+        to,
+        propagationMs: latencyMs,
+        bandwidthMbps,
+        deliveredFrames,
+        deliveredBytes,
+        throughputMbps: rate.interval(sampling, { minimum: 0 }),
+        utilization: busy.interval(sampling, probabilityBounds),
+        latencyMs: latency.interval(sampling, { minimum: 0 })
+      };
+    })
+  };
+}
+function messageTransit(model, fromHost, toHost, event) {
+  const network = PhysicalNetwork.forModel(model);
+  const path2 = network.route(fromHost, toHost, event);
+  if (!path2) return null;
+  const bytes = network.bytes(event);
+  const time = path2.reduce((sum, hop) => sum + ticks(duration(bytes, hop.bandwidthMbps)) + ticks(hop.latencyMs), 0);
+  return { bytes, ms: milliseconds2(time), hops: path2.map(({ id: id3, from, to }) => ({ id: id3, from, to })) };
+}
+
+// js/architecture-studio/watch.ts
+var monitoringKinds = ["ping-echo", "heartbeat"];
+function isMonitoringKind(kind2) {
+  return monitoringKinds.includes(kind2);
+}
+var watchRules = Object.freeze({
+  oneWatchdog: "A monitoring connector has one watchdog.",
+  watchPorts: "Attach the watchdog's Watch ports to the watchdog roles.",
+  pingAndEcho: "Attach both the ping and the echo port of each watched component.",
+  notItself: "A watchdog cannot watch itself.",
+  heartbeatRoutine: "Attach a heartbeat output that has a Heartbeat routine.",
+  fixedElements: "A monitoring connector's elements are fixed.",
+  watchdogTimeout: "A monitoring connector takes its timeout from its watchdog."
+});
+var memberOf = (endpoint) => endpoint.split(".")[0];
+var portOf = (endpoint) => endpoint.split(".")[1];
+var authored = (binding2) => binding2.authoredEndpoint ?? binding2.endpoint;
+var byExpandedEndpoint = (attachments) => attachments.map((binding2) => ({ ...binding2, authoredEndpoint: binding2.endpoint }));
+function onWatchdogSide(kind2, binding2) {
+  if (kind2 === "heartbeat") return binding2.direction === "output";
+  return binding2.phase === "request" === (binding2.direction === "input");
+}
+function isWatchedAttachment(kind2, binding2) {
+  return isMonitoringKind(kind2) && !onWatchdogSide(kind2, binding2);
+}
+function monitoringSides(connector2) {
+  const watchdog = connector2.attachments.filter((binding2) => onWatchdogSide(connector2.kind, binding2));
+  const watched = /* @__PURE__ */ new Map();
+  for (const binding2 of connector2.attachments) {
+    if (onWatchdogSide(connector2.kind, binding2)) continue;
+    const member = memberOf(authored(binding2));
+    watched.set(member, [...watched.get(member) ?? [], binding2]);
+  }
+  return { watchdog, watched };
+}
+function expandedMonitoringSides(connector2) {
+  return monitoringSides({ kind: connector2.kind, attachments: byExpandedEndpoint(connector2.attachments) });
+}
+function soleWatchdog(watchdog) {
+  const members2 = new Set(watchdog.map((binding2) => memberOf(authored(binding2))));
+  return members2.size === 1 ? [...members2][0] : void 0;
+}
+function watchPortFor(kind2, binding2, watch2) {
+  return kind2 === "ping-echo" && binding2.phase === "request" ? watch2.output : watch2.input;
+}
+function watchPortsMatch(kind2, watchdog, watch2) {
+  if (!watch2 || watch2.method !== kind2 || watchdog.length !== (kind2 === "ping-echo" ? 2 : 1)) return false;
+  return watchdog.every((binding2) => portOf(authored(binding2)) === watchPortFor(kind2, binding2, watch2));
+}
+function watchedPortsMatch(kind2, bindings, type) {
+  if (kind2 === "heartbeat") {
+    return bindings.every((binding2) => type?.heartbeats?.some((routine) => routine.output === portOf(authored(binding2))) === true);
+  }
+  return bindings.length === 2 && bindings.some((binding2) => binding2.phase === "request") && bindings.some((binding2) => binding2.phase === "reply");
+}
+function monitoringIssues(connector2, typeOf, forRun) {
+  const { kind: kind2 } = connector2;
+  const { watchdog, watched } = monitoringSides(connector2);
+  const issues = /* @__PURE__ */ new Set();
+  const owner2 = soleWatchdog(watchdog);
+  if (watchdog.length ? owner2 === void 0 : forRun) issues.add(watchRules.oneWatchdog);
+  if (owner2 !== void 0 && !watchPortsMatch(kind2, watchdog, typeOf(owner2)?.watch)) issues.add(watchRules.watchPorts);
+  for (const [member, bindings] of watched) {
+    if (member === owner2) issues.add(watchRules.notItself);
+    if (!watchedPortsMatch(kind2, bindings, typeOf(member))) {
+      issues.add(kind2 === "heartbeat" ? watchRules.heartbeatRoutine : watchRules.pingAndEcho);
+    }
+  }
+  return [...issues];
+}
+function monitoringLegs(connector2) {
+  const { watchdog, watched } = monitoringSides(connector2);
+  const legs = [];
+  for (const bindings of watched.values()) {
+    for (const binding2 of bindings) {
+      const partner = watchdog.find((candidate) => candidate.phase === binding2.phase);
+      if (!partner) continue;
+      legs.push(binding2.direction === "output" ? { from: partner, to: binding2 } : { from: binding2, to: partner });
+    }
+  }
+  return legs;
+}
+function withWatchdogTimeout(connector2, typeOf) {
+  if (connector2.kind !== "ping-echo") return connector2;
+  const owner2 = soleWatchdog(monitoringSides({ kind: connector2.kind, attachments: byExpandedEndpoint(connector2.attachments) }).watchdog);
+  const timeoutMs = owner2 === void 0 ? void 0 : typeOf(owner2)?.watch?.timeoutMs;
+  if (timeoutMs === void 0) return connector2;
+  const elements = connector2.elements.map((element) => element.element === "reply" ? { ...element, timeoutMs } : element);
+  return { ...connector2, elements };
+}
+function detectionBounds(watch2, travelMs, answerMs = 0) {
+  const [interval, timeout, travel, answer] = [watch2.intervalMs, watch2.timeoutMs, travelMs, answerMs].map(ticks);
+  const bounds = watch2.method === "ping-echo" ? [Math.max(0, timeout - travel - answer), interval + timeout] : [timeout + travel - interval, timeout + travel];
+  return { minMs: milliseconds2(bounds[0]), maxMs: milliseconds2(bounds[1]) };
+}
+function monitoringExpectations(model, connectors) {
+  const types = new Map(model.types.map((type) => [type.id, type]));
+  const instances = new Map(model.instances.map((instance) => [instance.id, instance]));
+  const typeOf = (member) => types.get(instances.get(member)?.type ?? "");
+  return connectors.flatMap((connector2) => {
+    if (!isMonitoringKind(connector2.kind)) return [];
+    const method = connector2.kind;
+    const { watchdog: sides, watched } = monitoringSides({ kind: method, attachments: byExpandedEndpoint(connector2.attachments) });
+    const watchdog = soleWatchdog(sides);
+    const watch2 = watchdog === void 0 ? void 0 : typeOf(watchdog)?.watch;
+    if (watchdog === void 0 || !watch2) return [];
+    const delay = connector2.elements.find((element) => element.element === "transfer")?.delayMs ?? 0;
+    return [...watched].flatMap(([component2, bindings]) => {
+      const request = bindings.find((binding2) => binding2.phase !== "reply");
+      const [from, to] = method === "ping-echo" ? [watchdog, component2] : [component2, watchdog];
+      const transit = messageTransit(model, instances.get(from).host, instances.get(to).host, request.event);
+      if (!transit) return [];
+      const travelMs = milliseconds2(ticks(delay) + ticks(transit.ms));
+      const answerMs = method === "ping-echo" ? longestAnswer(typeOf(component2), portOf(request.endpoint)) : 0;
+      return [{ watchdog, component: component2, method, travelMs, answerMs, ...detectionBounds(watch2, travelMs, answerMs) }];
+    });
+  });
+}
+function longestAnswer(type, input) {
+  const durations = (type?.handlers ?? []).filter((handler2) => handler2.input === input).flatMap((handler2) => handler2.outcomes.map((outcome2) => outcome2.durationMs));
+  return Math.max(0, ...durations);
+}
+
+// js/architecture-studio/connector-elements.ts
+var slots = [
+  ["join", "Join"],
+  ["shared", "shared Buffer"],
+  ["distribute", "Distribute"],
+  ["receiver", "receiver Buffer"],
+  ["transfer", "Transfer"],
+  ["deliver", "Deliver"],
+  ["reply", "Reply"]
+];
+var orderSentence = `The order is ${slots.map(([, name]) => name).join(", ")}.`;
+var slotOf = (element) => element.element === "buffer" ? element.scope : element.element;
+var elementRules = Object.freeze({
+  bufferForWaiting: "Wait and poll need a buffer to hold the item.",
+  readyForSharedWaiting: "With only a shared buffer, waiting needs Distribute to one ready receiver.",
+  directOnly: "Join and Reply carry each item straight to its receiver, so they combine with no buffer.",
+  joinOrReply: "Join and Reply cannot be combined.",
+  replyNeedsCallRoles: "Reply needs the request and reply roles of a call\u2013return connector type.",
+  callRolesNeedReply: "A connector type with request and reply roles needs Reply.",
+  required: "Add {name}: every connector has one Distribute, one Transfer and one Deliver."
+});
+var freeze = (elements) => Object.freeze(elements.map((element) => Object.freeze(element)));
+var fanout = (to) => [{ element: "distribute", to }, { element: "transfer", delayMs: 0 }, { element: "deliver", whenBusy: "reject" }];
+var queue = [
+  { element: "buffer", scope: "shared", capacity: 8, whenFull: "drop-newest" },
+  { element: "distribute", to: "one-ready" },
+  { element: "transfer", delayMs: 0 },
+  { element: "deliver", whenBusy: "poll", retryMs: 1 }
+];
+var presets = Object.freeze({
+  broadcast: freeze(fanout("all")),
+  "publish-subscribe": freeze(fanout("matching")),
+  pipe: freeze([
+    { element: "buffer", scope: "shared", capacity: 8, whenFull: "block" },
+    { element: "distribute", to: "one-ready" },
+    { element: "transfer", delayMs: 0 },
+    { element: "deliver", whenBusy: "wait" }
+  ]),
+  "message-queue": freeze(queue),
+  "competing-queue": freeze(queue),
+  "correlated-join": freeze([{ element: "join", timeoutMs: 1e3 }, ...fanout("all")]),
+  "call-return": freeze([...fanout("all"), { element: "reply", timeoutMs: 1e3, replyDelayMs: 0, callerWaits: true }]),
+  // The Reply's timeout is the watchdog's (watch.ts, `withWatchdogTimeout`); 200 ms is the default ping/echo timeout.
+  "ping-echo": freeze([...fanout("all"), { element: "reply", timeoutMs: 200, replyDelayMs: 0, callerWaits: false }]),
+  heartbeat: freeze(fanout("all"))
+});
+function presetElements(kind2) {
+  return presets[kind2].map((element) => ({ ...element }));
+}
+function elementPipeline(elements) {
+  const pipeline = {};
+  for (const element of elements) pipeline[slotOf(element)] = element;
+  return pipeline;
+}
+function settingTargets(elements) {
+  const { join: join2, shared, deliver, reply } = elementPipeline(elements);
+  const keys = /* @__PURE__ */ new Set(["delayMs"]);
+  if (shared) keys.add("capacity").add("overflow");
+  if (deliver?.whenBusy === "poll") keys.add("retryMs");
+  if (join2 || reply) keys.add("timeoutMs");
+  if (reply) keys.add("replyDelayMs").add("blocking");
+  return keys;
+}
+function applySettings(elements, settings2 = {}) {
+  return elements.map((element) => {
+    switch (element.element) {
+      case "transfer":
+        return settings2.delayMs === void 0 ? { ...element } : { ...element, delayMs: settings2.delayMs };
+      case "buffer":
+        if (element.scope !== "shared") return { ...element };
+        return {
+          ...element,
+          ...settings2.capacity !== void 0 && { capacity: settings2.capacity },
+          ...settings2.overflow !== void 0 && { whenFull: settings2.overflow === "drop" ? "drop-newest" : "block" }
+        };
+      case "deliver":
+        return element.whenBusy === "poll" && settings2.retryMs !== void 0 ? { ...element, retryMs: settings2.retryMs } : { ...element };
+      case "join":
+        return settings2.timeoutMs === void 0 ? { ...element } : { ...element, timeoutMs: settings2.timeoutMs };
+      case "reply":
+        return {
+          ...element,
+          ...settings2.timeoutMs !== void 0 && { timeoutMs: settings2.timeoutMs },
+          ...settings2.replyDelayMs !== void 0 && { replyDelayMs: settings2.replyDelayMs },
+          ...settings2.blocking !== void 0 && { callerWaits: settings2.blocking }
+        };
+      default:
+        return { ...element };
+    }
+  });
+}
+function connectorElements(type, overrides) {
+  const base = type.elements ? type.elements.map((element) => ({ ...element })) : presetElements(type.kind);
+  return applySettings(applySettings(base, type.settings), overrides);
+}
+function admitsSeveralReceivers(base) {
+  return namedConnectorProtocols[base].maximum.output > 1;
+}
+function classifyElements(elements, base) {
+  if (base !== void 0 && isMonitoringKind(base)) return base;
+  const { join: join2, shared, distribute, deliver, reply } = elementPipeline(elements);
+  if (reply) return "call-return";
+  if (join2) return "correlated-join";
+  if (distribute?.to === "matching") return "publish-subscribe";
+  if (shared) {
+    if (shared.whenFull === "block" && deliver?.whenBusy === "wait") return "pipe";
+    return base !== void 0 && admitsSeveralReceivers(base) ? "competing-queue" : "message-queue";
+  }
+  return "broadcast";
+}
+var row2 = (value) => Boolean(value && typeof value === "object" && !Array.isArray(value));
+var finiteTime = (value, minimum = 0) => typeof value === "number" && Number.isFinite(value) && value >= minimum && value <= 1e12;
+var timeMessage = "Enter a finite time in milliseconds within the supported range.";
+var choice = (values) => (value) => values.includes(value);
+var parameterChecks = {
+  join: { timeoutMs: (value) => finiteTime(value, Number.MIN_VALUE) ? void 0 : timeMessage },
+  buffer: {
+    scope: (value) => choice(["shared", "receiver"])(value) ? void 0 : "Choose shared or receiver.",
+    capacity: (value) => Number.isInteger(value) && value >= 1 && value <= 1e4 ? void 0 : "Enter a capacity from 1 to 10000 items.",
+    whenFull: (value) => choice(["block", "drop-newest", "drop-oldest"])(value) ? void 0 : "Choose block, drop-newest or drop-oldest."
+  },
+  distribute: { to: (value) => choice(["all", "matching", "one-ready"])(value) ? void 0 : "Choose all, matching or one-ready." },
+  transfer: { delayMs: (value) => finiteTime(value) ? void 0 : timeMessage },
+  deliver: {
+    whenBusy: (value) => choice(["reject", "wait", "poll"])(value) ? void 0 : "Choose reject, wait or poll.",
+    retryMs: (value) => value === void 0 || finiteTime(value, Number.MIN_VALUE) ? void 0 : timeMessage
+  },
+  reply: {
+    timeoutMs: (value) => finiteTime(value, Number.MIN_VALUE) ? void 0 : timeMessage,
+    replyDelayMs: (value) => finiteTime(value) ? void 0 : timeMessage,
+    callerWaits: (value) => typeof value === "boolean" ? void 0 : "Enter true or false."
+  }
+};
+function checkElement(value, index) {
+  if (!row2(value) || typeof value.element !== "string" || !Object.hasOwn(parameterChecks, value.element)) {
+    return [{ index, field: "element", message: "Choose join, buffer, distribute, transfer, deliver or reply." }];
+  }
+  const checks = parameterChecks[value.element];
+  const issues = [];
+  for (const key of Object.keys(value)) {
+    if (key !== "element" && !Object.hasOwn(checks, key)) issues.push({ index, field: key, message: "This parameter is unavailable for this element." });
+  }
+  for (const [key, check] of Object.entries(checks)) {
+    const message = check(value[key]);
+    if (message) issues.push({ index, field: key, message });
+  }
+  if (value.element === "deliver" && value.whenBusy === "poll" && value.retryMs === void 0) {
+    issues.push({ index, field: "retryMs", message: "Enter a retry interval for poll." });
+  }
+  return issues.length ? issues : value;
+}
+function orderIssues(elements) {
+  const issues = [];
+  const rank = (slot2) => slots.findIndex(([name]) => name === slot2);
+  const seen = /* @__PURE__ */ new Set();
+  let furthest = -1;
+  for (const [index, element] of elements.entries()) {
+    const slot2 = slotOf(element);
+    const [, name] = slots[rank(slot2)];
+    if (seen.has(slot2)) {
+      issues.push({ index, message: `Use one ${name}.` });
+      continue;
+    }
+    seen.add(slot2);
+    if (rank(slot2) < furthest) {
+      issues.push({ index, message: `${name} is out of order: place it before ${slots[furthest][1]}. ${orderSentence}` });
+      continue;
+    }
+    furthest = rank(slot2);
+  }
+  for (const slot2 of ["distribute", "transfer", "deliver"]) {
+    if (!seen.has(slot2)) issues.push({ message: elementRules.required.replace("{name}", slots[rank(slot2)][1]) });
+  }
+  return issues;
+}
+function compositionIssues(pipeline, callRoles) {
+  const { join: join2, shared, distribute, receiver: receiver2, deliver, reply } = pipeline;
+  const issues = [];
+  const holds = deliver.whenBusy !== "reject";
+  if (holds && !shared && !receiver2) issues.push({ message: elementRules.bufferForWaiting });
+  else if (holds && shared && !receiver2 && distribute.to !== "one-ready") issues.push({ message: elementRules.readyForSharedWaiting });
+  if ((join2 || reply) && (shared || receiver2)) issues.push({ message: elementRules.directOnly });
+  if (join2 && reply) issues.push({ message: elementRules.joinOrReply });
+  if (reply && !callRoles) issues.push({ message: elementRules.replyNeedsCallRoles });
+  if (!reply && callRoles) issues.push({ message: elementRules.callRolesNeedReply });
+  return issues;
+}
+function elementIssues(value, callRoles) {
+  if (!Array.isArray(value) || value.length > slots.length) return [{ message: `Enter a list of up to ${slots.length} elements.` }];
+  const checked = value.map(checkElement);
+  const malformed = checked.flatMap((result) => Array.isArray(result) ? result : []);
+  if (malformed.length) return malformed;
+  const elements = checked;
+  const order = orderIssues(elements);
+  return order.length ? order : compositionIssues(elementPipeline(elements), callRoles);
+}
+
+// js/architecture-studio/named-connectors.ts
+function role2(id3, direction2, event = "Event", phase2) {
+  return { id: id3, direction: direction2, event, ...phase2 && { phase: phase2 } };
+}
+function protocol(definition) {
+  const roles = definition.roles.map((entry) => Object.freeze(entry));
+  return Object.freeze({
+    ...definition,
+    roles: Object.freeze(roles),
+    defaults: Object.freeze(definition.defaults),
+    maximum: Object.freeze(definition.maximum)
+  });
+}
+var fanout2 = { input: 64, output: 64 };
+var namedConnectorProtocols = Object.freeze({
+  broadcast: protocol({
+    label: "Broadcast",
+    roles: [role2("sender", "input"), role2("receiver", "output")],
+    defaults: { delayMs: 0 },
+    maximum: fanout2
+  }),
+  "publish-subscribe": protocol({
+    label: "Publish\u2013subscribe",
+    roles: [role2("publisher", "input"), role2("subscriber", "output")],
+    defaults: { delayMs: 0 },
+    maximum: fanout2
+  }),
+  pipe: protocol({
+    label: "Pipe",
+    roles: [role2("writer", "input"), role2("reader", "output")],
+    defaults: { delayMs: 0, capacity: 8 },
+    maximum: { input: 1, output: 1 }
+  }),
+  "message-queue": protocol({
+    label: "Message queue",
+    roles: [role2("producer", "input"), role2("consumer", "output")],
+    defaults: { delayMs: 0, capacity: 8, overflow: "drop", retryMs: 1 },
+    maximum: { input: 64, output: 1 }
+  }),
+  "competing-queue": protocol({
+    label: "Competing consumers",
+    roles: [role2("producer", "input"), role2("consumer", "output")],
+    defaults: { delayMs: 0, capacity: 8, overflow: "drop", retryMs: 1 },
+    maximum: fanout2
+  }),
+  "correlated-join": protocol({
+    label: "Join",
+    roles: [role2("branch", "input"), role2("complete", "output")],
+    defaults: { delayMs: 0, timeoutMs: 1e3 },
+    maximum: { input: 64, output: 1 }
+  }),
+  "call-return": protocol({
+    label: "Call\u2013return",
+    roles: [
+      role2("caller", "input", "Request", "request"),
+      role2("callee", "output", "Request", "request"),
+      role2("response", "input", "Reply", "reply"),
+      role2("return", "output", "Reply", "reply")
+    ],
+    defaults: { delayMs: 0, replyDelayMs: 0, timeoutMs: 1e3, blocking: true },
+    maximum: fanout2
+  }),
+  // The two monitoring kinds belong to a watchdog: one watchdog, any number of watched components (watch.ts).
+  "ping-echo": protocol({
+    label: "Ping/echo",
+    roles: [
+      role2("watchdog", "input", "Ping", "request"),
+      role2("monitored", "output", "Ping", "request"),
+      role2("answer", "input", "Echo", "reply"),
+      role2("report", "output", "Echo", "reply")
+    ],
+    defaults: { delayMs: 0, replyDelayMs: 0 },
+    maximum: fanout2
+  }),
+  heartbeat: protocol({
+    label: "Heartbeat",
+    roles: [role2("monitored", "input", "Heartbeat"), role2("watchdog", "output", "Heartbeat")],
+    defaults: { delayMs: 0 },
+    maximum: fanout2
+  })
+});
+var identifier = /^[A-Za-z][A-Za-z0-9_-]{0,39}$/;
+var id2 = (value) => typeof value === "string" && identifier.test(value);
+var row3 = (value) => Boolean(value && typeof value === "object" && !Array.isArray(value));
+var kind = (value) => typeof value === "string" && Object.hasOwn(namedConnectorProtocols, value);
+var direction = (value) => value === "input" || value === "output";
+var phase = (value) => value === "request" || value === "reply";
+var owner = (endpoint) => endpoint.split(".")[0];
+function records2(value, path2, report, limit = 64) {
+  if (!Array.isArray(value) || value.length > limit) {
+    report(path2, `Enter a list of up to ${limit} records.`);
+    return [];
+  }
+  return value.flatMap((record3, index) => {
+    const field2 = `${path2}[${index}]`;
+    if (row3(record3)) return [[record3, field2]];
+    report(field2, "Enter an object.");
+    return [];
+  });
+}
+function settingProblem(key, setting, elements, kind2) {
+  if (key === "overflow" && classifyElements(elements) === "pipe") return "A pipe blocks its writer when full. Use a message queue to drop.";
+  if (isMonitoringKind(kind2) && key === "timeoutMs") return watchRules.watchdogTimeout;
+  if (isMonitoringKind(kind2) && key === "blocking") return "This setting is unavailable for the selected protocol.";
+  if (!settingTargets(elements).has(key)) return "This setting is unavailable for the selected protocol.";
+  const number2 = typeof setting === "number" && Number.isFinite(setting);
+  switch (key) {
+    case "capacity":
+      if (number2 && Number.isInteger(setting) && setting === 0) return "A buffered connector holds at least one item.";
+      return number2 && Number.isInteger(setting) && setting >= 1 && setting <= 1e4 ? void 0 : "Enter a capacity from 1 to 10000 items.";
+    case "overflow":
+      return setting === "drop" || setting === "block" ? void 0 : "Choose drop or block.";
+    case "blocking":
+      return typeof setting === "boolean" ? void 0 : "Enter true or false.";
+    default: {
+      const minimum = key === "retryMs" || key === "timeoutMs" ? Number.MIN_VALUE : 0;
+      return number2 && setting >= minimum && setting <= 1e12 ? void 0 : "Enter a finite time in milliseconds within the supported range.";
+    }
+  }
+}
+function checkSettings(value, elements, kind2, path2, report) {
+  if (!row3(value)) {
+    report(path2, "Enter a connector settings object.");
+    return false;
+  }
+  let valid = true;
+  for (const [key, setting] of Object.entries(value)) {
+    const problem = settingProblem(key, setting, elements, kind2);
+    if (!problem) continue;
+    report(`${path2}.${key}`, problem);
+    valid = false;
+  }
+  return valid;
+}
+function checkRoles(value, protocol2, path2, order, report) {
+  const roles = [];
+  const names = /* @__PURE__ */ new Set();
+  for (const [role3, field2] of records2(value, path2, report, protocol2.roles.length)) {
+    const { id: name, direction: orientation, event, phase: stage } = role3;
+    if (!id2(name) || names.has(name)) report(`${field2}.id`, "Use a unique role identifier.");
+    else names.add(name);
+    if (!direction(orientation)) report(`${field2}.direction`, "Choose input or output from the connector\u2019s perspective.");
+    if (!id2(event)) report(`${field2}.event`, "Name an event type.");
+    if (!protocol2.roles.some((candidate) => candidate.phase === stage)) report(`${field2}.phase`, "Choose a phase used by this protocol.");
+    if (id2(name) && direction(orientation) && id2(event)) roles.push({ id: name, direction: orientation, event, ...phase(stage) && { phase: stage } });
+  }
+  for (const expected of protocol2.roles) {
+    const count = roles.filter((role3) => role3.direction === expected.direction && role3.phase === expected.phase).length;
+    if (count !== 1) report(path2, `Declare one ${expected.phase ? `${expected.phase} ` : ""}${expected.direction} role.`);
+  }
+  for (const input of roles.filter((role3) => role3.direction === "input")) {
+    const output = roles.find((role3) => role3.direction === "output" && role3.phase === input.phase);
+    if (output && !order.conforms(input.event, output.event)) {
+      report(path2, order.declared ? "The input role's event type must be the output role's type or one of its subtypes." : "The input and output for the same phase must carry the same event type.");
+    }
+  }
+  return roles;
+}
+function checkElements(value, protocol2, path2, report) {
+  const issues = elementIssues(value, protocol2.roles.some((role3) => role3.phase !== void 0));
+  for (const { index, field: field2, message } of issues) {
+    report(index === void 0 ? path2 : `${path2}[${index}]${field2 === void 0 ? "" : `.${field2}`}`, message);
+  }
+  return issues.length === 0;
+}
+function readTypes(value, order, report) {
+  const result = /* @__PURE__ */ new Map();
+  for (const [record3, path2] of records2(value === void 0 ? [] : value, "connectorTypes", report)) {
+    const { id: name, kind: program, roles, settings: settings2, elements } = record3;
+    if (!id2(name) || result.has(name)) {
+      report(`${path2}.id`, "Use a unique connector type identifier.");
+      continue;
+    }
+    if (!kind(program)) {
+      report(`${path2}.kind`, "Choose a supported connector protocol.");
+      continue;
+    }
+    const descriptor = namedConnectorProtocols[program];
+    const fields = checkRoles(roles, descriptor, `${path2}.roles`, order, report);
+    if (elements !== void 0 && isMonitoringKind(program)) report(`${path2}.elements`, watchRules.fixedElements);
+    const authored2 = elements !== void 0 && !isMonitoringKind(program) && checkElements(elements, descriptor, `${path2}.elements`, report) ? elements : void 0;
+    const pipeline = authored2 ?? presetElements(program);
+    const defaults = settings2 !== void 0 && checkSettings(settings2, pipeline, program, `${path2}.settings`, report) ? settings2 : void 0;
+    result.set(name, { id: name, kind: program, roles: fields, settings: defaults, ...authored2 && { elements: authored2 } });
+  }
+  return result;
+}
+function signatures(model) {
+  const groups = [...model.types, ...model.assemblyLibrary ?? []].map((template2) => {
+    const ports = /* @__PURE__ */ new Map();
+    for (const direction2 of ["input", "output"]) {
+      for (const { id: id3, event } of template2[`${direction2}s`]) ports.set(id3, { direction: direction2, event });
+    }
+    return [template2, ports];
+  });
+  const primitive = new Map(groups.slice(0, model.types.length).map(([item, ports]) => [item.id, ports]));
+  const compound = new Map(groups.slice(model.types.length).map(([item, ports]) => [item.id, ports]));
+  return (scope) => new Map([
+    ...scope.instances.map((item) => [item.id, primitive.get(item.type)]),
+    ...(scope.assemblies ?? []).map((item) => [item.id, compound.get(item.definition)])
+  ]);
+}
+function attachmentPort(members2, endpoint) {
+  if (typeof endpoint !== "string") return void 0;
+  const [member, port2, extra] = endpoint.split(".");
+  return extra === void 0 ? members2.get(member)?.get(port2) : void 0;
+}
+function attachmentRefusal(roleName, role3, endpoint, port2, order) {
+  const required5 = role3.direction === "input" ? "output" : "input";
+  const fits = port2.direction === required5 && (required5 === "output" ? order.conforms(port2.event, role3.event) : order.conforms(role3.event, port2.event));
+  if (fits) return void 0;
+  const wanted = !order.declared ? `carrying ${role3.event}` : required5 === "output" ? `carrying ${role3.event} or one of its subtypes` : `accepting ${role3.event} or one of its supertypes`;
+  return `${roleName} requires a component ${required5} ${wanted}. ${endpoint} is an ${port2.direction} carrying ${port2.event}. Choose a matching port for this attachment.`;
+}
+function readAttachments(value, type, members2, connector2, order, report) {
+  const roles = new Map(type.roles.map((role3) => [role3.id, role3]));
+  const subscribes = elementPipeline(connectorElements(type)).distribute.to === "matching";
+  const attachments = [];
+  const endpoints = /* @__PURE__ */ new Set();
+  for (const [binding2, field2] of records2(value, connector2.path, report, 128)) {
+    const { role: name, endpoint, match } = binding2;
+    const role3 = typeof name === "string" ? roles.get(name) : void 0;
+    if (!role3) {
+      report(`${field2}.role`, "Choose a role on the selected connector type.");
+      continue;
+    }
+    const port2 = attachmentPort(members2, endpoint);
+    const required5 = role3.direction === "input" ? "output" : "input";
+    const roleName = `${connector2.name}.${role3.id}`;
+    if (typeof endpoint !== "string" || !port2) {
+      report(`${field2}.endpoint`, `Connect ${roleName} to an existing component ${required5} that carries ${role3.event}.`);
+      continue;
+    }
+    const refusal = attachmentRefusal(roleName, role3, endpoint, port2, order);
+    if (refusal) {
+      report(`${field2}.endpoint`, refusal);
+      continue;
+    }
+    if (endpoints.has(endpoint)) report(`${field2}.endpoint`, "Attach this member port only once to this connector.");
+    endpoints.add(endpoint);
+    if (match !== void 0 && (!subscribes || role3.direction !== "output" || !id2(match))) {
+      report(`${field2}.match`, "Match one topic identifier on a subscriber attachment, or omit the match.");
+    }
+    attachments.push({
+      role: role3.id,
+      endpoint,
+      authoredEndpoint: endpoint,
+      direction: role3.direction,
+      event: role3.event,
+      ...role3.phase && { phase: role3.phase },
+      ...typeof match === "string" && { match },
+      path: field2
+    });
+  }
+  return attachments;
+}
+function checkedCounts(connector2, roles, report, forRun) {
+  const { id: name, kind: kind2, attachments, path: path2 } = connector2;
+  const field2 = `${path2}.attachments`;
+  const { join: join2, distribute, reply } = elementPipeline(connector2.elements);
+  if (!reply) {
+    const limits = namedConnectorProtocols[kind2].maximum;
+    const maximum = { input: limits.input, output: join2 ? 1 : limits.output };
+    for (const direction2 of ["input", "output"]) {
+      const count = attachments.filter((binding2) => binding2.direction === direction2).length;
+      if (count > maximum[direction2]) report(field2, `This protocol accepts up to ${maximum[direction2]} ${direction2} attachment(s).`);
+      const minimum = join2 && direction2 === "input" ? 2 : 1;
+      if (forRun && count < minimum) {
+        const role3 = roles.find((item) => item.direction === direction2);
+        const memberDirection = direction2 === "input" ? "output" : "input";
+        const ports = minimum === 1 ? `a component ${memberDirection} port` : `two distinct component ${memberDirection} ports`;
+        const participants = distribute.to === "matching" ? direction2 === "input" ? " publisher" : " subscriber" : "";
+        report(
+          field2,
+          `Connect ${name}.${role3.id} to ${ports} carrying ${role3.event}.${participants ? ` The bus needs a${participants} before it can run.` : ""}`,
+          { connectorRole: role3.id }
+        );
+      }
+    }
+    return;
+  }
+  const service2 = attachments.filter((binding2) => binding2.phase === "request" && binding2.direction === "output");
+  const response = attachments.filter((binding2) => binding2.phase === "reply" && binding2.direction === "input");
+  if (service2.length > 1 || response.length > 1) report(field2, "A call\u2013return connector has one callee request and one callee reply attachment.");
+  const senders = attachments.filter((binding2) => binding2.phase === "request" && binding2.direction === "input");
+  const receivers = attachments.filter((binding2) => binding2.phase === "reply" && binding2.direction === "output");
+  for (const alternatives2 of [senders, receivers]) {
+    if (alternatives2.length > namedConnectorProtocols[kind2].maximum.input - 1) report(field2, "Use at most 63 calling members.");
+    const memberNames = alternatives2.map((binding2) => owner(binding2.authoredEndpoint));
+    if (new Set(memberNames).size < memberNames.length) report(field2, "Use one request and one return port for each calling member.");
+  }
+  if (!forRun) return;
+  checkCallPairing(name, field2, roles, { service: service2[0], response: response[0], senders, receivers }, report);
+}
+function checkCallPairing(name, field2, roles, { service: service2, response, senders, receivers }, report) {
+  const roleFor = (phase2, direction2) => roles.find((arm) => arm.phase === phase2 && arm.direction === direction2);
+  const missing = (role3, guidance) => report(
+    field2,
+    `Connect ${name}.${role3.id} ${guidance}`,
+    { connectorRole: role3.id }
+  );
+  if (!service2) {
+    const role3 = roleFor("request", "output");
+    missing(role3, `to the callee\u2019s input port carrying ${role3.event}.`);
+  }
+  if (!response) {
+    const role3 = roleFor("reply", "input");
+    missing(role3, service2 ? `to a ${role3.event} output on ${owner(service2.authoredEndpoint)}, the member receiving the request.` : `to the callee\u2019s output port carrying ${role3.event}.`);
+  } else if (service2 && owner(response.authoredEndpoint) !== owner(service2.authoredEndpoint)) {
+    report(
+      `${response.path}.endpoint`,
+      `${name}.${response.role} is attached to ${response.authoredEndpoint}, but requests go to ${service2.authoredEndpoint}. Move this attachment to a ${response.event} output on ${owner(service2.authoredEndpoint)} so the callee can reply.`
+    );
+  }
+  const senderMembers = new Set(senders.map((arm) => owner(arm.authoredEndpoint)));
+  const receiverMembers = new Set(receivers.map((arm) => owner(arm.authoredEndpoint)));
+  const missingReturns = senders.filter((arm) => !receiverMembers.has(owner(arm.authoredEndpoint)));
+  const strayReturns = receivers.filter((arm) => !senderMembers.has(owner(arm.authoredEndpoint)));
+  if (missingReturns.length === 1 && strayReturns.length === 1) {
+    const [sender] = missingReturns;
+    const [returning] = strayReturns;
+    report(
+      `${returning.path}.endpoint`,
+      `${name}.${returning.role} returns to ${returning.authoredEndpoint}, but ${sender.authoredEndpoint} makes the unpaired call. Move this attachment to a ${returning.event} input on ${owner(sender.authoredEndpoint)} so the reply reaches its caller.`
+    );
+    return;
+  }
+  for (const arm of strayReturns) {
+    const role3 = roleFor("request", "input");
+    report(
+      `${arm.path}.endpoint`,
+      `${name}.${arm.role} returns to ${arm.authoredEndpoint}, whose member has no request attachment. Move this reply to a member that calls through ${name}.${role3.id}, or attach a request output from ${owner(arm.authoredEndpoint)}.`
+    );
+  }
+  if (!senders.length && !receivers.length) {
+    const role3 = roleFor("request", "input");
+    missing(role3, `to a caller\u2019s output port carrying ${role3.event}.`);
+  }
+  for (const arm of missingReturns) {
+    const role3 = roleFor("reply", "output");
+    missing(role3, `to a ${role3.event} input on ${owner(arm.authoredEndpoint)} so the reply returns to the member calling from ${arm.authoredEndpoint}.`);
+  }
+}
+function readScope2(scope, members2, types, path2, report, componentTypes, forRun, order) {
+  const memberTypes = new Map(scope.instances.map((instance) => [instance.id, componentTypes.get(instance.type)]));
+  const names = /* @__PURE__ */ new Set([...members2.keys(), ...scope.connections.map((connection) => connection.id)]);
+  const outputs = new Set(scope.connections.map((connection) => connection.from));
+  const list2 = [];
+  const authored2 = scope.connectorInstances === void 0 ? [] : scope.connectorInstances;
+  for (const [record3, item] of records2(authored2, `${path2}connectorInstances`, report)) {
+    const { id: name, type: typeId, attachments, settings: settings2 } = record3;
+    if (!id2(name) || names.has(name)) {
+      report(`${item}.id`, "Choose a connector instance identifier unused in this scope.");
+      continue;
+    }
+    names.add(name);
+    const type = typeof typeId === "string" ? types.get(typeId) : void 0;
+    if (!type) {
+      report(`${item}.type`, "Choose a connector type declared in Components.");
+      continue;
+    }
+    const overrides = settings2 !== void 0 && checkSettings(settings2, connectorElements(type), type.kind, `${item}.settings`, report) ? settings2 : void 0;
+    const connector2 = {
+      id: name,
+      type: type.id,
+      kind: type.kind,
+      path: item,
+      elements: connectorElements(type, overrides),
+      attachments: readAttachments(attachments, type, members2, { name, path: `${item}.attachments` }, order, report)
+    };
+    if (isMonitoringKind(type.kind)) {
+      for (const message of monitoringIssues(connector2, (member) => memberTypes.get(member), forRun)) report(`${item}.attachments`, message);
+    } else checkedCounts(connector2, type.roles, report, false);
+    for (const binding2 of connector2.attachments) if (binding2.direction === "input") claimOutput(outputs, binding2, report);
+    list2.push(connector2);
+  }
+  return list2;
+}
+function claimOutput(outputs, binding2, report) {
+  if (outputs.has(binding2.endpoint)) report(`${binding2.path}.endpoint`, `${binding2.authoredEndpoint} already sends through another connector. Choose a free output or detach its existing connection.`);
+  outputs.add(binding2.endpoint);
+}
+function generatedCopies(expansion) {
+  const direct = /* @__PURE__ */ new Map();
+  for (const [expanded, origin] of Object.entries(expansion.sourceMap.instances)) {
+    if (origin.generated) direct.set(origin.generated.sourceId, [...direct.get(origin.generated.sourceId) ?? [], expanded]);
+  }
+  const copiesOf = (instance) => (direct.get(instance) ?? []).flatMap((copy) => [copy, ...copiesOf(copy)]);
+  return copiesOf;
+}
+function replicaAttachments(kind2, attachments, copiesOf) {
+  return attachments.filter((binding2) => isWatchedAttachment(kind2, binding2)).flatMap((binding2) => {
+    const [member, port2] = binding2.endpoint.split(".");
+    return copiesOf(member).map((copy) => ({ ...binding2, endpoint: `${copy}.${port2}` }));
+  });
+}
+function expandConnectors(connectors, scope, expansion) {
+  const key = scope.join("/");
+  const primitive = new Map(Object.entries(expansion.sourceMap.instances).filter(([, origin]) => !origin.generated && origin.scope.join("/") === key).map(([expanded, origin]) => [origin.localId, expanded]));
+  const nested = new Map(expansion.occurrences.filter((member) => member.scope.length === scope.length + 1 && member.scope.slice(0, -1).join("/") === key).map((member) => [member.scope.at(-1), member]));
+  const copiesOf = generatedCopies(expansion);
+  return connectors.map((connector2) => {
+    const attachments = connector2.attachments.map((binding2) => {
+      const [member, port2] = binding2.authoredEndpoint.split(".");
+      const endpoint = primitive.has(member) ? `${primitive.get(member)}.${port2}` : nested.get(member)?.[binding2.direction === "input" ? "outputs" : "inputs"].find((candidate) => candidate.id === port2)?.address;
+      return { ...binding2, endpoint: endpoint ?? binding2.authoredEndpoint };
+    });
+    return {
+      ...connector2,
+      reference: [...scope, connector2.id].join("/"),
+      scope,
+      attachments: [...attachments, ...replicaAttachments(connector2.kind, attachments, copiesOf)]
+    };
+  });
+}
+function compileNamedConnectors(model, expansion, forRun = false) {
+  const issues = [];
+  const report = (path2, message, details) => issues.push({ path: path2, message, ...details });
+  const active = [];
+  const templates = /* @__PURE__ */ new Map();
+  if (model.connectorTypes === void 0 && model.connectorInstances === void 0 && !model.assemblyLibrary?.some((item) => item.connectorInstances !== void 0)) {
+    return { active, issues };
+  }
+  const order = EventTypeOrder.of(model);
+  const types = readTypes(model.connectorTypes, order, report);
+  const members2 = signatures(model);
+  const componentTypes = new Map(model.types.map((type) => [type.id, type]));
+  const root = readScope2(model, members2(model), types, "", report, componentTypes, forRun, order);
+  for (const [index, definition] of (model.assemblyLibrary ?? []).entries()) {
+    templates.set(definition.id, readScope2(definition, members2(definition), types, `assemblyLibrary[${index}].`, report, componentTypes, forRun, order));
+  }
+  if (issues.length) return { active, issues };
+  active.push(...expandConnectors(root, [], expansion));
+  for (const occurrence2 of expansion.occurrences) {
+    active.push(...expandConnectors(templates.get(occurrence2.definition) ?? [], occurrence2.scope, expansion));
+  }
+  if (active.length > 192) report("connectorInstances", "The expanded architecture can contain up to 192 named connectors.");
+  if (active.reduce((count, connector2) => count + connectorLegs(connector2).length, 0) > 8192) {
+    report("connectorInstances", "The expanded architecture can contain up to 8192 named connector delivery legs.");
+  }
+  const reservedOutputs = new Set(expansion.model.connections.map((connection) => connection.from));
+  const typesById = new Map(expansion.model.types.map((type) => [type.id, type]));
+  const actors = new Map(expansion.model.instances.map((instance) => [instance.id, typesById.get(instance.type)]));
+  for (const [index, connector2] of active.entries()) active[index] = withWatchdogTimeout(connector2, (member) => actors.get(member));
+  for (const connector2 of active) {
+    const monitoring = isMonitoringKind(connector2.kind);
+    if (forRun && !monitoring) checkedCounts(connector2, types.get(connector2.type).roles, report, true);
+    for (const binding2 of connector2.attachments) {
+      const [member, port2] = binding2.endpoint.split(".");
+      const type = actors.get(member);
+      if (binding2.direction === "input") {
+        claimOutput(reservedOutputs, binding2, report);
+        if (type?.routes?.some((route3) => route3.output === port2)) report(`${binding2.path}.endpoint`, "Remove the separate routing attachment from this output.");
+      } else if (forRun && type && !type.handlers.some((handler2) => handler2.input === port2) && !(monitoring && type.watch?.input === port2)) {
+        const occurrence2 = expansion.sourceMap.instances[member].reference;
+        issues.push(missingHandlerIssue(`${binding2.path}.endpoint`, `${occurrence2}.${port2}`, type.id, port2, binding2.event));
+      }
+    }
+  }
+  reportBlockingCycles(active, expansion.model.connections, report);
+  return { active, issues };
+}
+function callerWaits(connector2) {
+  return elementPipeline(connector2.elements).reply?.callerWaits === true;
+}
+function connectorLabel(connector2) {
+  if (connector2.kind !== "call-return") return namedConnectorProtocols[connector2.kind].label;
+  return callerWaits(connector2) ? "Synchronous call\u2013return" : "Asynchronous call\u2013return";
+}
+function correlatesReplies(connector2) {
+  return elementPipeline(connector2.elements).reply !== void 0;
+}
+function connectorCall(connector2) {
+  const { attachments } = connector2;
+  const callee = attachments.find((binding2) => binding2.phase === "request" && binding2.direction === "output");
+  const response = attachments.find((binding2) => binding2.phase === "reply" && binding2.direction === "input");
+  if (!callee || !response || owner(callee.authoredEndpoint) !== owner(response.authoredEndpoint)) return void 0;
+  const returns = new Map(attachments.filter((binding2) => binding2.phase === "reply" && binding2.direction === "output").map((binding2) => [owner(binding2.authoredEndpoint), binding2]));
+  const callers = attachments.filter((binding2) => binding2.phase === "request" && binding2.direction === "input").flatMap((request) => {
+    const returning = returns.get(owner(request.authoredEndpoint));
+    return returning ? [{ request, returning }] : [];
+  });
+  return { callee, response, callers };
+}
+function connectorLegs(connector2) {
+  if (isMonitoringKind(connector2.kind)) return monitoringLegs(connector2);
+  if (correlatesReplies(connector2)) {
+    const call2 = connectorCall(connector2);
+    return call2?.callers.flatMap(({ request, returning }) => [{ from: request, to: call2.callee }, { from: call2.response, to: returning }]) ?? [];
+  }
+  const receivers = connector2.attachments.filter((binding2) => binding2.direction === "output");
+  return connector2.attachments.filter((binding2) => binding2.direction === "input").flatMap((from) => receivers.map((to) => ({ from, to })));
+}
+function reportBlockingCycles(connectors, legacy, report) {
+  const outgoing = /* @__PURE__ */ new Map();
+  const add = (from, to) => {
+    const edges = outgoing.get(owner(from)) ?? /* @__PURE__ */ new Set();
+    edges.add(owner(to));
+    outgoing.set(owner(from), edges);
+  };
+  for (const link2 of legacy) if (link2.mode === "call") add(link2.from, link2.to);
+  for (const connector2 of connectors) {
+    if (!callerWaits(connector2)) continue;
+    const call2 = connectorCall(connector2);
+    for (const { request } of call2?.callers ?? []) add(request.endpoint, call2.callee.endpoint);
+  }
+  for (const connector2 of connectors) {
+    if (!callerWaits(connector2)) continue;
+    const call2 = connectorCall(connector2);
+    for (const { request } of call2?.callers ?? []) {
+      const visited = /* @__PURE__ */ new Set();
+      const queue2 = [owner(call2.callee.endpoint)];
+      while (queue2.length) {
+        const member = queue2.pop();
+        if (member === owner(request.endpoint)) {
+          report(`${connector2.path}.attachments`, "Blocking calls contain a cycle. Make a call nonblocking or change its endpoints.");
+          break;
+        }
+        if (!visited.has(member)) queue2.push(...outgoing.get(member) ?? []);
+        visited.add(member);
+      }
+    }
+  }
+}
+
+// js/architecture-studio/event-flow.ts
+var MAX_JOIN_COMBINATIONS = 256;
+function inputRules(type, port2) {
+  const rules = type.handlers.filter((handler2) => handler2.input === port2);
+  const entered = type.handlers.flatMap((handler2) => handler2.outcomes).flatMap((outcome2) => outcome2.probability > 0 && outcome2.nextState !== void 0 ? [outcome2.nextState] : []);
+  const states = [.../* @__PURE__ */ new Set([type.initialState, ...entered])];
+  const classes = [.../* @__PURE__ */ new Set([...rules.flatMap((rule) => rule.requestClass ?? []), void 0])];
+  return { rules, situations: states.flatMap((state) => classes.map((requestClass) => ({ state, requestClass }))) };
+}
+function* combinations(sets, prefix = []) {
+  if (prefix.length === sets.length) {
+    yield prefix;
+    return;
+  }
+  for (const type of sets[prefix.length]) yield* combinations(sets, [...prefix, type]);
+}
+function joinedTypes(order, branches, roleEvent) {
+  const count = branches.reduce((product, set) => product * set.size, 1);
+  if (count <= MAX_JOIN_COMBINATIONS) return [...combinations(branches)].map((types) => joinedEventType(order, types, roleEvent));
+  const common = order.types.filter((ancestor) => branches.every((set) => [...set].some((type) => order.isA(type, ancestor))));
+  return [roleEvent, ...common];
+}
+function portsOf(model) {
+  const portEvents3 = /* @__PURE__ */ new Map();
+  const inputs = /* @__PURE__ */ new Map();
+  const rulesByType = new Map(model.types.map((type) => [type.id, { type, rules: type.inputs.map((port2) => [port2.id, inputRules(type, port2.id)]) }]));
+  for (const instance of model.instances) {
+    const { type, rules } = rulesByType.get(instance.type);
+    for (const port2 of [...type.inputs, ...type.outputs]) portEvents3.set(`${instance.id}.${port2.id}`, port2.event);
+    for (const [port2, rule] of rules) inputs.set(`${instance.id}.${port2}`, rule);
+  }
+  return { portEvents: portEvents3, inputs };
+}
+function wiringOf(model, connectors, portEvents3) {
+  const moves = /* @__PURE__ */ new Map();
+  const move = (from, to) => moves.set(from, [...moves.get(from) ?? [], to]);
+  const gates = /* @__PURE__ */ new Map();
+  const seeds = [];
+  for (const connection of model.connections) move(connection.from, connection.to);
+  for (const connector2 of connectors) {
+    if (elementPipeline(connector2.elements).join) {
+      const gate = {
+        branches: connector2.attachments.filter((binding2) => binding2.direction === "input").map((binding2) => binding2.endpoint),
+        receivers: connector2.attachments.filter((binding2) => binding2.direction === "output").map(({ endpoint, event }) => ({ endpoint, event }))
+      };
+      for (const branch of gate.branches) gates.set(branch, [...gates.get(branch) ?? [], gate]);
+      continue;
+    }
+    const monitoring = isMonitoringKind(connector2.kind);
+    for (const { from, to } of connectorLegs(connector2)) {
+      move(from.endpoint, to.endpoint);
+      if (monitoring) seeds.push([from.endpoint, portEvents3.get(from.endpoint)], [to.endpoint, portEvents3.get(to.endpoint)]);
+    }
+  }
+  for (const { target, mix } of model.workloads) {
+    for (const event of mix?.map((entry) => entry.event) ?? [portEvents3.get(target)]) seeds.push([target, event]);
+  }
+  return { moves, gates, seeds };
+}
+function reachableEventTypes(model, connectors, order) {
+  const { portEvents: portEvents3, inputs } = portsOf(model);
+  const { moves, gates, seeds } = wiringOf(model, connectors, portEvents3);
+  const reached = /* @__PURE__ */ new Map();
+  const pending = [];
+  const reach = (address, event) => {
+    const set = reached.get(address) ?? /* @__PURE__ */ new Set();
+    if (set.has(event)) return;
+    set.add(event);
+    reached.set(address, set);
+    pending.push([address, event]);
+  };
+  const handle = (address, event, { rules, situations }) => {
+    const instance = address.split(".")[0];
+    for (const situation of situations) {
+      for (const outcome2 of chooseRule(rules, { ...situation, event }, order)?.outcomes ?? []) {
+        if (outcome2.probability <= 0) continue;
+        for (const output of outcome2.emit) {
+          const at = `${instance}.${output}`;
+          reach(at, sentEventType(order, event, portEvents3.get(at), outcome2.emitAs?.[output]));
+        }
+        for (const { input } of outcome2.timers ?? []) {
+          const at = `${instance}.${input}`;
+          reach(at, carriedEventType(order, event, portEvents3.get(at)));
+        }
+      }
+    }
+  };
+  const leave = (address, event) => {
+    for (const to of moves.get(address) ?? []) reach(to, event);
+    for (const { branches, receivers } of gates.get(address) ?? []) {
+      const sent = branches.map((branch) => reached.get(branch));
+      if (sent.some((set) => set === void 0)) continue;
+      for (const receiver2 of receivers) {
+        for (const type of joinedTypes(order, sent, receiver2.event)) reach(receiver2.endpoint, type);
+      }
+    }
+  };
+  seeds.forEach(([address, event]) => reach(address, event));
+  while (pending.length) {
+    const [address, event] = pending.pop();
+    const rules = inputs.get(address);
+    if (rules) handle(address, event, rules);
+    else leave(address, event);
+  }
+  return new Map([...reached].filter(([address]) => inputs.has(address)));
+}
+
+// js/architecture-studio/event-validation.ts
+var MAX_DECLARATIONS = 128;
+var MAX_PARENTS = 8;
+var MAX_MIX = 16;
+var ID3 = /^[A-Za-z][A-Za-z0-9_-]{0,39}$/;
+var ID_MESSAGE = "Use an identifier up to 40 characters that starts with a letter and contains only letters, digits, underscores, or hyphens.";
+var isId3 = (value) => typeof value === "string" && ID3.test(value);
+var isRow2 = (value) => Boolean(value && typeof value === "object" && !Array.isArray(value));
+var article = (type) => /^[AEIOU]/i.test(type) ? "an" : "a";
+var sentenceArticle = (type) => article(type) === "an" ? "An" : "A";
+function connectionRefusal(order) {
+  return (from, to) => {
+    if (order.conforms(from, to)) return void 0;
+    return order.declared ? "The output's event type must be the input's type or one of its subtypes." : "Both ports must have the same event type.";
+  };
+}
+function validateFlatModel(model, { forRun = false, order } = {}) {
+  const flat = model;
+  const resolved = order ?? EventTypeOrder.of(isRow2(model) ? flat : {});
+  const structural = validateModel(model, { forRun, connectionEvents: connectionRefusal(resolved) });
+  const issues = [...structural, ...isRow2(model) ? eventTypeIssues(flat) : []];
+  return structural.length ? issues : [...issues, ...orderedEventIssues(flat, resolved)];
+}
+function orderedEventIssues(model, order) {
+  const issues = [];
+  const report = (path2, message) => issues.push({ path: path2, message });
+  const ports = portEvents2(model);
+  model.types.forEach((type, index) => checkHandlers(type, `types[${index}]`, ports.get(type.id), order, report));
+  model.workloads.forEach((workload2, index) => checkWorkload(workload2, `workloads[${index}]`, ports, model, order, report));
+  return issues;
+}
+function eventTypeIssues(model) {
+  const issues = [];
+  const report = (path2, message) => issues.push({ path: path2, message });
+  const { eventTypes } = model;
+  if (eventTypes === void 0) return issues;
+  if (!Array.isArray(eventTypes) || eventTypes.length > MAX_DECLARATIONS) {
+    report("eventTypes", `Declare at most ${MAX_DECLARATIONS} event types.`);
+    return issues;
+  }
+  const named2 = namedEventTypes(model);
+  const declared = /* @__PURE__ */ new Set();
+  for (const [index, declaration] of eventTypes.entries()) {
+    const path2 = `eventTypes[${index}]`;
+    if (!isRow2(declaration)) {
+      report(path2, "Enter an event type declaration.");
+      continue;
+    }
+    const { id: id3, parents } = declaration;
+    if (!isId3(id3)) report(`${path2}.id`, ID_MESSAGE);
+    else if (monitoringEventTypes.has(id3)) report(`${path2}.id`, monitoringMessage(id3));
+    else if (declared.has(id3)) report(`${path2}.id`, `The event type ${id3} is already declared.`);
+    else declared.add(id3);
+    if (!Array.isArray(parents) || parents.length > MAX_PARENTS) {
+      report(`${path2}.parents`, `Give an event type at most ${MAX_PARENTS} parents.`);
+      continue;
+    }
+    const seen = /* @__PURE__ */ new Set();
+    for (const [position, parent] of parents.entries()) {
+      const item = `${path2}.parents[${position}]`;
+      if (!isId3(parent)) report(item, ID_MESSAGE);
+      else if (monitoringEventTypes.has(parent)) report(item, monitoringMessage(parent));
+      else if (!named2.has(parent)) report(item, `Choose a known event type as a parent: a declared one, or one a port carries. ${parent} is neither.`);
+      else if (seen.has(parent)) report(item, `Name ${parent} once among the parents.`);
+      seen.add(parent);
+    }
+  }
+  reportCycles(eventTypes, report);
+  return issues;
+}
+function monitoringMessage(type) {
+  return `${type} carries monitoring messages and cannot take part in the event type hierarchy.`;
+}
+function reportCycles(eventTypes, report) {
+  const parents = /* @__PURE__ */ new Map();
+  for (const declaration of eventTypes) {
+    if (isRow2(declaration) && isId3(declaration.id) && !parents.has(declaration.id) && Array.isArray(declaration.parents)) {
+      parents.set(declaration.id, declaration.parents.filter(isId3));
+    }
+  }
+  for (const [index, declaration] of eventTypes.entries()) {
+    if (!isRow2(declaration) || !isId3(declaration.id) || !Array.isArray(declaration.parents)) continue;
+    const chain = chainBack(declaration.id, parents);
+    if (chain) {
+      report(
+        `eventTypes[${index}].parents`,
+        `${chain.join(" is a ")}, so ${declaration.id} would be its own ancestor. Remove one of these parents.`
+      );
+    }
+  }
+}
+function chainBack(type, parents) {
+  const previous = /* @__PURE__ */ new Map();
+  const pending = [...new Set(parents.get(type) ?? [])];
+  pending.forEach((parent) => previous.set(parent, type));
+  while (pending.length) {
+    const next = pending.shift();
+    if (next === type) {
+      const chain = [type];
+      for (let step = previous.get(type); step !== type; step = previous.get(step)) chain.unshift(step);
+      return [type, ...chain];
+    }
+    for (const parent of parents.get(next) ?? []) {
+      if (previous.has(parent)) continue;
+      previous.set(parent, next);
+      pending.push(parent);
+    }
+  }
+  return void 0;
+}
+function portEvents2(model) {
+  return new Map(model.types.map((type) => [type.id, {
+    inputs: new Map(type.inputs.map((port2) => [port2.id, port2.event])),
+    outputs: new Map(type.outputs.map((port2) => [port2.id, port2.event]))
+  }]));
+}
+function checkHandlers(type, path2, ports, order, report) {
+  for (const [index, handler2] of type.handlers.entries()) {
+    const item = `${path2}.handlers[${index}]`;
+    const accepted = ports.inputs.get(handler2.input);
+    if (handler2.event !== void 0) {
+      if (!isId3(handler2.event) || !order.has(handler2.event)) {
+        report(`${item}.event`, "Choose an event type that the design declares or a port carries.");
+      } else if (!order.canOccurTogether(handler2.event, accepted)) {
+        report(`${item}.event`, `No ${handler2.event} can arrive at ${handler2.input}: it accepts ${accepted}, and no event type is both. Choose ${accepted} or a type related to it.`);
+      }
+    }
+    handler2.outcomes.forEach((outcome2, position) => {
+      if (outcome2.emitAs !== void 0) checkSendTypes(outcome2.emitAs, outcome2.emit, `${item}.outcomes[${position}].emitAs`, ports, order, report);
+    });
+  }
+}
+function checkSendTypes(emitAs, emit, path2, ports, order, report) {
+  if (!isRow2(emitAs)) {
+    report(path2, "Enter the event type this outcome sends on each output.");
+    return;
+  }
+  for (const [output, sent] of Object.entries(emitAs)) {
+    const carried = ports.outputs.get(output);
+    if (!emit.includes(output) || carried === void 0) report(`${path2}.${output}`, `List ${output} among this outcome's emissions, or remove its event type.`);
+    else if (typeof sent !== "string" || !order.conforms(sent, carried)) {
+      report(`${path2}.${output}`, `Send ${article(carried)} ${carried} or one of its subtypes on ${output}.`);
+    }
+  }
+}
+function addressEvent(address, direction2, ports, model) {
+  const [instance, port2] = address.split(".");
+  const type = model.instances.find((candidate) => candidate.id === instance)?.type;
+  return type === void 0 ? void 0 : ports.get(type)?.[direction2].get(port2);
+}
+function checkWorkload(workload2, path2, ports, model, order, report) {
+  if (workload2.mix !== void 0) checkMix(workload2.mix, `${path2}.mix`, addressEvent(workload2.target, "inputs", ports, model), order, report);
+  const filter = (event, output, field2) => {
+    if (event === void 0) return;
+    const carried = addressEvent(output, "outputs", ports, model);
+    if (!isId3(event) || !order.has(event)) report(field2, "Choose an event type that the design declares or a port carries.");
+    else if (!order.canOccurTogether(event, carried)) {
+      report(field2, `No ${event} can leave ${output}: it carries ${carried}, and no event type is both.`);
+    }
+  };
+  filter(workload2.completionEvent, workload2.completion, `${path2}.completionEvent`);
+  workload2.observations?.forEach((observation2, index) => filter(observation2.event, observation2.output, `${path2}.observations[${index}].event`));
+}
+function checkMix(mix, path2, target, order, report) {
+  if (!Array.isArray(mix) || mix.length > MAX_MIX) {
+    report(path2, `List up to ${MAX_MIX} event types of arrivals.`);
+    return;
+  }
+  const seen = /* @__PURE__ */ new Set();
+  let total = 0;
+  let sharesValid = true;
+  for (const [index, entry] of mix.entries()) {
+    const item = `${path2}[${index}]`;
+    if (!isRow2(entry)) {
+      report(item, "Enter an event type and its share.");
+      sharesValid = false;
+      continue;
+    }
+    const { event, share } = entry;
+    if (typeof event !== "string" || !order.conforms(event, target)) report(`${item}.event`, `Choose ${target} or one of its subtypes.`);
+    else if (seen.has(event)) report(`${item}.event`, `Name ${event} once in the mix.`);
+    else seen.add(event);
+    if (typeof share === "number" && Number.isFinite(share) && share > 0 && share <= 1) total += share;
+    else {
+      report(`${item}.share`, "Enter a share above 0 and at most 1.");
+      sharesValid = false;
+    }
+  }
+  if (!mix.length) report(path2, "List at least one event type of arrivals, or omit the mix.");
+  else if (sharesValid && Math.abs(total - 1) > 1e-9) report(path2, "The shares of the arriving event types must sum to 1.");
+}
+function eventSizeIssues(model, order) {
+  const bytes = (value) => `${value.toLocaleString("en")} B`;
+  return resolvedEventSizes(model, order).conflicts.map(({ type, inherited }) => {
+    const sources = inherited.map(({ from, bytes: size }) => `${bytes(size)} from ${from}`);
+    const listed = `${sources.slice(0, -1).join(", ")} and ${sources.at(-1)}`;
+    return { path: `eventSizes.${type}`, message: `${type} inherits ${listed}. Give ${type} its own payload size.` };
+  });
+}
+function missingRuleIssue(path2, endpoint, typeId, portId, event) {
+  return {
+    path: path2,
+    missingRule: { endpoint, typeId, portId, event },
+    message: `${sentenceArticle(event)} ${event} can reach ${endpoint}, but no rule of ${typeId} for ${portId} handles ${article(event)} ${event}. Add a rule for ${event} or for one of its supertypes.`
+  };
+}
+function ambiguousRuleIssue(path2, endpoint, typeId, portId, event, handlers, guards) {
+  return {
+    path: path2,
+    ambiguousRule: { endpoint, typeId, portId, event, handlers, guards },
+    message: `${sentenceArticle(event)} ${event} at ${endpoint} matches the rules for ${guards[0]} and for ${guards[1]} equally. Add a rule for ${event}, so it is clear which applies.`
+  };
+}
+function eventFlowIssues(model, connectors, order) {
+  const delivered = /* @__PURE__ */ new Set([
+    ...model.connections.map((connection) => connection.to),
+    ...model.workloads.map((workload2) => workload2.target),
+    ...connectors.flatMap((connector2) => connector2.attachments.filter((binding2) => binding2.direction === "output").map((binding2) => binding2.endpoint))
+  ]);
+  const typeIndices = new Map(model.types.map((type, index) => [type.id, index]));
+  const typeOf = new Map(model.instances.map((instance) => [instance.id, instance.type]));
+  const issues = [];
+  for (const [endpoint, events] of reachableEventTypes(model, connectors, order)) {
+    const [instance, portId] = endpoint.split(".");
+    const index = typeIndices.get(typeOf.get(instance));
+    const type = model.types[index];
+    const { rules, situations } = inputRules(type, portId);
+    if (!rules.length) continue;
+    const path2 = `types[${index}].handlers`;
+    for (const event of events) {
+      if (delivered.has(endpoint) && !rules.some((rule) => rule.event === void 0 || order.isA(event, rule.event))) {
+        issues.push(missingRuleIssue(path2, endpoint, type.id, portId, event));
+        continue;
+      }
+      const tie = situations.map((situation) => tiedRules(mostSpecificRules(rules, { ...situation, event }, order))).find(Boolean);
+      if (tie) {
+        issues.push(ambiguousRuleIssue(
+          path2,
+          endpoint,
+          type.id,
+          portId,
+          event,
+          [type.handlers.indexOf(tie[0]), type.handlers.indexOf(tie[1])],
+          [tie[0].event, tie[1].event]
+        ));
+      }
+    }
+  }
+  return issues;
+}
+function tiedRules(specific) {
+  const second = specific.find((rule) => rule.event !== specific[0].event);
+  return second ? [specific[0], second] : void 0;
 }
 
 // js/architecture-studio/router-policy.ts
@@ -2456,653 +4439,6 @@ function validateRouting(model) {
   return issues;
 }
 
-// js/architecture-studio/statistics.ts
-var STUDENT_95 = [
-  12.7062,
-  4.3027,
-  3.1824,
-  2.7764,
-  2.5706,
-  2.4469,
-  2.3646,
-  2.306,
-  2.2622,
-  2.2281,
-  2.201,
-  2.1788,
-  2.1604,
-  2.1448,
-  2.1314,
-  2.1199,
-  2.1098,
-  2.1009,
-  2.093,
-  2.086,
-  2.0796,
-  2.0739,
-  2.0687,
-  2.0639,
-  2.0595,
-  2.0555,
-  2.0518,
-  2.0484,
-  2.0452,
-  2.0423
-];
-function criticalValue(degrees) {
-  if (degrees <= STUDENT_95.length) return STUDENT_95[degrees - 1];
-  const normal = 1.959964;
-  return normal + (normal ** 3 + normal) / (4 * degrees) + (5 * normal ** 5 + 16 * normal ** 3 + 3 * normal) / (96 * degrees ** 2);
-}
-var probabilityBounds = { minimum: 0, maximum: 1 };
-function withBounds(mean, halfWidth, bounds) {
-  return {
-    low: Math.max(bounds?.minimum ?? -Infinity, mean - halfWidth),
-    high: Math.min(bounds?.maximum ?? Infinity, mean + halfWidth)
-  };
-}
-function agreedBounds(mean, runs, sampling, bounds) {
-  if (!sampling.stochastic) return { low: mean, high: mean };
-  const unseen = 0.05 ** (1 / runs);
-  if (bounds === probabilityBounds && mean === 1) return { low: unseen, high: 1 };
-  if (bounds === probabilityBounds && mean === 0) return { low: 0, high: 1 - unseen };
-  return { low: null, high: null };
-}
-var Samples = class {
-  #count = 0;
-  #mean = 0;
-  #squareSum = 0;
-  #min = Infinity;
-  #max = -Infinity;
-  #durations;
-  constructor(options = {}) {
-    this.#durations = options.quantiles ? [] : null;
-  }
-  add(value) {
-    const delta = value - this.#mean;
-    this.#count += 1;
-    this.#mean += delta / this.#count;
-    this.#squareSum += delta * (value - this.#mean);
-    this.#min = Math.min(this.#min, value);
-    this.#max = Math.max(this.#max, value);
-    this.#durations?.push(value);
-  }
-  durations() {
-    const n = this.#count;
-    this.#durations?.sort((first, second) => first - second);
-    return {
-      n,
-      minMs: n ? this.#min : null,
-      maxMs: n ? this.#max : null,
-      meanMs: n ? this.#mean : null,
-      rangeMs: n ? this.#max - this.#min : null,
-      jitterMs: n ? Math.sqrt(Math.max(0, this.#squareSum / n)) : null,
-      p95Ms: this.#durations?.[Math.ceil(0.95 * n) - 1] ?? null
-    };
-  }
-  /** Summarize the retained observations in equal-width bins, including the maximum in the last bin. */
-  histogram(limit) {
-    if (!this.#durations?.length) return [];
-    const span = this.#max - this.#min;
-    if (!span) return [{ minMs: this.#min, maxMs: this.#max, count: this.#count }];
-    const size = Math.min(limit, this.#count);
-    const boundary2 = (i) => this.#min + span * (i / size);
-    const bins = Array.from({ length: size }, (_, i) => ({ minMs: boundary2(i), maxMs: boundary2(i + 1), count: 0 }));
-    for (const duration2 of this.#durations) {
-      const index = Math.min(size - 1, Math.floor((duration2 - this.#min) / span * size));
-      bins[index].count += 1;
-    }
-    return bins;
-  }
-  /** One sample per replication: the Student interval of the mean, or `agreedBounds` when every sample is equal. */
-  interval(sampling, bounds) {
-    const n = this.#count;
-    if (!n) return { n, mean: null, low: null, high: null };
-    const mean = this.#mean;
-    if (!sampling.stochastic || n < 2 || this.#squareSum <= 0) return { n, mean, ...agreedBounds(mean, n, sampling, bounds) };
-    const standardError = Math.sqrt(this.#squareSum / (n - 1) / n);
-    const halfWidth = criticalValue(n - 1) * standardError;
-    return { n, mean, ...withBounds(this.#mean, halfWidth, bounds) };
-  }
-};
-var ReplicationRatio = class {
-  #observations = [];
-  add(numerator, denominator) {
-    this.#observations.push({ numerator, denominator });
-  }
-  /** The ratio of sums with a linearized replication interval, or `agreedBounds` when every replication has the same ratio. */
-  interval(sampling, bounds) {
-    const n = this.#observations.length;
-    const denominator = this.#observations.reduce((total, observation2) => total + observation2.denominator, 0);
-    if (!denominator) return { n: 0, mean: null, low: null, high: null };
-    const numerator = this.#observations.reduce((total, observation2) => total + observation2.numerator, 0);
-    const mean = numerator / denominator;
-    const residuals = this.#observations.map((observation2) => observation2.numerator - mean * observation2.denominator);
-    const availableRuns = this.#observations.filter((observation2) => observation2.denominator > 0).length;
-    const residualSquares = residuals.reduce((total, residual) => total + residual ** 2, 0);
-    const agreed = residualSquares <= (Number.EPSILON * denominator) ** 2;
-    if (!sampling.stochastic || availableRuns < 2 || agreed) return { n, mean, ...agreedBounds(mean, availableRuns, sampling, bounds) };
-    const standardError = Math.sqrt(residualSquares * n / (n - 1)) / denominator;
-    return { n, mean, ...withBounds(mean, criticalValue(n - 1) * standardError, bounds) };
-  }
-};
-function handlerStatistics(type, handler2) {
-  const outcomes = handler2.outcomes.filter((outcome2) => outcome2.probability > 0);
-  const weight2 = outcomes.reduce((sum, outcome2) => sum + outcome2.probability, 0);
-  const meanMs = outcomes.reduce((sum, outcome2) => sum + outcome2.probability * outcome2.durationMs, 0) / weight2;
-  const varianceMs2 = outcomes.reduce((sum, outcome2) => {
-    return sum + outcome2.probability * (outcome2.durationMs - meanMs) ** 2;
-  }, 0) / weight2;
-  const times = outcomes.map((outcome2) => outcome2.durationMs);
-  const minMs = Math.min(...times);
-  const maxMs = Math.max(...times);
-  return {
-    type,
-    input: handler2.input,
-    minMs,
-    maxMs,
-    meanMs,
-    varianceMs2,
-    ...handler2.state === void 0 ? {} : { state: handler2.state },
-    ...handler2.requestClass === void 0 ? {} : { requestClass: handler2.requestClass },
-    rangeMs: maxMs - minMs,
-    jitterMs: Math.sqrt(varianceMs2)
-  };
-}
-function analyzeExact(model) {
-  return {
-    handlers: model.types.flatMap((type) => type.handlers.map((handler2) => handlerStatistics(type.id, handler2))),
-    hosts: model.hosts.map(({ id: id3, mttfMs, mttrMs }) => ({
-      id: id3,
-      mttfMs,
-      mttrMs,
-      availability: mttfMs === null ? 1 : mttfMs / (mttfMs + mttrMs),
-      survival: mttfMs === null ? 1 : Math.exp(-model.experiment.horizonMs / mttfMs)
-    }))
-  };
-}
-
-// js/architecture-studio/simulation-time.ts
-var ticksPerMillisecond = 1e6;
-function ticks(ms) {
-  return Math.round(ms * ticksPerMillisecond);
-}
-function milliseconds2(time) {
-  return time / ticksPerMillisecond;
-}
-
-// js/architecture-studio/network-profiles.mjs
-var networkProfiles = Object.freeze([
-  { id: "lan", label: "LAN", bandwidthMbps: 1e3, latencyMs: 0.2 },
-  { id: "wifi", label: "Wi-Fi", bandwidthMbps: 100, latencyMs: 2 },
-  { id: "internet", label: "Internet", bandwidthMbps: 50, latencyMs: 40 },
-  { id: "mobile", label: "Mobile", bandwidthMbps: 10, latencyMs: 80 },
-  { id: "satellite", label: "Satellite", bandwidthMbps: 2, latencyMs: 600 }
-].map((entry) => Object.freeze(entry)));
-var sizeClasses = Object.freeze([
-  { id: "signal", label: "Signal", bytes: 128 },
-  { id: "record", label: "Record", bytes: 1024 },
-  { id: "document", label: "Document", bytes: 102400 },
-  { id: "media", label: "Media", bytes: 10485760 }
-].map((entry) => Object.freeze(entry)));
-var defaultProfile = networkProfiles[0];
-var defaultSizeClass = sizeClasses[1];
-var implicitSiteId = "Local";
-function serializationMs(bytes, bandwidthMbps) {
-  return bytes * 8 / (1e3 * bandwidthMbps);
-}
-
-// js/architecture-studio/network.ts
-var hopHosts = (hop) => [hop.device, hop.receiver].filter((host2) => host2 !== void 0);
-var pairKey = (from, to) => `${from}>${to}`;
-var defaultBytes = defaultSizeClass.bytes;
-var idPattern = /^[A-Za-z][A-Za-z0-9_-]{0,39}$/;
-var amount = (value, minimum, maximum) => typeof value === "number" && Number.isFinite(value) && value >= minimum && value <= maximum;
-var duration = serializationMs;
-var isRecord2 = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
-var usesSites = (model) => model.networkLinks === void 0;
-function siteTable(model) {
-  const table = /* @__PURE__ */ new Map([[implicitSiteId, { id: implicitSiteId, latencyMs: defaultProfile.latencyMs, bandwidthMbps: defaultProfile.bandwidthMbps }]]);
-  for (const site2 of Array.isArray(model.sites) ? model.sites : []) if (isRecord2(site2)) table.set(site2.id, site2);
-  return table;
-}
-var siteOf = (host2) => host2.site ?? implicitSiteId;
-function siteIssues({ hosts, sites, siteLinks }, report) {
-  const declared = /* @__PURE__ */ new Set();
-  if (sites !== void 0) {
-    if (!Array.isArray(sites) || sites.length > 64) report("sites", "Enter up to 64 sites.");
-    else for (const [index, site2] of sites.entries()) {
-      const path2 = `sites[${index}]`;
-      if (!isRecord2(site2)) {
-        report(path2, "Enter a site.");
-        continue;
-      }
-      if (typeof site2.id !== "string" || !idPattern.test(site2.id) || declared.has(site2.id)) report(`${path2}.id`, "Enter a unique site identifier.");
-      declared.add(site2.id);
-      if (!amount(site2.latencyMs, 0, 1e12)) report(`${path2}.latencyMs`, "Use a delay from zero to one trillion milliseconds.");
-      if (!amount(site2.bandwidthMbps, 1e-3, 1e9)) report(`${path2}.bandwidthMbps`, "Use a bandwidth from 0.001 to one billion megabits per second.");
-    }
-  }
-  const known = (id3) => id3 === implicitSiteId || typeof id3 === "string" && declared.has(id3);
-  for (const [index, host2] of hosts.entries()) {
-    if (host2.site !== void 0 && !known(host2.site)) report(`hosts[${index}].site`, "Choose a declared site.");
-  }
-  if (siteLinks === void 0) return;
-  if (!Array.isArray(siteLinks) || siteLinks.length > 192) {
-    report("siteLinks", "Enter up to 192 site links.");
-    return;
-  }
-  const ids = /* @__PURE__ */ new Set();
-  const joined = /* @__PURE__ */ new Set();
-  for (const [index, link2] of siteLinks.entries()) {
-    const path2 = `siteLinks[${index}]`;
-    if (!isRecord2(link2)) {
-      report(path2, "Enter a site link.");
-      continue;
-    }
-    if (typeof link2.id !== "string" || !idPattern.test(link2.id) || ids.has(link2.id)) report(`${path2}.id`, "Enter a unique site link identifier.");
-    ids.add(link2.id);
-    if (!amount(link2.latencyMs, 0, 1e12)) report(`${path2}.latencyMs`, "Use a delay from zero to one trillion milliseconds.");
-    if (!amount(link2.bandwidthMbps, 1e-3, 1e9)) report(`${path2}.bandwidthMbps`, "Use a bandwidth from 0.001 to one billion megabits per second.");
-    if (!known(link2.from)) report(`${path2}.from`, "Choose a site.");
-    if (!known(link2.to) || link2.to === link2.from) report(`${path2}.to`, "Choose a different site.");
-    else if (known(link2.from)) {
-      const pair = [link2.from, link2.to].sort().join(">");
-      if (joined.has(pair)) report(path2, `A site link already joins ${link2.from} and ${link2.to}.`);
-      joined.add(pair);
-    }
-  }
-}
-function networkIssues(model) {
-  const { hosts, networkLinks, eventSizes } = model;
-  const faults = [];
-  const report = (path2, message) => faults.push({ path: path2, message });
-  siteIssues(model, report);
-  if (eventSizes !== void 0) {
-    if (!eventSizes || typeof eventSizes !== "object" || Array.isArray(eventSizes)) {
-      report("eventSizes", "Enter event names and their payload sizes in bytes.");
-    } else {
-      for (const [event, bytes] of Object.entries(eventSizes)) {
-        if (!idPattern.test(event) || !Number.isInteger(bytes) || !amount(bytes, 0, 1e9)) {
-          report(`eventSizes.${event}`, "Use an event type and a whole size from zero to one billion bytes.");
-        }
-      }
-    }
-  }
-  if (networkLinks === void 0) return faults;
-  if (!Array.isArray(networkLinks) || networkLinks.length > 192) {
-    report("networkLinks", "Enter up to 192 physical links.");
-    return faults;
-  }
-  const hostIds = new Set(hosts.map((host2) => host2.id));
-  const ids = /* @__PURE__ */ new Set();
-  const connected = /* @__PURE__ */ new Set();
-  function addDirection(from, to, path2) {
-    const key = pairKey(from, to);
-    if (connected.has(key)) report(path2, `A link already supplies the direction ${from} to ${to}.`);
-    connected.add(key);
-  }
-  for (const [index, link2] of networkLinks.entries()) {
-    const path2 = `networkLinks[${index}]`;
-    if (!link2 || typeof link2 !== "object" || Array.isArray(link2)) {
-      report(path2, "Enter a physical link.");
-      continue;
-    }
-    if (typeof link2.id !== "string" || !idPattern.test(link2.id) || ids.has(link2.id)) {
-      report(`${path2}.id`, "Enter a unique link identifier.");
-    }
-    ids.add(link2.id);
-    if (!amount(link2.latencyMs, 0, 1e12)) report(`${path2}.latencyMs`, "Use a propagation delay from zero to one trillion milliseconds.");
-    if (!amount(link2.bandwidthMbps, 1e-3, 1e9)) report(`${path2}.bandwidthMbps`, "Use a bandwidth from 0.001 to one billion megabits per second.");
-    if (link2.bidirectional !== void 0 && typeof link2.bidirectional !== "boolean") {
-      report(`${path2}.bidirectional`, "Choose one-way or bidirectional delivery.");
-    }
-    if (!hostIds.has(link2.from)) report(`${path2}.from`, "Choose a source device.");
-    if (!hostIds.has(link2.to) || link2.to === link2.from) report(`${path2}.to`, "Choose a different destination device.");
-    if (hostIds.has(link2.from) && hostIds.has(link2.to) && link2.from !== link2.to) {
-      addDirection(link2.from, link2.to, path2);
-      if (link2.bidirectional) addDirection(link2.to, link2.from, path2);
-    }
-  }
-  return faults;
-}
-var PhysicalNetwork = class _PhysicalNetwork {
-  /** Site ids and host ids may coincide, so only connections between sites enter the routing graph in site mode. */
-  constructor(links = [], sizes = {}, sites) {
-    this.sizes = sizes;
-    const graph = sites?.connections ?? links.flatMap(({ bidirectional, ...link2 }) => bidirectional ? [{ ...link2, device: link2.from, receiver: link2.to }, { ...link2, from: link2.to, to: link2.from, device: link2.to, receiver: link2.from }] : [{ ...link2, device: link2.from, receiver: link2.to }]);
-    this.directions = sites ? [...sites.egress.values(), ...graph] : graph;
-    if (sites) this.#sites = { of: sites.of, egress: sites.egress };
-    for (const direction2 of graph) {
-      const edges = this.#outgoing.get(direction2.from) ?? [];
-      edges.push(direction2);
-      this.#outgoing.set(direction2.from, edges);
-    }
-    for (const edges of this.#outgoing.values()) edges.sort((a, b) => a.id < b.id ? -1 : Number(a.id > b.id));
-  }
-  directions;
-  #outgoing = /* @__PURE__ */ new Map();
-  #paths = /* @__PURE__ */ new Map();
-  #sites;
-  static forModel(model) {
-    return usesSites(model) ? _PhysicalNetwork.#siteNetwork(model) : new _PhysicalNetwork(model.networkLinks, model.eventSizes);
-  }
-  static #siteNetwork(model) {
-    const table = siteTable(model);
-    const of = new Map(model.hosts.map((host2) => [host2.id, siteOf(host2)]));
-    const egress = new Map(model.hosts.map((host2) => {
-      const site2 = table.get(siteOf(host2));
-      return [host2.id, {
-        id: `egress:${host2.id}`,
-        from: host2.id,
-        to: site2.id,
-        latencyMs: site2.latencyMs,
-        bandwidthMbps: site2.bandwidthMbps,
-        device: host2.id
-      }];
-    }));
-    const connections = (model.siteLinks ?? []).flatMap(({ id: id3, from, to, latencyMs, bandwidthMbps }) => [
-      { id: `${id3}:${from}>${to}`, from, to, latencyMs, bandwidthMbps },
-      { id: `${id3}:${to}>${from}`, from: to, to: from, latencyMs, bandwidthMbps }
-    ]);
-    return new _PhysicalNetwork([], model.eventSizes, { connections, of, egress });
-  }
-  /** Every explicit direction is reported; a site lane is reported once a frame used it. */
-  get reportsUnusedDirections() {
-    return !this.#sites;
-  }
-  bytes(event) {
-    if (event === null) return 0;
-    return Object.hasOwn(this.sizes, event) ? this.sizes[event] : defaultBytes;
-  }
-  route(from, to, event) {
-    if (from === to) return [];
-    const bytes = this.bytes(event);
-    const key = `${from}>${to}:${bytes}`;
-    if (!this.#paths.has(key)) this.#paths.set(key, this.#resolve(from, to, bytes));
-    return this.#paths.get(key);
-  }
-  /** The two sites no chain of site links joins, for a pair of hosts that cannot exchange a frame; otherwise undefined. */
-  unjoinedSites(fromHost, toHost) {
-    if (!this.#sites || this.route(fromHost, toHost, null)) return void 0;
-    return { from: this.#sites.of.get(fromHost), to: this.#sites.of.get(toHost) };
-  }
-  #resolve(from, to, bytes) {
-    if (!this.#sites) return this.#shortest(from, to, bytes);
-    const chain = this.#shortest(this.#sites.of.get(from), this.#sites.of.get(to), bytes);
-    return chain && [this.#sites.egress.get(from), ...chain];
-  }
-  #shortest(from, to, bytes) {
-    const pending = /* @__PURE__ */ new Map([[from, 0]]);
-    const settled = /* @__PURE__ */ new Set();
-    const previous = /* @__PURE__ */ new Map();
-    while (pending.size) {
-      const [node, cost] = [...pending].reduce((best, next) => next[1] < best[1] ? next : best);
-      if (node === to) {
-        const path2 = [];
-        for (let hop = previous.get(to); hop; hop = previous.get(hop.from)) path2.push(hop);
-        return path2.reverse();
-      }
-      pending.delete(node);
-      settled.add(node);
-      for (const direction2 of this.#outgoing.get(node) ?? []) {
-        if (settled.has(direction2.to)) continue;
-        const next = cost + direction2.latencyMs + duration(bytes, direction2.bandwidthMbps);
-        if (next >= (pending.get(direction2.to) ?? Infinity)) continue;
-        pending.set(direction2.to, next);
-        previous.set(direction2.to, direction2);
-      }
-    }
-    return null;
-  }
-};
-var NetworkTransport = class {
-  constructor(network, window, schedule, isHostUp) {
-    this.network = network;
-    this.window = window;
-    this.schedule = schedule;
-    this.isHostUp = isHostUp;
-    for (const direction2 of network.directions) {
-      this.#lanes.set(direction2, {
-        nextFree: 0,
-        waiting: [],
-        head: 0,
-        wakeScheduled: false,
-        sample: { enqueuedFrames: 0, deliveredFrames: 0, deliveredBytes: 0, totalLatency: 0, busy: 0 }
-      });
-    }
-  }
-  #lanes = /* @__PURE__ */ new Map();
-  /** Frames wait in the link FIFO while their sending device is down; an in-flight frame finishes its hop. */
-  #startWaiting(direction2, now) {
-    const lane = this.#lanes.get(direction2);
-    if (lane.wakeScheduled || direction2.device !== void 0 && !this.isHostUp(direction2.device)) return;
-    while (lane.head < lane.waiting.length) {
-      if (lane.nextFree > now) {
-        const freeAt = lane.nextFree;
-        lane.wakeScheduled = true;
-        this.schedule(freeAt, () => {
-          lane.wakeScheduled = false;
-          this.#startWaiting(direction2, freeAt);
-        });
-        return;
-      }
-      lane.nextFree = lane.waiting[lane.head++](now);
-      if (lane.head >= 256 && lane.head * 2 >= lane.waiting.length) {
-        lane.waiting = lane.waiting.slice(lane.head);
-        lane.head = 0;
-      }
-    }
-    lane.waiting.length = 0;
-    lane.head = 0;
-  }
-  deviceRepaired(host2, now) {
-    for (const direction2 of this.network.directions) {
-      if (direction2.device === host2) this.#startWaiting(direction2, now);
-    }
-  }
-  send({ fromHost, toHost, event, time }, deliver, observe) {
-    const path2 = this.network.route(fromHost, toHost, event);
-    if (!path2) return false;
-    const bytes = this.network.bytes(event);
-    const { start: windowStart, end: windowEnd } = this.window;
-    const advance = (index, arrival) => {
-      const direction2 = path2[index];
-      if (!direction2) return deliver();
-      const lane = this.#lanes.get(direction2);
-      lane.sample.enqueuedFrames += 1;
-      lane.waiting.push((begins) => {
-        const finishes = begins + ticks(duration(bytes, direction2.bandwidthMbps));
-        const reaches = finishes + ticks(direction2.latencyMs);
-        lane.sample.busy += Math.max(0, Math.min(finishes, windowEnd) - Math.max(begins, windowStart));
-        const { id: id3, from, to } = direction2;
-        observe?.({ id: id3, from, to, enqueued: arrival, starts: begins, finishes, arrives: reaches, bytes });
-        this.schedule(reaches, () => {
-          if (reaches >= windowStart && reaches < windowEnd) {
-            lane.sample.deliveredFrames += 1;
-            lane.sample.deliveredBytes += bytes;
-            lane.sample.totalLatency += reaches - arrival;
-          }
-          advance(index + 1, reaches);
-        });
-        return finishes;
-      });
-      this.#startWaiting(direction2, arrival);
-    };
-    advance(0, time);
-    return true;
-  }
-  samples() {
-    return new Map([...this.#lanes].map(([direction2, lane]) => [direction2, lane.sample]));
-  }
-};
-function summarizeNetwork(network, window, runs, sampling) {
-  const width = window.end - window.start;
-  return {
-    observationStartMs: window.start,
-    observationEndMs: window.end,
-    links: network.directions.filter((direction2) => network.reportsUnusedDirections || runs.some((run) => run.get(direction2).enqueuedFrames > 0)).map((direction2) => {
-      const rate = new Samples();
-      const busy = new Samples();
-      const latency = new ReplicationRatio();
-      let deliveredFrames = 0;
-      let deliveredBytes = 0;
-      for (const run of runs) {
-        const sample2 = run.get(direction2);
-        rate.add(sample2.deliveredBytes * 8 / (width * 1e3));
-        busy.add(milliseconds2(sample2.busy) / width);
-        latency.add(milliseconds2(sample2.totalLatency), sample2.deliveredFrames);
-        deliveredFrames += sample2.deliveredFrames;
-        deliveredBytes += sample2.deliveredBytes;
-      }
-      const { id: id3, from, to, latencyMs, bandwidthMbps } = direction2;
-      return {
-        id: id3,
-        from,
-        to,
-        propagationMs: latencyMs,
-        bandwidthMbps,
-        deliveredFrames,
-        deliveredBytes,
-        throughputMbps: rate.interval(sampling, { minimum: 0 }),
-        utilization: busy.interval(sampling, probabilityBounds),
-        latencyMs: latency.interval(sampling, { minimum: 0 })
-      };
-    })
-  };
-}
-function messageTransit(model, fromHost, toHost, event) {
-  const network = PhysicalNetwork.forModel(model);
-  const path2 = network.route(fromHost, toHost, event);
-  if (!path2) return null;
-  const bytes = network.bytes(event);
-  const time = path2.reduce((sum, hop) => sum + ticks(duration(bytes, hop.bandwidthMbps)) + ticks(hop.latencyMs), 0);
-  return { bytes, ms: milliseconds2(time), hops: path2.map(({ id: id3, from, to }) => ({ id: id3, from, to })) };
-}
-
-// js/architecture-studio/watch.ts
-var monitoringKinds = ["ping-echo", "heartbeat"];
-function isMonitoringKind(kind2) {
-  return monitoringKinds.includes(kind2);
-}
-var watchRules = Object.freeze({
-  oneWatchdog: "A monitoring connector has one watchdog.",
-  watchPorts: "Attach the watchdog's Watch ports to the watchdog roles.",
-  pingAndEcho: "Attach both the ping and the echo port of each watched component.",
-  notItself: "A watchdog cannot watch itself.",
-  heartbeatRoutine: "Attach a heartbeat output that has a Heartbeat routine.",
-  fixedElements: "A monitoring connector's elements are fixed.",
-  watchdogTimeout: "A monitoring connector takes its timeout from its watchdog."
-});
-var memberOf = (endpoint) => endpoint.split(".")[0];
-var portOf = (endpoint) => endpoint.split(".")[1];
-var authored = (binding2) => binding2.authoredEndpoint ?? binding2.endpoint;
-var byExpandedEndpoint = (attachments) => attachments.map((binding2) => ({ ...binding2, authoredEndpoint: binding2.endpoint }));
-function onWatchdogSide(kind2, binding2) {
-  if (kind2 === "heartbeat") return binding2.direction === "output";
-  return binding2.phase === "request" === (binding2.direction === "input");
-}
-function isWatchedAttachment(kind2, binding2) {
-  return isMonitoringKind(kind2) && !onWatchdogSide(kind2, binding2);
-}
-function monitoringSides(connector2) {
-  const watchdog = connector2.attachments.filter((binding2) => onWatchdogSide(connector2.kind, binding2));
-  const watched = /* @__PURE__ */ new Map();
-  for (const binding2 of connector2.attachments) {
-    if (onWatchdogSide(connector2.kind, binding2)) continue;
-    const member = memberOf(authored(binding2));
-    watched.set(member, [...watched.get(member) ?? [], binding2]);
-  }
-  return { watchdog, watched };
-}
-function expandedMonitoringSides(connector2) {
-  return monitoringSides({ kind: connector2.kind, attachments: byExpandedEndpoint(connector2.attachments) });
-}
-function soleWatchdog(watchdog) {
-  const members2 = new Set(watchdog.map((binding2) => memberOf(authored(binding2))));
-  return members2.size === 1 ? [...members2][0] : void 0;
-}
-function watchPortFor(kind2, binding2, watch2) {
-  return kind2 === "ping-echo" && binding2.phase === "request" ? watch2.output : watch2.input;
-}
-function watchPortsMatch(kind2, watchdog, watch2) {
-  if (!watch2 || watch2.method !== kind2 || watchdog.length !== (kind2 === "ping-echo" ? 2 : 1)) return false;
-  return watchdog.every((binding2) => portOf(authored(binding2)) === watchPortFor(kind2, binding2, watch2));
-}
-function watchedPortsMatch(kind2, bindings, type) {
-  if (kind2 === "heartbeat") {
-    return bindings.every((binding2) => type?.heartbeats?.some((routine) => routine.output === portOf(authored(binding2))) === true);
-  }
-  return bindings.length === 2 && bindings.some((binding2) => binding2.phase === "request") && bindings.some((binding2) => binding2.phase === "reply");
-}
-function monitoringIssues(connector2, typeOf, forRun) {
-  const { kind: kind2 } = connector2;
-  const { watchdog, watched } = monitoringSides(connector2);
-  const issues = /* @__PURE__ */ new Set();
-  const owner2 = soleWatchdog(watchdog);
-  if (watchdog.length ? owner2 === void 0 : forRun) issues.add(watchRules.oneWatchdog);
-  if (owner2 !== void 0 && !watchPortsMatch(kind2, watchdog, typeOf(owner2)?.watch)) issues.add(watchRules.watchPorts);
-  for (const [member, bindings] of watched) {
-    if (member === owner2) issues.add(watchRules.notItself);
-    if (!watchedPortsMatch(kind2, bindings, typeOf(member))) {
-      issues.add(kind2 === "heartbeat" ? watchRules.heartbeatRoutine : watchRules.pingAndEcho);
-    }
-  }
-  return [...issues];
-}
-function monitoringLegs(connector2) {
-  const { watchdog, watched } = monitoringSides(connector2);
-  const legs = [];
-  for (const bindings of watched.values()) {
-    for (const binding2 of bindings) {
-      const partner = watchdog.find((candidate) => candidate.phase === binding2.phase);
-      if (!partner) continue;
-      legs.push(binding2.direction === "output" ? { from: partner, to: binding2 } : { from: binding2, to: partner });
-    }
-  }
-  return legs;
-}
-function withWatchdogTimeout(connector2, typeOf) {
-  if (connector2.kind !== "ping-echo") return connector2;
-  const owner2 = soleWatchdog(monitoringSides({ kind: connector2.kind, attachments: byExpandedEndpoint(connector2.attachments) }).watchdog);
-  const timeoutMs = owner2 === void 0 ? void 0 : typeOf(owner2)?.watch?.timeoutMs;
-  if (timeoutMs === void 0) return connector2;
-  const elements = connector2.elements.map((element) => element.element === "reply" ? { ...element, timeoutMs } : element);
-  return { ...connector2, elements };
-}
-function detectionBounds(watch2, travelMs, answerMs = 0) {
-  const [interval, timeout, travel, answer] = [watch2.intervalMs, watch2.timeoutMs, travelMs, answerMs].map(ticks);
-  const bounds = watch2.method === "ping-echo" ? [Math.max(0, timeout - travel - answer), interval + timeout] : [timeout + travel - interval, timeout + travel];
-  return { minMs: milliseconds2(bounds[0]), maxMs: milliseconds2(bounds[1]) };
-}
-function monitoringExpectations(model, connectors) {
-  const types = new Map(model.types.map((type) => [type.id, type]));
-  const instances = new Map(model.instances.map((instance) => [instance.id, instance]));
-  const typeOf = (member) => types.get(instances.get(member)?.type ?? "");
-  return connectors.flatMap((connector2) => {
-    if (!isMonitoringKind(connector2.kind)) return [];
-    const method = connector2.kind;
-    const { watchdog: sides, watched } = monitoringSides({ kind: method, attachments: byExpandedEndpoint(connector2.attachments) });
-    const watchdog = soleWatchdog(sides);
-    const watch2 = watchdog === void 0 ? void 0 : typeOf(watchdog)?.watch;
-    if (watchdog === void 0 || !watch2) return [];
-    const delay = connector2.elements.find((element) => element.element === "transfer")?.delayMs ?? 0;
-    return [...watched].flatMap(([component2, bindings]) => {
-      const request = bindings.find((binding2) => binding2.phase !== "reply");
-      const [from, to] = method === "ping-echo" ? [watchdog, component2] : [component2, watchdog];
-      const transit = messageTransit(model, instances.get(from).host, instances.get(to).host, request.event);
-      if (!transit) return [];
-      const travelMs = milliseconds2(ticks(delay) + ticks(transit.ms));
-      const answerMs = method === "ping-echo" ? longestAnswer(typeOf(component2), portOf(request.endpoint)) : 0;
-      return [{ watchdog, component: component2, method, travelMs, answerMs, ...detectionBounds(watch2, travelMs, answerMs) }];
-    });
-  });
-}
-function longestAnswer(type, input) {
-  const durations = (type?.handlers ?? []).filter((handler2) => handler2.input === input).flatMap((handler2) => handler2.outcomes.map((outcome2) => outcome2.durationMs));
-  return Math.max(0, ...durations);
-}
-
 // js/architecture-studio/design-rules-tactics.ts
 var template = { named: "instanceId" };
 var receiver = { receiverOf: "connectionId" };
@@ -3425,7 +4761,7 @@ function planTactic(model, request, namedBindings2 = /* @__PURE__ */ new Map()) 
   if (!request || typeof request.id !== "string" || !Object.hasOwn(tacticDefinitions, request.id)) {
     throw new TacticApplicationError([{ path: "id", message: "Choose a known tactic." }]);
   }
-  const initialIssues = [...validateModel(model), ...validateRouting(model)];
+  const initialIssues = [...validateFlatModel(model), ...validateRouting(model)];
   if (initialIssues.length) throw new TacticApplicationError(initialIssues);
   const definition = tacticDefinitions[request.id];
   const issues = definition.applicability.flatMap((predicate) => checkPredicate(model, request, predicate, namedBindings2) ?? []);
@@ -3433,7 +4769,7 @@ function planTactic(model, request, namedBindings2 = /* @__PURE__ */ new Map()) 
   const after = copyModel(model);
   const edits = [];
   for (const operation2 of definition.operations) applyOperation(after, request, operation2, edits);
-  const postconditions = [...validateModel(after), ...validateRouting(after)];
+  const postconditions = [...validateFlatModel(after), ...validateRouting(after)];
   if (postconditions.length) throw new TacticApplicationError(postconditions);
   return snapshot({ id: request.id, before: copyModel(model), after, edits, consequences: materializeConsequences(model, request, definition) });
 }
@@ -3527,717 +4863,6 @@ function evaluateTacticConsequences(plan, before, after) {
       status: matched ? assessment(definition.comparison, start.value, finish.value, finish.eligible) : "unavailable"
     };
   });
-}
-
-// js/architecture-studio/connector-elements.ts
-var slots = [
-  ["join", "Join"],
-  ["shared", "shared Buffer"],
-  ["distribute", "Distribute"],
-  ["receiver", "receiver Buffer"],
-  ["transfer", "Transfer"],
-  ["deliver", "Deliver"],
-  ["reply", "Reply"]
-];
-var orderSentence = `The order is ${slots.map(([, name]) => name).join(", ")}.`;
-var slotOf = (element) => element.element === "buffer" ? element.scope : element.element;
-var elementRules = Object.freeze({
-  bufferForWaiting: "Wait and poll need a buffer to hold the item.",
-  readyForSharedWaiting: "With only a shared buffer, waiting needs Distribute to one ready receiver.",
-  directOnly: "Join and Reply carry each item straight to its receiver, so they combine with no buffer.",
-  joinOrReply: "Join and Reply cannot be combined.",
-  replyNeedsCallRoles: "Reply needs the request and reply roles of a call\u2013return connector type.",
-  callRolesNeedReply: "A connector type with request and reply roles needs Reply.",
-  required: "Add {name}: every connector has one Distribute, one Transfer and one Deliver."
-});
-var freeze = (elements) => Object.freeze(elements.map((element) => Object.freeze(element)));
-var fanout = (to) => [{ element: "distribute", to }, { element: "transfer", delayMs: 0 }, { element: "deliver", whenBusy: "reject" }];
-var queue = [
-  { element: "buffer", scope: "shared", capacity: 8, whenFull: "drop-newest" },
-  { element: "distribute", to: "one-ready" },
-  { element: "transfer", delayMs: 0 },
-  { element: "deliver", whenBusy: "poll", retryMs: 1 }
-];
-var presets = Object.freeze({
-  broadcast: freeze(fanout("all")),
-  "publish-subscribe": freeze(fanout("matching")),
-  pipe: freeze([
-    { element: "buffer", scope: "shared", capacity: 8, whenFull: "block" },
-    { element: "distribute", to: "one-ready" },
-    { element: "transfer", delayMs: 0 },
-    { element: "deliver", whenBusy: "wait" }
-  ]),
-  "message-queue": freeze(queue),
-  "competing-queue": freeze(queue),
-  "correlated-join": freeze([{ element: "join", timeoutMs: 1e3 }, ...fanout("all")]),
-  "call-return": freeze([...fanout("all"), { element: "reply", timeoutMs: 1e3, replyDelayMs: 0, callerWaits: true }]),
-  // The Reply's timeout is the watchdog's (watch.ts, `withWatchdogTimeout`); 200 ms is the default ping/echo timeout.
-  "ping-echo": freeze([...fanout("all"), { element: "reply", timeoutMs: 200, replyDelayMs: 0, callerWaits: false }]),
-  heartbeat: freeze(fanout("all"))
-});
-function presetElements(kind2) {
-  return presets[kind2].map((element) => ({ ...element }));
-}
-function elementPipeline(elements) {
-  const pipeline = {};
-  for (const element of elements) pipeline[slotOf(element)] = element;
-  return pipeline;
-}
-function settingTargets(elements) {
-  const { join: join2, shared, deliver, reply } = elementPipeline(elements);
-  const keys = /* @__PURE__ */ new Set(["delayMs"]);
-  if (shared) keys.add("capacity").add("overflow");
-  if (deliver?.whenBusy === "poll") keys.add("retryMs");
-  if (join2 || reply) keys.add("timeoutMs");
-  if (reply) keys.add("replyDelayMs").add("blocking");
-  return keys;
-}
-function applySettings(elements, settings2 = {}) {
-  return elements.map((element) => {
-    switch (element.element) {
-      case "transfer":
-        return settings2.delayMs === void 0 ? { ...element } : { ...element, delayMs: settings2.delayMs };
-      case "buffer":
-        if (element.scope !== "shared") return { ...element };
-        return {
-          ...element,
-          ...settings2.capacity !== void 0 && { capacity: settings2.capacity },
-          ...settings2.overflow !== void 0 && { whenFull: settings2.overflow === "drop" ? "drop-newest" : "block" }
-        };
-      case "deliver":
-        return element.whenBusy === "poll" && settings2.retryMs !== void 0 ? { ...element, retryMs: settings2.retryMs } : { ...element };
-      case "join":
-        return settings2.timeoutMs === void 0 ? { ...element } : { ...element, timeoutMs: settings2.timeoutMs };
-      case "reply":
-        return {
-          ...element,
-          ...settings2.timeoutMs !== void 0 && { timeoutMs: settings2.timeoutMs },
-          ...settings2.replyDelayMs !== void 0 && { replyDelayMs: settings2.replyDelayMs },
-          ...settings2.blocking !== void 0 && { callerWaits: settings2.blocking }
-        };
-      default:
-        return { ...element };
-    }
-  });
-}
-function connectorElements(type, overrides) {
-  const base = type.elements ? type.elements.map((element) => ({ ...element })) : presetElements(type.kind);
-  return applySettings(applySettings(base, type.settings), overrides);
-}
-function admitsSeveralReceivers(base) {
-  return namedConnectorProtocols[base].maximum.output > 1;
-}
-function classifyElements(elements, base) {
-  if (base !== void 0 && isMonitoringKind(base)) return base;
-  const { join: join2, shared, distribute, deliver, reply } = elementPipeline(elements);
-  if (reply) return "call-return";
-  if (join2) return "correlated-join";
-  if (distribute?.to === "matching") return "publish-subscribe";
-  if (shared) {
-    if (shared.whenFull === "block" && deliver?.whenBusy === "wait") return "pipe";
-    return base !== void 0 && admitsSeveralReceivers(base) ? "competing-queue" : "message-queue";
-  }
-  return "broadcast";
-}
-var row = (value) => Boolean(value && typeof value === "object" && !Array.isArray(value));
-var finiteTime = (value, minimum = 0) => typeof value === "number" && Number.isFinite(value) && value >= minimum && value <= 1e12;
-var timeMessage = "Enter a finite time in milliseconds within the supported range.";
-var choice = (values) => (value) => values.includes(value);
-var parameterChecks = {
-  join: { timeoutMs: (value) => finiteTime(value, Number.MIN_VALUE) ? void 0 : timeMessage },
-  buffer: {
-    scope: (value) => choice(["shared", "receiver"])(value) ? void 0 : "Choose shared or receiver.",
-    capacity: (value) => Number.isInteger(value) && value >= 1 && value <= 1e4 ? void 0 : "Enter a capacity from 1 to 10000 items.",
-    whenFull: (value) => choice(["block", "drop-newest", "drop-oldest"])(value) ? void 0 : "Choose block, drop-newest or drop-oldest."
-  },
-  distribute: { to: (value) => choice(["all", "matching", "one-ready"])(value) ? void 0 : "Choose all, matching or one-ready." },
-  transfer: { delayMs: (value) => finiteTime(value) ? void 0 : timeMessage },
-  deliver: {
-    whenBusy: (value) => choice(["reject", "wait", "poll"])(value) ? void 0 : "Choose reject, wait or poll.",
-    retryMs: (value) => value === void 0 || finiteTime(value, Number.MIN_VALUE) ? void 0 : timeMessage
-  },
-  reply: {
-    timeoutMs: (value) => finiteTime(value, Number.MIN_VALUE) ? void 0 : timeMessage,
-    replyDelayMs: (value) => finiteTime(value) ? void 0 : timeMessage,
-    callerWaits: (value) => typeof value === "boolean" ? void 0 : "Enter true or false."
-  }
-};
-function checkElement(value, index) {
-  if (!row(value) || typeof value.element !== "string" || !Object.hasOwn(parameterChecks, value.element)) {
-    return [{ index, field: "element", message: "Choose join, buffer, distribute, transfer, deliver or reply." }];
-  }
-  const checks = parameterChecks[value.element];
-  const issues = [];
-  for (const key of Object.keys(value)) {
-    if (key !== "element" && !Object.hasOwn(checks, key)) issues.push({ index, field: key, message: "This parameter is unavailable for this element." });
-  }
-  for (const [key, check] of Object.entries(checks)) {
-    const message = check(value[key]);
-    if (message) issues.push({ index, field: key, message });
-  }
-  if (value.element === "deliver" && value.whenBusy === "poll" && value.retryMs === void 0) {
-    issues.push({ index, field: "retryMs", message: "Enter a retry interval for poll." });
-  }
-  return issues.length ? issues : value;
-}
-function orderIssues(elements) {
-  const issues = [];
-  const rank = (slot2) => slots.findIndex(([name]) => name === slot2);
-  const seen = /* @__PURE__ */ new Set();
-  let furthest = -1;
-  for (const [index, element] of elements.entries()) {
-    const slot2 = slotOf(element);
-    const [, name] = slots[rank(slot2)];
-    if (seen.has(slot2)) {
-      issues.push({ index, message: `Use one ${name}.` });
-      continue;
-    }
-    seen.add(slot2);
-    if (rank(slot2) < furthest) {
-      issues.push({ index, message: `${name} is out of order: place it before ${slots[furthest][1]}. ${orderSentence}` });
-      continue;
-    }
-    furthest = rank(slot2);
-  }
-  for (const slot2 of ["distribute", "transfer", "deliver"]) {
-    if (!seen.has(slot2)) issues.push({ message: elementRules.required.replace("{name}", slots[rank(slot2)][1]) });
-  }
-  return issues;
-}
-function compositionIssues(pipeline, callRoles) {
-  const { join: join2, shared, distribute, receiver: receiver2, deliver, reply } = pipeline;
-  const issues = [];
-  const holds = deliver.whenBusy !== "reject";
-  if (holds && !shared && !receiver2) issues.push({ message: elementRules.bufferForWaiting });
-  else if (holds && shared && !receiver2 && distribute.to !== "one-ready") issues.push({ message: elementRules.readyForSharedWaiting });
-  if ((join2 || reply) && (shared || receiver2)) issues.push({ message: elementRules.directOnly });
-  if (join2 && reply) issues.push({ message: elementRules.joinOrReply });
-  if (reply && !callRoles) issues.push({ message: elementRules.replyNeedsCallRoles });
-  if (!reply && callRoles) issues.push({ message: elementRules.callRolesNeedReply });
-  return issues;
-}
-function elementIssues(value, callRoles) {
-  if (!Array.isArray(value) || value.length > slots.length) return [{ message: `Enter a list of up to ${slots.length} elements.` }];
-  const checked = value.map(checkElement);
-  const malformed = checked.flatMap((result) => Array.isArray(result) ? result : []);
-  if (malformed.length) return malformed;
-  const elements = checked;
-  const order = orderIssues(elements);
-  return order.length ? order : compositionIssues(elementPipeline(elements), callRoles);
-}
-
-// js/architecture-studio/named-connectors.ts
-function role2(id3, direction2, event = "Event", phase2) {
-  return { id: id3, direction: direction2, event, ...phase2 && { phase: phase2 } };
-}
-function protocol(definition) {
-  const roles = definition.roles.map((entry) => Object.freeze(entry));
-  return Object.freeze({
-    ...definition,
-    roles: Object.freeze(roles),
-    defaults: Object.freeze(definition.defaults),
-    maximum: Object.freeze(definition.maximum)
-  });
-}
-var fanout2 = { input: 64, output: 64 };
-var namedConnectorProtocols = Object.freeze({
-  broadcast: protocol({
-    label: "Broadcast",
-    roles: [role2("sender", "input"), role2("receiver", "output")],
-    defaults: { delayMs: 0 },
-    maximum: fanout2
-  }),
-  "publish-subscribe": protocol({
-    label: "Publish\u2013subscribe",
-    roles: [role2("publisher", "input"), role2("subscriber", "output")],
-    defaults: { delayMs: 0 },
-    maximum: fanout2
-  }),
-  pipe: protocol({
-    label: "Pipe",
-    roles: [role2("writer", "input"), role2("reader", "output")],
-    defaults: { delayMs: 0, capacity: 8 },
-    maximum: { input: 1, output: 1 }
-  }),
-  "message-queue": protocol({
-    label: "Message queue",
-    roles: [role2("producer", "input"), role2("consumer", "output")],
-    defaults: { delayMs: 0, capacity: 8, overflow: "drop", retryMs: 1 },
-    maximum: { input: 64, output: 1 }
-  }),
-  "competing-queue": protocol({
-    label: "Competing consumers",
-    roles: [role2("producer", "input"), role2("consumer", "output")],
-    defaults: { delayMs: 0, capacity: 8, overflow: "drop", retryMs: 1 },
-    maximum: fanout2
-  }),
-  "correlated-join": protocol({
-    label: "Join",
-    roles: [role2("branch", "input"), role2("complete", "output")],
-    defaults: { delayMs: 0, timeoutMs: 1e3 },
-    maximum: { input: 64, output: 1 }
-  }),
-  "call-return": protocol({
-    label: "Call\u2013return",
-    roles: [
-      role2("caller", "input", "Request", "request"),
-      role2("callee", "output", "Request", "request"),
-      role2("response", "input", "Reply", "reply"),
-      role2("return", "output", "Reply", "reply")
-    ],
-    defaults: { delayMs: 0, replyDelayMs: 0, timeoutMs: 1e3, blocking: true },
-    maximum: fanout2
-  }),
-  // The two monitoring kinds belong to a watchdog: one watchdog, any number of watched components (watch.ts).
-  "ping-echo": protocol({
-    label: "Ping/echo",
-    roles: [
-      role2("watchdog", "input", "Ping", "request"),
-      role2("monitored", "output", "Ping", "request"),
-      role2("answer", "input", "Echo", "reply"),
-      role2("report", "output", "Echo", "reply")
-    ],
-    defaults: { delayMs: 0, replyDelayMs: 0 },
-    maximum: fanout2
-  }),
-  heartbeat: protocol({
-    label: "Heartbeat",
-    roles: [role2("monitored", "input", "Heartbeat"), role2("watchdog", "output", "Heartbeat")],
-    defaults: { delayMs: 0 },
-    maximum: fanout2
-  })
-});
-var identifier = /^[A-Za-z][A-Za-z0-9_-]{0,39}$/;
-var id2 = (value) => typeof value === "string" && identifier.test(value);
-var row2 = (value) => Boolean(value && typeof value === "object" && !Array.isArray(value));
-var kind = (value) => typeof value === "string" && Object.hasOwn(namedConnectorProtocols, value);
-var direction = (value) => value === "input" || value === "output";
-var phase = (value) => value === "request" || value === "reply";
-var owner = (endpoint) => endpoint.split(".")[0];
-function records2(value, path2, report, limit = 64) {
-  if (!Array.isArray(value) || value.length > limit) {
-    report(path2, `Enter a list of up to ${limit} records.`);
-    return [];
-  }
-  return value.flatMap((record3, index) => {
-    const field2 = `${path2}[${index}]`;
-    if (row2(record3)) return [[record3, field2]];
-    report(field2, "Enter an object.");
-    return [];
-  });
-}
-function settingProblem(key, setting, elements, kind2) {
-  if (key === "overflow" && classifyElements(elements) === "pipe") return "A pipe blocks its writer when full. Use a message queue to drop.";
-  if (isMonitoringKind(kind2) && key === "timeoutMs") return watchRules.watchdogTimeout;
-  if (isMonitoringKind(kind2) && key === "blocking") return "This setting is unavailable for the selected protocol.";
-  if (!settingTargets(elements).has(key)) return "This setting is unavailable for the selected protocol.";
-  const number2 = typeof setting === "number" && Number.isFinite(setting);
-  switch (key) {
-    case "capacity":
-      if (number2 && Number.isInteger(setting) && setting === 0) return "A buffered connector holds at least one item.";
-      return number2 && Number.isInteger(setting) && setting >= 1 && setting <= 1e4 ? void 0 : "Enter a capacity from 1 to 10000 items.";
-    case "overflow":
-      return setting === "drop" || setting === "block" ? void 0 : "Choose drop or block.";
-    case "blocking":
-      return typeof setting === "boolean" ? void 0 : "Enter true or false.";
-    default: {
-      const minimum = key === "retryMs" || key === "timeoutMs" ? Number.MIN_VALUE : 0;
-      return number2 && setting >= minimum && setting <= 1e12 ? void 0 : "Enter a finite time in milliseconds within the supported range.";
-    }
-  }
-}
-function checkSettings(value, elements, kind2, path2, report) {
-  if (!row2(value)) {
-    report(path2, "Enter a connector settings object.");
-    return false;
-  }
-  let valid = true;
-  for (const [key, setting] of Object.entries(value)) {
-    const problem = settingProblem(key, setting, elements, kind2);
-    if (!problem) continue;
-    report(`${path2}.${key}`, problem);
-    valid = false;
-  }
-  return valid;
-}
-function checkRoles(value, protocol2, path2, report) {
-  const roles = [];
-  const names = /* @__PURE__ */ new Set();
-  for (const [role3, field2] of records2(value, path2, report, protocol2.roles.length)) {
-    const { id: name, direction: orientation, event, phase: stage } = role3;
-    if (!id2(name) || names.has(name)) report(`${field2}.id`, "Use a unique role identifier.");
-    else names.add(name);
-    if (!direction(orientation)) report(`${field2}.direction`, "Choose input or output from the connector\u2019s perspective.");
-    if (!id2(event)) report(`${field2}.event`, "Name an event type.");
-    if (!protocol2.roles.some((candidate) => candidate.phase === stage)) report(`${field2}.phase`, "Choose a phase used by this protocol.");
-    if (id2(name) && direction(orientation) && id2(event)) roles.push({ id: name, direction: orientation, event, ...phase(stage) && { phase: stage } });
-  }
-  for (const expected of protocol2.roles) {
-    const count = roles.filter((role3) => role3.direction === expected.direction && role3.phase === expected.phase).length;
-    if (count !== 1) report(path2, `Declare one ${expected.phase ? `${expected.phase} ` : ""}${expected.direction} role.`);
-  }
-  for (const input of roles.filter((role3) => role3.direction === "input")) {
-    const output = roles.find((role3) => role3.direction === "output" && role3.phase === input.phase);
-    if (output && output.event !== input.event) report(path2, "The input and output for the same phase must carry the same event type.");
-  }
-  return roles;
-}
-function checkElements(value, protocol2, path2, report) {
-  const issues = elementIssues(value, protocol2.roles.some((role3) => role3.phase !== void 0));
-  for (const { index, field: field2, message } of issues) {
-    report(index === void 0 ? path2 : `${path2}[${index}]${field2 === void 0 ? "" : `.${field2}`}`, message);
-  }
-  return issues.length === 0;
-}
-function readTypes(value, report) {
-  const result = /* @__PURE__ */ new Map();
-  for (const [record3, path2] of records2(value === void 0 ? [] : value, "connectorTypes", report)) {
-    const { id: name, kind: program, roles, settings: settings2, elements } = record3;
-    if (!id2(name) || result.has(name)) {
-      report(`${path2}.id`, "Use a unique connector type identifier.");
-      continue;
-    }
-    if (!kind(program)) {
-      report(`${path2}.kind`, "Choose a supported connector protocol.");
-      continue;
-    }
-    const descriptor = namedConnectorProtocols[program];
-    const fields = checkRoles(roles, descriptor, `${path2}.roles`, report);
-    if (elements !== void 0 && isMonitoringKind(program)) report(`${path2}.elements`, watchRules.fixedElements);
-    const authored2 = elements !== void 0 && !isMonitoringKind(program) && checkElements(elements, descriptor, `${path2}.elements`, report) ? elements : void 0;
-    const pipeline = authored2 ?? presetElements(program);
-    const defaults = settings2 !== void 0 && checkSettings(settings2, pipeline, program, `${path2}.settings`, report) ? settings2 : void 0;
-    result.set(name, { id: name, kind: program, roles: fields, settings: defaults, ...authored2 && { elements: authored2 } });
-  }
-  return result;
-}
-function signatures(model) {
-  const groups = [...model.types, ...model.assemblyLibrary ?? []].map((template2) => {
-    const ports = /* @__PURE__ */ new Map();
-    for (const direction2 of ["input", "output"]) {
-      for (const { id: id3, event } of template2[`${direction2}s`]) ports.set(id3, { direction: direction2, event });
-    }
-    return [template2, ports];
-  });
-  const primitive = new Map(groups.slice(0, model.types.length).map(([item, ports]) => [item.id, ports]));
-  const compound = new Map(groups.slice(model.types.length).map(([item, ports]) => [item.id, ports]));
-  return (scope) => new Map([
-    ...scope.instances.map((item) => [item.id, primitive.get(item.type)]),
-    ...(scope.assemblies ?? []).map((item) => [item.id, compound.get(item.definition)])
-  ]);
-}
-function attachmentPort(members2, endpoint) {
-  if (typeof endpoint !== "string") return void 0;
-  const [member, port2, extra] = endpoint.split(".");
-  return extra === void 0 ? members2.get(member)?.get(port2) : void 0;
-}
-function readAttachments(value, type, members2, connector2, report) {
-  const roles = new Map(type.roles.map((role3) => [role3.id, role3]));
-  const subscribes = elementPipeline(connectorElements(type)).distribute.to === "matching";
-  const attachments = [];
-  const endpoints = /* @__PURE__ */ new Set();
-  for (const [binding2, field2] of records2(value, connector2.path, report, 128)) {
-    const { role: name, endpoint, match } = binding2;
-    const role3 = typeof name === "string" ? roles.get(name) : void 0;
-    if (!role3) {
-      report(`${field2}.role`, "Choose a role on the selected connector type.");
-      continue;
-    }
-    const port2 = attachmentPort(members2, endpoint);
-    const required5 = role3.direction === "input" ? "output" : "input";
-    const roleName = `${connector2.name}.${role3.id}`;
-    if (typeof endpoint !== "string" || !port2) {
-      report(`${field2}.endpoint`, `Connect ${roleName} to an existing component ${required5} that carries ${role3.event}.`);
-      continue;
-    }
-    if (port2.direction !== required5 || port2.event !== role3.event) {
-      report(`${field2}.endpoint`, `${roleName} requires a component ${required5} carrying ${role3.event}. ${endpoint} is an ${port2.direction} carrying ${port2.event}. Choose a matching port for this attachment.`);
-      continue;
-    }
-    if (endpoints.has(endpoint)) report(`${field2}.endpoint`, "Attach this member port only once to this connector.");
-    endpoints.add(endpoint);
-    if (match !== void 0 && (!subscribes || role3.direction !== "output" || !id2(match))) {
-      report(`${field2}.match`, "Match one topic identifier on a subscriber attachment, or omit the match.");
-    }
-    attachments.push({
-      role: role3.id,
-      endpoint,
-      authoredEndpoint: endpoint,
-      direction: role3.direction,
-      event: role3.event,
-      ...role3.phase && { phase: role3.phase },
-      ...typeof match === "string" && { match },
-      path: field2
-    });
-  }
-  return attachments;
-}
-function checkedCounts(connector2, roles, report, forRun) {
-  const { id: name, kind: kind2, attachments, path: path2 } = connector2;
-  const field2 = `${path2}.attachments`;
-  const { join: join2, distribute, reply } = elementPipeline(connector2.elements);
-  if (!reply) {
-    const limits = namedConnectorProtocols[kind2].maximum;
-    const maximum = { input: limits.input, output: join2 ? 1 : limits.output };
-    for (const direction2 of ["input", "output"]) {
-      const count = attachments.filter((binding2) => binding2.direction === direction2).length;
-      if (count > maximum[direction2]) report(field2, `This protocol accepts up to ${maximum[direction2]} ${direction2} attachment(s).`);
-      const minimum = join2 && direction2 === "input" ? 2 : 1;
-      if (forRun && count < minimum) {
-        const role3 = roles.find((item) => item.direction === direction2);
-        const memberDirection = direction2 === "input" ? "output" : "input";
-        const ports = minimum === 1 ? `a component ${memberDirection} port` : `two distinct component ${memberDirection} ports`;
-        const participants = distribute.to === "matching" ? direction2 === "input" ? " publisher" : " subscriber" : "";
-        report(
-          field2,
-          `Connect ${name}.${role3.id} to ${ports} carrying ${role3.event}.${participants ? ` The bus needs a${participants} before it can run.` : ""}`,
-          { connectorRole: role3.id }
-        );
-      }
-    }
-    return;
-  }
-  const service2 = attachments.filter((binding2) => binding2.phase === "request" && binding2.direction === "output");
-  const response = attachments.filter((binding2) => binding2.phase === "reply" && binding2.direction === "input");
-  if (service2.length > 1 || response.length > 1) report(field2, "A call\u2013return connector has one callee request and one callee reply attachment.");
-  const senders = attachments.filter((binding2) => binding2.phase === "request" && binding2.direction === "input");
-  const receivers = attachments.filter((binding2) => binding2.phase === "reply" && binding2.direction === "output");
-  for (const alternatives2 of [senders, receivers]) {
-    if (alternatives2.length > namedConnectorProtocols[kind2].maximum.input - 1) report(field2, "Use at most 63 calling members.");
-    const memberNames = alternatives2.map((binding2) => owner(binding2.authoredEndpoint));
-    if (new Set(memberNames).size < memberNames.length) report(field2, "Use one request and one return port for each calling member.");
-  }
-  if (!forRun) return;
-  checkCallPairing(name, field2, roles, { service: service2[0], response: response[0], senders, receivers }, report);
-}
-function checkCallPairing(name, field2, roles, { service: service2, response, senders, receivers }, report) {
-  const roleFor = (phase2, direction2) => roles.find((arm) => arm.phase === phase2 && arm.direction === direction2);
-  const missing = (role3, guidance) => report(
-    field2,
-    `Connect ${name}.${role3.id} ${guidance}`,
-    { connectorRole: role3.id }
-  );
-  if (!service2) {
-    const role3 = roleFor("request", "output");
-    missing(role3, `to the callee\u2019s input port carrying ${role3.event}.`);
-  }
-  if (!response) {
-    const role3 = roleFor("reply", "input");
-    missing(role3, service2 ? `to a ${role3.event} output on ${owner(service2.authoredEndpoint)}, the member receiving the request.` : `to the callee\u2019s output port carrying ${role3.event}.`);
-  } else if (service2 && owner(response.authoredEndpoint) !== owner(service2.authoredEndpoint)) {
-    report(
-      `${response.path}.endpoint`,
-      `${name}.${response.role} is attached to ${response.authoredEndpoint}, but requests go to ${service2.authoredEndpoint}. Move this attachment to a ${response.event} output on ${owner(service2.authoredEndpoint)} so the callee can reply.`
-    );
-  }
-  const senderMembers = new Set(senders.map((arm) => owner(arm.authoredEndpoint)));
-  const receiverMembers = new Set(receivers.map((arm) => owner(arm.authoredEndpoint)));
-  const missingReturns = senders.filter((arm) => !receiverMembers.has(owner(arm.authoredEndpoint)));
-  const strayReturns = receivers.filter((arm) => !senderMembers.has(owner(arm.authoredEndpoint)));
-  if (missingReturns.length === 1 && strayReturns.length === 1) {
-    const [sender] = missingReturns;
-    const [returning] = strayReturns;
-    report(
-      `${returning.path}.endpoint`,
-      `${name}.${returning.role} returns to ${returning.authoredEndpoint}, but ${sender.authoredEndpoint} makes the unpaired call. Move this attachment to a ${returning.event} input on ${owner(sender.authoredEndpoint)} so the reply reaches its caller.`
-    );
-    return;
-  }
-  for (const arm of strayReturns) {
-    const role3 = roleFor("request", "input");
-    report(
-      `${arm.path}.endpoint`,
-      `${name}.${arm.role} returns to ${arm.authoredEndpoint}, whose member has no request attachment. Move this reply to a member that calls through ${name}.${role3.id}, or attach a request output from ${owner(arm.authoredEndpoint)}.`
-    );
-  }
-  if (!senders.length && !receivers.length) {
-    const role3 = roleFor("request", "input");
-    missing(role3, `to a caller\u2019s output port carrying ${role3.event}.`);
-  }
-  for (const arm of missingReturns) {
-    const role3 = roleFor("reply", "output");
-    missing(role3, `to a ${role3.event} input on ${owner(arm.authoredEndpoint)} so the reply returns to the member calling from ${arm.authoredEndpoint}.`);
-  }
-}
-function readScope2(scope, members2, types, path2, report, componentTypes, forRun) {
-  const memberTypes = new Map(scope.instances.map((instance) => [instance.id, componentTypes.get(instance.type)]));
-  const names = /* @__PURE__ */ new Set([...members2.keys(), ...scope.connections.map((connection) => connection.id)]);
-  const outputs = new Set(scope.connections.map((connection) => connection.from));
-  const list = [];
-  const authored2 = scope.connectorInstances === void 0 ? [] : scope.connectorInstances;
-  for (const [record3, item] of records2(authored2, `${path2}connectorInstances`, report)) {
-    const { id: name, type: typeId, attachments, settings: settings2 } = record3;
-    if (!id2(name) || names.has(name)) {
-      report(`${item}.id`, "Choose a connector instance identifier unused in this scope.");
-      continue;
-    }
-    names.add(name);
-    const type = typeof typeId === "string" ? types.get(typeId) : void 0;
-    if (!type) {
-      report(`${item}.type`, "Choose a connector type declared in Components.");
-      continue;
-    }
-    const overrides = settings2 !== void 0 && checkSettings(settings2, connectorElements(type), type.kind, `${item}.settings`, report) ? settings2 : void 0;
-    const connector2 = {
-      id: name,
-      type: type.id,
-      kind: type.kind,
-      path: item,
-      elements: connectorElements(type, overrides),
-      attachments: readAttachments(attachments, type, members2, { name, path: `${item}.attachments` }, report)
-    };
-    if (isMonitoringKind(type.kind)) {
-      for (const message of monitoringIssues(connector2, (member) => memberTypes.get(member), forRun)) report(`${item}.attachments`, message);
-    } else checkedCounts(connector2, type.roles, report, false);
-    for (const binding2 of connector2.attachments) if (binding2.direction === "input") claimOutput(outputs, binding2, report);
-    list.push(connector2);
-  }
-  return list;
-}
-function claimOutput(outputs, binding2, report) {
-  if (outputs.has(binding2.endpoint)) report(`${binding2.path}.endpoint`, `${binding2.authoredEndpoint} already sends through another connector. Choose a free output or detach its existing connection.`);
-  outputs.add(binding2.endpoint);
-}
-function generatedCopies(expansion) {
-  const direct = /* @__PURE__ */ new Map();
-  for (const [expanded, origin] of Object.entries(expansion.sourceMap.instances)) {
-    if (origin.generated) direct.set(origin.generated.sourceId, [...direct.get(origin.generated.sourceId) ?? [], expanded]);
-  }
-  const copiesOf = (instance) => (direct.get(instance) ?? []).flatMap((copy) => [copy, ...copiesOf(copy)]);
-  return copiesOf;
-}
-function replicaAttachments(kind2, attachments, copiesOf) {
-  return attachments.filter((binding2) => isWatchedAttachment(kind2, binding2)).flatMap((binding2) => {
-    const [member, port2] = binding2.endpoint.split(".");
-    return copiesOf(member).map((copy) => ({ ...binding2, endpoint: `${copy}.${port2}` }));
-  });
-}
-function expandConnectors(connectors, scope, expansion) {
-  const key = scope.join("/");
-  const primitive = new Map(Object.entries(expansion.sourceMap.instances).filter(([, origin]) => !origin.generated && origin.scope.join("/") === key).map(([expanded, origin]) => [origin.localId, expanded]));
-  const nested = new Map(expansion.occurrences.filter((member) => member.scope.length === scope.length + 1 && member.scope.slice(0, -1).join("/") === key).map((member) => [member.scope.at(-1), member]));
-  const copiesOf = generatedCopies(expansion);
-  return connectors.map((connector2) => {
-    const attachments = connector2.attachments.map((binding2) => {
-      const [member, port2] = binding2.authoredEndpoint.split(".");
-      const endpoint = primitive.has(member) ? `${primitive.get(member)}.${port2}` : nested.get(member)?.[binding2.direction === "input" ? "outputs" : "inputs"].find((candidate) => candidate.id === port2)?.address;
-      return { ...binding2, endpoint: endpoint ?? binding2.authoredEndpoint };
-    });
-    return {
-      ...connector2,
-      reference: [...scope, connector2.id].join("/"),
-      scope,
-      attachments: [...attachments, ...replicaAttachments(connector2.kind, attachments, copiesOf)]
-    };
-  });
-}
-function compileNamedConnectors(model, expansion, forRun = false) {
-  const issues = [];
-  const report = (path2, message, details) => issues.push({ path: path2, message, ...details });
-  const active = [];
-  const templates = /* @__PURE__ */ new Map();
-  if (model.connectorTypes === void 0 && model.connectorInstances === void 0 && !model.assemblyLibrary?.some((item) => item.connectorInstances !== void 0)) {
-    return { active, issues };
-  }
-  const types = readTypes(model.connectorTypes, report);
-  const members2 = signatures(model);
-  const componentTypes = new Map(model.types.map((type) => [type.id, type]));
-  const root = readScope2(model, members2(model), types, "", report, componentTypes, forRun);
-  for (const [index, definition] of (model.assemblyLibrary ?? []).entries()) {
-    templates.set(definition.id, readScope2(definition, members2(definition), types, `assemblyLibrary[${index}].`, report, componentTypes, forRun));
-  }
-  if (issues.length) return { active, issues };
-  active.push(...expandConnectors(root, [], expansion));
-  for (const occurrence2 of expansion.occurrences) {
-    active.push(...expandConnectors(templates.get(occurrence2.definition) ?? [], occurrence2.scope, expansion));
-  }
-  if (active.length > 192) report("connectorInstances", "The expanded architecture can contain up to 192 named connectors.");
-  if (active.reduce((count, connector2) => count + connectorLegs(connector2).length, 0) > 8192) {
-    report("connectorInstances", "The expanded architecture can contain up to 8192 named connector delivery legs.");
-  }
-  const reservedOutputs = new Set(expansion.model.connections.map((connection) => connection.from));
-  const typesById = new Map(expansion.model.types.map((type) => [type.id, type]));
-  const actors = new Map(expansion.model.instances.map((instance) => [instance.id, typesById.get(instance.type)]));
-  for (const [index, connector2] of active.entries()) active[index] = withWatchdogTimeout(connector2, (member) => actors.get(member));
-  for (const connector2 of active) {
-    const monitoring = isMonitoringKind(connector2.kind);
-    if (forRun && !monitoring) checkedCounts(connector2, types.get(connector2.type).roles, report, true);
-    for (const binding2 of connector2.attachments) {
-      const [member, port2] = binding2.endpoint.split(".");
-      const type = actors.get(member);
-      if (binding2.direction === "input") {
-        claimOutput(reservedOutputs, binding2, report);
-        if (type?.routes?.some((route3) => route3.output === port2)) report(`${binding2.path}.endpoint`, "Remove the separate routing attachment from this output.");
-      } else if (forRun && type && !type.handlers.some((handler2) => handler2.input === port2) && !(monitoring && type.watch?.input === port2)) {
-        const occurrence2 = expansion.sourceMap.instances[member].reference;
-        issues.push(missingHandlerIssue(`${binding2.path}.endpoint`, `${occurrence2}.${port2}`, type.id, port2, binding2.event));
-      }
-    }
-  }
-  reportBlockingCycles(active, expansion.model.connections, report);
-  return { active, issues };
-}
-function callerWaits(connector2) {
-  return elementPipeline(connector2.elements).reply?.callerWaits === true;
-}
-function connectorLabel(connector2) {
-  if (connector2.kind !== "call-return") return namedConnectorProtocols[connector2.kind].label;
-  return callerWaits(connector2) ? "Synchronous call\u2013return" : "Asynchronous call\u2013return";
-}
-function correlatesReplies(connector2) {
-  return elementPipeline(connector2.elements).reply !== void 0;
-}
-function connectorCall(connector2) {
-  const { attachments } = connector2;
-  const callee = attachments.find((binding2) => binding2.phase === "request" && binding2.direction === "output");
-  const response = attachments.find((binding2) => binding2.phase === "reply" && binding2.direction === "input");
-  if (!callee || !response || owner(callee.authoredEndpoint) !== owner(response.authoredEndpoint)) return void 0;
-  const returns = new Map(attachments.filter((binding2) => binding2.phase === "reply" && binding2.direction === "output").map((binding2) => [owner(binding2.authoredEndpoint), binding2]));
-  const callers = attachments.filter((binding2) => binding2.phase === "request" && binding2.direction === "input").flatMap((request) => {
-    const returning = returns.get(owner(request.authoredEndpoint));
-    return returning ? [{ request, returning }] : [];
-  });
-  return { callee, response, callers };
-}
-function connectorLegs(connector2) {
-  if (isMonitoringKind(connector2.kind)) return monitoringLegs(connector2);
-  if (correlatesReplies(connector2)) {
-    const call2 = connectorCall(connector2);
-    return call2?.callers.flatMap(({ request, returning }) => [{ from: request, to: call2.callee }, { from: call2.response, to: returning }]) ?? [];
-  }
-  const receivers = connector2.attachments.filter((binding2) => binding2.direction === "output");
-  return connector2.attachments.filter((binding2) => binding2.direction === "input").flatMap((from) => receivers.map((to) => ({ from, to })));
-}
-function reportBlockingCycles(connectors, legacy, report) {
-  const outgoing = /* @__PURE__ */ new Map();
-  const add = (from, to) => {
-    const edges = outgoing.get(owner(from)) ?? /* @__PURE__ */ new Set();
-    edges.add(owner(to));
-    outgoing.set(owner(from), edges);
-  };
-  for (const link2 of legacy) if (link2.mode === "call") add(link2.from, link2.to);
-  for (const connector2 of connectors) {
-    if (!callerWaits(connector2)) continue;
-    const call2 = connectorCall(connector2);
-    for (const { request } of call2?.callers ?? []) add(request.endpoint, call2.callee.endpoint);
-  }
-  for (const connector2 of connectors) {
-    if (!callerWaits(connector2)) continue;
-    const call2 = connectorCall(connector2);
-    for (const { request } of call2?.callers ?? []) {
-      const visited = /* @__PURE__ */ new Set();
-      const queue2 = [owner(call2.callee.endpoint)];
-      while (queue2.length) {
-        const member = queue2.pop();
-        if (member === owner(request.endpoint)) {
-          report(`${connector2.path}.attachments`, "Blocking calls contain a cycle. Make a call nonblocking or change its endpoints.");
-          break;
-        }
-        if (!visited.has(member)) queue2.push(...outgoing.get(member) ?? []);
-        visited.add(member);
-      }
-    }
-  }
 }
 
 // js/architecture-studio/tactic-applications.ts
@@ -4380,7 +5005,7 @@ function elaborateDesign(model) {
   if (tacticApplications === void 0) return effective;
   if (!Array.isArray(tacticApplications)) fail3("tacticApplications", "Enter a list of tactic applications.");
   if (tacticApplications.length) {
-    const issues = validateModel(effective.model);
+    const issues = validateFlatModel(effective.model);
     if (issues.length) throw new TacticApplicationError(issues);
   }
   const ids = /* @__PURE__ */ new Set();
@@ -4736,7 +5361,7 @@ var additionalStyleProfiles = {
 function edgeFields(edge) {
   return { connectorId: edge.connector.id, fromRole: edge.fromRole, toRole: edge.toRole };
 }
-function matches(edge, route3) {
+function matches2(edge, route3) {
   return edge.fromRole === route3.from && edge.toRole === route3.to && route3.modes.includes(edge.connector.mode) && (route3.blocking === void 0 || route3.blocking === edge.connector.blocking);
 }
 function edgesOnCycles(edges) {
@@ -4791,14 +5416,14 @@ function evaluateConstraints(profile2, { edges, members: members2, inRole }, rep
     switch (rule.kind) {
       case "allow-routes":
         for (const edge of edges) {
-          if (rule.routes.some((route3) => matches(edge, route3))) continue;
+          if (rule.routes.some((route3) => matches2(edge, route3))) continue;
           const message = `Connector ${edge.connector.id} uses ${edge.connector.mode} from ${edge.fromRole ?? "an unassigned role"} to ${edge.toRole ?? "an unassigned role"}. This binding violates ${rule.id}.`;
           report(rule.id, message, edgeFields(edge));
         }
         break;
       case "require-binding": {
         const ownerRole = rule.owner === "destination" ? rule.route.to : rule.route.from;
-        const permitted = edges.filter((edge) => matches(edge, rule.route));
+        const permitted = edges.filter((edge) => matches2(edge, rule.route));
         const minimum = rule.distinctNeighbors ?? 1;
         for (const instanceId of inRole(ownerRole)) {
           const groups = /* @__PURE__ */ new Map();
@@ -4950,7 +5575,7 @@ function namedBindings(connector2, exposeRoles) {
     destination
   });
   if (exposeRoles) {
-    return connector2.attachments.map(({ authoredEndpoint, direction: direction2, role: role3 }) => direction2 === "input" ? binding2(authoredEndpoint, connector2.id) : binding2(`${connector2.id}.${role3}`, owner2(authoredEndpoint)));
+    return connector2.attachments.map(({ authoredEndpoint: authoredEndpoint2, direction: direction2, role: role3 }) => direction2 === "input" ? binding2(authoredEndpoint2, connector2.id) : binding2(`${connector2.id}.${role3}`, owner2(authoredEndpoint2)));
   }
   return connectorLegs(connector2).filter(({ from }) => from.phase !== "reply").map(({ from, to }) => binding2(from.authoredEndpoint, owner2(to.authoredEndpoint)));
 }
@@ -4976,7 +5601,7 @@ function evaluateStyleClaim(model, claim, expanded) {
     for (const issue of error.issues) report("model-validation", issue.message, { path: issue.path });
     return diagnostics;
   }
-  const modelIssues = expanded ? [] : validateModel(effective.model);
+  const modelIssues = expanded ? [] : validateFlatModel(effective.model);
   if (modelIssues.length) {
     for (const issue of modelIssues) report("model-validation", issue.message, { path: issue.path });
     return diagnostics;
@@ -5552,7 +6177,7 @@ var CorrelatedJoin = class {
     this.branches = branches;
   }
   received = /* @__PURE__ */ new WeakMap();
-  receive(key, epoch, branch, invocation2) {
+  receive(key, epoch, branch, invocation2, event) {
     let record3 = this.received.get(key);
     const opened = !record3 || record3.epoch !== epoch;
     if (opened) {
@@ -5561,10 +6186,15 @@ var CorrelatedJoin = class {
     }
     if (record3.branches.has(branch)) return { kind: "duplicate" };
     if (record3.closed) return { kind: "late" };
-    record3.branches.set(branch, invocation2);
+    record3.branches.set(branch, { invocation: invocation2, event });
     if (record3.branches.size < this.branches.length) return { kind: "waiting", opened };
     record3.closed = true;
-    return { kind: "complete", witnesses: Array.from(record3.branches, ([port2, id3]) => `${port2} (${id3})`) };
+    const received = Array.from(record3.branches);
+    return {
+      kind: "complete",
+      witnesses: received.map(([port2, { invocation: id3 }]) => `${port2} (${id3})`),
+      events: received.map(([, entry]) => entry.event)
+    };
   }
   /** Close an incomplete set. Returns its missing branches, or undefined when the set already closed or was lost. */
   expire(key, epoch) {
@@ -5587,10 +6217,10 @@ var ConnectorMeasurements = class {
     return { id: id3, delivered: this.delivered, dropped: this.dropped, ...this.transit && { transit: this.transit.durations() } };
   }
 };
-function subscriptionSelection(topic, matches2, receivers) {
+function subscriptionSelection(topic, matches3, receivers) {
   const label = topic === void 0 ? "Unclassified request" : `Request class ${topic}`;
-  const summary = `${label} matched ${matches2} of ${receivers.length} subscriber attachments.`;
-  if (matches2 === receivers.length) return summary;
+  const summary = `${label} matched ${matches3} of ${receivers.length} subscriber attachments.`;
+  if (matches3 === receivers.length) return summary;
   const skipped = receivers.filter((receiver2) => receiver2.match !== void 0 && receiver2.match !== topic);
   const sample2 = skipped.slice(0, 3).map((receiver2) => `${receiver2.authoredEndpoint} (matches ${receiver2.match})`);
   const additional = skipped.length - sample2.length;
@@ -5902,12 +6532,13 @@ var MountedConnector = class {
         const request = env.requestOf(branch);
         const earlier2 = held.get(request);
         if (earlier2 && earlier2.epoch !== epoch) releaseHeld(request, earlier2.epoch);
-        const receipt = gate.receive(request, epoch, sender.endpoint, branch.id);
+        const receipt = gate.receive(request, epoch, sender.endpoint, branch.id, branch.event);
         if (receipt.kind === "complete") {
-          env.record("Join released", this.reference, `Received all branches: ${receipt.witnesses.join(", ")}`, branch);
-          if (distribute.to === "matching" && !this.audience(branch).length) {
-            env.record("Connector selects", this.reference, this.selection(branch, []), branch);
-          } else this.deliver(receiver2.endpoint, branch);
+          const continuation = env.retype(branch, env.joinedEvent(receipt.events, receiver2.event));
+          env.record("Join released", this.reference, `Received all branches: ${receipt.witnesses.join(", ")}`, continuation);
+          if (distribute.to === "matching" && !this.audience(continuation).length) {
+            env.record("Connector selects", this.reference, this.selection(continuation, []), continuation);
+          } else this.deliver(receiver2.endpoint, continuation);
           releaseHeld(request, epoch);
           return;
         }
@@ -6192,7 +6823,7 @@ function availabilityTimeline(horizonMs, rows2, decisions = { marks: [], omitted
     horizonMs,
     rows: rows2.map(({ id: id3, role: role3, intervals }) => ({ id: id3, role: role3, intervals })),
     marks: decisions.marks,
-    omitted: rows2.reduce((sum, row3) => sum + row3.omitted, decisions.omitted)
+    omitted: rows2.reduce((sum, row4) => sum + row4.omitted, decisions.omitted)
   };
 }
 
@@ -6589,7 +7220,7 @@ function extraDeadline(workload2, scenario) {
   if (scenario.milestone && !milestone) return;
   if (scenario.deadlineMs === (milestone?.deadlineMs ?? workload2.deadlineMs)) return;
   return {
-    ...milestone,
+    ...milestone ?? (workload2.completionEvent !== void 0 && { event: workload2.completionEvent }),
     id: "@" + (scenario.milestone ?? "") + ":" + scenario.deadlineMs,
     output: milestone?.output ?? workload2.completion,
     deadlineMs: scenario.deadlineMs
@@ -6691,13 +7322,14 @@ var ObservationMeasurements = class {
     this.proportion.add(count.onTime, count.eligible);
   }
   summary(sampling) {
-    const { id: id3, output, requestClasses } = this.definition;
+    const { id: id3, output, requestClasses, event } = this.definition;
     const { eligible, onTime, late, earlyObservations } = this.count;
     return {
       id: id3,
       output,
       deadlineMs: this.deadline,
       ...requestClasses !== void 0 && { requestClasses: [...requestClasses] },
+      ...event !== void 0 && { event },
       offered: this.offered,
       applicable: this.applicable,
       ...this.count,
@@ -6711,10 +7343,11 @@ var ObservationMeasurements = class {
   }
 };
 var ObservationRun = class {
-  /** Times are simulation ticks. */
-  constructor(measures, requestClass, horizon) {
+  /** Times are simulation ticks. `order` decides whether an emission is of a milestone's event type. */
+  constructor(measures, requestClass, horizon, order) {
     this.measures = measures;
     this.horizon = horizon;
+    this.order = order;
     for (const measure2 of measures) {
       const { requestClasses, output } = measure2.definition;
       if (requestClasses !== void 0 && (requestClass === void 0 || !requestClasses.includes(requestClass))) continue;
@@ -6734,11 +7367,13 @@ var ObservationRun = class {
       if (time + ticks(measure2.deadline) <= this.horizon) count.eligible += 1;
     }
   }
-  observe(output, request, time) {
+  /** An emission of type `event` at `output`, observed by each milestone there whose event type it is. */
+  observe(output, request, time, event) {
     const watched = this.outputs.get(output);
     if (!watched) return void 0;
     const seen = request.observedMilestones ??= /* @__PURE__ */ new Set();
-    return watched.map(({ measure: measure2, count }) => {
+    const matching = watched.filter(({ measure: measure2 }) => measure2.definition.event === void 0 || this.order.isA(event, measure2.definition.event));
+    return matching.map(({ measure: measure2, count }) => {
       const { id: id3 } = measure2.definition;
       const duplicate = seen.has(id3);
       if (duplicate) count.duplicates += 1;
@@ -6816,34 +7451,33 @@ function compileGuard(handler2) {
   return {
     state: handler2.state,
     requestClass: handler2.requestClass,
+    event: handler2.event,
     alternatives: alternatives2,
     totalWeight: alternatives2.reduce((sum, outcome2) => sum + outcome2.probability, 0)
   };
 }
-function specificity(guard) {
-  return 2 * Number(guard.state !== void 0) + Number(guard.requestClass !== void 0);
-}
 function compile(model) {
   const types = new Map(model.types.map((type) => [type.id, type]));
+  const order = EventTypeOrder.of(model);
   const inputs = /* @__PURE__ */ new Map();
   const connections = /* @__PURE__ */ new Map();
   for (const instance of model.instances) {
-    for (const handler2 of types.get(instance.type).handlers) {
-      const address = `${instance.id}.${handler2.input}`;
-      const input = inputs.get(address) ?? { instanceId: instance.id, guards: [] };
-      input.guards.push(compileGuard(handler2));
-      inputs.set(address, input);
+    const rules = /* @__PURE__ */ new Map();
+    for (const handler2 of types.get(instance.type).handlers) rules.set(handler2.input, [...rules.get(handler2.input) ?? [], compileGuard(handler2)]);
+    for (const [port2, guards] of rules) {
+      inputs.set(`${instance.id}.${port2}`, {
+        instanceId: instance.id,
+        choose: ruleChooser(guards, order),
+        typed: guards.some((guard) => guard.event !== void 0)
+      });
     }
-  }
-  for (const input of inputs.values()) {
-    input.guards.sort((first, second) => specificity(second) - specificity(first));
   }
   for (const connection of model.connections) {
     const outgoing = connections.get(connection.from) ?? [];
     outgoing.push(connection);
     connections.set(connection.from, outgoing);
   }
-  return { types, inputs, connections };
+  return { types, inputs, connections, order };
 }
 var ObservationWindow = class {
   constructor(start, end) {
@@ -7093,6 +7727,37 @@ function markSuccessful(packet, window) {
   workload2.counts.successful += 1;
   if (packet.eligible && packet.matchedAt <= packet.deadline) workload2.counts.successfulOnTime += 1;
 }
+var EventTypeMeasurements = class {
+  counts = { arrivals: 0, observed: 0, lost: 0, pending: 0, eligible: 0, onTime: 0 };
+  latency = new Samples({ quantiles: true });
+  deadlineProbability = new ReplicationRatio();
+  /** The run's requests of this type that arrived inside the observation window. */
+  addRun(packets) {
+    const run = { arrivals: 0, observed: 0, lost: 0, pending: 0, eligible: 0, onTime: 0 };
+    for (const packet of packets) {
+      run.arrivals += 1;
+      if (packet.eligible) run.eligible += 1;
+      if (packet.matchedAt === null) {
+        if (packet.work > 0) run.pending += 1;
+        else run.lost += 1;
+        continue;
+      }
+      run.observed += 1;
+      if (packet.eligible && packet.matchedAt <= packet.deadline) run.onTime += 1;
+      this.latency.add(milliseconds2(packet.matchedAt - packet.arrival));
+    }
+    for (const key of Object.keys(run)) this.counts[key] += run[key];
+    this.deadlineProbability.add(run.onTime, run.eligible);
+  }
+  summary(event, sampling) {
+    return {
+      event,
+      ...this.counts,
+      deadlineProbability: this.deadlineProbability.interval(sampling, probabilityBounds),
+      latency: this.latency.durations()
+    };
+  }
+};
 var WorkloadMeasurements = class {
   counts = emptyCounts();
   latency = new Samples({ quantiles: true });
@@ -7112,8 +7777,16 @@ var WorkloadMeasurements = class {
   censoredRepairs = 0;
   assertions;
   observations;
+  /** Measures by arriving type, in mix order, for a mix of two or more types. */
+  byEvent;
+  /** With a completion type: requests that ended without completing, by the first excluded type they emitted there. */
+  excludedCompletions;
   authoredCount;
   constructor(workload2, review) {
+    if (workload2.mix && workload2.mix.length > 1) {
+      this.byEvent = new Map(workload2.mix.map(({ event }) => [event, new EventTypeMeasurements()]));
+    }
+    if (workload2.completionEvent !== void 0) this.excludedCompletions = /* @__PURE__ */ new Map();
     this.assertions = (workload2.assertions ?? []).map((assertion2) => new AssertionMeasurements(assertion2));
     const milestones = workload2.observations ?? [];
     this.authoredCount = milestones.length;
@@ -7122,6 +7795,7 @@ var WorkloadMeasurements = class {
   addRun(workload2, horizon, window) {
     const { counts, readiness } = workload2;
     counts.pending = workload2.cohortPackets.filter((packet) => packet.matchedAt === null && packet.work > 0).length;
+    this.addRequestsByEvent(workload2.cohortPackets);
     workload2.observations?.finish();
     for (const packet of workload2.pendingAssertions) {
       const outcomes = this.assertions.map((metric, index) => metric.evaluate(packet, packet.assertionMatches[index], horizon));
@@ -7150,8 +7824,20 @@ var WorkloadMeasurements = class {
     if (readiness.firstLoss === null) this.censoredFirstFailures += 1;
     else this.firstFailures += 1;
   }
+  addRequestsByEvent(packets) {
+    for (const [event, measures] of this.byEvent ?? []) measures.addRun(packets.filter((packet) => packet.event === event));
+    if (!this.excludedCompletions) return;
+    for (const { matchedAt, work, excludedEvent } of packets) {
+      if (matchedAt !== null || work > 0 || excludedEvent === void 0) continue;
+      this.excludedCompletions.set(excludedEvent, (this.excludedCompletions.get(excludedEvent) ?? 0) + 1);
+    }
+  }
+  excludedSummary() {
+    return Array.from(this.excludedCompletions ?? [], ([event, requests]) => ({ event, requests })).sort((first, second) => second.requests - first.requests || (first.event < second.event ? -1 : 1));
+  }
   summary(id3, sampling) {
     const { arrivals, observed: observed2, eligible } = this.counts;
+    const excludedCompletions = this.excludedSummary();
     const { n: repairs, mean: mttrMs } = this.repair.interval(sampling);
     const meanLatency = this.meanLatency.interval(sampling, { minimum: 0 });
     return {
@@ -7178,7 +7864,9 @@ var WorkloadMeasurements = class {
       ...this.authoredCount > 0 && { observations: this.observations.slice(0, this.authoredCount).map((item) => item.summary(sampling)) },
       ...this.observations.length > this.authoredCount && {
         scenarioDeadlines: this.observations.slice(this.authoredCount).map((item) => item.summary(sampling))
-      }
+      },
+      ...this.byEvent && { byEvent: Array.from(this.byEvent, ([event, measures]) => measures.summary(event, sampling)) },
+      ...excludedCompletions.length > 0 && { excludedCompletions }
     };
   }
 };
@@ -7413,13 +8101,16 @@ var SimulationRun = class {
         definition,
         random: randomFor(`workload:${definition.id}`),
         counts: emptyCounts(),
+        ...definition.mix && definition.mix.length > 1 && { mixRandom: randomFor(`workload-mix:${definition.id}`) },
         readiness: new Readiness(this.isReachable(definition)),
         injections: 0,
         completionsInWindow: 0,
         latency: new Samples(),
         pendingAssertions: [],
         cohortPackets: [],
-        ...observations.length > 0 && { observations: new ObservationRun(observations, definition.requestClass, this.horizon) }
+        ...observations.length > 0 && {
+          observations: new ObservationRun(observations, definition.requestClass, this.horizon, this.topology.order)
+        }
       };
     });
   }
@@ -7542,15 +8233,35 @@ var SimulationRun = class {
       workload2.readiness.change(this.isReachable(workload2.definition), this.now, repair);
     }
   }
-  createInvocation(packet, parent, definition) {
-    return { id: `invocation-${++this.invocationSequence}`, parent: parent?.id ?? null, createdAt: this.now, definition, packet, call: parent?.call };
+  createInvocation(packet, event, parent, definition) {
+    return {
+      id: `invocation-${++this.invocationSequence}`,
+      parent: parent?.id ?? null,
+      createdAt: this.now,
+      definition,
+      packet,
+      event,
+      call: parent?.call
+    };
   }
-  /** Record a hand-off of a sampled request; `sentAt` is the originating emission in ticks. */
-  recordMessage(invocation2, { sentAt, ...message }) {
+  /** The event type a port declares. */
+  portEvent(address) {
+    return this.options.network.ports.get(address).event;
+  }
+  /** The type a message of type `event` keeps where `address` expects its own type: itself when it is one, else the port's. */
+  carried(event, address) {
+    return carriedEventType(this.topology.order, event, this.portEvent(address));
+  }
+  /**
+   * Record a hand-off of a sampled request; `sentAt` is the originating emission in ticks. `sentAs` is the message's
+   * type, recorded when it differs from the port's; null for a record that is no message, such as a call's settlement.
+   */
+  recordMessage(invocation2, { sentAt, ...message }, sentAs = invocation2.event) {
     const { sequence } = invocation2.packet;
     if (!sequence) return;
     appendExecutionMessage(sequence, {
       ...message,
+      ...sentAs !== null && sentAs !== message.event && { sentAs },
       ...sentAt !== void 0 && { sentAtMs: milliseconds2(sentAt) },
       timeMs: milliseconds2(this.now),
       invocation: invocation2.id,
@@ -7692,12 +8403,26 @@ var SimulationRun = class {
     if (untilMs !== null && ticks(untilMs) <= time) return;
     this.schedule(time, 3 /* Delivery */, () => this.arrive(source));
   }
+  /** The type of an arriving message: from the workload's mix, with one draw when it has several types, else the target's type. */
+  arrivingEvent({ definition, mixRandom }) {
+    const { mix, target } = definition;
+    if (!mix?.length) return this.portEvent(target);
+    if (!mixRandom) return mix[0].event;
+    let threshold = mixRandom();
+    for (const { event, share } of mix) {
+      threshold -= share;
+      if (threshold < 0) return event;
+    }
+    return mix[mix.length - 1].event;
+  }
   arrive(source) {
     const deadline = this.now + ticks(source.definition.deadlineMs);
     source.injections += 1;
     const cohort = this.window.contains(this.now);
+    const event = this.arrivingEvent(source);
     const packet = {
       request: `${source.definition.id}:${source.injections}`,
+      event,
       workload: source,
       arrival: this.now,
       deadline,
@@ -7726,14 +8451,15 @@ var SimulationRun = class {
       source.injections,
       milliseconds2(this.now)
     );
-    const invocation2 = this.createInvocation(packet, void 0, source.definition.id);
-    this.record("Arrival", source.definition.target, `Workload ${source.definition.id}`, invocation2);
-    if (packet.sequence) this.recordMessage(invocation2, {
-      kind: "arrival",
-      from: null,
-      to: source.definition.target,
-      event: this.options.network.ports.get(source.definition.target).event
-    });
+    const invocation2 = this.createInvocation(packet, event, void 0, source.definition.id);
+    const targetEvent = this.portEvent(source.definition.target);
+    this.record(
+      "Arrival",
+      source.definition.target,
+      `Workload ${source.definition.id}${event === targetEvent ? "" : `, as ${event}`}`,
+      invocation2
+    );
+    if (packet.sequence) this.recordMessage(invocation2, { kind: "arrival", from: null, to: source.definition.target, event: targetEvent });
     this.asWork(packet, () => this.admit(source.definition.target, invocation2))();
     this.scheduleArrival(source);
   }
@@ -7784,10 +8510,11 @@ var SimulationRun = class {
     const { instance, input, invocation: invocation2 } = job;
     instance.queue.shift();
     const requestClass = invocation2.packet.workload?.definition.requestClass;
-    const guard = input.guards.find((candidate) => (candidate.state === void 0 || candidate.state === instance.state) && (candidate.requestClass === void 0 || candidate.requestClass === requestClass));
+    const guard = input.choose(instance.state, requestClass, invocation2.event);
     if (!guard) {
       job.phase = "finished";
-      this.reject(job.address, invocation2, "No handler guard matches the current state and request class", { instance, cause: "noHandler" });
+      const reason = input.typed ? `No handler guard matches the current state, request class and event type ${invocation2.event}` : "No handler guard matches the current state and request class";
+      this.reject(job.address, invocation2, reason, { instance, cause: "noHandler" });
       this.settleJob(job, "rejected");
       this.endWork(invocation2.packet);
       return;
@@ -7832,7 +8559,7 @@ var SimulationRun = class {
     const epoch = instance.lifecycle.epoch;
     for (const timer2 of timers) {
       const address = `${instance.definition.id}.${timer2.input}`;
-      const timed = this.createInvocation(invocation2.packet, invocation2, address);
+      const timed = this.createInvocation(invocation2.packet, this.carried(invocation2.event, address), invocation2, address);
       this.record("Timer scheduled", address, `Delay ${timer2.delayMs} ms`, timed);
       this.schedule(this.now + ticks(timer2.delayMs), 3 /* Delivery */, this.asWork(timed.packet, () => {
         if (instance.lifecycle.epoch !== epoch) {
@@ -7848,14 +8575,17 @@ var SimulationRun = class {
     this.releaseHold(job);
     const { invocation: invocation2 } = job;
     for (let position = next; position < outcome2.emit.length; position += 1) {
-      const address = `${job.instance.definition.id}.${outcome2.emit[position]}`;
-      const output = this.record("Output", address, "Event emitted", invocation2);
-      this.observe(address, invocation2.packet, output);
+      const port2 = outcome2.emit[position];
+      const address = `${job.instance.definition.id}.${port2}`;
+      const message = this.emission(invocation2, address, outcome2.emitAs?.[port2]);
+      const portEvent = this.portEvent(address);
+      const output = this.record("Output", address, message.event === portEvent ? "Event emitted" : `Event emitted as ${message.event}`, invocation2);
+      this.observe(address, invocation2.packet, message.event, output);
       const departure = this.departures.get(address);
       if (departure) {
         job.hold = { cause: departure.holder, since: this.now };
         departure.depart({
-          item: invocation2,
+          item: message,
           resume: () => this.emitFrom(job, outcome2, position + 1),
           stillWaiting: () => job.phase === "emitting",
           caller: () => this.callerHandle(job)
@@ -7864,20 +8594,23 @@ var SimulationRun = class {
       }
       const links = this.topology.connections.get(address);
       if (!links) {
-        if (invocation2.packet.sequence) this.recordMessage(invocation2, {
-          kind: "output",
-          from: address,
-          to: null,
-          event: this.options.network.ports.get(address).event
-        });
+        if (invocation2.packet.sequence) this.recordMessage(message, { kind: "output", from: address, to: null, event: portEvent });
         continue;
       }
       job.hold = { cause: this.targetInstance(links[0].to).definition.id, since: this.now };
-      this.send(links, invocation2, () => this.emitFrom(job, outcome2, position + 1), (reason) => this.failCaller(job, reason));
+      this.send(links, message, () => this.emitFrom(job, outcome2, position + 1), (reason) => this.failCaller(job, reason));
       return;
     }
     this.record("Completed", job.address, "Invocation completed", invocation2, "completed");
     this.finishJob(job, "completed");
+  }
+  /**
+   * What an emission on `address` sends: the handled message itself when its type travels on unchanged, otherwise the
+   * same message carrying the sent type (`sentAs`, else the port's type). The job's own invocation keeps the handled type.
+   */
+  emission(invocation2, address, sentAs) {
+    const event = sentEventType(this.topology.order, invocation2.event, this.portEvent(address), sentAs);
+    return event === invocation2.event ? invocation2 : { ...invocation2, event };
   }
   /** A blocking call failed or timed out: the caller's handler stops here and emits nothing further (an exception). */
   failCaller(job, reason) {
@@ -7905,11 +8638,12 @@ var SimulationRun = class {
     job.blockedBy ??= /* @__PURE__ */ new Map();
     job.blockedBy.set(hold.cause, (job.blockedBy.get(hold.cause) ?? 0) + held);
   }
-  observe(address, packet, output) {
+  /** An emission of type `event` at `address`: milestones, assertions, and the completion of its request. */
+  observe(address, packet, event, output) {
     if (!packet.workload) return;
     const { definition, counts, observations, latency } = packet.workload;
     if (packet.cohort && observations) {
-      const observed2 = observations.observe(address, packet, this.now);
+      const observed2 = observations.observe(address, packet, this.now, event);
       if (output && observed2) {
         const milestones = observed2.filter((item) => !item.id.startsWith("@"));
         if (milestones.length) output.observations = milestones;
@@ -7923,6 +8657,10 @@ var SimulationRun = class {
       }
     }
     if (address !== definition.completion) return;
+    if (definition.completionEvent !== void 0 && !this.topology.order.isA(event, definition.completionEvent)) {
+      packet.excludedEvent ??= event;
+      return;
+    }
     if (packet.matchedAt !== null) {
       if (packet.cohort) counts.duplicates += 1;
       return;
@@ -7941,25 +8679,25 @@ var SimulationRun = class {
     if (settle) this.schedule(this.now, 2 /* Terminal */, () => settle(status));
   }
   transfer(source, target, invocation2, delayMs, arrive, { immediate = false, messageKind = "async", blocking, sentAt = invocation2.createdAt } = {}) {
-    const event = this.options.network.ports.get(source).event;
     const arrival = this.asWork(invocation2.packet, arrive);
     const receive = messageKind && invocation2.packet.sequence ? () => {
       this.recordMessage(invocation2, {
         kind: messageKind,
         from: source,
         to: target,
-        event,
+        event: this.portEvent(source),
         sentAt,
         connection: invocation2.definition,
         ...blocking !== void 0 && { blocking }
       });
       arrival();
     } : arrival;
-    const transmit = () => this.transmit(source, target, event, receive, invocation2);
+    const transmit = () => this.transmit(source, target, invocation2.event, receive, invocation2);
     const delay = ticks(delayMs);
     if (immediate || delay === 0) transmit();
     else this.schedule(this.now + delay, 3 /* Delivery */, transmit);
   }
+  /** Carry a payload of type `event` (null: a control frame) between the hosts of two ports, sized by that type. */
   transmit(source, target, event, arrive, invocation2) {
     const { ports } = this.options.network;
     const fromHost = ports.get(source).host;
@@ -7980,19 +8718,20 @@ var SimulationRun = class {
   /** The services a mounted connector uses; it reaches the simulation only through these. */
   connectorEnvironment() {
     const priority = { delivery: 3 /* Delivery */, timeout: 4 /* Timeout */ };
-    const event = (address) => this.options.network.ports.get(address).event;
     return {
       now: () => this.now,
       schedule: (delay, action, kind2 = "delivery") => this.schedule(this.now + delay, priority[kind2], action),
-      derive: (parent, connector2) => this.createInvocation(parent.packet, parent, `connector-instance:${connector2}`),
+      derive: (parent, connector2) => this.createInvocation(parent.packet, parent.event, parent, `connector-instance:${connector2}`),
+      retype: (item, event) => item.event === event ? item : { ...item, event },
+      joinedEvent: (events, roleEvent) => joinedEventType(this.topology.order, events, roleEvent),
       transfer: (source, target, item, delayMs, arrive, options) => this.transfer(source, target, item, delayMs, arrive, options),
-      transmit: (source, target, item, arrive, control = false) => this.transmit(source, target, control ? null : event(source), arrive, item),
+      transmit: (source, target, item, arrive, control = false) => this.transmit(source, target, control ? null : item.event, arrive, item),
       noteHandOff: (kind2, source, target, item) => {
         if (item.packet.sequence) this.recordMessage(item, {
           kind: kind2,
           from: source,
           to: target,
-          event: event(source),
+          event: this.portEvent(source),
           sentAt: item.createdAt,
           connection: item.definition
         });
@@ -8047,8 +8786,10 @@ var SimulationRun = class {
       },
       offerPing: (address, ping) => {
         if (!this.topology.inputs.has(address)) return;
+        const event = this.portEvent(address);
         const packet = {
           request: `ping:${++this.systemSequence}`,
+          event,
           arrival: this.now,
           deadline: this.now,
           eligible: false,
@@ -8057,7 +8798,7 @@ var SimulationRun = class {
           work: 0,
           ping
         };
-        this.admit(address, { id: `system-${this.systemSequence}`, parent: null, createdAt: this.now, definition: address, packet });
+        this.admit(address, { id: `system-${this.systemSequence}`, parent: null, createdAt: this.now, definition: address, packet, event });
       }
     };
   }
@@ -8103,10 +8844,10 @@ var SimulationRun = class {
       return;
     }
     if (protocol2.release === "terminal") {
-      this.call(first, this.createInvocation(parent.packet, parent, first.id), resume, fail4);
+      this.call(first, this.createInvocation(parent.packet, parent.event, parent, first.id), resume, fail4);
       return;
     }
-    for (const link2 of links) this.offer(link2, this.createInvocation(parent.packet, parent, link2.id));
+    for (const link2 of links) this.offer(link2, this.createInvocation(parent.packet, parent.event, parent, link2.id));
     resume();
   }
   /** A queued hand-off: the delay is transfer latency, and the sender has already moved on. */
@@ -8126,7 +8867,7 @@ var SimulationRun = class {
           event: `Settlement (${status})`,
           sentAt,
           connection: link2.id
-        });
+        }, null);
         if (status === "completed") resume();
         else fail4(`The call over ${link2.id} was ${status}`);
       }, invocation2);
@@ -8145,7 +8886,7 @@ var SimulationRun = class {
   }
   dispatch(controller, parent, sentAt) {
     const { id: id3, output, implicit, definition } = controller.definition;
-    const invocation2 = this.createInvocation(parent.packet, parent, id3);
+    const invocation2 = this.createInvocation(parent.packet, parent.event, parent, id3);
     const explain = this.options.replication === 0 && this.trace.length < MAX_TRACE_ENTRIES;
     let evidence;
     const selected = controller.policy.choose(
@@ -8255,7 +8996,8 @@ var kernelAxioms = {
   calendar: { title: "Event calendar", definition: "Run the earliest scheduled event. Break ties by priority and insertion order.", priorityOrder },
   admission: { title: "Finite queue admission", definition: "An up host admits a request that can start immediately or has a free waiting place. A matched reply resumes its caller without a waiting place, ahead of queued arrivals. The earliest eligible queued job gets the next free lane." },
   execution: { title: "Service on a processor lane", definition: "An admitted handler holds its logical instance. Its selected service duration occupies one host lane. Release the lane before processing emissions." },
-  state: { title: "Local state transition", definition: "Prefer a guard matching state and request class, then state, class, and the default. Commit the next state at service completion." },
+  state: { title: "Local state transition", definition: "Prefer a rule guarded by state, then the most specific event type, then request class, then the default. Commit the next state at service completion." },
+  "event-order": { title: "Event type order", definition: "A type t is a u when t is u or a parent of t is a u; a rule guarded by a type handles every message that is one. An arrival takes its type from the workload\u2019s mix, or else the target\u2019s type. An emission sends the type its outcome names, else the handled type when the output\u2019s type includes it, else the output\u2019s type; a timer delivery keeps the handled type when its input\u2019s type includes it, else takes the input\u2019s type. A join continues as the join of its branches\u2019 types, the one most specific type they all are, else as its delivering role\u2019s type. Every other move keeps the type." },
   timer: { title: "Local timer", definition: "Schedule admission to a local input with the same request identity. The host epoch invalidates timers left behind by a failure." },
   draw: { title: "Seeded draw", definition: "Take the next draw on the named replication stream. For authored alternatives, use the draw to select one positive-weight interval." },
   offer: { title: "Typed offer and terminal status", definition: "Carry the request and a new invocation linked to its parent. Record admission and return completion, rejection, abortion, or failure." },
@@ -8478,6 +9220,7 @@ function buildDefinitionGraph(elaborated, authored2) {
       type,
       [
         "axiom:state",
+        "axiom:event-order",
         "axiom:execution",
         "axiom:timer",
         "axiom:draw",
@@ -8672,40 +9415,40 @@ function solve(rows2) {
   const size = rows2.length;
   for (let column = 0; column < size; column += 1) {
     let best = column;
-    for (let row3 = column + 1; row3 < size; row3 += 1) {
-      if (Math.abs(rows2[row3][column]) > Math.abs(rows2[best][column])) best = row3;
+    for (let row4 = column + 1; row4 < size; row4 += 1) {
+      if (Math.abs(rows2[row4][column]) > Math.abs(rows2[best][column])) best = row4;
     }
     [rows2[column], rows2[best]] = [rows2[best], rows2[column]];
     const pivot = rows2[column][column];
     if (!Number.isFinite(pivot) || Math.abs(pivot) <= Number.EPSILON * size) return null;
     for (let entry = column; entry <= size; entry += 1) rows2[column][entry] /= pivot;
-    for (let row3 = column + 1; row3 < size; row3 += 1) {
-      const factor = rows2[row3][column];
-      for (let entry = column; entry <= size; entry += 1) rows2[row3][entry] -= factor * rows2[column][entry];
+    for (let row4 = column + 1; row4 < size; row4 += 1) {
+      const factor = rows2[row4][column];
+      for (let entry = column; entry <= size; entry += 1) rows2[row4][entry] -= factor * rows2[column][entry];
     }
   }
   const solution = new Array(size);
-  for (let row3 = size - 1; row3 >= 0; row3 -= 1) {
-    let value = rows2[row3][size];
-    for (let column = row3 + 1; column < size; column += 1) value -= rows2[row3][column] * solution[column];
+  for (let row4 = size - 1; row4 >= 0; row4 -= 1) {
+    let value = rows2[row4][size];
+    for (let column = row4 + 1; column < size; column += 1) value -= rows2[row4][column] * solution[column];
     if (!Number.isFinite(value) || value < 0) return null;
-    solution[row3] = value;
+    solution[row4] = value;
   }
   return solution;
 }
 function passageTimes(states, from) {
   const indices = new Map(from.map((state, index) => [state, index]));
   const rows2 = from.map((state, index) => {
-    const row3 = new Array(from.length + 1).fill(0);
-    row3[index] = 1;
+    const row4 = new Array(from.length + 1).fill(0);
+    row4[index] = 1;
     const transitions = states[state].transitions;
     const total = transitions.reduce((rate, next) => rate + next.rate, 0);
-    row3[from.length] = 1 / total;
+    row4[from.length] = 1 / total;
     for (const next of transitions) {
       const other = indices.get(next.to);
-      if (other !== void 0) row3[other] -= next.rate / total;
+      if (other !== void 0) row4[other] -= next.rate / total;
     }
-    return row3;
+    return row4;
   });
   const values = solve(rows2);
   return values && new Map(from.map((state, index) => [state, values[index]]));
@@ -8866,12 +9609,12 @@ function compare(evidence, sampling) {
   if (interval.low >= minimum) return "met";
   return `${label} has a replication interval that crosses the target.`;
 }
-function classify(row3, workload2, targets) {
+function classify(row4, workload2, targets) {
   const comparisons = [];
   if (targets?.minimumOnTimeFraction !== void 0) {
     comparisons.push({
       label: "On-time completion fraction",
-      point: row3.onTimeFraction,
+      point: row4.onTimeFraction,
       minimum: targets.minimumOnTimeFraction,
       interval: workload2.successfulDeadlineProbability ?? workload2.deadlineProbability
     });
@@ -8879,7 +9622,7 @@ function classify(row3, workload2, targets) {
   if (targets?.maximumP95Ms !== void 0) {
     comparisons.push({
       label: "95th percentile",
-      point: row3.p95Ms === null ? null : -row3.p95Ms,
+      point: row4.p95Ms === null ? null : -row4.p95Ms,
       minimum: -targets.maximumP95Ms,
       uncertainty: "The observed 95th percentile has no supported population bound."
     });
@@ -8894,7 +9637,7 @@ function classify(row3, workload2, targets) {
     });
   }
   if (!comparisons.length) return { status: "no-targets" };
-  const outcomes = comparisons.map((evidence) => compare(evidence, row3.sampling));
+  const outcomes = comparisons.map((evidence) => compare(evidence, row4.sampling));
   if (outcomes.includes("missed")) return { status: "misses-targets" };
   const unresolvedReasons = outcomes.filter((outcome2) => outcome2 !== "met");
   return unresolvedReasons.length ? { status: "unresolved", unresolvedReasons } : { status: "meets-targets" };
@@ -8910,7 +9653,7 @@ function measure(model, sweep, settings2, analyze) {
     } : workload3);
     const { simulated } = analyze({ ...model, workloads: workloads2, experiment: experiment2 });
     const workload2 = simulated.workloads.find((source) => source.id === sweep.workloadId);
-    const row3 = {
+    const row4 = {
       ...settings2,
       offeredPerSecond: workload2.offeredPerSecond?.mean ?? null,
       throughputPerSecond: workload2.throughputPerSecond?.mean ?? null,
@@ -8924,7 +9667,7 @@ function measure(model, sweep, settings2, analyze) {
       resources: simulated.hosts.map((host2) => ({ id: host2.id, utilization: host2.utilization?.mean ?? null })),
       status: "unresolved"
     };
-    return { ...row3, ...classify(row3, workload2, sweep.targets) };
+    return { ...row4, ...classify(row4, workload2, sweep.targets) };
   } catch (error) {
     return {
       ...settings2,
@@ -8954,8 +9697,8 @@ function runSweep(model, sweep, analyze) {
     }
   }
   const envelope = replicas.flatMap((count) => policies.map((policy2) => {
-    const matching = rows2.filter((row3) => row3.replicas === count && row3.policy === policy2 && row3.status === "meets-targets");
-    return { replicas: count, policy: policy2, largestObservedRate: matching.length ? Math.max(...matching.map((row3) => row3.requestsPerSecond)) : null };
+    const matching = rows2.filter((row4) => row4.replicas === count && row4.policy === policy2 && row4.status === "meets-targets");
+    return { replicas: count, policy: policy2, largestObservedRate: matching.length ? Math.max(...matching.map((row4) => row4.requestsPerSecond)) : null };
   }));
   return { workloadId: sweep.workloadId, experiment: { ...model.experiment, ...sweep.experiment }, rows: rows2, envelope };
 }
@@ -8967,12 +9710,12 @@ var validText = (value, limit = 2e3) => typeof value === "string" && value.trim(
 function validCriteria(value) {
   if (!Array.isArray(value) || value.length > 64) return false;
   const ids = /* @__PURE__ */ new Set();
-  for (const row3 of value) {
-    if (!isRecord3(row3) || !identifier3(row3.id) || ids.has(row3.id)) return false;
-    ids.add(row3.id);
-    if (row3.markdown !== void 0) {
-      if (!validText(row3.markdown, 32e3) || criterionParts.some(({ key }) => row3[key] !== void 0)) return false;
-    } else if (!criterionParts.every(({ key }) => validText(row3[key]))) return false;
+  for (const row4 of value) {
+    if (!isRecord3(row4) || !identifier3(row4.id) || ids.has(row4.id)) return false;
+    ids.add(row4.id);
+    if (row4.markdown !== void 0) {
+      if (!validText(row4.markdown, 32e3) || criterionParts.some(({ key }) => row4[key] !== void 0)) return false;
+    } else if (!criterionParts.every(({ key }) => validText(row4[key]))) return false;
   }
   return true;
 }
@@ -9028,8 +9771,8 @@ function assessArchitectureReview(model) {
     }
   }
   for (const item of modules) {
-    checkChain("modules", item, byId, (row3) => row3.parent, "Module decomposition");
-    checkChain("modules", item, byId, (row3) => row3.specializes, "Module specialization");
+    checkChain("modules", item, byId, (row4) => row4.parent, "Module decomposition");
+    checkChain("modules", item, byId, (row4) => row4.specializes, "Module specialization");
     for (const id3 of item.realizes ?? []) if (!types.has(id3)) add("modules", item.id, `Component type ${id3} is not defined in Components.`);
     for (const id3 of item.uses ?? []) {
       const other = byId.get(id3);
@@ -9040,13 +9783,13 @@ function assessArchitectureReview(model) {
     }
   }
   for (const scenario of scenarios) {
-    checkChain("scenarios", scenario, goals, (row3) => row3.parent, "Utility tree");
+    checkChain("scenarios", scenario, goals, (row4) => row4.parent, "Utility tree");
     if (scenario.requirement && !model.review?.requirements?.some((item) => item.id === scenario.requirement)) {
       add("scenarios", scenario.id, `Functional requirement ${scenario.requirement} is missing.`);
     }
-    const load = model.workloads.find((row3) => row3.id === scenario.workload);
+    const load = model.workloads.find((row4) => row4.id === scenario.workload);
     if (scenario.workload && !load) add("scenarios", scenario.id, `Workload ${scenario.workload} is missing.`);
-    else if (scenario.milestone && !load?.observations?.some((row3) => row3.id === scenario.milestone)) {
+    else if (scenario.milestone && !load?.observations?.some((row4) => row4.id === scenario.milestone)) {
       add("scenarios", scenario.id, `Choose a workload that observes ${scenario.milestone}.`);
     }
   }
@@ -9077,6 +9820,9 @@ function capacityBounds(demands) {
 }
 
 // js/architecture-studio/analysis.ts
+function eventTypeOrder(model) {
+  return EventTypeOrder.of(model);
+}
 function printDesignDsl(model) {
   return printArchitectureDsl(model, documentView);
 }
@@ -9116,7 +9862,8 @@ function requireModel(model, forRun = false) {
     if (error instanceof AssemblyModelError || error instanceof TacticApplicationError) throw new ArchitectureModelError([...error.issues]);
     throw error;
   }
-  const issues = validateModel(expansion.model, { forRun });
+  const order = EventTypeOrder.of(authored2);
+  const issues = validateFlatModel(expansion.model, { forRun, order });
   if (issues.length) throw new ArchitectureModelError(issues.map((issue) => authoredModelIssue(issue, expansion)));
   const rules = [...validateRouting(expansion.model), ...styleClaimIssues(authored2), ...networkIssues(expansion.model), ...reviewIssues(authored2.review)];
   const { active: namedConnectors, issues: connectorIssues } = compileNamedConnectors(authored2, expansion, forRun);
@@ -9125,7 +9872,12 @@ function requireModel(model, forRun = false) {
   const executable = expansion.model;
   const network = PhysicalNetwork.forModel(executable);
   if (forRun) {
-    const paths = networkPathIssues(network, executable, namedConnectors, expansion.sourceMap.connections);
+    const rulesByType = order.declared ? authoredRuleIssues(eventFlowIssues(executable, namedConnectors, order), expansion, authored2) : [];
+    const paths = [
+      ...rulesByType,
+      ...eventSizeIssues(executable, order),
+      ...networkPathIssues(network, executable, namedConnectors, expansion.sourceMap.connections)
+    ];
     if (paths.length) throw new ArchitectureModelError(paths);
   }
   return { ...expansion, namedConnectors, network };
@@ -9136,14 +9888,29 @@ function authoredModelIssue(issue, { model, sourceMap }) {
   if (match) {
     const collection = match[1];
     const record3 = model[collection][Number(match[2])];
-    const origin2 = record3 && sourceMap[collection][record3.id];
-    if (origin2) path2 = origin2.generated ? origin2.path : origin2.path + match[3];
+    const origin = record3 && sourceMap[collection][record3.id];
+    if (origin) path2 = origin.generated ? origin.path : origin.path + match[3];
   }
   const missing = issue.missingHandler;
   if (!missing) return { ...issue, path: path2 };
-  const origin = sourceMap.instances[missing.endpoint.split(".")[0]];
-  const endpoint = origin ? `${origin.reference}.${missing.portId}` : missing.endpoint;
-  return missingHandlerIssue(path2, endpoint, missing.typeId, missing.portId, missing.event);
+  return missingHandlerIssue(path2, authoredEndpoint(missing.endpoint, sourceMap), missing.typeId, missing.portId, missing.event);
+}
+function authoredEndpoint(address, sourceMap) {
+  const [instance, port2] = address.split(".");
+  const origin = sourceMap.instances[instance];
+  return origin ? `${origin.reference}.${port2}` : address;
+}
+function authoredRuleIssues(issues, { sourceMap }, authored2) {
+  const unique = /* @__PURE__ */ new Map();
+  for (const issue of issues) {
+    const { endpoint, typeId, portId, event } = issue.missingRule ?? issue.ambiguousRule;
+    const index = authored2.types.findIndex((type) => type.id === typeId);
+    const path2 = index < 0 ? issue.path : `types[${index}].handlers`;
+    const at = authoredEndpoint(endpoint, sourceMap);
+    const mapped2 = issue.ambiguousRule ? ambiguousRuleIssue(path2, at, typeId, portId, event, issue.ambiguousRule.handlers, issue.ambiguousRule.guards) : missingRuleIssue(path2, at, typeId, portId, event);
+    unique.set(mapped2.message, mapped2);
+  }
+  return [...unique.values()];
 }
 function styleClaimIssues({ styleClaims }) {
   if (styleClaims === void 0) return [];
@@ -9174,12 +9941,12 @@ function styleClaimIssues({ styleClaims }) {
   }
   return issues;
 }
-function parseArchitecture(text2) {
-  if (typeof text2 !== "string" || !text2.trimStart().startsWith("{")) return parseDesignDsl(text2);
-  if (text2.length > 512 * 1024) throw new Error("Choose a design smaller than 512 KB.");
+function parseArchitecture(text3) {
+  if (typeof text3 !== "string" || !text3.trimStart().startsWith("{")) return parseDesignDsl(text3);
+  if (text3.length > 512 * 1024) throw new Error("Choose a design smaller than 512 KB.");
   let model;
   try {
-    model = JSON.parse(text2);
+    model = JSON.parse(text3);
   } catch {
     throw new Error("This file is not valid JSON.");
   }
@@ -9190,6 +9957,15 @@ function parseArchitecture(text2) {
 function elaborateArchitecture2(model) {
   const { model: executable, occurrences, sourceMap, applications, namedConnectors } = requireModel(model);
   return { ...elaborateArchitecture(executable), occurrences, assemblySourceMap: sourceMap, applications, namedConnectors };
+}
+function reachableEventTypes2(model) {
+  const { model: executable, namedConnectors, sourceMap } = requireModel(model);
+  const reached = /* @__PURE__ */ new Map();
+  for (const [address, events] of reachableEventTypes(executable, namedConnectors, EventTypeOrder.of(model))) {
+    const endpoint = authoredEndpoint(address, sourceMap);
+    reached.set(endpoint, /* @__PURE__ */ new Set([...reached.get(endpoint) ?? [], ...events]));
+  }
+  return reached;
 }
 function watchExpectations(model) {
   const { model: executable, namedConnectors } = requireModel(model);
@@ -9256,7 +10032,7 @@ function analyzeExactArchitecture(model) {
 function analyzeSweep(model, grid) {
   const { model: executable, namedConnectors, network } = requireModel(model, true);
   return runSweep(executable, grid, (candidate) => {
-    const issues = [...validateModel(candidate, { forRun: true }), ...validateRouting(candidate)];
+    const issues = [...validateFlatModel(candidate, { forRun: true }), ...validateRouting(candidate)];
     if (issues.length) throw new ArchitectureModelError(issues);
     const paths = networkPathIssues(network, candidate, namedConnectors);
     if (paths.length) throw new ArchitectureModelError(paths);
@@ -9292,9 +10068,11 @@ export {
   elementRules,
   evaluateStyleClaim,
   evaluateTacticConsequences,
+  eventTypeOrder,
   inspectArchitecture,
   isMonitoringKind,
   messageTransit,
+  monitoringEventTypes,
   namedConnectorProtocols,
   parseArchitecture,
   parseDesignDsl,
@@ -9303,6 +10081,8 @@ export {
   printArchitectureDsl,
   printDesignDsl,
   randomStream,
+  reachableEventTypes2 as reachableEventTypes,
+  resolvedEventSizes,
   routingLibrary,
   scenarioChecks,
   settingTargets,

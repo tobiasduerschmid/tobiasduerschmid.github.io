@@ -5,7 +5,7 @@ import type { AssemblyExpansion, AssemblyMemberOrigin } from './assembly.ts';
 import type { ArchitectureModel, Connection } from './contracts.ts';
 import { copyModel, planTactic as planPrimitiveTactic, snapshot, tacticDefinitions, TacticApplicationError } from './design-rules-tactics.ts';
 import type { TacticEdit, TacticPlan, TacticRequest } from './design-rules-tactics.ts';
-import { validateModel } from './model.mjs';
+import { validateFlatModel } from './event-validation.ts';
 import { compileNamedConnectors } from './named-connectors.ts';
 import { isWatchedAttachment } from './watch.ts';
 
@@ -182,7 +182,7 @@ export function elaborateDesign(model: ArchitectureModel): DesignExpansion {
   if (tacticApplications === undefined) return effective;
   if (!Array.isArray(tacticApplications)) fail('tacticApplications', 'Enter a list of tactic applications.');
   if (tacticApplications.length) {
-    const issues = validateModel(effective.model);
+    const issues = validateFlatModel(effective.model);
     if (issues.length) throw new TacticApplicationError(issues);
   }
   const ids = new Set<string>();

@@ -294,3 +294,15 @@ test('nothing is carried from an earlier tutorial without saved work', async () 
   assert.deepEqual(carried.files, {});
   assert.deepEqual(carried.carried, []);
 });
+
+test('a design with event types explains its type tests and sends once, and its id changes with its hierarchy', async () => {
+  const { runTutorialId } = await tutorial;
+  const model = await exampleModel('uploads');
+  const config = await built(model);
+  assert.match(config.steps[0].instructionsHTML, /<code>if isinstance\(reply, Failed\):<\/code>/);
+  assert.ok(config.steps.slice(1).every(step => !step.instructionsHTML.includes('isinstance(')), 'once, on the first step');
+  assert.doesNotMatch((await built(await exampleModel('relay'))).steps[0].instructionsHTML, /isinstance/);
+  const reparented = structuredClone(model);
+  reparented.eventTypes.find(declaration => declaration.id === 'TimedOut').parents = ['Reply'];
+  assert.notEqual(runTutorialId(reparented), runTutorialId(model), 'the code depends on the parents of its event types');
+});

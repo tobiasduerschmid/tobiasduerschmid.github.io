@@ -208,7 +208,8 @@ function checkTypes(types, report) {
       if (handler.requestClass !== undefined && !isId(handler.requestClass)) {
         report(`${item}.requestClass`, 'Enter a valid request class identifier.');
       }
-      const guard = JSON.stringify([handler.input, handler.state, handler.requestClass]);
+      // A guard is the input, state, event type and request class; telling them apart needs no event type order.
+      const guard = JSON.stringify([handler.input, handler.state, handler.event, handler.requestClass]);
       if (guards.has(guard)) report(`${item}.input`, 'Use one handler for each input and guard. Put its alternatives in that handler.');
       guards.add(guard);
       checkHandler(handler, item, { inputs, outputs, states }, report);
@@ -299,14 +300,23 @@ function hasCallCycle(graph) {
   return [...graph.keys()].some(visit);
 }
 
-function checkConnections(connections, ports, report, forRun) {
+/**
+ * Without a declared event type order, a connection joins ports of the same event type.
+ * @param {string} from @param {string} to @returns {string | undefined}
+ */
+function sameEventType(from, to) {
+  return from === to ? undefined : 'Both ports must have the same event type.';
+}
+
+function checkConnections(connections, ports, report, forRun, connectionEvents) {
   indexById(connections, report);
   const routes = new Map();
   const calls = new Map();
   for (const [link, path] of connections) {
     const output = checkEndpoint(ports.outputs, link.from, `${path}.from`, 'output', report);
     const input = checkEndpoint(ports.inputs, link.to, `${path}.to`, 'input', report, forRun);
-    if (output && input && output.event !== input.event) report(path, 'Both ports must have the same event type.');
+    const refusal = output && input && connectionEvents(output.event, input.event);
+    if (refusal) report(path, refusal);
     if (!MODES.includes(link.mode)) report(`${path}.mode`, 'Choose queued, blocking call, or dispatch.');
     checkQuantity(link.delayMs, `${path}.delayMs`, report);
     if (link.weight !== undefined) {
@@ -409,8 +419,12 @@ export function blankModel() {
   };
 }
 
-/** Validate a saved draft or an executable snapshot without changing it. */
-export function validateModel(model, { forRun = false } = {}) {
+/**
+ * Validate a saved draft or an executable snapshot without changing it. `connectionEvents(output, input)` returns the
+ * refusal for a connection between ports of those event types; the TypeScript core passes the declared order
+ * (event-validation.ts), which also owns every event type check that needs the order.
+ */
+export function validateModel(model, { forRun = false, connectionEvents = sameEventType } = {}) {
   const issues = [];
   const report = (path, message, detail = {}) => issues.push({ path, message, ...detail });
   if (!isRecord(model) || model.version !== VERSION) {
@@ -426,7 +440,7 @@ export function validateModel(model, { forRun = false } = {}) {
   const instances = rows(model.instances, 'instances', report, 64);
   const ports = indexPorts(instances, types, hosts, report);
   const hasWatchdog = instances.some(([instance]) => types.get(instance.type)?.watchdog === true);
-  checkConnections(rows(model.connections, 'connections', report, 192), ports, report, forRun);
+  checkConnections(rows(model.connections, 'connections', report, 192), ports, report, forRun, connectionEvents);
   checkWorkloads(rows(model.workloads, 'workloads', report), ports, report, forRun, hasWatchdog);
   return issues;
 }

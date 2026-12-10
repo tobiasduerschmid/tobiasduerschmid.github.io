@@ -70,16 +70,17 @@ export function diagnosis(entry, inspection, failures) {
 // Changes to what we observe only affect the rows that use that measurement.
 function offeredLoad({ design }) {
   return canonicalJson(Object.fromEntries((design.workloads ?? []).map(workload => {
-    const { id, completion, deadlineMs, onTimeTarget, assertions, observations, ...input } = workload;
-    return [id, input];
+    const { id, completion, completionEvent, deadlineMs, onTimeTarget, assertions, observations, mix, ...input } = workload;
+    // The arrival mix is a distribution over event types: the order of its entries offers no other load.
+    return [id, { ...input, ...(mix && { mix: mix.slice().sort((a, b) => (a.event < b.event ? -1 : 1)) }) }];
   })));
 }
 
 function milestone(workload, id) {
   const observation = workload.observations?.find(item => item.id === id);
   if (!observation) return null;
-  return canonicalJson({ output: observation.output, deadlineMs: observation.deadlineMs ?? workload.deadlineMs,
-    requestClasses: observation.requestClasses?.slice().sort() });
+  return canonicalJson({ output: observation.output, event: observation.event,
+    deadlineMs: observation.deadlineMs ?? workload.deadlineMs, requestClasses: observation.requestClasses?.slice().sort() });
 }
 
 function sameMeasure(before, after, metric) {
@@ -88,7 +89,7 @@ function sameMeasure(before, after, metric) {
     const id = metric.slice('on-time:'.length);
     return milestone(before, id) === milestone(after, id);
   }
-  if (before.completion !== after.completion) return false;
+  if (before.completion !== after.completion || before.completionEvent !== after.completionEvent) return false;
   if (metric === 'on-time-share') return before.deadlineMs === after.deadlineMs;
   // Throughput counts successful completions, including the workload's output checks.
   if (metric === 'completed-per-second') {

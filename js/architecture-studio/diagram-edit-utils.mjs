@@ -30,3 +30,30 @@ export function normalizeOutcomeMass(outcomes, selected = null, probability = 1)
   }
   if (selected) selected.probability = probability;
 }
+
+/**
+ * State the event type an outcome sends on `output` (its `emitAs`), or clear it with `undefined`. An outcome with no
+ * stated type keeps no `emitAs`, so a design that never states one keeps its shape.
+ */
+export function setSentType(outcome, output, event) {
+  const stated = { ...outcome.emitAs };
+  if (event === undefined) delete stated[output];
+  else stated[output] = event;
+  if (Object.keys(stated).length) outcome.emitAs = stated;
+  else delete outcome.emitAs;
+}
+
+/** An outcome's output renamed in its sends: the stated type follows its output. */
+export function renameSentOutput(outcome, before, after) {
+  outcome.emit = outcome.emit.map(output => (output === before ? after : output));
+  if (!outcome.emitAs || !Object.hasOwn(outcome.emitAs, before)) return;
+  const event = outcome.emitAs[before];
+  setSentType(outcome, before, undefined);
+  setSentType(outcome, after, event);
+}
+
+/** The send at `position` leaves the outcome, and its stated type with it. */
+export function removeSend(outcome, position) {
+  const [output] = outcome.emit.splice(position, 1);
+  if (!outcome.emit.includes(output)) setSentType(outcome, output, undefined);
+}

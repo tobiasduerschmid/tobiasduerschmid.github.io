@@ -1,6 +1,8 @@
 import { diagramScope, diagramSnapshot, diagramType } from './diagram-projection.mjs';
-import { normalizeOutcomeMass } from './diagram-edit-utils.mjs';
+import { normalizeOutcomeMass, removeSend, renameSentOutput, setSentType } from './diagram-edit-utils.mjs';
 import { defaultSizeClass } from './network-profiles.mjs';
+import { eventTypeOrder, resolvedEventSizes } from './analysis.mjs';
+import { removeEventType, renameEventType, setEventTypeParents, setEventTypeSize } from './event-type-edits.mjs';
 import { diagramConnectorUpdate, removeDiagramConnector, removeMemberConnectorArms } from './diagram-connectors.mjs';
 import { connectorChoiceOf } from './connector-catalog.mjs';
 import { convertConnector } from './connector-conversion.mjs';
@@ -141,15 +143,19 @@ function typePortReferences(type, direction, before, after) {
     for (const outcome of handler.outcomes) {
       if (source) {
         for (const timer of outcome.timers ?? []) if (timer.input === before) timer.input = after;
-      } else outcome.emit = outcome.emit.map(output => output === before ? after : output);
+      } else renameSentOutput(outcome, before, after);
     }
   }
   if (!source) for (const route of type.routes ?? []) if (route.output === before) route.output = after;
 }
 
-/** A size is recorded only when it differs from what the event type already sends, so unchanged documents keep their shape. */
+/**
+ * A size is recorded only when it differs from what the event type already sends, its own size or the one it inherits,
+ * so unchanged documents keep their shape.
+ */
 function setPayloadSize(model, event, bytes) {
-  if (bytes === (model.eventSizes?.[event] ?? defaultSizeClass.bytes)) return;
+  const sends = resolvedEventSizes(model, eventTypeOrder(model)).sizes[event] ?? defaultSizeClass.bytes;
+  if (bytes === sends) return;
   model.eventSizes = { ...model.eventSizes, [event]: bytes };
 }
 
@@ -243,9 +249,23 @@ function outcomeRow(type, id) {
   return { outcomes, outcome: outcomes[position], position: Number(position), element: Number(element) };
 }
 
+/**
+ * An emission's patch: `output` moves the send to another output (a type stated for the old one stays with it), and
+ * `as` states the event type it sends, or clears it with `undefined`.
+ */
+function updateEmission(outcome, element, patch) {
+  const before = outcome.emit[element];
+  const output = patch.output ?? before;
+  if (output !== before) {
+    outcome.emit[element] = output;
+    if (!outcome.emit.includes(before)) setSentType(outcome, before, undefined);
+  }
+  if (Object.hasOwn(patch, 'as')) setSentType(outcome, output, patch.as);
+}
+
 function updateBehaviorEdge(type, entry, patch) {
   const { outcome, element } = outcomeRow(type, entry.id);
-  if (entry.kind === 'emission') outcome.emit[element] = patch.output ?? outcome.emit[element];
+  if (entry.kind === 'emission') updateEmission(outcome, element, patch);
   else replace(outcome, patch);
   return selected(entry);
 }
@@ -257,8 +277,21 @@ function updateOutcome(type, entry, patch) {
   return selected(entry);
 }
 
+/**
+ * An event type's patch: `id` renames it everywhere, `parents` replaces its parents, and `payloadBytes` sets its own size
+ * (null: it inherits again).
+ */
+function updateEventType(model, entry, { id, parents, payloadBytes }) {
+  const type = entry.record.id;
+  if (parents !== undefined) setEventTypeParents(model, type, parents);
+  if (payloadBytes !== undefined) setEventTypeSize(model, type, payloadBytes);
+  if (id !== undefined) renameEventType(model, type, id);
+  return selected(entry, `event-type:${id ?? type}`);
+}
+
 function updateNode({ model, view, scope, entry, patch }) {
   switch (entry.kind) {
+    case 'event-type': return updateEventType(model, entry, patch);
     case 'network-link':
       replace(entry.record, patch);
       return selected(entry, networkLinkId(entry.record.id));
@@ -398,6 +431,10 @@ function removeEntry({ model, view, scope, entry }) {
       removeDiagramConnector(model, scope, entry);
       break;
     case 'type': removeType(model, item); break;
+    case 'event-type': removeEventType(model, item.id); break;
+    case 'generalization':
+      setEventTypeParents(model, item.type, eventTypeOrder(model).parents(item.type).filter(parent => parent !== item.parent));
+      break;
     case 'connector-element': removeConnectorElement(model, view.typeId, slotOf(item)); break;
     case 'assembly': {
       if (view.kind === 'library') removeAssembly(model, item);
@@ -428,7 +465,7 @@ function removeEntry({ model, view, scope, entry }) {
     case 'heartbeat': removeHeartbeatRoutine(model, type, item); break;
     case 'emission': {
       const { outcome, element } = outcomeRow(type, entry.id);
-      outcome.emit.splice(element, 1);
+      removeSend(outcome, element);
       break;
     }
     case 'timer': {

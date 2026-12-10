@@ -39,4 +39,21 @@ export const fieldDefinitions = {
   link: {
     address: 'The web address the link opens, starting with https://',
   },
+  // The event type choices of a component type's rules, which describe their selects to a screen reader.
+  rule: {
+    event: 'The event type of the messages this rule handles; more specific types are included',
+    sentAs: 'The event type of the message this outcome sends on the output',
+  },
+  // An event type's fields in Components: its name, which renames it everywhere, and a new direct generalization.
+  // A workload's event type choices: the types its requests arrive as, and the type an output must have to count.
+  workload: {
+    mixType: 'The event type of this share of the arriving requests',
+    mixShare: 'The percentage of arriving requests that have this event type',
+    completionEvent: 'The event type a message at the completion output must have to complete a request; more specific types count too',
+    milestoneEvent: 'The event type a message at the observed output must have to count for this milestone; more specific types count too',
+  },
+  eventType: {
+    id: 'The name every port, rule and workload uses for this event type',
+    parent: 'A more general event type that every message of this type also is',
+  },
 };

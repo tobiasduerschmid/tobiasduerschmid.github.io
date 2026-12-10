@@ -5,13 +5,18 @@
 const joined = items => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
 const share = probability => `${Number((probability * 100).toFixed(1))}%`;
 
+/** The outputs an outcome emits on, each with the event type it sends as when the outcome states one: `reply as TimedOut`. */
+export const emittedPorts = ({ emit, emitAs }) => emit.map(port => (emitAs?.[port] ? `${port} as ${emitAs[port]}` : port));
+
 /**
- * What one outcome does, such as `works 820 ms, then emits decoded`.
- * @param {{ durationMs: number, emit: string[], nextState?: string, timers?: { input: string, delayMs: number }[] }} outcome
+ * What one outcome does, such as `works 820 ms, then emits decoded` or `works 900 ms, then emits reply as TimedOut`.
+ * @param {{ durationMs: number, emit: string[], emitAs?: Record<string, string>, nextState?: string,
+ *   timers?: { input: string, delayMs: number }[] }} outcome
  * @returns {string}
  */
-export function outcomeComment({ durationMs, emit, nextState, timers = [] }) {
-  const work = emit.length ? `works ${durationMs} ms, then emits ${joined(emit)}` : `works ${durationMs} ms and ends the path`;
+export function outcomeComment({ durationMs, emit, emitAs, nextState, timers = [] }) {
+  const work = emit.length ? `works ${durationMs} ms, then emits ${joined(emittedPorts({ emit, emitAs }))}`
+    : `works ${durationMs} ms and ends the path`;
   const move = nextState ? `, then moves to ${nextState}` : '';
   const scheduled = timers.map(timer => `, and sets a timer for ${timer.input} after ${timer.delayMs} ms`).join('');
   return `${work}${move}${scheduled}`;

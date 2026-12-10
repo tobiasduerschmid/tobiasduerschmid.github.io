@@ -280,3 +280,23 @@ test('in the watched worker, a ping/echo watchdog on its own host detects the wo
   assert.ok(watch.detected > 0, 'the run shows at least one detected failure');
   assert.equal(watch.detected + watch.undetectedAtEnd, result.simulated.instances.find(row => row.id === 'worker').availability.failures);
 });
+
+test('photo uploads keep their event type: large ones are slow at every stage, time out more, and miss the deadline the workload meets', async () => {
+  const result = await run('uploads');
+  const [uploads] = result.simulated.workloads;
+  const [small, large] = uploads.byEvent;
+  assert.deepEqual([small.event, large.event], ['SmallUpload', 'LargeUpload'], 'one row per arriving type, in mix order');
+  const share = large.arrivals / uploads.arrivals;
+  assert.ok(share > 0.15 && share < 0.25, `about 20 % arrive large: ${share}`);
+  assert.ok(large.latency.meanMs > 2 * small.latency.meanMs, 'a large upload is slower at the resizer, at the store and on the network');
+  const lostShare = row => row.lost / row.arrivals;
+  assert.ok(lostShare(large) > 3 * lostShare(small), 'the store times out more often on a large upload');
+  assert.ok(uploads.deadlineProbability.low > 0.85, `the workload meets its 85 % target: ${uploads.deadlineProbability.low}`);
+  assert.ok(large.deadlineProbability.high < 0.85, `large uploads alone miss it: ${large.deadlineProbability.high}`);
+  // Only a Stored completes a request; a request that got a TimedOut back ends without completing.
+  assert.equal(uploads.excludedCompletions.length, 1);
+  assert.equal(uploads.excludedCompletions[0].event, 'TimedOut');
+  const [failed] = uploads.observations;
+  assert.deepEqual([failed.event, failed.observed], ['Failed', uploads.excludedCompletions[0].requests],
+    'the milestone counts each failure the gateway passes on');
+});

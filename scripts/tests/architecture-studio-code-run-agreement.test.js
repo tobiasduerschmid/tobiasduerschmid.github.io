@@ -109,5 +109,9 @@ test('every design the Studio runs matches the simulator on every compared metri
   }
   assert.deepEqual(differs, {});
   assert.ok(runs.some(run => run.inlinePolicy), 'no design with an inline routing policy ran');
+  // Event types: the arrival mix, sizes by type, rules by type, sends as a type, the completion type, the type a timer
+  // carries, and a join's type where the branches have no one join.
+  for (const name of ['uploads', 'replies whose event types form a diamond', 'a timer that carries the type of the upload it was set for',
+    'a join whose branches have no one join']) assert.ok(runs.some(run => run.name === name), `${name} did not run`);
   assert.ok(comparedRows > 1000, `only ${comparedRows} metrics were compared`);
 });

@@ -8,13 +8,14 @@ import {
   addConnectorType, attachConnector, connectorMemberEndpoints, connectorScopeIds, connectorType, placeConnector, requireFreeNamedOutput,
 } from './diagram-connectors.mjs';
 import { addNetworkLink, addSite, addSiteLink, isNetworkPort, isSitePort, siteNodeId } from './diagram-network.mjs';
-import { usesSites } from './analysis.mjs';
+import { eventTypeOrder, usesSites } from './analysis.mjs';
 import { createComponentKind } from './component-kinds.mjs';
 import { parseConnectorChoice, placeCatalogConnector } from './connector-catalog.mjs';
 import { convertConnector } from './connector-conversion.mjs';
 import { addConnectorElement } from './connector-composition.mjs';
 import { elementNodeId } from './diagram-connector-view.mjs';
 import { parseWatchdogChoice, watchByConnection, watchComponent } from './watch-edits.mjs';
+import { addEventType, setEventTypeParents, withArticle } from './event-type-edits.mjs';
 
 const selectNode = id => ({ select: { kind: 'node', id } });
 const selectEdge = id => ({ select: { kind: 'edge', id } });
@@ -129,6 +130,7 @@ function addLibrary(model, view, toolId) {
   if (toolId === 'component') return selectNode(`type:${createComponentKind(model, 'processor').id}`);
   if (toolId.startsWith('component-kind:')) return selectNode(`type:${createComponentKind(model, toolId.split(':')[1]).id}`);
   if (toolId === 'connector-type') return addConnectorType(model);
+  if (toolId === 'event-type') return selectNode(`event-type:${addEventType(model)}`);
   if (toolId !== 'assembly' && toolId !== 'connector') throw new Error('Choose a component type, assembly or connector.');
   const entries = model.assemblyLibrary ??= [];
   const id = unusedId(toolId === 'connector' ? 'Connector' : 'Assembly', entries.map(item => item.id));
@@ -145,7 +147,8 @@ function addBehaviorHandler(type, selection) {
   const ports = [...type.inputs].sort((left, right) => Number(right.id === picked) - Number(left.id === picked));
   for (const port of ports) {
     const candidates = [undefined, ...(type.states ?? [])];
-    const index = candidates.findIndex(state => !type.handlers.some(item => item.input === port.id && item.state === state && item.requestClass === undefined));
+    const index = candidates.findIndex(state => !type.handlers.some(item => item.input === port.id && item.state === state
+      && item.event === undefined && item.requestClass === undefined));
     if (index >= 0) {
       const next = { input: port.id, outcomes: [defaultOutcome()] };
       if (candidates[index] !== undefined) next.state = candidates[index];
@@ -284,12 +287,21 @@ function fedConnector(model, scope, address) {
   return null;
 }
 
+/** Refuse a line whose output sends a type the input does not accept, in the words of the design's order. */
+function requireConformingEvents(order, from, to) {
+  if (order.conforms(from.port.event, to.port.event)) return;
+  const sending = `${from.address} carries ${from.port.event}. ${to.address} accepts ${to.port.event}.`;
+  throw new Error(order.declared
+    ? `${sending} The output's event type must be the input's type or one of its subtypes.`
+    : `Event types must match. ${sending} Choose a port with a matching event type.`);
+}
+
 function topologyWrite(model, view, from, to, { connector = 'direct:queue' } = {}) {
   const scope = diagramScope(model, view);
   const watched = watchByConnection(model, scope, from, to);
   if (watched) return watched;
   if (from.item.kind === 'connector-instance' || to.item.kind === 'connector-instance') return attachConnector(model, scope, from, to);
-  if (from.port.event !== to.port.event) throw new Error(`Event types must match. ${from.address} carries ${from.port.event}. ${to.address} accepts ${to.port.event}. Choose a port with a matching event type.`);
+  requireConformingEvents(eventTypeOrder(model), from, to);
   if (from.item.kind === 'input' && to.item.kind === 'output') {
     throw new Error('Bind each public port to an internal member port.');
   }
@@ -389,7 +401,7 @@ function drawStateTransition(type, from, to) {
   const source = from.item.record.id;
   const target = to.item.record.id;
   const available = type.inputs.find(port => !type.handlers.some(handler => handler.input === port.id
-    && handler.state === source && handler.requestClass === undefined));
+    && handler.state === source && handler.event === undefined && handler.requestClass === undefined));
   if (!available) {
     throw new Error('Add an input with no default handler for this state, or edit the existing handlers in Activity.');
   }
@@ -407,7 +419,7 @@ function behaviorWrite(model, view, from, to) {
     const entry = type.handlers[toIndex];
     const input = from.item.record.id;
     const duplicate = type.handlers.some(item => item !== entry && item.input === input
-      && item.state === entry.state && item.requestClass === entry.requestClass);
+      && item.state === entry.state && item.event === entry.event && item.requestClass === entry.requestClass);
     if (duplicate) throw new Error('This input already has a handler with the same guards.');
     entry.input = input;
     return selectEdge(`trigger:${toIndex}`);
@@ -433,7 +445,22 @@ function behaviorWrite(model, view, from, to) {
   throw new Error('Choose a compatible behavior handle.');
 }
 
-const writers = { topology: topologyWrite, deployment: deploymentWrite, workload: workloadWrite, behavior: behaviorWrite };
+/** A line from a type's Is a handle to another type's Subtypes handle makes the second a parent of the first. */
+function libraryWrite(model, view, from, to) {
+  if (from.item.kind !== 'event-type' || to.item.kind !== 'event-type') throw new Error('Connect an event type’s Is a handle to another event type.');
+  const child = from.item.record.id;
+  const parent = to.item.record.id;
+  if (child === parent) throw new Error(`${child} cannot be its own parent.`);
+  const { parents } = from.item.record;
+  if (parents.includes(parent)) throw new Error(`${child} is already ${withArticle(parent)}.`);
+  if (eventTypeOrder(model).isA(parent, child)) {
+    throw new Error(`${parent} is already ${withArticle(child)}, so ${child} cannot also be ${withArticle(parent)}.`);
+  }
+  setEventTypeParents(model, child, [...parents, parent]);
+  return selectEdge(`generalization:${child}:${parent}`);
+}
+
+const writers = { library: libraryWrite, topology: topologyWrite, deployment: deploymentWrite, workload: workloadWrite, behavior: behaviorWrite };
 
 /**
  * Connect two visible handles. A direction or compatibility failure leaves the document untouched. In Architecture,

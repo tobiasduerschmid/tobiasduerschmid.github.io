@@ -102,3 +102,51 @@ test('a changed purpose or responsibility is a change of its component type', as
     'Component type Decoder changed: purpose from Decodes items to Turns items into readings; Responsibility 1: kind from does to decides.',
   ]);
 });
+
+test('event types are elements: added, removed and given other parents', async () => {
+  const { designDifferences, differenceText } = await differencesModule;
+  const reference = design({ eventTypes: [{ id: 'Failed', parents: ['Item'] }, { id: 'Stale', parents: ['Item'] }] });
+  const other = design({ eventTypes: [{ id: 'Failed', parents: ['Item', 'Alert'] }, { id: 'TimedOut', parents: ['Failed'] }, { id: 'Alert', parents: [] }] });
+  assert.deepEqual(designDifferences(reference, other).map(differenceText), [
+    'Event type Failed changed: Is a from Item to Item and Alert.',
+    'Event type Stale removed.',
+    'Event type TimedOut added.',
+    'Event type Alert added.',
+  ]);
+  const root = design({ eventTypes: [{ id: 'Failed', parents: [] }] });
+  assert.deepEqual(designDifferences(root, design({ eventTypes: [{ id: 'Failed', parents: ['Item'] }] })).map(differenceText),
+    ['Event type Failed changed: Is a from none to Item.']);
+});
+
+test('a rule’s type and a send’s type read as words', async () => {
+  const { designDifferences, differenceText } = await differencesModule;
+  const reference = design();
+  const guarded = structuredClone(reference);
+  guarded.types[0].handlers[0].event = 'Failed';
+  assert.deepEqual(designDifferences(reference, guarded).map(differenceText),
+    ['Component type Decoder changed: Rule 1: type from any to Failed.']);
+  const sending = structuredClone(reference);
+  sending.types[0].handlers[0].outcomes[0].emitAs = { done: 'TimedOut' };
+  assert.deepEqual(designDifferences(reference, sending).map(differenceText),
+    ['Component type Decoder changed: Rule 1, outcome 1: type sent on done from the default to TimedOut.']);
+});
+
+test('a workload’s arrival mix, completion type and milestone type read as words', async () => {
+  const { designDifferences, differenceText } = await differencesModule;
+  const reference = design({ workloads: [{ ...design().workloads[0], observations: [{ id: 'failed', output: 'worker.done' }] }] });
+  const other = structuredClone(reference);
+  const [workload] = other.workloads;
+  workload.mix = [{ event: 'SmallItem', share: 0.8 }, { event: 'LargeItem', share: 0.2 }];
+  workload.completionEvent = 'Stored';
+  workload.observations[0].event = 'Failed';
+  assert.deepEqual(designDifferences(reference, other).map(differenceText), [
+    'Workload checkout changed: Milestone 1: type from any to Failed; Arrival mix from the target’s type to 80% SmallItem and 20% LargeItem; '
+      + 'Completion type from any to Stored.',
+  ]);
+  const shifted = structuredClone(other);
+  shifted.workloads[0].mix[1].share = 0.25;
+  shifted.workloads[0].mix[0].share = 0.75;
+  assert.deepEqual(designDifferences(other, shifted).map(differenceText), [
+    'Workload checkout changed: Arrival mix from 80% SmallItem and 20% LargeItem to 75% SmallItem and 25% LargeItem.',
+  ]);
+});

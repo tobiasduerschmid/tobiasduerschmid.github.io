@@ -24,8 +24,8 @@ import { portTarget } from '../code-targets.mjs';
 import { elementLink, lineWriter } from './line-writer.mjs';
 import { placeholderEvent } from './naming.mjs';
 import {
-  arrivingAt, chosenHandlers, frameworkLink, inputMethods, lifecycleNote, membersOfKind, printCommentBlock, printInputMethod,
-  printWorkloads, stateLink, watchInputComment, wiringComments,
+  arrivingAt, chosenHandlers, eventTypeLink, frameworkLink, inputMethods, lifecycleNote, membersOfKind, printCommentBlock,
+  printInputMethod, printWorkloads, stateLink, watchInputComment, wiringComments,
 } from './printer-parts.mjs';
 
 /**
@@ -156,20 +156,36 @@ function printBegan(out, unit, routines, { naming, typeId }) {
   }
 }
 
+/**
+ * A send's statement (code-model.mjs, `sendOf`): it passes the handled item, or a new event of the type it sends. An
+ * `either` send is an `if`, not one conditional expression: a conditional with a new event as one branch is a copy,
+ * which would slice a subtype the handled item is, and the framework passes on only the handled item itself.
+ */
+function sendStatement(output, { as, how }, { param, naming, local }) {
+  const name = naming.eventName(as);
+  const send = value => [...output, `.send(${value});`];
+  if (how === 'either') {
+    return [`if (auto* ${local} = dynamic_cast<const ${name}*>(&${param})) `, ...send(`*${local}`), ' else ', ...send(`${name}{}`)];
+  }
+  return send({ item: param, cast: `dynamic_cast<const ${name}&>(${param})`, new: `${name}{}` }[how]);
+}
+
 /** C++'s pieces of an input port's method (printer-parts.mjs, `printInputMethod`). */
 function methodSyntax(out, scope) {
-  const { naming, typeId, outputEvents } = scope;
+  const { naming, typeId } = scope;
   const stateIs = (state, test) => [`state ${test} ${naming.stateEnumName(typeId)}::`, stateLink(naming, typeId, state)];
+  const isA = (param, event) => ['dynamic_cast<const ', eventTypeLink(naming, event), `*>(&${param})`];
   return {
     // A method that does not use its item keeps the name in a comment, as C++ writes an unused parameter.
     signature: (port, param) => ['void ', elementLink(naming.handlerFor(typeId, port.data.input), port.target),
       `(const ${naming.eventName(port.data.event)}& ${scope.uses(port) ? param : `/*${param}*/`}) {`],
-    guardReturns: ({ data: { state, requestClass } }, param) => [
+    guardReturns: ({ data: { state, is, requestClass } }, param) => [
       ...(state ? [['if (', ...stateIs(state, '!='), ') return;']] : []),
+      ...(is ? [['if (!', ...isA(param, is), ') return;']] : []),
       ...(requestClass ? [[`if (${param}.request_class != ${JSON.stringify(requestClass)}) return;`]] : []),
     ],
-    condition: ({ data: { state, requestClass } }, param) => {
-      const tests = [...(state ? [stateIs(state, '==')] : []),
+    condition: ({ data: { state, is, requestClass } }, param) => {
+      const tests = [...(state ? [stateIs(state, '==')] : []), ...(is ? [isA(param, is)] : []),
         ...(requestClass ? [[`${param}.request_class == ${JSON.stringify(requestClass)}`]] : [])];
       return tests.length ? tests.flatMap((test, index) => [...(index ? [' && '] : []), ...test]) : null;
     },
@@ -178,11 +194,13 @@ function methodSyntax(out, scope) {
     /** What every alternative does: its sends, its state move and its timers. */
     effects(handler, depth, param) {
       const at = { member: handler.id, origin: handler.origin };
-      const { event, always } = handler.data;
+      const { always } = handler.data;
       for (const port of always.sends) {
-        const sentEvent = outputEvents.get(port) ?? event;
-        const argument = sentEvent === event ? param : `${naming.eventName(sentEvent)}{}`;
-        out.line(depth, [elementLink(naming.outputName(typeId, port), portTarget('output', typeId, port)), `.send(${argument});`], at);
+        const sent = handler.data.sent[port];
+        // The handled item as the type it is sent as, named apart from the class's members and the parameter.
+        const local = naming.local.unique([...scope.memberNames, param, naming.local.memberName(sent.as)]).at(-1);
+        out.line(depth, sendStatement([elementLink(naming.outputName(typeId, port), portTarget('output', typeId, port))], sent,
+          { param, naming, local }), at);
       }
       if (always.nextState) {
         out.line(depth, [`state = ${naming.stateEnumName(typeId)}::`, stateLink(naming, typeId, always.nextState.state), ';'],
@@ -213,13 +231,15 @@ function classMemberNames(unit, naming, typeId) {
 function printComponentClass(out, unit, { naming }) {
   const typeId = unit.target.id;
   const methods = inputMethods(unit);
-  const outputEvents = new Map(membersOfKind(unit, 'output').map(member => [member.data.port, member.data.event]));
-  /** Whether a method uses its item: a guard on its request class, or a send of it, in a handler the engine can choose. */
+  /**
+   * Whether a method uses its item: a guard on its request class or its event type, or a send that passes it on, in a
+   * handler the engine can choose.
+   */
   const uses = port => chosenHandlers(methods.find(method => method.port === port)).some(({ data }) => Boolean(data.requestClass)
-    || data.always.sends.some(output => (outputEvents.get(output) ?? data.event) === data.event));
-  const scope = { naming, typeId, uses,
-    workloads: membersOfKind(unit, 'comment').filter(member => member.target.kind === 'workload'), outputEvents };
+    || Boolean(data.is) || data.always.sends.some(output => data.sent[output].how !== 'new'));
   const memberNames = classMemberNames(unit, naming, typeId);
+  const scope = { naming, typeId, uses, memberNames,
+    workloads: membersOfKind(unit, 'comment').filter(member => member.target.kind === 'workload') };
   const states = membersOfKind(unit, 'state');
   const comments = membersOfKind(unit, 'comment').filter(member => member.data.unhandled);
   if (states.length) printStateEnum(out, unit, scope);
@@ -353,11 +373,12 @@ const bindingPrinters = {
       ...(connection.length ? [`, {${connection.join(', ')}}`] : []), ');'];
   },
   attachment: (member, at) => {
-    const { connector, direction, endpoint, match } = member.data;
+    const { connector, direction, endpoint, match, event } = member.data;
     const roleTarget = member.refs.find(ref => ref.kind === 'role');
     return [...at.occurrence('connector', connector), '.role("', elementLink(at.naming.targetName(roleTarget), roleTarget), '").attach(',
       ...at.end(endpoint, direction === 'input' ? 'output' : 'input'),
-      ...(match === undefined ? [] : [`, ${named('match', JSON.stringify(match))}`]), ');'];
+      ...(match === undefined ? [] : [`, ${named('match', JSON.stringify(match))}`]),
+      ...(event === undefined ? [] : [', typeid(', eventTypeLink(at.naming, event), ')']), ');'];
   },
 };
 
@@ -482,7 +503,26 @@ function printPolicyClass(out, unit, { naming }) {
   closeClass(out, unit);
 }
 
+/**
+ * An event type of the hierarchy: a struct that derives from each of its parents, virtually, so that a type with
+ * several parents holds one of each ancestor (a diamond shares its top), and a guard tests it with `dynamic_cast`. A
+ * root derives from the framework's `Event`, the facts every item carries. C++ cannot read a struct's bases at run
+ * time, so the declaration also states them to the framework (`declare_event`), for a Join to find the type every
+ * branch is, in a constant named after the type (`FailedDeclared`), numbered where a design name already takes it.
+ */
+function printEventType(out, unit, { naming }) {
+  const bases = unit.data.parents.length ? unit.data.parents : [null];
+  const pieces = bases.flatMap((parent, index) => [index ? ', ' : '', 'virtual ',
+    parent === null ? naming.frameworkName('Event') : eventTypeLink(naming, parent)]);
+  const name = naming.eventName(unit.target.id);
+  out.line(0, [`struct ${name} : `, ...pieces, ' {};'], { member: unit.id, marked: true });
+  const parents = unit.data.parents.flatMap(parent => [', ', eventTypeLink(naming, parent)]);
+  out.line(0, [`inline const bool ${naming.declarationName(unit.target.id)} = ${naming.frameworkName('declare_event')}<${name}`, ...parents, '>();'],
+    { member: unit.id });
+}
+
 const unitPrinters = {
+  'event-type': printEventType,
   'component-class': printComponentClass,
   'policy-class': printPolicyClass,
   'comment-block': printCommentBlock,

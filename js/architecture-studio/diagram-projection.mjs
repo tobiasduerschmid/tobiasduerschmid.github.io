@@ -1,7 +1,7 @@
 import {
   connectorAttachmentEdge, connectorAttachmentRole, connectorInstanceNode, connectorType,
 } from './diagram-connectors.mjs';
-import { connectorElements, siteOf, usesSites } from './analysis.mjs';
+import { connectorElements, eventTypeOrder, siteOf, usesSites } from './analysis.mjs';
 import {
   drawnSites, networkIn, networkLinkId, networkOut, networkSettingsId, siteLinkEdgeId, siteLinkIn, siteLinkOut, siteNodeId,
 } from './diagram-network.mjs';
@@ -17,6 +17,9 @@ import { lifecycleTags, watchDetail, watchdogTags } from './watch-summary.mjs';
 import { typePortAttached } from './watch-edits.mjs';
 import { availabilityFocus, isAvailabilityView, withoutMonitoring } from './monitoring-filter.mjs';
 import { guardText, ruleLines, typeCardDescription, typeCardResponsibilities, typeUseText } from './type-rules.mjs';
+import {
+  eventTypeLayers, eventTypePayload, eventTypeUsers, payloadText, shownEventTypes, withArticle,
+} from './event-type-edits.mjs';
 
 const handle = (node, port) => ({ node, port });
 const port = (id, label, direction, event) => ({ id, label, direction, event });
@@ -442,6 +445,46 @@ const typeCard = (model, record) => node('type', record, {
   rules: ruleLines(model, record), use: typeUseText(model, record.id), description: typeCardDescription(model, record),
 });
 
+export const eventTypeNodeId = type => `event-type:${type}`;
+export const generalizationEdgeId = (child, parent) => `generalization:${child}:${parent}`;
+const listedNames = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' });
+const sentence = text => `${text[0].toUpperCase()}${text.slice(1)}.`;
+
+/**
+ * An event type's card in the Components view: a UML signal, with its payload as its one line. Its handles exist only to
+ * draw a generalization: from a type's Is a handle to its new parent's Subtypes handle. `layer` places it in the band
+ * of event types, parents above children (diagram-surface-layout.mjs).
+ */
+function eventTypeCard(model, order, type, layer) {
+  const parents = order.parents(type);
+  const users = eventTypeUsers(model, type).filter(user => !user.startsWith('subtype '));
+  const payload = payloadText(eventTypePayload(model, type, order));
+  const description = [
+    'Event type', parents.length ? `Is ${listedNames.format(parents.map(withArticle))}` : 'Has no parent', `Payload ${payload}`,
+    users.length ? `Used by ${listedNames.format(users)}` : 'Not used yet',
+  ].map(sentence).join(' ');
+  return node('event-type', { id: type, parents }, {
+    notation: 'signal', stereotype: '«signal»', detail: payload, description,
+    band: { layer, parents: parents.map(eventTypeNodeId) },
+    ports: [{ ...output('generalization', 'Is a'), editOnly: true }, { ...input('specialization', 'Subtypes'), editOnly: true }],
+  });
+}
+
+/** The hierarchy: a card per shown type and a generalization from each child to each of its parents. */
+function eventTypeHierarchy(model) {
+  const order = eventTypeOrder(model);
+  const types = shownEventTypes(model, order);
+  const layers = eventTypeLayers(order, types);
+  const nodes = types.map(type => eventTypeCard(model, order, type, layers.get(type)));
+  const edges = types.flatMap(child => order.parents(child).map(parent => ({
+    ...edge('generalization', `${child}:${parent}`, handle(eventTypeNodeId(child), 'generalization'),
+      handle(eventTypeNodeId(parent), 'specialization'), 'Generalization', { type: child, parent }),
+    notation: 'generalization', layout: 'upward', caption: false, name: `Generalization: ${child} is ${withArticle(parent)}`,
+    detail: `Every ${child} is also ${withArticle(parent)}.`,
+  })));
+  return { nodes, edges };
+}
+
 function library(model) {
   const types = model.types.map(record => typeCard(model, record));
   const assemblies = (model.assemblyLibrary ?? []).map(record => node('assembly', record, {
@@ -450,8 +493,12 @@ function library(model) {
   const connectors = (model.connectorTypes ?? []).map(record => node('connector-type', record, {
     notation: 'named-connector', detail: connectorTypeLabel(record), open: connectorView(record.id), openLabel: 'connector',
   }));
-  return { key: 'library', title: 'Components', description: libraryDescription, nodes: [...types, ...assemblies, ...connectors], edges: [],
-    palette: [tool('component', 'Component type'), ...kindTools(), tool('assembly', 'Assembly'), tool('connector-type', 'Connector type'), tool('connector', 'Connector assembly')] };
+  const hierarchy = eventTypeHierarchy(model);
+  return { key: 'library', title: 'Components', description: libraryDescription, nodes: [...types, ...assemblies, ...connectors, ...hierarchy.nodes],
+    edges: hierarchy.edges,
+    // Event type follows Component type and its menu of more kinds, which belongs to it.
+    palette: [tool('component', 'Component type'), ...kindTools(), tool('event-type', 'Event type'), tool('assembly', 'Assembly'),
+      tool('connector-type', 'Connector type'), tool('connector', 'Connector assembly')] };
 }
 
 const flow = item => ({ ...item, notation: 'flow' });
@@ -484,8 +531,10 @@ function handlerDiagram(handler, handlerIndex) {
     }));
     edges.push(flow({ ...edge('alternative', key, handle(entry.id, 'alternative'), handle(id, 'alternative'), 'Outcome', outcome), caption: false }));
     for (const [position, outputId] of outcome.emit.entries()) {
-      edges.push(flow({ ...edge('emission', `${key}:${position}`, handle(id, 'emit'), handle(`output:${outputId}`, 'emit'), 'Emits', { output: outputId }),
-        caption: false }));
+      // A send stated as a type names it on the line, as a guard does on its trigger.
+      const sentAs = outcome.emitAs?.[outputId];
+      edges.push(flow({ ...edge('emission', `${key}:${position}`, handle(id, 'emit'), handle(`output:${outputId}`, 'emit'),
+        sentAs ? `Emits as ${sentAs}` : 'Emits', { output: outputId }), caption: Boolean(sentAs) }));
     }
     for (const [position, timer] of (outcome.timers ?? []).entries()) {
       edges.push(flow(edge('timer', `${key}:${position}`, handle(id, 'timer'), handle(`input:${timer.input}`, 'timer'), `Timer · ${timer.delayMs} ms`, timer)));
@@ -515,7 +564,7 @@ function monitoringBehavior(model, type) {
 
 function behavior(model, view) {
   const type = diagramType(model, view);
-  if (view.notation === 'state') return stateMachine(type);
+  if (view.notation === 'state') return stateMachine(type, eventTypeOrder(model));
   const steps = type.handlers.map(handlerDiagram);
   const receivesTimer = new Set(type.handlers.flatMap(handler => handler.outcomes.flatMap(
     outcome => (outcome.timers ?? []).map(timer => timer.input))));
@@ -541,37 +590,53 @@ function behavior(model, view) {
       tool('outcome', 'Outcome', !type.handlers.length), tool('state', 'Local state'), tool('route', 'Routing attachment', !type.outputs.length)] };
 }
 
-// The engine matches states before class-only rules, then picks the most specific matching class.
-function guardPriority(handler) {
-  return 2 * Number(handler.state !== undefined) + Number(handler.requestClass !== undefined);
+/**
+ * Whether the engine chooses rule `winner` over `rule` for a message that both match (rule-choice.ts): a state guard
+ * first, then the more specific event type, then a request class guard.
+ */
+function chosenOver(order, winner, rule) {
+  const byState = Number(winner.state !== undefined) - Number(rule.state !== undefined);
+  if (byState) return byState > 0;
+  if (winner.event !== rule.event) return winner.event !== undefined && (rule.event === undefined || order.isA(winner.event, rule.event));
+  return winner.requestClass !== undefined && rule.requestClass === undefined;
 }
 
-function stateGuard(type, handler, state) {
+/**
+ * The guard of the handler's transitions from `state`, as the messages it is chosen for: its own event type and
+ * request class, less what a rule chosen over it takes. Null when it is never chosen in that state.
+ */
+function stateGuard(type, handler, state, order) {
   if (handler.state !== undefined && handler.state !== state) return null;
-  const higher = type.handlers.filter(candidate => candidate.input === handler.input
-    && (candidate.state === undefined || candidate.state === state) && guardPriority(candidate) > guardPriority(handler));
-  if (higher.some(candidate => candidate.requestClass === undefined)) return null;
-  if (handler.requestClass !== undefined) {
-    return higher.some(candidate => candidate.requestClass === handler.requestClass) ? null : `request class = ${handler.requestClass}`;
-  }
-  const excluded = [...new Set(higher.map(candidate => candidate.requestClass))];
-  return excluded.length ? `request class not in {${excluded.join(', ')}}` : '';
+  const sharesEvents = other => other.event === undefined || handler.event === undefined || order.canOccurTogether(other.event, handler.event);
+  const sharesClasses = other => other.requestClass === undefined || handler.requestClass === undefined || other.requestClass === handler.requestClass;
+  const winners = type.handlers.filter(candidate => candidate !== handler && candidate.input === handler.input
+    && (candidate.state === undefined || candidate.state === state) && chosenOver(order, candidate, handler)
+    && sharesEvents(candidate) && sharesClasses(candidate));
+  // Each winner takes every message of the handler, or those of its own (more specific) type, or of its class.
+  const allEvents = other => other.event === undefined || (handler.event !== undefined && order.isA(handler.event, other.event));
+  const allClasses = other => other.requestClass === undefined || other.requestClass === handler.requestClass;
+  if (winners.some(other => allEvents(other) && allClasses(other))) return null;
+  const classes = [...new Set(winners.filter(allEvents).map(other => other.requestClass))];
+  const excluded = [...new Set(winners.filter(other => !allEvents(other)).map(other => (allClasses(other)
+    ? `not is ${other.event}` : `not (is ${other.event}, request class = ${other.requestClass})`)))];
+  return [handler.event && `is ${handler.event}`, handler.requestClass && `request class = ${handler.requestClass}`, ...excluded,
+    classes.length && `request class not in {${classes.join(', ')}}`].filter(Boolean).join(', ');
 }
 
 function transitionLabel(eventPort, guard, outcome) {
   const event = `${eventPort.id}(${eventPort.event})`;
   const condition = guard ? ` [${guard}]` : '';
   const effects = [`service ${outcome.durationMs} ms`, ...(outcome.timers ?? []).map(timer => `schedule ${timer.input} after ${timer.delayMs} ms`),
-    ...outcome.emit.map(id => `emit ${id}`)];
+    ...outcome.emit.map(id => (outcome.emitAs?.[id] ? `emit ${id} as ${outcome.emitAs[id]}` : `emit ${id}`))];
   const chance = outcome.probability === 1 ? '' : ` {p = ${outcome.probability}${outcome.probability === 0 ? ', disabled' : ''}}`;
   return `${event}${condition} / ${effects.join(', ')}${chance}`;
 }
 
 export const stateTransitionId = (handler, outcome, from) => `outcome:${handler}:${outcome}:${from}`;
 
-function projectedTransitions(type, state) {
+function projectedTransitions(type, state, order) {
   return type.handlers.flatMap((handler, handlerIndex) => {
-    const condition = stateGuard(type, handler, state);
+    const condition = stateGuard(type, handler, state, order);
     if (condition === null) return [];
     const event = type.inputs.find(port => port.id === handler.input);
     return handler.outcomes.map((outcome, index) => {
@@ -588,12 +653,12 @@ function projectedTransitions(type, state) {
   });
 }
 
-function stateMachine(type) {
+function stateMachine(type, order) {
   const states = (type.states ?? []).map(id => node('state', { id, initial: id === type.initialState }, {
     notation: 'state',
     ports: [input('transition-in', 'Transition to'), output('transition-out', 'Transition from')],
   }));
-  const edges = states.flatMap(item => projectedTransitions(type, item.record.id));
+  const edges = states.flatMap(item => projectedTransitions(type, item.record.id, order));
   if (type.initialState) {
     states.unshift(node('initial', { id: 'entry' }, { label: 'Initial pseudostate', notation: 'initial', readOnly: true }));
     edges.unshift({

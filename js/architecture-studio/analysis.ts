@@ -2,6 +2,9 @@ import type { AnalysisOptions, AnalysisResult, ArchitectureModel, ModelIssue } f
 import { AssemblyModelError } from './assembly.ts';
 import type { AssemblyExpansion } from './assembly.ts';
 import { missingHandlerIssue, validateModel } from './model.mjs';
+import { EventTypeOrder, resolvedEventSizes, monitoringEventTypes } from './event-types.ts';
+import { ambiguousRuleIssue, eventFlowIssues, eventSizeIssues, missingRuleIssue, validateFlatModel } from './event-validation.ts';
+import { reachableEventTypes as reachableFlatEventTypes } from './event-flow.ts';
 import { evaluateStyleClaim, TacticApplicationError } from './design-rules.ts';
 import type { TacticRequest } from './design-rules.ts';
 import { elaborateDesign, planAuthoredTactic } from './tactic-applications.ts';
@@ -20,6 +23,13 @@ import { reviewIssues } from './architecture-review.ts';
 import { monitoringExpectations } from './watch.ts';
 import type { WatchExpectation } from './watch.ts';
 export { detectionBounds, isMonitoringKind } from './watch.ts';
+export { resolvedEventSizes, monitoringEventTypes };
+export type { EventTypeOrder, EventSizeConflict } from './event-types.ts';
+
+/** The event type order of a design: is-a, can occur together, join and subtypes (event-types.ts). */
+export function eventTypeOrder(model: Partial<ArchitectureModel>): EventTypeOrder {
+  return EventTypeOrder.of(model);
+}
 export type { WatchExpectation } from './watch.ts';
 export { checkScenario, scenarioChecks } from './scenario-checks.mjs';
 export { assessArchitectureReview } from './architecture-review.ts';
@@ -96,7 +106,8 @@ function requireModel(model: unknown, forRun = false) {
     if (error instanceof AssemblyModelError || error instanceof TacticApplicationError) throw new ArchitectureModelError([...error.issues]);
     throw error;
   }
-  const issues = validateModel(expansion.model, { forRun });
+  const order = EventTypeOrder.of(authored);
+  const issues = validateFlatModel(expansion.model, { forRun, order });
   if (issues.length) throw new ArchitectureModelError(issues.map(issue => authoredModelIssue(issue, expansion)));
   const rules = [...validateRouting(expansion.model), ...styleClaimIssues(authored), ...networkIssues(expansion.model), ...reviewIssues(authored.review)];
   const { active: namedConnectors, issues: connectorIssues } = compileNamedConnectors(authored, expansion, forRun);
@@ -105,7 +116,9 @@ function requireModel(model: unknown, forRun = false) {
   const executable = expansion.model;
   const network = PhysicalNetwork.forModel(executable);
   if (forRun) {
-    const paths = networkPathIssues(network, executable, namedConnectors, expansion.sourceMap.connections);
+    const rulesByType = order.declared ? authoredRuleIssues(eventFlowIssues(executable, namedConnectors, order), expansion, authored) : [];
+    const paths = [...rulesByType, ...eventSizeIssues(executable, order),
+      ...networkPathIssues(network, executable, namedConnectors, expansion.sourceMap.connections)];
     if (paths.length) throw new ArchitectureModelError(paths);
   }
   return { ...expansion, namedConnectors, network };
@@ -123,9 +136,33 @@ function authoredModelIssue(issue: ModelIssue, { model, sourceMap }: AssemblyExp
   }
   const missing = issue.missingHandler;
   if (!missing) return { ...issue, path };
-  const origin = sourceMap.instances[missing.endpoint.split('.')[0]];
-  const endpoint = origin ? `${origin.reference}.${missing.portId}` : missing.endpoint;
-  return missingHandlerIssue(path, endpoint, missing.typeId, missing.portId, missing.event);
+  return missingHandlerIssue(path, authoredEndpoint(missing.endpoint, sourceMap), missing.typeId, missing.portId, missing.event);
+}
+
+/** The authored occurrence of a flat `instance.port` address, such as `vault/store.save`. */
+function authoredEndpoint(address: string, sourceMap: AssemblyExpansion['sourceMap']): string {
+  const [instance, port] = address.split('.');
+  const origin = sourceMap.instances[instance];
+  return origin ? `${origin.reference}.${port}` : address;
+}
+
+/**
+ * Coverage and ambiguity issues of the flat design, at the authored occurrence and the authored type. Occurrences that
+ * share one authored endpoint, such as the replicas of a tactic, report it once.
+ */
+function authoredRuleIssues(issues: readonly ModelIssue[], { sourceMap }: AssemblyExpansion, authored: ArchitectureModel): ModelIssue[] {
+  const unique = new Map<string, ModelIssue>();
+  for (const issue of issues) {
+    const { endpoint, typeId, portId, event } = (issue.missingRule ?? issue.ambiguousRule)!;
+    const index = authored.types.findIndex(type => type.id === typeId);
+    const path = index < 0 ? issue.path : `types[${index}].handlers`;
+    const at = authoredEndpoint(endpoint, sourceMap);
+    const mapped = issue.ambiguousRule
+      ? ambiguousRuleIssue(path, at, typeId, portId, event, issue.ambiguousRule.handlers, issue.ambiguousRule.guards)
+      : missingRuleIssue(path, at, typeId, portId, event);
+    unique.set(mapped.message, mapped);
+  }
+  return [...unique.values()];
 }
 
 function styleClaimIssues({ styleClaims }: ArchitectureModel): ModelIssue[] {
@@ -180,6 +217,17 @@ export function parseArchitecture(text: string): ArchitectureModel {
 export function elaborateArchitecture(model: ArchitectureModel) {
   const { model: executable, occurrences, sourceMap, applications, namedConnectors } = requireModel(model);
   return { ...elaborateRouting(executable), occurrences, assemblySourceMap: sourceMap, applications, namedConnectors };
+}
+
+/** The event types that can reach each input of a design, keyed by authored endpoint such as `vault/store.save` (event-flow.ts). */
+export function reachableEventTypes(model: ArchitectureModel): Map<string, Set<string>> {
+  const { model: executable, namedConnectors, sourceMap } = requireModel(model);
+  const reached = new Map<string, Set<string>>();
+  for (const [address, events] of reachableFlatEventTypes(executable, namedConnectors, EventTypeOrder.of(model))) {
+    const endpoint = authoredEndpoint(address, sourceMap);
+    reached.set(endpoint, new Set([...reached.get(endpoint) ?? [], ...events]));
+  }
+  return reached;
 }
 
 /** The detection bounds of every watchdog and watched component, on the elaborated design (`detectionBounds`). */
@@ -262,7 +310,7 @@ export function analyzeExactArchitecture(model: ArchitectureModel): AnalysisResu
 export function analyzeSweep(model: ArchitectureModel, grid: SweepSpecification) {
   const { model: executable, namedConnectors, network } = requireModel(model, true);
   return runSweep(executable, grid, candidate => {
-    const issues = [...validateModel(candidate, { forRun: true }), ...validateRouting(candidate)];
+    const issues = [...validateFlatModel(candidate, { forRun: true }), ...validateRouting(candidate)];
     if (issues.length) throw new ArchitectureModelError(issues);
     const paths = networkPathIssues(network, candidate, namedConnectors);
     if (paths.length) throw new ArchitectureModelError(paths);

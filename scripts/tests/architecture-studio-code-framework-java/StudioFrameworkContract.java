@@ -381,6 +381,81 @@ public final class StudioFrameworkContract {
         equal(((Notice) complete).text(), "right", "the set completes once the other branch arrives, with its item");
     }
 
+    /** Replies of a design whose event types form a hierarchy: Stored and Failed are Replies, TimedOut is a Failed. */
+    interface ReplyEvent extends Item {
+    }
+
+    interface Stored extends ReplyEvent {
+    }
+
+    interface Failed extends ReplyEvent {
+    }
+
+    interface TimedOut extends Failed {
+    }
+
+    /** An event of a hierarchy type, for request `id` of class `requestClass`. */
+    record Event(Class<?> type, Object requestId, String requestClass) {
+        Item of() {
+            return (Item) java.lang.reflect.Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type},
+                (proxy, method, arguments) -> switch (method.getName()) {
+                    case "requestId" -> requestId;
+                    case "requestClass" -> requestClass;
+                    case "hashCode" -> System.identityHashCode(proxy);
+                    case "equals" -> proxy == arguments[0];
+                    default -> type.getSimpleName();
+                });
+        }
+    }
+
+    static void branchesOfDifferentEventTypesReleaseOneEventOfTheirJoin() {
+        Join join = new Join(1000);
+        List<String> branches = List.of("left", "right");
+        join.arrive("left", new Event(Stored.class, 3, "photo").of(), branches);
+        Object released = join.arrive("right", new Event(TimedOut.class, 3, "photo").of(), branches);
+        check(released instanceof ReplyEvent && !(released instanceof Stored) && !(released instanceof Failed),
+            "Stored and TimedOut are both Replies, and nothing more specific");
+        equal(((Item) released).requestId(), 3, "the released event belongs to the same request");
+        equal(((Item) released).requestClass(), "photo", "the released event keeps the request class");
+        join.arrive("left", new Event(Failed.class, 4, null).of(), branches);
+        Object failed = join.arrive("right", new Event(TimedOut.class, 4, null).of(), branches);
+        check(failed instanceof Failed && !(failed instanceof TimedOut), "a TimedOut is a Failed, so the join is Failed");
+    }
+
+    interface Large extends Item {
+    }
+
+    interface LargeFailure extends Large {
+    }
+
+    interface LargeAlarm extends Large {
+    }
+
+    interface Odd extends LargeFailure, LargeAlarm {
+    }
+
+    interface Even extends LargeFailure, LargeAlarm {
+    }
+
+    static void branchesWithNoOneJoinReleaseAnEventOfTheRoleThatDelivers() {
+        // Odd and Even are both a LargeFailure and a LargeAlarm, neither of which is the other: no one join.
+        Connector join = new CorrelatedJoin().with("timeoutMs", 1000);
+        Output<Item> left = new Output<>();
+        Output<Item> right = new Output<>();
+        Recorder receiver = new Recorder();
+        join.role("branch").attach(left);
+        join.role("branch").attach(right);
+        join.role("complete").attach(receiver.onItem, Large.class);
+        left.send(new Event(Odd.class, 5, "photo").of());
+        right.send(new Event(Even.class, 5, "photo").of());
+        until(() -> !receiver.received.isEmpty());
+        Object released = receiver.received.get(0);
+        check(released instanceof Large && !(released instanceof LargeFailure) && !(released instanceof LargeAlarm),
+            "the complete role carries Large");
+        equal(((Item) released).requestId(), 5, "the released event belongs to the same request");
+        equal(((Item) released).requestClass(), "photo", "the released event keeps the request class");
+    }
+
     static void aRequestIdUsedAgainStartsASetOfItsOwnWithItsOwnTimeout() throws Exception {
         Join join = new Join(20);
         List<String> branches = List.of("left", "right");
@@ -1234,6 +1309,8 @@ public final class StudioFrameworkContract {
         cases.put("an asynchronous caller continues and gets the reply later at its return port", StudioFrameworkContract::anAsynchronousCallerContinuesAndGetsTheReplyLaterAtItsReturnPort);
         cases.put("one release per request once every branch arrived", StudioFrameworkContract::oneReleasePerRequestOnceEveryBranchArrived);
         cases.put("a set is complete when every branch arrived, not when enough items did", StudioFrameworkContract::aSetIsCompleteWhenEveryBranchArrivedNotWhenEnoughItemsDid);
+        cases.put("branches of different event types release one event of their join", StudioFrameworkContract::branchesOfDifferentEventTypesReleaseOneEventOfTheirJoin);
+        cases.put("branches with no one join release an event of the role that delivers", StudioFrameworkContract::branchesWithNoOneJoinReleaseAnEventOfTheRoleThatDelivers);
         cases.put("a request id used again starts a set of its own with its own timeout", StudioFrameworkContract::aRequestIdUsedAgainStartsASetOfItsOwnWithItsOwnTimeout);
         cases.put("a queued connection gives every receiver its copy and the sender continues", StudioFrameworkContract::aQueuedConnectionGivesEveryReceiverItsCopyAndTheSenderContinues);
         cases.put("a dispatch hands each item to one receiver by its routing policy", StudioFrameworkContract::aDispatchHandsEachItemToOneReceiverByItsRoutingPolicy);

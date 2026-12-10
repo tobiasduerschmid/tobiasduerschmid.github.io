@@ -1,5 +1,5 @@
 import type { AnalysisResult, ArchitectureModel, ComponentInstance, Connection, ModelIssue, TraceEntry } from './contracts.ts';
-import { validateModel } from './model.mjs';
+import { validateFlatModel } from './event-validation.ts';
 import { validateRouting } from './router-validation.ts';
 import { isWatchedAttachment } from './watch.ts';
 
@@ -431,7 +431,7 @@ export function planTactic(model: ArchitectureModel, request: TacticRequest, nam
   if (!request || typeof request.id !== 'string' || !Object.hasOwn(tacticDefinitions, request.id)) {
     throw new TacticApplicationError([{ path: 'id', message: 'Choose a known tactic.' }]);
   }
-  const initialIssues = [...validateModel(model), ...validateRouting(model)];
+  const initialIssues = [...validateFlatModel(model), ...validateRouting(model)];
   if (initialIssues.length) throw new TacticApplicationError(initialIssues);
   const definition = tacticDefinitions[request.id];
   const issues = definition.applicability.flatMap(predicate => checkPredicate(model, request, predicate, namedBindings) ?? []);
@@ -440,7 +440,7 @@ export function planTactic(model: ArchitectureModel, request: TacticRequest, nam
   const after = copyModel(model);
   const edits: TacticEdit[] = [];
   for (const operation of definition.operations) applyOperation(after, request, operation, edits);
-  const postconditions = [...validateModel(after), ...validateRouting(after)];
+  const postconditions = [...validateFlatModel(after), ...validateRouting(after)];
   if (postconditions.length) throw new TacticApplicationError(postconditions);
   return snapshot({ id: request.id, before: copyModel(model), after, edits, consequences: materializeConsequences(model, request, definition) });
 }

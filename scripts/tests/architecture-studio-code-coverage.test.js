@@ -29,12 +29,14 @@ const drawnOnly = {
   'workload-target': 'where a workload arrives: the workload’s comment at the arriving handler says so',
   'workload-completion': 'where a workload completes: the workload’s comment at the completing output says so',
   'workload-assertion': 'a further check of a workload: the workload’s comment states its response measure',
+  generalization: 'the line from an event type to a parent: the child’s declaration names the parent',
   context: 'a read-only copy of the architecture’s wiring that Workloads draws for orientation, not an element',
   'network-settings': 'the network’s shared settings: a simulator assumption the code leaves out, as its header says;'
     + ' each network element that carries traffic states its own values',
 };
 
-const unitKinds = ['component-class', 'assembly-class', 'wiring', 'connector-class', 'policy-class', 'comment-block'];
+const unitKinds = ['component-class', 'assembly-class', 'wiring', 'connector-class', 'policy-class', 'comment-block',
+  'event-type'];
 const memberKinds = ['input', 'handler', 'output', 'state', 'comment', 'creation', 'binding', 'compose', 'role', 'watch', 'periodic'];
 
 /** Every diagram view the editor can open on a design: Availability too, which alone shows a design's monitoring. */

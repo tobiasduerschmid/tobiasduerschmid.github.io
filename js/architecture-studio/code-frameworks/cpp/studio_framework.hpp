@@ -67,6 +67,36 @@ struct Event {
 /** An event on its way. It is shared, since a connector may hand one item to several receivers. */
 using Item = std::shared_ptr<const Event>;
 
+/** An event type of a design's hierarchy, as the design's code declares it (`declare_event`): its direct parents,
+    whether an event is one, and how to make one for the request another event belongs to. C++ cannot read a
+    struct's bases at run time, so the declaration states them. */
+struct EventType {
+    std::vector<std::type_index> parents;
+    std::function<bool(const Event&)> holds;
+    std::function<Item(const Event&)> make;
+};
+
+/** Every event type the design's code declared, by type. */
+inline std::map<std::type_index, EventType>& event_types() {
+    static std::map<std::type_index, EventType> declared;
+    return declared;
+}
+
+/** Declares the event type T with its parents, for a Join to find the type every branch is. */
+template <class T, class... Parents>
+bool declare_event() {
+    event_types().insert_or_assign(std::type_index(typeid(T)), EventType{
+        {std::type_index(typeid(Parents))...},
+        [](const Event& event) { return dynamic_cast<const T*>(&event) != nullptr; },
+        [](const Event& facts) {
+            auto made = std::make_shared<T>();
+            made->request_class = facts.request_class;
+            made->request_id = facts.request_id;
+            return Item(std::move(made));
+        }});
+    return true;
+}
+
 /** An item with the call its request is part of, if any. Buffers and the items on their way keep the two together,
     so that whoever hands the item on later acts for that call, and a reply still finds its caller. */
 struct Carried {
@@ -295,10 +325,28 @@ struct Input {
     std::function<void(const Item&)> handle;
 };
 
+/** The item the handler running on this thread takes, if any: a send of it passes it on as it is. */
+inline thread_local const Item* handled_item = nullptr;
+
+/** Marks `item` as the one handled while it lives, restoring the outer one after. */
+class Handling {
+public:
+    explicit Handling(const Item& item) : outer_(handled_item) { handled_item = &item; }
+    ~Handling() { handled_item = outer_; }
+    Handling(const Handling&) = delete;
+    Handling& operator=(const Handling&) = delete;
+
+private:
+    const Item* outer_;
+};
+
 template <class C, class Owner, class E>
 Input port(C& component, void (Owner::*handler)(const E&)) {
     C* self = &component;
-    return {self, [self, handler](const Item& item) { (self->*handler)(dynamic_cast<const E&>(*item)); }};
+    return {self, [self, handler](const Item& item) {
+        Handling handling(item);
+        (self->*handler)(dynamic_cast<const E&>(*item));
+    }};
 }
 // endregion
 
@@ -618,14 +666,21 @@ class Output : public AnyOutput {
 public:
     using AnyOutput::AnyOutput;
 
-    void send(const E& item) { send_item(std::make_shared<const E>(item)); }
+    /** Send an event: the item being handled passes on as it is, of its own event type, which may be a subtype of E;
+        any other event is sent as a copy. */
+    void send(const E& item) {
+        const bool handled = handled_item && dynamic_cast<const void*>(handled_item->get()) == dynamic_cast<const void*>(&item);
+        send_item(handled ? *handled_item : std::make_shared<const E>(item));
+    }
 };
 // endregion
 
 // region studio:element:join Join
-/** Releases one item per original request once every attached branch has arrived: the item that completed the set,
-    which is of the event type the branches send. The branches of one request share its `request_id`. A branch that
-    arrives twice counts once, and a set still incomplete after `timeout_ms` is dropped. */
+/** Releases one item per original request once every attached branch has arrived: the item that completed the set.
+    Where the branches carry different event types of the declared hierarchy (`declare_event`), it is a new event of
+    their join, the one most specific type every branch is, for the same request; with no such type, of the type of
+    the role that delivers it (`fallback`), else the item as it is. The branches of one request share its
+    `request_id`. A branch that arrives twice counts once, and a set still incomplete after `timeout_ms` is dropped. */
 class Join {
 public:
     struct Parameters {
@@ -640,7 +695,8 @@ public:
 
     /** Count `branch` in the set of its request: the item to release once every one of `branches` has arrived, else
         nothing. `timers` drops a set it opens if it is still incomplete after `timeout_ms`. */
-    Item arrive(const void* branch, const Item& item, const std::vector<const void*>& branches, Timers& timers) {
+    Item arrive(const void* branch, const Item& item, const std::vector<const void*>& branches, Timers& timers,
+                std::optional<std::type_index> fallback = std::nullopt) {
         std::scoped_lock lock(mutex_);
         std::shared_ptr<Set>& set = sets_[item->request_id];
         if (!set) {
@@ -648,10 +704,16 @@ public:
             timers.at(SteadyClock::now() + millis(timeout_ms),
                       [this, key = item->request_id, opened = std::weak_ptr<Set>(set)] { expire(key, opened); });
         }
-        set->arrived.insert(branch);
+        if (set->arrived.insert(branch).second) set->items.push_back(item);
         if (set->arrived.size() < branches.size()) return nullptr;
+        const std::vector<Item> items = std::move(set->items);
         sets_.erase(item->request_id);
-        return item;
+        const std::optional<std::type_index> joined = joined_type(items);
+        const std::optional<std::type_index> released = joined ? joined : fallback;
+        const auto declared = released ? event_types().find(*released) : event_types().end();
+        const Event& last = *item;
+        if (declared == event_types().end() || std::type_index(typeid(last)) == *released) return item;
+        return declared->second.make(last);
     }
 
     /** How many sets were dropped at their timeout. */
@@ -663,7 +725,35 @@ public:
 private:
     struct Set {
         std::set<const void*> arrived;
+        std::vector<Item> items;
     };
+
+    /** Whether the declared type `type` is `general` or one of its subtypes. */
+    static bool is_subtype(std::type_index type, std::type_index general) {
+        if (type == general) return true;
+        const auto found = event_types().find(type);
+        if (found == event_types().end()) return false;
+        return std::any_of(found->second.parents.begin(), found->second.parents.end(),
+                           [&](std::type_index parent) { return is_subtype(parent, general); });
+    }
+
+    /** The one most specific declared type every item is, if there is exactly one. */
+    static std::optional<std::type_index> joined_type(const std::vector<Item>& items) {
+        std::vector<std::type_index> common;
+        for (const auto& [type, declared] : event_types()) {
+            if (std::all_of(items.begin(), items.end(), [&](const Item& each) { return declared.holds(*each); })) {
+                common.push_back(type);
+            }
+        }
+        std::vector<std::type_index> minimal;
+        for (std::type_index type : common) {
+            if (std::none_of(common.begin(), common.end(),
+                             [&](std::type_index other) { return other != type && is_subtype(other, type); })) {
+                minimal.push_back(type);
+            }
+        }
+        return minimal.size() == 1 ? std::optional(minimal.front()) : std::nullopt;
+    }
 
     /** Drop the set the timer was started for, not a later set of the same request id. */
     void expire(int key, const std::weak_ptr<Set>& opened) {
@@ -821,6 +911,7 @@ struct Attachment {
     std::optional<Buffer> buffer;
     std::optional<Transfer> transfer;
     std::deque<InTransit> in_transit;
+    std::optional<std::type_index> event = std::nullopt;  // the role's event type, where a Join needs it
 };
 
 /** A role of a connector. A sender attaches an output to an input role, a receiver an input port to an output
@@ -832,6 +923,10 @@ public:
 
     void attach(AnyOutput& sender);
     void attach(const Input& receiver, std::optional<std::string> match = std::nullopt);
+    /** A receiver of a connector with a Join names the role's event type (`event`), which the Join releases where
+        the branches' types have no one join. */
+    void attach(const Input& receiver, std::type_index event);
+    void attach(const Input& receiver, std::optional<std::string> match, std::type_index event);
 
 private:
     Connector& connector_;
@@ -1107,6 +1202,13 @@ public:
         output.add_sink([this, sender = &output](const Item& item) { offer(item, sender); });
     }
 
+    /** The event type of the role that the receiver attached last attaches to: a Join releases it where no one join
+        exists. */
+    void name_event(std::type_index event) {
+        std::scoped_lock lock(mutex_);
+        if (!receivers_.empty()) receivers_.back().event = event;
+    }
+
     virtual void add_receiver(const Input& port, std::optional<std::string> match, Phase phase = Phase::request) {
         {
             std::scoped_lock lock(mutex_);
@@ -1370,7 +1472,12 @@ private:
             std::scoped_lock lock(mutex_);
             branches.assign(senders_.begin(), senders_.end());
         }
-        const Item complete = pipeline_.join->arrive(sender, item, branches, timers_);
+        std::optional<std::type_index> role_event;
+        {
+            std::scoped_lock lock(mutex_);
+            if (!receivers_.empty()) role_event = receivers_.front().event;
+        }
+        const Item complete = pipeline_.join->arrive(sender, item, branches, timers_, role_event);
         if (!complete) return;
         for (Attachment* receiver : chosen(*complete)) pipeline_.deliver(receiver->port, complete);
     }
@@ -1425,6 +1532,15 @@ inline void Role::attach(AnyOutput& sender) {
 inline void Role::attach(const Input& receiver, std::optional<std::string> match) {
     if (direction_ != Direction::output) throw std::logic_error("An input port attaches to an output role.");
     connector_.add_receiver(receiver, std::move(match), phase_);
+}
+
+inline void Role::attach(const Input& receiver, std::type_index event) {
+    attach(receiver, std::nullopt, event);
+}
+
+inline void Role::attach(const Input& receiver, std::optional<std::string> match, std::type_index event) {
+    attach(receiver, std::move(match));
+    connector_.name_event(event);
 }
 // endregion
 

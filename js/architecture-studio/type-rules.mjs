@@ -4,6 +4,7 @@
 // card says of its responsibilities, as a CRC card does: its purpose, what it must know, do or decide, and the types
 // it works with. Pure: the model in, records and text out; type-rule-edits.mjs and type-responsibility-edits.mjs
 // hold the edits.
+import { eventTypeOrder } from './analysis.mjs';
 import { authoredScopes } from './diagram-edit-utils.mjs';
 import { isMonitoringConnector, isMonitoringTypePort } from './monitoring-filter.mjs';
 import { isWatchPort } from './watch-edits.mjs';
@@ -20,10 +21,13 @@ const monitoringTag = ' (monitoring)';
 /** What a monitoring rule or port says, and why an edit of one is refused: Availability edits it. */
 export const managedByWatchdog = 'Managed by its watchdog. Edit it in Availability.';
 
-/** A handler's guard, as its rule line and the type's diagram caption it: 'state = Open, request class = stage', or ''. */
+/**
+ * A handler's guard, as its rule line and the type's diagram caption it, in the order a rule is chosen by:
+ * 'state = Open, is Failed, request class = stage', or ''.
+ */
 export function guardText(handler) {
-  return [handler.state && `state = ${handler.state}`, handler.requestClass && `request class = ${handler.requestClass}`]
-    .filter(Boolean).join(', ');
+  return [handler.state && `state = ${handler.state}`, handler.event && `is ${handler.event}`,
+    handler.requestClass && `request class = ${handler.requestClass}`].filter(Boolean).join(', ');
 }
 
 /**
@@ -35,31 +39,72 @@ export function isMonitoringPort(model, type, portId) {
   return isWatchPort(model, { type: type.id }, portId) || isMonitoringTypePort(model, type.id, portId);
 }
 
-function outcomeOf(outcome, index) {
+/**
+ * The event types a rule for an input of `inputEvent` can be for, besides any: every type that only some messages at
+ * the input can be. A supertype of the input's type is none of these, since every message there is one. Empty for a
+ * type with no subtype and no type that shares one with it.
+ */
+export function ruleEventChoices(order, inputEvent) {
+  return order.types.filter(type => !order.isA(inputEvent, type) && order.canOccurTogether(type, inputEvent));
+}
+
+/** The types a rule for `inputEvent` guarded by `event` (none: any) handles. */
+function handledTypes(order, inputEvent, event) {
+  return [inputEvent, ...order.types].filter(type => order.isA(type, inputEvent) && (!event || order.isA(type, event)));
+}
+
+/**
+ * Each send of an outcome: its output and the output's event type (`event`), the type it is stated to send as (`as`,
+ * or null), the more specific types it may state (`asChoices`, the output's subtypes), and what it sends without one (`sentAs`): 'as received' when every type the rule
+ * handles is already one of the output's, since the message then moves on unchanged, else 'as <output type>'.
+ */
+function sendsOf(outcome, type, handled, order) {
+  return outcome.emit.map(output => {
+    const event = type.outputs.find(port => port.id === output)?.event;
+    const passes = handled.every(item => order.conforms(item, event));
+    return {
+      output, event, as: outcome.emitAs?.[output] ?? null, sentAs: passes ? 'as received' : `as ${event}`,
+      asChoices: event === undefined ? [] : order.subtypes(event),
+    };
+  });
+}
+
+function outcomeOf(outcome, index, sends) {
   return {
-    index, share: outcome.probability, durationMs: outcome.durationMs, sends: [...outcome.emit],
+    index, share: outcome.probability, durationMs: outcome.durationMs, sends,
     nextState: outcome.nextState ?? null, timers: (outcome.timers ?? []).map(({ input, delayMs }) => ({ input, delayMs })),
   };
 }
 
-/** One rule per handler of the type, in handler order. */
+/**
+ * One rule per handler of the type, in handler order: the input and its event type (`inputEvent`), the event type the
+ * rule is for (`event`, or null for any) with the other types it could be for (`eventChoices`), its guard as text, and
+ * its outcomes with their sends.
+ */
 export function typeRules(model, type) {
+  const order = eventTypeOrder(model);
   return type.handlers.map((handler, index) => {
     const sent = new Set(handler.outcomes.flatMap(outcome => outcome.emit));
+    const inputEvent = type.inputs.find(port => port.id === handler.input)?.event;
+    const handled = handledTypes(order, inputEvent, handler.event);
     return {
-      handler: index, input: handler.input, event: type.inputs.find(port => port.id === handler.input)?.event,
+      handler: index, input: handler.input, inputEvent, event: handler.event ?? null,
+      eventChoices: inputEvent === undefined ? [] : ruleEventChoices(order, inputEvent),
       guard: guardText(handler), monitoring: isMonitoringPort(model, type, handler.input),
-      outcomes: handler.outcomes.map(outcomeOf),
+      outcomes: handler.outcomes.map((outcome, position) => outcomeOf(outcome, position, sendsOf(outcome, type, handled, order))),
       routed: (type.routes ?? []).filter(route => sent.has(route.output)).map(({ output, policy }) => ({ output, policy })),
     };
   });
 }
 
+/** The output ids of an outcome's sends, as a line reads them: 'charged, mail', or 'nothing'. */
+export const sentOutputs = outcome => outcome.sends.map(send => send.output).join(', ') || 'nothing';
+
 /** A rule as one line: 'charge → 250 ms → charged', or 'notify → 2 outcomes, mean 160 ms' for several outcomes. */
 export function ruleLine(rule) {
   const { outcomes } = rule;
   const result = outcomes.length === 1
-    ? `${ms(outcomes[0].durationMs)} → ${outcomes[0].sends.join(', ') || 'nothing'}`
+    ? `${ms(outcomes[0].durationMs)} → ${sentOutputs(outcomes[0])}`
     : `${outcomes.length} outcomes, mean ${ms(outcomes.reduce((sum, item) => sum + item.share * item.durationMs, 0))}`;
   return `${rule.guard ? `[${rule.guard}] ` : ''}${rule.input} → ${result}`;
 }

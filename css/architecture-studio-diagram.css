@@ -324,6 +324,15 @@ html.dark-mode .architecture-studio {
   stroke-linejoin: round;
 }
 
+/* UML's generalization: a hollow triangle at the parent, outlined in the wire and filled with the paper, so it reads
+   as hollow on the canvas in light, dark and print (the theme sets both colours). */
+.architecture-studio .studio-diagram-generalization {
+  fill: var(--diagram-paper);
+  stroke: var(--diagram-wire);
+  stroke-width: 1.5;
+  stroke-linejoin: miter;
+}
+
 .architecture-studio .studio-diagram-route-hit {
   stroke: transparent;
   stroke-width: 13;
@@ -572,6 +581,17 @@ html.dark-mode .architecture-studio {
 .architecture-studio .studio-diagram-properties .studio-field-grid { grid-template-columns: minmax(0, 1fr); }
 .architecture-studio .studio-diagram-properties .studio-form-card { border-color: var(--studio-panel-edge); }
 .architecture-studio .studio-diagram-properties .studio-subgroup legend { background: transparent; color: var(--studio-text); }
+/* A workload's arrival mix: one boxed row per event type, its type and share side by side where they fit. The border token
+   follows the light and dark themes; print shows the Studio's summary, not its Properties. */
+.architecture-studio .studio-mix-row {
+  margin-block: .45em 0;
+  padding: .3em .55em .45em;
+  border: 1px dashed var(--studio-border);
+  border-radius: .3em;
+}
+.architecture-studio .studio-diagram-properties .studio-mix-row .studio-field-grid {
+  grid-template-columns: repeat(auto-fit, minmax(9em, 1fr));
+}
 .architecture-studio .studio-notation-key { margin-block-start: .55em; }
 .architecture-studio .studio-notation-key p { margin-block: .3em 0; }
 

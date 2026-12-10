@@ -1,5 +1,6 @@
 // Describe a workload in the words of a quality-attribute scenario: stimulus, artifact,
 // response and response measure. The document keeps one stored interval; the rate is derived.
+import { withArticle } from './event-type-edits.mjs';
 
 /** Arrival patterns in the course's words, over the unchanged schedule values. */
 export const arrivalPatternLabels = {
@@ -67,15 +68,27 @@ function plural(noun) {
   return `${noun}s`;
 }
 
+/** A list in words: "a", "a and b", "a, b and c". */
+function listed(items) {
+  return items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items.at(-1)}` : items.join('');
+}
+
+/** An arrival mix as its shares in words: "80% SmallUpload and 20% LargeUpload". */
+export function mixText(mix) {
+  return listed(mix.map(({ event, share: fraction }) => `${share.format(Number((fraction * 100).toPrecision(12)))}% ${event}`));
+}
+
 function stimulus(workload, event) {
-  const { schedule, target, startMs, intervalMs } = workload;
-  if (schedule === 'once') return `One ${event} arrives at ${target} at ${milliseconds(startMs)}.`;
+  const { schedule, target, startMs, intervalMs, mix } = workload;
+  // Arrivals of several types name their shares after when they arrive.
+  const types = mix?.length > 1 ? `, ${mixText(mix)}` : '';
+  if (schedule === 'once') return `One ${event} arrives at ${target} at ${milliseconds(startMs)}${types}.`;
   const every = isPositive(intervalMs) ? `every ${milliseconds(intervalMs)} (${rate(intervalMs)} per second)` : unsetRate;
   if (schedule === 'poisson') {
     const many = event === 'request' ? 'Requests' : plural(event);
-    return `${many} arrive at ${target} at random, ${isPositive(intervalMs) ? `on average ${every}` : every}.`;
+    return `${many} arrive at ${target} at random, ${isPositive(intervalMs) ? `on average ${every}` : every}${types}.`;
   }
-  return `One ${event} arrives at ${target} ${every}.`;
+  return `One ${event} arrives at ${target} ${every}${types}.`;
 }
 
 function arrivalWindow({ schedule, startMs, untilMs }) {
@@ -91,10 +104,12 @@ function arrivalWindow({ schedule, startMs, untilMs }) {
  * @param eventOf maps an input address to its event type, or returns undefined when it is unknown.
  */
 export function workloadSentence(workload, eventOf) {
-  const event = eventOf(workload.target) ?? 'request';
+  // A mix of one type is the type every arrival has.
+  const event = (workload.mix?.length === 1 ? workload.mix[0].event : eventOf(workload.target)) ?? 'request';
   const percent = onTimePercent(workload);
   const subject = percent < 100 ? `At least ${share.format(percent)}%` : workload.schedule === 'once' ? 'It' : 'Each';
-  const measure = `${subject} must reach ${workload.completion} within ${milliseconds(workload.deadlineMs)}.`;
+  const completes = workload.completionEvent ? ` as ${withArticle(workload.completionEvent)}` : '';
+  const measure = `${subject} must reach ${workload.completion}${completes} within ${milliseconds(workload.deadlineMs)}.`;
   const requestClass = workload.requestClass ? ` Requests carry the class ${workload.requestClass}.` : '';
   return `${stimulus(workload, event)} ${measure}${arrivalWindow(workload)}${requestClass}`;
 }

@@ -310,6 +310,10 @@ body.sebook-layout #main-content .architecture-studio :is(.studio-panel > h2, .s
     overflow-wrap: anywhere;
     min-inline-size: 7em;
   }
+  /* Event type names are identifiers, and "45 of 96 (47%)" is one reading: broken, they read as two, so their table
+     scrolls instead. */
+  :is(#main-content, html) .architecture-studio .studio-table-whole-names :is(th, td):first-child { overflow-wrap: normal; }
+  :is(#main-content, html) .architecture-studio .studio-table-whole-names :is(tbody th, td) { white-space: nowrap; }
 }
 
 .architecture-studio .studio-result-overview {

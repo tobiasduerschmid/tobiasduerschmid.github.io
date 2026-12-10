@@ -29,13 +29,15 @@ export function scenarioBinding(model, scenario) {
 
 // Internal observation names cannot collide with a legal milestone ID. Sharing them across scenarios lets
 // students compare different thresholds without sampling twice or changing the workload's own deadline.
+// A deadline at the completion output counts what completes a request there: emissions of the completion type.
 function extraDeadline(workload, scenario) {
   if (scenario.metric !== 'on-time' || scenario.workload !== workload.id || !scenario.deadlineMs) return;
   const milestone = workload.observations?.find(item => item.id === scenario.milestone);
   if (scenario.milestone && !milestone) return;
   if (scenario.deadlineMs === (milestone?.deadlineMs ?? workload.deadlineMs)) return;
   return {
-    ...milestone, id: '@' + (scenario.milestone ?? '') + ':' + scenario.deadlineMs,
+    ...(milestone ?? (workload.completionEvent !== undefined && { event: workload.completionEvent })),
+    id: '@' + (scenario.milestone ?? '') + ':' + scenario.deadlineMs,
     output: milestone?.output ?? workload.completion, deadlineMs: scenario.deadlineMs,
   };
 }

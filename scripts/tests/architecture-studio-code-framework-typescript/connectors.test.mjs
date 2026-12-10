@@ -564,6 +564,63 @@ test('one release per request once every branch arrived', async () => {
   assert.equal(receiver.received.length, 1, 'a set still incomplete at the timeout is dropped');
 });
 
+/** Replies of a design whose event types form a hierarchy: Stored and Failed are Replies, TimedOut is a Failed. */
+class ReplyEvent { constructor(facts = {}) { Object.assign(this, facts); } }
+class Stored extends ReplyEvent {}
+class Failed extends ReplyEvent {}
+class TimedOut extends Failed {}
+
+test('branches of different event types release one event of their join', async () => {
+  const { left, right, receiver } = joined(200);
+  await left(new Stored({ requestId: 3, requestClass: 'photo' }));
+  await right(new TimedOut({ requestId: 3, requestClass: 'photo' }));
+  await until(() => receiver.received.length > 0);
+  const [released] = receiver.received;
+  assert.equal(released.constructor, ReplyEvent, 'Stored and TimedOut are both Replies, and nothing more specific');
+  assert.deepEqual([released.requestId, released.requestClass], [3, 'photo']);
+
+  await left(new Failed({ requestId: 4 }));
+  await right(new TimedOut({ requestId: 4 }));
+  await until(() => receiver.received.length > 1);
+  assert.equal(receiver.received[1].constructor, Failed, 'a TimedOut is a Failed, so the join is Failed');
+});
+
+test('branches with no one join release an event of the role that delivers', async () => {
+  const { alsoIs } = await loadFramework();
+  class Large extends ReplyEvent {}
+  class LargeFailure extends Large {}
+  class LargeAlarm extends Large {}
+  class Odd extends LargeFailure {}
+  class Even extends LargeFailure {}
+  alsoIs(Odd, LargeAlarm);
+  alsoIs(Even, LargeAlarm);
+  // Odd and Even are both a LargeFailure and a LargeAlarm, neither of which is the other: no one join.
+  const join = new CorrelatedJoin({ timeoutMs: 200 });
+  const [left, right] = [Output(), Output()];
+  const receiver = new Sink();
+  join.branch.attach(left);
+  join.branch.attach(right);
+  join.complete.attach(receiver.onItem, { event: Large });
+  await left(new Odd({ requestId: 5, requestClass: 'photo' }));
+  await right(new Even({ requestId: 5, requestClass: 'photo' }));
+  await until(() => receiver.received.length > 0);
+  const [released] = receiver.received;
+  assert.equal(released.constructor, Large, 'the complete role carries Large');
+  assert.deepEqual([released.requestId, released.requestClass], [5, 'photo']);
+});
+
+test('alsoIs gives an event type a further parent that instanceof sees', async () => {
+  const { alsoIs } = await loadFramework();
+  class Large {}
+  class Alert {}
+  class LargeAlert extends Large {}
+  class Urgent extends LargeAlert {}
+  alsoIs(LargeAlert, Alert);
+  assert.ok(new LargeAlert() instanceof Alert && new Urgent() instanceof Alert, 'a further parent, also for subtypes');
+  assert.ok(new LargeAlert() instanceof Large, 'the class it extends still holds');
+  assert.ok(!(new Large() instanceof Alert), 'the parent does not make its other subtypes an Alert');
+});
+
 test('a set is complete when every branch arrived, not when enough items did', async () => {
   const { left, receiver } = joined(200);
   await left(notice('left', { requestId: 7 }));

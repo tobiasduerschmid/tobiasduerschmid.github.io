@@ -1,4 +1,5 @@
-import { siteTable, usesSites } from './analysis.mjs';
+import { eventTypeOrder, siteTable, usesSites } from './analysis.mjs';
+import { eventTypePayload, payloadText, shownEventTypes } from './event-type-edits.mjs';
 import { fieldGrid, idOptions, node, numberField, readFields, selectField, setOptions, subgroup, wrapField } from './editor-forms.mjs';
 import { identifierField } from './diagram-properties-controls.mjs';
 import { addFieldHint, studioHint } from './editor-hints.mjs';
@@ -80,7 +81,18 @@ function linkProperties(form, link, model) {
 function knownEvents(model) {
   const componentEvents = model.types.flatMap(type => [...type.inputs, ...type.outputs].map(port => port.event));
   const connectorEvents = (model.connectorTypes ?? []).flatMap(type => type.roles.map(role => role.event));
-  return [...new Set([...componentEvents, ...connectorEvents, ...Object.keys(model.eventSizes ?? {})])].sort((a, b) => a.localeCompare(b));
+  return [...new Set([...componentEvents, ...connectorEvents, ...Object.keys(model.eventSizes ?? {}), ...shownEventTypes(model)])]
+    .sort((a, b) => a.localeCompare(b));
+}
+
+/** A blank size of a type that inherits one says so, as the field's description. */
+function describeInherited(field, model, order, event) {
+  const payload = eventTypePayload(model, event, order);
+  if (payload.inherited === undefined && !payload.conflict) return;
+  const help = node('p', `Blank: ${payloadText(payload)}.`, 'studio-help');
+  help.id = `${field.control.id}-inherited`;
+  field.control.setAttribute('aria-describedby', help.id);
+  field.wrapper.append(help);
 }
 
 const networkModels = [{ value: 'sites', label: 'Sites' }, { value: 'explicit', label: 'Explicit links' }];
@@ -106,9 +118,12 @@ function settingsProperties(form, model) {
   form.append(node('p', usesSites(model)
     ? 'Events on the same device stay local. Between devices of one site, a message takes the sender’s outgoing lane and the site’s delay. Between sites, it also crosses each site link on the quickest chain.'
     : 'Events on the same device stay local. For a transfer between devices, connect a Network output to a Network input. A return trip needs a route back.', 'studio-help'));
-  const fields = Object.fromEntries(knownEvents(model).map(event => [event,
-    numberField(`${event} size (bytes)`, model.eventSizes?.[event], { integer: true, optional: true, max: 1e9 }),
-  ]));
+  const order = eventTypeOrder(model);
+  const fields = Object.fromEntries(knownEvents(model).map(event => {
+    const field = numberField(`${event} size (bytes)`, model.eventSizes?.[event], { integer: true, optional: true, max: 1e9 });
+    describeInherited(field, model, order, event);
+    return [event, field];
+  }));
   const sizes = subgroup('Event sizes');
   sizes.querySelector('legend').after(studioHint('network'));
   sizes.append(node('p', `A blank size uses ${defaultSizeClass.bytes} bytes. Enter 0 for an event with no bytes to transmit.`, 'studio-help'), fieldGrid(fields));

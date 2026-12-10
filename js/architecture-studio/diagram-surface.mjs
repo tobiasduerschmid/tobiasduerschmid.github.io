@@ -2,7 +2,7 @@ import { createDiagramPointerDriver } from './diagram-surface-gestures.mjs';
 import { portMismatch } from './diagram-port-contract.mjs';
 import { showAttachmentChooser } from './diagram-surface-chooser.mjs';
 import { containDeploymentItems, deploymentDropHost, hostLocalPlacement } from './diagram-surface-containment.mjs';
-import { diagramBounds, diagramBoxes, diagramGripPosition, diagramLabelBox, diagramPlacement, diagramPlacementOutline, diagramPosition, diagramRoute, diagramRouteLabel, portAlignmentShifts, sharedArea } from './diagram-surface-layout.mjs';
+import { diagramBounds, diagramBoxes, diagramGripPosition, diagramLabelBox, diagramPlacement, diagramPlacementOutline, diagramPosition, diagramRoute, diagramRouteLabel, diagramUpwardRoute, portAlignmentShifts, sharedArea, upwardLineEnds } from './diagram-surface-layout.mjs';
 import {
   diagramEdge, diagramEndpointKey, diagramLayers, diagramNode, diagramOverlay, markProposalEdge,
 } from './diagram-surface-markup.mjs';
@@ -71,7 +71,7 @@ function sharesEndpoint(first, second) {
 function wireLanes(routes) {
   const corridors = new Map();
   for (const { edge, from, to } of routes) {
-    if (to.x - from.x < 42) continue;
+    if (to.x - from.x < 42 || edge.layout === 'upward') continue;
     const corridor = `${Math.round(from.x)}:${Math.round(to.x)}`;
     if (!corridors.has(corridor)) corridors.set(corridor, { width: to.x - from.x, groups: new Map() });
     const { groups } = corridors.get(corridor);
@@ -101,7 +101,8 @@ function wireLanes(routes) {
  * update(graph, { rows }) shows overlay rows (a Map from node ID to `{ kind, text, target?, action? }[]`)
  * at the end of each card; activating a row with a target calls follow(target). A palette choice shows
  * paletteChoice(id) and reports a change with choosePalette(id, value). onZoom(scale) reports a new zoom, and
- * onCamera() every pan or zoom, after which boxOnScreen(id) gives a card's new place.
+ * onCamera() every pan or zoom, after which boxOnScreen(id) gives a card's new place. eventOrder() gives the design's
+ * event type order, by which a refusal names the more general or more specific types a port would need.
  */
 export function mountDiagramSurface(viewport, callbacks, { readOnly = false } = {}) {
   const document = viewport.ownerDocument;
@@ -475,7 +476,7 @@ export function mountDiagramSurface(viewport, callbacks, { readOnly = false } = 
    * with them. Only wires between facing card sides count: the others turn corners anyway.
    */
   function alignPorts(routes) {
-    const wires = routes.filter(({ edge, from, to }) => edge.from.node !== edge.to.node &&
+    const wires = routes.filter(({ edge, from, to }) => edge.from.node !== edge.to.node && edge.layout !== 'upward' &&
       (edge.layout === 'return' ? from.x - to.x : to.x - from.x) >= 42)
       .map(({ edge, from, to }) => ({ from: { node: edge.from.node, y: from.y }, to: { node: edge.to.node, y: to.y } }));
     const fixed = new Set([...cards.values()].filter(item => item.contained?.length).map(item => item.node.id));
@@ -496,14 +497,21 @@ export function mountDiagramSurface(viewport, callbacks, { readOnly = false } = 
   function drawPositions() {
     for (const [id, box] of boxes) boxes.set(id, unshifted(box));
     for (const [id, box] of boxes) setPosition(cards.get(id).card, box.local ?? box);
+    // An upward line (a generalization) leaves its child's top edge and enters its parent's bottom edge, each line at
+    // its own point.
+    const upwardEnds = upwardLineEnds([...edges.values()].map(({ edge }) => edge)
+      .filter(edge => edge.layout === 'upward' && boxes.has(edge.from.node) && boxes.has(edge.to.node))
+      .map(edge => ({ id: edge.id, from: edge.from.node, to: edge.to.node })), boxes);
     const routes = [];
     for (const item of edges.values()) {
       const { edge, control } = item;
       if (['containment', 'internal'].includes(edge.presentation)) continue;
-      // A return row runs right to left: it leaves its source's left side and enters its target's right side.
+      // A return row runs right to left: it leaves its source's left side and enters its target's right side. An upward
+      // line (a generalization) runs between the points upwardLineEnds gave it.
       const returning = edge.layout === 'return';
-      const from = anchor(edge.from, returning ? 'input' : 'output');
-      const to = anchor(edge.to, returning ? 'output' : 'input');
+      const upward = edge.layout === 'upward' && upwardEnds.get(edge.id);
+      const from = upward ? upward.from : anchor(edge.from, returning ? 'input' : 'output');
+      const to = upward ? upward.to : anchor(edge.to, returning ? 'output' : 'input');
       control.hidden = !from || !to || (edge.readOnly && !edge.label && !edge.proposalChange);
       if (from && to) routes.push({ ...item, from, to });
     }
@@ -526,8 +534,9 @@ export function mountDiagramSurface(viewport, callbacks, { readOnly = false } = 
       const firstElbow = filteredSources.has(diagramEndpointKey(edge.from)) ? .28 : undefined;
       const avoidTracks = to.x - from.x < 42 ? drawn.filter(item => !sharesEndpoint(edge, item.edge))
         .flatMap(item => item.shape.segments) : [];
-      const shape = diagramRoute(from, to, boxes.get(edge.from.node), boxes.get(edge.to.node),
-        { offset, obstacles, avoidTracks, laneShift: shifts.get(edge.id), firstElbow });
+      const shape = edge.layout === 'upward' ? diagramUpwardRoute(from, to, obstacles)
+        : diagramRoute(from, to, boxes.get(edge.from.node), boxes.get(edge.to.node),
+          { offset, obstacles, avoidTracks, laneShift: shifts.get(edge.id), firstElbow });
       route.setAttribute('d', shape.path);
       hit.setAttribute('d', shape.path);
       if (selection?.kind === 'edge' && selection.id === edge.id) {
@@ -627,7 +636,8 @@ export function mountDiagramSurface(viewport, callbacks, { readOnly = false } = 
     const direction = first.port.direction === 'output' ? 'input' : 'output';
     const anchor = namedEndpoint(first.endpoint, cards);
     const subject = cards.get(first.endpoint.node).node.kind === 'connector-instance' ? `Connector role ${anchor}` : `A connection at ${anchor}`;
-    const mismatch = portMismatch(subject, direction, first.port.event, namedEndpoint(second.endpoint, cards), second.port);
+    const mismatch = portMismatch(subject, direction, first.port.event, namedEndpoint(second.endpoint, cards), second.port,
+      callbacks.eventOrder?.());
     if (first.port.direction === second.port.direction) return { issue: mismatch };
     const [output, input] = first.port.direction === 'output' ? [first, second] : [second, first];
     const { endpoint: from } = output;
@@ -1188,12 +1198,12 @@ export function mountDiagramSurface(viewport, callbacks, { readOnly = false } = 
     const captions = new Set();
     if (graph.notation === 'deployment') containDeploymentItems(document, cards);
     for (const edge of graph.edges) {
-      const name = `${edge.label || 'Transition'}: ${namedEndpoint(edge.from, cards)} to ${namedEndpoint(edge.to, cards)}`;
+      const name = edge.name ?? `${edge.label || 'Transition'}: ${namedEndpoint(edge.from, cards)} to ${namedEndpoint(edge.to, cards)}`;
       const pair = JSON.stringify([edge.from.node, edge.to.node]);
       const index = parallel.get(pair) ?? 0;
       parallel.set(pair, index + 1);
       const drawnEdge = readOnly && edge.rewire ? { ...edge, rewire: [] } : edge;
-      const item = { ...diagramEdge(document, layers.markerId, drawnEdge, name), offset: index * 26 };
+      const item = { ...diagramEdge(document, layers.markerIds, drawnEdge, name), offset: index * 26 };
       const caption = sharedCaption(edge);
       if (!edge.proposalChange && (edge.caption === false || (caption && captions.has(caption.key)))) {
         item.control.dataset.branch = caption?.branch ?? 'destination';

@@ -1,4 +1,4 @@
-import { validateArchitecture } from './analysis.mjs';
+import { eventTypeOrder, validateArchitecture } from './analysis.mjs';
 import { connectorScopeIds } from './diagram-connectors.mjs';
 import { unusedId } from './diagram-edit-utils.mjs';
 import { diagramScope } from './diagram-projection.mjs';
@@ -16,11 +16,16 @@ export function duplicateDiagramComponent(model, view, member) {
   return { model: next, select: { kind: 'node', id: `instance:${id}` } };
 }
 
-function interfaceIssue(type, usedPorts, current) {
+/**
+ * Whether `type` keeps the used ports: each under its id, with a type that still meets what it is connected to. A port
+ * of the same event type always does. With declared event types any other type is left to the design's validation,
+ * which checks every connection, attachment and boundary of the port by the order; without them it must be the same.
+ */
+function interfaceIssue(type, usedPorts, current, order) {
   for (const [direction, port] of usedPorts) {
-    if (!type[direction].some(candidate => candidate.id === port.id && candidate.event === port.event)) {
-      return `Needs ${direction === 'inputs' ? 'input' : 'output'} ${port.id} (${port.event}).`;
-    }
+    const side = direction === 'inputs' ? 'input' : 'output';
+    const replacement = type[direction].find(candidate => candidate.id === port.id);
+    if (!replacement || (!order.declared && replacement.event !== port.event)) return `Needs ${side} ${port.id} (${port.event}).`;
     if (direction === 'inputs' && current.handlers.some(handler => handler.input === port.id) &&
       !type.handlers.some(handler => handler.input === port.id)) {
       return `Needs a handler for input ${port.id}.`;
@@ -40,8 +45,9 @@ export function componentTypeChoices(model, view, member) {
 
   // The Architecture view does not show watchdogs, so a component there does not become one (spec section 6).
   const hidesWatchdogs = view.kind === 'topology' && !isAvailabilityView(view);
+  const order = eventTypeOrder(model);
   return model.types.filter(type => type !== current).map(type => {
-    let issue = hidesWatchdogs && type.watch ? 'Watchdogs are added in the Availability view.' : interfaceIssue(type, usedPorts, current);
+    let issue = hidesWatchdogs && type.watch ? 'Watchdogs are added in the Availability view.' : interfaceIssue(type, usedPorts, current, order);
     if (!issue) {
       placement.type = type.id;
       [issue] = validateArchitecture(draft).map(entry => entry.message);

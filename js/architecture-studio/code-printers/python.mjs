@@ -14,13 +14,15 @@ import { portTarget } from '../code-targets.mjs';
 import { elementLink, lineWriter } from './line-writer.mjs';
 import { placeholderEvent } from './naming.mjs';
 import {
-  arrivingAt, frameworkLink, frameworkText, inputMethods, lifecycleNote, membersOfKind, printCommentBlock, printInputMethod,
-  printWorkloads, stateLink, watchInputComment, wiringComments,
+  arrivingAt, eventTypeLink, frameworkLink, frameworkText, inputMethods, lifecycleNote, membersOfKind, printCommentBlock,
+  printInputMethod, printWorkloads, stateLink, watchInputComment, wiringComments,
 } from './printer-parts.mjs';
 
 /**
- * Names Python code and the framework already use. `Enum` is imported from `enum` (the framework's classes take no
- * design name: the naming table qualifies one a design name takes, `studio.Publisher`); `after` is the framework's
+ * Names Python code and the framework already use. `Enum` is imported from `enum`, and, in a design that declares
+ * event types, an event type named like the built-in exceptions `Exception` or `TimeoutError` would hide one the
+ * framework catches, so those are reserved there (a design without a hierarchy keeps the names it always had; the
+ * framework's classes take no design name: the naming table qualifies one a design name takes, `studio.Publisher`); `after` is the framework's
  * timer method and `state` the attribute that holds a component's current state, and `platform`, `serving`, `began`,
  * `stopped`, `send_heartbeats` and `take_in` belong to its life cycle and to a watchdog's Watch, as do the public
  * members of the framework's watchdogs (`watch`, `heard`, `interval_ms`, …), which a watchdog's port must not hide; `platform` is the
@@ -29,6 +31,7 @@ import {
  */
 export const pythonReservedNames = {
   module: ['Enum'],
+  hierarchy: ['Exception', 'TimeoutError'],
   member: ['after', 'state', 'platform', 'serving', 'began', 'stopped', 'send_heartbeats', 'take_in',
     'watch', 'uses', 'echoed', 'heard', 'send_ping', 'suspected', 'interval_ms', 'timeout_ms', 'on_failure'],
   wiring: ['platform', 'studio'],
@@ -114,19 +117,33 @@ function printBegan(out, routines, { naming, typeId }) {
   }
 }
 
+/**
+ * What a send passes on its output, as Python (code-model.mjs, `sendOf`): the handled item, or a new event of the type
+ * it sends, which `fresh(className)` writes (`Alarm(...)` in the Code view, `Alarm.of(frame)` in a runnable program).
+ */
+export function pythonSent({ as, how }, param, naming, fresh) {
+  if (how === 'item' || how === 'cast') return param;
+  const made = fresh(naming.eventName(as));
+  return how === 'either' ? `${param} if isinstance(${param}, ${naming.eventName(as)}) else ${made}` : made;
+}
+
+/** An event guard's test, `isinstance(reply, Failed)`, with the type as a link to its declaration. */
+export const pythonIsA = (param, event, naming) => [`isinstance(${param}, `, eventTypeLink(naming, event), ')'];
+
 /** Python's pieces of an input port's method (printer-parts.mjs, `printInputMethod`). */
 function methodSyntax(out, scope) {
-  const { naming, typeId, outputEvents } = scope;
+  const { naming, typeId } = scope;
   const stateIs = (state, test) => [`self.state ${test} ${naming.stateEnumName(typeId)}.`, stateLink(naming, typeId, state)];
   return {
     signature: (port, param) => ['async def ', elementLink(naming.handlerFor(typeId, port.data.input), port.target),
       `(self, ${param}: ${naming.eventName(port.data.event)}) -> None:`],
-    guardReturns: ({ data: { state, requestClass } }, param) => [
+    guardReturns: ({ data: { state, is, requestClass } }, param) => [
       ...(state ? [['if ', ...stateIs(state, 'is not'), ': return']] : []),
+      ...(is ? [['if not ', ...pythonIsA(param, is, naming), ': return']] : []),
       ...(requestClass ? [[`if ${param}.request_class != ${JSON.stringify(requestClass)}: return`]] : []),
     ],
-    condition: ({ data: { state, requestClass } }, param) => {
-      const tests = [...(state ? [stateIs(state, 'is')] : []),
+    condition: ({ data: { state, is, requestClass } }, param) => {
+      const tests = [...(state ? [stateIs(state, 'is')] : []), ...(is ? [pythonIsA(param, is, naming)] : []),
         ...(requestClass ? [[`${param}.request_class == ${JSON.stringify(requestClass)}`]] : [])];
       return tests.length ? tests.flatMap((test, index) => [...(index ? [' and '] : []), ...test]) : null;
     },
@@ -134,10 +151,9 @@ function methodSyntax(out, scope) {
     /** What every alternative does: its sends, its state move and its timers. */
     effects(handler, depth, param) {
       const at = { member: handler.id, origin: handler.origin };
-      const { event, always } = handler.data;
+      const { always } = handler.data;
       for (const port of always.sends) {
-        const sentEvent = outputEvents.get(port) ?? event;
-        const argument = sentEvent === event ? param : `${naming.eventName(sentEvent)}(...)`;
+        const argument = pythonSent(handler.data.sent[port], param, naming, name => `${name}(...)`);
         out.line(depth, ['await self.', elementLink(naming.outputName(typeId, port), portTarget('output', typeId, port)),
           `.send(${argument})`], at);
       }
@@ -167,8 +183,7 @@ function printComponentClass(out, unit, { naming, program }) {
   const typeId = unit.target.id;
   const methods = inputMethods(unit);
   const scope = { naming, typeId, program,
-    workloads: membersOfKind(unit, 'comment').filter(member => member.target.kind === 'workload'),
-    outputEvents: new Map(membersOfKind(unit, 'output').map(member => [member.data.port, member.data.event])) };
+    workloads: membersOfKind(unit, 'comment').filter(member => member.target.kind === 'workload') };
   const states = membersOfKind(unit, 'state');
   const comments = membersOfKind(unit, 'comment').filter(member => member.data.unhandled);
   if (states.length) printStateEnum(out, unit, scope);
@@ -273,12 +288,13 @@ const bindingPrinters = {
       ...(delayMs ? [`, delay_ms=${delayMs}`] : []), ...(weight === undefined ? [] : [`, weight=${weight}`]), ')'];
   },
   attachment: (member, at) => {
-    const { connector, direction, endpoint, match } = member.data;
+    const { connector, direction, endpoint, match, event } = member.data;
     const roleTarget = member.refs.find(ref => ref.kind === 'role');
     return [...at.occurrence('connector', connector), '.', elementLink(at.naming.targetName(roleTarget), roleTarget),
       '.attach(',
       ...at.end(endpoint, direction === 'input' ? 'output' : 'input'),
-      ...(match === undefined ? [] : [`, match=${JSON.stringify(match)}`]), ')'];
+      ...(match === undefined ? [] : [`, match=${JSON.stringify(match)}`]),
+      ...(event === undefined ? [] : [', event=', eventTypeLink(at.naming, event)]), ')'];
   },
 };
 
@@ -384,7 +400,20 @@ function printPolicyClass(out, unit, { naming, program }) {
   out.line(2, body('settled'), at);
 }
 
+/**
+ * An event type of the hierarchy: a class that inherits from each of its parents, in the design's one order of event
+ * types (code-model.mjs, `ordered`), so that every class has a method resolution order. A guard tests it with
+ * `isinstance`, which holds for the type's subtypes too.
+ */
+function printEventType(out, unit, { naming }) {
+  const parents = unit.data.ordered.flatMap((parent, index) => [index ? ', ' : '', eventTypeLink(naming, parent)]);
+  out.line(0, [`class ${naming.eventName(unit.target.id)}`, ...(parents.length ? ['(', ...parents, ')'] : []), ':'],
+    { member: unit.id, marked: true });
+  out.line(1, ['pass'], { member: unit.id });
+}
+
 const unitPrinters = {
+  'event-type': printEventType,
   'component-class': printComponentClass,
   'policy-class': printPolicyClass,
   'comment-block': printCommentBlock,

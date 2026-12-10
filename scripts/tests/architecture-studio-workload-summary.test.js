@@ -82,3 +82,24 @@ test('a repeating workload with no interval yet says its rate is not set, never 
       'Frames arrive at receiver.receive at random, at a rate that is not set yet. Each must reach archive.written within 1,200 ms.');
   }
 });
+
+test('the scenario sentence names the arrival mix and the completion type', async () => {
+  const { workloadSentence } = await load();
+  const uploads = { ...contact, schedule: 'poisson', mix: [{ event: 'SmallUpload', share: 0.8 }, { event: 'LargeUpload', share: 0.2 }] };
+  assert.equal(workloadSentence(uploads, eventOf),
+    'Frames arrive at receiver.receive at random, on average every 250 ms (4 per second), 80% SmallUpload and 20% LargeUpload. '
+    + 'Each must reach archive.written within 1,200 ms.');
+  assert.equal(workloadSentence({ ...uploads, mix: [...uploads.mix.slice(0, 1), { event: 'LargeUpload', share: 0.15 }, { event: 'Frame', share: 0.05 }] }, eventOf),
+    'Frames arrive at receiver.receive at random, on average every 250 ms (4 per second), 80% SmallUpload, 15% LargeUpload and 5% Frame. '
+    + 'Each must reach archive.written within 1,200 ms.');
+  assert.equal(workloadSentence({ ...contact, completionEvent: 'Stored' }, eventOf),
+    'One Frame arrives at receiver.receive every 250 ms (4 per second). Each must reach archive.written as a Stored within 1,200 ms.');
+  assert.equal(workloadSentence({ ...contact, schedule: 'once', intervalMs: null, completionEvent: 'Archived' }, eventOf),
+    'One Frame arrives at receiver.receive at 0 ms. It must reach archive.written as an Archived within 1,200 ms.');
+});
+
+test('a mix of one event type names that type as the arriving event', async () => {
+  const { workloadSentence } = await load();
+  assert.equal(workloadSentence({ ...contact, mix: [{ event: 'LargeFrame', share: 1 }] }, eventOf),
+    'One LargeFrame arrives at receiver.receive every 250 ms (4 per second). Each must reach archive.written within 1,200 ms.');
+});

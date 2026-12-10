@@ -60,14 +60,16 @@ export function projectExecutionSequence(sample, participants) {
     const elapsed = `+${milliseconds(message.timeMs - sample.startedAtMs)}`;
     const leg = Number.isFinite(message.sentAtMs) ? milliseconds(message.timeMs - message.sentAtMs) : null;
     const connection = message.connection?.replace(/^connector-instance:/, '');
-    const description = [diagramLabel(message.event)];
+    // A message sent as a more specific type than its port's is labelled with the type it was sent as.
+    const event = message.sentAs ?? message.event;
+    const description = [diagramLabel(event)];
     if (nonblockingCall) description.unshift(label);
     if (connection) description.push(`via ${diagramLabel(connection)}`);
     description.push(elapsed);
     if (leg !== null) description.push(`leg ${leg}`);
     const caption = description.join(' · ');
     interactions.push(to ? `${from?.id ?? usageId} ${arrow} ${to.id} : ${caption}` : `note over ${from.id}: ${label} · ${caption}`);
-    return { event: message.event, label, from: from?.address ?? null, to: to?.address ?? null, elapsed, leg, connection };
+    return { event, label, from: from?.address ?? null, to: to?.address ?? null, elapsed, leg, connection };
   });
 
   const declarations = [];

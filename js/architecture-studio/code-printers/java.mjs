@@ -18,13 +18,13 @@ import { portTarget } from '../code-targets.mjs';
 import { elementLink, lineWriter } from './line-writer.mjs';
 import { placeholderEvent } from './naming.mjs';
 import {
-  arrivingAt, frameworkLink, frameworkText, inputMethods, lifecycleNote, membersOfKind, methodOrigin, printCommentBlock,
-  printInputMethod, printWorkloads, stateLink, watchInputComment, wiringComments,
+  arrivingAt, eventTypeLink, frameworkLink, frameworkText, inputMethods, lifecycleNote, membersOfKind, methodOrigin,
+  printCommentBlock, printInputMethod, printWorkloads, stateLink, watchInputComment, wiringComments,
 } from './printer-parts.mjs';
 
 /**
- * The types of `java.lang` and `java.util` that printed code and the code it is part of use. A design class of the
- * same name in the design's package would hide them.
+ * The types of `java.lang` and `java.util` that printed code and the code it is part of use. A design class of the same
+ * name in the design's package would hide them.
  */
 const jdkNames = ['Boolean', 'Class', 'Double', 'IllegalArgumentException', 'IllegalStateException', 'Integer',
   'InterruptedException', 'List', 'Long', 'Map', 'Math', 'Number', 'Object', 'Override', 'Runnable',
@@ -40,6 +40,9 @@ const jdkNames = ['Boolean', 'Class', 'Double', 'IllegalArgumentException', 'Ill
  */
 export const javaReservedNames = {
   module: jdkNames,
+  // `Error` and `Exception`, which an event type of a hierarchy is often named like; a design without one keeps the
+  // names it always had.
+  hierarchy: ['Error', 'Exception'],
   member: ['state', 'waitingPlaces', 'platform', 'serving', 'began', 'stopped', 'sendHeartbeats', 'takeIn'],
   wiring: ['platform'],
   connector: [],
@@ -161,19 +164,32 @@ function printBegan(out, routines, { naming, typeId }) {
   }
 }
 
+/**
+ * What a send passes on its output (code-model.mjs, `sendOf`): the handled item, or a new event of the type it sends.
+ * A type of the hierarchy is an interface, so a new one is an instance of an anonymous class that implements it.
+ */
+function sent({ as, how, hierarchy }, param, naming) {
+  const name = naming.eventName(as);
+  const made = hierarchy ? `new ${name}() {}` : `new ${name}(/* ... */)`;
+  return { item: param, cast: `(${name}) ${param}`, new: made,
+    either: `${param} instanceof ${name} ? (${name}) ${param} : ${made}` }[how];
+}
+
 /** Java's pieces of an input port's method (printer-parts.mjs, `printInputMethod`). */
 function methodSyntax(out, scope) {
-  const { naming, typeId, outputEvents } = scope;
+  const { naming, typeId } = scope;
   const stateIs = (state, test) => [`state ${test} ${naming.stateEnumName(typeId)}.`, stateLink(naming, typeId, state)];
+  const isA = (param, event) => [`${param} instanceof `, eventTypeLink(naming, event)];
   return {
     // The port's name, a link, is its `Input` field; the method is plain.
     signature: (port, param) => [`void ${naming.handlerFor(typeId, port.data.input)}(${naming.eventName(port.data.event)} ${param}) {`],
-    guardReturns: ({ data: { state, requestClass } }, param) => [
+    guardReturns: ({ data: { state, is, requestClass } }, param) => [
       ...(state ? [['if (', ...stateIs(state, '!='), ') return;']] : []),
+      ...(is ? [['if (!(', ...isA(param, is), ')) return;']] : []),
       ...(requestClass ? [[`if (!${JSON.stringify(requestClass)}.equals(${param}.requestClass())) return;`]] : []),
     ],
-    condition: ({ data: { state, requestClass } }, param) => {
-      const tests = [...(state ? [stateIs(state, '==')] : []),
+    condition: ({ data: { state, is, requestClass } }, param) => {
+      const tests = [...(state ? [stateIs(state, '==')] : []), ...(is ? [isA(param, is)] : []),
         ...(requestClass ? [[`${JSON.stringify(requestClass)}.equals(${param}.requestClass())`]] : [])];
       return tests.length ? tests.flatMap((test, index) => [...(index ? [' && '] : []), ...test]) : null;
     },
@@ -182,11 +198,10 @@ function methodSyntax(out, scope) {
     /** What every alternative does: its sends, its state move and its timers, which pass the input's field. */
     effects(handler, depth, param) {
       const at = { member: handler.id, origin: handler.origin };
-      const { event, always } = handler.data;
+      const { always } = handler.data;
       for (const port of always.sends) {
-        const sentEvent = outputEvents.get(port) ?? event;
-        const argument = sentEvent === event ? param : `new ${naming.eventName(sentEvent)}(/* ... */)`;
-        out.line(depth, [elementLink(naming.outputName(typeId, port), portTarget('output', typeId, port)), `.send(${argument});`], at);
+        out.line(depth, [elementLink(naming.outputName(typeId, port), portTarget('output', typeId, port)),
+          `.send(${sent(handler.data.sent[port], param, naming)});`], at);
       }
       if (always.nextState) {
         out.line(depth, [`state = ${naming.stateEnumName(typeId)}.`, stateLink(naming, typeId, always.nextState.state), ';'],
@@ -217,8 +232,7 @@ function printComponentClass(out, unit, { naming }) {
     // The fields a method body names without `this.`, which its parameter must not hide.
     fields: ['state', ...outputs.map(member => naming.outputName(typeId, member.data.port)),
       ...methods.filter(({ port }) => scheduled.has(port.data.input)).map(({ port }) => naming.inputField(typeId, port.data.input))],
-    workloads: membersOfKind(unit, 'comment').filter(member => member.target.kind === 'workload'),
-    outputEvents: new Map(outputs.map(member => [member.data.port, member.data.event])) };
+    workloads: membersOfKind(unit, 'comment').filter(member => member.target.kind === 'workload') };
   const states = membersOfKind(unit, 'state');
   const comments = membersOfKind(unit, 'comment').filter(member => member.data.unhandled);
   if (states.length) printStateEnum(out, unit, scope);
@@ -322,11 +336,12 @@ const bindingPrinters = {
       ...at.end(to, 'input'), ...extra, ');'];
   },
   attachment: (member, at) => {
-    const { connector, direction, endpoint, match } = member.data;
+    const { connector, direction, endpoint, match, event } = member.data;
     const roleTarget = member.refs.find(ref => ref.kind === 'role');
     return [...at.occurrence('connector', connector), '.role("', elementLink(at.naming.targetName(roleTarget), roleTarget),
       '").attach(', ...at.end(endpoint, direction === 'input' ? 'output' : 'input'),
-      ...(match === undefined ? [] : [`, ${named('match', JSON.stringify(match))}`]), ');'];
+      ...(match === undefined ? [] : [`, ${named('match', JSON.stringify(match))}`]),
+      ...(event === undefined ? [] : [', ', eventTypeLink(at.naming, event), '.class']), ');'];
   },
 };
 
@@ -449,7 +464,19 @@ function printPolicyClass(out, unit, { naming }) {
   out.line(0, ['}'], at);
 }
 
+/**
+ * An event type of the hierarchy: an interface, which extends each of its parents, so that a type may have several
+ * and a guard tests it with `instanceof`. A root extends the framework's `Item`, the facts every item carries.
+ */
+function printEventType(out, unit, { naming }) {
+  const parents = unit.data.parents.length
+    ? unit.data.parents.flatMap((parent, index) => [index ? ', ' : '', eventTypeLink(naming, parent)])
+    : [naming.frameworkName('Item')];
+  out.line(0, [`interface ${naming.eventName(unit.target.id)} extends `, ...parents, ' {}'], { member: unit.id, marked: true });
+}
+
 const unitPrinters = {
+  'event-type': printEventType,
   'component-class': printComponentClass,
   'policy-class': printPolicyClass,
   'comment-block': printCommentBlock,

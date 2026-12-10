@@ -130,16 +130,16 @@ Each component type is a card. Its title is the type's name, with an **Open** co
 - **Responsibilities**, when the type has any, as on a CRC card: its purpose, then one line per responsibility led by its kind, *Knows*, *Does* or *Decides*, such as *Knows the coding scheme of the spacecraft*, at most four and then, for example, `+ 2 more`, and *Works with* and the types it collaborates with. A type without a purpose or responsibilities shows none of this. See [Give a component type its responsibilities](#give-a-component-type-its-responsibilities).
 
 - **Ports.** Inputs on the left and outputs on the right, each as `id : Event`. They are shown for reading; connections are made in Architecture.
-- **Rules.** One line per rule: `decode → 820 ms → decoded`. Several outputs are joined with commas, and a rule that sends nothing ends in `→ nothing`. A rule with several outcomes reads `notify → 2 outcomes, mean 165 ms`, and a guard leads the line in brackets, as in `[state = Open] place → 50 ms → charge`. A card lists at most four rules and then, for example, `+ 2 more`. A watchdog type shows its Watch line, such as `Watch · Ping/echo · interval = 1000 ms, timeout = 200 ms`.
+- **Rules.** One line per rule: `decode → 820 ms → decoded`. Several outputs are joined with commas, and a rule that sends nothing ends in `→ nothing`. A rule with several outcomes reads `notify → 2 outcomes, mean 165 ms`, and a guard leads the line in brackets, as in `[state = Open] place → 50 ms → charge` or, for a rule for one event type, `[is LargeUpload] photo → 240 ms → resized`. A card lists at most four rules and then, for example, `+ 2 more`. A watchdog type shows its Watch line, such as `Watch · Ping/echo · interval = 1000 ms, timeout = 200 ms`.
 - **Use.** *Used by 4 components*, or *Not placed yet*.
 
 A screen reader reads the purpose, every responsibility, the collaborators, the ports, the rules and the use as the description of the card's title. Assemblies and connector types have their own, shorter cards.
 
-On the build bar of Components, *Elements* opens a box that starts with **Component type**, then *More component kinds*, *Assembly*, *Connector type*, and *Connector assembly*. **Component type** adds a type with the starter behavior, selects it, and puts focus in its *Component type ID*, so a design stays runnable while you work on it.
+On the build bar of Components, *Elements* opens a box that starts with **Component type**, then *More component kinds*, **Event type**, *Assembly*, *Connector type*, and *Connector assembly*. An event type is a card of its own; see [Model kinds of messages with event types](#model-kinds-of-messages-with-event-types). **Component type** adds a type with the starter behavior, selects it, and puts focus in its *Component type ID*, so a design stays runnable while you work on it.
 
 Select a component type to edit it in **Properties**. Under *Component type ID* come its responsibilities (see below), then its behavior. The fieldset **Behavior of {type}** lists one rule per handler, each a group named after its input, such as *Rule for decode*. A rule reads as a sentence:
 
-- **When** *decode : Frame* **arrives**: the input the rule handles. *New input…*, the last choice, shows *Port ID* and *Event type* with **Add input**.
+- **When** *decode : Frame* **arrives**: the input the rule handles. *New input…*, the last choice, shows *Port ID* and *Event type* with **Add input**. When a message at the input can be of several event types, the sentence adds **and is of type** *any*, which makes a rule for one type and its subtypes; see [Model kinds of messages with event types](#model-kinds-of-messages-with-event-types).
 - **it works for** *820* **ms**: the processing time of every component of the type.
 - **then sends** *decoded*: the outputs it sends on, in order, each with a remove button (named "Remove decoded"). Removing an output stops the rule from sending on it and keeps the port. **Add output** lists the type's other outputs; *New output…* shows *Port ID* and *Event type*, which starts as the input's event type, with **Add output**.
 
@@ -147,7 +147,7 @@ Select a component type to edit it in **Properties**. Under *Component type ID* 
 
 **Add what it receives** shows *Port ID* and *Event type*; **Add input** adds the input port with a rule that works for 10 ms and sends nothing, and puts focus in its *it works for*. A type without inputs says *This type receives nothing yet.* **Remove rule** removes the rule and, when no other rule handles it, its input port. If something still uses that port, the Studio refuses and names it, for example "This port is still referenced by a connection, workload, boundary, or tactic (send-mail). Edit those references first."
 
-Some behavior is shown in the sentence but edited in the diagram, because the diagram is where it is drawn in full: a guard (*only in state Open*, *only for request class stage*), a change of state (*then becomes Closed*), a timer (*then schedules retry after 500 ms*), and routing on an output (*route is routed by least-outstanding*). Each has an **Edit in diagram** button that opens the type's diagram with that element selected.
+Some behavior is shown in the sentence but edited in the diagram, because the diagram is where it is drawn in full: a guard (*only in state Open*, *only for request class stage*), a change of state (*then becomes Closed*), a timer (*then schedules retry after 500 ms*), and routing on an output (*route is routed by least-outstanding*). Each has an **Edit in diagram** button that opens the type's diagram with that element selected. A rule's event type and the event type a send states are the exception: you choose them in the sentence itself.
 
 A rule that a watchdog added, such as the rule that answers `ping` with `echo`, and a Heartbeat routine are listed with the tag *monitoring* and cannot be changed here: *Managed by its watchdog. Edit it in Availability.*
 
@@ -183,7 +183,7 @@ The Architecture build bar, named **Add to Architecture**, has two groups:
 
 Activate a part's row to add the element. While the open diagram has no hand-placed elements, the automatic layout places it. Drag the row instead to see its outline and drop it where you want it.
 
-To connect two components, drag from the `+` handle of an output to a compatible input, or activate the two ports in sequence. Two ports are compatible when they carry the same event type. The new connection gets the type chosen under **New connectors**, which starts as *Queued* and lasts for the page session. Drop on empty canvas to choose a compatible element and port to create; with a handle active, **Create connected element** opens the same chooser from the keyboard. Creating and connecting form one undoable edit.
+To connect two components, drag from the `+` handle of an output to a compatible input, or activate the two ports in sequence. Two ports are compatible when they carry the same event type, or when the output's type is a subtype of the input's (see [Model kinds of messages with event types](#model-kinds-of-messages-with-event-types)). The new connection gets the type chosen under **New connectors**, which starts as *Queued* and lasts for the page session. Drop on empty canvas to choose a compatible element and port to create; with a handle active, **Create connected element** opens the same chooser from the keyboard. Creating and connecting form one undoable edit.
 
 Select a component to edit its **Properties**: *Instance ID*, *Component type*, the fieldset **Behavior of {type}** (see [Define component types](#define-component-types)), *Assigned host*, and *Waiting capacity*.
 
@@ -193,7 +193,7 @@ Right-click a component, or select it and choose **Actions** in its toolbar, to 
 
 ### Define behavior
 
-A type's activity diagram is the full notation of its behavior: everything the rules in Properties say, and also guards, local states, timers and routing, which are edited only here. Open it with **Open as diagram** in a type's Properties, with a type card's **Open** control in Components, or with a component's **Open** control (named "Open {component} behavior") in Architecture. The build bar offers *Input port*, *Output port*, *Handler*, *Outcome*, *Local state*, and *Routing attachment*. A new input port comes with a handler and one 10 ms outcome. A new output port added while an outcome is selected is emitted by that outcome. A handler has weighted outcomes, each with a duration, emitted events, and timers. Stateful types also have a **State machine** view of the same handlers. Select a routing attachment to edit its built-in or inline rule program, candidate weights, and telemetry. **Inspect executable definition** follows the applied operations to their definitions. The diagram and the rules in Properties show the same handlers and outcomes, so an edit in one shows in the other at once.
+A type's activity diagram is the full notation of its behavior: everything the rules in Properties say, and also guards, local states, timers and routing, which are edited only here. Open it with **Open as diagram** in a type's Properties, with a type card's **Open** control in Components, or with a component's **Open** control (named "Open {component} behavior") in Architecture. The build bar offers *Input port*, *Output port*, *Handler*, *Outcome*, *Local state*, and *Routing attachment*. A new input port comes with a handler and one 10 ms outcome. A new output port added while an outcome is selected is emitted by that outcome. A handler has weighted outcomes, each with a duration, emitted events, and timers. A handler for one event type shows it on its trigger, as in `[is Failed]`, and a send with a stated type reads *Emits as TimedOut*. Stateful types also have a **State machine** view of the same handlers. Select a routing attachment to edit its built-in or inline rule program, candidate weights, and telemetry. **Inspect executable definition** follows the applied operations to their definitions. The diagram and the rules in Properties show the same handlers and outcomes, so an edit in one shows in the other at once.
 
 An executable input needs a handler for the event it receives. If one is missing, the diagram marks the connection and the receiving port with a red dashed line or outline and an error description, and the Component types step of the design path needs attention. **Show connection** focuses the connection. The **Open behavior** action selects the affected input, where **Add Handler** defines its response.
 
@@ -233,14 +233,216 @@ The card names the workload with `«workload»` and states its arrivals and its 
 
 The workload's Properties start with a sentence that restates the scenario and follows each change: "One Frame arrives at receiver.receive every 200 ms (5 per second). At least 95% must reach archive.written within 1,200 ms. Arrivals stop before 20,000 ms." The fields are grouped by scenario part:
 
-- **Stimulus.** *Arrival pattern* is *Single event*, *Periodic (steady rate)*, or *Stochastic (random arrivals)*. A periodic or stochastic pattern has *Rate (requests/s)* and *Interval (ms)*, two views of one stored interval: a rate of 5 sets the interval to 200 ms. Choosing a repeating pattern for a workload with no rate yet starts it at 1 request per second, in the same edit. *Arrival window and request class* holds *Start time (ms)*, *Stop before (ms)*, and *Request class*. A stochastic pattern uses the interval as the mean time between arrivals.
+- **Stimulus.** *Arrival pattern* is *Single event*, *Periodic (steady rate)*, or *Stochastic (random arrivals)*. A periodic or stochastic pattern has *Rate (requests/s)* and *Interval (ms)*, two views of one stored interval: a rate of 5 sets the interval to 200 ms. Choosing a repeating pattern for a workload with no rate yet starts it at 1 request per second, in the same edit. *Arrival window and request class* holds *Start time (ms)*, *Stop before (ms)*, and *Request class*. A stochastic pattern uses the interval as the mean time between arrivals. When the target's event type has subtypes, **Event types of arrivals** sets the share of each type that arrives; see [Model kinds of messages with event types](#model-kinds-of-messages-with-event-types).
 - **Artifact.** *Arrives at*, the input port where requests arrive.
-- **Response.** *Completes at*, the output that completes a request.
+- **Response.** *Completes at*, the output that completes a request, and, when that output's type has subtypes, **Completion type**, the type a request must reach it as.
 - **Response measure.** *Completion deadline (ms)* and *On time at least (%)*, the share of requests that must meet the deadline. With random arrivals some request is late eventually, so a run can show a share such as 95% but never that every request is on time.
 
-A scenario's source and environment have no executable counterpart. They belong in the scenario record under **Menu → Architecture review**, which **Open Architecture review** opens. **Output milestones** and **Output assertions** are disclosures for further outputs to observe and checks to apply.
+A scenario's source and environment have no executable counterpart. They belong in the scenario record under **Menu → Architecture review**, which **Open Architecture review** opens. **Output milestones** and **Output assertions** are disclosures for further outputs to observe and checks to apply. A milestone can observe one event type only, with **Observed type**.
 
 Select **Experiment** to set the run: *Horizon (ms)*, the simulated time; *Replications*, the number of independent runs, where more runs narrow the estimates; *Seed*, which repeats the same random draws; and the *Observation window*. The experiment card reads, for example, `23,000 ms simulated · 8 runs`.
+
+## Model kinds of messages with event types
+
+Every port carries an event type, such as `Upload` or `Reply`. Usually that name is all a message has: the component that receives it knows where the message arrived, but not what kind of upload or reply it is. Event types let a message keep its kind on every hop. A large upload stays large at the resizer, at the store and on the network, so it is slow at every stage, not at one stage chosen by chance. A reply that timed out stays a failure until a component decides what to do with it.
+
+Event types form a hierarchy, as exception classes do in a program. `TimedOut` is a `Failed`, and `Failed` is a `Reply`. One component can send the specific type, and another can handle the general one: a rule for `Failed` handles a `TimedOut`, just as `except OSError` catches a `FileNotFoundError`. Use event types when the kind of a message changes what later components do or how long they take. A design that declares no event type works exactly as before, so you never need them to use the Studio.
+
+### Declare event types and their parents
+
+In **Components**, *Elements* offers **Event type** after *More component kinds*. It declares a type with the next free name, such as `Event1`, selects it, and puts focus in its *Event type ID*. A declared type, and every type that a declared type names as a parent, is a card with the stereotype «signal». The card's payload line shows the type's own size, or where its size comes from, as in "inherits 200,000 B from Upload". A generalization is a solid line with a hollow triangle at the parent, and parents are drawn above their children. Types that only ports use, and that have no subtypes, get no card, so existing designs look as they did.
+
+The Properties of an event type are:
+
+- *Event type ID*. Renaming a type renames it everywhere: in ports, connector roles, sizes, parents, rules, sends, mixes and filters.
+- **Is a**: the type's parents, each with a **Remove parent** button, and **Add parent**, which lists only the types that would not make the type its own ancestor. You can also draw a line from a card's *Is a* handle to the parent's *Subtypes* handle.
+- *Payload size*: the type's own size, or *Inherited*.
+- *Used by*: the ports, rules, sends, mixes and filters that name the type.
+
+**Remove event type** is refused while something still uses the type, and the message names what does: "Failed is still used by subtype TimedOut and milestone failed of uploads. Change or remove these first."
+
+A type may have several parents. A `Failed` that is both an `Alert` and a `Reply` makes a diamond, as in multiple inheritance:
+
+```text
+Library {
+  Event Alert;
+  Event Reply;
+  Event Failed Is Alert, Reply;
+  Event TimedOut Is Failed;
+}
+```
+
+A type without parents is a root. A type needs a declaration only to have parents, or to exist before a port uses it. Parents cannot form a cycle. A design declares at most 128 event types, each with at most 8 parents. `Event` is an ordinary name, and no type stands above all others. The monitoring types `Ping`, `Echo` and `Heartbeat` take no part in the hierarchy.
+
+The hierarchy decides which ports fit together. An output may connect to an input of the same type or of a more general type, because every `TimedOut` is a `Failed`. The reverse is refused, because a `Reply` might not be a failure: "The output's event type must be the input's type or one of its subtypes." The same rule applies when you drag a line from either end, move one of its ends, attach a port to a connector role, bind an assembly's boundary, or change a component's type. In a design without declarations the rule is the old one, equal types, with the old message.
+
+### Write rules by type and send as a type
+
+A port names the most general type it carries, and a rule can be for a narrower one. When a message at an input can be of several types, the rule's sentence in **Behavior of {type}** reads "When *reply : Reply* arrives **and is of type** *any*". Choose a type to make the rule handle only messages of that type and its subtypes. **Add rule for {type}** adds a rule for the next more specific type that has no rule yet, with a copy of the rule's outcomes, and puts focus on its type choice. The general rule then reads "any other".
+
+When a message arrives, the Studio picks one rule:
+
+1. It keeps the rules whose state, event type and request class all match the message.
+2. A rule with a state guard wins over one without.
+3. The rule for the most specific type wins: a rule for `TimedOut` wins over a rule for `Failed`, which wins over a rule for any message.
+4. A rule with a request class wins over one without.
+5. Of the rules left, the first wins.
+
+Without event types this is the old order: state, then request class, then the order of the rules.
+
+A send on an output whose type has subtypes gets a type choice, named "Event type sent on {output}". Its first option says what happens by default: "as received" when the handled message already fits the output and passes on unchanged, otherwise "as Reply", a new message of the output's type. Choose a subtype to send that type, such as a `TimedOut` from a store that gave up.
+
+The activity diagram shows a rule's type on its trigger, as in `[is Failed]`, and a send with a stated type as "Emits as TimedOut". The state machine reads `emit reply as TimedOut`, and a type card's rule line reads `[is LargeUpload] photo → 240 ms → resized`.
+
+### How a message gets its type
+
+A message's type is the most specific type it was created as. It is always its port's type or a subtype of it.
+
+1. **Arrival.** A workload's arrival mix chooses the type of each arrival (see below). Without a mix, an arrival has the target port's type.
+2. **Sending.** A send with a stated type sends that type. Without one, the handled message passes on unchanged when its type fits the output. Otherwise the send creates a message of the output's type.
+3. **Timers.** A timer passes the handled message's type on when it fits the timer's input, otherwise it uses the input's type.
+4. **Joins.** A correlated join delivers the most specific type that every branch's message is, when exactly one such type exists. Two `Stored` branches give a `Stored`, and a `Stored` with a `TimedOut` gives a `Reply`. Otherwise it delivers the type of the role that delivers.
+5. **Every other move keeps the type**: connections, queues, dispatch, publish–subscribe, broadcast and the network. A call–return reply has the type the callee sent; it does not carry the type of the request it answers.
+
+Pings, echoes and heartbeats always have their port's type.
+
+### Workloads: arrival mixes and filters
+
+When the target's type has subtypes, the workload's *Stimulus* shows **Event types of arrivals**. Each row, a group *Arrival type 1*, *Arrival type 2*, …, has an *Event type* and a *Share (%)*, with **Remove type**. **Add type** adds the next unused type at an equal share. The shares always add up to 100 %, and changing one spreads the difference over the others, as outcome shares do. The scenario sentence names the mix: "Uploads arrive at gateway.upload at random, on average every 500 ms (2 per second), 80% SmallUpload and 20% LargeUpload."
+
+Each arrival draws its type from a random stream of its own, `workload-mix:{workload}`, so a mix moves no other random draw. A mix with one type draws nothing.
+
+Under *Response*, **Completion type** narrows which emissions complete a request. With *Stored*, only a `Stored` or one of its subtypes at the completion output completes it, and the sentence reads "must reach gateway.done as a Stored". A request whose completion output only ever sent other types is lost. Each output milestone has the same choice, **Observed type**, so a milestone can count only the failures. Output assertions count every emission, whatever its type.
+
+### Coverage, ambiguity, and sizes
+
+Before a run, the Studio follows every type that can reach each input: from each workload's mix through rules, sends, timers, connections, connectors and joins. Two checks then block a run, and the design path shows them under Component types:
+
+- **Coverage.** Every type that can reach an input needs a rule that matches it: "A TimedOut can reach gateway.answer, but no rule of Gateway for answer handles a TimedOut. Add a rule for TimedOut or for one of its supertypes."
+- **Ambiguity.** No type may match two rules equally well. In a diamond, a `LargeFailure` that is both a `Large` and a `Failed` matches a rule for `Large` and a rule for `Failed`, and neither rule is more specific than the other. The Studio reports this only when a `LargeFailure` can actually reach the input: "A LargeFailure at store.save matches the rules for Large and for Failed equally. Add a rule for LargeFailure, so it is clear which applies." A rule for the type itself settles it. The Studio never breaks such a tie silently, because nothing in the design would tell you which rule runs.
+
+A type without a size of its own takes its parents' size, and a parent without a size has no say. If two parents give different sizes, the type needs its own, and Deployment blocks the run: "LargeFailure inherits 5,000,000 B from Large and 500 B from Failed. Give LargeFailure its own payload size."
+
+### Write event types as text
+
+In text, a test reads *Is* and a send reads *As*:
+
+| Syntax | Meaning |
+| --- | --- |
+| `Event Alert;` | Declares a type without parents. |
+| `Event Failed Is Alert, Reply;` | Declares a type and its parents, in order. |
+| `Is LargeUpload;` | Inside `On`, after `InState`: the rule handles this type and its subtypes. |
+| `Emit reply As TimedOut;` | The outcome sends this type on `reply`. |
+| `Mix SmallUpload 80 %;` | One entry of the arrival mix. Repeat it for each type. |
+| `Completion gateway.done Is Stored;` | Only this type or a subtype completes a request. |
+| `Observe failed At gateway.done Is Failed` | The milestone observes only this type. |
+| `EventSize LargeUpload 5000000 B;` | A type's own payload size, in Deployment. |
+
+**Suggest** offers the types that are valid where the cursor is: after `As`, the output's subtypes; after `Is` in a rule, the types a message at the input can be; after `Mix`, the target's type and its subtypes.
+
+### Example: photo uploads
+
+Load **Photo uploads · event types**. A gateway passes each upload to a resizer, which passes it to a store, and the store's reply goes back to the gateway. Uploads arrive as 80 % `SmallUpload` and 20 % `LargeUpload`, and the type travels with each one. A large upload is 5,000,000 bytes instead of 200,000, so it takes longer on the network. The resizer works 240 ms on it instead of 30 ms. The store saves it in 160 ms, but gives up after 1,000 ms in 15 % of cases instead of 2 %. Only a `Stored` at the gateway completes a request, and the milestone `failed` counts the failures.
+
+To build the example yourself, start a new design and apply these blocks in order, each in the text of its view: the Library in **Components**, then Deployment, Architecture and Workloads.
+
+```text
+Library {
+  Event SmallUpload Is Upload;
+  Event LargeUpload Is Upload;
+  Event Stored Is Reply;
+  Event Failed Is Reply;
+  Event TimedOut Is Failed;
+  ComponentType Gateway {
+    Port upload Input Upload;
+    Port answer Input Reply;
+    Port forward Output Upload;
+    Port done Output Reply;
+    On upload { Outcome { Probability 1; Duration 2 ms; Emit forward; } }
+    On answer { Outcome { Probability 1; Duration 1 ms; Emit done; } }
+  }
+  ComponentType Resizer {
+    Port photo Input Upload;
+    Port resized Output Upload;
+    On photo {
+      Is LargeUpload;
+      Outcome { Probability 1; Duration 240 ms; Emit resized; }
+    }
+    On photo { Outcome { Probability 1; Duration 30 ms; Emit resized; } }
+  }
+  ComponentType Store {
+    Port save Input Upload;
+    Port reply Output Reply;
+    On save {
+      Is LargeUpload;
+      Outcome { Probability 0.85; Duration 160 ms; Emit reply As Stored; }
+      Outcome { Probability 0.15; Duration 1000 ms; Emit reply As TimedOut; }
+    }
+    On save {
+      Outcome { Probability 0.98; Duration 25 ms; Emit reply As Stored; }
+      Outcome { Probability 0.02; Duration 1000 ms; Emit reply As TimedOut; }
+    }
+  }
+}
+```
+
+```text
+Deployment {
+  Host Edge {
+    Lanes 1;
+    MeanFailure never; MeanRepair never;
+    IdlePower 4 W; ActivePower 6 W; DownPower 0 W;
+  }
+  Host Worker {
+    Lanes 2;
+    MeanFailure never; MeanRepair never;
+    IdlePower 4 W; ActivePower 6 W; DownPower 0 W;
+  }
+  EventSize Upload 200000 B;
+  EventSize LargeUpload 5000000 B;
+  EventSize Reply 500 B;
+}
+```
+
+```text
+System "Photo uploads · event types" {
+  Component gateway : Gateway { Host Edge; WaitingCapacity 8; }
+  Component resizer : Resizer { Host Worker; WaitingCapacity 8; }
+  Component store : Store { Host Worker; WaitingCapacity 8; }
+  Connector send {
+    Role source; Role destination; Mode queue; Delay 0 ms;
+    Attachment gateway.forward To send.source;
+    Attachment resizer.photo To send.destination;
+  }
+  Connector save {
+    Role source; Role destination; Mode queue; Delay 0 ms;
+    Attachment resizer.resized To save.source;
+    Attachment store.save To save.destination;
+  }
+  Connector answer {
+    Role source; Role destination; Mode queue; Delay 0 ms;
+    Attachment store.reply To answer.source;
+    Attachment gateway.answer To answer.destination;
+  }
+}
+```
+
+```text
+Workloads {
+  Workload uploads {
+    Target gateway.upload; Completion gateway.done Is Stored; Schedule poisson;
+    Mix SmallUpload 80 %;
+    Mix LargeUpload 20 %;
+    Start 0 ms; Interval 500 ms; Until none; Deadline 1000 ms; OnTime 85 %;
+    Observe failed At gateway.done Is Failed {}
+  }
+  Experiment { Horizon 60000 ms; Replications 10; Seed 17; }
+}
+```
+
+The gateway's rule for `answer` has no type, so it passes on whatever the store sent: a `Stored` completes the request, and a `TimedOut` reaches the milestone `failed`, whose filter is the more general `Failed`. The resizer and the store each have a rule for `LargeUpload` and a general rule for any other upload.
+
+Run the design. The workload meets its target overall, with about 92 % on time, but the outcome card's *By event type* table shows that large uploads alone are on time only about 80 % of the time. The findings name this as a risk: "LargeUpload requests miss the 1,000 ms deadline: 80% on time, while the workload meets its target overall." The card also says how many requests ended with only a `TimedOut`: "Not completed: 55 requests sent TimedOut but never a Stored at gateway.done."
 
 ## Edit as text
 
@@ -271,6 +473,8 @@ Library {
 ```
 
 `Purpose` and `Responsibility` are optional and come first in a `ComponentType`. `Purpose "…";` states, in one sentence of at most 200 characters, why the type exists. Each `Responsibility knows "…";`, `Responsibility does "…";` or `Responsibility decides "…";` states one obligation of at most 160 characters, up to 12 per type, in the order the card lists them. The simulation does not read either statement, and a type without them prints as before. Collaborators have no statement: the Studio derives them from the connectors.
+
+Event type declarations, such as `Event TimedOut Is Failed;`, come first in the `Library`. A rule for one type starts with `Is T;`, and a send states its type with `Emit o As T;`. A workload's arrival mix and type filters are `Mix T n %;`, `Completion e.o Is T;` and `Observe m At e.o Is T`. [Model kinds of messages with event types](#model-kinds-of-messages-with-event-types) lists them with a worked example.
 
 ### Deployment
 
@@ -431,6 +635,15 @@ The framework has one class per concept of the Studio, in each language:
 
 A customized connector type is a class of your design that composes exactly its own elements with your values.
 
+Declared event types (see [Model kinds of messages with event types](#model-kinds-of-messages-with-event-types)) are types of the code, written with each language's own subtyping. Select an event type's card and choose **Code** to see its declaration.
+
+- **Python** declares a class that inherits from every parent: `class LargeUpload(Upload):`. Parents follow one order for the whole design, so Python can always order a type's ancestors.
+- **TypeScript** declares a class that extends its first parent. A further parent is registered with the framework's `alsoIs(Failed, Alert)`, so `instanceof` holds for it too, because a TypeScript class extends only one class.
+- **Java** declares an interface that extends every parent. A new event of such a type is `new TimedOut() {}`.
+- **C++** declares `struct TimedOut : virtual Failed {};`.
+
+A rule for one type is a branch that tests the type: `if isinstance(upload, LargeUpload):` in Python, `instanceof` in TypeScript and Java, and `dynamic_cast` in C++. The type name links to its declaration. The handler's comment names the type a send states, as in `emits reply as TimedOut`. A correlated join releases an event of the most specific type that every branch is, as the simulator does. Without one such type, it releases an event of the type of the role that delivers, which the attachment of each receiver of a join names, as in `both.complete.attach(catalog.on_publish, event=Large)`. C++ cannot read a struct's parents while the program runs, so each C++ event type also registers its parents, as in `inline const bool FailedDeclared = declare_event<Failed, Reply, Alert>();`; where a design name already is `FailedDeclared`, the registration takes another name. A send that passes the handled item on where it is of the output's type, and sends a new event otherwise, is a type test in every language; in C++ it is an `if`, as in `if (auto* failed = dynamic_cast<const Failed*>(&reply)) done.send(*failed); else done.send(Failed{});`, so a `TimedOut` passes on as a `TimedOut`. In a design that declares event types, names that would clash with a language's own classes, such as `Error` or `Exception`, are renamed as other names are; a design without declarations keeps the names it always had.
+
 A watchdog type is a class that extends `PingEchoWatchdog` or `HeartbeatWatchdog` and passes its Watch's interval, timeout, and on failure, as in `super().__init__(ping=Ping, interval_ms=1000, timeout_ms=200, on_failure="restart")`. Its Watch input is a line of its own, `self.echo: Input[Echo] = self.take_in  # the Watch takes in echo itself`. The framework class writes out the Watch: the round every interval, the judgment of each ping at its timeout, the grace period after a restart, and, for heartbeats, one timer per watched component. A restart is a call on the platform, `self.platform.restart(component)`, which returns the component's startup time; the platform's `Clock` keeps the time. The monitoring connector is created like any connector, `watch = PingEcho()`, and its class composes the elements of the connector table. A watched component's Heartbeat routine is a periodic task begun with the component, `self.send_heartbeats(self.heartbeat, Heartbeat)`, under a comment that names the watchdogs whose interval it sends at. A component's mean time to failure and startup time are a comment on its creation line, such as `# mean time to failure 20,000 ms, startup time 1,000 ms`. The ports and the echo handler that connecting a watchdog added are ordinary ports in the code, since the design does not record which ports a connection created.
 
 A style claim decides base classes. A type whose every occurrence plays one role with a base class extends that class, and its class line says why: `class Database(MicroserviceStore):  # role store in Microservices`. The claim's own Code view lists each role with its base class and each rule, marked "holds in the code" when the base class enforces it, or "checked by the Studio" for topology and placement rules. An applied tactic's Code view shows the wiring before and after it. Each line the tactic added or changed is in focus and marked, as in `alerts_replica = platform.host("Antenna").run(AlertReceiver(), queue=16)  # added by tactic-1`. Lines between components on different hosts say `crosses Antenna to Compute`.
@@ -460,8 +673,9 @@ Each handler starts as a stub. The stub keeps its signature, states its specific
 - `match self.pick(0.7, 0.3):` with `case 0:` and `case 1:`: a weighted choice among outcomes. A handler with one outcome draws nothing.
 - `await self.decoded.send(frame)`: a send on an output. For an output of another event type, send a new event of the same request, such as `Alert.of(frame)`.
 - `self.state = DecoderState.BUSY`: a state change.
-- `self.after(500, self.on_recheck)`: a timer that delivers to an input.
+- `self.after(500, self.on_recheck)`: a timer that delivers to an input. It delivers the event being handled when that event is of the input's type, and otherwise a new event of the input's type for the same request, as the simulator does.
 - A guard on the state or the request class, such as `if self.state is DecoderState.READY and frame.request_class == "Priority":`. Several handlers of one input are branches of one method, in the order the engine tries them.
+- With event types, `events.py` holds each type as a class that inherits from its parents. A rule for one type tests it: `if isinstance(reply, Failed):` holds for a `Failed` and for a `TimedOut`. A send as a type makes a new event of that type for the same request: `await self.reply.send(TimedOut.of(upload))`. When the handled event may already be of the stated type, the send passes it on in that case: `reply if isinstance(reply, TimedOut) else TimedOut.of(reply)`.
 
 Within an outcome, the order is the engine's: work, then the state change and timers, then the sends in the design's order. For example, in **Interplanetary Relay** the Forwarder's stub says `# Works 0 ms; 80 %: sends on save; 20 %: sends on alert and save.` It is written as:
 
@@ -479,12 +693,12 @@ async def on_forward(self, frame: Frame) -> None:
 **What the run models.** `studio_platform.py` writes out the platform that the framework only names, on a simulated clock. A whole experiment runs in seconds and repeats for the same seed. The run models:
 
 - the experiment's horizon, runs, and seed;
-- workloads with their arrivals and request classes;
+- workloads with their arrivals and request classes, each arrival's event type drawn from the arrival mix on the same random stream as the simulator, and the completion type;
 - one handler at a time per component, the waiting places of `queue=`, and rejections when they are full;
 - every framework connector and built-in routing policy, with live and blind telemetry;
 - states and timers;
 - the host's shared processor slots;
-- network latency and transfer time;
+- network latency and transfer time, sized by each message's own event type;
 - failures and repairs. A component with a mean time to failure crashes after a random serving time and waits for a restart. A host with a mean time to failure and to repair goes down and comes back up with its components. A watchdog restarts a component through the platform.
 
 A run that reaches its budget of events stops early and compares nothing; the message asks for a shorter horizon or fewer runs in the Studio and says the code is kept.
@@ -494,8 +708,9 @@ Some things are not compared, and each one says why:
 - A design with an inline routing policy runs with the policy as a stub that raises. Nothing is compared, and the final step passes on the handler checks alone.
 - A design that routes by sampled telemetry is not compared, because the run does not model the delayed reports.
 - Restarts are shown but not compared, because the simulator does not count restarts separately.
+- Output milestones are not measured in the run, so a milestone's event type is not compared either.
 
-**Checks.** **Test My Work** checks each handler of the step exactly against its specification, one row per handler and alternative. A check builds the component alone, sets its state, forces the alternative, delivers one event, and compares the processing time, sends, state, and timers. A failed row names the difference, such as "Worked 5 ms; the specification works 0 ms." or "Sent on retry; the specification sends on decoded." The next step unlocks when the checks pass.
+**Checks.** **Test My Work** checks each handler of the step exactly against its specification, one row per handler and alternative. A check builds the component alone, sets its state, forces the alternative, delivers one event (of the rule's event type, when it has one), and compares the processing time, sends and their event types, state, and timers. A failed row names the difference, such as "Worked 5 ms; the specification works 0 ms.", "Sent on retry; the specification sends on decoded." or "Sent a Reply on reply; the specification sends a TimedOut." The next step unlocks when the checks pass.
 
 **The comparison.** The final step's instructions hold a table of the simulator's results with each metric's accepted range. These metrics are compared:
 
@@ -506,7 +721,7 @@ Values are means over the runs. A metric matches when the Python estimate lies w
 
 **Stop.** **Stop** interrupts a running handler and names it, such as "Stopped while Receiver.on_receive was running (receiver.py, line 17)." If the run does not end within 2 seconds, the Python runtime restarts.
 
-**Saving.** Your files are saved in the browser per design, under `tutorial-progress-architecture-studio-run-{fingerprint}`. The fingerprint covers what the code depends on: the component types, the instances, connections, connector types, assemblies, style claims, and tactics. Changing the title, hosts, network, workloads, experiment, or layout keeps your work. When the fingerprint changes, the page looks for your most recent earlier tutorial with the same design name. It carries over each file whose component type did not change, and starts the rest from new stubs. The notice **Your earlier work on this design** lists both, and the earlier work stays saved under its earlier fingerprint. `architecture-studio-run-designs` remembers the 20 most recent designs for this purpose. Both keys are on the [cookies and storage page](../cookies.html).
+**Saving.** Your files are saved in the browser per design, under `tutorial-progress-architecture-studio-run-{fingerprint}`. The fingerprint covers what the code depends on: the component types, the event type hierarchy, the instances, connections, connector types, assemblies, style claims, and tactics. Changing the title, hosts, network, workloads, experiment, or layout keeps your work. When the fingerprint changes, the page looks for your most recent earlier tutorial with the same design name. It carries over each file whose component type did not change, and starts the rest from new stubs. The notice **Your earlier work on this design** lists both, and the earlier work stays saved under its earlier fingerprint. `architecture-studio-run-designs` remembers the 20 most recent designs for this purpose. Both keys are on the [cookies and storage page](../cookies.html).
 
 On paper, the page prints the instructions of every step, your files as they are, the last output, and the comparison, in the light palette.
 
@@ -797,7 +1012,7 @@ Two sites with hosts that exchange messages and no chain of site links between t
 
 Within a site, a message takes the sending host's outgoing lane for its size in bits divided by the site's bandwidth, then the site's delay. Between sites, it also crosses each site link on the quickest chain for that payload, each with its own lane and delay. Lanes are first in, first out, so a message waits behind earlier messages on the same lane. For example, with a site Field at 5 ms and 1 Mbps, a 1,000-byte event from one Field host to another arrives 8 + 5 = 13 ms after it is sent. Sent across a 40 ms, 1 Mbps site link to a host in another site, it arrives after 8 + 5 + 8 + 40 = 61 ms.
 
-A message's size comes from its event type: a behavior port's *Payload size* (*Signal (128 B)*, *Record (1,024 B)*, *Document (102,400 B)*, *Media (10,485,760 B)*, or *Custom*) and *Bytes*, or the *Event sizes* in Network settings. A blank size uses 1,024 bytes. A connection or connector whose ends run on different hosts states the time for one unloaded message in its Properties, and the Allocation overlay marks such a connector box `{crosses A to B}`.
+A message's size comes from its event type: a behavior port's *Payload size* (*Signal (128 B)*, *Record (1,024 B)*, *Document (102,400 B)*, *Media (10,485,760 B)*, or *Custom*) and *Bytes*, or the *Event sizes* in Network settings. A blank size uses 1,024 bytes. With event types, a message is sized by its own type, not its port's: a `LargeUpload` on an `Upload` port takes the `LargeUpload` size. A type without a size of its own inherits its parents' size, and *Event sizes* says so in the description of its blank field, such as "Blank: inherits 200,000 B from Upload." Route choice uses the message's size, so a large message may take another route. The time a connection's Properties state for one unloaded message uses the port's type. A connection or connector whose ends run on different hosts states the time for one unloaded message in its Properties, and the Allocation overlay marks such a connector box `{crosses A to B}`.
 
 ```text
 Deployment {
@@ -828,6 +1043,8 @@ Link uplink {
 }
 EventSize Frame 1000 B;
 ```
+
+`EventSize` also takes a declared event type that no port carries, such as `EventSize LargeUpload 5000000 B;`.
 
 The simulator chooses a fixed shortest unloaded route using serialization plus propagation for that payload size. A hop starts when its direction can serialize the full frame, then adds propagation. Each later hop starts after the previous hop delivers the frame.
 
@@ -909,6 +1126,8 @@ Results answers three questions in order: did the design meet each response meas
 6. **Test sensitivity** and **Limits of the evidence**.
 7. **Execution sequences**, then **All measurements**, a closed disclosure with every measurement table, and **View first replication trace**.
 
+With event types, **All measurements** adds *Workload results by event type*, *Observed latency by event type* and *Requests not completed by the completion type*, and *Exact handler durations* gets an *Event type* column for rules that have one. The trace names a message's type where it differs from its port's: *Arrival* reads "Workload uploads, as LargeUpload", an output reads "Event emitted as TimedOut", and a network hop starts with the message's type and its size in bytes.
+
 Times use milliseconds, power uses watts, energy uses joules, and workload rates use requests per second. Each up host has finite lanes. An instance retains its logical execution place during a blocking call and releases its lane between local tasks. A blocking call’s settlement returns over the same delay as its request. When a blocking call fails or times out, the caller’s handler stops there: it emits nothing further, its invocation ends with status `failed`, and the trace event **Call failed** names the caller. A matched call–return reply resumes its caller as a continuation: it needs no waiting place and runs before arrivals already queued at that caller. Queued, dispatched, broadcast, publish–subscribe and join connections release the source at emission; their delay is transfer latency. Dispatch selects at most one destination and makes one attempt. The default load-balancer template uses an ideal live observation. A sampled policy can observe old values. Check the trace for a lost or late handoff.
 
 A handler’s exact minimum, maximum, mean, range and population standard deviation come from its declared weighted alternatives. End-to-end minima, maxima, standard deviation and 95th percentile summarize observed completions. The model records censored requests separately. Deadline success divides timely qualifying requests by eligible offered requests across all replications. Approximate intervals use replications as the sampling unit where supported. A stochastic sweep leaves a tail target unresolved when it has only an observed percentile. A passing cell describes a tested condition and does not establish a continuous capacity bound.
@@ -950,7 +1169,7 @@ With classes omitted, every offered request is applicable. An explicit empty cla
 
 Use **Menu → Compare versions** for versions of the architecture. The comparison lines up workloads by name and output milestones by id, and a workload or milestone that a version lacks reads *Not in this version*. A publication acceptance output and a completed-work confirmation use different observation names because they establish different facts. In **View first replication trace**, use **Original request** to follow a single offer and **Offers and milestones only** to show its measured events. Trace filters leave the full-run tables unchanged.
 
-Each workload's outcome card lists its output milestones with their on-time counts, or *Not applicable* for a milestone whose request classes exclude the workload. An arrival is deadline-eligible once the run includes its full deadline window. The tables under **All measurements** give each milestone's full counts and latency distribution.
+Each workload's outcome card lists its output milestones with their on-time counts, or *Not applicable* for a milestone whose request classes exclude the workload. An arrival is deadline-eligible once the run includes its full deadline window. The tables under **All measurements** give each milestone's full counts and latency distribution, and, for a milestone that observes one event type, that type.
 
 ### Read the result summary
 
@@ -965,6 +1184,8 @@ The summary's rules hold for any arrival pattern; [`result-findings.mjs`](../js/
 
 The latency line reads "Mean 841 ms · 95% within 841 ms · worst 841 ms · deadline 1,200 ms" and leaves out the 95% value below 20 completed requests. Requests still in the system at the end are counted in the headline.
 
+A workload whose arrival mix has two or more event types adds the table *By event type*: one row per arriving type with its arrivals, on time ("174 of 218 (80%)"), mean latency, 95% within (*Too few to tell* below 20 completions), and worst. Use it to see whether one kind of request fares worse than the average suggests. A workload with a completion type adds a line for the requests that never completed because they only sent other types, such as "Not completed: 55 requests sent TimedOut but never a Stored at gateway.done." See [Model kinds of messages with event types](#model-kinds-of-messages-with-event-types).
+
 **Findings** use the vocabulary of the Architecture Tradeoff Analysis Method. They are listed in this order:
 
 - **Risk**: a decision with an observed harmful consequence under the tested workload. A missed target; an overload, where offered load (arrival rate times mean holding time, per lane for a host) reaches capacity, with the queue left at the end; lost requests by cause; downtime; unrouted dispatches and unreachable outputs. A full waiting queue and a connector that drops items also name the tradeoff point: "a larger waiting capacity loses fewer requests and makes the admitted ones wait longer."
@@ -972,6 +1193,7 @@ The latency line reads "Mean 841 ms · 95% within 841 ms · worst 841 ms · dead
 - **Sensitivity point**: when nothing is overloaded, the one component, host, or link with the largest occupancy or utilization `u`, which saturates when arrivals grow by `1/u`: "Compute has the least headroom: it saturates when arrivals grow by a factor of 1.40." Its remedy opens the property that sets it, such as **Set processing lanes on Compute**. No utilization threshold decides a risk.
 - **Nonrisk**: a met target, stated with what it was tested under: the runs, the simulated time, the rate, the empty start, and the requests left in the system. With randomness and no miss, it states the observation with its bound and the advice to add runs or state a share. A nonrisk is withheld while requests of that workload are still in the system.
 - **Availability findings**, when a component can fail. A crash that no watchdog repaired is a risk, with the remedy *Watch with a watchdog…* or, for a watchdog that only reports, *Set On failure of {watchdog}*: "worker crashed and stayed down, because no watchdog watches it." A repaired component is a sensitivity point whose time to repair depends on the watchdog's interval and timeout: "worker takes 1,701 ms to repair: 701 ms to detect and 1,000 ms to start. Detection depends on monitor's interval and timeout." A watchdog that restarted a serving component is a risk with the remedy *Set the timeout of {watchdog}*. Monitoring that uses at least 10% of a component's time or of a link is a tradeoff point: a longer interval lowers the load and lengthens the time to repair. A watchdog that detected every failure inside its computed range and repaired it is a nonrisk: "monitor detected all 3 failures of worker within 1,034 ms." Arrivals rejected because a component had crashed or was starting are a risk of their own. The quoted findings come from a run of **Watched worker · ping/echo and restart**.
+- **Event type risks**: a workload that meets its target overall while one of its arriving event types misses it gets a risk naming that type: "LargeUpload requests miss the 1,000 ms deadline: 80% on time, while the workload meets its target overall." A type misses by the same evidence as a whole workload: the upper end of its on-time interval lies below the target. A few requests of a type, of which some were late, raise no risk while the interval still reaches the target.
 - **Note**: for example, that each workload sends a single request, so nothing competes for a component; give the workload a rate to see waiting.
 
 **Compare with**, below the outcome cards when the design has two or more versions, chooses another version; it starts at the version the open one was made from, else at *No other version*. Each outcome card then adds *Compared with {name}*: on-time share, mean latency, 95% within, and completed throughput, in that version and in this one, such as "Mean latency: 841 ms in main, 421 ms in this version". The other version's numbers come from a run under the open version's run settings, so the two are compared fairly. When no such run is kept, the status says so and **Run {name} with these settings** makes it. The choice is kept per version for the page session, follows a rename, and falls back to *No other version* when that version is deleted. It does not print; the numbers on the cards do. For every measure and every version at once, use [Compare versions](#compare-versions).
@@ -982,7 +1204,7 @@ The latency line reads "Mean 841 ms · 95% within 841 ms · worst 841 ms · dead
 
 For example, in **Interplanetary Relay**, run the design. The outcome reads *No miss observed*, and the findings name alerts as the place with the longest wait and Compute as the host with the least headroom. Choose **Menu → New version from this one** and name it `three lanes`. Choose **Set processing lanes on Compute**: Deployment opens with *Processing lanes* focused. Change 4 to 3 and run again. The outcome now reads *Deadline missed* with 22.5% on time; **Compare with** starts at main, whose run is kept, and *Compared with main* shows the on-time share fall from 100% in main to 23% in this version and the mean latency rise from 841 ms to 1,739.6 ms. The longest wait moves to decoder4 and becomes a risk.
 
-In **Results → Execution sequences**, choose an original request and replication, or move between retained executions with **Previous** and **Next**. The sequence starts at the workload arrival and groups component lifelines by their deployed device. Each arrow names its connector when available and shows elapsed time from the arrival to the receiving handoff. A leg time measures from the component’s send to that handoff and can include waiting, connector delay, and physical transport. Outputs without a receiver appear on the emitting lifeline. Admission and processing details remain in the event trace. The **Message timeline** shows the same events and can open the editable attachment. **Back to request** returns to the exact message you opened. Printing includes the text timeline.
+In **Results → Execution sequences**, choose an original request and replication, or move between retained executions with **Previous** and **Next**. The sequence starts at the workload arrival and groups component lifelines by their deployed device. Each arrow names its connector when available and shows elapsed time from the arrival to the receiving handoff. An arrow is labeled with the message's own event type, such as `TimedOut` on a `Reply` port. A leg time measures from the component’s send to that handoff and can include waiting, connector delay, and physical transport. Outputs without a receiver appear on the emitting lifeline. Admission and processing details remain in the event trace. The **Message timeline** shows the same events and can open the editable attachment. **Back to request** returns to the exact message you opened. Printing includes the text timeline.
 
 The simulator retains at most 128 executions overall from the first eight replications, with up to eight early arrivals per workload per replication, and at most 64 messages per execution. A result indicates when it has omitted executions or messages. A different sample can show a different probabilistic outcome. Only the full-run tables aggregate experiment results.
 
@@ -992,7 +1214,7 @@ The model uses bounded open workloads, fixed allocations, locally guarded state,
 
 ## Keep versions of a design
 
-A version is a name, a complete design, and optionally a one-line note and the name of the version it was made from. Every version has its own components, hosts, workloads, run settings, style claims, applied tactics, architecture review and diagram positions. The text views always describe the open version. A design starts with one version, *main*, and looks as it always did.
+A version is a name, a complete design, and optionally a one-line note and the name of the version it was made from. Every version has its own components, event types, hosts, workloads, run settings, style claims, applied tactics, architecture review and diagram positions. The text views always describe the open version. A design starts with one version, *main*, and looks as it always did.
 
 **Make the first branch.** Choose **Menu → New version from this one**. Give a name of 1 to 40 letters, digits, spaces, hyphens, underscores and periods, unique within the project, and optionally a note of at most 200 characters, such as "three workers behind a balancer". The copy records where it came from and opens. A project holds at most 12 versions.
 
@@ -1179,7 +1401,7 @@ Linked windows keep their own navigation and share the current project, active v
 - **Each cell** of another version gives the value, the difference from the reference in words, and *better* (✓), *worse* (✗) or *the same* (=). The direction of better is fixed per row: more on-time share, less latency, fewer hosts. Two values that differ but would read the same at the usual precision gain decimals, up to three, until they read apart; a smaller difference reads "less than 0.001" in the row's unit.
 - **Clear differences only.** Results without randomness compare exactly. When either result has randomness, a difference is clear only when the two 95% run-to-run intervals do not overlap; otherwise the cell reads *no clear difference in {runs} runs*. Measures without an interval in a run with randomness, namely the time within which 95% finish, counts such as requests lost and arrivals rejected while down, and an on-time share from too few runs, give the value and the difference and read *not judged*. Mean latency is judged with the per-run estimate `meanLatency` of each workload result. The rule is conservative: a paired comparison over the runs would detect smaller differences.
 - **Summary by version** gives one sentence per version, such as "replicated: better on 3 measures, worse on 5, the same on 4." It names the measures that got worse, which is where a tradeoff shows.
-- **What differs from {reference}** lists, for each version, the components, connectors, hosts, workloads and other elements added, removed or changed, with each changed property and both values, applied tactics, style claims and run settings. Diagram positions are not differences. **Open version {name}** opens that version.
+- **What differs from {reference}** lists, for each version, the components, connectors, hosts, workloads and other elements added, removed or changed, with each changed property and both values, applied tactics, style claims and run settings. Event types are elements too, and their changes read as words: "Is a from Item to Item and Alert", "Rule 2: type from any to Failed", "Rule 1, outcome 1: type sent on done from the default to TimedOut", "Arrival mix from the target’s type to 80% SmallUpload and 20% LargeUpload", "Completion type from any to Stored" and "Milestone 1: type from any to Failed". A workload whose arrival mix or completion type differs from the reference's says so in the table. Diagram positions are not differences. **Open version {name}** opens that version.
 
 Changing a compared version clears the comparison, and a run still going for it stops. **Cancel simulation** stops a comparison too. The comparison and the lists of differences print in the light palette; the form does not.
 

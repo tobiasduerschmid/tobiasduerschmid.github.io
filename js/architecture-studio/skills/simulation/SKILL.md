@@ -12,4 +12,4 @@ Use [simulation/metrics](references/metrics.md) to check eligibility, loss, pend
 
 ## Challenge a surprising speedup
 
-For sequential stages taking 4, 12 and 6 ms, a reported drop from 22 to 10 ms could mean the middle stage disappeared. Verify visited stages, filters, joins and response obligations. For parallel branches follow the critical path. Use a targeted trace to explain one request, then check aggregate evidence. A trace can be truncated and may cover only the first replication.
+For sequential stages taking 4, 12 and 6 ms, a reported drop from 22 to 10 ms could mean the middle stage disappeared. Verify visited stages, filters, joins and response obligations. For parallel branches follow the critical path. With an arrival mix, compare each event type's row, not only the overall share: a workload can meet its target while one type misses it. Use a targeted trace to explain one request, then check aggregate evidence. A trace can be truncated and may cover only the first replication.

@@ -11,12 +11,12 @@
 import { printDesignDsl } from '../studio-dsl.mjs';
 import { frameworkClassNames } from '../code-framework.mjs';
 import { unhandledTimerComment } from '../code-comments.mjs';
-import { specificationLines } from '../code-specification.mjs';
+import { handlerSpec, specificationLines } from '../code-specification.mjs';
 import { portTarget } from '../code-targets.mjs';
 import { elementLink } from './line-writer.mjs';
 import { codeFileName, placeholderEvent, unique } from './naming.mjs';
 import { arrivingAt, chosenHandlers, membersOfKind, methodOrigin, printWorkloads, stateLink } from './printer-parts.mjs';
-import { printPython, pythonLiteral } from './python.mjs';
+import { printPython, pythonLiteral, pythonSent } from './python.mjs';
 
 export { specificationComment } from '../code-specification.mjs';
 
@@ -48,8 +48,6 @@ export function pythonNumber(value) {
 
 const about = member => ({ member: member.id, origin: member.origin });
 
-/** A handler member as its specification reads it: its guard and its outcomes. */
-const handlerSpec = ({ data }) => ({ state: data.state, requestClass: data.requestClass, outcomes: data.alternatives });
 
 /** The statement a method that is not written yet runs, such as `raise NotImplementedError("Decoder.on_decode …")`. */
 export const unwrittenStatement = (className, method) => `raise NotImplementedError("${className}.${method} is not written yet")`;
@@ -57,10 +55,11 @@ export const unwrittenStatement = (className, method) => `raise NotImplementedEr
 /**
  * What one outcome does after its processing time, as statements at `depth`, in the order the engine finishes a
  * service (simulator.ts, `finishService`): its state move, its timers, then its sends in the design's order, each
- * passing the item on, or a new event of the output's type for the same request. Returns how many statements it wrote.
+ * passing the item on, or a new event for the same request of the type it sends as (the outcome's stated type, else
+ * the output's). Returns how many statements it wrote.
  */
 function printEffects(out, handler, outcome, depth, param, scope) {
-  const { naming, typeId, outputEvents } = scope;
+  const { naming, typeId } = scope;
   const at = about(handler);
   let statements = 0;
   if (outcome.nextState !== undefined) {
@@ -74,8 +73,7 @@ function printEffects(out, handler, outcome, depth, param, scope) {
       elementLink(method, portTarget('input', typeId, timer.input)), ')'] : [`# ${unhandledTimerComment(timer)}`], at);
   }
   for (const port of outcome.emit) {
-    const sent = outputEvents.get(port) ?? handler.data.event;
-    const argument = sent === handler.data.event ? param : `${naming.eventName(sent)}.of(${param})`;
+    const argument = pythonSent(outcome.sent[port], param, naming, name => `${name}.of(${param})`);
     out.line(depth, ['await self.', elementLink(naming.outputName(typeId, port), portTarget('output', typeId, port)),
       `.send(${argument})`], at);
   }
@@ -191,7 +189,10 @@ function importLines(text, defined, modules) {
 /** A Python module: its imports, two blank lines, its body, and a final newline. */
 const moduleText = (imports, body) => `${imports.join('\n')}\n\n\n${body}\n`;
 
-/** Every event type the design's code names, with the design's id it stands for, in order of first mention. */
+/**
+ * Every event type the design's code names or its hierarchy declares, with the design's id it stands for, in order of
+ * first mention.
+ */
 function eventTypes(codeModel, naming) {
   const units = codeModel.units;
   const events = units.flatMap(unit => [
@@ -199,21 +200,33 @@ function eventTypes(codeModel, naming) {
       || (member.kind === 'comment' && member.data.unhandled)).map(member => member.data.event),
     ...unit.members.filter(member => member.kind === 'watch' && member.data.method === 'ping-echo').map(() => 'Ping'),
     ...(unit.kind === 'assembly-class' ? [...unit.data.inputs, ...unit.data.outputs].map(port => port.event) : []),
+    ...(unit.kind === 'event-type' ? [unit.target.id] : []),
   ].map(event => event ?? placeholderEvent));
   const byName = new Map();
   for (const event of events) if (!byName.has(naming.eventName(event))) byName.set(naming.eventName(event), event);
   return [...byName];
 }
 
-/** `events.py`: one dataclass per event type, carrying the request it belongs to. */
+/**
+ * `events.py`: one dataclass per event type, carrying the request it belongs to. The types of the design's hierarchy
+ * follow the others, parents first, each inheriting from its parents in the design's one order of event types
+ * (code-model.mjs, `ordered`), so that every class has a method resolution order.
+ */
 function eventsFile(codeModel, naming) {
-  const types = eventTypes(codeModel, naming);
+  const hierarchy = codeModel.units.filter(unit => unit.kind === 'event-type');
+  const declared = new Set(hierarchy.map(unit => unit.target.id));
+  const plain = eventTypes(codeModel, naming).filter(([, event]) => !declared.has(event));
+  const types = [...plain.map(([name, event]) => [name, event, []]),
+    ...hierarchy.map(unit => [naming.eventName(unit.target.id), unit.target.id, unit.data.ordered.map(naming.eventName)])];
   const example = types.length ? types[0][0] : 'Item';
-  const classes = types.map(([name, event]) =>
-    `@dataclass(eq=False)\nclass ${name}(_Event):\n    event: ClassVar[str] = ${JSON.stringify(event)}`);
+  const classes = types.map(([name, event, parents]) =>
+    `@dataclass(eq=False)\nclass ${name}(${parents.length ? parents.join(', ') : '_Event'}):\n    event: ClassVar[str] = ${JSON.stringify(event)}`);
+  const subtypes = hierarchy.find(unit => unit.data.parents.length);
+  const isA = subtypes ? `\n\nA type of the design's event type hierarchy inherits from its parents, so
+\`isinstance(item, ${naming.eventName(subtypes.data.parents[0])})\` holds for a ${naming.eventName(subtypes.target.id)} too.` : '';
   return `"""The design's event types. The design gives an event no fields, so an event carries only the request it
 belongs to: its id, by which a Join groups the branches of one request, and its request class, which a handler's
-guard and a subscriber's match compare. \`${example}.of(item)\` is a new ${example} for the request \`item\` belongs to.
+guard and a subscriber's match compare. \`${example}.of(item)\` is a new ${example} for the request \`item\` belongs to.${isA}
 
 It is read-only: the Studio writes it from the design."""
 from __future__ import annotations
@@ -291,7 +304,7 @@ const hostLiteral = ({ slots, mttfMs, mttrMs }) => `{"slots": ${pythonNumber(slo
 /** The host, workload, connectivity and behavior records the Python platform uses at run time. */
 function runtimeLiteral(model) {
   const fields = ['hosts', 'sites', 'siteLinks', 'networkLinks', 'eventSizes', 'types', 'instances', 'connections',
-    'connectorTypes', 'connectorInstances', 'workloads', 'experiment'];
+    'connectorTypes', 'connectorInstances', 'workloads', 'experiment', 'eventTypes'];
   return dictLiteral(fields.filter(key => model[key] !== undefined).map(key => [key, model[key]]), value => {
     if (!Array.isArray(value) || !value.length) return pythonLiteral(value);
     return `[\n${value.map(row => `        ${pythonLiteral(row)},`).join('\n')}\n    ]`;
@@ -390,6 +403,9 @@ if __name__ == "__main__":
 /** A unit's file name, as the Code view's Files list names it. */
 const unitFileName = (unit, naming) => codeFileName('python', naming.targetName(unit.target) ?? unit.name);
 
+/** The units of the program that have modules of their own: not a style claim's reading, nor an event type (`events`). */
+const moduleUnits = codeModel => codeModel.units.filter(unit => unit.kind !== 'comment-block' && unit.kind !== 'event-type');
+
 /**
  * The module each unit of the program is in, by unit: the wiring in `system`; every other class in the module the Code
  * view's Files list names, unless a fixed file or a standard module the program imports has that name, when it gets
@@ -399,7 +415,7 @@ const unitFileName = (unit, naming) => codeFileName('python', naming.targetName(
  * @returns {Map<object, string>}
  */
 export function programModules(codeModel, naming) {
-  const units = codeModel.units.filter(unit => unit.kind !== 'comment-block');
+  const units = moduleUnits(codeModel);
   const classUnits = units.filter(unit => unit.kind !== 'wiring');
   const stems = unique([...reservedModules, ...classUnits.map(unit => unitFileName(unit, naming).replace(/\.py$/, ''))])
     .slice(reservedModules.length);
@@ -420,7 +436,7 @@ export function programModules(codeModel, naming) {
 export function printPythonProgram(codeModel, naming, model, { bodies, inspection }) {
   if (!['stub', 'solution'].includes(bodies)) throw new Error(`A program's handlers are stubs or solutions, not ${bodies}.`);
   const program = programMode(bodies);
-  const units = codeModel.units.filter(unit => unit.kind !== 'comment-block');
+  const units = moduleUnits(codeModel);
   const moduleOf = programModules(codeModel, naming);
   const events = eventTypes(codeModel, naming);
   const modules = new Map([...events.map(([name]) => [name, fixedFiles.events]),

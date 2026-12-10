@@ -421,10 +421,15 @@ const casesOfSomeLanguages = {
     why: 'only C++ frees a component while the platform clock still holds its actions; the others collect garbage' },
   'the overflow setting drop means drop newest and block means block': { in: ['cpp'],
     why: 'the looped settings table above checks it for every language' },
+  'a handler that passes its item on sends it with its own event type': { in: ['cpp'],
+    why: 'only C++ copies what a handler sends, which would keep only the part of the output\'s type' },
+  'alsois gives an event type a further parent that instanceof sees': { in: ['typescript'],
+    why: 'only a TypeScript class extends a single class: the other languages declare several parents themselves' },
   ...Object.fromEntries([
     'work advances simulated time', 'work holds the host slot while it waits', 'pick with one weight draws nothing',
     'pick follows weights', 'pick without positive weights raises', 'component takes failure parameters',
     'after runs on the platform clock', 'watchdogs take failure parameters',
+    'a timer delivers the item handled as the type of its input',
   ].map(name => [name, { in: ['python'],
     why: 'only Python runs a design, so only its framework has the handler vocabulary and the failure parameters' }])),
 };

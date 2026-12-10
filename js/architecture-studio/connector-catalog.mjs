@@ -1,9 +1,10 @@
 // The connector catalog: the typed connectors the palette offers, and the Library types behind them. A placed
 // catalog connector gets a type of its kind on first use; the first port attached in a phase gives that phase
 // the port's event type. Role structure, limits and default settings come from the engine's protocols.
-import { connectorElements, connectorLabel, isMonitoringKind, namedConnectorProtocols } from './analysis.mjs';
+import { connectorElements, connectorLabel, eventTypeOrder, isMonitoringKind, namedConnectorProtocols } from './analysis.mjs';
 import { connectorContracts, connectorTypeMeaning } from './connector-contracts.mjs';
 import { connectorType, placeConnector } from './diagram-connectors.mjs';
+import { eventsMeet } from './diagram-port-contract.mjs';
 
 /** The name a student sees for a connector type, with an instance's overrides: the engine's `connectorLabel`. */
 export function connectorTypeLabel(type, overrides) {
@@ -156,15 +157,17 @@ function replacedCatalogType(model, instance, type, { request, reply }) {
 
 /**
  * Give a connector the event type of the first port attached in a role's phase. With no attachment in that phase
- * yet, the instance moves to the type that carries `event` there (`connectorTypeFor`, or a typed copy of a customized
- * type) and its other attachments follow by direction and phase. Returns the role to attach to.
+ * yet, a role that already takes the port's `event` (a more specific output, a more general input) keeps its type;
+ * otherwise the instance moves to the type that carries `event` there (`connectorTypeFor`, or a typed copy of a
+ * customized type) and its other attachments follow by direction and phase. Returns the role to attach to.
  */
 export function adaptConnectorEvent(model, instance, role, event) {
   const type = connectorType(model, instance.type);
   const phase = phaseOf(role);
   const roleOf = attachment => type.roles.find(item => item.id === attachment.role);
   const attached = instance.attachments.some(attachment => phaseOf(roleOf(attachment)) === phase);
-  if (attached || !event || role.event === event) return role;
+  const member = role.direction === 'input' ? 'output' : 'input';
+  if (attached || !event || eventsMeet(eventTypeOrder(model), member, role.event, event)) return role;
   const target = catalogShaped(type)
     ? replacedCatalogType(model, instance, type, {
       request: phase === 'request' ? event : phaseEvent(type.roles, 'request'),

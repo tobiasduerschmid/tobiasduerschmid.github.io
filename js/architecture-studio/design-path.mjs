@@ -77,7 +77,7 @@ function concernsMonitoring(model, problem) {
 
 /** A run-blocking issue points at the one step whose element causes it; `problem` is where the diagrams show it. */
 function issueStep(model, issue, problem) {
-  if (issue.missingHandler) return 'types';
+  if (issue.missingHandler || issue.missingRule || issue.ambiguousRule) return 'types';
   if (issue.networkRoute || issue.networkSites) return 'deployment';
   if (/^types\[\d+\]\.(watch|heartbeats)/.test(issue.path)) return 'availability';
   const step = issueCollections.get(/^(?:assemblyLibrary\[\d+\]\.)?(\w+)/.exec(issue.path)?.[1]);

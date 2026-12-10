@@ -84,6 +84,52 @@ export function nullable(type, nullWord) {
   };
 }
 
+/**
+ * An optional argument introduced by a keyword, as in `Emit reply As Stored`. It is absent, and reads as undefined, when
+ * the next token is not the keyword; an absent value prints nothing.
+ */
+export function introduced(word, type) {
+  return {
+    syntax: [[], ...type.syntax.map(sequence => [literalSyntax(word), ...sequence])],
+    describe: describeToken => `(${word} ${describeSyntax(type, describeToken)})?`,
+    read(cursor, path, context) {
+      if (cursor.peek()?.kind !== 'word' || !keyword(cursor.peek().value, word)) return undefined;
+      cursor.take();
+      context?.locations.set(path, cursor.peek()?.at ?? cursor.end);
+      return type.read(cursor, path, context);
+    },
+    write: value => value === undefined ? [] : [word, ...type.write(value)],
+  };
+}
+
+const isComma = token => token?.kind === 'symbol' && token.value === ',';
+
+/** One or more values separated by commas, as in `Is Large, Failed`. Suggest follows up to `limit` values. */
+export function commaSeparated(type, limit) {
+  const [item] = type.syntax;
+  const sequence = count => Array.from({ length: count }, (_, index) => index ? [literalSyntax(','), ...item] : item).flat();
+  return {
+    syntax: Array.from({ length: limit }, (_, count) => sequence(count + 1)),
+    describe: describeToken => `${describeSyntax(type, describeToken)}, ...`,
+    read(cursor, path, context) {
+      const values = [];
+      do {
+        if (values.length) cursor.take();
+        const field = `${path}[${values.length}]`;
+        context?.locations.set(field, cursor.peek()?.at ?? cursor.end);
+        values.push(type.read(cursor, field, context));
+      } while (isComma(cursor.peek()));
+      return values;
+    },
+    write: values => values.map((value, index) => `${type.write(value).join(' ')}${index < values.length - 1 ? ',' : ''}`),
+  };
+}
+
+/** The grammar of an argument type for the language reference, given how to describe one token. */
+export function describeSyntax(type, describeToken) {
+  return type.describe?.(describeToken) ?? type.syntax.map(sequence => sequence.map(describeToken).join(' ')).join(' or ');
+}
+
 function cursorFor(tokens, end) {
   let offset = 0;
   return { peek: () => tokens[offset], take: () => tokens[offset++], end };
@@ -118,7 +164,8 @@ export function argsOf(note, signature, context, path) {
       const [key, type] = part;
       const field = fieldPath(path, key);
       context.locations.set(field, cursor.peek()?.at ?? note.end);
-      values[key] = type.read(cursor, field);
+      const value = type.read(cursor, field, context);
+      if (value !== undefined) values[key] = value;
     }
   }
   if (cursor.peek()) fail(`Unexpected value in ${note.name}.`, cursor.peek().at, path);

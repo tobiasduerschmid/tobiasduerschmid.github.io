@@ -258,7 +258,54 @@ test('a run that stops removes the comparison of an earlier run', { skip }, asyn
   assert.equal(run.left['comparison.json'], null);
 });
 
-for (const id of ['relay', 'nested', 'greenhouse-control', 'watched-worker', 'show-cue-call', 'notifications']) {
+/** Runs `script` with python3 in a folder that holds the program's files, the framework and the platform. */
+function runScript(printed, script) {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-program-'));
+  try {
+    for (const file of printed.files) {
+      const content = file.injected ? fs.readFileSync(path.join(frameworkFolder, file.path), 'utf8') : file.content;
+      fs.writeFileSync(path.join(folder, file.path), content);
+    }
+    return spawnSync('python3', ['-c', script], { cwd: folder, encoding: 'utf8',
+      env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' }, maxBuffer: 1 << 26 });
+  } finally {
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+test('events.py declares a diamond of event types parents first, each class with a method resolution order', { skip }, async () => {
+  const { replyDiamond } = require('./architecture-studio-code-runners/designs.js');
+  const printed = await programOf(replyDiamond(), 'stub');
+  const events = fileOf(printed, 'events.py').content;
+  const declared = [...events.matchAll(/^class (\w+)\((.*)\):$/gm)].map(match => `${match[1]}(${match[2]})`);
+  assert.deepEqual(declared, ['_Event()', 'Upload(_Event)', 'Alert(_Event)', 'Reply(_Event)', 'Stored(Reply)',
+    'Failed(Alert, Reply)', 'TimedOut(Failed)'].filter(line => line !== '_Event()'));
+  const run = runScript(printed, 'import events\nprint(" ".join(each.__name__ for each in events.TimedOut.__mro__))');
+  assert.equal(run.status, 0, run.stderr);
+  assert.equal(run.stdout.trim(), 'TimedOut Failed Alert Reply _Event object');
+  // The desk's solution imports each type its guards and sends name.
+  assert.match(fileOf(await programOf(replyDiamond(), 'solution'), 'desk.py').content, /^from events import Alert, Failed, Reply$/m);
+});
+
+test('a solution sends as a stated type with that type\'s of, and passes the item on where it is one of the output\'s type', async () => {
+  const { replyDiamond } = require('./architecture-studio-code-runners/designs.js');
+  const printed = await programOf(replyDiamond(), 'solution');
+  const store = fileOf(printed, 'store.py').content;
+  assert.match(store, /^ {16}await self\.reply\.send\(Stored\.of\(upload\)\)$/m);
+  assert.match(store, /^ {16}await self\.reply\.send\(TimedOut\.of\(upload\)\)$/m);
+  const desk = fileOf(printed, 'desk.py').content;
+  assert.match(desk, /^ {8}# Only for Failed: works 3 ms, sends on done and alarm\.$/m);
+  assert.match(desk, /^ {8}if isinstance\(reply, Failed\):$/m);
+  assert.match(desk, /^ {12}await self\.alarm\.send\(reply if isinstance\(reply, Alert\) else Alert\.of\(reply\)\)$/m);
+});
+
+test('the runtime records carry the event type hierarchy only where the design declares one', async () => {
+  const main = async id => fileOf(await programOf(await exampleModel(id), 'solution'), 'main.py').content;
+  assert.match(await main('uploads'), /^ {4}"eventTypes": \[\n {8}\{"id": "SmallUpload", "parents": \["Upload"\]\},$/m);
+  assert.doesNotMatch(await main('relay'), /eventTypes/);
+});
+
+for (const id of ['relay', 'nested', 'greenhouse-control', 'watched-worker', 'show-cue-call', 'notifications', 'uploads']) {
   test(`the solution program of ${id} runs its experiment and prints the results`, { skip }, async () => {
     const run = runProgram(await programOf(await exampleModel(id), 'solution'));
     assert.equal(run.status, 0, run.stderr);
