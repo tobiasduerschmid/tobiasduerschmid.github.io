@@ -2,8 +2,8 @@ import { behavior } from './studio-dsl-behavior.mjs';
 import { connectorDefinition, splitConnectorDeclarations } from './studio-dsl-connectors.mjs';
 import { representation, scopedAttachments, systemStructure } from './studio-dsl-structure.mjs';
 import {
-  alternatives, fail, fieldPath, id, listOf, mapped, measured, milliseconds, nullable, number, percentage, property, record, slot, symbolReference,
-  text, watts,
+  alternatives, commaSeparated, fail, fieldPath, id, introduced, listOf, mapped, measured, milliseconds, nullable, number, percentage, property, record,
+  slot, symbolReference, text, watts,
 } from './studio-dsl-schema.mjs';
 
 const required = { required: true };
@@ -61,21 +61,36 @@ const scopedDeployment = record([id()], [property('HostRole', 'hostRoles', undef
 const assertion = record([id('output', 'outputEndpoint')], [
   property('Count', 'count', number, required), property('Within', 'withinMs', milliseconds),
 ]);
-const observation = record([id(), 'At', id('output', 'outputEndpoint')], [
+const eventType = symbolReference('eventType');
+// A filter on an output reads *is*: `At gateway.done Is Stored`.
+const ofEventType = introduced('Is', eventType);
+const observation = record([id(), 'At', id('output', 'outputEndpoint'), ['event', ofEventType]], [
   property('Deadline', 'deadlineMs', milliseconds),
   property('RequestClasses', 'requestClasses', listOf(symbolReference('requestClass'))),
 ], { optionalBody: true });
-const workload = record([id()], [
+const completionOutput = record([id('output', 'outputEndpoint'), ['event', ofEventType]]);
+const arrivingEventType = record([id('event', 'eventType'), ['share', percentage]]);
+const workloadFields = record([id()], [
   property('Target', 'target', symbolReference('inputEndpoint'), required),
-  property('Completion', 'completion', symbolReference('outputEndpoint'), required),
+  slot('Completion', 'completion', completionOutput, required),
   property('Schedule', 'schedule', alternatives('once', 'periodic', 'poisson'), required),
   property('RequestClass', 'requestClass', symbolReference('requestClass')),
+  slot('Mix', 'mix', arrivingEventType, { repeat: true }),
   property('Start', 'startMs', milliseconds, required), property('Interval', 'intervalMs', nullable(milliseconds, 'none')),
   property('Until', 'untilMs', nullable(milliseconds, 'none')), property('Deadline', 'deadlineMs', milliseconds, required),
   property('OnTime', 'onTimeTarget', percentage),
   slot('Assert', 'assertions', assertion, repeat('Assertions')),
   slot('Observe', 'observations', observation, repeat('Observations')),
 ]);
+// `Completion gateway.done Is Stored;` is the completion output and its optional event type filter.
+const workload = mapped(workloadFields, (value, _note, { locations }, path) => {
+  const { output, event } = value.completion;
+  const at = fieldPath(path, 'completion');
+  locations.copyPrefix(`${at}.output`, at);
+  if (event === undefined) return { ...value, completion: output };
+  locations.copyPrefix(`${at}.event`, fieldPath(path, 'completionEvent'));
+  return { ...value, completion: output, completionEvent: event };
+}, ({ completion, completionEvent, ...value }) => ({ ...value, completion: { output: completion, event: completionEvent } }));
 const experiment = record([], [
   property('Horizon', 'horizonMs', milliseconds, required), property('Replications', 'replications', number, required),
   property('Seed', 'seed', number, required), property('ObserveFrom', 'observationStartMs', milliseconds),
@@ -85,7 +100,12 @@ const workloads = record([], [
   slot('Workload', 'workloads', workload, many), slot('Experiment', 'experiment', experiment, required),
 ]);
 
+// `Event LargeFailure Is Large, Failed;` declares a type and its parents, in order.
+const mostParents = 8;
+const eventDeclaration = mapped(record([id(), ['parents', introduced('Is', commaSeparated(eventType, mostParents))]]),
+  ({ id, parents = [] }) => ({ id, parents }), ({ id, parents }) => ({ id, ...(parents.length && { parents }) }));
 const library = record([], [
+  slot('Event', 'eventTypes', eventDeclaration, { repeat: true }),
   slot('ComponentType', 'types', behavior, many),
   slot('ConnectorType', 'connectorTypes', connectorDefinition, repeat('ConnectorTypes')),
   slot('Representation', 'assemblyLibrary', representation, repeat('Representations')),

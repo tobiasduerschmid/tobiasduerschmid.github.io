@@ -70,6 +70,18 @@
   line-height: 1;
 }
 
+/* A send that can state its event type holds the type choice inside its chip: the chip grows around the select at
+   paragraph size and wraps its parts on a narrow sheet. */
+.architecture-studio .studio-rule-chip:has(> select) {
+  flex-wrap: wrap;
+  gap: .25em .35em;
+  max-inline-size: 100%;
+  padding-block: .2em;
+  padding-inline-end: .2em;
+  border-radius: .9em;
+}
+.architecture-studio .studio-rule-chip > select { min-inline-size: 0; max-inline-size: 100%; font-weight: 400; }
+
 /* A clause the form shows but does not edit (a guard, a state change, a timer, routing), beside Edit in diagram. */
 .architecture-studio .studio-rule-clause-text { font-style: italic; color: var(--studio-text); }
 

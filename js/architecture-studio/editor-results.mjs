@@ -1,8 +1,9 @@
 import { connectorLabel } from './analysis.mjs';
 import { wrapField } from './editor-forms.mjs';
 import { renderExecutionSequences } from './editor-sequences.mjs';
-import { element, interval, number, percent, table } from './editor-result-format.mjs';
+import { element, interval, number, percent, table, wholeNames } from './editor-result-format.mjs';
 import { renderResultSummary } from './editor-results-summary.mjs';
+import { withArticle } from './event-type-edits.mjs';
 
 export { number, percent, table };
 
@@ -54,9 +55,12 @@ function milestoneAnalysis(workloads) {
   const bins = rows.flatMap(({ label, milestone }) => (milestone.latencyDistribution ?? []).map(bin =>
     [label, number(bin.minMs), number(bin.maxMs), number(bin.count)]));
   if (bins.length) distributions.append(table('Observed output latency distributions', ['Workload and milestone', 'From (ms)', 'To (ms)', 'Observations'], bins));
+  // A milestone that counts one event type only names it; without one, the table is as before.
+  const scope = rows.some(({ milestone }) => milestone.event)
+    ? [milestoneScope[0], ['Event type', milestone => milestone.event ?? 'Any'], ...milestoneScope.slice(1)] : milestoneScope;
   return [element('h3', 'Output milestones'), milestoneExplanations(),
     milestoneTable('Observed output milestones', rows, milestoneOutcomes),
-    milestoneTable('Milestone observation details', rows, milestoneScope),
+    milestoneTable('Milestone observation details', rows, scope),
     table('Output milestone latency', ['Workload and milestone', 'Observations', ...observedDurationColumns],
       rows.map(({ label, milestone }) => [label, number(milestone.latency.n), ...observedDurations(milestone.latency)])),
     ...(bins.length ? [distributions] : []),
@@ -84,8 +88,11 @@ function overview(result) {
 function exactAnalysis(exact) {
   const contents = [element('h3', 'Exact model calculations')];
   if (exact.handlers.length) {
-    contents.push(table('Exact handler durations', ['Component input', 'Guard state', 'Request class', ...durationColumns, 'Variance (ms²)'],
-      exact.handlers.map(handler => [`${handler.type}.${handler.input}`, handler.state ?? 'Any state', handler.requestClass ?? 'Any class', ...durations(handler), number(handler.varianceMs2)])));
+    // The event type guard is a column only when a rule has one.
+    const typed = exact.handlers.some(handler => handler.event);
+    const guard = handler => [handler.state ?? 'Any state', handler.requestClass ?? 'Any class', ...(typed ? [handler.event ?? 'Any type'] : [])];
+    contents.push(table('Exact handler durations', ['Component input', 'Guard state', 'Request class', ...(typed ? ['Event type'] : []), ...durationColumns, 'Variance (ms²)'],
+      exact.handlers.map(handler => [`${handler.type}.${handler.input}`, ...guard(handler), ...durations(handler), number(handler.varianceMs2)])));
   }
   if (exact.hosts.length) {
     contents.push(table('Exact host reliability', ['Host', 'Long-run availability', 'Mean time to failure (ms)', 'Mean time to repair (ms)', 'Survival through horizon'],
@@ -113,6 +120,7 @@ function workloadTables(workloads) {
     table('Service readiness and recovery', ['Workload', 'Mean readiness', 'Mission reliability', 'Restricted mean time to first failure (ms)', 'First failures', 'First failures unobserved', 'Mean completed outage (ms)', 'Completed outages', 'Outages still open'],
       workloads.map(usage => [usage.id, interval(usage.availability, percent), interval(usage.missionReliability, percent), interval(usage.mttfMs), number(usage.firstFailures), number(usage.censoredFirstFailures), number(usage.mttrMs), number(usage.repairs), number(usage.censoredRepairs)])),
   ];
+  contents.push(...eventTypeTables(workloads));
   const assertions = workloads.flatMap(usage => (usage.assertions ?? []).map(assertion => [
     usage.id, assertion.output, number(assertion.count), assertion.withinMs == null ? 'Through horizon' : number(assertion.withinMs),
     number(assertion.observed), number(assertion.passed), number(assertion.failed), number(assertion.censored),
@@ -121,6 +129,21 @@ function workloadTables(workloads) {
     contents.push(table('Output assertions', ['Workload', 'Output', 'Expected per request', 'Deadline (ms)', 'Emissions observed', 'Passed', 'Failed', 'Censored'], assertions));
   }
   return contents;
+}
+
+/** The workloads whose arrivals are a mix of event types, one row per type; and the requests a completion type excluded. */
+function eventTypeTables(workloads) {
+  const types = workloads.flatMap(usage => (usage.byEvent ?? []).map(row => ({ label: `${usage.id} · ${row.event}`, row })));
+  const excluded = workloads.flatMap(usage => (usage.excludedCompletions ?? []).map(({ event, requests }) => [usage.id, event, number(requests)]));
+  return [
+    ...(types.length ? [
+      wholeNames(table('Workload results by event type', ['Workload and event type', 'Arrivals', 'Observed', 'Lost', 'Still in the system', 'Eligible arrivals', 'On time', 'On-time fraction'],
+        types.map(({ label, row }) => [label, number(row.arrivals), number(row.observed), number(row.lost), number(row.pending), number(row.eligible), number(row.onTime), interval(row.deadlineProbability, percent)]))),
+      wholeNames(table('Observed latency by event type', ['Workload and event type', 'Observations', ...observedDurationColumns],
+        types.map(({ label, row }) => [label, number(row.latency.n), ...observedDurations(row.latency)]))),
+    ] : []),
+    ...(excluded.length ? [table('Requests not completed by the completion type', ['Workload', 'First type sent at the completion output', 'Requests'], excluded)] : []),
+  ];
 }
 
 function simulatedAnalysis(simulated) {
@@ -370,6 +393,9 @@ export function renderStudioPrintSummary(container, { model, occurrences, assemb
   };
   const entries = [
     ['Component types', model.types.map(type => type.id).join(', ')],
+    // The hierarchy, as Components draws it: each declared type with its parents.
+    ...(model.eventTypes?.length ? [['Event types', model.eventTypes.map(({ id, parents }) =>
+      (parents.length ? `${id} is ${parents.map(withArticle).join(' and ')}` : id))]] : []),
     ['Deployment', model.hosts.map(host => {
       const allocation = model.instances.filter(instance => instance.host === host.id)
         .map(instance => `${reference(instance.id)} : ${instance.type}`).join(', ');

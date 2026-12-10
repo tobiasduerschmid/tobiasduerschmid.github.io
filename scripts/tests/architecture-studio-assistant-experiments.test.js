@@ -121,6 +121,42 @@ test('changing the required output count only invalidates successful throughput'
   assert.equal(rows.find(row => row.id === 'completed-per-second').cells[1].judgement, 'unmatched');
 });
 
+/** Propose one edited draft of the uploads example and return its comparison with the baseline. */
+async function uploadsComparison(edits) {
+  const { workspace } = await setup('uploads');
+  const w = workspace();
+  const { alternatives: [trial] } = await batch(w, { edits });
+  await w.executeTool('propose_design', { designId: trial.designId, reason: 'Check the event type change.' });
+  const { comparison } = w.getProposal();
+  const { rows } = comparison.groups.find(group => group.id === 'performance:uploads');
+  return { loadChanged: comparison.loadChanged, judgement: id => rows.find(row => row.id === id).cells[1].judgement };
+}
+
+test('a milestone that observes another event type asks another question', async () => {
+  const { loadChanged, judgement } = await uploadsComparison([
+    { find: 'Observe failed At gateway.done Is Failed', replace: 'Observe failed At gateway.done Is TimedOut' }]);
+  assert.equal(loadChanged, false);
+  assert.equal(judgement('on-time:failed'), 'unmatched', 'Failed and TimedOut count different emissions in general');
+  assert.notEqual(judgement('on-time-share'), 'unmatched', 'the completion measure is still comparable');
+});
+
+test('a completion type changes what completes a request, not the load offered', async () => {
+  const { loadChanged, judgement } = await uploadsComparison([
+    { find: 'Completion gateway.done Is Stored;', replace: 'Completion gateway.done;' }]);
+  assert.equal(loadChanged, false);
+  assert.equal(judgement('on-time-share'), 'unmatched');
+  assert.notEqual(judgement('on-time:failed'), 'unmatched', 'the Failed milestone is still comparable');
+});
+
+test('an arrival mix offers the same load in any order, and another load with other shares', async () => {
+  const reordered = await uploadsComparison([
+    { find: 'Mix SmallUpload 80 %;\n      Mix LargeUpload 20 %;', replace: 'Mix LargeUpload 20 %;\n      Mix SmallUpload 80 %;' }]);
+  assert.equal(reordered.loadChanged, false);
+  const reshared = await uploadsComparison([
+    { find: 'Mix SmallUpload 80 %;\n      Mix LargeUpload 20 %;', replace: 'Mix SmallUpload 70 %;\n      Mix LargeUpload 30 %;' }]);
+  assert.equal(reshared.loadChanged, true);
+});
+
 test('relaxing a scenario rechecks the same readings and cannot earn a better ranking', async () => {
   const { workspace, design, simulations } = await setup();
   design.review = { scenarios: [{ id: 'Latency', quality: 'Performance', source: 'Edge', stimulus: 'Frame arrives',

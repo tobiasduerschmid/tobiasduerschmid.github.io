@@ -62,7 +62,8 @@ async function programOf(model) {
   const { code, names, printed } = await printedDesign('typescript', model);
   const linked = printed.flatMap(unit => unit.lines.flatMap(line => line.links.map(link => link.concept))).filter(Boolean);
   const imported = [...new Set([...frameworkConcepts().filter(concept => !concept.startsWith('role:')),
-    ...linked.filter(concept => concept.startsWith('role:'))].map(concept => frameworkClassNames[concept])), 'ConnectorSettings']
+    ...linked.filter(concept => concept.startsWith('role:'))].map(concept => frameworkClassNames[concept])), 'ConnectorSettings',
+    'alsoIs']
     .filter(name => names.frameworkName(name) === name);
   const events = eventsOf(code, names).map(event => `class ${event} {\n  readonly requestClass?: string;\n}`);
   return [`import { ${imported.join(', ')} } from './studio-framework.js';`, "import * as studio from './studio-framework.js';",

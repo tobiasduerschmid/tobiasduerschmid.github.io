@@ -26,6 +26,7 @@ import keyword
 import math
 import re
 import struct
+import sys
 from asyncio import events
 from contextvars import ContextVar
 from dataclasses import dataclass, field
@@ -308,6 +309,32 @@ class Network:
 
 
 SITE = "site:"  # the prefix of a site's node in the network, beside the hosts' nodes
+
+
+class EventTypes:
+    """The design's event type hierarchy (`eventTypes`), as the engine reads it (event-types.ts): a type is a
+    `general` type when it is that type or one of its parents is. Without declarations every type is only itself."""
+
+    def __init__(self, declarations: list[dict] | None) -> None:
+        self._parents = {each["id"]: list(each.get("parents", [])) for each in declarations or []}
+
+    def is_a(self, event: str, general: str) -> bool:
+        return event == general or any(self.is_a(parent, general) for parent in self._parents.get(event, []))
+
+    def resolved_sizes(self, sizes: dict[str, int]) -> dict[str, int]:
+        """Each type's payload size: its own, else the one size its parents resolve to; a parent without a size has
+        no opinion, and parents of different sizes give none (validation asks for an own size then)."""
+        resolved: dict[str, int | None] = {}
+
+        def size(event: str) -> int | None:
+            if event not in resolved:
+                resolved[event] = None  # a cycle, which validation refuses, ends here
+                inherited = {size(parent) for parent in self._parents.get(event, [])} - {None}
+                resolved[event] = sizes[event] if event in sizes else inherited.pop() if len(inherited) == 1 else None
+            return resolved[event]
+        for event in [*sizes, *self._parents]:
+            size(event)
+        return {event: bytes for event, bytes in resolved.items() if bytes is not None}
 
 
 def network_links(design: dict) -> list[dict]:
@@ -841,6 +868,11 @@ class Request:
     event: str | None
 
 
+def event_of(item: Any) -> str:
+    """The event type of an item: the one its class declares (`event`), else its class's name."""
+    return getattr(item, "event", None) or type(item).__name__
+
+
 # The request whose work is running: tasks started from an arrival's work inherit it.
 _working_for: ContextVar[Request | None] = ContextVar("working_for", default=None)
 
@@ -1073,6 +1105,9 @@ class Run:
         self.readiness: dict[str, Readiness] = {}
         self.ended_ms = design["experiment"]["horizonMs"]
         self._gaps: dict[str, Callable[[], float]] = {}
+        self._mixes: dict[str, Callable[[], float]] = {}
+        self._event_classes: dict[str | None, type | None] = {}
+        self.event_types = EventTypes(design.get("eventTypes"))
         platform.loop.on_task = self._started
 
     def start(self, build_system: Callable[[SimulatedPlatform], Any]) -> None:
@@ -1148,11 +1183,15 @@ class Run:
         component.admit = counted  # type: ignore[method-assign]
 
     def _watch_completion(self, workload: dict, occurrences: dict[str, Component]) -> None:
-        """A request completes the first time an item of it is sent on the workload's completion output."""
+        """A request completes the first time an item of it is sent on the workload's completion output; with a
+        completion type (`completionEvent`), only an item of that type or a subtype of it completes it."""
         output = self._port(occurrences, workload["completion"], self._named(workload["completion"], member_name))
+        completes = workload.get("completionEvent")
 
         async def reached(item: Any) -> None:
             arrival = self._arrival_of(item)
+            if completes is not None and not self.event_types.is_a(event_of(item), completes):
+                return
             if arrival is not None and arrival.workload == workload["id"] and arrival.completed_ms is None:
                 arrival.completed_ms = self.platform.clock.now()
         output.sinks.insert(0, reached)
@@ -1227,6 +1266,36 @@ class Run:
         for workload in self.design["workloads"]:
             self.readiness[workload["id"]].change(self._ready(workload), self.platform.clock.now())
 
+    def _arriving_event(self, workload: dict) -> str | None:
+        """The event type of an arriving request, as the engine draws it: with two or more types in the workload's
+        arrival mix, one draw on its own stream, "workload-mix:{id}", against the shares in mix order; one type is
+        that type; with no mix, the target port's type."""
+        mix = workload.get("mix") or []
+        if not mix:
+            return self._event_of(*workload["target"].split("."))
+        if len(mix) == 1:
+            return mix[0]["event"]
+        if workload["id"] not in self._mixes:
+            self._mixes[workload["id"]] = self.platform.random_stream(f"workload-mix:{workload['id']}")
+        threshold = self._mixes[workload["id"]]()
+        for entry in mix:
+            threshold -= entry["share"]
+            if threshold < 0:
+                return entry["event"]
+        return mix[-1]["event"]
+
+    def _arriving_item(self, request: Request) -> Any:
+        """What an arrival hands its target: an event of the program's class for the request's type (events.py), so
+        that a guard's `isinstance` and a send that passes it on see its type; the request itself where the program
+        has no such class."""
+        if request.event not in self._event_classes:
+            module = sys.modules.get("events")
+            classes = [each for each in vars(module).values() if isinstance(each, type)
+                       and getattr(each, "event", None) == request.event] if module is not None else []
+            self._event_classes[request.event] = classes[0] if classes else None
+        made = self._event_classes[request.event]
+        return request if made is None else made(request.request_id, request.request_class)
+
     def _random_of(self, workload: dict) -> Callable[[], float]:
         """The workload's own seeded stream, from which its exponential gaps are drawn."""
         if workload["id"] not in self._gaps:
@@ -1240,13 +1309,13 @@ class Run:
         id, port = workload["target"].split(".")
         component = occurrences[id]
         now = self.platform.clock.now()
-        request = Request(f"{workload['id']}:{number}", workload.get("requestClass"), self._event_of(id, port))
+        request = Request(f"{workload['id']}:{number}", workload.get("requestClass"), self._arriving_event(workload))
         self.arrivals[request.request_id] = Arrival(workload["id"], now, self.window.contains(now),
                                                     asserted=[0] * len(workload.get("assertions", [])))
         working = _working_for.set(request)
         try:
             if component.can_admit():
-                component.admit(handler, request)
+                component.admit(handler, self._arriving_item(request))
             else:  # rejected: no work ever began for it
                 self.arrivals[request.request_id].lost = True
         finally:
@@ -1355,8 +1424,9 @@ def run_experiment(build_system: Callable[[SimulatedPlatform], Any], design: dic
     window = Window(0 if start is None else start, horizon if end is None else end)
     runs, stopped_early, budget = [], False, max_events
     for number in range(experiment["replications"]):
+        sizes = EventTypes(design.get("eventTypes")).resolved_sizes(design.get("eventSizes") or {})
         platform = SimulatedPlatform(_hosts(design) if hosts is None else hosts, seed=experiment["seed"], run=number,
-                                     network=network_links(design), event_sizes=design.get("eventSizes"))
+                                     network=network_links(design), event_sizes=sizes)
         run = Run(platform, design, window, components, ports)
         try:
             stopped_early = platform.simulate(lambda: run.start(build_system), until_ms=horizon, max_events=budget)

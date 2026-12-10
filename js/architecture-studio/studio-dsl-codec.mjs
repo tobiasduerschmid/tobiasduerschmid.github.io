@@ -120,8 +120,9 @@ function applyRepresentation(model, view, parsed, locations) {
   initializeInstances(owner, oldInstances, owner.hostRoles[0]);
 }
 
-function applyLibrary(model, { types, assemblyLibrary, connectorTypes }) {
+function applyLibrary(model, { eventTypes, types, assemblyLibrary, connectorTypes }) {
   const oldDefinitions = new Map((model.assemblyLibrary ?? []).map(item => [item.id, item]));
+  setOptional(model, 'eventTypes', eventTypes);
   model.types = types;
   setOptional(model, 'connectorTypes', connectorTypes);
   setOptional(model, 'assemblyLibrary', assemblyLibrary);
@@ -214,6 +215,7 @@ function applySystem(model, parsed, locations, completeDocument) {
   if (completeDocument || parsed.diagramLayout !== undefined) setOptional(model, 'diagramLayout', parsed.diagramLayout);
   if (deploymentSection) rejectConflictingPlacements(parsed, deploymentSection, locations);
   if (librarySection) {
+    locations.copyPrefix('librarySection.eventTypes', 'eventTypes');
     locations.copyPrefix('librarySection.types', 'types');
     locations.copyPrefix('librarySection.connectorTypes', 'connectorTypes');
     locations.copyPrefix('librarySection.assemblyLibrary', 'assemblyLibrary');

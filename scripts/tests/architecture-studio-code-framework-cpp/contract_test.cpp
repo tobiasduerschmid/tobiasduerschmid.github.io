@@ -558,6 +558,115 @@ void an_asynchronous_caller_continues_and_gets_the_reply_later_at_its_return_por
     check(asker.replies() == Texts{"re: ping"}, "at the caller's return port");
 }
 
+// ---------------------------------------------------------------- event types
+
+/** Replies of a design whose event types form a hierarchy: a TimedOut is a Reply. */
+struct ReplyEvent : virtual Event {};
+struct TimedOutEvent : virtual ReplyEvent {};
+
+/** Passes every reply it takes on, as it is. */
+class Forwarder : public Component {
+public:
+    Output<ReplyEvent> out{this};
+    ~Forwarder() override { stop(); }
+    void on_reply(const ReplyEvent& reply) { out.send(reply); }
+};
+
+/** Records whether each reply it takes is a TimedOut. */
+class ReplyProbe : public Component {
+public:
+    ~ReplyProbe() override { stop(); }
+    void on_reply(const ReplyEvent& reply) {
+        std::scoped_lock lock(mutex_);
+        timed_out_.push_back(dynamic_cast<const TimedOutEvent*>(&reply) != nullptr);
+    }
+    std::vector<bool> timed_out() const {
+        std::scoped_lock lock(mutex_);
+        return timed_out_;
+    }
+
+private:
+    mutable std::mutex mutex_;
+    std::vector<bool> timed_out_;
+};
+
+void a_handler_that_passes_its_item_on_sends_it_with_its_own_event_type() {
+    Forwarder forwarder;
+    ReplyProbe receiver;
+    forwarder.out.connect<Queued>(port(receiver, &ReplyProbe::on_reply));
+    forwarder.admit(port(forwarder, &Forwarder::on_reply), std::make_shared<TimedOutEvent>());
+    check(until([&] { return !receiver.timed_out().empty(); }), "the reply arrives");
+    check(receiver.timed_out() == std::vector<bool>{true}, "as a TimedOut, not a copy of its Reply part");
+}
+
+/** Event types of a design, declared as the design's code declares them: Stored and Failed are Replies, TimedOut is
+    a Failed; Odd and Even are each a LargeFailure and a LargeAlarm, which are Larges. */
+struct JoinReply : virtual Event {};
+struct JoinStored : virtual JoinReply {};
+struct JoinFailed : virtual JoinReply {};
+struct JoinTimedOut : virtual JoinFailed {};
+struct JoinLarge : virtual Event {};
+struct JoinLargeFailure : virtual JoinLarge {};
+struct JoinLargeAlarm : virtual JoinLarge {};
+struct JoinOdd : virtual JoinLargeFailure, virtual JoinLargeAlarm {};
+struct JoinEven : virtual JoinLargeFailure, virtual JoinLargeAlarm {};
+inline const bool join_types_declared = declare_event<JoinReply>() && declare_event<JoinStored, JoinReply>()
+    && declare_event<JoinFailed, JoinReply>() && declare_event<JoinTimedOut, JoinFailed>() && declare_event<JoinLarge>()
+    && declare_event<JoinLargeFailure, JoinLarge>() && declare_event<JoinLargeAlarm, JoinLarge>()
+    && declare_event<JoinOdd, JoinLargeFailure, JoinLargeAlarm>() && declare_event<JoinEven, JoinLargeFailure, JoinLargeAlarm>();
+
+/** Records the event type of each item it takes, and its request. */
+class TypeProbe : public Component {
+public:
+    ~TypeProbe() override { stop(); }
+    void on_item(const Event& item) {
+        std::scoped_lock lock(mutex_);
+        taken_.emplace_back(typeid(item), item.request_id);
+    }
+    std::vector<std::pair<std::type_index, int>> taken() const {
+        std::scoped_lock lock(mutex_);
+        return taken_;
+    }
+
+private:
+    mutable std::mutex mutex_;
+    std::vector<std::pair<std::type_index, int>> taken_;
+};
+
+/** What a join with a branch of type A and one of type B releases for request `id`; `role` is the complete role's
+    event type, if its attachment names one. */
+template <class A, class B>
+std::pair<std::type_index, int> joined(int id, std::optional<std::type_index> role = std::nullopt) {
+    TypeProbe receiver;
+    Output<A> left;
+    Output<B> right;
+    CorrelatedJoin join({.timeout_ms = 1000});
+    join.role("branch").attach(left);
+    join.role("branch").attach(right);
+    if (role) join.role("complete").attach(port(receiver, &TypeProbe::on_item), *role);
+    else join.role("complete").attach(port(receiver, &TypeProbe::on_item));
+    A first;
+    first.request_id = id;
+    B second;
+    second.request_id = id;
+    left.send(first);
+    right.send(second);
+    check(until([&] { return receiver.taken().size() == 1; }), "the set is released");
+    return receiver.taken().empty() ? std::pair{std::type_index(typeid(void)), 0} : receiver.taken()[0];
+}
+
+void branches_of_different_event_types_release_one_event_of_their_join() {
+    check(joined<JoinStored, JoinTimedOut>(3) == std::pair{std::type_index(typeid(JoinReply)), 3},
+          "Stored and TimedOut are both Replies, and nothing more specific");
+    check(joined<JoinFailed, JoinTimedOut>(4) == std::pair{std::type_index(typeid(JoinFailed)), 4},
+          "a TimedOut is a Failed, so the join is Failed");
+}
+
+void branches_with_no_one_join_release_an_event_of_the_role_that_delivers() {
+    check(joined<JoinOdd, JoinEven>(5, typeid(JoinLarge)) == std::pair{std::type_index(typeid(JoinLarge)), 5},
+          "Odd and Even are each a LargeFailure and a LargeAlarm: the complete role carries Large");
+}
+
 void one_release_per_request_once_every_branch_arrived() {
     Probe receiver;
     Output<Notice> left, right;
@@ -1377,6 +1486,9 @@ struct Test {
 };
 
 const Test tests[] = {
+    {"branches of different event types release one event of their join", branches_of_different_event_types_release_one_event_of_their_join},
+    {"branches with no one join release an event of the role that delivers", branches_with_no_one_join_release_an_event_of_the_role_that_delivers},
+    {"a handler that passes its item on sends it with its own event type", a_handler_that_passes_its_item_on_sends_it_with_its_own_event_type},
     {"a ping/echo watchdog restarts a component whose echo is missing at the timeout", a_ping_echo_watchdog_restarts_a_component_whose_echo_is_missing_at_the_timeout},
     {"a ping/echo watchdog does not restart a component that answers in time", a_ping_echo_watchdog_does_not_restart_a_component_that_answers_in_time},
     {"an echo that arrives exactly at the timeout is in time", an_echo_that_arrives_exactly_at_the_timeout_is_in_time},

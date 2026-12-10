@@ -129,7 +129,7 @@ ${classNames.map(describe).join('\n')}
 }
 
 /** The order C++ needs: a class is declared before the classes and the wiring that use it. */
-const unitOrder = ['policy-class', 'component-class', 'connector-class', 'assembly-class', 'wiring', 'comment-block'];
+const unitOrder = ['event-type', 'policy-class', 'component-class', 'connector-class', 'assembly-class', 'wiring', 'comment-block'];
 
 /** The design's code as one namespace that uses the framework's: an empty struct per event type, then every unit. */
 async function namespaceOf(model, index) {
@@ -192,4 +192,14 @@ async function build(designs) {
   }));
 }
 
-module.exports = { build, missing, pipelines, roleClasses };
+/**
+ * Compiles one design's code (its namespace is `design0`) with `program` after it, a `main` that drives the design's
+ * classes, and runs it; what it prints.
+ */
+async function run(model, program) {
+  const source = ['#include "studio_framework.hpp"', '#include <chrono>', '#include <cstdio>', '#include <mutex>',
+    '#include <string>', '#include <thread>', '#include <vector>', await namespaceOf(model, 0), program].join('\n\n');
+  return outputOf(compileAndRun(source));
+}
+
+module.exports = { build, missing, pipelines, roleClasses, run };

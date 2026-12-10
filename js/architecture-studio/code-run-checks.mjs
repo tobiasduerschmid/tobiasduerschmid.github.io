@@ -4,7 +4,7 @@
 // that runs the handler alone through the read-only harness `studio_checks.py` and raises `AssertionError` naming
 // each difference from the specification. A handler no state and request class can reach gets no check; neither does
 // an alternative of probability 0, which the engine never draws.
-import { effectsPhrase, guardPhrase, rejectedSpecification, sharePhrase } from './code-specification.mjs';
+import { effectsPhrase, guardPhrase, handlerSpec, rejectedSpecification, sharePhrase } from './code-specification.mjs';
 import { eventsModule, programModules } from './code-printers/python-program.mjs';
 import { placeholderEvent } from './code-printers/naming.mjs';
 import { membersOfKind } from './code-printers/printer-parts.mjs';
@@ -13,27 +13,37 @@ import { pythonLiteral } from './code-printers/python.mjs';
 /** Where the tutorial keeps the program's files; a check imports from there. */
 const folder = '/tutorial';
 
-/** The guard a check delivers its item under: a state (none: the type has no states) and a request class. */
-const admits = (handler, { state, requestClass }) => (handler.state === undefined || handler.state === state)
+/**
+ * Whether a handler's guard admits the item a check delivers: in a state (none: the type has no states), of a request
+ * class, and of an event type, which the handler's event guard admits when it is that type or a subtype of it.
+ */
+const admits = (handler, { state, requestClass, event }, order) => (handler.state === undefined || handler.state === state)
+  && (handler.event === undefined || order.isA(event, handler.event))
   && (handler.requestClass === undefined || handler.requestClass === requestClass);
 
 /**
- * A state and request class under which `handler` takes the item and none tried before it does; null when there is
- * none, so that the engine never chooses it. `handler` null: under which no handler takes the item.
+ * A state and request class under which `handler` takes an item of type `event` and none tried before it does; null
+ * when there is none, so that the engine never chooses it. `handler` null: under which no handler takes the item.
  */
-function situation(handler, earlier, states) {
+function situation(handler, earlier, states, event, order) {
   const requestClass = handler?.requestClass ?? null;
   const candidates = handler?.state !== undefined ? [handler.state] : states.length ? states : [undefined];
   for (const state of candidates) {
-    const guard = { state, requestClass };
-    if ((!handler || admits(handler, guard)) && !earlier.some(other => admits(other, guard))) return guard;
+    const guard = { state, requestClass, event };
+    if ((!handler || admits(handler, guard, order)) && !earlier.some(other => admits(other, guard, order))) return guard;
   }
   return null;
 }
 
-/** `[attribute, port, event class]` of each send of an outcome, as the specification orders them. */
-const sendsOf = (outcome, scope) => outcome.emit.map(port => [scope.naming.outputName(scope.typeId, port), port,
-  scope.naming.eventName(scope.outputEvents.get(port) ?? scope.event)]);
+/**
+ * `[attribute, port, event class]` of each send of an outcome, as the specification orders them, for an item of type
+ * `delivered`: the item passes on as itself, or a new event is of the type the send states (code-model.mjs, `sendOf`).
+ */
+const sendsOf = (outcome, scope, delivered) => outcome.emit.map(port => {
+  const { as, how } = outcome.sent[port];
+  const passes = how === 'item' || how === 'cast';
+  return [scope.naming.outputName(scope.typeId, port), port, scope.naming.eventName((passes ? delivered : as) ?? scope.event)];
+});
 
 /** `[method, port, ms]` of each timer an outcome starts on an input that has a handler. */
 const timersOf = (outcome, { naming, typeId }) => outcome.timers
@@ -45,7 +55,9 @@ const tuples = rows => `[${rows.map(row => `(${row.map(pythonLiteral).join(', ')
 
 /** The check's command: self-contained Python that imports the current code and calls `check_handler`. */
 function command(scope, method, guard, alternative, expected) {
-  const { module, className, enumName, eventClass, constantOf } = scope;
+  const { module, className, enumName, constantOf, naming } = scope;
+  // The item is of the type the check delivers: the handler's guard type, or else the input's.
+  const eventClass = naming.eventName(guard.event ?? placeholderEvent);
   const state = guard.state === undefined ? 'None' : `${enumName}.${constantOf(guard.state)}`;
   const imports = [`${module}.${className}`, ...(enumName ? [`${module}.${enumName}`] : []), `${eventsModule}.${eventClass}`];
   const names = [className, ...(enumName ? [enumName] : []), eventClass];
@@ -72,14 +84,14 @@ check_handler(${className}, ${pythonLiteral(method)}, state=${state}, request_cl
 /** The check rows of one handler: one per alternative the engine can draw. */
 function handlerRows(scope, method, handler, guard, position) {
   const { constantOf } = scope;
-  const outcomes = handler.alternatives;
+  const { outcomes } = handler;
   const guardText = guardPhrase(handler, constantOf);
   const lead = guardText ? ` ${guardText[0].toLowerCase()}${guardText.slice(1)}` : position ? ' otherwise' : '';
   const draws = outcomes.length > 1 ? outcomes.map(outcome => outcome.probability) : null;
   return outcomes.flatMap((outcome, alternative) => {
     if (draws && !(outcome.probability > 0)) return [];
     const share = draws ? ` (${sharePhrase(outcome.probability)})` : '';
-    const expected = { worksMs: outcome.durationMs, draws, sends: sendsOf(outcome, scope), movesTo: outcome.nextState,
+    const expected = { worksMs: outcome.durationMs, draws, sends: sendsOf(outcome, scope, guard.event), movesTo: outcome.nextState,
       timers: timersOf(outcome, scope) };
     return [{ description: `${method}${lead}${share}: works ${outcome.durationMs} ms, ${effectsPhrase(outcome, constantOf)}`,
       command: command(scope, method, guard, alternative, expected) }];
@@ -101,6 +113,7 @@ function rejectionRow(scope, method, guard) {
  */
 export function handlerChecks(codeModel, naming) {
   const modules = programModules(codeModel, naming);
+  const order = codeModel.eventOrder;
   const rows = [];
   for (const unit of codeModel.units.filter(item => item.kind === 'component-class')) {
     const typeId = unit.target.id;
@@ -119,16 +132,18 @@ export function handlerChecks(codeModel, naming) {
         naming, typeId, module: modules.get(unit), className: naming.typeName(typeId),
         enumName: states.length ? naming.stateEnumName(typeId) : null,
         constantOf: state => naming.constantName(typeId, state),
-        event: input.data.event, eventClass: naming.eventName(input.data.event ?? placeholderEvent),
-        outputEvents: new Map(outputs.map(member => [member.data.port, member.data.event])), ports,
+        event: input.data.event, ports,
       };
-      const chosen = input.data.handlers.map(id => handlerById.get(id).data).filter(handler => !handler.shadowedBy);
+      const chosen = input.data.handlers.map(id => handlerById.get(id)).filter(member => !member.data.shadowedBy)
+        .map(handlerSpec);
+      const delivered = handler => handler?.event ?? input.data.event;
+      const situationOf = (handler, earlier) => situation(handler, earlier, stateIds, delivered(handler), order);
       chosen.forEach((handler, position) => {
-        const guard = situation(handler, chosen.slice(0, position), stateIds);
+        const guard = situationOf(handler, chosen.slice(0, position));
         if (guard) rows.push(...handlerRows(scope, method, handler, guard, position).map(row => ({ typeId, ...row })));
       });
       const last = chosen.at(-1);
-      const unadmitted = last && guardPhrase(last, scope.constantOf) ? situation(null, chosen, stateIds) : null;
+      const unadmitted = last && guardPhrase(last, scope.constantOf) ? situationOf(null, chosen) : null;
       if (unadmitted) rows.push({ typeId, ...rejectionRow(scope, method, unadmitted) });
     }
   }

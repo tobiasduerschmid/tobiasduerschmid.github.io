@@ -8,10 +8,11 @@ import { actions, button, node } from './editor-forms.mjs';
 import {
   committer, composing, freshId, group, keyAttribute, keyed, labelFor, line, selectOf, stayOn, textInput,
 } from './diagram-properties-commit.mjs';
-import { isMonitoringPort, managedByWatchdog, ruleNumber, typeRules } from './type-rules.mjs';
+import { fieldDefinitions } from './field-definitions.mjs';
+import { isMonitoringPort, managedByWatchdog, ruleNumber, sentOutputs, typeRules } from './type-rules.mjs';
 import {
-  addRule, addRuleOutcome, addRuleOutput, moveRuleToNewInput, removeRule, removeRuleOutcome, removeRuleOutput,
-  removeTypePort, renameTypePort, setRuleInput, setRuleShare, setRuleTime,
+  addRule, addRuleForType, addRuleOutcome, addRuleOutput, moveRuleToNewInput, newRulePosition, nextRuleEvent, removeRule, removeRuleOutcome,
+  removeRuleOutput, removeTypePort, renameTypePort, setRuleEvent, setRuleInput, setRuleShare, setRuleTime, setSendType,
 } from './type-rule-edits.mjs';
 
 /** The value of the last option of When and Add output; a port id starts with a letter, so it cannot be one. */
@@ -19,6 +20,8 @@ const newPort = '+new';
 /** A value to two decimals, as the form shows it. */
 const shown = value => Math.round(value * 100) / 100;
 const portLabel = port => `${port.id} : ${port.event}`;
+/** The value of the option for no event type: any (other) message for a rule, the default for a send. */
+const anyType = '';
 
 /** A text span of the sentence, with an id when a control is named by it. */
 function words(text, className = 'studio-form-words') {
@@ -97,14 +100,34 @@ function clause(text, key, target, context) {
   return paragraph;
 }
 
-/** The outputs an outcome sends, as chips that stop it, then Add output with New output…. */
+/**
+ * A send's event type, when its output's type has subtypes: 'as received' or 'as Reply' (what it sends by default),
+ * then the types it may state.
+ */
+function sendTypeChoice(rule, outcome, send, context, prefix) {
+  const { commit } = context;
+  const key = `${prefix}:send:${send.output}:as`;
+  const stated = [...new Set([...(send.sentAs === `as ${send.event}` ? [] : [send.event]), ...send.asChoices, ...(send.as ? [send.as] : [])])];
+  const select = keyed(selectOf([{ value: anyType, label: send.sentAs }, ...stated.map(event => ({ value: event, label: `as ${event}` }))],
+    send.as ?? anyType), key);
+  select.setAttribute('aria-label', `Event type sent on ${send.output}`);
+  select.setAttribute('aria-description', fieldDefinitions.rule.sentAs);
+  commit.choice(select, (value, how) => commit.act(
+    (current, typeId) => setSendType(current, typeId, rule.handler, outcome.index, send.output, value || undefined),
+    `${send.output} now sends ${value ? `as ${value}` : send.sentAs}.`, stayOn(key, how),
+  ));
+  return select;
+}
+
+/** The outputs an outcome sends, as chips that stop it (with the type each sends as), then Add output with New output…. */
 function sendsPart(rule, outcome, context, prefix) {
   const { type, model, commit } = context;
   const { handler } = rule;
   const lead = words('then sends');
   const chips = node('ul', null, 'studio-rule-chips');
   chips.setAttribute('aria-labelledby', lead.id);
-  outcome.sends.forEach((output, position) => {
+  outcome.sends.forEach((send, position) => {
+    const { output } = send;
     const chip = node('li', null, 'studio-rule-chip');
     const remove = keyed(button('×', () => commit.act(
       (current, typeId) => removeRuleOutput(current, typeId, handler, outcome.index, position), `Stopped sending ${output}.`,
@@ -112,15 +135,16 @@ function sendsPart(rule, outcome, context, prefix) {
     )), `${prefix}:send:${output}`);
     remove.setAttribute('aria-label', `Remove ${output}`);
     remove.classList.add('studio-rule-chip-remove');
-    chip.append(node('span', output, 'studio-rule-chip-name'), remove);
+    const typed = send.asChoices.length || send.as ? [sendTypeChoice(rule, outcome, send, context, prefix)] : [];
+    chip.append(node('span', output, 'studio-rule-chip-name'), ...typed, remove);
     chips.append(chip);
   });
-  const offered = type.outputs.filter(port => !outcome.sends.includes(port.id) && !isMonitoringPort(model, type, port.id))
+  const offered = type.outputs.filter(port => !outcome.sends.some(send => send.output === port.id) && !isMonitoringPort(model, type, port.id))
     .map(port => ({ value: port.id, label: portLabel(port) }));
   const add = keyed(selectOf([...offered, { value: newPort, label: 'New output…' }], undefined, 'Choose an output'), `${prefix}:add-output`);
   const creating = newPortFields({
     name: 'New output', key: `${prefix}:new-output`, confirm: 'Add output',
-    event: () => rule.event ?? 'Event', suggest: () => freePortId(type, 'output'),
+    event: () => rule.inputEvent ?? 'Event', suggest: () => freePortId(type, 'output'),
     onConfirm: port => commit.act((current, typeId) => addRuleOutput(current, typeId, handler, outcome.index, port),
       `Now sends ${port.id}.`, { focus: `${prefix}:add-output` }),
     onClose: () => {
@@ -206,7 +230,7 @@ function whenPart(rule, context) {
   const when = keyed(selectOf([...inputs, { value: newPort, label: 'New input…' }], rule.input), key);
   const creating = newPortFields({
     name: 'New input', key: `${key}:new`, confirm: 'Add input',
-    event: () => rule.event ?? 'Event', suggest: () => freePortId(type, 'input'),
+    event: () => rule.inputEvent ?? 'Event', suggest: () => freePortId(type, 'input'),
     onConfirm: port => commit.act((current, typeId) => moveRuleToNewInput(current, typeId, rule.handler, port),
       `The rule now waits for ${port.id}.`, { focus: key }),
     onClose: () => {
@@ -225,7 +249,31 @@ function whenPart(rule, context) {
   // The select and the word after it wrap as one unit.
   const choice = node('span', null, 'studio-rule-choice');
   choice.append(when, node('span', 'arrives', 'studio-form-words'));
-  return [line(labelFor('When', when), choice), creating.fields];
+  return [line(labelFor('When', when), choice, ...eventPart(rule, context)), creating.fields];
+}
+
+/**
+ * "and is of type [any]", when a message at the input can be of more than one type: the type the rule is for. Its
+ * first option is any message, or any other once a rule with the same guards takes a more specific type.
+ */
+function eventPart(rule, context) {
+  const { type, commit } = context;
+  if (!rule.eventChoices.length && !rule.event) return [];
+  const own = type.handlers[rule.handler];
+  const others = type.handlers.some(item => item !== own && item.input === own.input && item.state === own.state
+    && item.requestClass === own.requestClass && item.event !== undefined);
+  const key = `rule:${rule.handler}:event`;
+  const types = [...new Set([...rule.eventChoices, ...(rule.event ? [rule.event] : [])])];
+  const select = keyed(selectOf([{ value: anyType, label: others ? 'any other' : 'any' }, ...types.map(event => ({ value: event, label: event }))],
+    rule.event ?? anyType), key);
+  select.setAttribute('aria-description', fieldDefinitions.rule.event);
+  commit.choice(select, (value, how) => commit.act(
+    (current, typeId) => setRuleEvent(current, typeId, rule.handler, value || undefined),
+    `The rule for ${rule.input} is now for ${value || 'any type'}.`, stayOn(key, how),
+  ));
+  const choice = node('span', null, 'studio-rule-choice');
+  choice.append(labelFor('and is of type', select), select);
+  return [choice];
 }
 
 function guardClauses(rule, context) {
@@ -251,11 +299,11 @@ function ruleName(rule) {
 /** A rule a watchdog manages: its sentence as text, tagged, with no control. */
 function monitoringRule(rule) {
   const fieldset = group(ruleName(rule), 'studio-rule studio-rule-monitoring');
-  const does = outcome => `it works for ${ruleNumber(outcome.durationMs)} ms, then sends ${outcome.sends.join(', ') || 'nothing'}`;
+  const does = outcome => `it works for ${ruleNumber(outcome.durationMs)} ms, then sends ${sentOutputs(outcome)}`;
   const percents = shownPercents(rule.outcomes);
   const clauses = rule.outcomes.length === 1 ? [does(rule.outcomes[0])]
     : rule.outcomes.map((outcome, index) => `in ${ruleNumber(percents[index])} % of cases ${does(outcome)}`);
-  const sentence = `When ${rule.input} : ${rule.event} arrives, ${clauses.join('; ')}.`;
+  const sentence = `When ${rule.input} : ${rule.inputEvent} arrives, ${clauses.join('; ')}.`;
   fieldset.append(monitoringLine(sentence), node('p', managedByWatchdog, 'studio-help'));
   return fieldset;
 }
@@ -293,9 +341,20 @@ function editableRule(rule, context) {
   fieldset.append(
     ...whenPart(rule, context), ...guardClauses(rule, context),
     ...(several ? rule.outcomes.map((outcome, index) => outcomeRow(rule, outcome, percents[index], context)) : singleOutcome(rule, context)),
-    ...routeClauses(rule, context), actions(addOutcome, remove),
+    ...routeClauses(rule, context), actions(addOutcome, ...typeRuleAction(rule, context), remove),
   );
   return fieldset;
+}
+
+/** Add rule for <type>: a rule for the next more specific type the rule handles, after the input's last rule, its type choice focused. */
+function typeRuleAction(rule, context) {
+  const { model, type, commit } = context;
+  const event = rule.eventChoices.length ? nextRuleEvent(model, type.id, rule.handler) : null;
+  if (!event) return [];
+  return [keyed(button(`Add rule for ${event}`, () => commit.act(
+    (current, typeId) => addRuleForType(current, typeId, rule.handler), `Rule for ${rule.input}, is ${event} added.`,
+    { focus: `rule:${newRulePosition(type, rule.handler)}:event` },
+  )), `rule:${rule.handler}:add-type-rule`)];
 }
 
 /** Add what it receives: a new input port and its rule, from the port's ID and event type. */

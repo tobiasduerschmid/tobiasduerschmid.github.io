@@ -125,10 +125,12 @@ export function diagramProblems(model, issues, idPrefix = 'studio-problem') {
     const origin = sourceLocation(model, issue);
     const targets = [origin.location, ...(origin.related ?? [])];
     const actions = origin.location ? [{ label: origin.label, target: origin.location }] : [];
-    if (issue.missingHandler) {
-      const locations = handlerLocations(model, issue.missingHandler);
+    // A port that lacks a rule, or whose rules a type cannot choose between, opens its type's rules with the port selected.
+    const rules = issue.missingHandler ?? issue.missingRule ?? issue.ambiguousRule;
+    if (rules) {
+      const locations = handlerLocations(model, rules);
       targets.push(...locations);
-      actions.unshift({ label: `Open ${issue.missingHandler.typeId} behavior`, target: locations.at(-1) });
+      actions.unshift({ label: `Open ${rules.typeId} behavior`, target: locations.at(-1) });
     }
     if (issue.networkRoute) {
       const { fromHost, toHost } = issue.networkRoute;

@@ -4,7 +4,7 @@
 // its index in the handler. Where one of the diagram's edit functions does the whole job, it is used, so the sentence
 // form and the type's diagram change the same records in the same way; the rest is composed from them here. Rules on
 // a monitoring port, and monitoring ports themselves, are edited in Availability only.
-import { validateArchitecture } from './analysis.mjs';
+import { eventTypeOrder, validateArchitecture } from './analysis.mjs';
 import { normalizeOutcomeMass } from './diagram-edit-utils.mjs';
 import { diagramAdd, diagramConnect, diagramRemove, diagramUpdate } from './diagram-model.mjs';
 import { diagramType } from './diagram-projection.mjs';
@@ -82,6 +82,78 @@ function settleShares(outcomes) {
 function withSettledShares(model, typeId, handler) {
   settleShares(diagramType(model, behaviorOf(typeId)).handlers[handler].outcomes);
   return checked(model);
+}
+
+/**
+ * The event type the rule is for: a type that a message at its input can be, or `undefined` for any. The rule then
+ * handles messages of that type and its subtypes, unless a rule for a more specific type takes them. The design's
+ * validation refuses a type that no message at the input can be, and a second rule with the same guards.
+ */
+export function setRuleEvent(model, typeId, handler, event) {
+  editableRule(model, typeId, handler);
+  return checked(diagramUpdate(model, behaviorOf(typeId), node(`handler:${handler}`), { event }).model);
+}
+
+/**
+ * The type a new rule beside the rule would be for: the first subtype, in declaration order, of what the rule handles
+ * (its own type, or its input's) that has no rule of its own with the same state and request class. Null when every
+ * subtype has one.
+ */
+export function nextRuleEvent(model, typeId, handler) {
+  const type = diagramType(model, behaviorOf(typeId));
+  const rule = type.handlers[handler];
+  const general = rule.event ?? type.inputs.find(port => port.id === rule.input)?.event;
+  const taken = new Set(type.handlers.filter(item => item.input === rule.input && item.state === rule.state
+    && item.requestClass === rule.requestClass).map(item => item.event));
+  return eventTypeOrder(model).subtypes(general).find(event => !taken.has(event)) ?? null;
+}
+
+/** Where a new rule for the rule's input goes: after the input's last rule, so other inputs' rules move least. */
+export function newRulePosition(type, handler) {
+  return type.handlers.findLastIndex(item => item.input === type.handlers[handler].input) + 1;
+}
+
+/**
+ * Saved positions in the type's activity diagram follow their rules when the rules from `at` on move one place down:
+ * `handler:N` and `outcome:N:M` for N ≥ at become N + 1.
+ */
+function shiftRulePositions(model, typeId, at) {
+  const key = `behavior:${typeId}`;
+  const saved = model.diagramLayout?.[key];
+  if (!saved) return;
+  model.diagramLayout[key] = Object.fromEntries(Object.entries(saved).map(([id, position]) => {
+    const [, kind, index, rest] = /^(handler|outcome):(\d+)(.*)$/.exec(id) ?? [];
+    return [kind && Number(index) >= at ? `${kind}:${Number(index) + 1}${rest}` : id, position];
+  }));
+}
+
+/**
+ * A rule for a more specific type, after the input's last rule (`newRulePosition`): for the same input, state and
+ * request class, for `nextRuleEvent`, with a copy of the rule's outcomes. The rule stays for every other type. Saved
+ * diagram positions of the rules after it move with them.
+ */
+export function addRuleForType(model, typeId, handler) {
+  editableRule(model, typeId, handler);
+  const event = nextRuleEvent(model, typeId, handler);
+  const next = structuredClone(model);
+  const type = diagramType(next, behaviorOf(typeId));
+  const rule = type.handlers[handler];
+  if (!event) throw new Error(`Every more specific type at ${rule.input} already has a rule of its own.`);
+  const at = newRulePosition(type, handler);
+  type.handlers.splice(at, 0, { ...structuredClone(rule), event });
+  shiftRulePositions(next, typeId, at);
+  return checked(next);
+}
+
+/**
+ * The event type the outcome sends on `output`: the output's type or one of its subtypes (validation refuses any other),
+ * or `undefined` for what the outcome sends without one: what it received when that is one of the output's types, else
+ * the output's own type.
+ */
+export function setSendType(model, typeId, handler, outcome, output, event) {
+  const position = editableOutcome(model, typeId, handler, outcome).record.emit.indexOf(output);
+  if (position < 0) throw new Error(`This outcome does not send ${output}.`);
+  return checked(diagramUpdate(model, behaviorOf(typeId), edge(`emission:${handler}:${outcome}:${position}`), { as: event }).model);
 }
 
 /** The time one outcome of the rule works for. */

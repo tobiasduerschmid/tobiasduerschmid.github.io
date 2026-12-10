@@ -351,9 +351,10 @@ public class Output<T> {
 // region studio:element:join Join
 /**
  * Releases one item per original request once every attached branch has arrived; the branches of one request share
- * its `requestId`. The item released is the one that completed the set, of the event type the branches and the
- * complete role carry. A branch that arrives twice counts once, and a set still incomplete after `timeoutMs` is
- * dropped.
+ * its `requestId`. The item released is the one that completed the set; where the branches carry different event
+ * types, it is a new event of their join, the one most specific interface every branch is, for the same request (with
+ * no such interface, of the type of the role that delivers it, or else the item as it is). A branch that arrives twice counts once, and a set still incomplete after
+ * `timeoutMs` is dropped.
  */
 public class Join implements Element {
     public double timeoutMs;
@@ -372,6 +373,11 @@ public class Join implements Element {
      * has arrived, else null.
      */
     public synchronized Object arrive(Object branch, Object item, List<?> branches) {
+        return arrive(branch, item, branches, null);
+    }
+
+    /** The same, releasing an event of `fallback`, the type of the role that delivers it, where no one join exists. */
+    public synchronized Object arrive(Object branch, Object item, List<?> branches, Class<?> fallback) {
         Object key = ((Item) item).requestId();
         Map<Object, Object> parts = sets.get(key);
         if (parts == null) {
@@ -383,7 +389,52 @@ public class Join implements Element {
         parts.putIfAbsent(branch, item);
         if (parts.size() < branches.size()) return null;
         sets.remove(key);
-        return item;
+        Class<?> found = joinedType(parts.values());
+        Class<?> joined = found == null ? fallback : found;
+        if (joined == null || joined == item.getClass() || !joined.isInterface()) return item;
+        return eventOf(joined, (Item) item);
+    }
+
+    /** A type and every type it is: its superclasses and the interfaces it implements, at any depth. */
+    private static Set<Class<?>> typesOf(Class<?> type) {
+        Set<Class<?>> found = new HashSet<>();
+        Deque<Class<?>> pending = new ArrayDeque<>(List.of(type));
+        while (!pending.isEmpty()) {
+            Class<?> next = pending.pop();
+            if (!found.add(next)) continue;
+            if (next.getSuperclass() != null) pending.push(next.getSuperclass());
+            pending.addAll(List.of(next.getInterfaces()));
+        }
+        return found;
+    }
+
+    /** The one most specific event type every item is: a subtype of `Item`; null when there is none or more than one. */
+    static Class<?> joinedType(java.util.Collection<Object> items) {
+        Set<Class<?>> common = null;
+        for (Object item : items) {
+            Set<Class<?>> types = typesOf(item.getClass());
+            if (common == null) common = types;
+            else common.retainAll(types);
+        }
+        common.removeIf(type -> type == Item.class || !Item.class.isAssignableFrom(type));
+        List<Class<?>> minimal = new ArrayList<>();
+        for (Class<?> type : common) {
+            if (common.stream().noneMatch(other -> other != type && type.isAssignableFrom(other))) minimal.add(type);
+        }
+        return minimal.size() == 1 ? minimal.get(0) : null;
+    }
+
+    /** A new event of the event type `type`, an interface, for the request `of` belongs to. */
+    static Object eventOf(Class<?> type, Item of) {
+        return java.lang.reflect.Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type},
+            (proxy, method, arguments) -> switch (method.getName()) {
+                case "requestId" -> of.requestId();
+                case "requestClass" -> of.requestClass();
+                case "hashCode" -> System.identityHashCode(proxy);
+                case "equals" -> proxy == arguments[0];
+                case "toString" -> type.getSimpleName();
+                default -> java.lang.reflect.InvocationHandler.invokeDefault(proxy, method, arguments);
+            });
     }
 
     /** Drop the set the timer was started for, not a later set of the same request id. */
@@ -735,9 +786,13 @@ public class Reply implements Element {
 // region studio:connector-role Role
 /**
  * An input port attached to a connector: the request class it matches, if it names one, its own receiver Buffer, if
- * the connector has them, and, on a line, its connection's own Transfer.
+ * the connector has them, on a line, its connection's own Transfer, and the event type of the role it attaches to,
+ * where a Join needs it.
  */
-public record Attachment(Input<?> port, String match, Buffer buffer, Transfer transfer) {
+public record Attachment(Input<?> port, String match, Buffer buffer, Transfer transfer, Class<?> event) {
+    public Attachment(Input<?> port, String match, Buffer buffer, Transfer transfer) {
+        this(port, match, buffer, transfer, null);
+    }
 }
 
 /**
@@ -767,12 +822,25 @@ public class Role {
     }
 
     public void attach(Input<?> receiver) {
-        attach(receiver, null);
+        attach(receiver, null, null);
     }
 
     public void attach(Input<?> receiver, String match) {
+        attach(receiver, match, null);
+    }
+
+    /**
+     * A receiver of a connector with a Join may name the role's event type (`event`), which the Join releases where
+     * the branches' types have no one join.
+     */
+    public void attach(Input<?> receiver, Class<?> event) {
+        attach(receiver, null, event);
+    }
+
+    public void attach(Input<?> receiver, String match, Class<?> event) {
         if (!direction.equals("output")) throw new IllegalArgumentException("A receiver attaches to an output role.");
-        connector.addReceiver(receiver, match, phase);
+        if (event == null) connector.addReceiver(receiver, match, phase);
+        else connector.addReceiver(receiver, match, phase, event);
     }
 }
 // endregion
@@ -858,8 +926,12 @@ public class Connector {
     }
 
     public void addReceiver(Input<?> port, String match, String phase) {
+        addReceiver(port, match, phase, null);
+    }
+
+    public void addReceiver(Input<?> port, String match, String phase, Class<?> event) {
         Buffer own = receiver == null ? null : receiver.copy();
-        (phase.equals("request") ? receivers : returns).add(new Attachment(port, match, own, null));
+        (phase.equals("request") ? receivers : returns).add(new Attachment(port, match, own, null, event));
     }
 
     /** A line connector's connection to one receiver; a line class says what it keeps of it. */
@@ -1029,7 +1101,8 @@ public class Connector {
      * goes on.
      */
     private void branch(Output<?> sender, Object item) {
-        Object complete = join.arrive(sender, transfer.carry(item), senders);
+        Class<?> roleEvent = receivers.isEmpty() ? null : receivers.get(0).event();
+        Object complete = join.arrive(sender, transfer.carry(item), senders, roleEvent);
         if (complete == null) return;
         for (Attachment each : chosen(complete)) deliver.deliver(each.port(), complete);
     }

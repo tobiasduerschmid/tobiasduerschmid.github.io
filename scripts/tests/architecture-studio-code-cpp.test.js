@@ -494,3 +494,64 @@ test('a line is only one of the three line modes: connect refuses any other clas
   assert.notEqual(compiled.status, 0);
   assert.match(compiled.stderr, /connect takes a line: Queued, BlockingCall or Dispatch/);
 });
+
+test('a send that passes its item on when it is the output\'s type sends a subtype as it is, and a new event otherwise', async t => {
+  const { replyTypesDesign } = require('./helpers/architecture-studio-reply-types.js');
+  const model = replyTypesDesign();
+  // The gateway takes any Reply and sends on an output that carries Failed: a TimedOut is a Failed, a Stored is not.
+  model.types.find(type => type.id === 'Gateway').outputs = [{ id: 'done', event: 'Failed' }];
+  if (runners.cpp.missing()) {
+    t.skip(`${runners.cpp.missing()}, so the design's code was not compiled`);
+    return;
+  }
+  const output = await runners.cpp.run(model, `
+/** Records the event type of each item it takes. */
+class Probe : public studio::Component {
+public:
+    void on_take(const design0::Failed& item) {
+        std::scoped_lock lock(mutex_);
+        taken_.push_back(dynamic_cast<const design0::TimedOut*>(&item) ? "TimedOut" : typeid(item) == typeid(design0::Failed) ? "Failed" : "other");
+    }
+    std::vector<std::string> taken() const {
+        std::scoped_lock lock(mutex_);
+        return taken_;
+    }
+
+private:
+    mutable std::mutex mutex_;
+    std::vector<std::string> taken_;
+};
+
+int main() {
+    design0::Gateway gateway;
+    Probe probe;
+    probe.waiting_places = 2;  // room for both items, so the line rejects neither
+    gateway.done.connect<studio::Queued>(studio::port(probe, &Probe::on_take));
+    gateway.admit(studio::port(gateway, &design0::Gateway::on_result), std::make_shared<design0::TimedOut>()).get();
+    gateway.admit(studio::port(gateway, &design0::Gateway::on_result), std::make_shared<design0::Stored>()).get();
+    for (int tries = 0; probe.taken().size() < 2 && tries < 500; ++tries) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    for (const auto& type : probe.taken()) std::printf("%s\\n", type.c_str());
+    gateway.stop();
+    probe.stop();
+}
+`);
+  assert.deepEqual(output.split('\n').filter(Boolean).sort(), ['Failed', 'TimedOut']);
+});
+
+test('a design name that the declaration of an event type would take, such as FailedDeclared beside Failed, still compiles', async t => {
+  const { replyTypesDesign } = require('./helpers/architecture-studio-reply-types.js');
+  const model = replyTypesDesign();
+  // A component type and an event type named as the declarations of Failed and TimedOut would be.
+  model.types.find(type => type.id === 'Gateway').id = 'FailedDeclared';
+  model.instances.find(instance => instance.type === 'Gateway').type = 'FailedDeclared';
+  model.eventTypes.push({ id: 'TimedOutDeclared', parents: ['Reply'] });
+  const codeDesign = await design(model);
+  const declarations = codeDesign.units.filter(unit => unit.kind === 'event-type');
+  const lines = (await Promise.all(declarations.map(unit => printed(codeDesign, unit)))).flatMap(textLines);
+  assert.ok(lines.includes('struct TimedOutDeclared : virtual Reply {};'), lines.join('\n'));
+  if (runners.cpp.missing()) {
+    t.skip(`${runners.cpp.missing()}, so the design's code was not compiled`);
+    return;
+  }
+  await assertBuilds([{ name: 'declaration names', model }]);
+});

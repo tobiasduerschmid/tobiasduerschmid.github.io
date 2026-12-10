@@ -66,6 +66,12 @@ export function table(caption, columns, rows) {
   return region;
 }
 
+/** A table whose row headers are event type names, which stay whole: the region scrolls instead of breaking them. */
+export function wholeNames(region) {
+  region.classList.add('studio-table-whole-names');
+  return region;
+}
+
 /**
  * Each headline number of a workload outcome in two runs, as a list labelled by `labelId`, in the given words:
  * "before" and "now" unless told otherwise. `delta` is one entry of `baselineDeltas` from result-findings.mjs.

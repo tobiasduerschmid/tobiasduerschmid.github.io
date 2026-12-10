@@ -22,7 +22,9 @@ export function diagramBoxes(cards, positions = {}, { gap = columnGap, deviceGap
   const ahead = value => (grid ? Math.ceil(value / grid - 1e-9) * grid : value);
   const nearest = value => (grid ? Math.round(value / grid) * grid : value);
   const contents = layoutDeploymentContents(cards, positions);
-  const standalone = cards.filter(item => !item.parent);
+  // Cards in a band (the event type hierarchy) are placed under the columns, after them.
+  const banded = cards.filter(item => !item.parent && item.node.band);
+  const standalone = cards.filter(item => !item.parent && !item.node.band);
   const columns = new Map();
   const heights = new Map();
   const boxes = new Map();
@@ -56,6 +58,17 @@ export function diagramBoxes(cards, positions = {}, { gap = columnGap, deviceGap
     rowsOf.set(box, rowsHeight(item));
     columnsY.set(column, ahead(y + card.offsetHeight + rowGap));
   });
+  if (banded.length) {
+    const columnsBottom = Math.max(diagramMargin + topInset - rowGap, ...[...boxes.values()].map(box => box.y + box.height));
+    const band = layeredBand(banded.map(({ node, card }) => ({ id: node.id, band: node.band, width: card.offsetWidth, height: card.offsetHeight })),
+      { x: ahead(diagramMargin), y: ahead(columnsBottom + bandGap) }, ahead);
+    for (const item of banded) {
+      const saved = Object.hasOwn(positions, item.node.id) ? positions[item.node.id] : null;
+      const box = { ...band.get(item.node.id), ...(saved && { x: nearest(saved.x), y: nearest(saved.y) }) };
+      boxes.set(item.node.id, box);
+      rowsOf.set(box, rowsHeight(item));
+    }
+  }
   keepCardsApart(boxes, rowsOf, ahead);
   for (const { node, parent } of outerFirst(cards)) {
     if (!parent) continue;
@@ -69,6 +82,84 @@ export function diagramBoxes(cards, positions = {}, { gap = columnGap, deviceGap
     });
   }
   return boxes;
+}
+
+/** The room between the columns and the band, and between the band's layers, where generalizations run. */
+const bandGap = 48;
+const layerGap = 56;
+const bandColumnGap = 40;
+
+/**
+ * A layered drawing of a hierarchy (after Sugiyama: layers, then an order within each layer, then x): each item's `band`
+ * holds its `layer` and the ids of its `parents`, which lie in layers above it. The first layer keeps the items' own
+ * order, left to right. Each later layer is ordered by the mean centre of each item's parents, which leaves no crossing
+ * where the order allows one, and is placed as close under those centres as the items' widths allow: neighbours that
+ * would overlap form a block centred on what its members want, so a parent's children spread evenly beneath it and an
+ * only child sits straight below. Returns each item's box; the band starts at `origin`, its top-left corner.
+ */
+export function layeredBand(items, origin, ahead = value => value) {
+  const boxes = new Map();
+  const centre = id => boxes.get(id).x + boxes.get(id).width / 2;
+  const layers = [...new Set(items.map(item => item.band.layer))].sort((a, b) => a - b);
+  let y = origin.y;
+  for (const layer of layers) {
+    const members = items.filter(item => item.band.layer === layer);
+    const parentsOf = item => item.band.parents.filter(parent => boxes.has(parent));
+    // Where an item's centre wants to be: under its parents' mean centre; an item without parents placed has no wish.
+    const wish = item => (parentsOf(item).length
+      ? parentsOf(item).reduce((sum, parent) => sum + centre(parent), 0) / parentsOf(item).length : null);
+    const ordered = [...members].sort((left, right) =>
+      (wish(left) ?? -Infinity) - (wish(right) ?? -Infinity) || items.indexOf(left) - items.indexOf(right));
+    for (const [item, x] of spread(ordered, wish, origin.x, ahead)) boxes.set(item.id, { x, y, width: item.width, height: item.height });
+    y = ahead(y + Math.max(...members.map(item => item.height)) + layerGap);
+  }
+  // A layer wider than the one above it may reach left of the band's start: the whole band moves right instead, so
+  // every layer keeps its place under its parents.
+  const shift = origin.x - Math.min(...[...boxes.values()].map(box => box.x));
+  if (shift > 0) for (const box of boxes.values()) box.x += shift;
+  return boxes;
+}
+
+/**
+ * The x of each of `ordered`, kept in that order, at least `bandColumnGap` apart and not left of `left`: every item as
+ * near its wished centre as its neighbours allow (items without a wish line up from the left). Overlapping neighbours
+ * merge into a block placed at the mean of its members' wishes, the least total distance from them.
+ */
+function spread(ordered, wish, left, ahead) {
+  // Items without a wish (the first layer) line up from `left`; the others may go left of it (see layeredBand).
+  const floor = ordered.every(item => wish(item) === null) ? left : -Infinity;
+  const blocks = [];
+  for (const item of ordered) {
+    const wanted = wish(item);
+    let block = { items: [item], width: item.width, sum: wanted === null ? null : wanted - item.width / 2, count: 1 };
+    const start = candidate => (candidate.sum === null ? -Infinity : candidate.sum / candidate.count);
+    const end = candidate => start(candidate) + candidate.width;
+    while (blocks.length && (block.sum === null || end(blocks.at(-1)) + bandColumnGap > start(block))) {
+      const previous = blocks.pop();
+      // Each member's wish counts as a wish for the block's start, less its offset within the block.
+      const offset = previous.width + bandColumnGap;
+      const wishes = [previous.sum, block.sum === null ? null : block.sum - offset * block.count].filter(value => value !== null);
+      const counts = (previous.sum === null ? 0 : previous.count) + (block.sum === null ? 0 : block.count);
+      block = {
+        items: [...previous.items, ...block.items], width: previous.width + bandColumnGap + block.width,
+        sum: wishes.length ? wishes.reduce((total, value) => total + value, 0) : null, count: counts || 1,
+      };
+      if (block.sum === null) break;
+    }
+    blocks.push(block);
+  }
+  const placed = new Map();
+  let free = floor;
+  for (const block of blocks) {
+    let x = block.sum === null ? free : Math.max(free, block.sum / block.count);
+    for (const item of block.items) {
+      x = ahead(Math.max(x, free));
+      placed.set(item, x);
+      free = x + item.width + bandColumnGap;
+      x = free;
+    }
+  }
+  return placed;
 }
 
 /**
@@ -264,6 +355,87 @@ export function diagramRoute(source, target, sourceBox, targetBox, {
   return fallback ?? routeAt(floor + 22 + offset, 20 + Math.min(offset, 20));
 }
 
+/**
+ * Where each upward line (a generalization) meets its cards: on its child's top edge and its parent's bottom edge. A card
+ * with one such line on a side meets it in the middle of that side; one with several spreads them evenly along it, in
+ * the order of the cards at their other ends, left to right, so each line has its own triangle and no two cross at the
+ * card. `lines` are `{ id, from, to }` with node ids; returns each line's `{ from, to }` points.
+ */
+export function upwardLineEnds(lines, boxes) {
+  const centre = id => boxes.get(id).x + boxes.get(id).width / 2;
+  const ends = new Map(lines.map(line => [line.id, {}]));
+  const spreadAlong = (side, own, other) => {
+    const byCard = new Map();
+    for (const line of lines) byCard.set(line[own], [...byCard.get(line[own]) ?? [], line]);
+    for (const [id, attached] of byCard) {
+      const box = boxes.get(id);
+      const sorted = [...attached].sort((a, b) => centre(a[other]) - centre(b[other]));
+      sorted.forEach((line, index) => {
+        ends.get(line.id)[own] = {
+          x: box.x + box.width * (index + 1) / (sorted.length + 1),
+          y: side === 'top' ? box.y : box.y + box.height,
+        };
+      });
+    }
+  };
+  spreadAlong('top', 'from', 'to');
+  spreadAlong('bottom', 'to', 'from');
+  return ends;
+}
+
+/** Whether the straight segment from `a` to `b` passes through `box`, grown by `clearance` (Liang–Barsky clipping). */
+function lineCrossesBox(a, b, box, clearance = 0) {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  let low = 0;
+  let high = 1;
+  const edges = [[-dx, a.x - (box.x - clearance)], [dx, box.x + box.width + clearance - a.x],
+    [-dy, a.y - (box.y - clearance)], [dy, box.y + box.height + clearance - a.y]];
+  for (const [p, q] of edges) {
+    if (p === 0) {
+      if (q < 0) return false;
+    } else {
+      const t = q / p;
+      if (p < 0) low = Math.max(low, t);
+      else high = Math.min(high, t);
+      if (low > high) return false;
+    }
+  }
+  return true;
+}
+
+function straightRoute(points) {
+  const segments = points.slice(1).map((end, index) => {
+    const start = points[index];
+    return {
+      start, end, horizontal: start.y === end.y,
+      x: Math.min(start.x, end.x), y: Math.min(start.y, end.y), width: Math.abs(end.x - start.x), height: Math.abs(end.y - start.y),
+    };
+  });
+  return { path: `M${points.map(coordinates).join(' L')}`, segments };
+}
+
+/**
+ * A generalization from a child's top edge (`source`) up to its parent's bottom edge (`target`): one straight line, which
+ * may slant, when it passes through no other card. Otherwise it leaves the child straight up into the gap above it,
+ * runs along that gap to a free channel, climbs the channel to the gap below the parent, and runs along to the parent.
+ */
+export function diagramUpwardRoute(source, target, obstacles = []) {
+  const clear = (a, b) => obstacles.every(box => !lineCrossesBox(a, b, box, 4));
+  if (clear(source, target)) return straightRoute([source, target]);
+  const between = obstacles.filter(box => box.y < source.y && box.y + box.height > target.y);
+  // The middle of the gap just above the child and of the gap just below the parent.
+  const lower = (source.y + Math.max(target.y, ...between.filter(box => box.y + box.height <= source.y).map(box => box.y + box.height))) / 2;
+  const upper = (target.y + Math.min(source.y, ...between.filter(box => box.y >= target.y).map(box => box.y))) / 2;
+  const channels = [...new Set(between.flatMap(box => [box.x - bandColumnGap / 2, box.x + box.width + bandColumnGap / 2]))]
+    .sort((a, b) => Math.abs(a - source.x) + Math.abs(a - target.x) - Math.abs(b - source.x) - Math.abs(b - target.x));
+  for (const x of channels) {
+    const points = [source, { x: source.x, y: lower }, { x, y: lower }, { x, y: upper }, { x: target.x, y: upper }, target];
+    if (points.slice(1).every((point, index) => clear(points[index], point))) return straightRoute(points);
+  }
+  return straightRoute([source, target]);
+}
+
 export function diagramLabelBox(position, { width, height }) {
   return { x: position.x - width / 2, y: position.y - height / 2, width, height };
 }
@@ -295,12 +467,27 @@ export function diagramRouteLabel(geometry, route, occupied, size, otherSegments
     ? [{ x, y: y - size.height / 2 - distance }, { x, y: y + size.height / 2 + distance }]
     : [{ x: x - size.width / 2 - distance, y }, { x: x + size.width / 2 + distance, y }];
   const candidates = [5, 13, 24, 44].flatMap(distance => anchors.flatMap(anchor => alongside(distance, anchor)));
+  // A caption wider than the gap between two cards may still fit beside its segment when it slides along it, as far as
+  // one of the segment's ends, so it stays on its own line and clear of every other.
+  const slid = [5, 13, 24, 44].flatMap(distance => ordered.flatMap(segment => slides(segment, size)
+    .flatMap(anchor => alongside(distance, { ...anchor, horizontal: segment.horizontal }))));
   // With no free place, the place that covers the least of cards, handles and grips, so a crowded caption stays readable.
   const covered = position => occupied.reduce((sum, other) => sum + sharedArea(diagramLabelBox(position, size), other), 0);
   const leastCovered = () => candidates.reduce((best, position) => (covered(position) < covered(best) ? position : best));
   return (branch && anchors.find(position => fits(position, false))) ??
-    candidates.find(position => fits(position)) ??
+    candidates.find(position => fits(position)) ?? slid.find(position => fits(position)) ??
     candidates.find(position => fits(position, false)) ?? (candidates.length ? leastCovered() : { x: 24, y: 24 });
+}
+
+/** The centres of a caption that starts at a segment's start or ends at its end, along the segment. */
+function slides(segment, { width, height }) {
+  const { start, end, horizontal } = segment;
+  const [along, half] = horizontal ? ['x', width / 2] : ['y', height / 2];
+  const towards = Math.sign(end[along] - start[along]) || 1;
+  return [
+    { ...start, [along]: start[along] + towards * half },
+    { ...end, [along]: end[along] - towards * half },
+  ];
 }
 
 /** The area two boxes share; zero when they only touch. */

@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "js" / "architectur
 
 from studio_framework import CapacityAware, Component, Dispatch, Output, Queued  # noqa: E402
 from studio_platform import (  # noqa: E402
-    NotWritten, SimulatedClock, SimulatedLoop, Stopped, compare, current_request, run_experiment,
+    EventTypes, NotWritten, SimulatedClock, SimulatedLoop, Stopped, compare, current_request, random_stream, run_experiment,
 )
 
 
@@ -195,6 +195,40 @@ class WorkloadContract(unittest.TestCase):
         self.assertEqual(run_experiment(build_system, document)["workloads"]["checker"]["meanLatencyMs"], 500)
 
 
+class EventTypeContract(unittest.TestCase):
+    """Event types as the engine reads them: arrivals draw their type from the workload's mix on its own stream, only
+    the completion type completes a request, and a transfer carries its type's resolved size."""
+
+    def test_a_type_takes_its_own_size_else_the_one_its_parents_resolve_to(self) -> None:
+        types = EventTypes([{"id": "Large", "parents": ["Upload"]}, {"id": "Failed", "parents": ["Reply"]},
+                            {"id": "LargeFailure", "parents": ["Large", "Failed"]}, {"id": "Odd", "parents": ["Upload", "Reply2"]},
+                            {"id": "Reply2", "parents": []}])
+        sizes = types.resolved_sizes({"Upload": 2000, "Reply2": 100, "Failed": 50})
+        self.assertEqual(sizes["Large"], 2000, "a subtype inherits its parent's size")
+        self.assertEqual(sizes["Failed"], 50, "its own size wins")
+        self.assertNotIn("LargeFailure", sizes, "parents of different sizes give none")
+        self.assertNotIn("Odd", sizes, "Upload's 2,000 B and Reply2's 100 B differ")
+        self.assertEqual(EventTypes([{"id": "Large", "parents": ["Upload", "Note"]}]).resolved_sizes({"Upload": 7})["Large"], 7,
+                         "a parent without a size has no opinion")
+        self.assertTrue(types.is_a("LargeFailure", "Reply") and not types.is_a("Large", "Failed"))
+
+    def test_arrivals_draw_their_type_from_the_mix_and_only_the_completion_type_completes(self) -> None:
+        build_system, document = one_worker(0, schedule="periodic", intervalMs=100, completionEvent="Small",
+                                            mix=[{"event": "Small", "share": 0.5}, {"event": "Large", "share": 0.5}])
+        document["eventTypes"] = [{"id": "Small", "parents": ["Item"]}, {"id": "Large", "parents": ["Item"]}]
+        draw = random_stream(17, 0, "workload-mix:worker")
+        small = sum(1 for _ in range(10) if draw() < 0.5)
+        self.assertTrue(0 < small < 10, "the seed draws both types")
+        results = run_experiment(build_system, document)["workloads"]["worker"]
+        self.assertEqual((results["completed"], results["lost"]), (small, 10 - small))
+
+    def test_a_one_type_mix_draws_nothing_and_every_arrival_is_of_that_type(self) -> None:
+        build_system, document = one_worker(0, schedule="periodic", intervalMs=100, completionEvent="Small",
+                                            mix=[{"event": "Small", "share": 1}])
+        document["eventTypes"] = [{"id": "Small", "parents": ["Item"]}]
+        self.assertEqual(run_experiment(build_system, document)["workloads"]["worker"]["completed"], 10)
+
+
 class NamesContract(unittest.TestCase):
     """A printed program tells the run where its wiring keeps each component and what the code names each port."""
 
@@ -245,7 +279,7 @@ class NamesContract(unittest.TestCase):
 
         class Remembering(Rechecker):
             async def on_recheck(self, item: object) -> None:
-                seen.append((item, current_request().request_id))
+                seen.append((item.request_id, current_request().request_id))
                 await super().on_recheck(item)
 
         def build_system(platform) -> None:
@@ -253,7 +287,8 @@ class NamesContract(unittest.TestCase):
         document = design([("checker", "Remembering", "Server", 0)], {"Server": 1},
                           [workload("checker.receive", "checker.done", schedule="periodic", intervalMs=300, untilMs=600)])
         run_experiment(build_system, document)
-        self.assertEqual(seen, [(None, "checker:1"), (None, "checker:2")])
+        # The timer delivers the item handled when it was set, as the engine carries it to the timer's input.
+        self.assertEqual(seen, [("checker:1", "checker:1"), ("checker:2", "checker:2")])
 
 
 class NetworkContract(unittest.TestCase):

@@ -3,7 +3,7 @@ import { AssemblyModelError } from './assembly.ts';
 import type { AssemblyDefinition, AssemblyExpansion } from './assembly.ts';
 import { TacticApplicationError } from './design-rules-tactics.ts';
 import { elaborateDesign } from './tactic-applications.ts';
-import { validateModel } from './model.mjs';
+import { validateFlatModel } from './event-validation.ts';
 import { callerWaits, compileNamedConnectors, connectorLegs } from './named-connectors.ts';
 import { classifyElements } from './connector-elements.ts';
 import type { NamedConnectorKind, ResolvedConnector } from './named-connectors.ts';
@@ -184,7 +184,7 @@ export function evaluateStyleClaim(model: ArchitectureModel, claim: StyleClaim, 
     for (const issue of error.issues) report('model-validation', issue.message, { path: issue.path });
     return diagnostics;
   }
-  const modelIssues = expanded ? [] : validateModel(effective.model);
+  const modelIssues = expanded ? [] : validateFlatModel(effective.model);
   if (modelIssues.length) {
     for (const issue of modelIssues) report('model-validation', issue.message, { path: issue.path });
     return diagnostics;

@@ -7,7 +7,7 @@
 // carry. Workloads become comment members in the component classes of the ports they name.
 // Members hold model facts only; printers decide the syntax.
 import { carrierComment, experimentComment, workloadComment } from './code-comments.mjs';
-import { catalogConcept, creationSettings, renamedRoles } from './code-connectors.mjs';
+import { catalogConcept, creationSettings, joinsBranches, renamedRoles } from './code-connectors.mjs';
 import { routeWeight } from './code-routing.mjs';
 import { authored, codeMember as member } from './code-members.mjs';
 import { codeTargetKey, portTarget, typeTarget } from './code-targets.mjs';
@@ -177,13 +177,18 @@ function attachmentBindings(model, record, scope, atTop) {
   return list(record.connectorInstances).flatMap(connector => {
     const type = list(model.connectorTypes).find(item => item.id === connector.type);
     const pairs = atTop ? attachmentPairs(model, record, connector, topHost) : [];
+    // In a design with an event type hierarchy, a receiver of a Join names its role's type, which the Join releases
+    // where the branches' types have no one join.
+    const typed = list(model.eventTypes).length > 0 && joinsBranches(type);
     return list(connector.attachments).map((attachment, index) => {
-      const direction = list(type?.roles).find(role => role.id === attachment.role)?.direction ?? 'input';
+      const role = list(type?.roles).find(item => item.id === attachment.role);
+      const direction = role?.direction ?? 'input';
       const endpoint = endOf(record, attachment.endpoint);
       const portDirection = direction === 'input' ? 'output' : 'input';
       return member('binding', scoped({ kind: 'attachment', id: `${connector.id}#${index}` }, scope), {
         via: 'attachment', connector: connector.id, index, role: attachment.role, direction, endpoint,
         ...(attachment.match !== undefined && { match: attachment.match }),
+        ...(typed && direction === 'output' && role?.event && { event: role.event }),
         ...(atTop && { hosts: [hostBehind(model, record, attachment.endpoint, topHost)] }),
       }, [scoped({ kind: 'connector', id: connector.id }, scope), { kind: 'role', id: `${connector.type}.${attachment.role}` },
         ...endTargets(endpoint, portDirection, scope)], crossingOrigin(pairs[index] ?? []));

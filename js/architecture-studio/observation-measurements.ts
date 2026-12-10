@@ -1,4 +1,5 @@
 import type { SimulatedObservation, TraceEntry, Workload, WorkloadObservation } from './contracts.ts';
+import type { EventTypeOrder } from './event-types.ts';
 import { milliseconds, ticks } from './simulation-time.ts';
 import type { Ticks } from './simulation-time.ts';
 import { probabilityBounds, ReplicationRatio, Samples } from './statistics.ts';
@@ -33,10 +34,11 @@ export class ObservationMeasurements {
   }
 
   summary(sampling: Sampling): SimulatedObservation {
-    const { id, output, requestClasses } = this.definition;
+    const { id, output, requestClasses, event } = this.definition;
     const { eligible, onTime, late, earlyObservations } = this.count;
     return {
       id, output, deadlineMs: this.deadline, ...(requestClasses !== undefined && { requestClasses: [...requestClasses] }),
+      ...(event !== undefined && { event }),
       offered: this.offered, applicable: this.applicable, ...this.count,
       observed: onTime + late + earlyObservations, missing: eligible - onTime - late,
       censored: this.applicable - eligible - earlyObservations,
@@ -52,8 +54,9 @@ export class ObservationRun {
   private readonly outputs = new Map<string, ActiveObservation[]>();
   private offered = 0;
 
-  /** Times are simulation ticks. */
-  constructor(private readonly measures: ObservationMeasurements[], requestClass: Workload['requestClass'], private readonly horizon: Ticks) {
+  /** Times are simulation ticks. `order` decides whether an emission is of a milestone's event type. */
+  constructor(private readonly measures: ObservationMeasurements[], requestClass: Workload['requestClass'], private readonly horizon: Ticks,
+    private readonly order: Pick<EventTypeOrder, 'isA'>) {
     for (const measure of measures) {
       const { requestClasses, output } = measure.definition;
       if (requestClasses !== undefined && (requestClass === undefined || !requestClasses.includes(requestClass))) continue;
@@ -72,11 +75,13 @@ export class ObservationRun {
     }
   }
 
-  observe(output: string, request: RequestEvidence, time: Ticks): TraceEntry['observations'] {
+  /** An emission of type `event` at `output`, observed by each milestone there whose event type it is. */
+  observe(output: string, request: RequestEvidence, time: Ticks, event: string): TraceEntry['observations'] {
     const watched = this.outputs.get(output);
     if (!watched) return undefined;
     const seen = request.observedMilestones ??= new Set();
-    return watched.map(({ measure, count }) => {
+    const matching = watched.filter(({ measure }) => measure.definition.event === undefined || this.order.isA(event, measure.definition.event));
+    return matching.map(({ measure, count }) => {
       const { id } = measure.definition;
       const duplicate = seen.has(id);
       if (duplicate) count.duplicates += 1;

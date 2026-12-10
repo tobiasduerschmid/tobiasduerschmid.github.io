@@ -869,3 +869,205 @@ test('a watchdog port named like a method of the framework\'s watchdogs takes an
   const typescript = await printed('typescript', design, unitNamed(design, 'PingEchoWatchdog'));
   assert.ok(textLines(typescript).includes('  readonly watch2: Output<Ping> = Output(this);'), typescript.text);
 });
+
+/** The reply diamond's code model: Failed is a Reply and an Alert, a desk's rule for Failed and its other rule. */
+async function replyDiamondDesign() {
+  const { replyDiamond } = require('./architecture-studio-code-runners/designs.js');
+  const { buildCodeModel } = await codeModel;
+  const { inspectArchitecture } = await engine;
+  const model = replyDiamond();
+  return buildCodeModel(model, inspectArchitecture(model));
+}
+
+/** The lines of a desk's method in each language: a guard by event type, sends as the item, cast, or either. */
+const deskMethods = {
+  python: [
+    '    async def on_answer(self, reply: Reply) -> None:',
+    '        # the first handler whose guard holds takes the item',
+    '        if isinstance(reply, Failed):',
+    '            # works 3 ms, then emits done and alarm',
+    '            await self.done.send(reply)',
+    '            await self.alarm.send(reply)',
+    '        else:',
+    '            # works 2 ms, then emits done and alarm',
+    '            await self.done.send(reply)',
+    '            await self.alarm.send(reply if isinstance(reply, Alert) else Alert(...))',
+  ],
+  typescript: [
+    '  async onAnswer(reply: Reply): Promise<void> {',
+    '    // the first handler whose guard holds takes the item',
+    '    if (reply instanceof Failed) {',
+    '      // works 3 ms, then emits done and alarm',
+    '      await this.done(reply);',
+    '      await this.alarm(reply as Alert);',
+    '    } else {',
+    '      // works 2 ms, then emits done and alarm',
+    '      await this.done(reply);',
+    '      await this.alarm(reply instanceof Alert ? reply : new Alert());',
+    '    }',
+    '  }',
+  ],
+  java: [
+    '    void onAnswer(Reply reply) {',
+    '        // the first handler whose guard holds takes the item',
+    '        if (reply instanceof Failed) {',
+    '            // works 3 ms, then emits done and alarm',
+    '            done.send(reply);',
+    '            alarm.send((Alert) reply);',
+    '        } else {',
+    '            // works 2 ms, then emits done and alarm',
+    '            done.send(reply);',
+    '            alarm.send(reply instanceof Alert ? (Alert) reply : new Alert() {});',
+    '        }',
+    '    }',
+  ],
+  cpp: [
+    '    void on_answer(const Reply& reply) {',
+    '        // the first handler whose guard holds takes the item',
+    '        if (dynamic_cast<const Failed*>(&reply)) {',
+    '            // works 3 ms, then emits done and alarm',
+    '            done.send(reply);',
+    '            alarm.send(dynamic_cast<const Alert&>(reply));',
+    '        } else {',
+    '            // works 2 ms, then emits done and alarm',
+    '            done.send(reply);',
+    '            if (auto* alert = dynamic_cast<const Alert*>(&reply)) alarm.send(*alert); else alarm.send(Alert{});',
+    '        }',
+    '    }',
+  ],
+};
+
+test('a rule for an event type is a subtype test tried before the rule for any other, and a send passes the item on where it is one', async () => {
+  const design = await replyDiamondDesign();
+  for (const [language, lines] of Object.entries(deskMethods)) {
+    const desk = await printed(language, design, unitNamed(design, 'Desk'));
+    const start = textLines(desk).indexOf(lines[0]);
+    assert.deepEqual(textLines(desk).slice(start, start + lines.length), lines, language);
+  }
+});
+
+test('a send as an event type makes a new event of that type, and its comment names the type', async () => {
+  const design = await replyDiamondDesign();
+  const store = await printed('python', design, unitNamed(design, 'Store'));
+  assert.deepEqual(linesOf(store, 'handler:Store#0'), [
+    '        # 75%: works 4 ms, then emits reply as Stored',
+    '        # 25%: works 9 ms, then emits reply as TimedOut',
+    '        pass',
+  ], 'the alternatives send different types, so neither send is code every alternative runs');
+  const { buildCodeModel } = await codeModel;
+  const { blankModel } = await models;
+  const once = buildCodeModel({ ...blankModel(), eventTypes: [{ id: 'TimedOut', parents: ['Reply'] }], types: [{
+    id: 'Store', inputs: [{ id: 'save', event: 'Upload' }], outputs: [{ id: 'reply', event: 'Reply' }],
+    handlers: [{ input: 'save', outcomes: [{ probability: 1, durationMs: 9, emit: ['reply'], emitAs: { reply: 'TimedOut' } }] }],
+  }] }, null);
+  const sent = { python: '        await self.reply.send(TimedOut(...))', typescript: '    await this.reply(new TimedOut());',
+    java: '        reply.send(new TimedOut() {});', cpp: '        reply.send(TimedOut{});' };
+  for (const [language, line] of Object.entries(sent)) {
+    const lines = linesOf(await printed(language, once, unitNamed(once, 'Store')), 'handler:Store#0');
+    assert.deepEqual(lines.slice(-1), [line], language);
+  }
+});
+
+test('an event type of the hierarchy is declared with every parent, in each language\'s own way', async () => {
+  const design = await replyDiamondDesign();
+  const declarations = {
+    python: [['class Alert:', '    pass'], ['class Failed(Alert, Reply):', '    pass'], ['class TimedOut(Failed):', '    pass']],
+    typescript: [['class Alert {', '  readonly requestClass?: string;', '}'], ['class Failed extends Reply {}', 'alsoIs(Failed, Alert);'],
+      ['class TimedOut extends Failed {}']],
+    java: [['interface Alert extends Item {}'], ['interface Failed extends Reply, Alert {}'], ['interface TimedOut extends Failed {}']],
+    cpp: [['struct Alert : virtual Event {};', 'inline const bool AlertDeclared = declare_event<Alert>();'],
+      ['struct Failed : virtual Reply, virtual Alert {};', 'inline const bool FailedDeclared = declare_event<Failed, Reply, Alert>();'],
+      ['struct TimedOut : virtual Failed {};', 'inline const bool TimedOutDeclared = declare_event<TimedOut, Failed>();']],
+  };
+  const declared = design.units.filter(unit => unit.kind === 'event-type').map(unit => unit.name);
+  assert.deepEqual(declared, ['Alert', 'Reply', 'Stored', 'Failed', 'TimedOut'], 'parents before their children');
+  for (const [language, expected] of Object.entries(declarations)) {
+    const shown = await Promise.all(['Alert', 'Failed', 'TimedOut'].map(async name => textLines(await printed(language, design,
+      design.units.find(unit => unit.kind === 'event-type' && unit.name === name)))));
+    assert.deepEqual(shown, expected, language);
+  }
+});
+
+test('the Code view of an event type is its declaration, and a guard links to it', async () => {
+  const { codeFocus } = await codeModel;
+  const design = await replyDiamondDesign();
+  const focus = codeFocus(design, { kind: 'event-type', id: 'Failed' });
+  assert.equal(focus.unit.name, 'Failed');
+  const desk = await printed('python', design, unitNamed(design, 'Desk'));
+  const guard = desk.lines[textLines(desk).indexOf('        if isinstance(reply, Failed):')];
+  assert.ok(guard.links.some(link => link.target?.kind === 'event-type' && link.target.id === 'Failed'), JSON.stringify(guard.links));
+  assert.equal(codeFocus(design, { kind: 'event-type', id: 'Upload' }), null, 'a type only ports carry has no declaration');
+});
+
+test('a design without event types declares none, and its event names keep their names', async () => {
+  const design = await exampleDesign('relay');
+  assert.ok(design.units.every(unit => unit.kind !== 'event-type'));
+});
+
+test('in a design with event types, an event type named like a class the language already has takes another name', async () => {
+  const { codeNames } = await printers;
+  const { buildCodeModel } = await codeModel;
+  const { blankModel } = await models;
+  const guard = { id: 'Guard', inputs: [{ id: 'in', event: 'Error' }, { id: 'late', event: 'TimedOut' }],
+    outputs: [{ id: 'out', event: 'Exception' }, { id: 'odd', event: 'TimeoutError' }], handlers: [] };
+  const design = buildCodeModel({ ...blankModel(), eventTypes: [{ id: 'TimedOut', parents: ['Error'] }], types: [guard] }, null);
+  const named = language => ['Error', 'Exception', 'TimeoutError'].map(codeNames(language, design).eventName);
+  assert.deepEqual(named('python'), ['Error', 'Exception2', 'TimeoutError2'], 'Python: the built-in exceptions');
+  assert.deepEqual(named('typescript'), ['Error2', 'Exception', 'TimeoutError'], 'TypeScript: the global Error');
+  assert.deepEqual(named('java'), ['Error2', 'Exception2', 'TimeoutError'], 'Java: java.lang.Error and Exception');
+});
+
+test('in a design without event types, an event type named like a class the language already has keeps its name', async () => {
+  const { codeNames } = await printers;
+  const { studioExamples } = await examples;
+  const model = structuredClone(studioExamples.find(entry => entry.id === 'batch').model);
+  assert.equal(model.eventTypes, undefined, 'the design declares no event types');
+  const carried = new Set(model.types.flatMap(type => [...type.inputs, ...type.outputs].map(port => port.event)));
+  const renamed = new Map([...carried].slice(0, 3).map((event, index) => [event, ['Error', 'Exception', 'TimeoutError'][index]]));
+  assert.equal(renamed.size, 3, 'the example carries three event types to rename');
+  // Every port, role and boundary that carries one of them, wherever it is.
+  const rename = value => {
+    if (Array.isArray(value)) value.forEach(rename);
+    else if (value && typeof value === 'object') {
+      if (renamed.has(value.event)) value.event = renamed.get(value.event);
+      Object.values(value).forEach(rename);
+    }
+  };
+  rename(model);
+  const { buildCodeModel } = await codeModel;
+  const { inspectArchitecture } = await engine;
+  const design = buildCodeModel(model, inspectArchitecture(model));
+  for (const language of ['python', 'typescript', 'java', 'cpp']) {
+    assert.deepEqual(['Error', 'Exception', 'TimeoutError'].map(codeNames(language, design).eventName),
+      ['Error', 'Exception', 'TimeoutError'], language);
+  }
+});
+
+test('a receiver of a join names its role\'s event type in a design with event types, in every language', async () => {
+  const { joinWithNoOneJoin } = require('./architecture-studio-code-runners/designs.js');
+  const { buildCodeModel } = await codeModel;
+  const { inspectArchitecture } = await engine;
+  const model = joinWithNoOneJoin();
+  const design = buildCodeModel(model, inspectArchitecture(model));
+  const attached = {
+    python: '    both.complete.attach(catalog.on_publish, event=Large)',
+    typescript: '  both.complete.attach(catalog.onPublish, { event: Large });',
+    java: '    both.role("complete").attach(catalog.publish, Large.class);',
+    cpp: '    both.role("complete").attach(port(catalog, &Catalogue::on_publish), typeid(Large));',
+  };
+  for (const [language, line] of Object.entries(attached)) {
+    assert.ok(textLines(await printed(language, design, wiringOf(design))).includes(line), `${language}: ${line}`);
+  }
+  // A branch names no type, and neither does a design without event types (the museum workflow's join).
+  const museum = await exampleDesign('museum-workflow');
+  assert.ok(!(await printed('python', museum, wiringOf(museum))).text.includes('event='));
+});
+
+test('a C++ event type of the hierarchy states its parents to the framework, for a join to find the type every branch is', async () => {
+  const design = await replyDiamondDesign();
+  const failed = design.units.find(unit => unit.kind === 'event-type' && unit.name === 'Failed');
+  assert.deepEqual(textLines(await printed('cpp', design, failed)), [
+    'struct Failed : virtual Reply, virtual Alert {};',
+    'inline const bool FailedDeclared = declare_event<Failed, Reply, Alert>();',
+  ]);
+});

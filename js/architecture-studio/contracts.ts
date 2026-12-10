@@ -19,6 +19,8 @@ export interface Outcome {
   emit: string[];
   nextState?: string;
   timers?: { input: string; delayMs: number }[];
+  /** For an output listed in `emit`, the event type this outcome sends on it: that output's type or a subtype. */
+  emitAs?: Record<string, string>;
 }
 
 export interface Handler {
@@ -26,6 +28,8 @@ export interface Handler {
   outcomes: Outcome[];
   state?: string;
   requestClass?: string;
+  /** The rule handles only messages of this event type or a subtype. Omitted: any message the input accepts. */
+  event?: string;
 }
 
 export interface ComponentType {
@@ -110,6 +114,10 @@ export interface Workload {
   /** The share of requests that must finish within the deadline, in (0, 1]. Omitted means 1 (every request). */
   onTimeTarget?: number;
   requestClass?: string;
+  /** The event types of arriving messages: subtypes of the target's type, with shares that sum to 1. Omitted: the target's type. */
+  mix?: { event: string; share: number }[];
+  /** Only an emission of this event type, or a subtype, at the completion output completes a request. */
+  completionEvent?: string;
   assertions?: WorkloadAssertion[];
   observations?: WorkloadObservation[];
 }
@@ -127,6 +135,8 @@ export interface WorkloadObservation {
   deadlineMs?: number;
   /** Omission admits every class. An explicit empty list admits none. */
   requestClasses?: string[];
+  /** Only emissions of this event type, or a subtype, are observed. */
+  event?: string;
 }
 
 export interface Experiment {
@@ -151,6 +161,9 @@ export interface ArchitectureModel {
   networkLinks?: NetworkLink[];
   sites?: Site[];
   siteLinks?: SiteLink[];
+  /** Event type declarations: a type needs one only to have parents, or to exist before a port uses it. */
+  eventTypes?: EventTypeDeclaration[];
+  /** Payload bytes by event type. A type without its own size takes the one size its parents resolve to. */
   eventSizes?: Record<string, number>;
   workloads: Workload[];
   experiment: Experiment;
@@ -163,11 +176,24 @@ export interface ArchitectureModel {
   diagramLayout?: Record<string, Record<string, { x: number; y: number }>>;
 }
 
+/** An event type and its direct generalizations, in order. */
+export interface EventTypeDeclaration {
+  id: string;
+  parents: string[];
+}
+
 export interface ModelIssue {
   path: string;
   message: string;
   /** Authored occurrence path and shared behavior responsible for a receiving port. */
   missingHandler?: { endpoint: string; typeId: string; portId: string; event: string };
+  /** An event type that can reach a receiving port, and that no rule of its component type handles. */
+  missingRule?: { endpoint: string; typeId: string; portId: string; event: string };
+  /**
+   * An event type that can reach a port and matches two rules whose event guards are equally specific: the indices of
+   * the two rules in the type's handlers, and their guards.
+   */
+  ambiguousRule?: { endpoint: string; typeId: string; portId: string; event: string; handlers: [number, number]; guards: [string, string] };
   connectorRole?: string;
   networkRoute?: { fromHost: string; toHost: string };
   /** Two sites that no chain of site links joins. */
@@ -202,6 +228,8 @@ export interface ExactHandler {
   jitterMs: number;
   state?: string;
   requestClass?: string;
+  /** The rule's event type guard. */
+  event?: string;
 }
 
 export interface ExactHost {
@@ -355,6 +383,8 @@ export interface SimulatedObservation {
   resolvedOutput?: string;
   deadlineMs: number;
   requestClasses?: string[];
+  /** The milestone's event type filter: only emissions of this type, or a subtype, were observed. */
+  event?: string;
   offered: number;
   applicable: number;
   observed: number;
@@ -406,6 +436,13 @@ export interface SimulatedWorkload {
   successfulDeadlineProbability?: MeanEstimate;
   observations?: SimulatedObservation[];
   scenarioDeadlines?: SimulatedObservation[];
+  /** One row per arriving event type, in mix order; present when the workload's mix has two or more types. */
+  byEvent?: SimulatedEventType[];
+  /**
+   * With a completion type: requests that ended without completing after emitting only excluded types at the completion
+   * output, each counted under the first excluded type it emitted there. Descending by count, then by name; absent when none.
+   */
+  excludedCompletions?: { event: string; requests: number }[];
   assertions?: {
     output: string;
     count: number;
@@ -416,6 +453,19 @@ export interface SimulatedWorkload {
     failed: number;
     censored: number;
   }[];
+}
+
+/** A workload's results for the requests that arrived as one event type of its mix. */
+export interface SimulatedEventType {
+  event: string;
+  arrivals: number;
+  observed: number;
+  lost: number;
+  pending: number;
+  eligible: number;
+  onTime: number;
+  deadlineProbability: MeanEstimate;
+  latency: ObservedDuration;
 }
 
 export interface TraceEntry {
@@ -442,6 +492,8 @@ export interface ExecutionMessage {
   from: string | null;
   to: string | null;
   event: string;
+  /** The message's event type, when it differs from `event`, the type of the port it left. */
+  sentAs?: string;
   connection?: string;
   blocking?: boolean;
   invocation: string;

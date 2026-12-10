@@ -5,10 +5,13 @@ import { renderAvailabilitySection } from './editor-availability.mjs';
 import { mountStudioProblems } from './editor-problems.mjs';
 import { compareWithControls } from './editor-compare-with.mjs';
 import {
-  comparisonList, element, msText as ms, number, rateText as rate, shareText as share, table,
+  comparisonList, element, msText as ms, number, rateText as rate, shareText as share, table, wholeNames,
 } from './editor-result-format.mjs';
 import { levelWords, onTimePercent } from './workload-summary.mjs';
-import { baselineDeltas, hostRows, resultFindings, stressedModel, timeRows, workloadOutcome } from './result-findings.mjs';
+import { withArticle } from './event-type-edits.mjs';
+import {
+  baselineDeltas, hostRows, PERCENTILE_MINIMUM, resultFindings, stressedModel, timeRows, workloadOutcome,
+} from './result-findings.mjs';
 
 const grouped = new Intl.NumberFormat('en', { maximumFractionDigits: 1 });
 const isNumber = value => typeof value === 'number' && Number.isFinite(value);
@@ -58,6 +61,29 @@ function metricList(entries) {
   return list;
 }
 
+/** "45 of 96 (47%)": the eligible requests of one arriving event type that were on time. */
+function onTimeText({ onTime, eligible }) {
+  return eligible ? `${number(onTime)} of ${number(eligible)} (${share(onTime / eligible)})` : 'No eligible arrivals';
+}
+
+/** The compact table of a workload whose arrivals are a mix of event types: one row per type, in mix order. */
+function eventTypeTable(byEvent) {
+  return wholeNames(table('By event type', ['Event type', 'Arrivals', 'On time', 'Mean latency', '95% within', 'Worst'],
+    byEvent.map(row => [row.event, number(row.arrivals), onTimeText(row), ms(row.latency.meanMs),
+      row.latency.n >= PERCENTILE_MINIMUM ? ms(row.latency.p95Ms) : 'Too few to tell', ms(row.latency.maxMs)])));
+}
+
+/**
+ * "Not completed: 25 requests sent TimedOut but never a Stored at gateway.done." Each request counts under the first
+ * type it sent at the completion output that is not of the completion type.
+ */
+function excludedLine(excluded, definition) {
+  const parts = excluded.map(({ event, requests }) => `${number(requests)} ${requests === 1 ? 'request' : 'requests'} sent ${event}`);
+  const sent = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0];
+  const completing = definition ? `${withArticle(definition.completionEvent)} at ${definition.completion}` : 'a completing type';
+  return element('p', `Not completed: ${sent} but never ${completing}.`, 'studio-outcome-note');
+}
+
 function outcomeCard(workload, outcome, definition, index, context) {
   const card = element('article', null, `studio-outcome-card is-${outcome.level}`);
   card.dataset.studioOutcome = workload.id;
@@ -79,6 +105,8 @@ function outcomeCard(workload, outcome, definition, index, context) {
   card.append(label, element('p', levelWords[outcome.level], 'studio-outcome-level'), element('p', outcome.headline, 'studio-outcome-headline'));
   if (outcome.note) card.append(element('p', outcome.note, 'studio-outcome-note'));
   card.append(observed, ...latencyBar(outcome.latency), metricList(metrics));
+  if (workload.excludedCompletions?.length) card.append(excludedLine(workload.excludedCompletions, definition));
+  if (workload.byEvent) card.append(eventTypeTable(workload.byEvent));
   if (workload.observations?.length) {
     const milestones = element('ul', null, 'studio-outcome-milestones');
     milestones.setAttribute('aria-label', 'Output milestones');

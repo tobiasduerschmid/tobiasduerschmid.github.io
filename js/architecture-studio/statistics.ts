@@ -147,6 +147,7 @@ function handlerStatistics(type: string, handler: Handler) {
     type, input: handler.input, minMs, maxMs, meanMs, varianceMs2,
     ...(handler.state === undefined ? {} : { state: handler.state }),
     ...(handler.requestClass === undefined ? {} : { requestClass: handler.requestClass }),
+    ...(handler.event === undefined ? {} : { event: handler.event }),
     rangeMs: maxMs - minMs, jitterMs: Math.sqrt(varianceMs2),
   };
 }

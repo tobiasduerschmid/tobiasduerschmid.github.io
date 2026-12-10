@@ -521,3 +521,41 @@ test('baseline deltas pair each headline number for workloads in both runs', asy
     completedPerSecond: { before: 4, after: 4 },
   }]);
 });
+
+test('an arriving event type that misses the target is a risk while the workload meets its target overall', async () => {
+  const { uploadTypesDesign } = require('./helpers/architecture-studio-upload-types.js');
+  const design = uploadTypesDesign();
+  const { result } = await analyze(design);
+  const [uploads] = result.simulated.workloads;
+  const large = uploads.byEvent.find(row => row.event === 'LargeUpload');
+  const share = `${Math.round((large.onTime / large.eligible) * 100)}%`;
+  const findings = await findingsOf(design);
+  const risks = findings.filter(finding => /requests miss the/.test(finding.text));
+  assert.deepEqual(risks.map(finding => [finding.kind, finding.text]), [['risk',
+    `LargeUpload requests miss the 500 ms deadline: ${share} on time, while the workload meets its target overall. This is an estimate from 8 runs.`]],
+  'only LargeUpload is below the 80% target; SmallUpload is above it');
+  assert.deepEqual(risks[0].target, { view: { kind: 'workload' }, kind: 'node', id: 'workload:uploads' });
+  assert.ok(findings.some(finding => finding.id === 'met-with-headroom:workload:uploads'), 'the workload itself meets its target');
+});
+
+test('a type whose on-time interval still reaches the target raises no risk, however low its point estimate', async () => {
+  const { resultFindings } = await findingsModule;
+  const { uploadTypesDesign } = require('./helpers/architecture-studio-upload-types.js');
+  const { model, inspection, result } = await analyze(uploadTypesDesign());
+  // A short run: 3 LargeUpload requests arrive, 2 are on time (67%, below the 80% target), and the runs vary so much
+  // that the 95% interval of the on-time share spans 20% to 100%.
+  const large = result.simulated.workloads[0].byEvent.find(row => row.event === 'LargeUpload');
+  Object.assign(large, { eligible: 3, onTime: 2, deadlineProbability: { n: 8, mean: 2 / 3, low: 0.2, high: 1 } });
+  const findings = resultFindings(model, inspection, result);
+  assert.ok(findings.some(finding => finding.id === 'met-with-headroom:workload:uploads'), 'the workload itself meets its target');
+  assert.deepEqual(findings.filter(finding => /requests miss the/.test(finding.text)), []);
+});
+
+test('a workload that misses its target overall gets no risk per event type', async () => {
+  const { uploadTypesDesign } = require('./helpers/architecture-studio-upload-types.js');
+  const design = uploadTypesDesign();
+  design.workloads[0].onTimeTarget = 0.95;
+  const findings = await findingsOf(design);
+  assert.ok(findings.some(finding => finding.id === 'deadline-missed:workload:uploads'), 'the workload misses its target');
+  assert.deepEqual(findings.filter(finding => /requests miss the/.test(finding.text)), []);
+});

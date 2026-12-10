@@ -1,4 +1,4 @@
-import { createLoadBalancerType } from './analysis.mjs';
+import { createLoadBalancerType, eventTypeOrder } from './analysis.mjs';
 import { connectorMemberEndpoints } from './diagram-connectors.mjs';
 import { updateWorkloadReferences } from './diagram-references.mjs';
 import { renameNetworkHost } from './diagram-network.mjs';
@@ -413,7 +413,9 @@ function instanceFields(form, record, model) {
 function connectionFields(form, record, model, inspection) {
   const outputs = endpoints(model, 'outputs', inspection);
   const inputs = endpoints(model, 'inputs', inspection);
-  const compatible = source => inputs.filter(input => input.event === outputs.find(output => output.value === source)?.event);
+  // An input accepts the output's event type or a more general one.
+  const events = eventTypeOrder(model);
+  const compatible = source => inputs.filter(input => events.conforms(outputs.find(output => output.value === source)?.event, input.event));
   const fields = {
     id: textField('Connection ID', record.id),
     from: selectField('From output', outputs, record.from, 'Choose output'),

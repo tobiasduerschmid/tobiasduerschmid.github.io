@@ -1,10 +1,11 @@
-type JoinRecord = { epoch: number; branches: Map<string, string>; closed: boolean };
+/** Each received branch terminal with its first invocation and that invocation's event type, in arrival order. */
+type JoinRecord = { epoch: number; branches: Map<string, { invocation: string; event: string }>; closed: boolean };
 
 export type JoinReceipt =
   | { kind: 'waiting'; opened: boolean }
   | { kind: 'duplicate' }
   | { kind: 'late' }
-  | { kind: 'complete'; witnesses: string[] };
+  | { kind: 'complete'; witnesses: string[]; events: string[] };
 
 /**
  * An aggregator with a completeness condition: each original has its own set of received branch terminals in this
@@ -15,7 +16,7 @@ export class CorrelatedJoin<Key extends object> {
 
   constructor(private readonly branches: readonly string[]) {}
 
-  receive(key: Key, epoch: number, branch: string, invocation: string): JoinReceipt {
+  receive(key: Key, epoch: number, branch: string, invocation: string, event: string): JoinReceipt {
     let record = this.received.get(key);
     const opened = !record || record.epoch !== epoch;
     if (opened) {
@@ -24,10 +25,12 @@ export class CorrelatedJoin<Key extends object> {
     }
     if (record!.branches.has(branch)) return { kind: 'duplicate' };
     if (record!.closed) return { kind: 'late' };
-    record!.branches.set(branch, invocation);
+    record!.branches.set(branch, { invocation, event });
     if (record!.branches.size < this.branches.length) return { kind: 'waiting', opened };
     record!.closed = true;
-    return { kind: 'complete', witnesses: Array.from(record!.branches, ([port, id]) => `${port} (${id})`) };
+    const received = Array.from(record!.branches);
+    return { kind: 'complete', witnesses: received.map(([port, { invocation: id }]) => `${port} (${id})`),
+      events: received.map(([, entry]) => entry.event) };
   }
 
   /** Close an incomplete set. Returns its missing branches, or undefined when the set already closed or was lost. */

@@ -420,3 +420,83 @@ test('moveRuleToNewInput refuses a taken id, an invalid id and a monitoring rule
   const ping = typeOf(watched, 'Worker').handlers.findIndex(handler => handler.input === 'ping');
   assert.throws(() => moveRuleToNewInput(watched, 'Worker', ping, { id: 'probe', event: 'Ping' }), { message: managed });
 });
+
+// Rules by event type and sends as a type (spec: Editing → Rules).
+const { replyTypesDesign } = require('./helpers/architecture-studio-reply-types.js');
+
+test('setRuleEvent makes a rule for a type, and undefined makes it a rule for any message again', async () => {
+  const { setRuleEvent, validateArchitecture } = await api();
+  const model = replyTypesDesign();
+  const failed = pure(model, current => setRuleEvent(current, 'Gateway', 0, 'Failed'));
+  assert.equal(typeOf(failed, 'Gateway').handlers[0].event, 'Failed');
+  assert.deepEqual(validateArchitecture(failed), []);
+  const any = setRuleEvent(failed, 'Gateway', 0, undefined);
+  assert.deepEqual(typeOf(any, 'Gateway').handlers[0], typeOf(model, 'Gateway').handlers[0]);
+  assert.equal(Object.hasOwn(typeOf(any, 'Gateway').handlers[0], 'event'), false);
+});
+
+test('setRuleEvent refuses a type no message at the input can be, and a second rule with the same guards', async () => {
+  const { setRuleEvent } = await api();
+  const model = replyTypesDesign();
+  assert.throws(() => setRuleEvent(model, 'Gateway', 0, 'Upload'), /No Upload can arrive at result/);
+  const twice = structuredClone(model);
+  typeOf(twice, 'Gateway').handlers.push({ input: 'result', event: 'Failed', outcomes: [{ probability: 1, durationMs: 1, emit: [] }] });
+  assert.throws(() => setRuleEvent(twice, 'Gateway', 0, 'Failed'), /Use one handler for each input and guard/);
+});
+
+test('addRuleForType adds, after the input\'s last rule, a rule for the next subtype without one, with a copy of its outcomes', async () => {
+  const { addRuleForType, nextRuleEvent, validateArchitecture } = await api();
+  const model = replyTypesDesign();
+  const gateway = typeOf(model, 'Gateway');
+  gateway.handlers.push({ input: 'result', requestClass: 'bulk', outcomes: [{ probability: 1, durationMs: 1, emit: [] }] });
+  const first = pure(model, current => addRuleForType(current, 'Gateway', 0));
+  const handlers = typeOf(first, 'Gateway').handlers;
+  assert.deepEqual(handlers.map(handler => [handler.event, handler.requestClass]),
+    [[undefined, undefined], [undefined, 'bulk'], ['Stored', undefined]], 'Stored is the first subtype of Reply');
+  assert.deepEqual(handlers[2].outcomes, handlers[0].outcomes);
+  assert.notEqual(handlers[2].outcomes, handlers[0].outcomes);
+  assert.deepEqual(validateArchitecture(first), []);
+  // Each further rule takes the next type in declaration order that has no rule of its own; then there is none left.
+  const second = addRuleForType(first, 'Gateway', 0);
+  const third = addRuleForType(second, 'Gateway', 0);
+  assert.deepEqual(typeOf(third, 'Gateway').handlers.map(handler => handler.event).slice(2), ['Stored', 'Failed', 'TimedOut']);
+  assert.equal(nextRuleEvent(third, 'Gateway', 0), null);
+  assert.throws(() => addRuleForType(third, 'Gateway', 0), /already has a rule of its own/);
+  // A rule for a type makes rules for that type's own subtypes.
+  assert.equal(nextRuleEvent(third, 'Gateway', 3), null, 'TimedOut, the only subtype of Failed, has its rule');
+  assert.equal(nextRuleEvent(first, 'Gateway', 2), null, 'Stored has no subtype');
+});
+
+test('addRuleForType keeps the saved diagram positions of the rules it moves down with those rules', async () => {
+  const { addRuleForType } = await api();
+  const model = replyTypesDesign();
+  const at = (x, y) => ({ x, y });
+  // Alarm's rules: 0 for failed, 1 for late. A rule for TimedOut at failed goes after failed's rule, so late's moves.
+  model.diagramLayout = { 'behavior:Alarm': {
+    'input:late': at(0, 300), 'handler:0': at(200, 0), 'outcome:0:0': at(400, 0), 'handler:1': at(200, 300), 'outcome:1:0': at(400, 300),
+  }, 'behavior:Gateway': { 'handler:1': at(9, 9) } };
+  const result = addRuleForType(model, 'Alarm', 0);
+  assert.deepEqual(typeOf(result, 'Alarm').handlers.map(handler => [handler.input, handler.event]),
+    [['failed', undefined], ['failed', 'TimedOut'], ['late', undefined]]);
+  assert.deepEqual(result.diagramLayout, { 'behavior:Alarm': {
+    'input:late': at(0, 300), 'handler:0': at(200, 0), 'outcome:0:0': at(400, 0), 'handler:2': at(200, 300), 'outcome:2:0': at(400, 300),
+  }, 'behavior:Gateway': { 'handler:1': at(9, 9) } }, 'late\'s rule keeps its place; other types\' layouts stay as they were');
+});
+
+test('setSendType states the type an outcome sends, and undefined clears it', async () => {
+  const { setSendType, validateArchitecture } = await api();
+  const model = replyTypesDesign();
+  const failed = pure(model, current => setSendType(current, 'Store', 0, 1, 'reply', 'Failed'));
+  assert.deepEqual(outcomesOf(failed, 'Store').map(outcome => outcome.emitAs), [{ reply: 'Stored' }, { reply: 'Failed' }]);
+  assert.deepEqual(validateArchitecture(failed), []);
+  const cleared = setSendType(failed, 'Store', 0, 0, 'reply', undefined);
+  assert.equal(Object.hasOwn(outcomesOf(cleared, 'Store')[0], 'emitAs'), false, 'an outcome with no stated type keeps no emitAs');
+  assert.deepEqual(outcomesOf(cleared, 'Store')[0].emit, ['reply']);
+});
+
+test('setSendType refuses a type that is not the output\'s, and an output the outcome does not send', async () => {
+  const { setSendType } = await api();
+  const model = replyTypesDesign();
+  assert.throws(() => setSendType(model, 'Store', 0, 0, 'reply', 'Upload'), /Send a Reply or one of its subtypes on reply/);
+  assert.throws(() => setSendType(model, 'Gateway', 0, 0, 'retry', 'Failed'), /does not send retry/);
+});

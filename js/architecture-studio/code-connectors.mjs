@@ -39,6 +39,9 @@ function frameworkRole(type, role) {
   return namedConnectorProtocols[type.kind].roles.find(item => signature(item) === signature(role))?.id;
 }
 
+/** Whether a connector type joins branches: its pipeline has a Join, whose continuation a receiver's role types. */
+export const joinsBranches = type => composable(type) && connectorElements(type).some(element => element.element === 'join');
+
 /** The type's elements in pipeline order, each with its slot and its parameters (the type's settings applied). */
 function elementsOf(type) {
   return connectorElements(type).map(element => {

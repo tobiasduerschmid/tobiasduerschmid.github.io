@@ -1,4 +1,4 @@
-import { validateArchitecture } from './analysis.mjs';
+import { eventTypeOrder, validateArchitecture } from './analysis.mjs';
 import { diagramHandle } from './diagram-commands.mjs';
 import { diagramConnectorRewire } from './diagram-connectors.mjs';
 import { diagramScope } from './diagram-projection.mjs';
@@ -46,13 +46,14 @@ export function prepareDiagramReconnection(model, view, graph, id, end) {
   const destination = diagramHandle(graph.nodes, edge.to).address;
   const relation = edge.kind === 'connector-attachment' ? 'attachment' : 'connection';
   const subject = `The ${end === 'from' ? 'source' : 'destination'} of ${relation} ${source} → ${destination}`;
+  const order = eventTypeOrder(model);
   return endpoint => {
     const target = diagramHandle(graph.nodes, endpoint);
     const direction = portDirections[end];
     const physical = edge.kind === 'network-link';
     const host = physical ? requireNetworkEndpoint(target, end === 'from' ? networkOut : networkIn) : null;
     if (!physical) {
-      const issue = portMismatch(subject, direction, fixed.port.event, target.address, target.port);
+      const issue = portMismatch(subject, direction, fixed.port.event, target.address, target.port, order);
       if (issue) throw new Error(issue);
       if (!members.has(target.item.kind)) throw new Error(`${subject} needs a component ${direction} port. ${target.address} belongs to ${target.item.label}.`);
     }

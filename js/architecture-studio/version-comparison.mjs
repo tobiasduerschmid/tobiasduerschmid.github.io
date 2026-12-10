@@ -136,6 +136,7 @@ const workloadFields = [
   ['schedule', 'arrival pattern'], ['intervalMs', 'arrival rate', null], ['startMs', 'start time'], ['untilMs', 'end time', null],
   ['target', 'entry point'], ['completion', 'completion output'], ['deadlineMs', 'deadline'], ['onTimeTarget', 'on-time target', 1],
   ['requestClass', 'request class'], ['assertions', 'output checks', []], ['observations', 'output milestones', []],
+  ['mix', 'arrival mix', null], ['completionEvent', 'completion type', null],
 ];
 
 /** What a workload defines differently from the reference's workload of the same id, in the editor's words. */

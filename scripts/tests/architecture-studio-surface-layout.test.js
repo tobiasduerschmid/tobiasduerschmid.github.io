@@ -167,3 +167,47 @@ test('a position saved between grid lines, as older drafts hold, is shown on the
   assert.deepEqual([boxes.get('legacy').x, boxes.get('legacy').y], [20, 60]);
   assert.deepEqual(positions, saved, 'the saved position is not rewritten until the card is moved');
 });
+
+// Captions of routes that run between close cards: each caption stays beside its own route and no line crosses it.
+const overlaps = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+const geometry = { overlaps };
+/** An orthogonal route through `points`, as diagramRoute returns it. */
+function routeThrough(points) {
+  const segments = points.slice(1).map((end, index) => {
+    const start = points[index];
+    return { start, end, horizontal: start.y === end.y, x: Math.min(start.x, end.x), y: Math.min(start.y, end.y),
+      width: Math.abs(end.x - start.x), height: Math.abs(end.y - start.y) };
+  });
+  return { segments };
+}
+const crosses = (segment, box) => segment.x <= box.x + box.width && segment.x + segment.width >= box.x
+  && segment.y <= box.y + box.height && segment.y + segment.height >= box.y;
+const distance = (segment, box) => Math.hypot(
+  Math.max(0, box.x - (segment.x + segment.width), segment.x - (box.x + box.width)),
+  Math.max(0, box.y - (segment.y + segment.height), segment.y - (box.y + box.height)));
+
+test('a caption wider than the gap between two cards sits beside its own route, crossed by no line', async () => {
+  const { diagramLabelBox, diagramRouteLabel } = await layout;
+  // Two outcomes, one above the other, both emit on one output card to their right: an activity diagram with two
+  // rules for one input. The upper route carries the caption; the gap between the cards is narrower than it.
+  const cards = [
+    { x: 830, y: 188, width: 208, height: 132 }, { x: 830, y: 358, width: 208, height: 132 }, { x: 1158, y: 268, width: 210, height: 130 },
+  ];
+  const upper = routeThrough([{ x: 1040, y: 283 }, { x: 1090, y: 283 }, { x: 1090, y: 368 }, { x: 1158, y: 368 }]);
+  const lower = routeThrough([{ x: 1040, y: 453 }, { x: 1105, y: 453 }, { x: 1105, y: 368 }, { x: 1158, y: 368 }]);
+  const lines = [...upper.segments, ...lower.segments];
+  const size = { width: 150, height: 24 };
+  const box = diagramLabelBox(diagramRouteLabel(geometry, upper, cards, size, lines), size);
+  assert.deepEqual(lines.filter(segment => crosses(segment, box)), [], 'no line runs through the caption');
+  assert.deepEqual(cards.filter(other => overlaps(other, box)), [], 'the caption covers no card');
+  const own = Math.min(...upper.segments.map(segment => distance(segment, box)));
+  const other = Math.min(...lower.segments.slice(0, 2).map(segment => distance(segment, box)));
+  assert.ok(own <= 30, `the caption is beside its own route (${own} px away)`);
+  assert.ok(own < other, `the caption is nearer its own route (${own} px) than the other route (${other} px)`);
+});
+
+test('a caption with room beside the middle of its route stays there', async () => {
+  const { diagramRouteLabel } = await layout;
+  const route = routeThrough([{ x: 0, y: 100 }, { x: 400, y: 100 }]);
+  assert.deepEqual(diagramRouteLabel(geometry, route, [], { width: 100, height: 20 }, route.segments), { x: 200, y: 85 });
+});

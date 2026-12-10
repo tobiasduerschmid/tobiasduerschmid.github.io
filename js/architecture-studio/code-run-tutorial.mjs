@@ -13,7 +13,7 @@ import { printPythonProgram } from './code-printers/python-program.mjs';
 import { chosenHandlers, inputMethods, membersOfKind } from './code-printers/printer-parts.mjs';
 import { handlerChecks } from './code-run-checks.mjs';
 import { expectedResults, shownNumber } from './code-run-results.mjs';
-import { specificationLines } from './code-specification.mjs';
+import { handlerSpec, specificationLines } from './code-specification.mjs';
 
 /** Every generated tutorial's id starts with this; the rest is the digest of what its code depends on. */
 export const runTutorialPrefix = 'architecture-studio-run-';
@@ -25,11 +25,11 @@ const finalTitle = 'Run the system';
 
 /**
  * The parts of a design its generated code depends on: the component types with their ports, states and handlers
- * (and so the event types), the connector types, and the wiring. Not the title, the hosts' parameters, the network,
- * the workloads or the experiment, which the student's code never names.
+ * (and so the event types), the event type hierarchy, the connector types, and the wiring. Not the title, the hosts'
+ * parameters, the network, the workloads or the experiment, which the student's code never names.
  */
 const codeKeys = ['types', 'instances', 'connections', 'connectorTypes', 'connectorInstances', 'assemblies',
-  'assemblyLibrary', 'styleClaims', 'tacticApplications'];
+  'assemblyLibrary', 'styleClaims', 'tacticApplications', 'eventTypes'];
 
 /** JSON with every object's keys in order, so that equal values give equal text. */
 function canonical(value) {
@@ -152,10 +152,9 @@ function portsAndStates(unit, naming) {
 function handlerChecklist(unit, naming) {
   const typeId = unit.target.id;
   const constantOf = state => naming.constantName(typeId, state);
-  const spec = ({ data }) => ({ state: data.state, requestClass: data.requestClass, outcomes: data.alternatives });
   return ['<h3>Handlers</h3>', ...inputMethods(unit).map(method => `<p>${
     code(naming.handlerFor(typeId, method.port.data.input))}</p>${
-    list(specificationLines(chosenHandlers(method).map(spec), constantOf).map(escapeHtml))}`)].join('');
+    list(specificationLines(chosenHandlers(method).map(handlerSpec), constantOf).map(escapeHtml))}`)].join('');
 }
 
 /** How a handler is written, explained once, on the first step. */
@@ -192,6 +191,22 @@ written as:</p>
             case 1:
                 self.after(500, self.on_recheck)
                 await self.retry.send(frame)</code></pre>`;
+
+/**
+ * How a design's event types are written, explained after the idiom where the design declares a hierarchy: a rule for
+ * a type tests the item with `isinstance`, and a send as a type makes a new event of it.
+ */
+const eventTypeIdiom = `<h3>Event types</h3>
+<p>The design's event types are classes in <code>events.py</code>, and a type inherits from its parents.</p>
+<ul>
+<li>A rule for an event type: <code>if isinstance(reply, Failed):</code>, which holds for a Failed and for each of its
+subtypes, such as a TimedOut.</li>
+<li>A send as an event type: <code>await self.reply.send(TimedOut.of(upload))</code>, a new event of that type for
+the same request.</li>
+</ul>`;
+
+/** The idiom a design's first step explains: the handler vocabulary, and its event types where it declares them. */
+const idiomOf = model => (model.eventTypes?.length ? idiom + eventTypeIdiom : idiom);
 
 /** The range in which a run's value matches the simulator's estimate, as `compare` in studio_platform.py judges it. */
 function accepted({ mean, low, high }, relative) {
@@ -285,7 +300,7 @@ export function buildRunTutorial(model, analysis, { frameworkSource, platformSou
     title: `Write ${naming.typeName(file.typeId)}`,
     instructionsHTML: [
       `<p>Write the handlers of ${code(naming.typeName(file.typeId))} in ${code(file.path)}.</p>`,
-      ...(index === 0 ? [idiom] : []),
+      ...(index === 0 ? [idiomOf(model)] : []),
       portsAndStates(unit, naming),
       handlerChecklist(unit, naming),
     ].join(''),
@@ -298,7 +313,7 @@ export function buildRunTutorial(model, analysis, { frameworkSource, platformSou
   const final = finalStep(model, expected, checks, analysis.experiment);
   steps.push({
     title: finalTitle,
-    instructionsHTML: (steps.length ? '' : idiom) + final.instructionsHTML,
+    instructionsHTML: (steps.length ? '' : idiomOf(model)) + final.instructionsHTML,
     files,
     open_file: runFile,
     run_file: runFile,

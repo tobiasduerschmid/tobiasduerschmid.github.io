@@ -1,4 +1,4 @@
-import type { AnalysisResult, ArchitectureModel, ExecutionMessage, ExecutionSample, SimulatedPool } from './contracts.ts';
+import type { AnalysisResult, ArchitectureModel, ExecutionMessage, ExecutionSample, SimulatedEventType, SimulatedPool } from './contracts.ts';
 import { EventPriority, EventQueue } from './event-queue.ts';
 import { randomStream } from './random-stream.ts';
 import { milliseconds, ticks } from './simulation-time.ts';
@@ -21,6 +21,9 @@ import type { PhysicalPorts } from './network-bindings.ts';
 import { scenarioDeadlines } from './scenario-checks.mjs';
 import { ObservationMeasurements, ObservationRun } from './observation-measurements.ts';
 import { appendExecutionMessage, ExecutionRecorder } from './execution-sequences.ts';
+import { carriedEventType, EventTypeOrder, joinedEventType, sentEventType } from './event-types.ts';
+import { ruleChooser } from './rule-choice.ts';
+import type { RuleChooser } from './rule-choice.ts';
 import { availabilityTimeline, AvailabilityMeasurements, ComponentLifecycle, PoolServing } from './component-lifecycle.ts';
 import type { RestartOutcome } from './component-lifecycle.ts';
 
@@ -64,41 +67,38 @@ function exponential(meanMs: number, random: () => number): Ticks {
 type Guard = {
   state?: string;
   requestClass?: string;
+  event?: string;
   alternatives: Outcome[];
   totalWeight: number;
 };
 
-type Input = { instanceId: string; guards: Guard[] };
+/** An input of an instance: its rule choice, and `typed` when a rule guards by event type. */
+type Input = { instanceId: string; choose: RuleChooser<Guard>; typed: boolean };
 
 function compileGuard(handler: Handler): Guard {
   const alternatives = handler.outcomes.filter(outcome => outcome.probability > 0);
   return {
     state: handler.state,
     requestClass: handler.requestClass,
+    event: handler.event,
     alternatives,
     totalWeight: alternatives.reduce((sum, outcome) => sum + outcome.probability, 0),
   };
 }
 
-function specificity(guard: Guard): number {
-  return 2 * Number(guard.state !== undefined) + Number(guard.requestClass !== undefined);
-}
-
 function compile(model: ArchitectureModel) {
   const types = new Map(model.types.map(type => [type.id, type]));
+  const order = EventTypeOrder.of(model);
   const inputs = new Map<string, Input>();
   const connections = new Map<string, Connection[]>();
 
   for (const instance of model.instances) {
-    for (const handler of types.get(instance.type)!.handlers) {
-      const address = `${instance.id}.${handler.input}`;
-      const input = inputs.get(address) ?? { instanceId: instance.id, guards: [] };
-      input.guards.push(compileGuard(handler));
-      inputs.set(address, input);
+    const rules = new Map<string, Guard[]>();
+    for (const handler of types.get(instance.type)!.handlers) rules.set(handler.input, [...rules.get(handler.input) ?? [], compileGuard(handler)]);
+    for (const [port, guards] of rules) {
+      inputs.set(`${instance.id}.${port}`, { instanceId: instance.id, choose: ruleChooser(guards, order),
+        typed: guards.some(guard => guard.event !== undefined) });
     }
-  }
-  for (const input of inputs.values()) {
-    input.guards.sort((first, second) => specificity(second) - specificity(first));
   }
   for (const connection of model.connections) {
     const outgoing = connections.get(connection.from) ?? [];
@@ -106,7 +106,7 @@ function compile(model: ArchitectureModel) {
     connections.set(connection.from, outgoing);
   }
 
-  return { types, inputs, connections };
+  return { types, inputs, connections, order };
 }
 
 type Topology = ReturnType<typeof compile>;
@@ -346,6 +346,8 @@ class Readiness {
 type RunWorkload = {
   definition: Workload;
   random: () => number;
+  /** Draws the type of each arrival; present only for a mix of two or more types. */
+  mixRandom?: () => number;
   counts: WorkloadCounts;
   readiness: Readiness;
   injections: number;
@@ -364,6 +366,8 @@ type RunWorkload = {
  */
 type Packet = {
   request: string;
+  /** The event type the request arrived as. */
+  event: string;
   /** Absent for system work. */
   workload?: RunWorkload;
   /** The ping this system work answers. */
@@ -378,6 +382,8 @@ type Packet = {
   assertionMatches?: number[];
   observedMilestones?: Set<string>;
   sequence?: ExecutionSample;
+  /** The first type emitted at the completion output that the workload's completion type excludes. */
+  excludedEvent?: string;
 };
 
 /** Monitoring work: it runs ordinary handlers but is never counted for a workload or in the request statistics. */
@@ -385,7 +391,10 @@ function isSystemWork(packet: Packet): boolean {
   return packet.workload === undefined;
 }
 
-type Invocation = { id: string; parent: string | null; createdAt: Ticks; definition?: string; packet: Packet; call?: CallTicket<ConnectorItem> };
+/** A message in flight or being handled. `event` is its type: the most specific event type it was created as. */
+type Invocation = {
+  id: string; parent: string | null; createdAt: Ticks; definition?: string; packet: Packet; event: string; call?: CallTicket<ConnectorItem>;
+};
 
 type Job = {
   instance: InstanceRuntime;
@@ -454,6 +463,37 @@ function markSuccessful(packet: Packet, window: ObservationWindow): void {
   if (packet.eligible && packet.matchedAt <= packet.deadline) workload.counts.successfulOnTime += 1;
 }
 
+/** A workload's measures for the requests that arrived as one event type, read from its requests at the end of each run. */
+class EventTypeMeasurements {
+  readonly counts = { arrivals: 0, observed: 0, lost: 0, pending: 0, eligible: 0, onTime: 0 };
+  readonly latency = new Samples({ quantiles: true });
+  readonly deadlineProbability = new ReplicationRatio();
+
+  /** The run's requests of this type that arrived inside the observation window. */
+  addRun(packets: readonly Packet[]): void {
+    const run = { arrivals: 0, observed: 0, lost: 0, pending: 0, eligible: 0, onTime: 0 };
+    for (const packet of packets) {
+      run.arrivals += 1;
+      if (packet.eligible) run.eligible += 1;
+      if (packet.matchedAt === null) {
+        if (packet.work > 0) run.pending += 1;
+        else run.lost += 1;
+        continue;
+      }
+      run.observed += 1;
+      if (packet.eligible && packet.matchedAt <= packet.deadline) run.onTime += 1;
+      this.latency.add(milliseconds(packet.matchedAt - packet.arrival));
+    }
+    for (const key of Object.keys(run) as (keyof typeof run)[]) this.counts[key] += run[key];
+    this.deadlineProbability.add(run.onTime, run.eligible);
+  }
+
+  summary(event: string, sampling: Sampling): SimulatedEventType {
+    return { event, ...this.counts, deadlineProbability: this.deadlineProbability.interval(sampling, probabilityBounds),
+      latency: this.latency.durations() };
+  }
+}
+
 class WorkloadMeasurements {
   counts = emptyCounts();
   latency = new Samples({ quantiles: true });
@@ -473,10 +513,18 @@ class WorkloadMeasurements {
   censoredRepairs = 0;
   assertions: AssertionMeasurements[];
   readonly observations: ObservationMeasurements[];
+  /** Measures by arriving type, in mix order, for a mix of two or more types. */
+  private readonly byEvent?: Map<string, EventTypeMeasurements>;
+  /** With a completion type: requests that ended without completing, by the first excluded type they emitted there. */
+  private readonly excludedCompletions?: Map<string, number>;
 
   private readonly authoredCount: number;
 
   constructor(workload: Workload, review: ArchitectureModel['review']) {
+    if (workload.mix && workload.mix.length > 1) {
+      this.byEvent = new Map(workload.mix.map(({ event }) => [event, new EventTypeMeasurements()]));
+    }
+    if (workload.completionEvent !== undefined) this.excludedCompletions = new Map();
     this.assertions = (workload.assertions ?? []).map(assertion => new AssertionMeasurements(assertion));
     const milestones = workload.observations ?? [];
     this.authoredCount = milestones.length;
@@ -487,6 +535,7 @@ class WorkloadMeasurements {
   addRun(workload: RunWorkload, horizon: Ticks, window: ObservationWindow): void {
     const { counts, readiness } = workload;
     counts.pending = workload.cohortPackets.filter(packet => packet.matchedAt === null && packet.work > 0).length;
+    this.addRequestsByEvent(workload.cohortPackets);
     workload.observations?.finish();
     for (const packet of workload.pendingAssertions) {
       const outcomes = this.assertions.map((metric, index) => metric.evaluate(packet, packet.assertionMatches![index], horizon));
@@ -517,8 +566,23 @@ class WorkloadMeasurements {
     else this.firstFailures += 1;
   }
 
+  private addRequestsByEvent(packets: readonly Packet[]): void {
+    for (const [event, measures] of this.byEvent ?? []) measures.addRun(packets.filter(packet => packet.event === event));
+    if (!this.excludedCompletions) return;
+    for (const { matchedAt, work, excludedEvent } of packets) {
+      if (matchedAt !== null || work > 0 || excludedEvent === undefined) continue;
+      this.excludedCompletions.set(excludedEvent, (this.excludedCompletions.get(excludedEvent) ?? 0) + 1);
+    }
+  }
+
+  private excludedSummary(): { event: string; requests: number }[] {
+    return Array.from(this.excludedCompletions ?? [], ([event, requests]) => ({ event, requests }))
+      .sort((first, second) => second.requests - first.requests || (first.event < second.event ? -1 : 1));
+  }
+
   summary(id: string, sampling: Sampling) {
     const { arrivals, observed, eligible } = this.counts;
+    const excludedCompletions = this.excludedSummary();
     const { n: repairs, mean: mttrMs } = this.repair.interval(sampling);
     const meanLatency = this.meanLatency.interval(sampling, { minimum: 0 });
     return {
@@ -536,6 +600,8 @@ class WorkloadMeasurements {
       ...(this.observations.length > this.authoredCount && {
         scenarioDeadlines: this.observations.slice(this.authoredCount).map(item => item.summary(sampling)),
       }),
+      ...(this.byEvent && { byEvent: Array.from(this.byEvent, ([event, measures]) => measures.summary(event, sampling)) }),
+      ...(excludedCompletions.length > 0 && { excludedCompletions }),
     };
   }
 }
@@ -799,9 +865,12 @@ class SimulationRun {
       const { observations } = options.measurements.workloads.get(definition.id)!;
       return {
         definition, random: randomFor(`workload:${definition.id}`), counts: emptyCounts(),
+        ...(definition.mix && definition.mix.length > 1 && { mixRandom: randomFor(`workload-mix:${definition.id}`) }),
         readiness: new Readiness(this.isReachable(definition)),
         injections: 0, completionsInWindow: 0, latency: new Samples(), pendingAssertions: [], cohortPackets: [],
-        ...(observations.length > 0 && { observations: new ObservationRun(observations, definition.requestClass, this.horizon) }),
+        ...(observations.length > 0 && {
+          observations: new ObservationRun(observations, definition.requestClass, this.horizon, this.topology.order),
+        }),
       };
     });
   }
@@ -901,17 +970,32 @@ class SimulationRun {
     }
   }
 
-  private createInvocation(packet: Packet, parent?: Invocation, definition?: string): Invocation {
-    return { id: `invocation-${++this.invocationSequence}`, parent: parent?.id ?? null, createdAt: this.now, definition, packet, call: parent?.call };
+  private createInvocation(packet: Packet, event: string, parent?: Invocation, definition?: string): Invocation {
+    return { id: `invocation-${++this.invocationSequence}`, parent: parent?.id ?? null, createdAt: this.now, definition, packet, event,
+      call: parent?.call };
   }
 
-  /** Record a hand-off of a sampled request; `sentAt` is the originating emission in ticks. */
+  /** The event type a port declares. */
+  private portEvent(address: string): string {
+    return this.options.network.ports.get(address)!.event;
+  }
+
+  /** The type a message of type `event` keeps where `address` expects its own type: itself when it is one, else the port's. */
+  private carried(event: string, address: string): string {
+    return carriedEventType(this.topology.order, event, this.portEvent(address));
+  }
+
+  /**
+   * Record a hand-off of a sampled request; `sentAt` is the originating emission in ticks. `sentAs` is the message's
+   * type, recorded when it differs from the port's; null for a record that is no message, such as a call's settlement.
+   */
   private recordMessage(invocation: Invocation,
-    { sentAt, ...message }: Omit<ExecutionMessage, 'timeMs' | 'sentAtMs' | 'invocation' | 'parentInvocation'> & { sentAt?: Ticks }): void {
+    { sentAt, ...message }: Omit<ExecutionMessage, 'timeMs' | 'sentAtMs' | 'invocation' | 'parentInvocation' | 'sentAs'> & { sentAt?: Ticks },
+    sentAs: string | null = invocation.event): void {
     const { sequence } = invocation.packet;
     if (!sequence) return;
     appendExecutionMessage(sequence, {
-      ...message, ...(sentAt !== undefined && { sentAtMs: milliseconds(sentAt) }),
+      ...message, ...(sentAs !== null && sentAs !== message.event && { sentAs }), ...(sentAt !== undefined && { sentAtMs: milliseconds(sentAt) }),
       timeMs: milliseconds(this.now), invocation: invocation.id, parentInvocation: invocation.parent,
     });
   }
@@ -1065,12 +1149,26 @@ class SimulationRun {
     this.schedule(time, EventPriority.Delivery, () => this.arrive(source));
   }
 
+  /** The type of an arriving message: from the workload's mix, with one draw when it has several types, else the target's type. */
+  private arrivingEvent({ definition, mixRandom }: RunWorkload): string {
+    const { mix, target } = definition;
+    if (!mix?.length) return this.portEvent(target);
+    if (!mixRandom) return mix[0].event;
+    let threshold = mixRandom();
+    for (const { event, share } of mix) {
+      threshold -= share;
+      if (threshold < 0) return event;
+    }
+    return mix[mix.length - 1].event;
+  }
+
   private arrive(source: RunWorkload): void {
     const deadline = this.now + ticks(source.definition.deadlineMs);
     source.injections += 1;
     const cohort = this.window.contains(this.now);
+    const event = this.arrivingEvent(source);
     const packet: Packet = {
-      request: `${source.definition.id}:${source.injections}`, workload: source,
+      request: `${source.definition.id}:${source.injections}`, event, workload: source,
       arrival: this.now, deadline, eligible: cohort && deadline <= this.horizon, cohort, matchedAt: null, work: 0,
     };
     if (source.definition.assertions?.length) {
@@ -1088,10 +1186,11 @@ class SimulationRun {
     }
     packet.sequence = this.options.executions.start(source.definition.id, packet.request,
       this.options.replication + 1, source.injections, milliseconds(this.now));
-    const invocation = this.createInvocation(packet, undefined, source.definition.id);
-    this.record('Arrival', source.definition.target, `Workload ${source.definition.id}`, invocation);
-    if (packet.sequence) this.recordMessage(invocation, { kind: 'arrival', from: null, to: source.definition.target,
-      event: this.options.network.ports.get(source.definition.target)!.event });
+    const invocation = this.createInvocation(packet, event, undefined, source.definition.id);
+    const targetEvent = this.portEvent(source.definition.target);
+    this.record('Arrival', source.definition.target,
+      `Workload ${source.definition.id}${event === targetEvent ? '' : `, as ${event}`}`, invocation);
+    if (packet.sequence) this.recordMessage(invocation, { kind: 'arrival', from: null, to: source.definition.target, event: targetEvent });
     this.asWork(packet, () => this.admit(source.definition.target, invocation))();
     this.scheduleArrival(source);
   }
@@ -1147,12 +1246,12 @@ class SimulationRun {
     const { instance, input, invocation } = job;
     instance.queue.shift();
     const requestClass = invocation.packet.workload?.definition.requestClass;
-    const guard = input.guards.find(candidate =>
-      (candidate.state === undefined || candidate.state === instance.state)
-      && (candidate.requestClass === undefined || candidate.requestClass === requestClass));
+    const guard = input.choose(instance.state, requestClass, invocation.event);
     if (!guard) {
       job.phase = 'finished';
-      this.reject(job.address, invocation, 'No handler guard matches the current state and request class', { instance, cause: 'noHandler' });
+      const reason = input.typed ? `No handler guard matches the current state, request class and event type ${invocation.event}`
+        : 'No handler guard matches the current state and request class';
+      this.reject(job.address, invocation, reason, { instance, cause: 'noHandler' });
       this.settleJob(job, 'rejected');
       this.endWork(invocation.packet);
       return;
@@ -1200,7 +1299,7 @@ class SimulationRun {
     const epoch = instance.lifecycle.epoch;
     for (const timer of timers) {
       const address = `${instance.definition.id}.${timer.input}`;
-      const timed = this.createInvocation(invocation.packet, invocation, address);
+      const timed = this.createInvocation(invocation.packet, this.carried(invocation.event, address), invocation, address);
       this.record('Timer scheduled', address, `Delay ${timer.delayMs} ms`, timed);
       this.schedule(this.now + ticks(timer.delayMs), EventPriority.Delivery, this.asWork(timed.packet, () => {
         if (instance.lifecycle.epoch !== epoch) {
@@ -1217,29 +1316,40 @@ class SimulationRun {
     this.releaseHold(job);
     const { invocation } = job;
     for (let position = next; position < outcome.emit.length; position += 1) {
-      const address = `${job.instance.definition.id}.${outcome.emit[position]}`;
-      const output = this.record('Output', address, 'Event emitted', invocation);
-      this.observe(address, invocation.packet, output);
+      const port = outcome.emit[position];
+      const address = `${job.instance.definition.id}.${port}`;
+      const message = this.emission(invocation, address, outcome.emitAs?.[port]);
+      const portEvent = this.portEvent(address);
+      const output = this.record('Output', address, message.event === portEvent ? 'Event emitted' : `Event emitted as ${message.event}`, invocation);
+      this.observe(address, invocation.packet, message.event, output);
       const departure = this.departures.get(address);
       if (departure) {
         job.hold = { cause: departure.holder, since: this.now };
-        departure.depart({ item: invocation, resume: () => this.emitFrom(job, outcome, position + 1),
+        departure.depart({ item: message, resume: () => this.emitFrom(job, outcome, position + 1),
           stillWaiting: () => job.phase === 'emitting', caller: () => this.callerHandle(job) });
         return;
       }
       const links = this.topology.connections.get(address);
       if (!links) {
-        if (invocation.packet.sequence) this.recordMessage(invocation, { kind: 'output', from: address, to: null,
-          event: this.options.network.ports.get(address)!.event });
+        if (invocation.packet.sequence) this.recordMessage(message, { kind: 'output', from: address, to: null, event: portEvent });
         continue;
       }
 
       job.hold = { cause: this.targetInstance(links[0].to).definition.id, since: this.now };
-      this.send(links, invocation, () => this.emitFrom(job, outcome, position + 1), reason => this.failCaller(job, reason));
+      this.send(links, message, () => this.emitFrom(job, outcome, position + 1), reason => this.failCaller(job, reason));
       return;
     }
     this.record('Completed', job.address, 'Invocation completed', invocation, 'completed');
     this.finishJob(job, 'completed');
+  }
+
+  /**
+   * What an emission on `address` sends: the handled message itself when its type travels on unchanged, otherwise the
+   * same message carrying the sent type (`sentAs`, else the port's type). The job's own invocation keeps the handled type.
+   */
+  private emission(invocation: Invocation, address: string, sentAs?: string): Invocation {
+    const event = sentEventType(this.topology.order, invocation.event, this.portEvent(address), sentAs);
+    return event === invocation.event ? invocation : { ...invocation, event };
   }
 
   /** A blocking call failed or timed out: the caller's handler stops here and emits nothing further (an exception). */
@@ -1271,11 +1381,12 @@ class SimulationRun {
     job.blockedBy.set(hold.cause, (job.blockedBy.get(hold.cause) ?? 0) + held);
   }
 
-  private observe(address: string, packet: Packet, output?: TraceEntry): void {
+  /** An emission of type `event` at `address`: milestones, assertions, and the completion of its request. */
+  private observe(address: string, packet: Packet, event: string, output?: TraceEntry): void {
     if (!packet.workload) return;
     const { definition, counts, observations, latency } = packet.workload;
     if (packet.cohort && observations) {
-      const observed = observations.observe(address, packet, this.now);
+      const observed = observations.observe(address, packet, this.now, event);
       if (output && observed) {
         const milestones = observed.filter(item => !item.id.startsWith('@'));
         if (milestones.length) output.observations = milestones;
@@ -1289,6 +1400,10 @@ class SimulationRun {
       }
     }
     if (address !== definition.completion) return;
+    if (definition.completionEvent !== undefined && !this.topology.order.isA(event, definition.completionEvent)) {
+      packet.excludedEvent ??= event;
+      return;
+    }
     if (packet.matchedAt !== null) {
       if (packet.cohort) counts.duplicates += 1;
       return;
@@ -1310,19 +1425,19 @@ class SimulationRun {
 
   private transfer(source: string, target: string, invocation: Invocation, delayMs: number, arrive: () => void,
     { immediate = false, messageKind = 'async', blocking, sentAt = invocation.createdAt }: TransferOptions = {}): void {
-    const event = this.options.network.ports.get(source)!.event;
     const arrival = this.asWork(invocation.packet, arrive);
     const receive = messageKind && invocation.packet.sequence ? () => {
-      this.recordMessage(invocation, { kind: messageKind, from: source, to: target, event, sentAt,
+      this.recordMessage(invocation, { kind: messageKind, from: source, to: target, event: this.portEvent(source), sentAt,
         connection: invocation.definition, ...(blocking !== undefined && { blocking }) });
       arrival();
     } : arrival;
-    const transmit = () => this.transmit(source, target, event, receive, invocation);
+    const transmit = () => this.transmit(source, target, invocation.event, receive, invocation);
     const delay = ticks(delayMs);
     if (immediate || delay === 0) transmit();
     else this.schedule(this.now + delay, EventPriority.Delivery, transmit);
   }
 
+  /** Carry a payload of type `event` (null: a control frame) between the hosts of two ports, sized by that type. */
   private transmit(source: string, target: string, event: string | null, arrive: () => void, invocation?: Invocation): void {
     const { ports } = this.options.network;
     const fromHost = ports.get(source)!.host;
@@ -1346,15 +1461,16 @@ class SimulationRun {
   /** The services a mounted connector uses; it reaches the simulation only through these. */
   private connectorEnvironment(): ConnectorEnvironment<Invocation> {
     const priority = { delivery: EventPriority.Delivery, timeout: EventPriority.Timeout } as const;
-    const event = (address: string) => this.options.network.ports.get(address)!.event;
     return {
       now: () => this.now,
       schedule: (delay, action, kind = 'delivery') => this.schedule(this.now + delay, priority[kind], action),
-      derive: (parent, connector) => this.createInvocation(parent.packet, parent, `connector-instance:${connector}`),
+      derive: (parent, connector) => this.createInvocation(parent.packet, parent.event, parent, `connector-instance:${connector}`),
+      retype: (item, event) => item.event === event ? item : { ...item, event },
+      joinedEvent: (events, roleEvent) => joinedEventType(this.topology.order, events, roleEvent),
       transfer: (source, target, item, delayMs, arrive, options) => this.transfer(source, target, item, delayMs, arrive, options),
-      transmit: (source, target, item, arrive, control = false) => this.transmit(source, target, control ? null : event(source), arrive, item),
+      transmit: (source, target, item, arrive, control = false) => this.transmit(source, target, control ? null : item.event, arrive, item),
       noteHandOff: (kind, source, target, item) => {
-        if (item.packet.sequence) this.recordMessage(item, { kind, from: source, to: target, event: event(source),
+        if (item.packet.sequence) this.recordMessage(item, { kind, from: source, to: target, event: this.portEvent(source),
           sentAt: item.createdAt, connection: item.definition });
       },
       canAdmit: address => this.targetInstance(address).canAccept(),
@@ -1408,9 +1524,10 @@ class SimulationRun {
       },
       offerPing: (address, ping) => {
         if (!this.topology.inputs.has(address)) return;
-        const packet: Packet = { request: `ping:${++this.systemSequence}`, arrival: this.now, deadline: this.now, eligible: false,
+        const event = this.portEvent(address);
+        const packet: Packet = { request: `ping:${++this.systemSequence}`, event, arrival: this.now, deadline: this.now, eligible: false,
           cohort: false, matchedAt: null, work: 0, ping };
-        this.admit(address, { id: `system-${this.systemSequence}`, parent: null, createdAt: this.now, definition: address, packet });
+        this.admit(address, { id: `system-${this.systemSequence}`, parent: null, createdAt: this.now, definition: address, packet, event });
       },
     };
   }
@@ -1458,10 +1575,10 @@ class SimulationRun {
       return;
     }
     if (protocol.release === 'terminal') {
-      this.call(first, this.createInvocation(parent.packet, parent, first.id), resume, fail);
+      this.call(first, this.createInvocation(parent.packet, parent.event, parent, first.id), resume, fail);
       return;
     }
-    for (const link of links) this.offer(link, this.createInvocation(parent.packet, parent, link.id));
+    for (const link of links) this.offer(link, this.createInvocation(parent.packet, parent.event, parent, link.id));
     resume();
   }
 
@@ -1478,7 +1595,7 @@ class SimulationRun {
       const settleBack = () => this.transmit(link.to, link.from, null, () => {
         if (invocation.packet.sequence) this.recordMessage(invocation, {
           kind: 'return', from: link.to, to: link.from, event: `Settlement (${status})`, sentAt, connection: link.id,
-        });
+        }, null);
         if (status === 'completed') resume();
         else fail(`The call over ${link.id} was ${status}`);
       }, invocation);
@@ -1492,7 +1609,7 @@ class SimulationRun {
 
   private dispatch(controller: ControllerRuntime, parent: Invocation, sentAt: Ticks): void {
     const { id, output, implicit, definition } = controller.definition;
-    const invocation = this.createInvocation(parent.packet, parent, id);
+    const invocation = this.createInvocation(parent.packet, parent.event, parent, id);
     const explain = this.options.replication === 0 && this.trace.length < MAX_TRACE_ENTRIES;
     let evidence: RoutingDecisionEvidence | undefined;
     const selected = controller.policy.choose(controller.targets(this.now, explain), invocation.id, controller.random,

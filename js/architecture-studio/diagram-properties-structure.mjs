@@ -5,7 +5,7 @@ import {
 } from './editor-forms.mjs';
 import { choices, disclosure, fieldValues, identifierField } from './diagram-properties-controls.mjs';
 import { typeUseCount } from './type-rules.mjs';
-import { siteOf, siteTable, usesSites, watchExpectations } from './analysis.mjs';
+import { eventTypeOrder, siteOf, siteTable, usesSites, watchExpectations } from './analysis.mjs';
 import { messageCrossing } from './diagram-network.mjs';
 import { connectorTypeField } from './diagram-properties-connectors.mjs';
 import { ruleList } from './diagram-properties-rules.mjs';
@@ -163,7 +163,9 @@ function hostProperties(form, record, { model }) {
 function connectionProperties(form, record, { model, view, item }) {
   const inputs = diagramEndpoints(model, view, 'input');
   const outputs = diagramEndpoints(model, view, 'output');
-  const compatible = source => inputs.filter(input => input.event === outputs.find(output => output.value === source)?.event);
+  // An input accepts the output's event type or a more general one.
+  const events = eventTypeOrder(model);
+  const compatible = source => inputs.filter(input => events.conforms(outputs.find(output => output.value === source)?.event, input.event));
   const fields = {
     id: identifierField('Connector ID', record.id),
     from: selectField('Source role attached to', outputs, record.from, 'Choose an output'),

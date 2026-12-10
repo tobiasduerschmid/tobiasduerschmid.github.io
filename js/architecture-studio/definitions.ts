@@ -31,7 +31,8 @@ const kernelAxioms = {
   calendar: { title: 'Event calendar', definition: 'Run the earliest scheduled event. Break ties by priority and insertion order.', priorityOrder },
   admission: { title: 'Finite queue admission', definition: 'An up host admits a request that can start immediately or has a free waiting place. A matched reply resumes its caller without a waiting place, ahead of queued arrivals. The earliest eligible queued job gets the next free lane.' },
   execution: { title: 'Service on a processor lane', definition: 'An admitted handler holds its logical instance. Its selected service duration occupies one host lane. Release the lane before processing emissions.' },
-  state: { title: 'Local state transition', definition: 'Prefer a guard matching state and request class, then state, class, and the default. Commit the next state at service completion.' },
+  state: { title: 'Local state transition', definition: 'Prefer a rule guarded by state, then the most specific event type, then request class, then the default. Commit the next state at service completion.' },
+  'event-order': { title: 'Event type order', definition: 'A type t is a u when t is u or a parent of t is a u; a rule guarded by a type handles every message that is one. An arrival takes its type from the workload’s mix, or else the target’s type. An emission sends the type its outcome names, else the handled type when the output’s type includes it, else the output’s type; a timer delivery keeps the handled type when its input’s type includes it, else takes the input’s type. A join continues as the join of its branches’ types, the one most specific type they all are, else as its delivering role’s type. Every other move keeps the type.' },
   timer: { title: 'Local timer', definition: 'Schedule admission to a local input with the same request identity. The host epoch invalidates timers left behind by a failure.' },
   draw: { title: 'Seeded draw', definition: 'Take the next draw on the named replication stream. For authored alternatives, use the draw to select one positive-weight interval.' },
   offer: { title: 'Typed offer and terminal status', definition: 'Carry the request and a new invocation linked to its parent. Record admission and return completion, rejection, abortion, or failure.' },
@@ -254,7 +255,7 @@ export function buildDefinitionGraph(elaborated: InspectionModel, authored: Arch
   for (const type of model.types) {
     const key = `component:${type.id}`;
     add(key, 'component', `${type.id} behavior`, type,
-      ['axiom:state', 'axiom:execution', 'axiom:timer', 'axiom:draw', ...applied.get(key) ?? [],
+      ['axiom:state', 'axiom:event-order', 'axiom:execution', 'axiom:timer', 'axiom:draw', ...applied.get(key) ?? [],
         ...controllers.filter(route => route.type === type.id).map(route => route.id)], true);
   }
   const { occurrences, assemblySourceMap } = elaborated;

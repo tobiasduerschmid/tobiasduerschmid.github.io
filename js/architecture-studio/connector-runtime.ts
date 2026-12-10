@@ -15,9 +15,11 @@ import { Samples } from './statistics.ts';
 
 type TerminalStatus = 'completed' | 'rejected' | 'aborted' | 'failed';
 
-/** What a connector carries: the simulator's invocation, seen only through its identity and its open call. */
+/** What a connector carries: the simulator's invocation, seen only through its identity, its event type and its open call. */
 export interface ConnectorItem {
   readonly id: string;
+  /** The message's event type. Every move through a connector keeps it, except a join's continuation. */
+  readonly event: string;
   call?: CallTicket<ConnectorItem>;
 }
 
@@ -61,8 +63,12 @@ export interface ConnectorSender<Item> {
 export interface ConnectorEnvironment<Item extends ConnectorItem> {
   now(): Ticks;
   schedule(delay: Ticks, action: () => void, priority?: 'delivery' | 'timeout'): void;
-  /** A fresh item on this connector, caused by `parent`. */
+  /** A fresh item on this connector, caused by `parent`, of `parent`'s event type. */
   derive(parent: Item, connector: string): Item;
+  /** The same item carried as another event type. */
+  retype(item: Item, event: string): Item;
+  /** A join's continuation type: the most specific type every one of `events` is, else `roleEvent` when there is none or several. */
+  joinedEvent(events: readonly string[], roleEvent: string): string;
   /** Carry an item over a delay and then the network, as live work, recording the hand-off for sampled requests. */
   transfer(source: string, target: string, item: Item, delayMs: number, arrive: () => void,
     options?: { messageKind?: 'call' | false; blocking?: boolean }): void;
@@ -451,12 +457,14 @@ class MountedConnector<Item extends ConnectorItem> {
         const request = env.requestOf(branch);
         const earlier = held.get(request);
         if (earlier && earlier.epoch !== epoch) releaseHeld(request, earlier.epoch);
-        const receipt = gate.receive(request, epoch, sender.endpoint, branch.id);
+        const receipt = gate.receive(request, epoch, sender.endpoint, branch.id, branch.event);
         if (receipt.kind === 'complete') {
-          env.record('Join released', this.reference, `Received all branches: ${receipt.witnesses.join(', ')}`, branch);
-          if (distribute.to === 'matching' && !this.audience(branch).length) {
-            env.record('Connector selects', this.reference, this.selection(branch, []), branch);
-          } else this.deliver(receiver.endpoint, branch);
+          // The last branch carries the continuation, as the join of every branch's type, else as the delivering role's type.
+          const continuation = env.retype(branch, env.joinedEvent(receipt.events, receiver.event));
+          env.record('Join released', this.reference, `Received all branches: ${receipt.witnesses.join(', ')}`, continuation);
+          if (distribute.to === 'matching' && !this.audience(continuation).length) {
+            env.record('Connector selects', this.reference, this.selection(continuation, []), continuation);
+          } else this.deliver(receiver.endpoint, continuation);
           releaseHeld(request, epoch);
           return;
         }

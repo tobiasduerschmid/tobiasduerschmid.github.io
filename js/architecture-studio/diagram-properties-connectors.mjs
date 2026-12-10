@@ -1,6 +1,7 @@
 import { connectorAttachmentEdge, connectorType } from './diagram-connectors.mjs';
 import { connectorCrossings } from './diagram-network.mjs';
-import { namedConnectorProtocols } from './analysis.mjs';
+import { eventTypeOrder, namedConnectorProtocols } from './analysis.mjs';
+import { eventsMeet } from './diagram-port-contract.mjs';
 import { diagramEndpoints } from './diagram-commands.mjs';
 import { diagramScope } from './diagram-projection.mjs';
 import { button, fieldGrid, idOptions, node, numberField, readFields, selectField, setOptions, subgroup, wrapField } from './editor-forms.mjs';
@@ -167,10 +168,12 @@ function attachmentProperties(form, item, view, model) {
   const help = node('p', `Leave blank to deliver every request class.${classHelp}`, 'studio-help');
   help.id = 'studio-subscription-class-help';
   match.control.setAttribute('aria-describedby', help.id);
+  const order = eventTypeOrder(model);
   function refresh(preferred = endpoint.read()) {
     const descriptor = type.roles.find(item => item.id === role.read());
     const direction = descriptor?.direction === 'input' ? 'output' : 'input';
-    const members = diagramEndpoints(model, view, direction).filter(item => item.event === descriptor?.event);
+    const members = diagramEndpoints(model, view, direction)
+      .filter(item => descriptor && eventsMeet(order, direction, descriptor.event, item.event));
     setOptions(endpoint.control, members, preferred, 'Choose a typed port');
     const filterable = type.kind === 'publish-subscribe' && descriptor?.direction === 'output';
     match.wrapper.hidden = match.control.disabled = help.hidden = !filterable;

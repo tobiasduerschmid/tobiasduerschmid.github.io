@@ -278,6 +278,24 @@ function deadlineFindings(facts) {
   });
 }
 
+/**
+ * A workload that meets its target overall while the requests of one arriving event type miss it: the overall share
+ * averages over the mix, so a type that is usually late can hide behind the others. A type misses by the same evidence
+ * as a whole workload: its on-time interval lies below the target (a run without randomness is exact).
+ */
+function eventTypeFindings(facts) {
+  return facts.outcomes.filter(outcome => outcome.level === 'met').flatMap(outcome => {
+    const definition = facts.definitions.get(outcome.id);
+    return (facts.simulated.get(outcome.id).byEvent ?? [])
+      .filter(row => row.eligible && onTimeInterval(row, facts.stochastic)?.high < outcome.target - TOLERANCE)
+      .map(row => ({
+        id: `event-type-missed:workload:${outcome.id}:${row.event}`, kind: 'risk', target: node(workloadView, `workload:${outcome.id}`),
+        text: `${row.event} requests miss the ${ms(definition.deadlineMs)} deadline: ${percent(row.onTime / row.eligible)} on time, while the workload meets its target overall.`,
+        why: 'The on-time share of a workload averages over every type that arrives, so a type that is often late can stay hidden behind the others.',
+      }));
+  });
+}
+
 /** An undecided target below 100%; without a miss, the runs that would settle it, or the limit that prevents it. */
 function undecidedFinding(outcome, facts) {
   const definition = facts.definitions.get(outcome.id);
@@ -632,6 +650,7 @@ export function resultFindings(model, inspection, result) {
   const rejected = rule => rejections.filter(finding => finding.id.startsWith(`${rule}:`));
   const findings = [
     ...deadlineFindings(facts),
+    ...eventTypeFindings(facts),
     ...overloadFindings(facts, overloaded),
     ...rejected('queue-full'),
     ...connectorFindings(result),

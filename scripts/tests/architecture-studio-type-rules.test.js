@@ -68,13 +68,17 @@ test('typeRules reports what the sentence form shows but does not edit', async (
     { input: 'retry', outcomes: [outcome(10, [])] },
   ], { states: ['Open', 'Closed'], initialState: 'Open', routes: [{ output: 'route', policy: 'least-outstanding' }] });
   const [rule, plain] = typeRules(designWith(type), type);
+  // Without declared event types a rule is for any message, and a send has no type to choose.
+  const send = output => ({ output, event: 'Order', as: null, sentAs: 'as received', asChoices: [] });
   assert.deepEqual(rule, {
-    handler: 0, input: 'charge', event: 'Order', guard: 'state = Open', monitoring: false,
-    outcomes: [{ index: 0, share: 1, durationMs: 250, sends: ['charged', 'route'], nextState: 'Closed', timers: [{ input: 'retry', delayMs: 500 }] }],
+    handler: 0, input: 'charge', inputEvent: 'Order', event: null, eventChoices: [], guard: 'state = Open', monitoring: false,
+    outcomes: [{
+      index: 0, share: 1, durationMs: 250, sends: [send('charged'), send('route')], nextState: 'Closed', timers: [{ input: 'retry', delayMs: 500 }],
+    }],
     routed: [{ output: 'route', policy: 'least-outstanding' }],
   });
   assert.deepEqual(plain, {
-    handler: 1, input: 'retry', event: 'Order', guard: '', monitoring: false,
+    handler: 1, input: 'retry', inputEvent: 'Order', event: null, eventChoices: [], guard: '', monitoring: false,
     outcomes: [{ index: 0, share: 1, durationMs: 10, sends: [], nextState: null, timers: [] }],
     routed: [],
   });
@@ -240,4 +244,50 @@ test('a card without purpose and responsibilities shows none of them, not even i
   assert.equal(typeCardResponsibilities(relay, archive), null);
   archive.purpose = 'Keeps frames';
   assert.deepEqual(typeCardResponsibilities(relay, archive), { purpose: 'Keeps frames', lines: [], more: 0, collaborators: ['Forwarder'] });
+});
+
+// Rules by event type: a rule is for a type and its subtypes, and a send can state the type it sends as.
+const { replyTypesDesign } = require('./helpers/architecture-studio-reply-types.js');
+const typeIn = (model, id) => model.types.find(type => type.id === id);
+
+test('a rule\'s event type reads "is" between its state and its request class', async () => {
+  const { guardText } = await rules;
+  assert.equal(guardText({ input: 'result', event: 'Failed' }), 'is Failed');
+  assert.equal(guardText({ input: 'result', state: 'Open', event: 'Failed', requestClass: 'stage' }),
+    'state = Open, is Failed, request class = stage');
+  const { ruleLine, typeRules } = await rules;
+  const model = replyTypesDesign();
+  typeIn(model, 'Gateway').handlers[0].event = 'Failed';
+  assert.equal(ruleLine(typeRules(model, typeIn(model, 'Gateway'))[0]), '[is Failed] result → 10 ms → done');
+});
+
+test('a rule offers the types a message at its input can also be, and names the one it is for', async () => {
+  const { typeRules } = await rules;
+  const model = replyTypesDesign();
+  typeIn(model, 'Gateway').handlers.push({ input: 'result', event: 'Failed', outcomes: [{ probability: 1, durationMs: 5, emit: [] }] });
+  const [general, failed] = typeRules(model, typeIn(model, 'Gateway'));
+  assert.deepEqual([general.inputEvent, general.event, general.eventChoices], ['Reply', null, ['Stored', 'Failed', 'TimedOut']]);
+  assert.equal(failed.event, 'Failed');
+  // Every message at a Failed input is a Reply, so a rule there offers TimedOut but not Reply.
+  assert.deepEqual(typeRules(model, typeIn(model, 'Alarm'))[0].eventChoices, ['TimedOut']);
+  // Upload has no subtype and no type shares one with it: the store's rule has nothing to choose.
+  assert.deepEqual(typeRules(model, typeIn(model, 'Store'))[0].eventChoices, []);
+});
+
+test('a send without a stated type is "as received" when every handled type passes, else the output\'s type', async () => {
+  const { typeRules } = await rules;
+  const model = replyTypesDesign();
+  const alarm = typeIn(model, 'Alarm');
+  alarm.handlers[0].outcomes[0].emit = ['timeout'];
+  alarm.handlers.push({ input: 'failed', event: 'TimedOut', outcomes: [{ probability: 1, durationMs: 5, emit: ['timeout'] }] });
+  const [store] = typeRules(model, typeIn(model, 'Store'));
+  const [gateway] = typeRules(model, typeIn(model, 'Gateway'));
+  const [anyFailure, , timedOut] = typeRules(model, alarm);
+  const sendOf = rule => rule.outcomes[0].sends[0];
+  // An Upload is no Reply, so the store sends a new Reply unless an outcome states its type.
+  assert.deepEqual(sendOf(store), { output: 'reply', event: 'Reply', as: 'Stored', sentAs: 'as Reply', asChoices: ['Stored', 'Failed', 'TimedOut'] });
+  assert.equal(sendOf(gateway).sentAs, 'as received', 'every Reply the gateway takes is a Reply it may pass on');
+  assert.equal(sendOf(anyFailure).sentAs, 'as TimedOut', 'a Failed that is not a TimedOut cannot pass on as received');
+  assert.equal(sendOf(timedOut).sentAs, 'as received', 'a rule for TimedOut only handles TimedOut');
+  assert.deepEqual(sendOf(timedOut).asChoices, [], 'TimedOut has no subtype to state');
 });

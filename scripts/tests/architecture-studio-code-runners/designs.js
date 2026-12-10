@@ -162,8 +162,113 @@ async function watchdogPortNamedWatch() {
 }
 
 /** Designs that hold what no example holds, each named for the rule it exercises. */
+/**
+ * Replies whose event types form a diamond: Stored and Failed are Replies, Failed is an Alert too, and TimedOut is a
+ * Failed. A store replies Stored or TimedOut. A desk takes every Reply: its rule for Failed passes the reply on as it
+ * is on `done`, a Reply output, and on `alarm`, an Alert output (the reply is a Failed there, so an Alert); its rule
+ * for any other reply passes it on on `done`, and sends on `alarm` the reply itself when it is an Alert, else a new
+ * Alert. So the code shows each way a send can go: as the item, as the item named as the output's type, as a new
+ * event of a stated type, and as either.
+ */
+function replyDiamond() {
+  const port = (id, event) => ({ id, event });
+  const outcome = (probability, durationMs, emit, emitAs) => ({ probability, durationMs, emit, ...(emitAs && { emitAs }) });
+  return { version: 1, title: 'Reply diamond',
+    eventTypes: [{ id: 'Alert', parents: [] }, { id: 'Stored', parents: ['Reply'] }, { id: 'Failed', parents: ['Reply', 'Alert'] },
+      { id: 'TimedOut', parents: ['Failed'] }],
+    types: [
+      { id: 'Store', inputs: [port('save', 'Upload')], outputs: [port('reply', 'Reply')],
+        handlers: [{ input: 'save', outcomes: [outcome(0.75, 4, ['reply'], { reply: 'Stored' }), outcome(0.25, 9, ['reply'], { reply: 'TimedOut' })] }] },
+      { id: 'Desk', inputs: [port('answer', 'Reply')], outputs: [port('done', 'Reply'), port('alarm', 'Alert')],
+        handlers: [
+          { input: 'answer', outcomes: [outcome(1, 2, ['done', 'alarm'])] },
+          { input: 'answer', event: 'Failed', outcomes: [outcome(1, 3, ['done', 'alarm'])] },
+        ] },
+    ],
+    instances: [{ id: 'store', type: 'Store', host: 'Rack', queue: 8 }, { id: 'desk', type: 'Desk', host: 'Rack', queue: 8 }],
+    // Two slots, so the store and the desk each work in a slot of their own.
+    hosts: [{ ...host('Rack'), slots: 2 }],
+    connections: [{ id: 'replies', from: 'store.reply', to: 'desk.answer', mode: 'queue', delayMs: 0 }],
+    workloads: [{ id: 'uploads', target: 'store.save', completion: 'desk.alarm', deadlineMs: 50, schedule: 'poisson',
+      startMs: 0, intervalMs: 20, untilMs: null }],
+    experiment: { horizonMs: 4000, replications: 4, seed: 5 },
+  };
+}
+
+const declare = (id, ...parents) => ({ id, parents });
+const once = (durationMs, emit, more = {}) => [{ probability: 1, durationMs, emit, ...more }];
+
+/**
+ * A timer that carries the type of the upload it was set for: the resizer sets a timer for each upload, and takes
+ * a LargeUpload ten times longer once the timer fires. Half the uploads are large.
+ */
+function timerOfAnUploadType() {
+  const upload = id => ({ id, event: 'Upload' });
+  return { version: 1, title: 'Timer of an upload type',
+    eventTypes: [declare('SmallUpload', 'Upload'), declare('LargeUpload', 'Upload')],
+    types: [{ id: 'Resizer', inputs: [upload('photo'), upload('again')], outputs: [upload('done')], handlers: [
+      { input: 'photo', outcomes: once(1, [], { timers: [{ input: 'again', delayMs: 5 }] }) },
+      { input: 'again', event: 'LargeUpload', outcomes: once(30, ['done']) },
+      { input: 'again', outcomes: once(3, ['done']) },
+    ] }],
+    instances: [{ id: 'resizer', type: 'Resizer', host: 'Rack', queue: 8 }],
+    hosts: [{ ...host('Rack'), slots: 4 }],
+    connections: [],
+    workloads: [{ id: 'uploads', target: 'resizer.photo', completion: 'resizer.done', deadlineMs: 100, schedule: 'periodic',
+      startMs: 0, intervalMs: 50, untilMs: null,
+      mix: [{ event: 'SmallUpload', share: 0.5 }, { event: 'LargeUpload', share: 0.5 }] }],
+    experiment: { horizonMs: 4000, replications: 4, seed: 3 },
+  };
+}
+
+/**
+ * A join whose branches have no one join: two reviews of each exhibit approve it as an Odd and as an Even, each of
+ * which is a LargeFailure and a LargeAlarm, so the join releases the complete role's type, Large. The catalogue takes
+ * a LargeFailure eight times longer, so a run that released a branch's own type would be much slower.
+ */
+function joinWithNoOneJoin() {
+  const port = (id, event) => ({ id, event });
+  const approves = (as, outcomes) => ({ input: 'check', outcomes: outcomes.map(([probability, durationMs]) => ({
+    probability, durationMs, emit: ['ready'], emitAs: { ready: as } })) });
+  return { version: 1, title: 'Join with no one join',
+    eventTypes: [declare('Large'), declare('LargeFailure', 'Large'), declare('LargeAlarm', 'Large'),
+      declare('Odd', 'LargeFailure', 'LargeAlarm'), declare('Even', 'LargeFailure', 'LargeAlarm')],
+    types: [
+      { id: 'Intake', inputs: [port('submit', 'Job')], outputs: [port('start', 'Job')], handlers: [{ input: 'submit', outcomes: once(2, ['start']) }] },
+      { id: 'Left', inputs: [port('check', 'Job')], outputs: [port('ready', 'Large')], handlers: [approves('Odd', [[1, 3]])] },
+      { id: 'Right', inputs: [port('check', 'Job')], outputs: [port('ready', 'Large')], handlers: [approves('Even', [[0.5, 1], [0.5, 6]])] },
+      { id: 'Catalogue', inputs: [port('publish', 'Large')], outputs: [port('listed', 'Listing')], handlers: [
+        { input: 'publish', event: 'LargeFailure', outcomes: once(40, ['listed']) },
+        { input: 'publish', outcomes: once(5, ['listed']) },
+      ] },
+    ],
+    instances: ['intake:Intake', 'left:Left', 'right:Right', 'catalog:Catalogue'].map(pair => {
+      const [id, type] = pair.split(':');
+      return { id, type, host: 'Rack', queue: 8 };
+    }),
+    hosts: [{ ...host('Rack'), slots: 4 }],
+    connections: [],
+    connectorTypes: [
+      { id: 'Reviews', kind: 'broadcast', roles: [{ id: 'source', event: 'Job', direction: 'input' }, { id: 'reviewer', event: 'Job', direction: 'output' }] },
+      { id: 'Approvals', kind: 'correlated-join', roles: [{ id: 'branch', event: 'Large', direction: 'input' }, { id: 'complete', event: 'Large', direction: 'output' }] },
+    ],
+    connectorInstances: [
+      { id: 'fork', type: 'Reviews', attachments: [{ role: 'source', endpoint: 'intake.start' }, { role: 'reviewer', endpoint: 'left.check' },
+        { role: 'reviewer', endpoint: 'right.check' }] },
+      { id: 'both', type: 'Approvals', attachments: [{ role: 'branch', endpoint: 'left.ready' }, { role: 'branch', endpoint: 'right.ready' },
+        { role: 'complete', endpoint: 'catalog.publish' }] },
+    ],
+    workloads: [{ id: 'exhibits', target: 'intake.submit', completion: 'catalog.listed', deadlineMs: 100, schedule: 'periodic',
+      startMs: 0, intervalMs: 20, untilMs: null }],
+    experiment: { horizonMs: 3000, replications: 4, seed: 9 },
+  };
+}
+
 async function specialDesigns() {
   return [
+    { name: 'replies whose event types form a diamond', model: replyDiamond() },
+    { name: 'a timer that carries the type of the upload it was set for', model: timerOfAnUploadType() },
+    { name: 'a join whose branches have no one join', model: joinWithNoOneJoin() },
     { name: 'watched workers with a heartbeat watchdog too', model: await watchedByHeartbeat() },
     { name: 'a watchdog that pings on an output named watch', model: await watchdogPortNamedWatch() },
     { name: 'notifications with a customized channel type', model: await customizedChannel() },
@@ -255,4 +360,5 @@ async function designsToRun() {
   return [...found, ...await specialDesigns()];
 }
 
-module.exports = { designsToRun, engineFeatureDesigns, frameworkNamedTypes, handlersOfOneInput, hostRolesInOtherOrder, notificationsInStyle, watchdogPortNamedWatch, watchedByHeartbeat };
+module.exports = { designsToRun, engineFeatureDesigns, frameworkNamedTypes, handlersOfOneInput, joinWithNoOneJoin,
+  replyDiamond, timerOfAnUploadType, hostRolesInOtherOrder, notificationsInStyle, watchdogPortNamedWatch, watchedByHeartbeat };

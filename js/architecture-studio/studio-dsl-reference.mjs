@@ -1,5 +1,6 @@
 import { inspectArchitecture, namedConnectorProtocols, routingLibrary, styleProfiles } from './analysis.mjs';
 import { blankModel } from './model.mjs';
+import { describeSyntax } from './studio-dsl-schema.mjs';
 import { viewGrammar } from './studio-dsl-views.mjs';
 
 function describeToken(token, key) {
@@ -18,7 +19,7 @@ function languageProductions() {
       const header = [name, ...signature.map(part => {
         if (typeof part === 'string') return part;
         const [key, type] = part;
-        return type.syntax.map(sequence => sequence.map(token => describeToken(token, key)).join(' ')).join(' or ');
+        return describeSyntax(type, token => describeToken(token, key));
       })].join(' ');
       const body = slots?.map(({ name, repeat, required }) => name + (repeat ? '*' : required ? '' : '?')).join(' ');
       const row = slots ? `${header} { ${body} }` : `${header};`;
@@ -38,8 +39,9 @@ function languageProductions() {
 export function studioDslOverview() {
   return [
     'Architecture Studio language, version 1. A complete design is a System with Library, Deployment and Workloads blocks. Edit System source. Project is a file envelope for named versions and the per-project Assistant setting.',
-    'Define component types and their typed ports and input handlers in Library. A component type may also state its Purpose "…" and one Responsibility knows, does or decides "…" per obligation, as on a CRC card; the simulation does not read them. Instantiate them as Component id : type. Connect an output to an input of the same event type using Attachment endpoint To connector.role. Allocate occurrences to hosts in Deployment. Workloads inject at a target input and observe completion at an output. Experiment sets the observation horizon, replications and seed. Layout records diagram positions.',
+    'Define component types and their typed ports and input handlers in Library. A component type may also state its Purpose "…" and one Responsibility knows, does or decides "…" per obligation, as on a CRC card; the simulation does not read them. Instantiate them as Component id : type. Connect an output to an input of the same event type, or of a more general one, using Attachment endpoint To connector.role. Allocate occurrences to hosts in Deployment. Workloads inject at a target input and observe completion at an output. Experiment sets the observation horizon, replications and seed. Layout records diagram positions.',
     'Declaration keywords are case-insensitive. Identifiers are case-sensitive. Use a quoted string for descriptive text, braces for blocks and semicolons for leaves. Comments use // or /* ... */. In the grammar, * permits repetition, ? marks optional children and | separates alternatives. Required sections for a complete file override the projection grammar. Qualify endpoints with instance.port and occurrence paths with slashes. An omitted Links list selects the site network; Links [] explicitly selects a network without physical links. Time uses ms, power W, bandwidth Mbps and payloads B. Outcome Probability is a fraction. OnTime uses percent or an explicit fraction.',
+    'Event types form a generalization hierarchy declared in Library: Event X; declares a root type and Event X Is A, B; gives X the parents A and B, in that order, so an X is an A and a B. A test reads Is and a send reads As. Is T; in an On block guards the rule: it handles only messages of type T or a subtype, and the most specific guard wins after the state guard. Emit o As T; sends a T on output o. In a Workload, each Mix T n %; line is one event type of arriving messages with its share; Completion e.o Is T; completes a request only on an emission of type T or a subtype, and Observe m At e.o Is T observes only those. A design without Event declarations compares event types by name.',
     `Connector protocol names: ${Object.keys(namedConnectorProtocols).join(', ')}.`,
     `Routing policy names: ${Object.keys(routingLibrary).join(', ')}. Style profiles: ${Object.keys(styleProfiles).join(', ')}.`,
     'Review contains Requirement (Title, optional Story { AsA; IWant; SoThat; }, Markdown and repeated Criterion id { Given; When; Then; } or Criterion id { Markdown; }) and six-part Scenario (Source, Stimulus, Environment, Artifact, Response, Measure) records. Scenario Requirement links a functional ID. Workload binds stimulus and artifact input, Milestone optionally selects a named observed output instead of completion. Metric on-time uses minimum Threshold percent within DeadlineMs. mean-latency, p95-latency and recovery use maximum ms, throughput minimum requests/s, readiness minimum percent, energy maximum J across all hosts in the observation window. Manual verification needs only descriptive Measure. Mappings can wait until checking. Rationale records assumptions.',

@@ -1,5 +1,6 @@
 import type { ArchitectureModel, ModelIssue } from './contracts.ts';
 import type { AssemblyDefinition } from './assembly.ts';
+import { EventTypeOrder } from './event-types.ts';
 
 const ID = /^[A-Za-z][A-Za-z0-9_-]{0,39}$/;
 const ADDRESS = /^[A-Za-z][A-Za-z0-9_-]{0,39}\.[A-Za-z][A-Za-z0-9_-]{0,39}$/;
@@ -150,19 +151,28 @@ function endpointEvent(address: unknown, direction: keyof Ports, members: Signat
   return undefined;
 }
 
-function checkBoundary(ports: Map<string, Located>, direction: keyof Ports, members: Signature, report: IssueReporter) {
+/** A public input's messages travel to the bound inner input; the bound inner output's messages leave by the public output. */
+function checkBoundary(ports: Map<string, Located>, direction: keyof Ports, members: Signature, order: EventTypeOrder, report: IssueReporter) {
   const field = direction === 'input' ? 'to' : 'from';
   for (const { row, path } of ports.values()) {
     const event = endpointEvent(row[field], direction, members, `${path}.${field}`, report);
-    if (event && isId(row.event) && event !== row.event) report(`${path}.event`, 'The boundary and bound port must carry the same event type.');
+    if (!event || !isId(row.event)) continue;
+    const [from, to] = direction === 'input' ? [row.event, event] : [event, row.event];
+    if (order.conforms(from, to)) continue;
+    report(`${path}.event`, !order.declared ? 'The boundary and bound port must carry the same event type.'
+      : direction === 'input' ? 'The boundary\'s event type must be the bound input\'s type or one of its subtypes.'
+        : 'The bound output\'s event type must be the boundary\'s type or one of its subtypes.');
   }
 }
 
-function checkConnections(connections: Map<string, Located>, members: Signature, report: IssueReporter) {
+function checkConnections(connections: Map<string, Located>, members: Signature, order: EventTypeOrder, report: IssueReporter) {
   for (const { row, path } of connections.values()) {
     const from = endpointEvent(row.from, 'output', members, `${path}.from`, report);
     const to = endpointEvent(row.to, 'input', members, `${path}.to`, report);
-    if (from && to && from !== to) report(path, 'Both ports must carry the same event type.');
+    if (from && to && !order.conforms(from, to)) {
+      report(path, order.declared ? 'The output\'s event type must be the input\'s type or one of its subtypes.'
+        : 'Both ports must carry the same event type.');
+    }
     if (row.mode !== 'queue' && row.mode !== 'call' && row.mode !== 'dispatch') report(`${path}.mode`, 'Choose queued, blocking call, or dispatch.');
     if (typeof row.delayMs !== 'number' || !Number.isFinite(row.delayMs) || row.delayMs < 0 || row.delayMs > 1e12) {
       report(`${path}.delayMs`, 'Enter a finite delay in milliseconds from 0 to one trillion.');
@@ -214,11 +224,12 @@ export function checkAssemblySource(model: ArchitectureModel & { assemblyLibrary
   }
   checkRecursion(scopes, report);
   const types = primitiveSignatures(model);
+  const order = EventTypeOrder.of(model);
   for (const scope of scopes.values()) {
     const members = memberPorts(scope, scopes, types, report);
-    checkBoundary(scope.inputs, 'input', members, report);
-    checkBoundary(scope.outputs, 'output', members, report);
-    checkConnections(scope.connections, members, report);
+    checkBoundary(scope.inputs, 'input', members, order, report);
+    checkBoundary(scope.outputs, 'output', members, order, report);
+    checkConnections(scope.connections, members, order, report);
   }
 
   // Ordinary top-level fields get their remaining checks in model.mjs.

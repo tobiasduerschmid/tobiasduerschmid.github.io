@@ -58,6 +58,23 @@ html.dark-mode .post-content .architecture-studio svg { filter: none; }
 .architecture-studio .studio-uml-type-duty-kind { font-weight: 600; }
 .architecture-studio .studio-uml-type-more { color: var(--studio-muted); }
 
+/* An event type is a UML signal: a classifier box with the «signal» keyword above its centred name and its payload
+   size below. Every signal card has one width, so a single child sits straight under its parent. */
+.architecture-studio .studio-diagram-node:where([data-notation="signal"]) {
+  inline-size: 11em;
+  border: 1.5px solid var(--diagram-wire);
+  border-radius: 0;
+  background: var(--uml-element);
+  box-shadow: none;
+  text-align: center;
+}
+
+.architecture-studio .studio-diagram-node[data-notation="signal"] .studio-diagram-node-label { text-align: center; }
+/* Its Is a and Subtypes handles exist only to draw a generalization: like every edit-only handle they show on the
+   selected card and while a line is drawn, and their row, divider included, goes with them otherwise. */
+.architecture-studio .studio-diagram-viewport:not(.is-connecting)
+  .studio-diagram-node[data-notation="signal"]:not(.is-selected) .studio-diagram-ports { display: none; }
+
 /* A connector is an oval, unlike any component: its top and bottom are half-ellipses and its sides stay straight, so
    its ports sit on its edges as a component's do. Its header is centred under the curve, and its last port row keeps
    clear of the lower one. */

@@ -16,9 +16,12 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import contextvars
+import copy
+import inspect
 import itertools
 import math
 import random
+import typing
 from collections import deque
 from contextvars import ContextVar
 from dataclasses import dataclass, field
@@ -53,8 +56,25 @@ def component_of(port: Input[Any]) -> Component:
 
 
 # region studio:component Component
-# The component whose handler is running.
+# The component whose handler is running, and the item it handles.
 handling: ContextVar[Component | None] = ContextVar("handling", default=None)
+handled: ContextVar[Any] = ContextVar("handled", default=None)
+
+
+def timer_item(handler: Input[Any], item: Any) -> Any:
+    """What a timer delivers to `handler`, as the engine carries a message to a timer's input: the
+    item handled when the timer was set, when it is of the input's event type, else a new event of
+    that type for the same request; None where no item was handled or the type cannot make one."""
+    if item is None:
+        return None
+    try:
+        first = next(iter(inspect.signature(handler).parameters))
+        expected = typing.get_type_hints(handler).get(first)
+    except (NameError, StopIteration, TypeError, ValueError):
+        return item
+    if not isinstance(expected, type) or isinstance(item, expected):
+        return item
+    return expected.of(item) if hasattr(expected, "of") else None
 
 
 class Component:
@@ -168,13 +188,15 @@ class Component:
 
     def after(self, ms: float, handler: Input[Any]) -> None:
         """A timer: `handler` gets an item after `ms` milliseconds, on the platform's clock where the
-        component has a platform. A timer set in an earlier serving period does nothing."""
+        component has a platform: the item being handled, as the input's event type (`timer_item`).
+        A timer set in an earlier serving period does nothing."""
         clock = getattr(self.platform, "clock", None)
         serving = self.serving
+        item = timer_item(handler, handled.get())
 
         def fire() -> None:
             if self.serving is serving:
-                self.admit(handler, None)
+                self.admit(handler, item)
         if clock is None:
             asyncio.get_running_loop().call_later(ms / 1000, fire)
         else:
@@ -216,6 +238,7 @@ class Component:
             await turn
             self.admission_order, self._handling = order, True
             handling.set(self)
+            handled.set(item)
             await handler(item)
         finally:
             self._handling = False
@@ -269,10 +292,22 @@ class Output(Generic[T]):
 
 
 # region studio:element:join Join
+def joined_type(items: list[Any]) -> type | None:
+    """The join of the event types of `items`: the one most specific class every item is an instance
+    of, or None when there is none or more than one. `object` and a private base class (`_Event`) are
+    no event type."""
+    common = set.intersection(*(set(type(item).__mro__) for item in items))
+    common = {each for each in common if each is not object and not each.__name__.startswith("_")}
+    minimal = [each for each in common if not any(other is not each and issubclass(other, each) for other in common)]
+    return minimal[0] if len(minimal) == 1 else None
+
+
 class Join:
     """Releases one item per original request once every attached branch has arrived; the branches
-    of one request share its `request_id`. The item released is the one that completed the set, of
-    the event type the branches and the complete role carry. A branch that arrives twice counts
+    of one request share its `request_id`. The item released is the one that completed the set;
+    where the branches carry different event types, it is a copy of it as an event of their join,
+    the one most specific type every branch is, or, with no such type, of the event type of the role
+    that delivers it (`fallback`; not given, the item as it is). A branch that arrives twice counts
     once, and a set still incomplete after `timeout_ms` is dropped."""
 
     slot = "join"
@@ -281,7 +316,7 @@ class Join:
         self.timeout_ms = timeout_ms
         self.sets: dict[Any, dict[Any, Any]] = {}
 
-    def arrive(self, branch: Any, item: Any, branches: list[Any]) -> Any | None:
+    def arrive(self, branch: Any, item: Any, branches: list[Any], fallback: type | None = None) -> Any | None:
         """Add what a branch sent to the set of its request: the item that completed the set, once
         every one of `branches` has arrived, else None."""
         key = item.request_id
@@ -294,7 +329,12 @@ class Join:
         if len(parts) < len(branches):
             return None
         del self.sets[key]
-        return item
+        joined = joined_type(list(parts.values())) or fallback
+        if joined is None or type(item) is joined:
+            return item
+        released = copy.copy(item)
+        released.__class__ = joined
+        return released
 
     def _expire(self, key: Any, parts: dict[Any, Any]) -> None:
         """Drop the set the timer was started for, not a later set of the same request id."""
@@ -580,6 +620,7 @@ class Attachment:
     match: str | None = None
     buffer: Buffer | None = None
     transfer: Transfer | None = None
+    event: type | None = None  # the event type of the role it attaches to, where a Join needs it
 
 
 class Role:
@@ -589,11 +630,15 @@ class Role:
     def __init__(self, connector: Connector, direction: str, phase: str = "request") -> None:
         self.connector, self.direction, self.phase = connector, direction, phase
 
-    def attach(self, port: Any, match: str | None = None) -> None:
+    def attach(self, port: Any, match: str | None = None, event: type | None = None) -> None:
+        """Attach a port. A receiver of a connector with a Join may name the role's event type
+        (`event`), which the Join releases where the branches' types have no one join."""
         if self.direction == "input":
             self.connector.add_sender(port, self.phase)
-        else:
+        elif event is None:
             self.connector.add_receiver(port, match, self.phase)
+        else:
+            self.connector.add_receiver(port, match, self.phase, event)
 # endregion
 
 
@@ -648,10 +693,11 @@ class Connector:
         self._senders.append(output)
         output.sinks.append(lambda item: self.offer(item, output))
 
-    def add_receiver(self, port: Input[Any], match: str | None, phase: str = "request") -> None:
+    def add_receiver(self, port: Input[Any], match: str | None, phase: str = "request",
+                     event: type | None = None) -> None:
         own_buffer = self._receiver.copy() if self._receiver else None
         receivers = self._receivers if phase == "request" else self._returns
-        receivers.append(Attachment(port, match, own_buffer))
+        receivers.append(Attachment(port, match, own_buffer, event=event))
 
     async def offer(self, item: Any, sender: Output[Any] | None = None) -> None:
         """What a sender's `send` does. It returns when the sender may continue."""
@@ -846,7 +892,8 @@ class Connector:
         owner = sender.owner if sender is not None else None
         carried = await (self._travel(self._receivers[0], item, owner) if self._receivers
                          else self._transfer.carry(item))
-        complete = self._join.arrive(sender, carried, self._senders)
+        role_event = self._receivers[0].event if self._receivers else None
+        complete = self._join.arrive(sender, carried, self._senders, role_event)
         if complete is not None:
             for receiver in self._chosen(complete):
                 await self._deliver(receiver.port, complete)

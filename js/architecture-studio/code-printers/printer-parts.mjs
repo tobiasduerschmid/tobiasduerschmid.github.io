@@ -90,6 +90,9 @@ export function printInputMethod(out, method, scope, param, syntax) {
   if (syntax.close) out.line(1, syntax.close, about(port));
 }
 
+/** An event type of the design's hierarchy, named as the code names it, as a link to its declaration. */
+export const eventTypeLink = (naming, event) => elementLink(naming.eventName(event), { kind: 'event-type', id: event });
+
 /** The workload comments of a class that arrive at an input port. */
 export const arrivingAt = (workloads, input) => workloads.filter(workload => workload.data.arrives?.input === input);
 

@@ -2,6 +2,7 @@ import {
   diagramAdd, diagramConnect, diagramConnectionIssue, diagramCreateAttached, diagramCreationChoices, diagramRemove, diagramUpdate,
   diagramWatchWith,
 } from './diagram-model.mjs';
+import { eventTypeOrder } from './analysis.mjs';
 import { canRemoveDiagramItem, mountDiagramProperties } from './diagram-properties.mjs';
 import { mountDiagramContextMenu } from './diagram-context-menu.mjs';
 import { duplicateDiagramComponent } from './diagram-component-actions.mjs';
@@ -168,6 +169,7 @@ export function mountDiagramEditor(root, host) {
       else change(() => diagramUpdate(model, view, { kind: 'node', id: node }, { watched: { add: card.record.id } }), 'Watch saved.');
     },
     connectionIssue: (from, to) => diagramConnectionIssue(model, view, from, to, { connector: drawConnector }),
+    eventOrder: () => eventTypeOrder(model),
     paletteChoice: id => (id === 'new-connectors' ? drawConnector : undefined),
     choosePalette(id, value) {
       if (id !== 'new-connectors') return;
@@ -186,7 +188,8 @@ export function mountDiagramEditor(root, host) {
       return result?.select?.id;
     },
     // A component type added in Components is named first: focus goes to its name in Properties (spec section 2).
-    focusAdded: id => view.kind === 'library' && id.startsWith('type:') && focusField('id'),
+    // So is an event type.
+    focusAdded: id => view.kind === 'library' && (id.startsWith('type:') || id.startsWith('event-type:')) && focusField('id'),
     attachmentChoices: endpoint => diagramCreationChoices(model, view, endpoint),
     createAttached: (endpoint, choice, position) => change(() => diagramCreateAttached(model, view, endpoint, choice),
       'Element connected.', position)?.select?.id,

@@ -603,3 +603,23 @@ test('the Code view is a sheet like Results: the same surface, the same side mar
   expect(box.y, 'the sheet starts below the top row').toBeGreaterThanOrEqual(top.y + top.height);
   expect(box.y + box.height, 'the sheet ends above the bottom row').toBeLessThanOrEqual(path.y);
 });
+
+test('an event type opens as its declaration, and a rule for it as the subtype test that leads there', async ({ page }) => {
+  const studio = await openStudio(page);
+  await loadExample(studio, 'uploads', 'Photo uploads · event types');
+  await chooseView(studio, 'Components');
+  await button(canvas(studio), 'LargeUpload').click();
+  await button(properties(studio), 'Show event type LargeUpload as code').click();
+  await expect(codeHeading(studio)).toHaveText('Code for event type LargeUpload');
+  await expect(focusedLines(studio).first()).toContainText('class LargeUpload(Upload):');
+  await a11yCheckpoint(page, 'Architecture Studio code view of an event type', audit);
+
+  await codeBack(studio).click();
+  // By keyboard: Back keeps the event type in view, and Store may sit under the floating controls.
+  await button(canvas(studio), 'Store').press('Enter');
+  await button(properties(studio), 'Show component type Store as code').click();
+  await expect(design(studio)).toContainText('if isinstance(upload, LargeUpload):');
+  await expect(design(studio)).toContainText('# 15%: works 1000 ms, then emits reply as TimedOut');
+  await design(studio).getByRole('link', { name: 'LargeUpload: Code for event type LargeUpload', exact: true }).first().click();
+  await expect(codeHeading(studio)).toHaveText('Code for event type LargeUpload');
+});

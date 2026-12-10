@@ -709,3 +709,122 @@ test('a Library connector type opens its connector view', async () => {
   const card = diagramSnapshot(model, library).nodes.find(item => item.id === 'connector-type:NoticeChannel');
   assert.deepEqual(card.open, connectorOf('NoticeChannel'));
 });
+
+// Event types in the editor: compatibility follows the order in both directions of a gesture, sends keep their stated
+// type through renames and leave with their output, and the type's diagrams read the guard and the stated type.
+const { replyTypesDesign } = require('./helpers/architecture-studio-reply-types.js');
+const typeIn = (model, id) => model.types.find(type => type.id === id);
+
+test('a port fits the other end of a link by the order, whichever end the gesture starts at', async () => {
+  const { portMismatch } = await import('../../js/architecture-studio/diagram-port-contract.mjs');
+  const { eventTypeOrder } = await analysis;
+  const order = eventTypeOrder(replyTypesDesign());
+  const subject = 'A connection at alarm.failed';
+  const output = event => ({ direction: 'output', event });
+  const input = event => ({ direction: 'input', event });
+  // Started at a Failed input: a more specific output fits, a more general one does not.
+  assert.equal(portMismatch(subject, 'output', 'Failed', 'alarm.timeout', output('TimedOut'), order), null);
+  assert.equal(portMismatch(subject, 'output', 'Failed', 'store.reply', output('Reply'), order),
+    'A connection at alarm.failed requires an output port for event type Failed or one of its subtypes. store.reply is an output port carrying Reply.');
+  // Started at a TimedOut output: a more general input fits, a more specific one does not.
+  assert.equal(portMismatch('A connection at alarm.timeout', 'input', 'TimedOut', 'alarm.failed', input('Failed'), order), null);
+  assert.equal(portMismatch('A connection at store.reply', 'input', 'Reply', 'alarm.failed', input('Failed'), order),
+    'A connection at store.reply requires an input port for event type Reply or one of its supertypes. alarm.failed is an input port carrying Failed.');
+  // Without declared event types the wording is that of equal types, as before.
+  assert.equal(portMismatch('A connection at a.b', 'input', 'Frame', 'c.d', input('Alert')),
+    'A connection at a.b requires an input port for event type Frame. c.d is an input port carrying Alert.');
+});
+
+test('a line connects a more specific output to a more general input, and refuses the other way with the rule', async () => {
+  const { diagramConnect, diagramConnectionIssue, validateArchitecture } = await setup();
+  const model = replyTypesDesign();
+  const connected = diagramConnect(model, topology, handle('instance:alarm', 'timeout'), handle('instance:alarm', 'failed'));
+  assert.ok(connected.model.connections.some(link => link.from === 'alarm.timeout' && link.to === 'alarm.failed'));
+  assert.deepEqual(validateArchitecture(connected.model), []);
+  assert.equal(diagramConnectionIssue(model, topology, handle('instance:alarm', 'raised'), handle('instance:alarm', 'late')),
+    'alarm.raised carries Failed. alarm.late accepts TimedOut. The output\'s event type must be the input\'s type or one of its subtypes.');
+});
+
+test('moving a line\'s end and attaching to a connector role accept a more specific output and refuse a more general one', async () => {
+  const { diagramConnect, diagramSnapshot } = await setup();
+  const { prepareDiagramReconnection } = await import('../../js/architecture-studio/diagram-reconnect.mjs');
+  const model = replyTypesDesign();
+  const graph = diagramSnapshot(model, topology);
+  const fromEnd = prepareDiagramReconnection(model, topology, graph, 'connection:replies', 'from');
+  assert.equal(fromEnd(handle('instance:alarm', 'timeout')).model.connections[0].from, 'alarm.timeout');
+  const toEnd = prepareDiagramReconnection(model, topology, graph, 'connection:replies', 'to');
+  assert.throws(() => toEnd(handle('instance:alarm', 'failed')), /requires an input port for event type Reply or one of its supertypes/);
+
+  model.connectorTypes = [{ id: 'FailedPipe', kind: 'pipe', roles: [
+    { id: 'writer', direction: 'input', event: 'Failed' }, { id: 'reader', direction: 'output', event: 'Failed' }] }];
+  model.connectorInstances = [{ id: 'alerts', type: 'FailedPipe', attachments: [] }];
+  const pipe = role => handle('connector-instance:alerts', role);
+  const read = diagramConnect(model, topology, pipe('reader'), handle('instance:gateway', 'result'));
+  const written = diagramConnect(read.model, topology, handle('instance:alarm', 'timeout'), pipe('writer'));
+  assert.equal(written.model.connectorInstances[0].type, 'FailedPipe', 'a role that takes the port keeps its type');
+  assert.deepEqual(written.model.connectorInstances[0].attachments.map(item => item.role), ['reader', 'writer']);
+  assert.throws(() => diagramConnect(read.model, topology, handle('instance:store', 'reply'), pipe('writer')),
+    /requires an output port for event type Failed or one of its subtypes\. store\.reply is an output port carrying Reply/);
+  assert.throws(() => diagramConnect(read.model, topology, pipe('reader'), handle('instance:alarm', 'late')),
+    /requires an input port for event type Failed or one of its supertypes\. alarm\.late is an input port carrying TimedOut/);
+});
+
+test('a component changes type only when every connection still fits the order', async () => {
+  const { componentTypeChoices } = await import('../../js/architecture-studio/diagram-component-actions.mjs');
+  const model = replyTypesDesign();
+  const handler = input => ({ input, outcomes: [{ probability: 1, durationMs: 1, emit: [] }] });
+  model.types.push(
+    { id: 'Picky', inputs: [{ id: 'result', event: 'Failed' }], outputs: [{ id: 'done', event: 'Reply' }], handlers: [handler('result')] },
+    { id: 'Strict', inputs: [{ id: 'save', event: 'Upload' }], outputs: [{ id: 'reply', event: 'Failed' }], handlers: [handler('save')] },
+    { id: 'Loose', inputs: [{ id: 'save', event: 'Upload' }], outputs: [{ id: 'reply', event: 'Event' }], handlers: [handler('save')] },
+  );
+  const issueOf = (member, id) => componentTypeChoices(model, topology, member).find(choice => choice.id === id).issue;
+  // The gateway takes every Reply the store sends; a type that takes only Failed would refuse a Stored.
+  assert.match(issueOf({ id: 'gateway', type: 'Gateway' }, 'Picky'), /must be the input's type or one of its subtypes/);
+  // The store's reply may become more specific (a Failed is a Reply), not unrelated to Reply.
+  assert.equal(issueOf({ id: 'store', type: 'Store' }, 'Strict'), undefined);
+  assert.match(issueOf({ id: 'store', type: 'Store' }, 'Loose'), /must be the input's type or one of its subtypes/);
+});
+
+test('renaming an output carries its stated type, and a send removed from an outcome takes its type with it', async () => {
+  const { diagramUpdate, diagramRemove, validateArchitecture } = await setup();
+  const model = replyTypesDesign();
+  const renamed = diagramUpdate(model, behaviorOf('Store'), node('output:reply'), { id: 'answer' }).model;
+  assert.deepEqual(typeIn(renamed, 'Store').handlers[0].outcomes.map(outcome => [outcome.emit, outcome.emitAs]),
+    [[['answer'], { answer: 'Stored' }], [['answer'], { answer: 'TimedOut' }]]);
+  assert.deepEqual(validateArchitecture(renamed), []);
+  const removed = diagramRemove(model, behaviorOf('Store'), edge('emission:0:1:0')).model;
+  const outcome = typeIn(removed, 'Store').handlers[0].outcomes[1];
+  assert.deepEqual(outcome.emit, []);
+  assert.equal(Object.hasOwn(outcome, 'emitAs'), false);
+  assert.deepEqual(validateArchitecture(removed), []);
+});
+
+test('the activity diagram reads a rule\'s type on its trigger and a stated send as "Emits as"', async () => {
+  const { diagramSnapshot } = await setup();
+  const model = replyTypesDesign();
+  typeIn(model, 'Gateway').handlers.push({ input: 'result', event: 'Failed', outcomes: [{ probability: 1, durationMs: 2, emit: [] }] });
+  const gateway = diagramSnapshot(model, behaviorOf('Gateway'));
+  assert.deepEqual(gateway.edges.filter(item => item.kind === 'trigger').map(item => [item.label, item.caption]),
+    [['Starts handler', false], ['[is Failed]', true]]);
+  const store = diagramSnapshot(model, behaviorOf('Store'));
+  assert.deepEqual(store.edges.filter(item => item.kind === 'emission').map(item => [item.label, item.caption]),
+    [['Emits as Stored', true], ['Emits as TimedOut', true]]);
+  // Without a stated type the line reads as before.
+  const plain = diagramSnapshot(model, behaviorOf('Gateway')).edges.find(item => item.kind === 'emission');
+  assert.deepEqual([plain.label, plain.caption], ['Emits', false]);
+});
+
+test('the state machine reads a rule\'s type, a general rule as the rest, and a stated send as "emit … as"', async () => {
+  const { diagramSnapshot } = await setup();
+  const model = replyTypesDesign();
+  const gateway = typeIn(model, 'Gateway');
+  gateway.states = ['Open'];
+  gateway.initialState = 'Open';
+  gateway.handlers.push({ input: 'result', event: 'Failed', outcomes: [{ probability: 1, durationMs: 2, emit: ['done'], emitAs: { done: 'TimedOut' } }] });
+  const chart = diagramSnapshot(model, { ...behaviorOf('Gateway'), notation: 'state' });
+  assert.deepEqual(chart.edges.filter(item => item.kind === 'outcome').map(item => item.label), [
+    'result(Reply) [not is Failed] / service 10 ms, emit done',
+    'result(Reply) [is Failed] / service 2 ms, emit done as TimedOut',
+  ]);
+});

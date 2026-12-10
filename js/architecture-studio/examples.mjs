@@ -6,6 +6,7 @@ import { stateExamples } from './state-examples.mjs';
 import { serviceExamples } from './service-examples.mjs';
 import { variationExamples } from './variation-examples.mjs';
 import { availabilityExamples } from './availability-examples.mjs';
+import { eventTypeExamples } from './event-type-examples.mjs';
 
 function port(id, event = 'Frame') {
   return { id, event };
@@ -248,4 +249,5 @@ export const studioExamples = [
   ...serviceExamples,
   ...variationExamples,
   ...availabilityExamples,
+  ...eventTypeExamples,
 ];

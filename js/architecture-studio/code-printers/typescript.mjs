@@ -16,13 +16,15 @@ import { portTarget } from '../code-targets.mjs';
 import { elementLink, lineWriter } from './line-writer.mjs';
 import { placeholderEvent } from './naming.mjs';
 import {
-  arrivingAt, frameworkLink, frameworkText, inputMethods, lifecycleNote, membersOfKind, printCommentBlock, printInputMethod,
-  printWorkloads, stateLink, watchInputComment, wiringComments,
+  arrivingAt, eventTypeLink, frameworkLink, frameworkText, inputMethods, lifecycleNote, membersOfKind, printCommentBlock,
+  printInputMethod, printWorkloads, stateLink, watchInputComment, wiringComments,
 } from './printer-parts.mjs';
 
 /**
  * Names TypeScript code and the framework already use. At module level: `Promise`, which every handler returns (the
- * framework's classes take no design name: the naming table qualifies one a design name takes, `studio.Publisher`).
+ * framework's classes take no design name: the naming table qualifies one a design name takes, `studio.Publisher`);
+ * and, in a design that declares event types, `Error`, the global error class an event type of a hierarchy is often
+ * named like (a design without one keeps the names it always had).
  * In a component or assembly class: the public and protected members of the framework's `Component` and of
  * `SendsOnlyOver`, the base of its role classes, `state`, which holds a component's current state, `hosts`, an assembly constructor's parameter,
  * `studio`, the framework's namespace, which an assembly's locals must not hide, and the members of a component's life
@@ -33,6 +35,7 @@ import {
  */
 export const typescriptReservedNames = {
   module: ['Promise'],
+  hierarchy: ['Error'],
   member: ['after', 'state', 'admit', 'admitted', 'canAdmit', 'room', 'waitingPlaces', 'maySendOver', 'calling',
     'sendsOver', 'waits', 'hosts', 'studio', 'platform', 'serving', 'began', 'stopped', 'sendHeartbeats', 'takeIn',
     'watch', 'uses', 'echoed', 'heard', 'sendPing', 'suspected', 'intervalMs', 'timeoutMs', 'onFailure'],
@@ -133,19 +136,28 @@ function printBegan(out, routines, { naming, typeId }) {
   }
 }
 
+/** What a send passes on its output (code-model.mjs, `sendOf`): the handled item, or a new event of the type it sends. */
+function sent({ as, how }, param, naming) {
+  const name = naming.eventName(as);
+  return { item: param, cast: `${param} as ${name}`, new: `new ${name}()`,
+    either: `${param} instanceof ${name} ? ${param} : new ${name}()` }[how];
+}
+
 /** TypeScript's pieces of an input port's method (printer-parts.mjs, `printInputMethod`). */
 function methodSyntax(out, scope) {
-  const { naming, typeId, outputEvents } = scope;
+  const { naming, typeId } = scope;
   const stateIs = (state, test) => [`this.state ${test} ${naming.stateEnumName(typeId)}.`, stateLink(naming, typeId, state)];
+  const isA = (param, event) => [`${param} instanceof `, eventTypeLink(naming, event)];
   return {
     signature: (port, param) => ['async ', elementLink(naming.handlerFor(typeId, port.data.input), port.target),
       `(${param}: ${naming.eventName(port.data.event)}): Promise<void> {`],
-    guardReturns: ({ data: { state, requestClass } }, param) => [
+    guardReturns: ({ data: { state, is, requestClass } }, param) => [
       ...(state ? [['if (', ...stateIs(state, '!=='), ') return;']] : []),
+      ...(is ? [['if (!(', ...isA(param, is), ')) return;']] : []),
       ...(requestClass ? [[`if (${param}.requestClass !== ${JSON.stringify(requestClass)}) return;`]] : []),
     ],
-    condition: ({ data: { state, requestClass } }, param) => {
-      const tests = [...(state ? [stateIs(state, '===')] : []),
+    condition: ({ data: { state, is, requestClass } }, param) => {
+      const tests = [...(state ? [stateIs(state, '===')] : []), ...(is ? [isA(param, is)] : []),
         ...(requestClass ? [[`${param}.requestClass === ${JSON.stringify(requestClass)}`]] : [])];
       return tests.length ? tests.flatMap((test, index) => [...(index ? [' && '] : []), ...test]) : null;
     },
@@ -154,12 +166,10 @@ function methodSyntax(out, scope) {
     /** What every alternative does: its sends, its state move and its timers. */
     effects(handler, depth, param) {
       const at = { member: handler.id, origin: handler.origin };
-      const { event, always } = handler.data;
+      const { always } = handler.data;
       for (const port of always.sends) {
-        const sentEvent = outputEvents.get(port) ?? event;
-        const argument = sentEvent === event ? param : `new ${naming.eventName(sentEvent)}()`;
         out.line(depth, ['await this.', elementLink(naming.outputName(typeId, port), portTarget('output', typeId, port)),
-          `(${argument});`], at);
+          `(${sent(handler.data.sent[port], param, naming)});`], at);
       }
       if (always.nextState) {
         out.line(depth, [`this.state = ${naming.stateEnumName(typeId)}.`, stateLink(naming, typeId, always.nextState.state), ';'],
@@ -184,8 +194,7 @@ function printComponentClass(out, unit, { naming }) {
   const typeId = unit.target.id;
   const methods = inputMethods(unit);
   const scope = { naming, typeId,
-    workloads: membersOfKind(unit, 'comment').filter(member => member.target.kind === 'workload'),
-    outputEvents: new Map(membersOfKind(unit, 'output').map(member => [member.data.port, member.data.event])) };
+    workloads: membersOfKind(unit, 'comment').filter(member => member.target.kind === 'workload') };
   const states = membersOfKind(unit, 'state');
   const claims = membersOfKind(unit, 'comment').filter(member => member.target.kind === 'style-claim');
   const unhandled = membersOfKind(unit, 'comment').filter(member => member.data.unhandled);
@@ -273,11 +282,13 @@ const bindingPrinters = {
       ...(options ? [`, ${options}`] : []), ');'];
   },
   attachment: (member, at) => {
-    const { connector, direction, endpoint, match } = member.data;
+    const { connector, direction, endpoint, match, event } = member.data;
     const roleTarget = member.refs.find(ref => ref.kind === 'role');
+    const options = [...(match === undefined ? [] : [[`match: ${JSON.stringify(match)}`]]),
+      ...(event === undefined ? [] : [['event: ', eventTypeLink(at.naming, event)]])];
     return [...at.occurrence('connector', connector), '.', elementLink(at.naming.targetName(roleTarget), roleTarget),
       '.attach(', ...at.end(endpoint, direction === 'input' ? 'output' : 'input'),
-      ...(match === undefined ? [] : [`, { match: ${JSON.stringify(match)} }`]), ');'];
+      ...(options.length ? [', { ', ...options.flatMap((option, index) => [index ? ', ' : '', ...option]), ' }'] : []), ');'];
   },
 };
 
@@ -387,7 +398,27 @@ function printPolicyClass(out, unit, { naming }) {
   out.line(0, ['}'], at);
 }
 
+/**
+ * An event type of the hierarchy: a class that extends its first parent, so that a guard tests it with `instanceof`. A
+ * TypeScript class has one base, so a type with further parents names them with the framework's `alsoIs`, after
+ * which `instanceof` holds for those parents too. A root carries the request class a guard and a match compare.
+ */
+function printEventType(out, unit, { naming }) {
+  const name = naming.eventName(unit.target.id);
+  const [first, ...further] = unit.data.parents;
+  const at = { member: unit.id };
+  if (first === undefined) {
+    out.line(0, [`class ${name} {`], { ...at, marked: true });
+    out.line(1, ['readonly requestClass?: string;'], at);
+    out.line(0, ['}'], at);
+  } else out.line(0, [`class ${name} extends `, eventTypeLink(naming, first), ' {}'], { ...at, marked: true });
+  if (further.length) {
+    out.line(0, [`alsoIs(${name}`, ...further.flatMap(parent => [', ', eventTypeLink(naming, parent)]), ');'], at);
+  }
+}
+
 const unitPrinters = {
+  'event-type': printEventType,
   'component-class': printComponentClass,
   'policy-class': printPolicyClass,
   'comment-block': printCommentBlock,

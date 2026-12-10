@@ -1,4 +1,4 @@
-import { namedConnectorProtocols, validateArchitecture } from './analysis.mjs';
+import { eventTypeOrder, namedConnectorProtocols, validateArchitecture } from './analysis.mjs';
 import { unusedId } from './diagram-edit-utils.mjs';
 import { portMismatch } from './diagram-port-contract.mjs';
 import { adaptConnectorEvent } from './connector-catalog.mjs';
@@ -67,10 +67,10 @@ function ensureValid(model) {
   if (issue) throw new Error(issue.message);
 }
 
-function requireConnectorMember(connector, role, member) {
+function requireConnectorMember(model, connector, role, member) {
   if (!['instance', 'assembly'].includes(member.item.kind)) throw new Error('Attach a connector role to a component or assembly port.');
   const issue = portMismatch(`Connector role ${connector.id}.${role.id}`, memberPortDirection(role.direction),
-    role.event, member.address, member.port);
+    role.event, member.address, member.port, eventTypeOrder(model));
   if (issue) throw new Error(issue);
 }
 
@@ -82,7 +82,7 @@ export function attachConnector(model, scope, from, to) {
   const authored = connectorRoles(model, instance).find(role => role.id === end.port.id);
   const role = ['instance', 'assembly'].includes(member.item.kind)
     ? adaptConnectorEvent(model, instance, authored, member.port.event) : authored;
-  requireConnectorMember(instance, role, member);
+  requireConnectorMember(model, instance, role, member);
   if (role.direction === 'input') {
     requireFreeNamedOutput(model, scope, member.address);
     const occupied = scope.connections.find(wire => wire.from === member.address);
@@ -103,7 +103,7 @@ export function diagramConnectorRewire(model, view, edge, end, member) {
   const scope = view.assembly ? model.assemblyLibrary.find(item => item.id === view.assembly) : model;
   const instance = occurrences(scope).find(row => row.id === edge.connectorId);
   const attachment = instance.attachments[edge.attachmentIndex];
-  requireConnectorMember(instance, connectorAttachmentRole(model, instance, attachment), member);
+  requireConnectorMember(model, instance, connectorAttachmentRole(model, instance, attachment), member);
   attachment.endpoint = member.address;
 }
 

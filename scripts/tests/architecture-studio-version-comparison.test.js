@@ -272,6 +272,15 @@ test('the fields of a redefined workload are named in the words of the editor', 
     'request class', 'output checks', 'output milestones']);
 });
 
+test('an arrival mix and a completion type are named as workload changes', async () => {
+  const { workloadDifferences } = await comparisonModule;
+  const reference = definition('uploads');
+  const mix = [{ event: 'SmallUpload', share: 0.8 }, { event: 'LargeUpload', share: 0.2 }];
+  assert.deepEqual(workloadDifferences(reference, { ...reference, mix, completionEvent: 'Stored' }), ['arrival mix', 'completion type']);
+  assert.deepEqual(workloadDifferences({ ...reference, mix }, { ...reference, mix: [mix[0], { ...mix[1], share: 0.25 }] }), ['arrival mix']);
+  assert.deepEqual(workloadDifferences({ ...reference, mix }, { ...reference, mix: structuredClone(mix) }), []);
+});
+
 test('watchdog rows appear only with their fields', async () => {
   const { comparisonTable } = await comparisonModule;
   const plain = comparisonTable(sketch().slice(0, 2));

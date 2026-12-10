@@ -107,6 +107,8 @@ const conventions = {
     stateEnumName: className => `${className}State`,
     // A class's file: a header named in snake case.
     fileName: className => `${snakeCase(className)}.hpp`,
+    // The constant that states an event type of the hierarchy to the framework, beside its struct (`declare_event`).
+    declarationName: eventName => `${eventName}Declared`,
   },
 };
 
@@ -262,13 +264,14 @@ function roleScopes(codeModel, naming, reservedConnector) {
  * The naming table of one design in one language, built once from its code model.
  * @param {string} language
  * @param {{ units: import('../code-model.mjs').Unit[] }} codeModel
- * @param {{ module?: string[], member?: string[], wiring?: string[], connector?: string[] }} reserved Names the
- *   language and the framework's members already use: at module level, the language's own (such as Python's `Enum`,
- *   never a framework class); inside every component and assembly class (such as `after`); among the locals of the
- *   system's wiring (such as `platform`); and as public members of the framework's connector class, beside a
- *   connector's roles (such as `offer`).
+ * @param {{ module?: string[], hierarchy?: string[], member?: string[], wiring?: string[], connector?: string[] }} reserved
+ *   Names the language and the framework's members already use: at module level, the language's own (such as Python's
+ *   `Enum`, never a framework class), and those reserved only in a design that declares event types (`hierarchy`,
+ *   such as Python's `Exception`), so that a design without a hierarchy keeps the names it always had; inside every
+ *   component and assembly class (such as `after`); among the locals of the system's wiring (such as `platform`); and
+ *   as public members of the framework's connector class, beside a connector's roles (such as `offer`).
  * @returns {{ typeName: (typeId: string) => string, eventName: (event: string) => string,
- *   stateEnumName: (typeId: string) => string, outputName: (typeId: string, port: string) => string,
+ *   stateEnumName: (typeId: string) => string, declarationName: (event: string) => string|undefined, outputName: (typeId: string, port: string) => string,
  *   handlerName: (handlerId: string) => string, handlerFor: (typeId: string, input: string) => string|null,
  *   inputField: (typeId: string, input: string) => string|null,
  *   constantName: (typeId: string, state: string) => string, targetName: (target: object) => string|null,
@@ -281,13 +284,17 @@ function roleScopes(codeModel, naming, reservedConnector) {
  *   frameworkClass: (concept: string) => { qualifier: string, name: string },
  *   frameworkName: (className: string) => string, local: ReturnType<typeof names> }}
  */
-export function designNames(language, codeModel, { module: reservedModule = [], member: reservedMembers = [],
-  wiring: reservedLocals = [], connector: reservedConnector = [] } = {}) {
+export function designNames(language, codeModel, { module: alwaysReserved = [], hierarchy: reservedInHierarchy = [],
+  member: reservedMembers = [], wiring: reservedLocals = [], connector: reservedConnector = [] } = {}) {
   const naming = names(language);
   const classes = componentClasses(codeModel);
   const typeIds = classes.map(unit => unit.target.id);
   const stateful = classes.filter(unit => membersOfKind(unit, 'state').length);
-  const events = eventsOf(classes);
+  // The event types of the hierarchy that no port carries follow, so that declaring one renames no earlier name.
+  const declaredEvents = codeModel.units.filter(unit => unit.kind === 'event-type').map(unit => unit.target.id);
+  const reservedModule = [...alwaysReserved, ...(declaredEvents.length ? reservedInHierarchy : [])];
+  const portEvents = eventsOf(classes);
+  const events = [...portEvents, ...declaredEvents.filter(event => !portEvents.includes(event))];
   const classNames = typeIds.map(naming.typeName);
   const proposedEnums = stateful.map(unit => naming.typeName(conventions[language].stateEnumName(
     classNames[typeIds.indexOf(unit.target.id)])));
@@ -308,12 +315,19 @@ export function designNames(language, codeModel, { module: reservedModule = [], 
   const typeNames = new Map(typeIds.map((id, index) => [id, moduleNames[index]]));
   const enumNames = new Map(stateful.map((unit, index) => [unit.target.id, moduleNames[typeIds.length + index]]));
   const eventNames = new Map(events.map((event, index) => [event, moduleNames[typeIds.length + stateful.length + index]]));
+  // Each declaration's name comes after every other module-level name, so it renames none of them.
+  const { declarationName } = conventions[language];
+  const proposedDeclarations = declarationName ? declaredEvents.map(event => declarationName(eventNames.get(event))) : [];
+  const declarationNames = new Map(naming.unique([...reservedModule, ...moduleNames, ...proposedDeclarations])
+    .slice(reservedModule.length + moduleNames.length).map((name, index) => [declaredEvents[index], name]));
   const scopes = new Map(classes.map(unit => [unit.target.id, classScope(unit, naming, reservedMembers)]));
   const roles = roleScopes(codeModel, naming, reservedConnector);
   const table = {
     typeName: typeId => typeNames.get(typeId) ?? naming.typeName(typeId),
     eventName: event => eventNames.get(event ?? placeholderEvent) ?? naming.typeName(event ?? placeholderEvent),
     stateEnumName: typeId => enumNames.get(typeId),
+    /** The constant that declares an event type of the hierarchy, where the language has one (C++); else undefined. */
+    declarationName: event => declarationNames.get(event),
     outputName: (typeId, port) => scopes.get(typeId)?.outputs.get(port) ?? naming.memberName(port),
     handlerName: handlerId => scopes.get(parseCodeTarget({ kind: 'handler', id: handlerId })?.type)?.handlers.get(handlerId),
     /** The method an input port is bound to, which tries its handlers; null when no handler handles the input. */
@@ -358,6 +372,7 @@ export function designNames(language, codeModel, { module: reservedModule = [], 
     },
     'assembly-definition': target => table.assemblyName(target.id),
     'connector-type': target => table.connectorTypeName(target.id),
+    'event-type': target => table.eventName(target.id),
     /** A routing attachment is named by the class of its inline policy; a built-in one has no name of the design. */
     route: target => policyNames.get(target.id) ?? null,
   };

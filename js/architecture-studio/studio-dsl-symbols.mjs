@@ -1,4 +1,5 @@
-import { namedConnectorProtocols, routingLibrary, styleProfiles } from './analysis.mjs';
+import { eventTypeOrder, namedConnectorProtocols, routingLibrary, styleProfiles } from './analysis.mjs';
+import { eventsMeet } from './diagram-port-contract.mjs';
 import { implicitSiteId } from './network-profiles.mjs';
 import { keyword } from './studio-dsl-schema.mjs';
 
@@ -61,6 +62,14 @@ function readStructure(note) {
   };
 }
 
+const names = tokens => tokens.filter(token => !token.incomplete && (token.kind === 'word' || token.kind === 'string')).map(token => token.value);
+
+/** `Event X Is A, B;`: the declared type and its parents. */
+function eventDeclaration(note) {
+  const [id, is, ...parents] = names(note.args);
+  return { id, parents: keyword(is, 'Is') ? parents : [] };
+}
+
 function connectorType(note) {
   return {
     id: value(note),
@@ -82,8 +91,9 @@ function modelSymbols(model, root) {
   const connectorTypes = byId(library ? children(library, 'ConnectorType').map(connectorType) : model.connectorTypes);
   if (is(note, 'Behavior') && value(note)) types.set(value(note), componentType(note));
   if (is(note, 'Representation') && value(note)) definitions.set(value(note), readStructure(note));
+  const eventTypes = library ? children(library, 'Event').map(eventDeclaration).filter(declaration => declaration.id) : model.eventTypes;
   return {
-    types, definitions, connectorTypes, rootScope,
+    types, definitions, connectorTypes, rootScope, eventTypes,
     hosts: deployment && value(deployment) === undefined ? ids(deployment, 'Host') : model.hosts.map(host => host.id),
     sites: [...new Set([implicitSiteId, ...(deployment && value(deployment) === undefined ? ids(deployment, 'Site')
       : (model.sites ?? []).map(site => site.id))])],
@@ -124,12 +134,13 @@ function pathRecords(catalog) {
 
 const qualified = (path, id) => [...path, id].join('/');
 const options = (names, detail) => [...new Set(names.filter(Boolean))].map(label => ({ label, detail }));
-const portOptions = (ports, direction, event) => [...ports].flatMap(([label, port]) => (
-  (!direction || port.direction === direction) && (!event || port.event === event)
+/** The ports of `direction` that can meet an end carrying `event` (any port when no event is given), by the order. */
+const portOptions = (ports, direction, event, order) => [...ports].flatMap(([label, port]) => (
+  (!direction || port.direction === direction) && (!event || eventsMeet(order, port.direction, event, port.event))
     ? [{ label, detail: `${port.direction === 'input' ? 'Input' : 'Output'} · ${port.event}` }] : []
 ));
 
-function attachmentCandidates(scope, ports, node, parent, completingRole, connectorTypes) {
+function attachmentCandidates(scope, ports, node, parent, completingRole, connectorTypes, order) {
   const endpoint = value(node);
   const role = value(node, 2);
   const inConnector = is(parent, 'Connector');
@@ -147,23 +158,63 @@ function attachmentCandidates(scope, ports, node, parent, completingRole, connec
   const connector = scope.connections.find(link => link.id === connectorId);
   if (!completingRole) {
     const knownRole = namedScopes.find(candidate => candidate.label === role);
-    if (knownRole) return portOptions(ports, knownRole.direction, knownRole.event);
+    if (knownRole) return portOptions(ports, knownRole.direction, knownRole.event, order);
     const explicitSide = role?.split('.')[1];
     const available = ['source', 'destination'].filter(side => !isTaken(connector ?? {}, side));
     const side = ['source', 'destination'].includes(explicitSide) ? explicitSide :
       (connector && available.length === 1 ? available[0] : undefined);
-    return portOptions(ports, side && roleDirection(side), connector && side && oppositePort(connector, side)?.event);
+    return portOptions(ports, side && roleDirection(side), connector && side && oppositePort(connector, side)?.event, order);
   }
   const known = ports.get(endpoint);
-  const namedOptions = namedScopes.filter(candidate => !known || (known.direction === candidate.direction && known.event === candidate.event))
+  const namedOptions = namedScopes.filter(candidate => !known
+    || (known.direction === candidate.direction && eventsMeet(order, candidate.direction, candidate.event, known.event)))
     .map(candidate => ({ label: candidate.label, detail: `Connector role · ${candidate.event}` }));
   const legacyOptions = (inConnector ? [connector].filter(Boolean) : scope.connections).flatMap(link =>
     (known ? [roleSide(known.direction)] : ['source', 'destination']).flatMap(side => {
       const peer = oppositePort(link, side);
-      return !isTaken(link, side) && (!known || !peer || known.event === peer.event)
+      return !isTaken(link, side) && (!known || !peer || eventsMeet(order, known.direction, peer.event, known.event))
         ? options([`${link.id}.${side}`], `Connector ${side}`) : [];
     }));
   return [...namedOptions, ...legacyOptions];
+}
+
+/** The event type order of the draft's declarations, component types, assemblies and connector types. */
+function catalogOrder({ types, definitions, connectorTypes, eventTypes }) {
+  return eventTypeOrder({
+    eventTypes, types: [...types.values()], assemblyLibrary: [...definitions.values()], connectorTypes: [...connectorTypes.values()],
+  });
+}
+
+/**
+ * The event types valid where `node` names one: a send offers the output's subtypes, a rule guard the types that can
+ * occur together with the input's, a mix the target's type and its subtypes, an output filter the types that can occur
+ * at the output, and a parent any type that would not make a cycle.
+ */
+function eventTypeChoices(catalog, local, node, parent, rootPorts, order) {
+  const portEvent = (ports, id) => ports?.find(port => port.id === id)?.event;
+  const atOutput = endpoint => {
+    const event = rootPorts().get(endpoint)?.event;
+    return event === undefined ? order.types : order.types.filter(type => order.canOccurTogether(type, event));
+  };
+  if (is(node, 'Emit')) {
+    const event = portEvent(local?.outputs, value(node));
+    return event === undefined ? order.types : order.subtypes(event);
+  }
+  if (is(node, 'Is')) {
+    const event = portEvent(local?.inputs, value(parent));
+    return event === undefined ? order.types : order.types.filter(type => order.canOccurTogether(type, event));
+  }
+  if (is(node, 'Mix')) {
+    const event = rootPorts().get(value(child(parent, 'Target')))?.event;
+    return event === undefined ? order.types : [event, ...order.subtypes(event)];
+  }
+  if (is(node, 'Completion')) return atOutput(value(node));
+  if (is(node, 'Observe')) return atOutput(value(node, 2));
+  if (is(node, 'Event')) {
+    const declared = value(node);
+    return order.types.filter(type => !declared || !order.isA(type, declared));
+  }
+  return order.types;
 }
 
 function routeNames(policy, operation, position) {
@@ -177,6 +228,7 @@ export function visibleDslSymbols({ model, view, root, parent, node }) {
   let rootPorts;
   let scopePorts;
   let paths;
+  let order;
   return domain => {
     catalog ??= modelSymbols(model, root);
     const { types, definitions, connectorTypes, hosts, sites, workloads, rootScope } = catalog;
@@ -188,6 +240,7 @@ export function visibleDslSymbols({ model, view, root, parent, node }) {
     const style = enclosing(parent, 'Style');
     const stylePath = value(child(style, 'InAssembly'));
     const policy = enclosing(parent, 'Policy');
+    const events = () => (order ??= catalogOrder(catalog));
     const pathNames = (kind, accept = () => true) => (paths ??= pathRecords(catalog))
       .filter(record => record.kind === kind && accept(record.entry, record.path)).map(record => qualified(record.path, record.entry.id));
 
@@ -209,16 +262,17 @@ export function visibleDslSymbols({ model, view, root, parent, node }) {
       case 'localInput': return options(local?.inputs.map(port => port.id) ?? [], 'Input port');
       case 'localOutput': return options(local?.outputs.map(port => port.id) ?? [], 'Output port');
       case 'state': return options(local?.states ?? [], 'State');
-      case 'event': return options([...types.values(), ...definitions.values()]
-        .flatMap(type => [...type.inputs, ...type.outputs].map(port => port.event)), 'Event type');
+      case 'event': return options([...(catalog.eventTypes ?? []).map(declaration => declaration.id),
+        ...[...types.values(), ...definitions.values()].flatMap(type => [...type.inputs, ...type.outputs].map(port => port.event))], 'Event type');
+      case 'eventType': return options(eventTypeChoices(catalog, local, node, parent, () => rootPorts ??= endpoints(rootScope, catalog), events()), 'Event type');
       case 'requestClass': return options([...workloads.map(workload => workload.requestClass),
         ...[...types.values()].flatMap(type => type.handlers.map(handler => handler.requestClass))], 'Request class');
       case 'inputEndpoint': return portOptions(rootPorts ??= endpoints(rootScope, catalog), 'input');
       case 'outputEndpoint': return portOptions(rootPorts ??= endpoints(rootScope, catalog), 'output');
-      case 'boundaryInput': return portOptions(scopePorts ??= endpoints(scope, catalog), 'input', value(node, 2));
-      case 'boundaryOutput': return portOptions(scopePorts ??= endpoints(scope, catalog), 'output', value(node, 2));
+      case 'boundaryInput': return portOptions(scopePorts ??= endpoints(scope, catalog), 'input', value(node, 2), events());
+      case 'boundaryOutput': return portOptions(scopePorts ??= endpoints(scope, catalog), 'output', value(node, 2), events());
       case 'attachmentEndpoint':
-      case 'connectorRole': return attachmentCandidates(scope, scopePorts ??= endpoints(scope, catalog), node, parent, domain === 'connectorRole', connectorTypes);
+      case 'connectorRole': return attachmentCandidates(scope, scopePorts ??= endpoints(scope, catalog), node, parent, domain === 'connectorRole', connectorTypes, events());
       case 'assemblyHostRole': {
         const definition = definitions.get(value(enclosing(parent, 'Assembly'), 2));
         return options(definition?.hostRoles ?? [], 'Host role');

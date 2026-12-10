@@ -1,5 +1,6 @@
 import { diagramSnapshot } from './diagram-model.mjs';
 import { availabilityViewOf, isMonitoringElement } from './monitoring-filter.mjs';
+import { withArticle } from './event-type-edits.mjs';
 
 const resultLimit = 24;
 const kinds = {
@@ -7,7 +8,7 @@ const kinds = {
   'connector-instance': 'Connector', 'connector-type': 'Connector type', connection: 'Connection',
   'connector-attachment': 'Attachment', 'network-link': 'Device link', input: 'Input', output: 'Output',
   'workload-target': 'Workload input', 'workload-completion': 'Workload completion', 'workload-assertion': 'Output check',
-  'state-change': 'State change', 'network-settings': 'Network settings',
+  'state-change': 'State change', 'network-settings': 'Network settings', 'event-type': 'Event type', generalization: 'Generalization',
 };
 
 function locationsIn(model, view, scope) {
@@ -18,7 +19,7 @@ function locationsIn(model, view, scope) {
     const caption = [kind, scope, detail].filter(Boolean).join(' · ');
     entries.push({
       name, caption, target: { view, id: item.id, ...selection },
-      text: [name, caption, item.record.id, item.label].join(' ').toLowerCase(),
+      text: [name, caption, item.record.id, item.label].filter(Boolean).join(' ').toLowerCase(),
     });
   };
 
@@ -36,7 +37,9 @@ function locationsIn(model, view, scope) {
   const address = ({ node, port }) => `${names.get(node)}.${port}`;
   for (const item of edges) {
     if (item.readOnly || item.presentation === 'containment') continue;
-    add(`${address(item.from)} → ${address(item.to)}`, kinds[item.kind] ?? item.kind, item, { kind: 'edge' }, item.record.id);
+    // A generalization reads as the sentence it states, TimedOut is a Failed.
+    const name = item.kind === 'generalization' ? `${item.record.type} is ${withArticle(item.record.parent)}` : `${address(item.from)} → ${address(item.to)}`;
+    add(name, kinds[item.kind] ?? item.kind, item, { kind: 'edge' }, item.record.id);
   }
   return entries;
 }

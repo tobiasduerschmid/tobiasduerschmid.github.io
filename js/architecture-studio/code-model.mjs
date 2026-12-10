@@ -6,6 +6,7 @@
 // watchdog's Watch and a component's Heartbeat routines from code-watch.mjs.
 // Members hold model facts only; every syntax and idiom decision belongs to a printer in code-printers/.
 // `codeFocus` says, per kind of target, which unit a Code view shows and which of its lines are the element's own.
+import { eventTypeOrder } from './analysis.mjs';
 import { alternativeComments, emptyElementComment } from './code-comments.mjs';
 import {
   codeModelTarget, codeTargetKey, handlerTarget, outcomeTarget, parseCodeTarget, portTarget, stateTarget, timerTarget, typeTarget,
@@ -31,17 +32,21 @@ export { enforcingRoles } from './code-style-roles.mjs';
  *   |'periodic',
  *   target: CodeTarget, origin: Origin, refs: CodeTarget[], data: object }} Member
  * @typedef {{ id: string, kind: 'component-class'|'assembly-class'|'wiring'|'connector-class'|'policy-class'
- *   |'comment-block', name: string, base: { concept: string, origin?: Origin }|null, target: CodeTarget,
+ *   |'comment-block'|'event-type', name: string, base: { concept: string, origin?: Origin }|null, target: CodeTarget,
  *   origin: Origin, members: Member[], data?: object }} Unit
  * `data` holds the facts of the unit itself: an assembly class's host roles and boundary ports (each port with the
- * `id` its lines carry as their `part`), the hosts of the system's wiring, an inline policy's steps, a comment block's heading. A base class from a style role carries the
+ * `id` its lines carry as their `part`), the hosts of the system's wiring, an inline policy's steps, a comment block's
+ * heading, an event type's parents (`parents`, as declared; `ordered`, in the design's one order of event types, each
+ * more specific type before the types it is). A base class from a style role carries the
  * style origin that decided it. A comment block (a style claim's reading) has comment members whose `data.lines` are
  * lines of segments: strings, `{ target }` (the name of a model element) and `{ concept }` (a framework class).
  * @typedef {{ id: string, blocks: { title: string, unit: Unit, members: string[] }[], framework: FrameworkShown[] }} TacticView
  * One recorded tactic: the design's code before and after it, in pairs of titled blocks, each with the lines it
  * starts from or adds and changes in focus.
- * @typedef {{ units: Unit[], connectorTypes: ReturnType<typeof connectorTypeFacts>, tactics: TacticView[] }} CodeModel
+ * @typedef {{ units: Unit[], connectorTypes: ReturnType<typeof connectorTypeFacts>, tactics: TacticView[],
+ *   eventOrder: object }} CodeModel
  * `connectorTypes` holds the facts of every Library connector type, also of catalog types, which have no unit.
+ * `eventOrder` is the design's event type order (`eventTypeOrder(model)`), which says which type is a which.
  * @typedef {{ concept: string, parameters?: object, focus?: string[] }} FrameworkShown A framework class a Code
  *   view shows after the design's code: with the design's values for it (document names), or with the parts of
  *   the class in focus (a composition step's element concept, or `connector-role:{role id}`).
@@ -64,14 +69,40 @@ function statesOf(type) {
   return [...new Set([...(type.states ?? []), ...named.filter(Boolean)])];
 }
 
-function alternatives(type, handlerIndex, handler) {
+/**
+ * How a handler sends on an output, which the code states as it is fixed when the code is written: the type it sends
+ * (`as`) and how (`how`). The engine sends an outcome's stated type, else the handled message itself when it is one of
+ * the output's type, else a new message of the output's type (event-types.ts, `sentEventType`). The handled message is
+ * of the handler's guard type or a subtype of it (`handled`), and the code names it by its input's type. So a send is
+ * `item` (the handled item passes on as it is), `cast` (it passes on, named as the output's type), `new` (a new event of
+ * `as`), or `either` (the handled item when it is an `as`, else a new one). `hierarchy` says that `as` is declared in
+ * the design's event type hierarchy, where the code may declare it otherwise than a plain event class.
+ * @returns {{ as: string, how: 'item'|'cast'|'new'|'either', hierarchy?: true }}
+ */
+function sendOf(order, { handled, inputEvent }, outputEvent, sentAs) {
+  const inHierarchy = event => order.declared && order.parents(event).length + order.subtypes(event).length > 0;
+  const fact = (as, how) => ({ as, how, ...(inHierarchy(as) && { hierarchy: true }) });
+  if (sentAs !== undefined) return fact(sentAs, 'new');
+  if (outputEvent === undefined || outputEvent === inputEvent) return fact(outputEvent ?? inputEvent, 'item');
+  if (handled !== undefined && order.isA(handled, outputEvent)) {
+    return fact(outputEvent, inputEvent !== undefined && order.isA(inputEvent, outputEvent) ? 'item' : 'cast');
+  }
+  return fact(outputEvent, handled !== undefined && order.canOccurTogether(handled, outputEvent) ? 'either' : 'new');
+}
+
+function alternatives(type, handlerIndex, handler, order) {
   const comments = alternativeComments(handler.outcomes);
+  const inputEvent = type.inputs.find(port => port.id === handler.input)?.event;
+  const handling = { handled: handler.event ?? inputEvent, inputEvent };
+  const outputEvent = port => type.outputs.find(item => item.id === port)?.event;
   return handler.outcomes.map((outcome, index) => ({
     id: codeTargetKey(outcomeTarget(type.id, handlerIndex, index)),
     target: outcomeTarget(type.id, handlerIndex, index),
     probability: outcome.probability,
     durationMs: outcome.durationMs,
     emit: outcome.emit,
+    sent: Object.fromEntries(outcome.emit.map(port => [port, sendOf(order, handling, outputEvent(port), outcome.emitAs?.[port])])),
+    ...(outcome.emitAs && { emitAs: outcome.emitAs }),
     ...(outcome.nextState && { nextState: outcome.nextState }),
     timers: (outcome.timers ?? []).map((timer, timerIndex) => ({
       id: codeTargetKey(timerTarget(type.id, handlerIndex, index, timerIndex)),
@@ -84,8 +115,8 @@ function alternatives(type, handlerIndex, handler) {
 }
 
 /**
- * What every alternative of a handler does, which its stub states as code: the sends all of them make, a state move
- * they share, and the timers each sets alike. What only some alternatives do stays in their comments, so no printed
+ * What every alternative of a handler does, which its stub states as code: the sends all of them make on the same
+ * output as the same type, a state move they share, and the timers each sets alike. What only some alternatives do stays in their comments, so no printed
  * statement claims to run when only one alternative does it. With a single alternative its lines carry its outcome
  * (`part`) and each timer, so that their focus is the statements themselves.
  */
@@ -93,7 +124,8 @@ function commonEffects(alternatives) {
   if (!alternatives.length) return { sends: [], timers: [] };
   const [first, ...rest] = alternatives;
   const single = rest.length === 0;
-  const sends = [...new Set(first.emit)].filter(port => rest.every(other => other.emit.includes(port)));
+  const sameSend = (other, port) => other.emit.includes(port) && other.emitAs?.[port] === first.emitAs?.[port];
+  const sends = [...new Set(first.emit)].filter(port => rest.every(other => sameSend(other, port)));
   const moves = first.nextState !== undefined && rest.every(other => other.nextState === first.nextState);
   const sameTimer = (left, right) => left.input === right.input && left.delayMs === right.delayMs;
   const timers = first.timers.filter(timer => rest.every(other => other.timers.some(each => sameTimer(each, timer))));
@@ -105,20 +137,45 @@ function commonEffects(alternatives) {
 }
 
 /**
- * How specific a handler's guard is, as the engine ranks it (simulator.ts, `specificity`): a state counts two, a
- * request class one. The engine tries an input's handlers from the most specific down, the authored order kept among
- * equals, and the first whose guard holds takes the item; none holding rejects it.
+ * How deep an event type sits in the design's hierarchy: 0 for a root, else one more than its deepest parent. A proper
+ * subtype is always deeper than the types it is.
  */
-const specificity = handler => 2 * Number(handler.state !== undefined) + Number(handler.requestClass !== undefined);
-export const sameGuard = (left, right) => left.state === right.state && left.requestClass === right.requestClass;
-
-/** The authored indexes of the handlers of one input, in the order the engine tries them. */
-export function tryingOrder(type, input) {
-  const indexes = type.handlers.map((handler, index) => index).filter(index => type.handlers[index].input === input);
-  return indexes.sort((first, second) => specificity(type.handlers[second]) - specificity(type.handlers[first]));
+function eventDepth(order, event, seen = new Set()) {
+  if (seen.has(event)) return 0;
+  seen.add(event);
+  return Math.max(-1, ...order.parents(event).map(parent => eventDepth(order, parent, seen))) + 1;
 }
 
-function handlerMember(type, handler, index, shadowedBy) {
+/**
+ * How specific a handler's guard is, as the engine chooses (rule-choice.ts): a state guard first, then the most
+ * specific event type (any event guard before none, a subtype before the types it is), then a request class. Tried
+ * in this order, the authored order kept among equals, the first handler whose guard holds is the one the engine
+ * chooses for every message whose type no two unrelated event guards both admit, which validation ensures; none
+ * holding rejects it.
+ */
+const specificity = (handler, order) => [Number(handler.state !== undefined),
+  handler.event === undefined ? 0 : 1 + eventDepth(order, handler.event), Number(handler.requestClass !== undefined)];
+/** Sorts the more specific of two rankings first. */
+function moreSpecific(left, right) {
+  const index = left.findIndex((value, at) => value !== right[at]);
+  return index < 0 ? 0 : right[index] - left[index];
+}
+
+/** Whether two handlers have the same guard, so that the one tried later is never chosen. */
+export const sameGuard = (left, right) => left.state === right.state && left.requestClass === right.requestClass
+  && left.event === right.event;
+
+/**
+ * The authored indexes of the handlers of one input, in the order the engine tries them.
+ * @param {object} order The design's event type order (`eventTypeOrder(model)`); without it, the type's own.
+ */
+export function tryingOrder(type, input, order = eventTypeOrder({ types: [type] })) {
+  const indexes = type.handlers.map((handler, index) => index).filter(index => type.handlers[index].input === input);
+  return indexes.sort((first, second) => moreSpecific(specificity(type.handlers[first], order),
+    specificity(type.handlers[second], order)));
+}
+
+function handlerMember(type, handler, index, shadowedBy, order) {
   const sends = [...new Set(handler.outcomes.flatMap(outcome => outcome.emit))];
   const nextStates = handler.outcomes.map(outcome => outcome.nextState).filter(Boolean);
   const timerInputs = handler.outcomes.flatMap(outcome => (outcome.timers ?? []).map(timer => timer.input));
@@ -127,17 +184,23 @@ function handlerMember(type, handler, index, shadowedBy) {
     ...sends.map(port => portTarget('output', type.id, port)),
     ...[handler.state, ...nextStates].filter(Boolean).map(state => stateTarget(type.id, state)),
     ...timerInputs.map(input => portTarget('input', type.id, input)),
+    ...(handler.event === undefined ? [] : [{ kind: 'event-type', id: handler.event }]),
   ]);
-  const stated = alternatives(type, index, handler);
+  const stated = alternatives(type, index, handler, order);
+  // A handler tried after one with the same guard is never chosen: nothing of it runs.
+  const always = shadowedBy ? { sends: [], timers: [] } : commonEffects(stated);
   return member('handler', handlerTarget(type.id, index), {
     input: handler.input,
     event: type.inputs.find(port => port.id === handler.input)?.event,
     index,
     ...(handler.state && { state: handler.state }),
+    // The event guard: the handler takes only a message of this type or a subtype of it.
+    ...(handler.event && { is: handler.event }),
     ...(handler.requestClass && { requestClass: handler.requestClass }),
     sends,
-    // A handler tried after one with the same guard is never chosen: nothing of it runs.
-    always: shadowedBy ? { sends: [], timers: [] } : commonEffects(stated),
+    always,
+    // How each send of `always` sends (`sendOf`), alike in every alternative.
+    sent: Object.fromEntries(always.sends.map(port => [port, stated[0].sent[port]])),
     ...(shadowedBy && { shadowedBy }),
     alternatives: stated,
   }, refs);
@@ -147,12 +210,12 @@ function handlerMember(type, handler, index, shadowedBy) {
  * An input port that handlers handle: the one method the wiring binds the port to, which tries its handlers in the
  * engine's order (`handlers`, by member id), followed by those handlers.
  */
-function inputMembers(type, input) {
-  const order = tryingOrder(type, input);
+function inputMembers(type, input, order) {
+  const trying = tryingOrder(type, input, order);
   const id = index => codeTargetKey(handlerTarget(type.id, index));
-  const handlers = order.map((index, position) => {
-    const earlier = order.slice(0, position).find(other => sameGuard(type.handlers[other], type.handlers[index]));
-    return handlerMember(type, type.handlers[index], index, earlier === undefined ? undefined : id(earlier));
+  const handlers = trying.map((index, position) => {
+    const earlier = trying.slice(0, position).find(other => sameGuard(type.handlers[other], type.handlers[index]));
+    return handlerMember(type, type.handlers[index], index, earlier === undefined ? undefined : id(earlier), order);
   });
   const port = member('input', portTarget('input', type.id, input), {
     input, event: type.inputs.find(item => item.id === input)?.event, handlers: handlers.map(item => item.id),
@@ -173,8 +236,9 @@ const withLists = type => ({ ...type, inputs: type.inputs ?? [], outputs: type.o
  * A component type's class. A watchdog type extends its method's framework watchdog, and its Watch is a member; the
  * Watch takes in its input itself, so that input is no unhandled port. Each Heartbeat routine is a periodic member.
  * @param {object} model The effective design, which says which watchdog a heartbeat output is attached to.
+ * @param {object} order The design's event type order, which ranks event guards and says what a send sends.
  */
-function componentClass(model, type, extraMembers = []) {
+function componentClass(model, type, order, extraMembers = []) {
   const initial = type.initialState;
   const handled = new Set([...type.handlers.map(handler => handler.input), ...(type.watch ? [type.watch.input] : [])]);
   return {
@@ -191,7 +255,7 @@ function componentClass(model, type, extraMembers = []) {
         return member('output', portTarget('output', type.id, port.id), { port: port.id, event: port.event, ...(routing && { routing }) });
       }),
       // Each handled input in the order of its first handler, its method before its handlers.
-      ...[...new Set(type.handlers.map(handler => handler.input))].flatMap(input => inputMembers(type, input)),
+      ...[...new Set(type.handlers.map(handler => handler.input))].flatMap(input => inputMembers(type, input, order)),
       ...type.inputs.filter(port => !handled.has(port.id)).map(port => unhandledInputMember(type, port)),
       ...watchMembers(type),
       ...heartbeatMembers(model, type),
@@ -228,13 +292,13 @@ function withStyles(unit, decisions) {
 }
 
 /** The units of the design that the first `count` applications leave, and what each of them touched. */
-function designAt(model, applications, sources, count) {
+function designAt(model, applications, sources, count, order) {
   const { model: effective, origins, replicaOf, touched } = applyTactics(model, applications.slice(0, count), sources);
   const types = (effective.types ?? []).map(withLists);
   const workloads = workloadMembers(effective, typeId => types.find(type => type.id === typeId));
   const decisions = styleDecisions(model, effective, replicaOf);
   const units = [
-    ...types.map(type => componentClass(effective, type, workloads.get(type.id))),
+    ...types.map(type => componentClass(effective, type, order, workloads.get(type.id))),
     ...connectorClasses(effective),
     ...types.flatMap(policyClasses),
     ...(effective.assemblyLibrary ?? []).map(definition => assemblyClass(effective, definition)),
@@ -275,7 +339,41 @@ function tacticView(model, before, after, index) {
 }
 
 /**
- * The units of a design's code: a class per component type, a class per customized connector type, a class per
+ * The event types the design's code declares: every type the design declares and every parent it names, which the
+ * Components view shows as the hierarchy. A design that declares none has none, and its code names its event types only.
+ * Parents come before their children (`topological`); `generalFirst` reverses that for a class's list of parents,
+ * which follows one order for the whole design, each type before the types it is, so that every language that reads
+ * the list in order (Python's method resolution order) finds one consistent order. Ties keep the design's order.
+ */
+function hierarchyTypes(model, order) {
+  const declared = list(model.eventTypes).map(declaration => declaration.id);
+  const shown = [...new Set([...declared, ...declared.flatMap(type => order.parents(type))])];
+  const children = type => shown.filter(other => order.parents(other).includes(type));
+  /** Repeatedly takes the first type whose `before` types are all taken. */
+  const layered = before => {
+    const placed = [];
+    while (placed.length < shown.length) {
+      const next = shown.find(type => !placed.includes(type) && before(type).every(other => placed.includes(other) || !shown.includes(other)));
+      placed.push(next ?? shown.find(type => !placed.includes(type)));
+    }
+    return placed;
+  };
+  const specificFirst = layered(children);
+  return layered(type => order.parents(type)).map(type => ({ type, parents: order.parents(type),
+    ordered: [...order.parents(type)].sort((left, right) => specificFirst.indexOf(left) - specificFirst.indexOf(right)) }));
+}
+
+/** The declaration of each event type of the hierarchy, in the order a language declares them: parents first. */
+function eventTypeUnits(model, order) {
+  return hierarchyTypes(model, order).map(({ type, parents, ordered }) => {
+    const target = { kind: 'event-type', id: type };
+    return { id: codeTargetKey(target), kind: 'event-type', name: type, base: null, target, origin: authored,
+      data: { parents, ordered }, members: [] };
+  });
+}
+
+/**
+ * The units of a design's code: a declaration per event type of its hierarchy, a class per component type, a class per customized connector type, a class per
  * inline routing policy, a class per assembly definition, the system's wiring, and a comment block per style claim;
  * and per recorded tactic, the code before and after it.
  * @param {object} model The authored design document.
@@ -287,12 +385,14 @@ function tacticView(model, before, after, index) {
 export function buildCodeModel(model, inspection) {
   const applications = inspection?.applications ?? [];
   const sources = inspection?.assemblySourceMap;
-  const designs = applications.map((_, count) => designAt(model, applications, sources, count));
-  const final = designAt(model, applications, sources, applications.length);
+  const order = eventTypeOrder(model);
+  const designs = applications.map((_, count) => designAt(model, applications, sources, count, order));
+  const final = designAt(model, applications, sources, applications.length, order);
   designs.push(final);
   return {
-    units: [...final.units, ...styleClaimUnits(model, final.units, final.decisions)],
+    units: [...eventTypeUnits(model, order), ...final.units, ...styleClaimUnits(model, final.units, final.decisions)],
     connectorTypes: connectorTypeFacts(final.model),
+    eventOrder: order,
     tactics: applications.map((_, index) => tacticView(model, designs[index], designs[index + 1], index)),
   };
 }
@@ -357,6 +457,14 @@ const tacticFocusByKind = {
     if (!view) return null;
     const [first, ...rest] = view.blocks;
     return { unit: first.unit, title: first.title, members: first.members, also: rest, framework: view.framework };
+  },
+};
+
+/** An event type of the hierarchy: its declaration. A type only ports carry has no declaration of the design's own. */
+const eventTypeFocusByKind = {
+  'event-type'(codeModel, target) {
+    const unit = codeModel.units.find(item => item.kind === 'event-type' && item.target.id === target.id);
+    return unit ? { unit, members: [unit.id] } : null;
   },
 };
 
@@ -469,7 +577,8 @@ const wiringFocusByKind = {
  */
 export function codeFocus(codeModel, scopedTarget) {
   const target = codeModelTarget(scopedTarget);
-  for (const byKind of [wiringFocusByKind, connectorFocusByKind, routingFocusByKind, styleFocusByKind, tacticFocusByKind]) {
+  for (const byKind of [eventTypeFocusByKind, wiringFocusByKind, connectorFocusByKind, routingFocusByKind, styleFocusByKind,
+    tacticFocusByKind]) {
     if (!Object.hasOwn(byKind, target.kind)) continue;
     const found = byKind[target.kind](codeModel, target);
     return found && { ...found, context: 'unit' };
