@@ -3,7 +3,9 @@
  * docs/architecture-studio-tour-audio.md): the speaker the player uses and the state of the panel's Sound switch.
  *
  * The narration plays through audioSpeaker (tour-speech.mjs) once its timing file and the whole recording have
- * arrived; a cue spoken before then keeps time silently. The recording is fetched whole and played from memory, so a
+ * arrived. The player waits for the speaker's `ready` before it speaks a cue, so a tour started while the recording is
+ * still on its way does not play its first cue silently; a recording that has not come after READY_WAIT_MS is not
+ * waited for, and a cue spoken before it arrives keeps time silently. The recording is fetched whole and played from memory, so a
  * seek to a cue never waits for the server or depends on how it answers a request for part of the file. Sound off mutes the recording, so the cues keep the recording's own timing and the
  * subtitles and actions stay where they were. The choice is not stored.
  *
@@ -11,6 +13,9 @@
  * (never before the tour starts), and the tour goes on with silent timing.
  */
 import { audioSpeaker, silentSpeaker } from './tour-speech.mjs';
+
+/** The longest a tour waits for its recording before it starts with subtitles alone. */
+export const READY_WAIT_MS = 8000;
 
 /**
  * `tour` is the checked tour with its `media`; `clock` the player's clock; `base` the URL the media paths are relative
@@ -46,18 +51,29 @@ export function createTourSound({ tour, clock, base, onFallback }) {
     if (!response.ok) throw new Error(`The narration's ${path} answered ${response.status}.`);
     return response;
   };
-  Promise.all([
+  const loaded = Promise.all([
     fetched(tour.media.timing).then(response => response.json()),
     fetched(tour.media.audio).then(response => response.blob()),
   ])
     .then(([timing, recording]) => {
+      // The first cue is spoken only once the element can play: a play() on an element that is still preparing has
+      // been seen to run silently in Firefox, with its position moving and no error.
+      const playable = new Promise((resolve, reject) => {
+        audio.addEventListener('canplaythrough', resolve, { once: true });
+        audio.addEventListener('error', reject, { once: true });
+      });
+      audio.preload = 'auto';
       audio.src = URL.createObjectURL(recording);
+      audio.load();
       recorded = audioSpeaker({ tour, timing, audio, clock, onFallback: fallBack });
+      return playable;
     })
     .catch(fallBack);
+  const ready = Promise.race([loaded, new Promise(resolve => { clock.after(READY_WAIT_MS, resolve); })]);
 
   return {
     speaker: {
+      ready,
       // Before the recording has arrived a cue is measured by its silent time; after, by its recording.
       measure: cue => (recorded ?? silent).measure(cue),
       speak(cue, options) {

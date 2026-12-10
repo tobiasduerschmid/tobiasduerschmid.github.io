@@ -1,0 +1,103 @@
+title: "Connectors Quiz"
+description: "Choose software architecture connectors by who waits, who buffers, how many receive, and what is lost."
+active: true
+questions:
+  - id: 1
+    difficulty: basic
+    type: single
+    question: |
+      In a component-and-connector view of a software architecture, what is an **attachment**?
+    options:
+      - "The binding of a component's port to a connector's role."
+      - "The interface through which a connector takes part in an interaction."
+      - "The deployment of a component onto a hardware node."
+      - "A dependency between two modules in the code."
+    correct_index: 0
+    option_feedback:
+      1: |
+        That describes a role, the interface of a connector. An attachment connects such a role to a component's port.
+      2: |
+        Placing a component on a node belongs to an allocation (deployment) view, not to the component-and-connector view.
+      3: |
+        A dependency between code modules belongs to a module view. Attachments relate runtime elements.
+    explanation: "Components have **ports**, connectors have **roles**, and an **attachment** binds a port to a role. An attachment is valid only when the port fits the role."
+
+  - id: 2
+    difficulty: intermediate
+    type: single
+    question: |
+      A video-processing stage writes frames to the next stage. No frame may be lost and frames must stay in order. Which software architecture connector fits best, and what is its main cost?
+    options:
+      - "A pipe; a slow reader slows down the writer."
+      - "Broadcast; every receiver pays for every frame."
+      - "Dispatch; frames may finish out of order."
+      - "A message queue set to drop; frames are lost when it is full."
+    correct_index: 0
+    option_feedback:
+      1: |
+        Broadcast drops the copy of a receiver that is full, so frames can be lost. It also serves several receivers, while here there is one.
+      2: |
+        Dispatch spreads items over several receivers and makes one attempt; an item no receiver can admit is rejected, and nothing keeps the frames in order.
+      3: |
+        A queue that drops new items when it is full gives up exactly the guarantee the stem asks for.
+    explanation: "A **pipe** carries items in order from one writer to one reader and blocks the writer when its buffer is full, so nothing is lost. The price is back pressure: a slow reader slows every stage before it."
+
+  - id: 3
+    difficulty: intermediate
+    type: single
+    question: |
+      Thumbnails must be generated for uploaded photos. The amount of work varies widely, and the team wants to add worker processes without changing the upload service. Which software architecture connector fits best?
+    options:
+      - "Competing consumers."
+      - "Publish-subscribe."
+      - "Synchronous call-return."
+      - "Pipe."
+    correct_index: 0
+    option_feedback:
+      1: |
+        Publish-subscribe would deliver each upload to every subscribed worker, so every thumbnail would be generated once per worker.
+      2: |
+        A synchronous call makes the upload service wait for each thumbnail, which ties its response time to the workers' load.
+      3: |
+        A pipe connects exactly one writer to one reader, so it cannot spread work over a pool of workers.
+    explanation: "With **competing consumers**, one queue is shared by several workers and each item goes to exactly one of them. Adding workers adds capacity without changing producers."
+
+  - id: 4
+    difficulty: advanced
+    type: single
+    question: |
+      A component calls a remote service through an asynchronous call-return connector instead of a synchronous one. What does the calling component gain, and what new responsibility does it take on?
+    options:
+      - "It can work during the call, but must handle late or missing replies."
+      - "It no longer needs a timeout, because the reply can never fail to arrive."
+      - "Its requests are now delivered to every subscribed service."
+      - "The callee no longer needs to send a reply, because the caller already continued."
+    correct_index: 0
+    option_feedback:
+      1: |
+        The reply can still be lost after a failure or a timeout. An asynchronous caller still needs to know when to stop waiting for it.
+      2: |
+        Call-return connectors carry a request to one callee and its reply back to the caller. Delivery to every subscriber is publish-subscribe.
+      3: |
+        The callee still replies; the reply simply arrives later at a separate continuation of the caller.
+    explanation: "**Asynchronous call-return** frees the caller during the call, but the caller must remember what it was doing and handle late, out-of-order, or missing replies."
+
+  - id: 5
+    difficulty: intermediate
+    type: single
+    question: |
+      Requests are split into three parallel branches whose results must be combined into one response. What does a **join** connector do when one branch never arrives?
+    options:
+      - "It drops the incomplete set when its timeout expires."
+      - "It releases the two branches that did arrive at once."
+      - "It sends the request to the missing branch again."
+      - "It blocks every other request until the branch arrives."
+    correct_index: 0
+    option_feedback:
+      1: |
+        A join waits for every branch of the same request; releasing a partial set would defeat its purpose of combining all parts.
+      2: |
+        A join only collects; resending a lost request is the retry tactic, which a join does not perform.
+      3: |
+        A join keeps one set per original request, so other requests can still complete while one waits.
+    explanation: "A **join** releases one item per request once every branch has arrived. Because one missing branch would otherwise hold the request forever, an incomplete set is dropped at the timeout."

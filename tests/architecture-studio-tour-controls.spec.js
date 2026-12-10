@@ -77,7 +77,9 @@ async function watchPresses(page) {
     const nameOf = element => (element.getAttribute('aria-label') ?? (element.labels?.[0]?.textContent || element.textContent) ?? '')
       .replace(/\s+/g, ' ').trim();
     document.addEventListener('click', event => {
-      if (event.detail !== 0 || event.target.closest('[data-studio-tour-panel]')) return;
+      // The tour's own panel, and the Studio's Full screen button, which Start tour presses to give the tour the whole
+      // window (editor-tour-full-screen.mjs), are not presses of a cue.
+      if (event.detail !== 0 || event.target.closest('[data-studio-tour-panel], [data-studio-full-screen]')) return;
       const ring = document.querySelector('[data-studio-tour-ring]');
       const shown = ring && !ring.closest('[hidden]') ? ring.getBoundingClientRect() : null;
       const box = event.target.getBoundingClientRect();
@@ -368,6 +370,65 @@ test('a seek into the middle of a form sets the fields whose words have passed a
   }, { intervals: [50], timeout: 60_000 }).toBe(true);
   await expect(sheet.getByRole('button', { name: /^FR-1 A / })).toHaveCount(1);
   expect(await Promise.all(warnings)).toEqual([]);
+});
+
+test('a seek into a field being typed goes on from the character it had reached, and focus stays on the position line', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const title = 'A customer can place an order and pay for it';
+  await routeTourScript(page, oneCue({ view: 'requirements' },
+    'We press + Functional requirement. Under Title we write the requirement, slowly and with care, and then we save it with its button.', [{
+      change: { add: `Requirement FR-1 { Title "${title}"; }`, to: 'Review' },
+      by: { open: { control: '+ Functional requirement' }, fill: [{ field: 'Title', text: title, at: 'Under Title' }],
+        submit: { control: 'Save functional requirement' }, submit_at: 'then we save' },
+      at: 'We press',
+    }]));
+  await page.clock.install();
+  const { studio, tour } = await openTour(page);
+  const field = studio.getByRole('region', { name: 'Requirements', exact: true }).getByLabel('Title', { exact: true });
+  await button(tour, 'Start tour').click();
+  await expect.poll(async () => {
+    await page.clock.runFor(100);
+    return (await field.count()) ? (await field.inputValue()).length : 0;
+  }, { intervals: [20], timeout: 30_000 }).toBeGreaterThan(8);
+  await button(tour, 'Pause').click();
+  expect((await field.inputValue()).length, 'the title is half typed').toBeLessThan(title.length);
+  // Back 5 s and forward 5 s: a seek to the same moment, out of the form and back into it.
+  const line = tour.getByRole('slider').first();
+  await line.focus();
+  await page.keyboard.press('ArrowLeft');
+  await page.clock.runFor(100);
+  await page.keyboard.press('ArrowRight');
+  await page.clock.runFor(100);
+  // The seek places the typing by the tour's schedule (the page's held clock lets the played typing lag it a little).
+  const resumed = await field.inputValue();
+  expect(title.startsWith(resumed) && resumed.length > 0 && resumed.length < title.length,
+    `the field holds the part of the title typed by then, not none and not all of it: "${resumed}"`).toBe(true);
+  await expect(line, 'focus stayed on the position line, so the next key seeks again').toBeFocused();
+  await button(tour, 'Play').click();
+  await expect.poll(async () => {
+    await page.clock.runFor(100);
+    return field.inputValue();
+  }, { intervals: [20], message: 'the typing goes on from there' }).toMatch(new RegExp(`^${resumed}.`));
+});
+
+test('a step opened by its address shows what the steps before it had selected and opened', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const server = 'Host Host2 { Lanes 1; MeanFailure never; MeanRepair never; IdlePower 0 W; ActivePower 0 W; DownPower 0 W; }';
+  await routeTourScript(page, {
+    version: 1, id: 'kept-open', title: 'Kept open', summary: 'What stays open.', start: { design: design(), view: 'deployment' },
+    steps: [
+      { id: 'first', title: 'First', try: 'Go on.', cues: [{ id: 'add', say: 'We press Add Host, and we open Search.', do: [
+        { change: { add: server, to: 'Deployment' }, by: { open: { control: 'Add Host' } }, at: 'We press' },
+        { press: { control: 'Search', in: 'Add to' }, at: 'we open' },
+      ] }] },
+      { id: 'second', title: 'Second', try: 'Go on.', cues: [{ id: 'look', say: 'The new host is still selected, and Search still open.' }] },
+    ],
+  });
+  await page.clock.install();
+  const { studio } = await openTour(page, { step: 'second' });
+  await expect(studio.getByRole('form', { name: 'Host2 properties' }), 'the host Add Host made is selected').toBeVisible();
+  await expect(studio.getByRole('group', { name: /^Add to/ }).getByRole('button', { name: 'Search', exact: true }),
+    'the build bar\'s Search the first step opened').toHaveAttribute('aria-expanded', 'true');
 });
 
 test('a control that cannot be found is skipped: the action is done directly, with a warning', async ({ page }) => {

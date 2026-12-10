@@ -41,7 +41,8 @@ import { createTourSound } from './editor-tour-sound.mjs';
 import { mountTourBar } from './editor-tour-bar.mjs';
 import { createPanelConfirm } from './editor-tour-confirm.mjs';
 import { mountTurnBlock } from './editor-tour-turn.mjs';
-import { closedByStudent, fillTourForm } from './tour-form.mjs';
+import { mountTourFullScreen } from './editor-tour-full-screen.mjs';
+import { closedByStudent, fillTourForm, reopenScene } from './tour-form.mjs';
 import { createControlPerformer } from './tour-controls.mjs';
 
 const mainButtonNames = {
@@ -249,6 +250,13 @@ export function mountStudioTour(root, host) {
     ...host,
     ...Object.fromEntries(visibleActions.map(name => [name, keepingFocus(host[name])])),
     changeBy,
+    // The one way a scene is brought on screen (a seek, a step chosen, Replay step, a reload, a turn): its design, view,
+    // selection, overlays and results by the host, then what the tour had opened by then and not closed, pressed open
+    // again at once.
+    show: async scene => {
+      await keepingFocus(host.show)(scene);
+      reopenScene(scene, formOptions());
+    },
     // Every other action that presses Studio controls (tour-controls.mjs); its direct call is the fallback.
     perform: createControlPerformer(root, host, {
       formOptions, sameDesign, fill: fillAsTour, studentClosed: () => player.studentChanged(),
@@ -355,16 +363,31 @@ export function mountStudioTour(root, host) {
     return confirm.ask(question);
   }
 
-  bar = mountTourBar({ panel, player, sound, onSound: () => render(player.state()), guard: move => asking(move) });
+  bar = mountTourBar({
+    panel, player, sound, onSound: () => render(player.state()), guard: move => asking(move),
+    stepTitles: tour.steps.map(step => step.title),
+  });
 
   /** The main button's name: the player's status's, but Continue while the cue that opens a turn plays. */
   const mainName = state => (state.turnOpen && state.status === 'playing' ? 'Continue' : mainButtonNames[state.status]);
 
+  // Start tour, Start again and a first Play enter the Studio's Full screen mode (editor-tour-full-screen.mjs).
+  const fullScreen = mountTourFullScreen(root);
+  exit.addEventListener('click', () => fullScreen.release());
+  openStudio.addEventListener('click', () => fullScreen.release());
   const togglePlay = () => {
     const { status: now, kept } = player.state();
     if (now === 'playing') player.pause();
-    else if (now === 'paused' || now === 'ready') player.play();
-    else asking(() => player.play(), now === 'finished' && kept ? questions.startAgain : null);
+    else if (now === 'paused' || now === 'ready') {
+      if (now === 'ready') fullScreen.start();
+      else fullScreen.play();
+      player.play();
+    } else {
+      asking(() => {
+        if (now === 'finished') fullScreen.start();
+        player.play();
+      }, now === 'finished' && kept ? questions.startAgain : null);
+    }
   };
   mainButton.addEventListener('click', () => {
     const now = player.state();

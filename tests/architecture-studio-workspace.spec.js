@@ -37,7 +37,7 @@ test('Find brings an off-screen instance into view and follows it to its device 
   await expect(decoder).toHaveAttribute('aria-pressed', 'true');
   await chooseView(studio, 'Deployment');
   await expect(decoder).toBeFocused();
-  await expect(properties(studio).getByLabel('Assigned host')).toHaveValue('Compute');
+  await expect(properties(studio).getByLabel('Assigned host', { exact: true })).toHaveValue('Compute');
   await button(properties(studio), 'Reveal in Architecture').click();
   await expect(decoder).toBeFocused();
   await expect(viewButton(studio, 'Architecture')).toHaveAttribute('aria-pressed', 'true');

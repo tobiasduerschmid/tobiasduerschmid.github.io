@@ -9,6 +9,8 @@
  * they mark.
  */
 
+import { isOnScreen } from './tour-targets.mjs';
+
 const clamp = (value, min, max) => Math.min(Math.max(value, min), Math.max(min, max));
 
 /** The part two boxes (`left`, `top`, `width`, `height`) share, or null when they do not overlap. */
@@ -25,15 +27,17 @@ function overlap(a, b) {
  * - `target`: the target's box, client px; `frame`: the box the label must stay inside (the workspace's visible box),
  *   client px, with `originLeft` and `originTop`, where its corner lies in the layer (0 when they share it);
  *   `label`: the label's size;
- * - `clip`, when given, is the box of the panel that scrolls the target (client px): the ring then surrounds only the
- *   part of the target the panel shows, so a region taller than its panel is not ringed past the panel's edge;
+ * - `clips` are the boxes that clip the target (client px): every ancestor that scrolls or clips it, and the window. The
+ *   ring surrounds only the part of the target all of them show, so a region taller than its panel is not ringed past
+ *   the panel's edge; where no part of it shows, there is no ring and no label (`{ ring: null, label: null }`);
  * - the ring is the target (or its part in `clip`) grown by `gap` on every side;
  * - the label goes below the ring, else above it, else before it, else after it, `space` px clear of it, always inside
  *   the frame and clear of the `avoid` boxes (client px; the tour's own panel); only when none of these fits does it
  *   overlap the ring, inside its top.
  */
-export function placeHighlight({ target, frame, label, clip, avoid = [], gap = 4, space = 6 }) {
-  const shown = (clip && overlap(target, clip)) ?? target;
+export function placeHighlight({ target, frame, label, clips = [], avoid = [], gap = 4, space = 6 }) {
+  const shown = clips.reduce((part, clip) => part && overlap(part, clip), target);
+  if (!shown) return { ring: null, label: null };
   const ring = {
     left: shown.left - frame.left - gap, top: shown.top - frame.top - gap,
     width: shown.width + 2 * gap, height: shown.height + 2 * gap,
@@ -63,10 +67,34 @@ export function placeHighlight({ target, frame, label, clip, avoid = [], gap = 4
   };
 }
 
-const isOnScreen = element => element.isConnected && element.getClientRects().length > 0 && !element.closest('[hidden], [inert]');
 
 /** Whether `node` scrolls its content vertically. */
 const scrollsContent = node => /auto|scroll/.test(node.ownerDocument.defaultView.getComputedStyle(node).overflowY);
+
+/**
+ * The boxes (client px) that clip `element`: the window, and every ancestor that clips its content (it scrolls, or hides
+ * or clips what overflows it), each only along the axis it clips (`overflow-x: clip` leaves the height open). Ancestors
+ * beyond a fixed-position one do not clip it (a Studio in Full screen covers the window whatever its page's main does).
+ * Only the part of the element inside all of them can be seen.
+ */
+function clippingBoxes(element) {
+  const window = element.ownerDocument.defaultView;
+  const far = 1e7;
+  const boxes = [{ left: 0, top: 0, width: window.innerWidth, height: window.innerHeight }];
+  for (let node = element.parentElement; node && node !== element.ownerDocument.documentElement; node = node.parentElement) {
+    const { overflowX, overflowY, position } = window.getComputedStyle(node);
+    const [x, y] = [overflowX !== 'visible', overflowY !== 'visible'];
+    if (x || y) {
+      const box = node.getBoundingClientRect();
+      boxes.push({
+        left: x ? box.left + node.clientLeft : -far, width: x ? node.clientWidth : 2 * far,
+        top: y ? box.top + node.clientTop : -far, height: y ? node.clientHeight : 2 * far,
+      });
+    }
+    if (position === 'fixed') break;
+  }
+  return boxes;
+}
 
 /**
  * The ancestors of `element`, up to and including `limit`, that scroll their content, innermost first: a panel such
@@ -107,7 +135,8 @@ const overlaps = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bot
  * on screen (tour-targets.mjs); `avoid()` the elements a label must not cover. With `warn`, as in development and test
  * builds, a target that is not on screen is logged, and so is a ring drawn outside the visible workspace.
  * Returns { show(target, label, { quiet }), clear(), pulse() }: show rings the target (no ring when it is not on screen;
- * the tour goes on; `quiet` leaves that unwarned, for a ring given back after a press that may have left its view),
+ * the tour goes on, and the ring is drawn when the target appears; `quiet` leaves that unwarned, for a ring given back
+ * after a press that may have left its view),
  * clear removes the ring, and pulse finds the target again after a design change and pulses the ring once.
  *
  * Revealing: a target outside the canvas is shown by scrolling only the panel that scrolls it (a field low in
@@ -128,6 +157,8 @@ export function createTourHighlight(root, { find, avoid = () => [], warn = false
   let drawn = '';
   let scrollers = [];
   let keepRevealing = false;
+  // Whether the dev warning that the target is clipped out of sight has been given for this target.
+  let unseenSaid = false;
   const canvas = root.querySelector('[data-studio-viewport]');
   const reveal = () => {
     if (!keepRevealing || !element?.isConnected) return;
@@ -177,12 +208,15 @@ export function createTourHighlight(root, { find, avoid = () => [], warn = false
     }
   }
 
-  /** Draw the ring where its element is now; hide it while the element is not on screen. */
+  /**
+   * Draw the ring where its element is now, around the part of it the learner can see; hide it while the element is
+   * not on screen or wholly clipped out of sight (with `warn`, said once for each target).
+   */
   function place() {
-    const shown = Boolean(element && isOnScreen(element));
-    layer.hidden = !shown;
-    if (!shown) {
-      drawn = '';
+    // A target drawn anew (a list the Studio renders again, Properties after a save) is found again in its new element.
+    if (element && !element.isConnected) locate(true);
+    if (!element || !isOnScreen(element)) {
+      hideRing();
       return;
     }
     const box = workspace.getBoundingClientRect();
@@ -191,7 +225,7 @@ export function createTourHighlight(root, { find, avoid = () => [], warn = false
     const top = box.top + workspace.clientTop;
     const placed = placeHighlight({
       target: element.getBoundingClientRect(),
-      clip: scrollers[0]?.getBoundingClientRect(),
+      clips: clippingBoxes(element),
       frame: {
         left, top, width: workspace.clientWidth, height: workspace.clientHeight,
         originLeft: left - corner.left - root.clientLeft, originTop: top - corner.top - root.clientTop,
@@ -199,12 +233,24 @@ export function createTourHighlight(root, { find, avoid = () => [], warn = false
       label: { width: caption.offsetWidth, height: caption.offsetHeight },
       avoid: avoid().map(box => box.getBoundingClientRect()).filter(box => box.width * box.height > 0),
     });
+    if (!placed.ring) {
+      if (warn && !unseenSaid) console.warn('The guided tour\'s highlight target is clipped out of sight:', target);
+      unseenSaid = true;
+      hideRing();
+      return;
+    }
+    layer.hidden = false;
     const key = JSON.stringify(placed);
     if (key === drawn) return;
     drawn = key;
     for (const [name, value] of Object.entries(placed.ring)) ring.style[name] = `${value}px`;
     caption.style.left = `${placed.label.left}px`;
     caption.style.top = `${placed.label.top}px`;
+  }
+
+  function hideRing() {
+    layer.hidden = true;
+    drawn = '';
   }
 
   // The canvas moves its drawing by a camera transform, which no event reports: while a ring shows, it is placed again
@@ -216,14 +262,46 @@ export function createTourHighlight(root, { find, avoid = () => [], warn = false
   window.addEventListener('resize', () => place());
   root.addEventListener('scroll', () => place(), { capture: true, passive: true });
 
+  // A target that is not on screen yet (results that arrive after a scene is shown, a list a view draws a moment later)
+  // is looked for again whenever the Studio changes, until it appears or the ring moves on.
+  // It is also looked for in the next frames, for a target whose layout settles without a change to the document.
+  let awaiting = 0;
+  let framesLeft = 0;
+  const lookAgain = () => {
+    if (awaiting || !target || element) return;
+    awaiting = window.requestAnimationFrame(() => {
+      awaiting = 0;
+      if (!target || element) return;
+      locate(true);
+      if (element) {
+        appearing.disconnect();
+        place();
+        follow();
+      } else if (framesLeft > 0) {
+        framesLeft -= 1;
+        lookAgain();
+      }
+    });
+  };
+  const appearing = new window.MutationObserver(lookAgain);
+  function awaitTarget() {
+    appearing.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'inert', 'open', 'aria-expanded'] });
+    framesLeft = 30;
+    lookAgain();
+  }
+
   function clear() {
     window.cancelAnimationFrame(frame);
     frame = 0;
+    appearing.disconnect();
+    window.cancelAnimationFrame(awaiting);
+    awaiting = 0;
     sizes.disconnect();
     target = null;
     element = null;
     scrollers = [];
     keepRevealing = false;
+    unseenSaid = false;
     drawn = '';
     layer.hidden = true;
   }
@@ -239,6 +317,7 @@ export function createTourHighlight(root, { find, avoid = () => [], warn = false
       place();
       if (!quiet) checkDrawn();
       if (element) follow();
+      else awaitTarget();
     },
     clear,
     pulse() {

@@ -1,12 +1,11 @@
 import { unusedId } from './diagram-edit-utils.mjs';
 import { editRows, node, readFields, textEntry, wrapField } from './editor-forms.mjs';
+import { fieldDefinitions } from './field-definitions.mjs';
 import { criterionParts, storyParts } from './review-schema.mjs';
 import { requirementText, richDescription } from './requirement-text.mjs';
 
-const examples = {
-  asA: 'mission operator', iWant: 'to retrieve an archived frame', soThat: 'I can investigate a signal loss',
-  given: 'a frame has been archived', when: 'I search for its identifier', then: 'I see the original frame and its timestamp',
-};
+// What each part of a user story and of an acceptance criterion is, shown in its empty field.
+const definitions = { ...fieldDefinitions.story, ...fieldDefinitions.criterion };
 
 function formatChoice(label, first, second, useSecond) {
   const control = node('select');
@@ -19,7 +18,7 @@ function phraseFields(parts, values) {
   const wrapper = node('div', null, 'studio-requirement-phrases');
   const fields = {};
   for (const { key, label } of parts) {
-    const field = textEntry(label, values?.[key], examples[key], true);
+    const field = textEntry(label, values?.[key], definitions[key], true);
     fields[key] = field;
     wrapper.append(field.wrapper);
   }
@@ -92,7 +91,7 @@ export function functionalEditor(form, item, title) {
   function display() {
     const structured = mode.read();
     title.required = !structured;
-    title.placeholder = structured ? 'Uses your goal if left blank' : 'What the system must do, in one sentence';
+    title.placeholder = structured ? fieldDefinitions.requirement.titleOfStory : fieldDefinitions.requirement.title;
     story.show(structured);
     details.hidden = !structured;
     if (structured) {

@@ -59,6 +59,8 @@ The module view and the component-and-connector view are especially easy to conf
 
 This distinction matters because each view supports only some claims. A layered module view can justify claims about modifiability or portability because it shows dependency direction. It cannot, by itself, justify claims about availability because modules do not fail independently at runtime. Availability has to be reasoned about from runtime components, deployment, faults, recovery behavior, and monitoring.
 
+In a component-and-connector view, the lines between components deserve as much attention as the boxes. A **connector** decides whether the sender waits, who buffers, how many components receive an item, and what happens when a receiver is busy or down. The [Connectors](/SEBook/architecture/connectors.html) chapter explains these decisions and the common connector types.
+
 ## The Dichotomy of Architecture
 
 A profound insight within the study of software systems is that architecture is not a monolithic truth; it experiences an inevitable split over time. Every software system is characterized by a fundamental dichotomy: the architecture it was *supposed* to have, and the architecture it *actually* has.

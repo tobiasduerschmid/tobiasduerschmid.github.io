@@ -2684,7 +2684,9 @@
       input.className = 'tvm-bp-dialog-input';
       input.type = 'text';
       input.value = existing || '';
-      input.placeholder = isProlog ? 'X >= 2' : isJava ? 'score >= 90' : 'score >= 90 and attempts < 3';
+      input.placeholder = isProlog ? 'A comparison that must hold for the breakpoint to pause'
+        : isJava ? 'A condition that must be true for the breakpoint to pause'
+        : 'An expression that must be true for the breakpoint to pause';
       input.setAttribute('spellcheck', 'false');
       input.setAttribute('autocomplete', 'off');
       input.setAttribute('autocapitalize', 'off');
@@ -2716,7 +2718,7 @@
       hitInput.min = '1';
       hitInput.step = '1';
       hitInput.value = existingHitCount ? String(existingHitCount) : '';
-      hitInput.placeholder = '1';
+      hitInput.placeholder = 'Skips no hits if left blank';
       hitInput.setAttribute('autocomplete', 'off');
       body.appendChild(hitLabel);
       body.appendChild(hitInput);
@@ -4086,7 +4088,7 @@
     view.innerHTML =
       '<div class="tvm-debug-watch-list">' + rows.join('') + '</div>' +
       '<div class="tvm-debug-watch-add">' +
-      '<input type="text" class="tvm-debug-watch-input" data-debug-focus="watch-expression" data-debug-draft="true" placeholder="Add a Python expression to watch (e.g. len(items))" data-original-title="Watch expression" aria-label="Watch expression" />' +
+      '<input type="text" class="tvm-debug-watch-input" data-debug-focus="watch-expression" data-debug-draft="true" placeholder="A Python expression to watch" data-original-title="Watch expression" aria-label="Watch expression" />' +
       '<button class="tvm-debug-watch-add-btn" data-debug-focus="watch-add">+ Add</button>' +
       '</div>' +
       (watches.length === 0 ? '<div class="tvm-debug-empty">Watches are evaluated on every step. Avoid expressions with side effects.</div>' : '');

@@ -9,7 +9,9 @@
  * toolbar) moves with the camera and keeps clear of the others itself, so it is not reported either, except on a phone
  * (phoneQuery), where it docks across the canvas's top like any other panel. It is the one
  * writer of the workspace's `--studio-inset-top` (the lowest bottom edge of a top-row panel), `--studio-inset-bottom`
- * (the distance from the highest top edge of a bottom-row panel to the workspace's bottom), `--studio-inset-end` (the
+ * (the distance from the highest top edge of a bottom-row panel to the workspace's bottom; a panel that floats out of
+ * its row over the workspace, as the guided tour's does, counts not there but in `--studio-cover-bottom`, how far it
+ * reaches above the bottom row, see rowInsets), `--studio-inset-end` (the
  * distance from the floating Properties card's start edge to the workspace's end, 0 without it) and
  * `--studio-notation-block-size` (the notation key's height, open or closed), which the layout uses to keep content
  * clear of them (css/architecture-studio-workspace.css, css/architecture-studio-parts.css).
@@ -45,6 +47,26 @@ function floatsOverCanvas(element, workspace) {
     if (position === 'absolute' || position === 'fixed') return true;
   }
   return false;
+}
+
+/**
+ * How far the rows of panels reach into the workspace `frame` ({ top, bottom }, client px): `top`, from its top edge to
+ * the lowest bottom edge of a top-row panel; `bottom`, from the highest top edge of a bottom-row panel to its bottom
+ * edge. A panel that floats out of its row over the workspace (`overlay`, the guided tour's panel) adds nothing to
+ * them, so it never shrinks the main UI; `coverBottom` is how far such a panel reaches above the bottom row instead,
+ * the part of a sheet it covers. `panels` lists { row: 'top' | 'bottom', overlay, rect: { top, bottom } }.
+ */
+export function rowInsets(frame, panels) {
+  let top = 0;
+  let bottom = 0;
+  let overlayTop = Infinity;
+  for (const { row, overlay, rect } of panels) {
+    if (overlay) overlayTop = Math.min(overlayTop, rect.top);
+    else if (row === 'top') top = Math.max(top, rect.bottom - frame.top);
+    else bottom = Math.max(bottom, frame.bottom - rect.top);
+  }
+  const coverBottom = Number.isFinite(overlayTop) ? Math.max(0, frame.bottom - bottom - overlayTop) : 0;
+  return { top: Math.max(0, top), bottom: Math.max(0, bottom), coverBottom };
 }
 
 const toRect = ({ left, top, width, height }, transient) => ({ left, top, width, height, transient });
@@ -132,16 +154,19 @@ export function mountStudioPanels(root, { onChange = () => {} } = {}) {
    * Properties card's and the notation key's sizes follow, which the build area keeps clear of.
    */
   function setInsets(frame) {
-    let top = 0;
-    let bottom = 0;
-    for (const panel of panels) {
+    const inRows = panels.flatMap(panel => {
       const rect = panel.getBoundingClientRect();
-      if (rect.width * rect.height <= 1) continue;
-      if (panel.closest('.studio-float-row-top')) top = Math.max(top, rect.bottom - frame.top);
-      if (panel.closest('.studio-float-row-bottom')) bottom = Math.max(bottom, frame.bottom - rect.top);
-    }
-    workspace.style.setProperty('--studio-inset-top', `${Math.max(0, top)}px`);
-    workspace.style.setProperty('--studio-inset-bottom', `${Math.max(0, bottom)}px`);
+      const row = panel.closest('.studio-float-row-top') ? 'top' : panel.closest('.studio-float-row-bottom') ? 'bottom' : null;
+      if (!row || rect.width * rect.height <= 1) return [];
+      // A row's panel positioned on its own floats out of the row, over the workspace (the tour panel).
+      return [{ row, overlay: window.getComputedStyle(panel).position === 'absolute', rect }];
+    });
+    const { top, bottom, coverBottom } = rowInsets(frame, inRows);
+    workspace.style.setProperty('--studio-inset-top', `${top}px`);
+    workspace.style.setProperty('--studio-inset-bottom', `${bottom}px`);
+    workspace.style.setProperty('--studio-cover-bottom', `${coverBottom}px`);
+    // The room between the rows, which a panel floating over the workspace keeps within.
+    workspace.style.setProperty('--studio-float-room', `${Math.max(0, frame.bottom - frame.top - top - bottom)}px`);
     const card = properties?.getBoundingClientRect();
     const end = card && card.width * card.height > 1 && floatsOverCanvas(properties, workspace) ? frame.right - card.left : 0;
     workspace.style.setProperty('--studio-inset-end', `${Math.max(0, end)}px`);

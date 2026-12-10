@@ -2,6 +2,7 @@ import { showStudioError } from './assistant-diagnostics.mjs';
 import { unusedId } from './diagram-edit-utils.mjs';
 import { number } from './editor-result-format.mjs';
 import { actions, button, fieldGrid, node, textEntry } from './editor-forms.mjs';
+import { fieldDefinitions } from './field-definitions.mjs';
 import { functionalEditor, functionalText } from './functional-requirement.mjs';
 import { scenarioDetails, scenarioEditor, scenarioSentence } from './scenario-editor.mjs';
 import { checkScenario, scenarioChecks } from './scenario-checks.mjs';
@@ -176,7 +177,7 @@ export function mountRequirements(root, host) {
     id.control.pattern = '[A-Za-z][A-Za-z0-9_\\-]{0,39}';
     id.control.maxLength = 40;
     id.control.title = 'Start with a letter. Use letters, digits, hyphens or underscores.';
-    const title = textEntry('Title', item.title, functional ? 'What the system must do, in one sentence' : 'A short name for this scenario', functional);
+    const title = textEntry('Title', item.title, functional ? fieldDefinitions.requirement.title : fieldDefinitions.scenario.title, functional);
     form.append(node('h3', (item.id ? 'Edit ' : 'New ') + noun), fieldGrid({ id, title }));
     const editor = functional ? functionalEditor(form, item, title.control) : scenarioEditor(form, model, item);
     const submit = button('Save ' + noun, null, 'submit');

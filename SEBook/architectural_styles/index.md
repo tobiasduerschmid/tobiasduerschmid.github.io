@@ -32,6 +32,8 @@ When analyzing systems in the wild, architects must recognize the difference bet
 ## A Taxonomy of Foundational Styles
 The literature universally categorizes architectural styles based on their underlying computational models. Here is a synthesis of the most foundational paradigms:
 
+The sections below introduce the main families. For a short entry on each of 27 styles, including the neighbors that are easy to confuse (N-tier and strict layers, client-server and peer-to-peer, publish-subscribe and asynchronous messaging, pipes and filters and batch sequential), see the [Catalog of Architectural Styles](/SEBook/architectural_styles/catalog.html). Because a style is largely a choice of connector types, the [Connectors](/SEBook/architecture/connectors.html) chapter is its companion.
+
 One common student trap is mixing viewtypes. Pipe-and-filter and publish-subscribe are **component-and-connector styles** because their elements are runtime components and connectors. Layered architecture is primarily a **module style** because its elements are code modules organized by allowed-to-use dependencies. This means each style supports different claims: a layered module view can justify modifiability and portability claims, while a runtime publish-subscribe view can justify decoupling and message-flow claims.
 
 ### Data Flow Styles: [Pipes and Filters](/SEBook/architectural_styles/pipes_and_filters)

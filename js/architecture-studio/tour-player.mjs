@@ -21,7 +21,7 @@ import {
 import { openEntry } from './project-versions.mjs';
 import { completeActions, finishedMessage, recordPaths, turnProgress } from './tour-turns.mjs';
 
-export const tourSpeeds = [0.75, 1, 1.25, 1.5];
+export const tourSpeeds = [0.75, 1, 1.25, 1.5, 2, 2.5];
 
 const messages = {
   tookOver: 'Paused, because you changed something. Your change is kept; Continue plays on.',
@@ -47,12 +47,13 @@ const sceneOrder = (stepIndex, cueIndex) => stepIndex * 10000 + (cueIndex === 'e
 
 /**
  * The time of one cue, in ms of the tour at speed 1 since the cue started: it runs at `rate` (the student's speed) on
- * `clock` and starts at `start` (a seek into the cue). It stands still while anything holds it: the tour paused
+ * `clock`, which `setRate` changes as it runs, and starts at `start` (a seek into the cue). It stands still while anything holds it: the tour paused
  * (`'tour'`), or a recording that has not started or is waiting for data (`'audio'`). `set(time)` puts it where a
  * recording says the cue is. `until(time)` resolves when the cue reaches `time`, at once when it is already there and
  * running; `stop()` rejects every wait with `stale`, so nothing waits on a cue that is over.
  */
-function cueTimeline(clock, { start = 0, rate = 1 } = {}) {
+function cueTimeline(clock, { start = 0, rate: startRate = 1 } = {}) {
+  let rate = startRate;
   let elapsed = start;
   let resumedAt = clock.now();
   const holds = new Set();
@@ -89,6 +90,16 @@ function cueTimeline(clock, { start = 0, rate = 1 } = {}) {
     set(time) {
       elapsed = time;
       resumedAt = clock.now();
+      unschedule();
+      if (running()) waiters.forEach(schedule);
+    },
+    /** Run at `next` from now on (the student's Speed changed): what has passed stays, every wait is placed anew. */
+    setRate(next) {
+      if (running()) {
+        elapsed = now();
+        resumedAt = clock.now();
+      }
+      rate = next;
       unschedule();
       if (running()) waiters.forEach(schedule);
     },
@@ -423,14 +434,15 @@ export function createTourPlayer({ tour, scenes, studio, host, speaker, clock, o
 
   /**
    * What a host needs to work through Studio controls for the running action (`context`: its `index` in the cue, the
-   * cue's time `cueTime`, the action's `anchors` from actionAnchors, and `resume` after a seek into it): `wait(ms)`,
+   * cue's time `cueTime`, the action's `anchors` from actionAnchors, and after a seek into it `resume`, `into` and
+   * `since`: the entries ended by then, how far into the next one, how far into the action; see fillTourForm): `wait(ms)`,
    * on the cue's time (at the student's speed; it stands still while the tour is paused), `untilEntry(i)` and
    * `untilSubmit()`, which resolve when the narration reaches the words of fill entry `i` and of `submit_at`,
-   * `ring(target)`, which rings a field of the form (null puts the step's own highlight back), `resume`,
+   * `ring(target)`, which rings a field of the form (null puts the step's own highlight back), `resume`, `into`, `since`,
    * `onEntryDone(i)`, which counts the entries done in `inFlight`, and `focusSignal()`, the AbortSignal of the moment,
    * aborted when the tour pauses or moves on, so the form stops taking focus back then.
    */
-  function formShowing({ index, cueTime, anchors, resume }) {
+  function formShowing({ index, cueTime, anchors, resume, into, since }) {
     const before = shownHighlight;
     endFormFocus();
     formFocus = new AbortController();
@@ -442,6 +454,8 @@ export function createTourPlayer({ tour, scenes, studio, host, speaker, clock, o
       // The step's own ring comes back after the presses, which may have left its view: quietly, then.
       ring: target => (target ? setHighlight({ target, label: null }) : setHighlight(before, { quiet: true })),
       resume,
+      into,
+      since,
       onEntryDone: entryIndex => {
         if (inFlight?.actionIndex === index) inFlight = { ...inFlight, entriesDone: entryIndex + 1 };
       },
@@ -455,7 +469,7 @@ export function createTourPlayer({ tour, scenes, studio, host, speaker, clock, o
    * works through Studio controls (`resume`, the number of its fill entries whose words have passed) does it at once
    * up to there, even while paused, and goes on from there at its pace.
    */
-  async function runActions(run, cue, narration, cueTime, marks, done, from, resume) {
+  async function runActions(run, cue, narration, cueTime, marks, done, from, { resume, into, since } = {}) {
     const { starts } = cueSchedule(cue, narration, marks);
     const anchors = actionAnchors(cue, narration, marks);
     for (const [index, entry] of cue.do.entries()) {
@@ -472,7 +486,7 @@ export function createTourPlayer({ tour, scenes, studio, host, speaker, clock, o
       }
       const soughtInto = index === done && typeof entry.wait === 'number' && from > starts[index];
       const waitEnd = soughtInto ? starts[index] + entry.wait * 1000 : undefined;
-      const context = { index, cueTime, anchors: anchors[index], waitEnd, resume: resumed ? resume : undefined };
+      const context = { index, cueTime, anchors: anchors[index], waitEnd, ...(resumed && { resume, into, since }) };
       await within(run, hostActions[action](entry[action], entry, context));
       inFlight = null;
       actionsDone = index + 1;
@@ -504,8 +518,10 @@ export function createTourPlayer({ tour, scenes, studio, host, speaker, clock, o
    * the recording (`follow`), so anchors and subtitles keep to its words. A cue that starts while the tour is paused
    * (Pause pressed while its scene was being shown) starts paused.
    * A seek plays the cue `from` ms (at speed 1) into it, without the first `done` actions, which its scene shows.
+   * A speaker that is still getting ready (a recording on its way) is waited for first, so no cue starts unheard.
    */
-  async function playCue(run, cue, { from = 0, done = 0, resume, seeking = false } = {}) {
+  async function playCue(run, cue, { from = 0, done = 0, resume, into, since, seeking = false } = {}) {
+    if (speaker.ready) await within(run, speaker.ready);
     const { speed } = current;
     actionsDone = done;
     const cueTime = cueTimeline(clock, { start: from, rate: speed });
@@ -523,7 +539,7 @@ export function createTourPlayer({ tour, scenes, studio, host, speaker, clock, o
     // A recording's word times (seconds at speed 1), on the cue's time: anchors and subtitles keep to the words.
     const marks = (speech.words ?? []).map(([offset, start]) => [offset, start * 1000 / speechSpeed]);
     showSubtitles(run, cue.say, narration, cueTime, marks, seeking);
-    await within(run, Promise.all([speech.done, runActions(run, cue, narration, cueTime, marks, done, from, resume)]));
+    await within(run, Promise.all([speech.done, runActions(run, cue, narration, cueTime, marks, done, from, { resume, into, since })]));
     // A seek into the pause after the narration waits only what is left of it.
     const intoPause = Math.max(0, from - cueSchedule(cue, narration, marks).end);
     await within(run, cueTime.until(cueTime.now() + Math.max(0, cue.pause_after * 1000 - intoPause)));
@@ -562,8 +578,10 @@ export function createTourPlayer({ tour, scenes, studio, host, speaker, clock, o
         // A message about how the step began (the design back) holds only until the next cue speaks.
         const opening = step.cues[index].opens_turn === true;
         update({ cueIndex: index, turnOpen: opening, ...(!first && { message: '' }) });
-        // The turn opens with its instructions: its control is ringed while they are read.
-        if (opening && step.turn.show) setHighlight({ target: step.turn.show, label: null });
+        // The turn opens with its instructions: its control is ringed while they are read, until a highlight of the
+        // cue's own (which a seek into the cue has shown already when it came before that moment).
+        const ringedSince = first && seek ? step.cues[index].do.slice(0, seek.done).some(entry => 'highlight' in entry) : false;
+        if (opening && step.turn.show && !ringedSince) setHighlight({ target: step.turn.show, label: null });
         await playCue(run, step.cues[index], first && seek ? { ...seek, seeking: true } : {});
       }
       stopCue();
@@ -604,14 +622,17 @@ export function createTourPlayer({ tour, scenes, studio, host, speaker, clock, o
     const cue = tour.steps[target.stepIndex].cues[target.cueIndex];
     // An action that has started is done: its result shows at once. A numeric wait is still waited out (what is left of
     // it), and an action that works through Studio controls and has not ended goes on from where its words are: the
-    // scene is the one before it, and its fill entries whose words have passed (`resume`) are done at once.
+    // scene is the one before it: its fill entries that have ended by then (`resume`) are done at once, and the one under
+    // way goes on from `into` ms into it, a field from the character it had reached.
     const timed = line.steps[target.stepIndex].cues[target.cueIndex];
     const unfinished = (entry, index) => typeof entry.wait === 'number' || timed.entries[index] !== null;
     const started = (entry, index) => (unfinished(entry, index) ? timed.ends[index] : timed.starts[index]) < target.offset;
     const firstLeft = cue.do.findIndex((entry, index) => !started(entry, index));
     const done = firstLeft < 0 ? cue.do.length : firstLeft;
     const inside = done < cue.do.length && timed.entries[done] !== null && timed.starts[done] < target.offset;
-    const resume = inside ? timed.entries[done].filter(start => start < target.offset).length : undefined;
+    const resume = inside ? timed.entryEnds[done].filter(end => end <= target.offset).length : undefined;
+    const intoStart = inside ? timed.entries[done][resume] : undefined;
+    const into = intoStart !== undefined && intoStart < target.offset ? target.offset - intoStart : undefined;
     let scene;
     try {
       scene = sceneWithin(scenes[target.stepIndex].scenes[target.cueIndex], cue, done, studio);
@@ -620,7 +641,8 @@ export function createTourPlayer({ tour, scenes, studio, host, speaker, clock, o
       update({ stepIndex: target.stepIndex, cueIndex: target.cueIndex });
       return fail();
     }
-    return playFrom(target.stepIndex, target.cueIndex, finished, { from: target.offset, done, resume, scene, paused });
+    const since = inside ? target.offset - timed.starts[done] : undefined;
+    return playFrom(target.stepIndex, target.cueIndex, finished, { from: target.offset, done, resume, into, since, scene, paused });
   }
 
   /**
@@ -777,7 +799,17 @@ export function createTourPlayer({ tour, scenes, studio, host, speaker, clock, o
       if (turnStatuses.has(current.status)) turnAt(current.stepIndex);
       else if (current.status !== 'ready') seekTo(position(), { keepWork: false });
     }),
-    setSpeed: unlessDisposed(rate => { if (tourSpeeds.includes(rate)) update({ speed: rate }); }),
+    /**
+     * Change the student's Speed at once, in the cue that plays (or is paused, or waits on a run, or finishes a turn):
+     * the cue's time runs at the new rate from now on, so its anchors, subtitles, typing, holds, waits and pause move
+     * with it, and the narration plays at the new rate from where it is. Nothing is replayed or skipped.
+     */
+    setSpeed: unlessDisposed(rate => {
+      if (!tourSpeeds.includes(rate)) return;
+      update({ speed: rate });
+      cueClock?.setRate(rate);
+      speech?.setSpeed?.(rate * speechSpeed);
+    }),
     /**
      * Read the turn's instructions again: play the cue that opens the turn (its narration and subtitles, no actions)
      * without moving the tour, which stays in the turn. Anything that moves the tour stops it.

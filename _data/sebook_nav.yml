@@ -95,10 +95,16 @@ topics:
       icon: null
       url: /SEBook/architectural_tactics.html
 
+    - name: Connectors
+      icon: null
+      url: /SEBook/architecture/connectors.html
+
     - name: Architectural Styles
       icon: null
       url: /SEBook/architectural_styles/index.html
       items:
+        - name: Catalog of Styles
+          url: /SEBook/architectural_styles/catalog.html
         - name: Layered Style
           url: /SEBook/architectural_styles/layers.html
         - name: Pipes and Filters

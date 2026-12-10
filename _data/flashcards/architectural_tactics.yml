@@ -1,5 +1,5 @@
 title: "Architectural Tactics Flashcards"
-description: "Availability and performance tactics, including ping-echo, heartbeat, redundancy, and caching."
+description: "Availability and performance tactics: fault detection, recovery, and prevention; controlling resource demand and managing resources."
 active: true
 cards:
   - id: 1
@@ -69,3 +69,55 @@ cards:
     question: "What sequence should an architect follow when choosing an architectural tactic?"
     answer: "State the quality scenario and measure, identify the blocker, choose a tactic that addresses it, name inhibited qualities, and add observability to verify the tactic works."
     explanation: "Tactics should be selected because they improve a specific scenario, not because they are popular or familiar."
+
+  - id: 11
+    difficulty: basic
+    question: "In software architecture, what is the difference between a **fault** and a **failure**?"
+    answer: "A **failure** is when the system stops delivering the service its specification promises, observably to its users. A **fault** is a defect or event, such as a crashed process or a lost message, that can cause a failure."
+    explanation: "Availability tactics work in the gap between the two: they detect faults and recover from them, or prevent them, so that they do not become failures."
+
+  - id: 12
+    difficulty: basic
+    question: "Into which three categories does *Software Architecture in Practice* group the **availability tactics**?"
+    answer: "**Detect faults** (for example ping-echo, heartbeat, monitor, timeout), **recover from faults** (for example redundancy, retry, degradation), and **prevent faults** (for example removal from service)."
+    explanation: "Detection comes first because a system cannot recover from a fault it has not noticed. Prevention tactics avoid the fault altogether."
+
+  - id: 13
+    hint: >-
+      Between an event's arrival and the response, the system is either working on the event or waiting. Ask which side each category acts on.
+    difficulty: intermediate
+    question: "What are the two categories of **performance tactics**, and how do they differ?"
+    answer: "**Control resource demand** makes less work arrive or makes each piece of work smaller (for example manage sampling rate, bound execution times). **Manage resources** makes the available resources handle the work that does arrive more effectively (for example introduce concurrency, increase resources)."
+    explanation: "Demand-side tactics usually give up fidelity, completeness, or accuracy. Resource-side tactics usually cost money, coordination, or simplicity."
+
+  - id: 14
+    difficulty: basic
+    question: "Describe the **passive redundancy** availability tactic and how it differs from active redundancy."
+    answer: "Only the primary processes requests; it regularly sends its state to backups (warm spares), and a backup takes over when the primary fails. Active redundancy instead has all replicas process the same inputs at once."
+    explanation: "Passive redundancy costs less than active redundancy but recovers more slowly, and work since the last state update may be lost. A cold spare is cheaper and slower still."
+
+  - id: 15
+    hint: >-
+      Picture a server that is failing because it is overloaded, and a thousand clients that all react to the failure the same way at the same moment.
+    difficulty: intermediate
+    question: "When is the **retry** availability tactic appropriate, and what can go wrong with it?"
+    answer: "It fits **transient** faults, such as a dropped packet or a briefly busy server, and operations that are safe to repeat. Unlimited or immediate retries add load and can deepen an overload, so retries need a limit and growing waits between attempts."
+    explanation: "Retry also makes a retried request slower than one that succeeded at once. Repeating an operation with side effects, such as charging a card, needs protection against doing it twice."
+
+  - id: 16
+    difficulty: intermediate
+    question: "Why is the **bound queue sizes** performance tactic a dial with two ends?"
+    answer: "A **small** queue keeps waiting times short but turns more requests away. A **large** queue turns fewer requests away but lets them wait longer."
+    explanation: "Neither end is right in general. The scenario's response measure decides: a deadline favors a small queue, a requirement that no request is lost favors a large one."
+
+  - id: 17
+    difficulty: intermediate
+    question: "Which quality attribute does the **reduce overhead** performance tactic usually inhibit, and why?"
+    answer: "**Modifiability.** Removing intermediaries or merging and co-locating components cuts communication cost, but those intermediaries and separate components are what made the parts easy to change, move, and scale separately."
+    explanation: "This is the classic trade-off between performance and modifiability: the same indirection that helps change costs time on every request."
+
+  - id: 18
+    difficulty: basic
+    question: "What does the **degradation** availability tactic do?"
+    answer: "When components fail, the system keeps its most important functions running and drops the less important ones, instead of failing completely."
+    explanation: "An online store whose recommendation service fails can still show products and take orders. The system must know which functions are essential and keep them independent of the optional ones."

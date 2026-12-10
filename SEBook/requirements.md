@@ -97,8 +97,95 @@ Note that this separation is a useful mental model but not a rigid boundary. Nus
 
 ## User Stories
 
+User stories capture functional requirements from the perspective of the person who benefits from them: "As a *role*, I want *goal* so that *benefit*", made testable by acceptance criteria. See [User Stories](/SEBook/userstories.html) for the format, the INVEST criteria, and examples. User stories are not well suited for quality attribute requirements such as performance or availability, which is why the next section introduces a second format.
+
 ## Quality Attribute Scenarios
-Quality attribute requirements (such as performance, security, and availability) are often best captured via "Quality Attribute Scenarios" to make them concrete and measurable {% cite Bass2012 %}.
+
+A user story says what a user can do. It says little about *how well* the system must do it. Words like "fast", "reliable", or "easy to change" mean different things to different stakeholders, and no test can pass or fail them. A quality attribute requirement (performance, availability, security, modifiability, and so on) has to be unambiguous and testable. A **quality attribute scenario** achieves that by describing one concrete situation the system must handle and the measurable outcome that counts as success {% cite Bass2012 %}.
+
+In its simplest form, a quality attribute requirement needs at least two elements:
+
+* **Stimulus:** an event that should be handled by the system (at run time, or design time, implementation time).
+* **Response measure:** how the system should respond to the event, stated so that it can be measured.
+
+"Every request should receive a response after at most 200 ms" names a stimulus (a request) and a response measure (at most 200 ms). "Changing the backend database should take less than 1 developer week" does the same for a design-time quality: the stimulus is the change, the measure is the effort.
+
+### The Six Parts of a Scenario
+
+The full form adds four parts that pin down *who* causes the stimulus, *when* it happens, *where* it lands, and *what* the system does about it {% cite Bass2012 %}. Each part answers one question, and each one causes a predictable problem when it is missing or vague.
+
+1. **Source of stimulus:** *Who or what generates the stimulus?* A user, another system, a hardware component, an attacker, or a developer. The source matters because the system may treat stimuli differently depending on where they come from: a request from an authenticated staff member may skip checks that an anonymous request must pass, and a crash inside the system calls for a different reaction than an outage of an external service. *If it is missing,* the architect cannot tell which of these paths to design for.
+2. **Stimulus:** *What event arrives?* A request, a fault, an attack, or a request to change the code. For run-time qualities, say how often or how many: "2,000 enrollment requests per minute", not "heavy load". *If it is vague,* every stakeholder imagines a different load, and the team designs for the one they imagine.
+3. **Environment:** *Under which conditions does the stimulus arrive?* Normal operation, peak load, overload, startup, or a degraded mode after an earlier failure; for change scenarios, the point in the lifecycle (design time, build time, run time). *If it is missing,* the team usually tests normal operation only, although a target that is easy at normal load can be impossible at peak.
+4. **Artifact:** *Which part of the system is stimulated?* Often the whole system, but sometimes a specific component, data store, interface, or module. *If it is too broad,* the scenario hides where the architecture must change: a failed payment database calls for a different response than a failed recommendation cache.
+5. **Response:** *What does the system do* (for run-time qualities), or *what do the developers do* (for design-time qualities)? Process the request, detect the fault and recover, or make, test, and deploy the change. *If it is missing,* nobody knows whether a degraded answer, such as a cached result or an error with a retry hint, counts as handling the stimulus.
+6. **Response measure:** *How do we decide whether the response was good enough?* Latency, throughput, jitter, or the share of requests that miss a deadline; time to detect a fault, time to repair it, or the percentage of time the system is available; developer effort, calendar time, or the number of modules a change touches. *If it is missing or vague,* the scenario cannot be tested, and the argument about "fast enough" never ends.
+
+Early in a project, you may not know every part yet. Walking through all six anyway is useful: each part prompts a question that you would otherwise not ask until a test or an outage asked it for you.
+
+### A Worked Example: Course Enrollment
+
+A university's enrollment system struggles every quarter at the moment first-pass enrollment opens. "The system should be fast during enrollment" is the requirement as stakeholders first say it. Here it is as a scenario:
+
+| Part | Concrete value |
+| --- | --- |
+| Source of stimulus | Students using the enrollment website |
+| Stimulus | About 2,000 enrollment requests per minute |
+| Environment | Peak load, in the first 15 minutes after first-pass enrollment opens |
+| Artifact | The enrollment service |
+| Response | Each request either reserves a seat or is rejected with a reason (course full, missing prerequisite) |
+| Response measure | 95% of requests receive their answer within 2 seconds; no request is lost |
+
+Read as one sentence: *"In the first 15 minutes after first-pass enrollment opens, students submit about 2,000 enrollment requests per minute; the enrollment service reserves a seat or rejects each request with a reason, and 95% of requests get that answer within 2 seconds, with none lost."*
+
+Each part now steers the design. The environment says the architecture must be judged at peak, not on an average afternoon. The response says that a clear rejection counts as handling a request, so the team does not have to admit every student into a full course to meet the target. The second half of the response measure, "none lost", rules out the easy way to make the first half pass: silently dropping requests when the service is busy.
+
+### Contrasting Scenarios: Availability and Modifiability
+
+The same six parts work for very different qualities. Here are two more scenarios for the same enrollment system:
+
+| Part | Availability scenario | Modifiability scenario |
+| --- | --- | --- |
+| Source of stimulus | The hardware of the database server | A developer on the registrar's team |
+| Stimulus | The primary enrollment database crashes | A request to add a new rule: some courses require junior standing |
+| Environment | Normal operation during the enrollment period | Design time, while the current release runs in production |
+| Artifact | The enrollment database | The module that checks enrollment eligibility |
+| Response | Detect the crash, switch to the replica, notify the on-call operator | Make the change, test it, and deploy it |
+| Response measure | Crash detected within 10 seconds, service back within 60 seconds, no confirmed enrollment lost | Done within 3 developer-days, with no code changed outside the eligibility module and its tests |
+
+Two differences are worth noticing. In the modifiability scenario, the response is carried out by *developers*, not by the running system, and the environment is a point in the lifecycle rather than an operating condition. And in the availability scenario, the response measure has three parts, because detection time, recovery time, and lost data are three different ways the system can fail its users.
+
+### General and Concrete Scenarios
+
+The scenarios above are **concrete scenarios**: every part names something in this particular system. A **general scenario** is system-independent: for one quality attribute, it lists the kinds of values each part can take {% cite Bass2012 %}. The general scenario for availability, for example, lists the kinds of faults a component can show: it fails to respond (omission), keeps failing to respond (crash), responds too early or too late (timing), or responds with a wrong value.
+
+General scenarios are a checklist for writing concrete ones. Going through the list of fault kinds for the enrollment database raises questions that the crash scenario does not answer: what if the database answers, but only after 30 seconds? What if a replica returns stale seat counts? Each answer that matters becomes another concrete scenario.
+
+A real system ends up with many concrete scenarios, and they cannot all be the top priority. Architects rank them by how much each matters to the stakeholders and how hard it is to achieve, for example by arranging them in a *utility tree* {% cite Bass2012 %}, so that design effort goes first to the scenarios that are both important and difficult.
+
+### What Makes a Scenario Testable
+
+The response measure is what turns a scenario into a test. The other parts tell you how to set the test up: the source and stimulus say what to generate, the environment says under which conditions, and the artifact says where to observe. The response measure is the pass/fail criterion.
+
+* **Performance:** replay 2,000 enrollment requests per minute against the enrollment service in a peak-load test, record each response time, and check that the 95th percentile is at most 2 seconds and that every request got an answer.
+* **Availability:** stop the primary database during a test run (fault injection) and measure how long detection and recovery take, then check that every enrollment confirmed before the crash is still there.
+* **Modifiability:** you cannot run a change before someone requests it, but you can review a design against the scenario ("which modules would this rule change touch?") and, when the change arrives, record the effort it actually took.
+
+The numbers in a response measure come from stakeholders, not from the architect's imagination. If you propose a number that nobody has agreed to yet, mark it as a proposal and confirm it, rather than presenting it as a requirement.
+
+[Architecture Studio](/SEBook/tools/architecture-studio) lets you write a scenario in exactly these six parts, link it to a workload, and run a simulation that checks its response measure against a design.
+
+### Common Mistakes
+
+* **A response measure that restates the response.** "The system responds quickly" is a response with an adjective, not a measure. Ask: what number, or what observable condition, would make this pass or fail?
+* **A design decision in the response.** "The system serves the request from a cache" names a tactic, not an outcome. Keep the scenario about the problem, as in [Requirements vs. Design](#requirements-vs-design), so that the architect can still compare solutions.
+* **A stimulus without a rate or size.** "Many users" or "a large file" cannot be reproduced in a test. Give an arrival rate, a count, or a size.
+* **Only the normal environment.** The scenarios that break systems happen at peak load, during a failover, or while a deployment is in progress. Write those down explicitly.
+* **"The whole system" as the artifact when one part matters.** If only the payment path must survive a crash, say so; otherwise the requirement looks more expensive than it is.
+* **Several stimuli in one scenario.** "When the database crashes or the network is slow or traffic doubles" is three scenarios with three different responses. Split it.
+* **A statistic that hides the users who suffer.** An average of 1 second allows some requests to take 30 seconds. If the slowest requests matter, specify a percentile or a maximum.
+
+For more examples of weak and strong quality specifications across ten quality attributes, and for the common specification smells, see [Quality Attributes: Specifying Quality Requirements](/SEBook/quality_attributes.html#specifying-quality-requirements). For the design moves that help a system meet its scenarios, see [Architectural Tactics](/SEBook/architectural_tactics.html#architectural-tactics-overview).
 
 ## Formal Requirements Specifications
 

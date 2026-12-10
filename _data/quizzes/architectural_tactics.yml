@@ -171,3 +171,108 @@ questions:
       4: |
         Layer bridging is a layered-style performance trade-off, not a recovery tactic.
     explanation: "**Availability tactics often compose.** Detection, recovery capacity, and observability all have to work together for the quality scenario to be satisfied."
+
+  - id: 9
+    difficulty: intermediate
+    type: single
+    question: |
+      A travel-search service answers each query by calling five airline services one after another. Profiling shows the service spends 90% of each request's time idle, waiting for the airlines' replies. Which performance tactic most directly addresses this?
+    options:
+      - "Introduce concurrency: call the five airlines in parallel."
+      - "Increase resource efficiency: optimize the code that merges the results."
+      - "Increase resources: move the service to a machine with faster CPUs."
+      - "Manage sampling rate: query only some of the airlines on each request."
+    correct_index: 0
+    option_feedback:
+      1: |
+        Faster merging code shortens processing time, but the profile says processing is only a tenth of the request. The waiting stays the same.
+      2: |
+        Faster CPUs speed up processing, not waiting. The service is idle while it waits for remote replies, so more CPU power is not used.
+      3: |
+        Skipping airlines does cut demand, but it changes the result the user gets. Sampling suits continuous streams such as sensor readings, where a lower rate is acceptable, not discrete queries whose answers the user expects.
+    explanation: "**Response time is processing time plus blocked time.** Here almost all of it is blocked time spent waiting on independent remote calls one after another. Issuing those calls in parallel removes most of the wait without changing the result."
+
+  - id: 10
+    difficulty: intermediate
+    type: multiple
+    question: |
+      *Software Architecture in Practice* groups performance tactics into *control resource demand* and *manage resources*. Which of these tactics **control resource demand**? Select all that apply.
+    options:
+      - "Manage sampling rate."
+      - "Prioritize events."
+      - "Bound execution times."
+      - "Increase resources."
+      - "Maintain multiple copies of computations."
+    correct_indices: [0, 1, 2]
+    option_feedback:
+      0: |
+        Reading a stream less often means fewer events arrive for processing, which reduces demand on the resources.
+      1: |
+        Prioritizing lets low-priority events wait or be ignored when resources are short, which reduces the demand that must be served right away.
+      2: |
+        Capping how long a response may compute limits the work each event demands, at the price of accuracy.
+      3: |
+        Adding processors or memory leaves the demand unchanged and enlarges the resources that serve it, so it manages resources.
+      4: |
+        Replicas spread the same demand over more servers. The demand is unchanged; the resources are used more effectively.
+    explanation: "**Control resource demand** reduces how much work arrives or how much each event needs; **manage resources** makes the available resources handle the work that does arrive more effectively."
+
+  - id: 11
+    difficulty: intermediate
+    type: single
+    question: |
+      A primary database sends its changes to a standby database every 5 seconds. Only the primary serves requests. When the primary fails, the standby is promoted and takes over. Which availability tactic is this, and what is its typical cost?
+    options:
+      - "Active redundancy; every replica uses resources all the time."
+      - "Passive redundancy; changes made since the last update may be lost."
+      - "Spare (cold spare); the standby must be powered on and configured."
+      - "Removal from service; capacity drops while the primary restarts."
+    correct_index: 1
+    option_feedback:
+      0: |
+        In active redundancy every replica processes the same inputs at once. Here only the primary serves; the standby receives periodic state updates.
+      2: |
+        A cold spare stays out of service until the failure. This standby is already running and keeps receiving the primary's state, which makes it a warm spare.
+      3: |
+        Removal from service takes a component out on purpose to clear latent faults. The stem describes a reaction to a failure, not a planned restart.
+    explanation: "**Passive redundancy** keeps a warm spare that is updated periodically. It is cheaper than active redundancy, but it recovers more slowly, and anything the primary did after the last update may be lost or need to be repeated."
+
+  - id: 12
+    difficulty: intermediate
+    type: single
+    question: |
+      A service becomes overloaded at peak. Its 10,000 clients are written to retry every failed request immediately, with no limit on attempts. What is the main risk of this use of the retry availability tactic?
+    options:
+      - "Retries add load to the overloaded service, which can keep it from recovering."
+      - "Retries hide transient faults, so the service's monitor can no longer detect them."
+      - "Retries require the service to keep a warm spare, which doubles its cost."
+      - "Retries convert the service's call–return connectors into publish-subscribe."
+    correct_index: 0
+    option_feedback:
+      1: |
+        Masking a transient fault is the purpose of retry, not its risk. The service's own health checks still see the service; the problem is the extra load the retries create.
+      2: |
+        Retry needs no standby component. It repeats the operation against the same service, assuming the fault will pass on its own.
+      3: |
+        Retrying a request does not change the connector type. The client still makes a call and waits for its reply.
+    explanation: "**Retry assumes the fault is transient.** An overload is only transient if load falls; immediate, unlimited retries raise it instead. Limit the number of attempts, wait longer between them, and declare a permanent failure when the limit is reached."
+
+  - id: 13
+    difficulty: advanced
+    type: single
+    question: |
+      A team applies the bound queue sizes performance tactic to an order service by raising its waiting capacity from 10 to 1,000 requests. Under a burst of orders, fewer orders are rejected, but the 95th-percentile response time rises from 0.8 s to 6 s. What explains this?
+    options:
+      - "The larger queue added processing work to every request."
+      - "Orders that used to be rejected now wait in a longer line."
+      - "The service now prioritizes rejected orders over new ones."
+      - "The larger queue lowered the service's sampling rate."
+    correct_index: 1
+    option_feedback:
+      0: |
+        Holding a request in a queue costs almost no processing. Each order needs the same work as before; what changed is how long it waits before that work starts.
+      2: |
+        A queue serves requests in order of arrival unless a priority scheme is added. The change only allows more requests to wait.
+      3: |
+        Sampling applies to a continuous stream that the system chooses to read less often. A queue's capacity decides how many arrivals may wait, not how often the system observes them.
+    explanation: "**Bound queue sizes is a dial with two ends.** A small queue turns requests away but keeps the wait short; a large queue accepts them but makes them wait. Which end is right depends on the scenario's response measure: a deadline or a promise that no order is lost."

@@ -1,0 +1,103 @@
+title: "Catalog of Architectural Styles Quiz"
+description: "Tell neighboring architectural styles apart by their elements, constraints, and trade-offs."
+active: true
+questions:
+  - id: 1
+    difficulty: intermediate
+    type: single
+    question: |
+      A web application groups its runtime components into presentation, application, and data tiers, and components talk only to their own tier or an adjacent one. The application server and the database run on the same machine. Which architectural style does this design satisfy?
+    options:
+      - "N-tier, but not three physically separate tiers."
+      - "Three physically separate tiers, but not N-tier."
+      - "Both N-tier and three physically separate tiers."
+      - "Neither, because tiers must never share a machine."
+    correct_index: 0
+    option_feedback:
+      1: |
+        Three physically separate tiers is N-tier plus a deployment rule, so any design that satisfies it also satisfies N-tier. This one breaks the added rule.
+      2: |
+        Three physically separate tiers requires that no machine runs components of two different tiers. Here the application and data tiers share one.
+      3: |
+        N-tier tiers are logical groupings of runtime components; they may share a machine. Only the physically separate variant forbids that.
+    explanation: "**N-tier** restricts which components may talk to each other. **Three physically separate tiers** adds that each tier runs on its own hosts, which this design does not do."
+
+  - id: 2
+    difficulty: intermediate
+    type: single
+    question: |
+      In an image-processing system, each stage reads the complete set of today's photos before it writes its complete output for the next stage. Which architectural style is this?
+    options:
+      - "Pipes and filters."
+      - "Batch sequential."
+      - "Fork and join."
+      - "Shared repository."
+    correct_index: 1
+    option_feedback:
+      0: |
+        Filters in pipes and filters process their input incrementally and start producing output before all input has arrived. Here each stage waits for the whole set.
+      2: |
+        Fork and join splits one request into parallel branches and combines their results. These stages run one after another on the whole set.
+      3: |
+        The stages hand their complete output to the next stage; they do not interact through a common store that several components read and write.
+    explanation: "**Batch sequential** passes the whole batch from stage to stage, so no result appears until the last stage has processed everything. It is the degenerate case of a pipeline in which each filter treats its input as one entity."
+
+  - id: 3
+    difficulty: intermediate
+    type: single
+    question: |
+      In a system following the client-server architectural style, which constraint distinguishes it from the more general call-return style?
+    options:
+      - "Every interaction is a synchronous call that returns a result."
+      - "Clients initiate every interaction, and servers only respond."
+      - "Components communicate only through events on a shared bus."
+      - "Each component both requests and provides services to the others."
+    correct_index: 1
+    option_feedback:
+      0: |
+        Synchronous calls with results are what every call-return style shares, so they cannot be what makes client-server special.
+      2: |
+        Communicating through an event bus describes publish-subscribe, an event-based style, not a call-return style.
+      3: |
+        Components that both request and provide services describe peer-to-peer, the symmetric counterpart of client-server.
+    explanation: "**Client-server** is a call-return style with an asymmetry: clients initiate, servers respond. Peer-to-peer uses the same request/reply connectors without that asymmetry."
+
+  - id: 4
+    difficulty: advanced
+    type: single
+    question: |
+      A team replaces the direct calls from an order service to three other services with a topic: the order service announces "order placed", and each interested service subscribes. Which statement about the new design is most accurate?
+    options:
+      - "New subscribers need no change to the order service, which cannot tell who handled the event."
+      - "The order service now waits for all three services, so its response time grows."
+      - "The design now follows the shared repository style, because the topic stores the events."
+      - "The order of reactions is now guaranteed, because the topic delivers events in sequence."
+    correct_index: 0
+    option_feedback:
+      1: |
+        Publishing does not wait for subscribers: the announcer continues at once. The waiting was a property of the direct calls that were removed.
+      2: |
+        Components in a shared repository read and write a common store whenever they choose. Here the topic delivers each event to subscribers; that is publish-subscribe.
+      3: |
+        Publish-subscribe gives up control over the order and timing of reactions. The announcer cannot rely on which subscriber runs first or when they finish.
+    explanation: "Moving from call-return to **publish-subscribe** buys extensibility (subscribers join without changing the publisher) and costs control: the publisher no longer knows who reacts, in what order, or whether the reaction succeeded."
+
+  - id: 5
+    difficulty: intermediate
+    type: single
+    question: |
+      In which architectural style does a change to shared data itself decide which component acts next, with independent knowledge sources contributing step by step to one solution?
+    options:
+      - "Shared repository."
+      - "Blackboard."
+      - "Shared variables."
+      - "Main program and subroutines."
+    correct_index: 1
+    option_feedback:
+      0: |
+        In a pure shared repository, the accessors decide when to read and write; the store does not trigger anyone.
+      2: |
+        Shared variables are memory that components on one device read and write; nothing is triggered by a change.
+      3: |
+        In main program and subroutines, a central program decides the order of calls; control does not follow the data.
+    explanation: "In a **blackboard**, the state of the shared board triggers the knowledge sources. That is the difference from a shared repository, where the accessors initiate every interaction."

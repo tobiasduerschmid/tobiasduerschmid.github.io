@@ -14,6 +14,11 @@
  * - While the tour plays, the time and the line follow it four times a second; a focused position line keeps its value
  *   and spoken value until the tour is paused or sought, so a screen reader does not read it out every second.
  * - Every move goes through `guard(move)`, which may ask the student first (editor-tour.mjs).
+ * - The narration players' section tooltip (js/narration-timeline.js, its markup and css/narration-control-bar.css)
+ *   names the step and the time under the pointer as it moves along the line, and at the line's value while the line
+ *   has focus (following each key's move). It sits above the line, inside its width at both ends; leaving the line,
+ *   focus leaving it, and Escape hide it. It is no live region and describes nothing, so the slider's own value text
+ *   is all a screen reader hears.
  */
 
 /** How far back and forward a skip goes: the narration players' 5 seconds (js/narration-player-controls.js). */
@@ -24,6 +29,25 @@ const tickMs = 250;
 export function clockTime(ms) {
   const seconds = Math.floor(Math.max(0, ms) / 1000);
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+/** The index of the step of `steps` (the timeline's, { start, end } in ms) that `ms` falls in; the last at the end. */
+export function stepAt(steps, ms) {
+  const index = steps.findIndex(step => ms < step.end);
+  return index < 0 ? steps.length - 1 : index;
+}
+
+/** The tooltip's two lines for step `index` of `titles` at `ms`: { title: 'Step 5 of 9 · Describe the load', time }. */
+export function stepPreview(titles, index, ms) {
+  return { title: `Step ${index + 1} of ${titles.length} · ${titles[index]}`, time: clockTime(ms) };
+}
+
+/**
+ * Where the tooltip's left edge goes, in the timeline's px: centred on `x` (the pointer or the value's place), held
+ * inside the timeline's `width` at both ends, as the narration players place theirs.
+ */
+export function tooltipLeft(x, tooltipWidth, width) {
+  return Math.max(0, Math.min(width - tooltipWidth, x - tooltipWidth / 2));
 }
 
 /** A long skip, PageUp / PageDown on the position line. */
@@ -49,10 +73,11 @@ export function keyMove(event, seek) {
 
 /**
  * Wire the bar of `panel` to `player`. `sound` is the tour's sound (editor-tour-sound.mjs) or null; `onSound()` is
- * called when the student mutes or unmutes it; `guard(move)` runs a move of the tour's, perhaps after a question. Returns { render(state, mainName) }, called whenever the player's state
+ * called when the student mutes or unmutes it; `guard(move)` runs a move of the tour's, perhaps after a question;
+ * `stepTitles` names the tour's steps, for the tooltip. Returns { render(state, mainName) }, called whenever the player's state
  * changes, with the main button's name.
  */
-export function mountTourBar({ panel, player, sound, onSound, guard = move => move() }) {
+export function mountTourBar({ panel, player, sound, onSound, guard = move => move(), stepTitles = [] }) {
   const window = panel.ownerDocument.defaultView;
   const find = name => panel.querySelector(`[data-studio-tour-${name}]`);
   const mainButton = find('play');
@@ -62,8 +87,36 @@ export function mountTourBar({ panel, player, sound, onSound, guard = move => mo
   const time = find('time');
   const mute = find('sound');
   const skips = [...panel.querySelectorAll('[data-studio-tour-skip]')];
+  const tooltip = find('tooltip');
+  const timeline = seek.closest('.vn-timeline');
+  const track = seek.closest('.vn-timeline-track');
   let scrubbing = false;
   let ticking = 0;
+
+  function hideTooltip() {
+    if (!tooltip) return;
+    tooltip.hidden = true;
+    segments.querySelector('.is-previewed')?.classList.remove('is-previewed');
+  }
+  /** Show the step and the time at `ms` above the line, at `fraction` of its length. */
+  function showTooltip(ms, fraction) {
+    if (!tooltip || !stepTitles.length) return;
+    const { steps } = player.timeline();
+    const index = stepAt(steps, ms);
+    const { title, time: at } = stepPreview(stepTitles, index, ms);
+    tooltip.querySelector('.vn-preview-title').textContent = title;
+    tooltip.querySelector('.vn-preview-time').textContent = at;
+    tooltip.hidden = false;
+    const x = track.offsetLeft + fraction * track.clientWidth;
+    tooltip.style.left = `${tooltipLeft(x, tooltip.offsetWidth, timeline.clientWidth)}px`;
+    segments.querySelector('.is-previewed')?.classList.remove('is-previewed');
+    segments.children[index]?.classList.add('is-previewed');
+  }
+  /** The tooltip at the line's value, for a student on the line's keys. */
+  function showTooltipAtValue() {
+    const max = Number(seek.max) || 1;
+    showTooltip(Number(seek.value) * 1000, Number(seek.value) / max);
+  }
 
   /**
    * The time, the position line and its segments, at the tour's position (or where the line is being dragged). On a
@@ -79,6 +132,7 @@ export function mountTourBar({ panel, player, sound, onSound, guard = move => mo
       if (!scrubbing) seek.value = String(position / 1000);
       seek.setAttribute('aria-valuetext', `${clockTime(position)} of ${clockTime(total)}`);
     }
+    if (!tick && tooltip && !tooltip.hidden && panel.ownerDocument.activeElement === seek) showTooltipAtValue();
     if (segments.children.length !== steps.length) {
       segments.replaceChildren(...steps.map(() => panel.ownerDocument.createElement('span')));
     }
@@ -122,7 +176,29 @@ export function mountTourBar({ panel, player, sound, onSound, guard = move => mo
   seek.addEventListener('pointerup', dragEnded);
   seek.addEventListener('pointercancel', dragEnded);
   seek.addEventListener('blur', dragEnded);
-  seek.addEventListener('focus', () => renderTime());
+  seek.addEventListener('focus', () => {
+    renderTime();
+    if (!seek.disabled) showTooltipAtValue();
+  });
+  seek.addEventListener('pointermove', event => {
+    if (event.pointerType === 'touch' || seek.disabled) return;
+    const bounds = seek.getBoundingClientRect();
+    const fraction = Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width));
+    showTooltip(fraction * player.timeline().total, fraction);
+  });
+  // Leaving the line, the tooltip goes, or goes back to the line's value while the line keeps focus.
+  timeline.addEventListener('pointerleave', () => {
+    if (panel.ownerDocument.activeElement === seek && !seek.disabled) showTooltipAtValue();
+    else hideTooltip();
+  });
+  timeline.addEventListener('focusout', event => { if (!timeline.contains(event.relatedTarget)) hideTooltip(); });
+  // Escape hides the tooltip first (WCAG 1.4.13), before anything else in the panel hears it.
+  panel.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || !tooltip || tooltip.hidden) return;
+    hideTooltip();
+    event.preventDefault();
+    event.stopPropagation();
+  }, { capture: true });
   panel.addEventListener('keydown', event => {
     const wanted = keyMove(event, seek);
     if (!wanted) return;

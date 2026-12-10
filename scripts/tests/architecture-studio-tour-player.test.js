@@ -1038,9 +1038,25 @@ test('a seek into a form being filled in goes on from its words: the scene is fr
   const [[, scene]] = host.since(mark).filter(([call]) => call === 'show');
   assert.ok(!scene.project.versions[0].design.types.some(type => type.id === 'Orders'), 'the change is not in the scene: the form makes it');
   const form = host.forms.at(-1);
-  assert.equal(form.showing.resume, 1, 'the field whose words have passed is done at once');
-  assert.deepEqual(player.changeInFlight(), { stepIndex: 0, cueIndex: 0, actionIndex: 0, path: addOrders.by, entriesDone: 1 },
-    'the change in flight counts the entry done');
+  assert.equal(form.showing.resume, 0, 'no entry has ended: the opener is pressed at once');
+  assert.equal(form.showing.into, 100, 'the field goes on from 100 ms into its look');
+  assert.deepEqual(player.changeInFlight(), { stepIndex: 0, cueIndex: 0, actionIndex: 0, path: addOrders.by, entriesDone: 0 },
+    'the change in flight counts no entry done yet');
+});
+
+test('a seek past the end of a field sets it, and one into the next field goes on from its place in it', async () => {
+  const { formSchedule } = await import('../../js/architecture-studio/tour-form-timing.mjs');
+  const twoFields = { change: addOrders.change, by: { ...addOrders.by, fill: [...addOrders.by.fill, { field: 'Note', text: 'abc' }] } };
+  const { player, host, clock } = await setup(tour => { tour.steps[0].cues[0].do = [twoFields]; });
+  formHost(host, 10);
+  player.play();
+  await clock.advance(500);
+  const placed = formSchedule(twoFields.by);
+  player.seek(placed.entries[1] + 900);
+  await clock.advance(0);
+  const form = host.forms.at(-1);
+  assert.equal(form.showing.resume, 1, 'the name has ended: it is set at once');
+  assert.ok(Math.abs(form.showing.into - 900) < 1e-6, 'the note goes on 900 ms into its entry');
 });
 
 test('a seek before a form starts plays it from its beginning; one after it ends shows its change', async () => {
@@ -1183,3 +1199,85 @@ for (const { speed, second } of [{ speed: 1, second: 'ten' }, { speed: 1.5, seco
       second === 'five' ? 'Note waits for Name to end' : 'Note starts on its words');
   });
 }
+
+test('a cue is not spoken before the narration is ready, so its first words are never played silently', async () => {
+  const { silentSpeaker } = await speechModule();
+  const ready = deferred();
+  const spoken = [];
+  const { player } = await setup(() => {}, clock => {
+    const silent = silentSpeaker(clock);
+    return { ready: ready.promise, measure: cue => silent.measure(cue), speak: (cue, options) => { spoken.push(cue.id); return silent.speak(cue, options); } };
+  });
+  player.play();
+  await settle();
+  assert.deepEqual(spoken, [], 'the recording has not arrived: nothing is spoken yet');
+  assert.equal(player.state().subtitle, '');
+  ready.resolve();
+  await settle();
+  assert.deepEqual(spoken, ['first']);
+  assert.equal(player.state().subtitle, 'First sentence.');
+});
+
+// Speed changes take effect at once, in the cue that plays (the owner's report of 2026-12-09).
+
+test('the speeds go from 0.75x to 2.5x', async () => {
+  const { tourSpeeds } = await playerModule();
+  assert.deepEqual(tourSpeeds, [0.75, 1, 1.25, 1.5, 2, 2.5]);
+  const { player } = await setup();
+  player.setSpeed(2.5);
+  assert.equal(player.state().speed, 2.5);
+});
+
+test('a change of speed in the middle of a cue speeds up the rest of that cue: its narration, anchors and pause', async () => {
+  const say = 'aaaa bbbb cccc dddd';
+  const { player, host, clock } = await setup(tour => {
+    tour.steps[0].cues = [{ id: 'first', say, pause_after: 1, do: [{ view: 'results', at: 'dddd' }] }];
+  });
+  player.play();
+  const whole = await narrationMs(say);
+  await clock.advance(whole / 2);
+  player.setSpeed(2);
+  // 'dddd' starts three quarters in: the quarter left before it takes half as long now.
+  await clock.advance(whole / 8 - 1);
+  assert.deepEqual(host.named('openView'), [], 'the anchor is not reached early');
+  await clock.advance(1);
+  assert.deepEqual(host.named('openView'), [['openView', 'results']], 'the anchor comes at the new speed');
+  // The narration's last quarter and the pause (1 s) take half as long too (this host opens the view at once).
+  await clock.advance(whole / 8 + 1000 / 2 - 2);
+  assert.equal(player.state().status, 'playing');
+  await clock.advance(4);
+  assert.equal(player.state().status, 'your-turn', 'the cue ended at the new speed');
+});
+
+test('a change of speed while paused stays paused, and the cue goes on at the new speed after Play', async () => {
+  const { player, clock } = await setup(tour => {
+    tour.steps[0].cues = [{ id: 'first', say: fiveSeconds, pause_after: 0 }];
+  });
+  player.play();
+  await clock.advance(2500);
+  player.pause();
+  player.setSpeed(2.5);
+  await clock.advance(10000);
+  assert.equal(player.state().status, 'paused');
+  player.play();
+  await clock.advance(1000 - 1);
+  assert.equal(player.state().status, 'playing');
+  await clock.advance(2);
+  assert.equal(player.state().status, 'your-turn', 'the 2.5 s left took 1 s at 2.5x');
+});
+
+test('a change of speed reaches a form being typed: what is left of its typing and holds goes at the new speed', async () => {
+  const { formFillMs } = await import('../../js/architecture-studio/tour-form-timing.mjs');
+  const { player, host, clock } = await setup(tour => { tour.steps[0].cues = [{ id: 'first', say: 'a b', pause_after: 0, do: [addOrders] }]; });
+  formHost(host, 4);
+  player.play();
+  await clock.advance(1000);
+  player.setSpeed(2);
+  // 4 waits of 1 s at 1x: 1 s has passed, 3 are left, now 1.5 s.
+  await clock.advance(1500 - 1);
+  assert.equal(host.forms[0].ended, 'pending');
+  await clock.advance(2);
+  assert.equal(host.forms[0].ended, 'done', 'the form finished at the new speed, typed once');
+  assert.equal(host.forms.length, 1);
+  assert.ok(formFillMs(addOrders.by) > 0);
+});

@@ -11,6 +11,12 @@ const {
   withTourScript,
 } = require('./helpers/architecture-studio');
 const { writeDesign } = require('./helpers/architecture-studio-files');
+const { chromiumLaunchOptions } = require('../scripts/chromium-launch-options');
+
+// Recordings really play in some of these tests, so the browser must not depend on the machine's sound device: a busy
+// or switching output device makes Chromium pause a playing element by itself, which the tour rightly reports as a
+// recording that cannot be heard. Muted, an element plays and keeps its time as it does for a listener.
+test.use({ launchOptions: { ...chromiumLaunchOptions(), args: ['--mute-audio'] } });
 
 // The first tour's steps run two minutes and more of its own time, which the page's clock plays two seconds at a time:
 // every test here may take three minutes unless it sets its own time.
@@ -23,8 +29,9 @@ const canvas = studio => studio.getByRole('region', { name: 'Diagram canvas', ex
 const yourTurn = tour => tour.getByRole('group', { name: 'Your turn', exact: true });
 /** Open a view of the Studio (a change of view pauses a playing tour, as any change does). */
 const openViewNamed = (studio, name) => chooseView(studio, name);
-// The first tour's number of steps, read from its script.
-const firstTourSteps = yaml.load(fs.readFileSync(path.join(__dirname, '../_data/studio_tours/first-design.yml'), 'utf8')).steps.length;
+// The first tour's script, read where a test needs its text, its steps or their times, so its wording can change.
+const firstTour = yaml.load(fs.readFileSync(path.join(__dirname, '../_data/studio_tours/first-design.yml'), 'utf8'));
+const firstTourSteps = firstTour.steps.length;
 // The panel's step line; the Steps list, when open, repeats it below.
 const stepLine = tour => tour.getByText(/^Tour step \d+ of \d+ · /).filter({ visible: true }).first();
 // The panel's own status: the turn block has status regions of its own (each check turning Done, each answer's
@@ -36,9 +43,29 @@ const unshownMessage = tour => tour.getByRole('paragraph').filter({ hasText: uns
 // The subtitle has no role of its own: it is the panel's polite live region, found by its documented hook.
 const subtitle = tour => tour.locator('[data-studio-tour-subtitle]');
 
-// From the script: the first step's first sentence and its turn's task.
-const firstSentence = 'In this tour we design the checkout of an online bookshop.';
-const firstTask = 'Write the second functional requirement.';
+// From the script: the first step's first subtitle and its turn's task, and a subtitle of its last cue, which only the
+// Transcript shows at the step's start. Subtitles are cut as the player cuts them (tour-spec.mjs subtitleSentences).
+let firstSentence;
+let laterSentence;
+const firstTask = firstTour.steps[0].turn.task;
+test.beforeAll(async () => {
+  const { subtitleSentences } = await import('../js/architecture-studio/tour-spec.mjs');
+  const firstOf = say => subtitleSentences(say, 1)[0].text;
+  firstSentence = firstOf(firstTour.steps[0].cues[0].say);
+  laterSentence = firstOf(firstTour.steps[0].cues.at(-1).say);
+});
+
+/**
+ * Where step `index` of the first tour starts on its timeline, in whole seconds rounded up, with the silent timing the
+ * tour tests play (openTour serves the script without its recording).
+ */
+async function firstTourStepStart(index) {
+  const { checkTour, narrationSeconds, tourTimeline } = await import('../js/architecture-studio/tour-spec.mjs');
+  const speed = firstTour.speech?.speed ?? 1;
+  const { media, ...silent } = firstTour;
+  const line = tourTimeline(checkTour(silent), cue => ({ narration: narrationSeconds(cue.say) * 1000 / speed, marks: [] }));
+  return Math.ceil(line.steps[index].start / 1000);
+}
 
 /**
  * Let the tour's time pass, two seconds of the page's clock at a time, until `locator` is visible. Each step of the
@@ -213,7 +240,7 @@ test('a step plays its cues and hands over', async ({ page }) => {
   await button(tour, 'Start tour').click();
   await expect(subtitle(tour)).toHaveText(firstSentence);
   await expect(stepLine(tour)).toHaveText('Tour step 1 of 9 · Say what the system must do');
-  await playUntilVisible(page, requirements(studio).getByRole('button', { name: /^FR-1\b/ }));
+  await playUntilVisible(page, requirements(studio).getByRole('button', { name: /^FR-1 [^·]/ }));
   await playUntilVisible(page, yourTurn(tour));
   await expect(yourTurn(tour).getByText(firstTask, { exact: true })).toBeVisible();
   await expect(button(tour, 'Continue')).toBeVisible();
@@ -464,6 +491,22 @@ test('every highlight of the first tour finds its target, and every form it fill
   expect(await Promise.all(missing), 'highlights whose target or ring was not on screen, and forms that fell back').toEqual([]);
 });
 
+test('a step of the design path is ringed on the path itself while its list is folded', async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 753 });
+  const { studio, tour } = await openClockedTour(page);
+  await button(tour, 'Start tour').click();
+  await playUntilVisible(page, page.getByText('Step 1, Requirements', { exact: true }));
+  const summary = studio.locator('[data-studio-guide-overview] > summary');
+  await expect(summary).toContainText('Requirements');
+  const ringBox = await page.getByTestId('studio-tour-ring').boundingBox();
+  const summaryBox = await summary.boundingBox();
+  // The ring surrounds the summary line: it starts at or before it and ends at or after it, on both axes.
+  expect(ringBox.y).toBeLessThanOrEqual(summaryBox.y);
+  expect(ringBox.y + ringBox.height).toBeGreaterThanOrEqual(summaryBox.y + summaryBox.height);
+  expect(ringBox.x).toBeLessThanOrEqual(summaryBox.x);
+  expect(ringBox.y).toBeGreaterThan(summaryBox.y - 20);
+});
+
 test('the first tour reaches its last step and offers the Studio', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.clock.install();
@@ -617,15 +660,21 @@ async function targetsTour() {
 
 /**
  * Open the targets tour at step `step`, hold the page's clock, press Play and let the cue's first moment pass: the
- * step's first actions have run and nothing moves on from there.
+ * step's first actions have run and nothing moves on from there. Play enters the Studio's Full screen; with `inPage`
+ * the learner leaves it at once with the Studio's own button, before the cue's actions, so the tour plays in the page,
+ * where the window can change size.
  */
-async function openTargetAt(page, step) {
+async function openTargetAt(page, step, { inPage = false } = {}) {
   await routeTourScript(page, await targetsTour());
   await page.clock.install();
   const opened = await openTour(page, { step });
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100));
   await button(opened.tour, 'Play').click();
   await expect(button(opened.tour, 'Pause')).toBeVisible();
+  if (inPage) {
+    await opened.studio.locator('[data-studio-full-screen]').click();
+    await expect(page.locator('.architecture-studio.studio-full-screen')).toHaveCount(0);
+  }
   // The cue's first moments: its actions run (a select presses the element's own button: a look and a press, 1.4 s), its
   // narration has hardly begun.
   await page.clock.runFor(1500);
@@ -640,9 +689,9 @@ test('a highlight rings its target and shows its label', async ({ page }) => {
   expect(encloses(await ring(page).boundingBox(), properties)).toBe(true);
 });
 
-test('a highlight follows its target when the window changes size', async ({ page }) => {
+test('a highlight follows its target when the learner leaves Full screen and the window changes size', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  const { studio } = await openTargetAt(page, 'run');
+  const { studio } = await openTargetAt(page, 'run', { inPage: true });
   const run = button(studio, 'Run simulation');
   expect(encloses(await ring(page).boundingBox(), await run.boundingBox())).toBe(true);
   const before = await run.boundingBox();
@@ -668,7 +717,7 @@ test('a highlighted field scrolled out of its panel is scrolled into view', asyn
 
 test('once the student scrolls a panel, a ringed field is not scrolled back when the panel changes size', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  const { studio } = await openTargetAt(page, 'field');
+  const { studio } = await openTargetAt(page, 'field', { inPage: true });
   const properties = studio.getByRole('region', { name: 'Properties', exact: true });
   const field = properties.getByLabel('it works for', { exact: true }).first();
   const fieldShown = async () => {
@@ -876,7 +925,7 @@ test('a change with by whose form cannot be opened is applied as written, with a
   await button(tour, 'Start tour').click();
   await playUntilVisible(page, yourTurn(tour).or(unshownMessage(tour)));
   await expect(unshownMessage(tour)).toBeHidden();
-  await expect(requirements(studio).getByRole('button', { name: /^FR-1\b/ })).toHaveCount(1);
+  await expect(requirements(studio).getByRole('button', { name: /^FR-1 [^·]/ })).toHaveCount(1);
   await expect.poll(() => warnings.length).toBe(1);
   expect(await Promise.all(warnings)).toEqual([
     ': The guided tour\'s form did not make the change, so the script\'s change is applied: '
@@ -1037,9 +1086,11 @@ test('when the tour closes the sheet that had focus, focus goes to the tour\'s m
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100));
   await button(tour, 'Play').click();
   // The step opens on the Requirements sheet; the student reads FR-1 while the tour goes on to the Components view.
-  await requirements(studio).getByRole('button', { name: /^FR-1\b/ }).focus();
-  await page.clock.runFor(15_000);
-  await expect(requirements(studio)).toBeHidden();
+  await requirements(studio).getByRole('button', { name: /^FR-1 [^·]/ }).focus();
+  await expect.poll(async () => {
+    await page.clock.runFor(1000);
+    return requirements(studio).isHidden();
+  }, { intervals: [0], timeout: 60_000, message: 'the tour goes on to the Components view' }).toBe(true);
   await expect(tour.getByRole('button', { name: /^(Pause|Continue)$/ })).toBeFocused();
 });
 
@@ -1094,7 +1145,8 @@ async function elapsed(tour) {
   const [minutes, seconds] = (await elapsedText(tour).textContent()).split(' / ')[0].split(':').map(Number);
   return minutes * 60 + seconds;
 }
-const fr1 = studio => requirements(studio).getByRole('button', { name: /^FR-1\b/ });
+// FR-1's entry in the Requirements list (a scenario's details, open beside it, name it too: "FR-1 · …").
+const fr1 = studio => requirements(studio).getByRole('button', { name: /^FR-1 [^·]/ });
 
 test('Back and Forward 5 seconds move the time, and the Studio shows what the script has then', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -1252,26 +1304,87 @@ test('the position line seeks: dragged to a time, the tour plays from there', as
   const { tour } = await openClockedTour(page);
   await expect(positionLine(tour), 'before Start there is nothing to seek').toBeDisabled();
   await button(tour, 'Start tour').click();
-  // Step 2 starts at 2:19 of the first tour's timeline.
-  await positionLine(tour).fill('150');
-  await expect.poll(() => elapsed(tour)).toBe(150);
-  await expect(stepLine(tour)).toHaveText('Tour step 2 of 9 · Define the component types');
-  await expect(positionLine(tour)).toHaveAttribute('aria-valuetext', /^2:30 of \d+:\d{2}$/);
+  // Ten seconds into the second step.
+  const target = await firstTourStepStart(1) + 10;
+  await positionLine(tour).fill(String(target));
+  await expect.poll(() => elapsed(tour)).toBe(target);
+  await expect(stepLine(tour)).toHaveText(`Tour step 2 of ${firstTourSteps} · ${firstTour.steps[1].title}`);
+  const clock = `${Math.floor(target / 60)}:${String(target % 60).padStart(2, '0')}`;
+  await expect(positionLine(tour)).toHaveAttribute('aria-valuetext', new RegExp(`^${clock} of \\d+:\\d{2}$`));
   await expect(button(tour, 'Pause')).toBeVisible();
+});
+
+test('the position line\'s tooltip names the step and the time under the pointer, follows it, stays while hovered and Escape hides it', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { tour } = await openClockedTour(page);
+  await button(tour, 'Start tour').click();
+  await button(tour, 'Pause').click();
+  const tooltip = tour.getByRole('tooltip');
+  const line = positionLine(tour);
+  const box = await line.boundingBox();
+  const fractionOf = async index => (await firstTourStepStart(index) + 5) / Number(await line.getAttribute('max'));
+  // Over the third step, then the fifth: the tooltip follows the pointer.
+  for (const index of [2, 4]) {
+    const fraction = await fractionOf(index);
+    await page.mouse.move(box.x + box.width * fraction, box.y + box.height / 2);
+    await expect(tooltip).toContainText(`Step ${index + 1} of ${firstTourSteps} · ${firstTour.steps[index].title}`);
+    await expect(tooltip).toContainText(/\d+:\d{2}/);
+    const tip = await tooltip.boundingBox();
+    expect(tip.y + tip.height, 'above the line, clear of its thumb').toBeLessThanOrEqual(box.y + 1);
+    expect(Math.abs(tip.x + tip.width / 2 - (box.x + box.width * fraction)), 'centred on the pointer').toBeLessThan(4);
+  }
+  await tooltip.hover();
+  await expect(tooltip, 'it stays while the pointer is on it').toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(tooltip).toBeHidden();
+  await expect(line, 'the slider says its own value; nothing points it at the tooltip').not.toHaveAttribute('aria-describedby', /./);
+  // On the line's keys: focus shows it at the value, and a key's move takes it along.
+  await line.focus();
+  await expect(tooltip).toContainText(`Step 1 of ${firstTourSteps}`);
+  await page.keyboard.press('End');
+  await expect(tooltip).toContainText(`Step ${firstTourSteps} of ${firstTourSteps}`);
+});
+
+test('the position line\'s tooltip stays inside the panel at both ends of the line, in light and dark mode', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { tour } = await openClockedTour(page);
+  await button(tour, 'Start tour').click();
+  await button(tour, 'Pause').click();
+  const tooltip = tour.getByRole('tooltip');
+  const line = positionLine(tour);
+  const panel = await tour.boundingBox();
+  for (const dark of [false, true]) {
+    if (dark) await darkMode(page);
+    const box = await line.boundingBox();
+    for (const x of [box.x + 1, box.x + box.width - 1]) {
+      await page.mouse.move(x, box.y + box.height / 2);
+      await expect(tooltip).toBeVisible();
+      const tip = await tooltip.boundingBox();
+      expect(tip.x, 'not past the panel\'s start').toBeGreaterThanOrEqual(panel.x);
+      expect(tip.x + tip.width, 'not past the panel\'s end').toBeLessThanOrEqual(panel.x + panel.width);
+      const colors = await tooltip.evaluate(element => {
+        const style = getComputedStyle(element);
+        return { color: style.color, background: style.backgroundColor, size: Number.parseFloat(style.fontSize),
+          around: Number.parseFloat(getComputedStyle(element.parentElement).fontSize) };
+      });
+      expect(contrastRatio(colors.color, colors.background), `${dark ? 'dark' : 'light'} mode`).toBeGreaterThanOrEqual(4.5);
+      expect(colors.size, 'the text is as large as the panel\'s').toBeGreaterThanOrEqual(colors.around * 0.9);
+    }
+  }
 });
 
 test('Speed offers four rates and Transcript shows the step\'s whole text', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const { tour } = await openClockedTour(page);
   const speed = tour.getByLabel('Speed', { exact: true });
-  await expect(speed.getByRole('option')).toHaveText(['0.75×', '1×', '1.25×', '1.5×']);
+  await expect(speed.getByRole('option')).toHaveText(['0.75×', '1×', '1.25×', '1.5×', '2×', '2.5×']);
   await expect(speed).toHaveValue('1');
   await speed.selectOption({ label: '1.5×' });
   await expect(speed).toHaveValue('1.5');
   await tour.getByText('Transcript', { exact: true }).click();
   const transcript = tour.getByRole('region', { name: 'Transcript', exact: true });
   await expect(transcript.getByText(firstSentence, { exact: false })).toBeVisible();
-  await expect(transcript.getByText(/QS-1 is the test this design has to pass\./)).toBeVisible();
+  await expect(transcript.getByText(laterSentence, { exact: false }), 'a sentence of the step\'s last cue').toBeVisible();
 });
 
 test('the address names the step and a reload opens it paused', async ({ page }) => {
@@ -1286,7 +1399,7 @@ test('the address names the step and a reload opens it paused', async ({ page })
   await page.reload();
   await expect(stepLine(tour)).toHaveText('Tour step 2 of 9 · Define the component types');
   await expect(button(tour, 'Play')).toBeVisible();
-  await expect(requirements(studio).getByRole('button', { name: /^FR-1\b/ }), 'the step\'s first scene is shown').toBeVisible();
+  await expect(requirements(studio).getByRole('button', { name: /^FR-1 [^·]/ }), 'the step\'s first scene is shown').toBeVisible();
   await page.clock.runFor(10_000);
   await expect(subtitle(tour), 'nothing plays before Play').toHaveText('');
   await expect(button(tour, 'Play')).toBeVisible();
@@ -1700,14 +1813,28 @@ async function installAudioStub(page, { lateMs = 0 } = {}) {
     window.audioStub = stub;
     window.Audio = class {
       constructor() {
-        Object.assign(this, { listeners: {}, paused: true, ended: false, error: null, muted: false, playbackRate: 1, at: 0, since: 0 });
+        Object.assign(this, { listeners: {}, paused: true, ended: false, error: null, muted: false, rate: 1, at: 0, since: 0 });
         stub.element = this;
       }
+
+      get playbackRate() { return this.rate; }
+
+      // A new rate counts from now on: what has played so far stays played.
+      set playbackRate(value) {
+        if (!this.paused && stub.stalledAt === null && performance.now() > this.since) {
+          this.at = this.currentTime;
+          this.since = performance.now();
+        }
+        this.rate = value;
+      }
+
+      // The whole recording is in memory at once: it can play through as soon as it is asked to load.
+      load() { setTimeout(() => this.emit('canplaythrough'), 0); }
 
       get currentTime() {
         if (this.paused) return this.at;
         if (stub.stalledAt !== null) return stub.stalledAt;
-        return this.at + Math.max(0, performance.now() - this.since) / 1000 * this.playbackRate;
+        return this.at + Math.max(0, performance.now() - this.since) / 1000 * this.rate;
       }
 
       set currentTime(value) {
@@ -1818,6 +1945,21 @@ test('at 1.5x the recording plays at 1.5 and the tour keeps to it', async ({ pag
   await expect(subtitle(tour)).toHaveText(/^This first sentence is recorded/);
   await page.clock.runFor(400);
   await expect(subtitle(tour)).toHaveText(secondSentence);
+});
+
+test('a change of Speed in the middle of a cue plays the rest of that cue faster at once', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installAudioStub(page);
+  const { tour } = await narratedTour(page);
+  await button(tour, 'Start tour').click();
+  await page.clock.runFor(1000);
+  expect(await page.evaluate(() => window.audioStub.element.playbackRate)).toBe(1);
+  await tour.getByLabel('Speed', { exact: true }).selectOption({ label: '2.5×' });
+  expect(await page.evaluate(() => window.audioStub.element.playbackRate), 'the narration speeds up at once').toBe(2.5);
+  // About 2 s of the first cue's 3 s of recording are left, and its 0.55 s pause: about 1 s at 2.5x, against 2.55 s
+  // at 1x.
+  await page.clock.runFor(1400);
+  await expect(subtitle(tour), 'the cue ended sooner').toHaveText(secondSentence);
 });
 
 test('a real recording plays a two-cue tour through to its turn', async ({ page }) => {

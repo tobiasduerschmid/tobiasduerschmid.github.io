@@ -44,6 +44,8 @@
         <div class="vn-timeline-segments" aria-hidden="true" data-studio-tour-segments></div>
         <label class="nja-seek-label"><span class="sr-only">Tour position</span><input type="range" class="nja-seek" min="0" max="1" step="0.1" value="0" aria-valuetext="0:00" aria-keyshortcuts="ArrowLeft ArrowRight PageUp PageDown Home End" data-studio-tour-seek disabled></label>
       </div>
+      {%- comment -%} The narration players' section tooltip (_includes/narration-player-controls.html): the step and the time under the pointer or at the line's value. {%- endcomment %}
+      <span class="vn-timeline-tooltip" id="architecture-studio-tour-timeline-tooltip" role="tooltip" data-studio-tour-tooltip hidden><strong class="vn-preview-title"></strong><span class="vn-preview-time"></span></span>
     </div>
     <div class="vn-toolbar">
       <div class="vn-toolbar-group studio-tour-transport">
@@ -73,6 +75,8 @@
             <option value="1" selected>1×</option>
             <option value="1.25">1.25×</option>
             <option value="1.5">1.5×</option>
+            <option value="2">2×</option>
+            <option value="2.5">2.5×</option>
           </select>
         </span>
         <button type="button" class="vn-mute" aria-label="Mute narration" title="Mute narration" data-studio-tour-sound hidden>{% include player-icon.html name='sound' %}</button>

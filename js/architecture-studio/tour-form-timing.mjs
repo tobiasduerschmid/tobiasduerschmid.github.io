@@ -45,17 +45,19 @@ function entryMs(entry, instant) {
  * `start`: the opener's look, press and what it opened; then each entry, which starts when the one before has ended or,
  * when it has its own words (`anchors[index]`, a time), when the narration reaches them if that is later, and takes
  * its look and then entryMs; for a form saved as a whole, the save control's look, ending no sooner than `submitAt`
- * (its `submit_at` words). Returns { entries: [start of each entry], end }.
+ * (its `submit_at` words). Returns { entries: [start of each entry], ends: [end of each entry], end }.
  */
 export function formSchedule(by, { start = 0, anchors = [], submitAt, instant = false } = {}) {
   let time = start + (by.open === undefined ? 0 : lookBeforeMs + afterOpenMs);
+  const ends = [];
   const entries = (by.fill ?? []).map((entry, index) => {
     const begin = Math.max(time, anchors[index] ?? 0);
     time = begin + lookBeforeMs + entryMs(entry, instant);
+    ends.push(time);
     return begin;
   });
   if (by.submit !== undefined) time = Math.max(time + lookBeforeMs, submitAt ?? 0);
-  return { entries, end: time };
+  return { entries, ends, end: time };
 }
 
 /** How long `fillTourForm` takes to work through `by` without words to wait for (formSchedule from 0). */

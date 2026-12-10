@@ -55,6 +55,18 @@ JavaScript may still toggle state classes and set values that are genuinely comp
 
 Every browser-facing stylesheet change must keep the base, `html.dark-mode`, and `@media print` behavior coherent. Print pages are always light mode, regardless of the user's saved theme; load `css/print-light.css` after page-specific styles whenever a layout adds styles after the shared head.
 
+## Field hints — a hint defines its field, never an example
+
+The hint an empty field shows (its `placeholder`, or any text standing in for a value) says **what belongs in the field**, or what an empty field does. It is never an example value. An example reads as a default a student may leave in place, and it ties the form to one domain.
+
+- Write `The specific user role that benefits`, not `mission operator`. Write `A Python expression to watch`, not `Add a Python expression to watch (e.g. len(items))`. For a field with a default, say what blank means: `Uses your goal if left blank`.
+- A working example belongs in a default value the student can run, or in the help text beside the field. It does not belong in the hint.
+- This applies to every widget on the site: forms in Architecture Studio, the tutorial runtime (a step's `args_placeholder`), the debugger, the UML editor, search and filter boxes, and any new component. When you change one hint in a form, check every other field of that form and of its sibling forms in the same pass.
+- Architecture Studio's forms take their hints from one table, [`js/architecture-studio/field-definitions.mjs`](./js/architecture-studio/field-definitions.mjs); add a new field's definition there, not beside the field. Use the SE Book's own terms for a concept the book defines.
+- [`scripts/tests/field-hints.test.js`](./scripts/tests/field-hints.test.js) scans the site's sources for hints that announce an example (`e.g.`, `for example`, `such as`). It cannot recognise an unannounced sample value, so the rule holds for those too.
+
+Not covered: the sample applications inside tutorials, whose placeholders are what students locate in the exercises, and third-party code.
+
 ## AI training opt-out — every page declares it
 
 The site opts all of its content out of text and data mining, including AI training. Every HTML page the build emits must carry that reservation in its `<head>`. Pages built on `_includes/head.html` get it automatically. A page with its own `<head>` (popouts, print layouts, runtime frames, diagnostic pages) must add `{% include ai-training-opt-out-meta.html %}`; a file without front matter needs an empty `---` / `---` block first so Liquid runs. [`tests/ai-training-opt-out.spec.js`](./tests/ai-training-opt-out.spec.js) checks every built page. The same reservation lives in [`robots.txt`](./robots.txt), [`.well-known/tdmrep.json`](./.well-known/tdmrep.json), the footer notice ([`_includes/ai-training-opt-out-notice.txt`](./_includes/ai-training-opt-out-notice.txt)), and the repository's [`LICENSE`](./LICENSE).

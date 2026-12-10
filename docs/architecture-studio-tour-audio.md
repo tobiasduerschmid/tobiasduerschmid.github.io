@@ -108,8 +108,14 @@ or is paused keeps the subtitles and anchors on its words, and the cue is done
 when the recording reaches `speech_end`; muted, it plays all the same, with the
 same timing. A recording that does not move at all for 2 s while it should
 play is given up: the rest of the cue keeps silent time and the fallback is
-reported (`'stalled'`). It is stopped 0.5 s after `speech_end`, inside the
-renderer's 2 s guard even when a poll comes a second late at 1.5×. A seek
+reported (`'stalled'`). It is stopped 0.5 s after `speech_end`, by a timer for
+the moment the recording reaches that point at its current rate (armed again
+when the position, the rate, a pause or a seek moves it) and by the polls, so
+the stop does not wait for a poll; only a page too busy to run any timer stops
+it late, and the 2 s guard absorbs (2 − 0.5) / speed of that: 1.5 s at 1×,
+0.6 s at 2.5×. A change of Speed plays the rest of the cue at the new rate at
+once. Nothing sets `preservesPitch`, so the browser keeps the voice's pitch at
+every speed. A seek
 speaks a cue `from` a point in it: the recording plays from `start` plus that
 offset; a cue sought past its `speech_end` plays nothing. `measure(cue)`
 gives a cue's duration and words without playing it, for the tour's timeline. A cue's `words` are `[character offset in say,

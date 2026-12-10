@@ -135,8 +135,6 @@ html.dark-mode:not(.print-light-mode) .narrated-explainer .nja-controls .vn-play
 .narrated-explainer .vn-timeline-check::before { content: ''; width: 10px; height: 10px; border: 2px solid var(--nja-muted); border-radius: 50%; background: var(--nja-chrome); }
 .narrated-explainer .vn-timeline-check.is-grouped::before { box-shadow: 4px 0 0 -1px var(--nja-chrome), 5px 0 0 0 var(--nja-muted); transform: translateX(-2px); }
 .narrated-explainer .vn-timeline-check:is(:hover, :focus-visible)::before { background: var(--nja-accent); border-color: var(--nja-accent); }
-.narrated-explainer .vn-timeline-tooltip { position: absolute; z-index: 8; bottom: 100%; display: grid; gap: 0.2em; width: max-content; max-width: min(24em, 100%); box-sizing: border-box; padding: 0.65em 0.85em; border: 1px solid var(--nja-line); border-radius: 8px; color: var(--nja-text); background: var(--nja-bg); box-shadow: 0 4px 18px rgb(0 0 0 / 18%); font: inherit; line-height: 1.4; overflow-wrap: anywhere; pointer-events: auto; }
-.narrated-explainer .vn-preview-time { color: var(--nja-muted); font-variant-numeric: tabular-nums; }
 .narrated-explainer .nja-player:has(.vn-timeline-tooltip:not([hidden])) { overflow: visible; }
 .narrated-explainer .vn-current-chapter { flex: 1; min-width: 6em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--nja-text); font-weight: 600; }
 .narrated-explainer .vn-current-chapter::before { content: '›'; margin-right: 0.6em; color: var(--nja-muted); }
@@ -146,7 +144,7 @@ html.dark-mode:not(.print-light-mode) .narrated-explainer .nja-controls .vn-play
 .narrated-explainer .nja-controls .vn-check-choice { display: flex; justify-content: space-between; gap: 1em; width: 100%; height: auto; padding: 0.65em; text-align: left; line-height: 1.4; border-radius: 6px; }
 .narrated-explainer .vn-check-time { flex-shrink: 0; color: var(--nja-muted); font-variant-numeric: tabular-nums; }
 .narrated-explainer .vn-video.is-fullscreen .vn-check-menu { top: auto; bottom: 100%; }
-.narrated-explainer :is(.vn-timeline-tooltip, .vn-timeline-markers, .vn-check-menu)[hidden] { display: none; }
+.narrated-explainer :is(.vn-timeline-markers, .vn-check-menu)[hidden] { display: none; }
 @container (max-width: 1100px) {
   .narrated-explainer .vn-controls:has(.vn-language) .vn-current-chapter { display: none; }
 }

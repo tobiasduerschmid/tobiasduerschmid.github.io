@@ -270,7 +270,10 @@ html.dark-mode .architecture-studio {
     inset-block-start: calc(var(--studio-inset-top, 0px) + var(--studio-float-gap));
     inset-inline-end: var(--studio-float-gap);
     box-sizing: border-box;
-    inline-size: min(max(15.5em, 24%), calc(100% - 2 * var(--studio-float-gap)));
+    /* A quarter of the workspace, at least 15.5em. Wider where the workspace has the room: up to 30 % of it and 34em,
+       as long as 64em stay for the canvas and whatever floats over it (the guided tour's panel). Never wider than the
+       workspace. */
+    inline-size: min(max(15.5em, 24%, min(30%, calc(100% - 64em))), 34em, calc(100% - 2 * var(--studio-float-gap)));
     max-block-size: calc(100% - var(--studio-inset-top, 0px) - var(--studio-inset-bottom, 0px) - 2 * var(--studio-float-gap));
     margin: 0;
     overflow: auto;

@@ -51,7 +51,7 @@ test('dragging the allocation on top of another occurrence changes its host, per
   // Both component header buttons must still be independently selectable inside the destination.
   await decoder.click();
   const properties = studio.getByRole('region', { name: 'Properties', exact: true });
-  await expect(properties.getByLabel('Assigned host')).toHaveValue('Operations');
+  await expect(properties.getByLabel('Assigned host', { exact: true })).toHaveValue('Operations');
   // The keyboard reaches forwarder even where the Properties card now floats over it.
   await receivingOccupant.press('Enter');
   await expect(properties.getByLabel('Instance ID')).toHaveValue('forwarder');
@@ -72,8 +72,8 @@ test('dragging the allocation on top of another occurrence changes its host, per
   await chooseView(studio, 'Deployment');
   await expect(allocation(canvas, 'decoder2', 'Operations')).toBeVisible();
   await decoder.press('Enter');
-  await expect(properties.getByLabel('Assigned host')).toHaveValue('Operations');
-  await properties.getByLabel('Assigned host').selectOption('Antenna');
+  await expect(properties.getByLabel('Assigned host', { exact: true })).toHaveValue('Operations');
+  await properties.getByLabel('Assigned host', { exact: true }).selectOption('Antenna');
   await button(properties, 'Save properties').press('Enter');
   await expect(allocation(canvas, 'decoder2', 'Antenna')).toBeVisible();
 });
@@ -168,7 +168,7 @@ test('older off-device coordinates reopen inside their assigned host and an occu
   await expect(allocation(canvas, 'archive', 'Antenna')).toBeVisible();
   await archive.press('Enter');
   const properties = studio.getByRole('region', { name: 'Properties', exact: true });
-  await expect(properties.getByLabel('Assigned host')).toHaveValue('Antenna');
+  await expect(properties.getByLabel('Assigned host', { exact: true })).toHaveValue('Antenna');
   await button(studio, 'Undo').press('Enter');
   await expect(allocation(canvas, 'archive', 'Operations')).toBeVisible();
 });

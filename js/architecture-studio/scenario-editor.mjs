@@ -1,17 +1,12 @@
 import { fieldGrid, node, numberField, readFields, selectField, setOptions, textEntry } from './editor-forms.mjs';
+import { fieldDefinitions } from './field-definitions.mjs';
 import { reviewSections } from './review-schema.mjs';
 import { scenarioBinding, scenarioMetrics, scenarioTarget } from './scenario-checks.mjs';
 
 // What each text part of a scenario is, shown in its empty field.
-const definitions = {
-  source: 'Who or what causes the stimulus',
-  stimulus: 'The event that arrives at the system',
-  environment: 'The conditions under which it arrives',
-  artifact: 'The part of the system it reaches',
-  response: 'What that part should then do',
-  measure: 'How the response is measured and judged',
-};
-const parts = reviewSections.scenarios.fields.filter(field => Object.hasOwn(definitions, field.key));
+const definitions = fieldDefinitions.scenario;
+// The six parts of a scenario: its required text fields.
+const parts = reviewSections.scenarios.fields.filter(field => field.type === 'text' && field.required);
 const choices = records => records.map(item => ({ value: item.id, label: item.title ? item.id + ' · ' + item.title : item.id }));
 function includeMissing(options, value) {
   if (value && !options.some(option => option.value === value)) options.push({ value, label: value + ' (missing)' });
@@ -49,7 +44,7 @@ export function scenarioDetails(model, item) {
 }
 
 export function scenarioEditor(form, model, current) {
-  const quality = textEntry('Quality attribute', current.quality, 'The quality this scenario is about');
+  const quality = textEntry('Quality attribute', current.quality, definitions.quality);
   const requirement = optionalChoice('Functional requirement', choices(model.review?.requirements ?? []),
     current.requirement, 'Independent scenario');
   form.append(fieldGrid({ quality, requirement }));
@@ -63,7 +58,7 @@ export function scenarioEditor(form, model, current) {
     .map(([value, spec]) => ({ value, label: spec.label })), current.metric === 'manual' ? '' : current.metric, 'Manual verification');
   const threshold = numberField('Target', current.threshold, { optional: true });
   const deadlineMs = numberField('Deadline (ms)', current.deadlineMs, { min: 0.000001, max: 1e12, optional: true });
-  const rationale = textEntry('Reason for the target (optional)', current.rationale, 'Why this target is the right one');
+  const rationale = textEntry('Reason for the target (optional)', current.rationale, definitions.rationale);
   measure.wrapper.querySelector('label').textContent = 'How to verify the response';
   form.append(fieldGrid({ metric, threshold, deadlineMs }), measure.wrapper, rationale.wrapper);
   const workload = optionalChoice('Stimulus workload', choices(model.workloads), current.workload, 'Link later');

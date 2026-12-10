@@ -1,5 +1,6 @@
 import { showStudioError } from './assistant-diagnostics.mjs';
 import { actions, button, node, wrapField } from './editor-forms.mjs';
+import { fieldDefinitions } from './field-definitions.mjs';
 import { formattedText } from './formatted-text.mjs';
 
 export function requirementText(markdown) {
@@ -76,7 +77,7 @@ export function richDescription(markdown, label = 'Description') {
   const address = node('input');
   address.type = 'url';
   address.disabled = true;
-  address.placeholder = 'https://';
+  address.placeholder = fieldDefinitions.link.address;
   const link = wrapField('Link address', address);
   const linkTools = actions(link.wrapper, button('Apply link', applyLink), button('Cancel link', restoreSelection));
   linkTools.hidden = true;

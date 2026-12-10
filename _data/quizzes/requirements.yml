@@ -1,5 +1,5 @@
 title: "Software Requirements Quiz"
-description: "Recalling what you just learned is the best way to form lasting memory. Use this quiz to test your ability to discriminate between problem-space statements (requirements) and solution-space statements (design) in novel scenarios."
+description: "Recalling what you just learned is the best way to form lasting memory. Use this quiz to test your ability to discriminate between problem-space statements (requirements) and solution-space statements (design) in novel scenarios, and to read and repair quality attribute scenarios."
 active: true
 questions:
   - id: 1
@@ -173,3 +173,75 @@ questions:
         Displaying an offline-data banner is user-visible behavior. It can be required without deciding
         whether data comes from a local database, file cache, or another mechanism.
     explanation: "Embedding a local database to cache schedule data names a specific storage technique, so it is the **how**. The other statements describe required offline capabilities (viewing a barcode, showing the last schedule, flagging offline data) — the **what** — and leave the mechanism open."
+
+  - id: 9
+    difficulty: basic
+    question: "A team writes this quality attribute scenario: 'During the Friday-evening peak, customers submit 500 checkout requests per minute to the checkout service, and the service processes each request quickly.' Which of the six parts keeps this scenario from being testable?"
+    options:
+      - "The source of stimulus."
+      - "The environment."
+      - "The artifact."
+      - "The response measure."
+    correct_index: 3
+    option_feedback:
+      0: |
+        The source is named: customers. It may need no more detail, because the scenario does not depend on which customer sends a request.
+      1: |
+        The environment is stated: the Friday-evening peak. That tells the tester under which conditions to run the test.
+      2: |
+        The artifact is named: the checkout service. That tells the tester where to observe the response.
+    explanation: "'Quickly' is an adjective, not a measure. A testable response measure gives a number or an observable condition, such as '95% of requests complete within 1 second', so a test can pass or fail."
+
+  - id: 10
+    difficulty: intermediate
+    question: "Consider this quality attribute scenario: 'When the primary enrollment database crashes during normal operation, the system detects the crash, switches to the replica, and notifies the on-call operator; the crash is detected within 10 seconds and service is back within 60 seconds.' Which phrase is the **response measure**?"
+    options:
+      - "Detects the crash, switches to the replica, and notifies the operator."
+      - "The primary enrollment database crashes."
+      - "Detected within 10 seconds and service back within 60 seconds."
+      - "During normal operation."
+    correct_index: 2
+    option_feedback:
+      0: |
+        Detecting, switching, and notifying is what the system does: the response. The response measure says how well it must be done.
+      1: |
+        The crash is the stimulus, the event the system must handle.
+      3: |
+        "During normal operation" is the environment, the conditions under which the stimulus arrives.
+    explanation: "The response says *what* the system does; the response measure says *how well* it must be done, in terms a test can check: here, detection time and recovery time."
+
+  - id: 11
+    difficulty: intermediate
+    question: "Consider this quality attribute scenario: 'When 2,000 students per minute request seat counts during first-pass enrollment, the enrollment service serves the counts from an in-memory cache, and 95% of requests are answered within 2 seconds.' What is the main problem with it?"
+    options:
+      - "It has no environment, so the test conditions are unknown."
+      - "The response names a design decision instead of an outcome."
+      - "The response measure cannot be checked by a test."
+      - "The source of stimulus should be the enrollment service."
+    correct_index: 1
+    option_feedback:
+      0: |
+        "During first-pass enrollment" is the environment: the peak period in which the requests arrive.
+      2: |
+        "95% within 2 seconds" can be checked with a load test that records response times, so the measure is testable.
+      3: |
+        The enrollment service is the artifact, the part of the system that receives the stimulus. The source is whoever sends the requests: the students.
+    explanation: "A cache is one tactic that might meet the measure. Putting it in the response turns the requirement into a design decision and keeps the architect from comparing other solutions. The response should say what happens (the seat counts are returned), not how."
+
+  - id: 12
+    difficulty: basic
+    question: "A table lists, for the availability quality attribute, the possible values of each scenario part: sources such as people, hardware, or software; stimuli such as omission, crash, wrong timing, or wrong response; and so on. It names no particular system. What is this table?"
+    options:
+      - "A concrete quality attribute scenario."
+      - "A general quality attribute scenario."
+      - "A utility tree."
+      - "A user story with acceptance criteria."
+    correct_index: 1
+    option_feedback:
+      0: |
+        A concrete scenario picks one value for each part, for one particular system, such as "the primary enrollment database crashes". This table lists options and names no system.
+      2: |
+        A utility tree arranges a system's concrete scenarios by quality attribute and ranks them. It does not list the possible values of each part.
+      3: |
+        A user story describes a goal of one kind of user. It has no parts for stimulus, environment, or response measure.
+    explanation: "A **general scenario** is system-independent: it describes a quality attribute by the kinds of values each of the six parts can take. It serves as a checklist when writing the concrete scenarios for one system."

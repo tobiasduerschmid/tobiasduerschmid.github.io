@@ -49,10 +49,20 @@ function fakeAudio({ clock, refuse = false, lagMs = 0 }) {
   const listeners = new Map();
   let position = 0;
   let movingSince = 0;
+  let rate = 1;
   const audio = {
     get currentTime() {
       if (audio.paused || audio.stalledAt !== null) return audio.paused ? position : audio.stalledAt;
-      return position + Math.max(0, clock.now() - movingSince) / 1000 * audio.playbackRate;
+      return position + Math.max(0, clock.now() - movingSince) / 1000 * rate;
+    },
+    get playbackRate() { return rate; },
+    /** A new rate counts from now on: what has played so far stays played. */
+    set playbackRate(value) {
+      if (!audio.paused && audio.stalledAt === null && clock.now() > movingSince) {
+        position = audio.currentTime;
+        movingSince = clock.now();
+      }
+      rate = value;
     },
     stalledAt: null,
     /** The network stops delivering: the position stands still and the element says it is waiting. */
@@ -71,7 +81,6 @@ function fakeAudio({ clock, refuse = false, lagMs = 0 }) {
       position = value;
       movingSince = clock.now() + lagMs;
     },
-    playbackRate: 1,
     paused: true,
     ended: false,
     error: null,
@@ -259,18 +268,70 @@ test('a recording that does not move at all for two seconds is given up: the res
   assert.equal(await hasSettled(speech.done), true);
 });
 
-test('the tail plus a poll a second late at 1.5x stays inside the renderer\'s 2 s guard', async () => {
+// The stop after a cue's speech runs on the page's clock (a timer for the moment the recording reaches it, and the
+// polls), so a page too busy to run timers stops it late. What a late stop may cost before the next cue's words: the
+// renderer's 2 s guard less the tail, in recording seconds, so (2 − SILENT_TAIL_S) / speed of real time. This test
+// holds the page that long at each speed and finds the recording stopped inside the guard.
+test('a stop that comes as late as the guard allows at each speed, up to 2.5x, still ends inside the renderer\'s 2 s guard', async () => {
   const { SILENT_TAIL_S } = await speechModule();
-  assert.ok(SILENT_TAIL_S + 1.5 <= 2, `a ${SILENT_TAIL_S} s tail and 1.5 s of recording from a late poll fit the guard`);
-  for (const speed of [0.75, 1, 1.25, 1.5]) {
+  for (const speed of [0.75, 1, 1.25, 1.5, 2, 2.5]) {
     const { speaker, audio, clock, cue } = await guardedSetup();
     speaker.speak(cue(0), { speed });
     await clock.advance((3 + SILENT_TAIL_S) * 1000 / speed - 20);
-    clock.stall(1000);
+    const tolerated = (2 - SILENT_TAIL_S) * 1000 / speed;
+    clock.stall(tolerated - 20);
     await clock.advance(0);
     assert.equal(audio.paused, true, `at ${speed}x`);
     assert.ok(audio.currentTime <= 5, `at ${speed}x the recording stopped at ${audio.currentTime}, inside the guard before 5 s`);
   }
+});
+
+test('the stop after a cue does not wait for a poll: it comes when the recording reaches it, at any speed', async () => {
+  const { SILENT_TAIL_S } = await speechModule();
+  for (const speed of [1, 2.5]) {
+    const { speaker, audio, clock, cue } = await guardedSetup();
+    speaker.speak(cue(0), { speed });
+    // Exactly when the recording reaches speech end + tail, on the clock: no later poll is needed.
+    await clock.advance((3 + SILENT_TAIL_S) * 1000 / speed + 1);
+    assert.equal(audio.paused, true, `at ${speed}x`);
+    assert.ok(audio.currentTime <= 3 + SILENT_TAIL_S + 0.01, `at ${speed}x stopped at ${audio.currentTime}`);
+  }
+});
+
+test('a change of speed takes effect in the cue that plays: the rate at once, and the stop and the end at the new rate', async () => {
+  const { SILENT_TAIL_S } = await speechModule();
+  const { speaker, audio, clock, cue } = await guardedSetup();
+  const speech = speaker.speak(cue(0), { speed: 1 });
+  await clock.advance(1000);
+  speech.setSpeed(2);
+  assert.equal(audio.playbackRate, 2, 'the narration speeds up at once');
+  // 2 s of speech are left: 1 s at 2x.
+  await clock.advance(1000 - 1 - POLL);
+  assert.equal(await hasSettled(speech.done), false);
+  await clock.advance(2 * POLL);
+  assert.equal(await hasSettled(speech.done), true, 'the cue ends at the new rate');
+  await clock.advance(SILENT_TAIL_S * 1000 / 2 + 1);
+  assert.equal(audio.paused, true, 'and the stop after it comes at the new rate');
+  assert.ok(audio.currentTime <= 3 + SILENT_TAIL_S + 0.01);
+});
+
+test('a silent cue changes speed in the middle: what is left takes the new rate', async () => {
+  const { silentSpeaker, narrationSecondsOf } = { ...(await speechModule()), narrationSecondsOf: (await spec()).narrationSeconds };
+  const clock = fakeClock();
+  const speech = silentSpeaker(clock).speak({ say: sayOne }, { speed: 1 });
+  const whole = narrationSecondsOf(sayOne) * 1000;
+  await clock.advance(whole / 2);
+  speech.setSpeed(2);
+  await clock.advance(whole / 4 - 1);
+  assert.equal(await hasSettled(speech.done), false);
+  await clock.advance(2);
+  assert.equal(await hasSettled(speech.done), true, 'the second half took half as long');
+});
+
+test('nothing turns the browser\'s pitch keeping off', async () => {
+  const { speaker, audio, cue } = await setup();
+  speaker.speak(cue(0, 1), { speed: 2.5 });
+  assert.notEqual(audio.preservesPitch, false);
 });
 
 test('pause near the end holds the cue, and resume says the rest of it', async () => {
@@ -500,4 +561,24 @@ test('the silent speaker spoken from a point in the cue keeps the time that is l
   assert.equal(await hasSettled(speech.done), false);
   await clock.advance(1);
   assert.equal(await hasSettled(speech.done), true);
+});
+
+test('a recording slow to start (the audio device opening) is waited for and heard, not given up after two seconds', async () => {
+  const { speaker, clock, fallbacks, cue } = await setup({ lagMs: 4000 });
+  const follow = followed();
+  const speech = speaker.speak(cue(0, 1), { follow });
+  await clock.advance(3900);
+  assert.equal(follow.held, true, 'the cue\'s time stands still until the sound starts');
+  assert.deepEqual(fallbacks, []);
+  await clock.advance(200);
+  assert.equal(follow.held, false, 'the sound has started: the cue\'s time follows it');
+  assert.equal(speech.heard(), true);
+});
+
+test('a recording that never starts is given up after its start allowance', async () => {
+  const { speaker, clock, fallbacks, cue } = await setup({ lagMs: 60_000 });
+  const speech = speaker.speak(cue(0, 1), {});
+  await clock.advance(10_000 + POLL);
+  assert.deepEqual(fallbacks, ['stalled']);
+  assert.equal(speech.heard(), false);
 });

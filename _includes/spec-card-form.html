@@ -42,7 +42,7 @@ Persistence:
              id="{{ sc_dom_id }}-behavior"
              data-spec-card-field="behavior"
              autocomplete="off"
-             placeholder="User can …">
+             placeholder="What the user can do, stated as a promise">
     </div>
 
     <div class="spec-card-field">
@@ -53,7 +53,7 @@ Persistence:
       <textarea id="{{ sc_dom_id }}-should-pass-when"
                 data-spec-card-field="should_pass_when"
                 rows="3"
-                placeholder="CSS classes change. The Add button is restyled. The list becomes a table."></textarea>
+                placeholder="Changes to the implementation that must not break the test"></textarea>
     </div>
 
     <div class="spec-card-field">
@@ -64,7 +64,7 @@ Persistence:
       <textarea id="{{ sc_dom_id }}-should-fail-when"
                 data-spec-card-field="should_fail_when"
                 rows="3"
-                placeholder="Adding silently drops items. Empty inputs are accepted. The input doesn't clear after add."></textarea>
+                placeholder="Faults in the behavior that the test must detect"></textarea>
     </div>
 
     <div class="spec-card-field">
@@ -75,7 +75,7 @@ Persistence:
       <textarea id="{{ sc_dom_id }}-locator-contract"
                 data-spec-card-field="locator_contract"
                 rows="3"
-                placeholder="A textbox labeled 'Todo item'; a button named 'Add todo'; a list of items."></textarea>
+                placeholder="The role, accessible name, label or test ID of each element the test finds"></textarea>
     </div>
 
     <div class="spec-card-field">
@@ -86,7 +86,7 @@ Persistence:
       <textarea id="{{ sc_dom_id }}-oracle"
                 data-spec-card-field="oracle"
                 rows="3"
-                placeholder="The new item is visible in the list."></textarea>
+                placeholder="What the user sees when the behavior works"></textarea>
     </div>
   </form>
 

@@ -83,8 +83,19 @@ test('a target taller than its scrolling panel is ringed where the panel shows i
   const { placeHighlight } = await highlight;
   const target = { left: 400, top: 200, width: 100, height: 900 };
   const panel = { left: 380, top: 100, width: 300, height: 400 };
-  const { ring } = placeHighlight({ target, frame, label, clip: panel, gap: 4 });
+  const { ring } = placeHighlight({ target, frame, label, clips: [panel], gap: 4 });
   assert.deepEqual(ring, { left: 296, top: 146, width: 108, height: 308 });
-  const away = placeHighlight({ target, frame, label, clip: { left: 0, top: 0, width: 50, height: 50 }, gap: 4 });
-  assert.deepEqual(away.ring, { left: 296, top: 146, width: 108, height: 908 }, 'a target outside the panel keeps its own box');
+});
+
+test('a target is ringed only where every box that clips it shows it, and not at all where none of it shows', async () => {
+  const { placeHighlight } = await highlight;
+  const target = { left: 400, top: 200, width: 100, height: 300 };
+  // A list scrolled inside a sheet that ends higher up: only the part both show is seen.
+  const list = { left: 380, top: 150, width: 300, height: 300 };
+  const sheet = { left: 360, top: 100, width: 400, height: 150 };
+  assert.deepEqual(placeHighlight({ target, frame, label, clips: [list, sheet], gap: 4 }).ring,
+    { left: 296, top: 146, width: 108, height: 58 }, 'the part from 200 to 250');
+  const clipped = placeHighlight({ target, frame, label, clips: [list, { left: 0, top: 0, width: 50, height: 50 }], gap: 4 });
+  assert.equal(clipped.ring, null, 'clipped out of sight: no ring anywhere');
+  assert.equal(clipped.label, null, 'and no label');
 });

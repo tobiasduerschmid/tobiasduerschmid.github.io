@@ -163,3 +163,81 @@ test('an action still running when the next one\'s words come, and editing that 
   const long = checkTour(tour(short, [{ view: 'results', by }], { rules: 'teaching' }));
   assert.deepEqual(teachingRuleFaults(long), ['one / cue: its editing ends 2.70 s after its speech.']);
 });
+
+// What is open at a moment: the scene says it, derived from the actions up to there, so a seek, a step chosen, Replay
+// step or a reload brings the Studio back to it (tour-host.mjs show, editor-tour.mjs reopening what the scene lists).
+
+/** A tour from `start` whose one step has the cues `cues` ({ say, do }), and its scenes. */
+async function scenesOf(start, cues) {
+  const { checkTour, tourScenes } = await spec();
+  const { tourStudio } = require('./helpers/architecture-studio-tour-studio');
+  const script = tour('x', [], { start });
+  script.steps[0].cues = cues.map((cue, index) => ({ id: `c${index}`, ...cue }));
+  return tourScenes(checkTour(script), await tourStudio())[0];
+}
+
+const twoTypes = `System "S" { Library {
+  ComponentType Checkout { Port place Input Event; Port charge Output Event; On place { Outcome { Probability 1; Duration 50 ms; Emit charge; } } }
+  ComponentType Payment { Port charge Input Event; Port charged Output Event; On charge { Outcome { Probability 1; Duration 250 ms; Emit charged; } } }
+} Deployment { } Workloads { Experiment { Horizon 1000 ms; Replications 1; Seed 1; } } }`;
+const host1 = 'Host Host1 { Lanes 1; MeanFailure never; MeanRepair never; IdlePower 0 W; ActivePower 0 W; DownPower 0 W; }';
+
+test('an element a press makes is selected, as the Studio selects it; a rename keeps it selected', async () => {
+  const { scenes, end } = await scenesOf({ design: twoTypes, view: 'architecture' }, [
+    { say: 'We press Add Checkout.', do: [{ change: [{ add: 'Component checkout1 : Checkout { WaitingCapacity 8; }', to: 'System' },
+      { add: `${host1} Allocate checkout1 To Host1;`, to: 'Deployment' }], by: { open: { control: 'Add Checkout' } } }] },
+    { say: 'We name it checkout.', do: [{ change: [{ replace: 'Component checkout1 :', with: 'Component checkout :' },
+      { replace: 'Allocate checkout1 To', with: 'Allocate checkout To' }], by: { fill: [{ field: 'Instance ID', text: 'checkout' }] } }] },
+    { say: 'Payment is placed the same way, here.', do: [{ change: [{ add: 'Component payment : Payment { WaitingCapacity 8; }', to: 'System' },
+      { add: 'Allocate payment To Host1;', to: 'Deployment' }] }] },
+  ]);
+  assert.deepEqual(scenes[1].selection, { component: 'checkout1' }, 'Add Checkout selects the component it places');
+  assert.deepEqual(scenes[2].selection, { component: 'checkout' }, 'the rename keeps it selected under its new name');
+  assert.deepEqual(end.selection, { component: 'checkout' }, 'a change applied at once selects nothing');
+});
+
+test('a disclosure the tour opens stays open in the scene until it is closed, its box closed, or the view changes', async () => {
+  const { scenes, end } = await scenesOf({ design: twoTypes, view: 'architecture' }, [
+    { say: 'We open Components and Ports.', do: [{ press: { control: 'Components', in: 'Add to' } }, { press: { control: 'Ports' } }] },
+    { say: 'We close Components.', do: [{ press: { control: 'Close Components' } }] },
+    { say: 'We open Overlays, and close it.', do: [{ press: { control: 'Overlays' } }, { press: { control: 'Tactic catalog' } }, { change: { add: 'Requirement FR-1 { Title "X"; }', to: 'Review' },
+      by: { fill: [{ close: 'Overlays' }] } }] },
+    { say: 'We press Requirements.', do: [{ view: 'requirements' }] },
+  ]);
+  assert.deepEqual(scenes[1].opened, [{ control: 'Components', in: 'Add to' }, { control: 'Ports' }]);
+  assert.deepEqual(scenes[2].opened, [{ control: 'Ports' }], 'Close Components closes the box Components opened');
+  assert.deepEqual(scenes[3].opened, [{ control: 'Ports' }, { control: 'Tactic catalog' }], 'a close closes what it names');
+  assert.deepEqual(end.opened, [], 'another view shows none of them');
+});
+
+test('a form saved as a whole, a view press and a select leave nothing open of their own', async () => {
+  const { end } = await scenesOf({ design: twoTypes, view: 'architecture' }, [
+    { say: 'We add a version.', do: [{ version: { new: 'queued' } }, { view: 'architecture' }, { select: { type: 'Payment' } }] },
+  ]);
+  assert.deepEqual(end.opened, []);
+  assert.deepEqual(end.selection, { type: 'Payment' });
+});
+
+test('a requirement or scenario its form saves is selected, as the Requirements list selects it', async () => {
+  const { end } = await scenesOf({ view: 'requirements' }, [
+    { say: 'We save FR-1.', do: [{ change: { add: 'Requirement FR-1 { Title "X"; }', to: 'Review' },
+      by: { open: { control: '+ Functional requirement' }, fill: [{ field: 'Title', text: 'X' }], submit: { control: 'Save functional requirement' } } }] },
+  ]);
+  assert.deepEqual(end.selection, { requirement: 'FR-1' });
+});
+
+test('an element pressed in a form\'s presses is selected, as its press selects it', async () => {
+  const { end } = await scenesOf({ view: 'requirements', design: `System "S" { Library { } Deployment { } Workloads { Experiment { Horizon 1000 ms; Replications 1; Seed 1; } } Review { Requirement FR-1 { Title "X"; } Requirement FR-2 { Title "Y"; } } }` }, [
+    { say: 'We select FR-1 and edit it.', do: [{ change: { replace: 'Title "X";', with: 'Title "Z";' },
+      by: { fill: [{ press: { requirement: 'FR-1' } }, { press: 'Edit' }, { field: 'Title', text: 'Z' }], submit: { control: 'Save' } } }] },
+  ]);
+  assert.deepEqual(end.selection, { requirement: 'FR-1' });
+});
+
+test('selecting another element closes what was opened in Properties', async () => {
+  const { end } = await scenesOf({ design: twoTypes, view: 'components' }, [
+    { say: 'We select Checkout and open Ports, then select Payment.', do: [{ select: { type: 'Checkout' } }, { press: { control: 'Ports' } },
+      { select: { type: 'Payment' } }] },
+  ]);
+  assert.deepEqual(end.opened, []);
+});

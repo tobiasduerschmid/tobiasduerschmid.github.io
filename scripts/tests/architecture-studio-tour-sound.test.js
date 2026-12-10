@@ -7,9 +7,15 @@ const sound = import('../../js/architecture-studio/editor-tour-sound.mjs');
 
 /** An audio element that loads and plays without complaint. */
 class QuietAudio {
+  static decodes = true;
   constructor() { QuietAudio.last = this; this.error = null; this.muted = false; this.currentTime = 0; this.playbackRate = 1; }
-  addEventListener() {}
+  // Like the browser's element, it says it can play once it has a source, and only then (QuietAudio.decodes).
+  addEventListener(type, listener) { if (type === 'canplaythrough') { this.canPlay = listener; this.announce(); } }
   removeEventListener() {}
+  set src(value) { this.source = value; this.announce(); }
+  get src() { return this.source; }
+  announce() { if (this.source && this.canPlay && QuietAudio.decodes) queueMicrotask(this.canPlay); }
+  load() {}
   play() { return Promise.resolve(); }
   pause() {}
 }
@@ -90,4 +96,48 @@ test('a recording the server does not give falls back to subtitles at the first 
   narration.speaker.speak(tour.steps[0].cues[0], { speed: 1 });
   assert.equal(fallbacks, 1);
   assert.equal(narration.heard(), false);
+});
+
+test('the speaker is ready once the recording has arrived, or once it is known not to come', async t => {
+  const { createTourSound } = await sound;
+  const { arrive } = browser(t);
+  const narration = createTourSound({ tour, clock, base: 'https://example.test/', onFallback: () => {} });
+  let ready = false;
+  narration.speaker.ready.then(() => { ready = true; });
+  await settle();
+  assert.equal(ready, false, 'still loading');
+  arrive();
+  await settle();
+  assert.equal(ready, true);
+
+  globalThis.fetch = async () => ({ ok: false, status: 404 });
+  const missing = createTourSound({ tour, clock, base: 'https://example.test/', onFallback: () => {} });
+  await missing.speaker.ready;
+});
+
+test('a recording that takes too long is not waited for: the tour starts with subtitles', async t => {
+  const { createTourSound } = await sound;
+  browser(t);
+  let timeUp;
+  const waiting = { now: () => 0, after: (ms, run) => { timeUp = run; return () => {}; } };
+  const narration = createTourSound({ tour, clock: waiting, base: 'https://example.test/', onFallback: () => {} });
+  timeUp();
+  await narration.speaker.ready;
+});
+
+test('the speaker is not ready before the browser can play the recording, so the first cue never starts on an unprepared element', async t => {
+  const { createTourSound } = await sound;
+  const { arrive } = browser(t);
+  QuietAudio.decodes = false;
+  t.after(() => { QuietAudio.decodes = true; });
+  const narration = createTourSound({ tour, clock, base: 'https://example.test/', onFallback: () => {} });
+  let ready = false;
+  narration.speaker.ready.then(() => { ready = true; });
+  arrive();
+  await settle();
+  assert.equal(ready, false, 'the file has arrived, but the element cannot play it yet');
+  QuietAudio.decodes = true;
+  QuietAudio.last.announce();
+  await settle();
+  assert.equal(ready, true);
 });

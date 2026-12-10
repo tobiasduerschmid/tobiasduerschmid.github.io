@@ -919,7 +919,7 @@
     view.innerHTML =
       '<div class="tvm-debug-watch-list">' + rows.join('') + '</div>' +
       '<form class="tvm-debug-watch-add">' +
-      '<input type="text" class="tvm-debug-watch-input" data-debug-focus="watch-expression" data-debug-draft="true" placeholder="' + (isProlog ? 'Query variable (e.g. X)' : isJava ? 'Java value (e.g. account.balance)' : 'Add a Python expression to watch (e.g. len(items))') + '" aria-label="' + (isProlog ? 'Query variable to watch' : 'Watch expression') + '" />' +
+      '<input type="text" class="tvm-debug-watch-input" data-debug-focus="watch-expression" data-debug-draft="true" placeholder="' + (isProlog ? 'A query variable to watch' : isJava ? 'A Java expression to watch' : 'A Python expression to watch') + '" aria-label="' + (isProlog ? 'Query variable to watch' : 'Watch expression') + '" />' +
       '<button type="submit" class="tvm-debug-watch-add-btn" data-debug-focus="watch-add">+ Add</button>' +
       '</form>' +
       (isProlog ? '<p class="tvm-debug-language-note">Watch a named variable from your query. Arbitrary Prolog goals are not evaluated.</p>' :
@@ -1015,7 +1015,7 @@
     });
     var watchpointControls =
       '<form class="tvm-debug-manager-add tvm-debug-watchpoint-add">' +
-      '<input type="text" class="tvm-debug-watchpoint-input" data-debug-focus="watchpoint-expression" data-debug-draft="true" placeholder="' + (state.backend === 'prolog' ? 'Query variable (e.g. X)' : 'Break when expression changes value') + '" aria-label="' + (state.backend === 'prolog' ? 'Query variable for data watchpoint' : 'Data watchpoint expression') + '" />' +
+      '<input type="text" class="tvm-debug-watchpoint-input" data-debug-focus="watchpoint-expression" data-debug-draft="true" placeholder="' + (state.backend === 'prolog' ? 'A query variable; pauses when its value changes' : 'Break when expression changes value') + '" aria-label="' + (state.backend === 'prolog' ? 'Query variable for data watchpoint' : 'Data watchpoint expression') + '" />' +
       '<button type="submit" class="tvm-debug-watchpoint-add-btn" data-debug-focus="watchpoint-add">' + debugManagerIcon('plus') + '<span>Add Data Watchpoint</span></button>' +
       '</form>' +
       '<div class="tvm-debug-manager-actions">' +

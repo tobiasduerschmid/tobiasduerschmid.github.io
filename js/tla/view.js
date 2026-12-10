@@ -138,7 +138,7 @@
     input.autocomplete = 'off';
     input.spellcheck = false;
     input.required = true;
-    input.placeholder = 'TypeOK';
+    input.placeholder = 'The name of a defined operator with no parameters';
     label.htmlFor = input.id;
     const hint = element('p', 'tla-hint', 'Enter the name of a defined operator with no parameters, such as TypeOK. Its value is evaluated in this state. This does not check the operator over all behaviors.');
     hint.id = id + '-expression-hint';

@@ -1952,7 +1952,7 @@
       '<div class="tvm-http-sidebar-view" style="display:none">' +
       '<div class="tvm-http-toolbar">' +
       '<select class="tvm-http-method-select" aria-label="HTTP request method"><option>GET</option><option>POST</option><option>PUT</option><option>DELETE</option></select>' +
-      '<input type="text" class="tvm-http-url-input" placeholder="http://localhost:3000/" value="/" aria-label="Request URL">' +
+      '<input type="text" class="tvm-http-url-input" placeholder="The path or URL to request" value="/" aria-label="Request URL">' +
       '<button class="tvm-http-send-btn"><i class="fa fa-paper-plane"></i> Send</button>' +
       '</div>' +
       '<div class="tvm-http-content">' +
@@ -13235,7 +13235,7 @@
       if (wcArgsInp) {
         wcArgsInp.style.display = step.has_args ? 'inline-block' : 'none';
         wcArgsInp.value = step.default_args || '';
-        wcArgsInp.placeholder = step.args_placeholder || 'argv...';
+        wcArgsInp.placeholder = step.args_placeholder || 'Program args...';
         wcArgsInp.setAttribute('data-original-title', step.args_title || 'Command-line arguments (process.argv)');
         wcArgsInp.removeAttribute('title');
         wcArgsInp.setAttribute('aria-label', wcArgsInp.getAttribute('data-original-title'));

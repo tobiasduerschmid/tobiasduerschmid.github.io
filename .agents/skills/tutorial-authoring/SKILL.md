@@ -1786,9 +1786,14 @@ steps:
                                              # ▶ Run still demonstrates
                                              # something meaningful before the
                                              # student types.
-    args_placeholder: string                 # webcontainer only. Placeholder
-                                             # text shown when the argv field
-                                             # is empty (default `argv...`).
+    args_placeholder: string                 # webcontainer only. Hint shown
+                                             # when the argv field is empty
+                                             # (default `Program args...`). It
+                                             # says what the arguments are
+                                             # ("Numbers to left-pad, separated
+                                             # by spaces"); never an example
+                                             # value. Put a working example in
+                                             # `default_args` instead.
     args_title: string                       # webcontainer only. Tooltip /
                                              # aria-label for the argv field
                                              # (default

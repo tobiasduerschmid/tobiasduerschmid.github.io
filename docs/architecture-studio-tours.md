@@ -26,7 +26,7 @@ The first tour is [`_data/studio_tours/first-design.yml`](../_data/studio_tours/
 | Student's work | `js/architecture-studio/tour-delta.mjs` | What the student changed, kept as operations and laid over every scene. Pure |
 | Questions | `js/architecture-studio/editor-tour-confirm.mjs` | The panel's question before a step would lose something of the student's |
 | Panel | `js/architecture-studio/editor-tour.mjs` | The panel, its keys, the address, and the wiring of player and Studio |
-| Control bar | `js/architecture-studio/editor-tour-bar.mjs` | The narration players' bar in the panel: position line, main button, back and forward 5 seconds, time, mute |
+| Control bar | `js/architecture-studio/editor-tour-bar.mjs` | The narration players' bar in the panel: position line with a segment per step and the section tooltip, main button, back and forward 5 seconds, time, mute |
 | Speech | `js/architecture-studio/tour-speech.mjs`, `editor-tour-sound.mjs` | Silent timing, or the recording when the script names one |
 | Styles | `css/architecture-studio-tour.css`, `css/narration-control-bar.css` | Panel, chip and ring in light, dark and print; the control bar's shapes, shared with the narration players |
 | Replay test | `scripts/tests/architecture-studio-tours.test.js` | Plays every script against the engine |
@@ -57,6 +57,28 @@ The first tour is [`_data/studio_tours/first-design.yml`](../_data/studio_tours/
 3. Link to the page where students will find it. The Studio's Help menu and its start card link to the first tour
    only.
 4. Run the replay test (below). It picks up every file in `_data/studio_tours/` without being told.
+
+## Where the panel sits, and Full screen
+
+Where the Studio's panels float (wider than 680 px and at least 560 px tall), the tour panel floats over the workspace
+just above the bottom row (the design path and the canvas panel), centred in the room left of Properties. It adds
+nothing to the bottom row, so the Studio's sheets, canvas, build bar and Properties keep the size they have on the
+Studio page (`rowInsets` in `editor-panels.mjs`; the panel's cover goes into `--studio-cover-bottom` instead of
+`--studio-inset-bottom`), and Properties reaches down to the bottom row beside the panel. While the narration plays the
+panel is compact (step line, subtitle, control bar); a turn's block opens inside it, at most about three fifths of the
+room between the rows (`--studio-float-room`), and scrolls beyond that, keyboard reachable, without chaining its
+scrolling to the page. What the panel covers of a sheet stays reachable: sheets have that much room and scroll padding
+at their end. Bottom centre was kept at every width: a side position would cover Properties or the build bar, which
+the tour points at most. Where the panels sit in the flow (a phone, a short window, large text, 200 % zoom), the panel
+keeps its place at the end of the workspace as before; Hide tour panel, dark mode and print (no panel) are unchanged.
+
+**Start tour** puts the Studio into its own Full screen mode by pressing its Full screen button
+(`editor-tour-full-screen.mjs`), so the page's header, footer and scrolling are out of the way. A tour opened at a step
+from the address starts paused and enters the mode on the first Play press. Where the browser refuses its full screen,
+the Studio fills the window instead and nothing is said. The student can leave the mode at any time (the Full screen
+button, Escape, as the Studio's Escape order has it); the tour goes on in the page and no later Play enters it again.
+**Start again** enters it again. **Exit tour** and **Open the Studio** leave it, but only if the tour entered it. Focus
+stays on the main button throughout.
 
 ## The script
 
@@ -182,7 +204,12 @@ by a CSS selector the script writes:
 - The reveal happens when the target is ringed, and again when a panel changes size while it is ringed (a subtitle
   growing the tour panel, results arriving), until the student scrolls, presses a key or presses a pointer in the
   Studio. From then on nothing pulls the view back, so a student who paused and scrolled away stays where they are.
-- A region taller than its panel is ringed only where the panel shows it.
+- A ring surrounds only the part of its target the student can see: the part inside every ancestor that scrolls or
+  clips it, and inside the window. A region taller than its panel is ringed only where the panel shows it; a target
+  clipped wholly out of sight (scrolled away in a list, hidden by a squeezed sheet) gets no ring at all, never one in
+  the wrong place, and development and test builds log *The guided tour's highlight target is clipped out of sight:*
+  once per target. Sheets keep scroll padding for the part the tour panel covers, so a revealed target stops clear of
+  it.
 - A target that is not on screen gets no ring, and the tour goes on. Development and test builds (the panel carries
   `data-studio-tour-warnings`) log the warning *The guided tour's highlight target is not on screen:* with the target,
   and *The guided tour's highlight is drawn outside the visible workspace:* when a ring, as drawn by `show` or after a
@@ -391,8 +418,11 @@ change, where the script wants another (*Open styles and tactics* in the design 
   spread over the words by their length, so anchors land near their words. With a recording, a cue lasts from its
   `start` to its `speech_end` in the timing file, and anchors and subtitle sentences fall on their words as the
   recording says them (its `words`); only words the transcript missed are placed by length.
-- The panel's Speed (0.75×, 1×, 1.25×, 1.5×) scales the narration, never a simulation run. Runs and comparisons take
-  as long as they take: the player waits for them.
+- The panel's Speed (0.75×, 1×, 1.25×, 1.5×, 2×, 2.5×) scales the narration, never a simulation run. Runs and
+  comparisons take as long as they take: the player waits for them. A change takes effect at once, in the cue that
+  plays (`setSpeed`): the cue's time runs at the new rate from that moment, so the rest of its narration (the
+  recording's playback rate), its subtitles and anchors, the typing and holds of a form, its waits and its pause all
+  follow, paused or not, in a turn being finished and while a run is awaited; nothing is played again or skipped.
 - The page shows the length, *9 steps, about 8 minutes* for the first tour: the silent narration time and every
   `pause_after`, without runs or the typing into forms.
 
@@ -408,6 +438,10 @@ is set at once. A cue lasts its narration or its actions, whichever ends later, 
 the next cue then waits, with the subtitle still shown, and an action whose `at` words came while the previous one
 still ran starts as soon as it ends.
 
+The teaching rule that a cue's editing ends at most one second after its speech is checked at 1×. Every hold, typing
+step and wait is on the cue's time, as the narration is, so at any Speed both shrink by the same factor and the margin
+does too: at 2.5× an editing that ends 1 s after the speech at 1× ends 0.4 s after it.
+
 ### The timeline and seeking
 
 The panel's time, position line and back and forward buttons use one **timeline** of the whole tour, in milliseconds
@@ -419,19 +453,30 @@ each action as the player starts it (an action with `at` on its words, the other
 (`formSchedule`), each fill entry with an `at` no sooner than its words and a form no shorter than its `submit_at`
 words, and runs, comparisons and results themselves as instant. The cue's time runs at the student's speed, so the narration, the
 pauses, the waits and the editing all scale with it. The page states the tour's length from this timeline as it is
-before the recording arrives (*about 9 minutes*); the replay test checks that the recording's timeline rounds to the
-same minutes.
+before the recording arrives (*about 9 minutes*); the replay test checks that the recording's timeline is less than a
+minute from it, so the stated minutes are never more than one away from the bar's.
+
+The position line has a segment per step and the narration players' section tooltip (the markup of
+`_includes/narration-player-controls.html`, its presentation in `css/narration-control-bar.css`): hovering the line
+shows *Step 5 of 9 · Describe the load* and the time under the pointer, following it; focus on the line shows it at the
+line's value and each key's move takes it along. It sits above the line, never over its thumb, inside the line's width
+at both ends; moving onto it keeps it, leaving the line or Escape hides it, and it is hidden in print. It is no live
+region and the slider is not described by it, so a screen reader hears only the slider's own value text.
 
 A seek (`player.seek(ms)`, `player.skip(±5000)`) goes to a place on it (`timelinePlace`: a step, a cue and an offset;
 a step boundary is the later step's start) and leaves the Studio as the script has it there: it stops whatever plays
 (narration, a run being waited for, a form being filled in: its waits are let go and it takes no more focus), shows
 the cue's scene with every action that has started by then applied as data (`sceneWithin`), and plays the rest of the
 cue from that offset. An action that works through controls and has not ended by then is not in the scene: it is
-played again from where its words are, its opener pressed and its fill entries whose start has passed done at once
-(even while paused), the rest at their words. So a seek into the middle of a long form shows the form with the fields
-said so far filled in. The player plays on from that offset: the recording from that far into its stretch,
+played again from where it was, at once up to there (even while paused): its opener pressed, its fill entries that
+had ended done at once, and the entry under way ringed and gone on with from its place in it, a field from the
+character it had reached (a look still up is ringed again). So a seek into the middle of a long form shows the form
+with the fields said so far filled in and the one being said still being typed. The player plays on from that offset: the recording from that far into its stretch,
 the subtitle being said then, the remaining actions at their times, what is left of a numeric wait and of the pause.
-A paused tour stays paused there; from a turn, a change of the student's or a fault, the seek plays, as Continue
+Everything else the tour had on screen at that moment comes from the scene (see [Scenes](#scenes)): what it had
+selected, with its Properties, and what it had opened and not yet closed. A step chosen from Steps, Replay step,
+Previous step, a reload with `#step=` and Continue after a turn show their scene the same way, through one function
+(`show` in `editor-tour.mjs`). A paused tour stays paused there; from a turn, a change of the student's or a fault, the seek plays, as Continue
 does. The student's work is kept (see below). Forward never passes the end of the step it moves in (in a turn, the
 next step): it shows the step's end scene and its turn. Before Start nothing seeks; in a turn the arrow keys do
 nothing, so no key press leaves it.
@@ -495,6 +540,23 @@ highlight, and three facts about results:
 - `ranVersions`: the versions `run: simulation` has run, the only ones `wait: results` may wait on.
 - `compared`: the versions the last comparison shows (the reference first), or null; a change of one of them clears
   it, as it clears the comparison in the Studio.
+
+Two facts about what is open:
+
+- `selection`: what a `select` chose, and, as the Studio selects it, what a press of its controls made (a change with
+  `by` that adds one element: Define a component type, Add Checkout, two ports pressed, Add Host, Add Workload, a saved
+  requirement or scenario; the
+  automatic host the first component brings is not selected). A rename keeps the element selected under its new name;
+  a removed one, or another view, leaves nothing selected. Showing the scene selects it again, so its Properties show.
+- `opened`: the controls the tour pressed and has not closed, in order (`openedAfter`): every press of a named control
+  (an action's `press`, an opener, a `fill` press), until a `{ close }` names it, a press of *Close X* closes X (a box's
+  own close button), the view changes, or a `select` chooses another element (Properties is drawn for it). A form saved as a whole closes what was opened for it. Showing the scene
+  presses again, at once and for real, those that are disclosures (a `summary`, or a control that says whether it is
+  expanded, such as Components, Ports, *Arrival window and request class*, Overlays) and are closed now
+  (`reopenScene` in `tour-form.mjs`, which also presses a selected entry of the Requirements list); a press that made something is in the scene's design already and is not
+  repeated.
+- The ring is the scene's `highlight`. A ringed target that is not on screen yet (results that arrive after the scene
+  is shown) is ringed when it appears, and one the Studio draws anew (a list rendered again) is found again.
 
 Every step has two end scenes: `end`, after its last cue, where its turn is shown, and `after`, `end` with the turn's
 `complete` applied, where the next step starts. Without a `complete` they are the same.
@@ -647,7 +709,7 @@ every change applies and every version of every scene is a valid design; that th
 `run: simulation`, `wait: results` and `compare: versions`; that every `expect` holds, on fresh results; that every
 turn's checks hold after its `complete` and at least one fails before it; that every narrated number is accounted for; that a script with `rules: teaching` keeps them; and, once the script names `media`, that the recording speaks the script as it is.
 For `first-design` it also checks the nine step ids in order and that the narration, with every `pause_after`, takes
-300 to 900 seconds.
+300 to 1200 seconds.
 
 The browser checks of the first tour are in `tests/architecture-studio-tour.spec.js`: every highlight finds its
 target at 1440 × 900, the last step offers *Open the Studio* and *Start again*, and the first run shows *63 of 483*

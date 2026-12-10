@@ -16,7 +16,10 @@ export function namesMatch(name, wanted) {
   return want !== '' && (have === want || have.startsWith(want));
 }
 
-const isOnScreen = element => element.getClientRects().length > 0 && !element.closest('[hidden], [inert]');
+// A closed <details> still lays out its content (the browser hides it with content-visibility), so client rects alone do
+// not tell: `checkVisibility` does.
+export const isOnScreen = element => element.isConnected && element.getClientRects().length > 0
+  && !element.closest('[hidden], [inert]') && (element.checkVisibility?.() ?? true);
 
 /** The text of the elements `ids` (an aria-labelledby value) names, joined. */
 function textOfIds(element, ids) {
@@ -60,6 +63,12 @@ const fields = 'input:not([type="hidden"], [type="checkbox"], [type="radio"], [t
 const regions = '[role="region"], [role="group"], section, fieldset';
 const cards = 'li, article, [role="listitem"], [role="article"]';
 
+/** Whether `element` takes any room on screen: a button folded away into a closed row can still be laid out, empty. */
+const takesRoom = element => {
+  const { width, height } = element.getBoundingClientRect();
+  return width * height > 0;
+};
+
 /** The first element on screen in `root`, outside the tour panel, that matches `selector` and `accepts`. */
 function firstOnScreen(root, selector, accepts = () => true) {
   return [...root.querySelectorAll(selector)]
@@ -92,19 +101,22 @@ function listEntry(root, id) {
 }
 
 /**
- * A step of the design path by its label: its entry in the path's list while the list is open, else the path's summary
- * line ("Step 6 of 8: Workload") when it names that step. `summary` names the summary line, whichever step it names.
+ * A step of the design path by its label: its entry in the path's list while the list is open; else, with the list
+ * folded, the path's summary line ("Step 6 of 8: Workload") when it names that step, and the whole path when it names
+ * another. `summary` names the summary line, whichever step it names.
  */
 function pathStep(root, label) {
   const summary = firstOnScreen(root, '[data-studio-guide-overview] > summary');
   if (label === 'summary') return summary;
   const entry = firstOnScreen(root, '[data-studio-guide-step]', element => namesMatch(controlName(element), label));
   if (entry) return entry;
-  return summary && readable(summary.textContent).endsWith(`: ${readable(label)}`) ? summary : null;
+  if (!summary) return null;
+  return readable(summary.textContent).endsWith(`: ${readable(label)}`) ? summary : firstOnScreen(root, '[data-studio-float="path"]');
 }
 
 const finders = {
-  view: (root, name) => firstOnScreen(root, `[data-studio-view="${studioViewOf[name]}"]`)
+  // A view's own button where the row of views shows it (folded away it keeps no room), else the "View: …" button.
+  view: (root, name) => firstOnScreen(root, `[data-studio-view="${studioViewOf[name]}"]`, takesRoom)
     ?? firstOnScreen(root, '[data-studio-view-fold]'),
   control: (root, text) => firstOnScreen(root, controls, element => namesMatch(controlName(element), text)),
   field: (root, text) => firstOnScreen(root, fields, element => fieldNames(element).some(name => namesMatch(name, text))),

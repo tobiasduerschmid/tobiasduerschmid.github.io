@@ -198,6 +198,44 @@ test('a DSL error only goes to an enabled assistant on request and preserves an 
   expect(body).not.toContain('private-test-credential');
 });
 
+// An empty field's hint defines the field (js/architecture-studio/field-definitions.mjs). It is never a sample value,
+// which reads as a default and ties the form to one domain.
+test('the empty fields of the requirement and scenario forms say what belongs in them, not an example', async ({ page }) => {
+  const { fieldDefinitions } = await import('../js/architecture-studio/field-definitions.mjs');
+  const studio = await openStudio(page);
+  await chooseView(studio, 'Requirements');
+  const panel = requirements(studio);
+  const hint = name => field(panel, name).getAttribute('placeholder');
+
+  await button(panel, '+ Functional requirement').click();
+  expect(await hint('Title')).toBe(fieldDefinitions.requirement.title);
+  await field(panel, 'Requirement format').selectOption({ label: 'User story' });
+  expect(await hint('Title')).toBe(fieldDefinitions.requirement.titleOfStory);
+  expect(await hint('As a')).toBe(fieldDefinitions.story.asA);
+  expect(await hint('I want')).toBe(fieldDefinitions.story.iWant);
+  expect(await hint('So that')).toBe(fieldDefinitions.story.soThat);
+  await button(panel, 'Add criterion').click();
+  expect(await hint('Given')).toBe(fieldDefinitions.criterion.given);
+  expect(await hint('When')).toBe(fieldDefinitions.criterion.when);
+  expect(await hint('Then')).toBe(fieldDefinitions.criterion.then);
+  // Every hint the form shows is one of the definitions: none was written beside the table.
+  const known = new Set(Object.values(fieldDefinitions).flatMap(group => Object.values(group)));
+  const shown = () => panel.locator('input[placeholder]:visible, textarea[placeholder]:visible')
+    .evaluateAll(controls => controls.map(control => control.placeholder).filter(Boolean));
+  for (const text of await shown()) expect(known, `"${text}" is a definition`).toContain(text);
+
+  await button(panel, 'Cancel').click();
+  await button(panel, '+ Quality attribute scenario').click();
+  expect(await hint('Title')).toBe(fieldDefinitions.scenario.title);
+  expect(await hint('Quality attribute')).toBe(fieldDefinitions.scenario.quality);
+  expect(await hint('Source of stimulus')).toBe(fieldDefinitions.scenario.source);
+  expect(await hint('Stimulus')).toBe(fieldDefinitions.scenario.stimulus);
+  expect(await hint('Environment')).toBe(fieldDefinitions.scenario.environment);
+  expect(await hint('Affected artifact')).toBe(fieldDefinitions.scenario.artifact);
+  expect(await hint('Expected response')).toBe(fieldDefinitions.scenario.response);
+  for (const text of await shown()) expect(known, `"${text}" is a definition`).toContain(text);
+});
+
 test('a user story combines structured criteria and rich free text across reload, edits and undo', async ({ page }) => {
   const studio = await openStudio(page);
   await chooseView(studio, 'Requirements');

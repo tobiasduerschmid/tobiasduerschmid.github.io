@@ -50,7 +50,7 @@ test('a style example supplies current measured evidence for a documented qualit
   await panel.getByLabel('Workload for evidence').selectOption('painting');
   await panel.getByRole('button', { name: 'Save record' }).click();
   await expect(panel).toContainText(/Clearance.*painting.*1 of 1 eligible originals on time.*mean 8 ms/);
-  await panel.getByLabel('Response measure').fill('Original exhibit to listing within 10 ms');
+  await panel.getByLabel('Response measure', { exact: true }).fill('Original exhibit to listing within 10 ms');
   await panel.getByRole('button', { name: 'Save record' }).click();
   await expect(panel).toContainText(/mean 8 ms/);
 });

@@ -390,8 +390,8 @@ export function actionAnchors(cue, narration, marks = []) {
  * (formSchedule), each fill entry with its own words starting no sooner than they, and a form saved at its `submit_at`
  * words ends no sooner than they; every other action is taken as instant, and so are runs and comparisons themselves.
  * Everything is at speed 1: the player runs the whole cue at the student's speed.
- * Returns { starts, ends: [of each action], entries: [for each action, the start of each of its fill entries, or
- * null], late: [{ index, entry?, by, words }: an action or fill entry that starts `by` ms after its words because the
+ * Returns { starts, ends: [of each action], entries and entryEnds: [for each action, the start and the end of each of
+ * its fill entries, or null], late: [{ index, entry?, by, words }: an action or fill entry that starts `by` ms after its words because the
  * one before it still ran], end: when the narration and the actions are over }.
  */
 export function cueSchedule(cue, narration, marks = []) {
@@ -400,6 +400,7 @@ export function cueSchedule(cue, narration, marks = []) {
   const starts = [];
   const ends = [];
   const entries = [];
+  const entryEnds = [];
   const late = [];
   cue.do.forEach((entry, index) => {
     const { at, fill, submit } = anchors[index];
@@ -417,11 +418,15 @@ export function cueSchedule(cue, narration, marks = []) {
         if (words && begin > words.time) late.push({ index, entry: entryIndex, by: begin - words.time, words: path.fill[entryIndex].at });
       });
       entries.push(placed.entries);
+      entryEnds.push(placed.ends);
       time = placed.end;
-    } else entries.push(null);
+    } else {
+      entries.push(null);
+      entryEnds.push(null);
+    }
     ends.push(time);
   });
-  return { starts, ends, entries, late, end: Math.max(narration, time) };
+  return { starts, ends, entries, entryEnds, late, end: Math.max(narration, time) };
 }
 
 /**
@@ -438,10 +443,10 @@ export function tourTimeline(tour, narrationOf) {
     const stepStart = time;
     const cues = step.cues.map(cue => {
       const { narration, marks } = narrationOf(cue);
-      const { starts, ends, entries, end } = cueSchedule(cue, narration, marks);
+      const { starts, ends, entries, entryEnds, end } = cueSchedule(cue, narration, marks);
       const start = time;
       time += end + cue.pause_after * 1000;
-      return { start, end: time, starts, ends, entries };
+      return { start, end: time, starts, ends, entries, entryEnds };
     });
     return { start: stepStart, end: time, cues };
   });
@@ -523,7 +528,80 @@ export function changeDesign(design, change, studio) {
 
 const snapshot = state => ({
   ...state, overlays: [...state.overlays], ranVersions: [...state.ranVersions], compared: state.compared && [...state.compared],
+  opened: state.opened.map(target => ({ ...target })),
 });
+
+/** The script's element kinds that can be selected, and the records of a design that are of each kind. */
+const elementLists = {
+  type: design => design.types,
+  component: design => design.instances,
+  connector: design => [...(design.connections ?? []), ...(design.connectorInstances ?? [])],
+  host: design => design.hosts,
+  workload: design => design.workloads,
+  requirement: design => design.review?.requirements,
+  scenario: design => design.review?.scenarios,
+};
+
+/** A design's elements as the script names them, as `kind:id` keys. */
+function designElementKeys(design) {
+  return Object.entries(elementLists).flatMap(([kind, list]) => (list(design) ?? []).map(record => `${kind}:${record.id}`));
+}
+
+/**
+ * The selection after a change from design `before` to `after`, as the Studio keeps it: a renamed selected element
+ * stays selected under its new name, a removed one is no longer selected, and an element a press of the Studio's
+ * controls makes (`throughControls`: the change has `by`) is selected, as the Studio selects what its Add buttons, port
+ * presses and Define a component type make, and a requirement or scenario its form saves. A change applied at once selects nothing new.
+ */
+function selectionAfterChange(selection, before, after, throughControls) {
+  const had = new Set(designElementKeys(before));
+  const has = designElementKeys(after);
+  const added = has.filter(key => !had.has(key)).map(key => key.split(/:(.*)/s));
+  const [kind, id] = selection ? Object.entries(selection)[0] : [];
+  if (kind in elementLists && !has.includes(`${kind}:${id}`)) {
+    const renamed = added.filter(([addedKind]) => addedKind === kind);
+    return renamed.length === 1 ? { [kind]: renamed[0][1] } : null;
+  }
+  // Placing the first component also makes its automatic host, which the Studio does not select.
+  const made = added.length > 1 ? added.filter(([addedKind]) => addedKind !== 'host') : added;
+  if (throughControls && made.length === 1) return { [made[0][0]]: made[0][1] };
+  return selection;
+}
+
+/**
+ * What stays open after an action that presses `path` (its controlPath), from `opened`, the targets of the controls the
+ * tour pressed and has not closed. A press of a control adds it (only a disclosure among them, a `summary` or a control
+ * that says it expands, is opened again when a scene is shown); `{ close }` and a press of *Close X* (a box's own close
+ * button) take it away. A form saved as a whole closes what was opened for it, and presses that choose a view, an
+ * element or a port open nothing that stays.
+ */
+function openedAfter(opened, path) {
+  if (!path || path.submit !== undefined) return opened;
+  let now = opened;
+  const without = name => now.filter(target => target.control !== name);
+  for (const item of [path.open && { press: path.open }, ...(path.fill ?? [])].filter(Boolean)) {
+    if (item.close !== undefined) {
+      now = without(typeof item.close === 'string' ? item.close : item.close.control);
+      continue;
+    }
+    if (item.press === undefined) continue;
+    const target = typeof item.press === 'string' ? { control: item.press, ...(item.in !== undefined && { in: item.in }) } : item.press;
+    if (target.control === undefined) continue;
+    const closes = /^Close (.+)$/.exec(target.control);
+    if (closes) now = without(closes[1]);
+    else if (!now.some(other => other.control === target.control && other.in === target.in)) now = [...now, { ...target }];
+  }
+  return now;
+}
+
+/** The last element `path`'s presses select (a diagram element or an entry of the Requirements list), or undefined. */
+function pressedElement(path) {
+  const targets = (path?.fill ?? []).map(item => item.press).filter(target => target && typeof target !== 'string');
+  return targets.filter(target => Object.keys(target).some(key => key in elementLists)).at(-1);
+}
+
+/** The actions that show another view, where nothing opened in the one before stays open. */
+const viewChanging = new Set(['view', 'open', 'compare']);
 
 /** `compared` once the open version changed: a comparison that showed it is gone, as the Studio clears it. */
 const comparedAfterChange = state => (state.compared?.includes(state.project.open) ? null : state.compared);
@@ -533,10 +611,14 @@ const sceneActions = {
   open: (state, scope) => ({ ...state, view: 'components', scope: { ...scope }, selection: null }),
   select: (state, element) => ({ ...state, selection: element === 'none' ? null : { ...element } }),
   highlight: (state, target, entry) => ({ ...state, highlight: target === 'none' ? null : { target: { ...target }, label: entry.label ?? null } }),
-  change: (state, change, _entry, studio) => ({
-    ...state, fresh: false, compared: comparedAfterChange(state),
-    project: withOpenDesign(state.project, changeDesign(openEntry(state.project).design, change, studio)),
-  }),
+  change: (state, change, entry, studio) => {
+    const before = openEntry(state.project).design;
+    const after = changeDesign(before, change, studio);
+    return {
+      ...state, fresh: false, compared: comparedAfterChange(state), project: withOpenDesign(state.project, after),
+      selection: selectionAfterChange(state.selection, before, after, entry.by !== undefined),
+    };
+  },
   overlay: (state, value) => {
     const [[kind, setting]] = Object.entries(value);
     const others = state.overlays.filter(item => item !== kind);
@@ -575,7 +657,13 @@ const sceneActions = {
 function applyAction(state, entry, studio, where) {
   const action = actions.find(key => key in entry);
   try {
-    return sceneActions[action](state, entry[action], entry, studio);
+    const path = controlPath(entry);
+    const pressed = pressedElement(path);
+    const before = pressed ? { ...state, selection: { ...pressed } } : state;
+    const next = sceneActions[action](before, entry[action], entry, studio);
+    // Another view, or Properties drawn for another element, shows none of what was opened before.
+    const redrawn = viewChanging.has(action) || (action === 'select' && JSON.stringify(next.selection) !== JSON.stringify(state.selection));
+    return { ...next, opened: redrawn ? [] : openedAfter(state.opened, path) };
   } catch (error) {
     throw new TourError(where, error.message);
   }
@@ -604,6 +692,7 @@ export function tourScenes(tour, studio) {
   let state = {
     project: projectOf(startDesign(tour.start, studio)), view: tour.start.view, scope: null, selection: null,
     overlays: [...new Set(tour.start.overlays)].sort(), highlight: null, ran: false, fresh: false, ranVersions: [], compared: null,
+    opened: [],
   };
   return tour.steps.map((step, stepIndex) => {
     state = { ...state, highlight: null };

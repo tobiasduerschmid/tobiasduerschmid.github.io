@@ -2612,7 +2612,7 @@ Supported options:
 
             var txt = document.createElement('input');
             txt.type = 'text';
-            txt.placeholder = 'name: type   or   method(args): type';
+            txt.placeholder = 'An attribute (name: type) or an operation (name(parameters): type)';
             txt.value = m.text || '';
             txt.setAttribute('aria-label', 'Member text (member ' + (idx + 1) + ')');
             const commitMember = bindDraftControl(txt, function (value) { m.text = value; replaceClassDeclaration(id, info); });
@@ -3082,7 +3082,7 @@ Supported options:
             var nameInput = document.createElement('input');
             nameInput.type = 'text';
             nameInput.value = a.name || '';
-            nameInput.placeholder = 'attribute_name';
+            nameInput.placeholder = 'Attribute name';
             nameInput.setAttribute('aria-label', 'Attribute ' + (idx + 1) + ' name');
             nameInput.addEventListener('change', function () { a.name = nameInput.value; commitEr(); });
             var rmBtn = document.createElement('button');

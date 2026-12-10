@@ -19,7 +19,8 @@ import { narrationSeconds } from './tour-spec.mjs';
 
 /**
  * `ms` of time running down on `clock` that can be held and let go again. `onEnd` runs when the time is up, just
- * before `done` resolves. `go()` says whether it started the time again (not when it runs already or has ended).
+ * before `done` resolves. `go()` says whether it started the time again (not when it runs already or has ended);
+ * `rescale(ratio)` multiplies the time that is left (a change of speed), running or held.
  */
 function countdown(clock, ms, onEnd = () => {}) {
   let remaining = ms;
@@ -50,6 +51,12 @@ function countdown(clock, ms, onEnd = () => {}) {
     done,
     hold,
     go,
+    rescale(ratio) {
+      const running = Boolean(cancel);
+      hold();
+      remaining *= ratio;
+      if (running) go();
+    },
     end() {
       hold();
       ended = true;
@@ -66,13 +73,19 @@ export function silentSpeaker(clock) {
     measure: cue => ({ duration: narrationSeconds(cue.say), words: [] }),
     speak(cue, { speed = 1, from = 0 } = {}) {
       const duration = narrationSeconds(cue.say);
-      const time = countdown(clock, leftAfter(duration, from) * 1000 / speed);
+      let rate = speed;
+      const time = countdown(clock, leftAfter(duration, from) * 1000 / rate);
       return {
         duration,
         done: time.done,
         pause: time.hold,
         resume() { time.go(); },
         stop: time.end,
+        // What is left of the cue takes the new speed from now on.
+        setSpeed(next) {
+          time.rescale(rate / next);
+          rate = next;
+        },
         heard: () => false,
       };
     },
@@ -86,6 +99,12 @@ export function silentSpeaker(clock) {
 const RECORDING_LAG_MS = 2000;
 
 /**
+ * How long a cue's recording may take to start moving at all. The first sound a page plays can take seconds, while the
+ * browser opens the audio device (seen in Firefox): the cue's time stands still meanwhile, so nothing is missed.
+ */
+const RECORDING_START_MS = 10_000;
+
+/**
  * How often the speaker reads the recording's position while it plays. `timeupdate` comes only every 250 ms or so,
  * later on a busy page.
  */
@@ -94,8 +113,11 @@ const POLL_MS = 40;
 /**
  * How far into the silence after a cue its recording plays on before it is stopped, in seconds of recording: what is
  * heard runs a little behind the position the element reports. The renderer leaves a guard of 2 s of silence after
- * every cue (and the next cue starts with a short lead of silence); a poll one second late at 1.5× speed plays 1.5 s
- * more, so the tail plus that stays inside the guard (`tailFitsGuard` in the speech tests checks the sum).
+ * every cue (and the next cue starts with a short lead of silence). The stop comes from a timer on the clock for the
+ * moment the recording reaches it at the rate it plays (armed again whenever the position, the rate, a pause or a seek
+ * moves that moment), backed by the polls. Only a page too busy to run any timer stops it late, and the guard absorbs
+ * (2 − SILENT_TAIL_S) / speed of such lateness: 2 s at 0.75×, 1.5 s at 1×, 1 s at 1.5×, 0.6 s at 2.5× (the speech
+ * tests hold the page that long at each speed).
  */
 export const SILENT_TAIL_S = 0.5;
 
@@ -131,7 +153,7 @@ function cueSegments(tour, timing) {
  *   `playing`, `waiting`, `stalled`);
  * - `onFallback(reason)` is called once, the first time a cue cannot be heard: `'error'` (the file failed to load),
  *   `'missing'` (the cue has no rendered stretch), `'refused'` (the browser refused to play, as autoplay rules do) or
- *   `'stalled'` (the recording did not move for RECORDING_LAG_MS while it should have played).
+ *   `'stalled'` (the recording did not start within RECORDING_START_MS, or stopped moving for RECORDING_LAG_MS).
  *
  * A cue that cannot be heard keeps time silently on the clock: by the silent speaker's estimate when the audio failed
  * before it or the cue is missing, and for the rest of its rendered length when play() was refused, the recording
@@ -162,6 +184,7 @@ export function audioSpeaker({ tour, timing, audio, clock, onFallback = () => {}
       return { duration: segment.speech_end - segment.start, words: wordsOf(segment) };
     },
     speak(cue, { speed = 1, from = 0, follow = null } = {}) {
+      let rate = speed;
       const segment = segments.get(cue);
       if (failed || !segment) {
         fallBack(failed ? 'error' : 'missing');
@@ -178,9 +201,11 @@ export function audioSpeaker({ tour, timing, audio, clock, onFallback = () => {}
       let over = false; // the recording has reached stopAt and is stopped for good
       let silentTime = null; // the countdown of a cue that keeps silent time after all
       let heard = true;
+      let started = false; // the recording has moved at least once for this cue
       let lastPosition = -Infinity;
       let movedAt = 0;
       let cancelPoll = null;
+      let cancelStop = null;
       let finish;
       const done = new Promise(resolve => { finish = resolve; });
       const position = () => audio.currentTime - segment.start;
@@ -205,10 +230,28 @@ export function audioSpeaker({ tour, timing, audio, clock, onFallback = () => {}
           if (wanted) poll();
         });
       };
+      /**
+       * Arm the stop for the moment the recording reaches `stopAt` at the rate it plays, so the silence after the cue
+       * is never played into the next cue's words while waiting for a poll. On time, the speaker checks: stopped there,
+       * or armed again for what is left (a recording that started late or waited for data).
+       */
+      function armStop() {
+        cancelStop?.();
+        cancelStop = null;
+        if (!wanted || over) return;
+        const left = Math.max(0, stopAt - audio.currentTime) * 1000 / rate;
+        cancelStop = clock.after(Math.max(left, 1), () => {
+          cancelStop = null;
+          check();
+          if (wanted && !over) armStop();
+        });
+      }
       function quiet() {
         wanted = false;
         cancelPoll?.();
         cancelPoll = null;
+        cancelStop?.();
+        cancelStop = null;
         listen(false);
         if (ownsAudio()) audio.pause();
       }
@@ -219,7 +262,7 @@ export function audioSpeaker({ tour, timing, audio, clock, onFallback = () => {}
         fallBack(reason);
         quiet();
         follow?.release();
-        silentTime = countdown(clock, leftAfter(duration, Math.max(from, lastPosition)) * 1000 / speed, sayDone);
+        silentTime = countdown(clock, leftAfter(duration, Math.max(from, lastPosition)) * 1000 / rate, sayDone);
       }
       function check() {
         if (!wanted) return;
@@ -235,12 +278,14 @@ export function audioSpeaker({ tour, timing, audio, clock, onFallback = () => {}
         if (at > lastPosition + 1e-6) {
           lastPosition = at;
           movedAt = now;
+          started = true;
           follow?.release();
           follow?.at(at);
+          armStop();
         } else {
           // Not moving: the cue's time stands still with it, and a recording that does not move at all is given up.
           follow?.hold();
-          if (now - movedAt >= RECORDING_LAG_MS) return keepSilentTime('stalled');
+          if (now - movedAt >= (started ? RECORDING_LAG_MS : RECORDING_START_MS)) return keepSilentTime('stalled');
         }
         if (at >= duration || audio.ended) sayDone();
         if (audio.currentTime >= stopAt || audio.ended) {
@@ -255,13 +300,20 @@ export function audioSpeaker({ tour, timing, audio, clock, onFallback = () => {}
         follow?.hold();
         movedAt = clock.now();
         lastPosition = position();
-        audio.playbackRate = speed;
+        audio.playbackRate = rate;
         listen(true);
         poll();
+        armStop();
         // A pause() while play() is pending also rejects it; only a rejection while still meant to play is a refusal.
-        Promise.resolve(audio.play()).catch(() => {
-          if (wanted && ownsAudio()) keepSilentTime('refused');
-        });
+        const start = () => {
+          if (!wanted || !ownsAudio()) return;
+          Promise.resolve(audio.play()).catch(() => {
+            if (wanted && ownsAudio()) keepSilentTime('refused');
+          });
+        };
+        // A seek still under way is finished first: playing into a pending seek has started without sound in Firefox.
+        if (audio.seeking) audio.addEventListener('seeked', start, { once: true });
+        else start();
       }
 
       // A seek starts that far into the cue's stretch; one past its speech has nothing left to say.
@@ -286,6 +338,13 @@ export function audioSpeaker({ tour, timing, audio, clock, onFallback = () => {}
         stop() {
           silentTime?.end();
           quiet();
+        },
+        // The rest of the cue plays at the new speed from where it is: the recording's rate, and the stop after it.
+        setSpeed(next) {
+          silentTime?.rescale(rate / next);
+          rate = next;
+          if (wanted && ownsAudio()) audio.playbackRate = next;
+          armStop();
         },
         heard: () => heard && !failed,
         words: wordsOf(segment),

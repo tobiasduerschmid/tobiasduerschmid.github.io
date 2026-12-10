@@ -123,3 +123,45 @@ test('under reduced motion the text is set at once and the holds stay', async ()
   assert.deepEqual(log.map(([, what]) => what), ['open', 'Orders', 'save']);
   assert.equal(log.at(-1)[0], t.formFillMs(by, { instant: true }));
 });
+
+test('the schedule says when each entry ends as well as when it starts', async () => {
+  const { formSchedule } = await timing();
+  const placed = formSchedule({ fill: [{ field: 'Name', text: 'Orders' }, { press: 'Ports' }] }, { start: 1000 });
+  near(placed.entries[0], 1);
+  near(placed.ends[0], 1 + 1.7615);
+  near(placed.ends[1], 1 + 1.7615 + 1.4);
+});
+
+test('a form resumed inside a field goes on typing from the character it had reached', async () => {
+  const { fillTourForm } = await form();
+  const t = await timing();
+  const { log, options } = fakeForm();
+  const by = { open: { control: '+ Add' }, fill: [{ field: 'Title', text: 'Orders' }], submit: { control: 'Save' } };
+  // 2.5 characters into the typing: "Or" is there, "Ord" comes half a character later.
+  const char = 1000 / t.charactersPerSecond;
+  assert.equal(await fillTourForm(by, { ...options, resume: 0, into: t.lookBeforeMs + 2.5 * char }), null);
+  assert.deepEqual(log.map(([, what]) => what), ['open', 'Or', 'Ord', 'Orde', 'Order', 'Orders', 'save']);
+  assert.ok(Math.abs(log[2][0] - 0.5 * char) < 1e-6, 'the next character comes when it would have');
+});
+
+test('a form resumed between entries rings the one before again, as it was when the narration reached it', async () => {
+  const { fillTourForm } = await form();
+  const rings = [];
+  const { options } = fakeForm();
+  const by = { fill: [{ look: 'Title' }, { field: 'Title', text: 'X' }], submit: { control: 'Save' } };
+  await fillTourForm(by, { ...options, find: target => options.find(target.named ? { field: target.named } : target),
+    resume: 1, ring: target => rings.push(target) });
+  assert.deepEqual(rings[0], { named: 'Title' }, 'the look, still up, is ringed at once');
+});
+
+test('a form resumed inside its opener\'s look rings the opener and presses it when the look ends', async () => {
+  const { fillTourForm } = await form();
+  const t = await timing();
+  const rings = [];
+  const { log, options } = fakeForm();
+  const by = { open: { control: '+ Add' }, fill: [{ field: 'Title', text: 'X' }], submit: { control: 'Save' } };
+  await fillTourForm(by, { ...options, resume: 0, since: 300, ring: target => rings.push(target) });
+  assert.deepEqual(rings[0], { control: '+ Add' });
+  assert.equal(log[0][1], 'open');
+  assert.ok(Math.abs(log[0][0] - (t.lookBeforeMs - 300)) < 1e-6, 'pressed when its look would have ended');
+});
