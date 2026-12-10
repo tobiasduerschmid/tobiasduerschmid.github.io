@@ -188,6 +188,13 @@ which answer the run supports.
 verified. Until then no tour teaches availability. Its test exists: a scenario on a milestone at the mailer's output
 (Requests on time, the mail within 5 seconds) catches the mails a failing mailer loses, and it belongs to FR-2.
 
+Built on 2026-12-09 as [`plan-for-failure.yml`](../../../_data/studio_tours/plan-for-failure.yml): the milestone
+`mailed` and QS-2 (Availability, FR-2, at least 95 % within 5,000 ms) in `main`; the mailer's failure model (mean time
+to failure 60,000 ms, startup 2,000 ms); a heartbeat watchdog in the version `watchdog`, moved by the learner to
+ShopServer; and, since `send-mail` is already Queued, the closing turn contrasts Queued (the mailer's own queue, which
+refuses email while the mailer is down and loses what it holds in a crash) with a Message queue connector, which the
+learner tries in a version `message-queue`. The older sketch's turn "which connector keeps them?" is that turn.
+
 ### Considered and not chosen
 
 - **Checkout and mailer on one server.** Queueing the mail then lifts on time only from 14 % to 26 %, and the learner

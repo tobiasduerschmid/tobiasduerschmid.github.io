@@ -43,16 +43,19 @@ const unshownMessage = tour => tour.getByRole('paragraph').filter({ hasText: uns
 // The subtitle has no role of its own: it is the panel's polite live region, found by its documented hook.
 const subtitle = tour => tour.locator('[data-studio-tour-subtitle]');
 
-// From the script: the first step's first subtitle and its turn's task, and a subtitle of its last cue, which only the
-// Transcript shows at the step's start. Subtitles are cut as the player cuts them (tour-spec.mjs subtitleSentences).
+// From the script: the first step's first subtitle and its turn's task, a subtitle of its last cue, which only the
+// Transcript shows at the step's start, and the second step's first subtitle. Subtitles are cut as the player cuts them
+// (tour-spec.mjs subtitleSentences).
 let firstSentence;
 let laterSentence;
+let secondStepSentence;
 const firstTask = firstTour.steps[0].turn.task;
 test.beforeAll(async () => {
   const { subtitleSentences } = await import('../js/architecture-studio/tour-spec.mjs');
   const firstOf = say => subtitleSentences(say, 1)[0].text;
   firstSentence = firstOf(firstTour.steps[0].cues[0].say);
   laterSentence = firstOf(firstTour.steps[0].cues.at(-1).say);
+  secondStepSentence = firstOf(firstTour.steps[1].cues[0].say);
 });
 
 /**
@@ -1115,7 +1118,7 @@ test('the Steps list shows every step and jumps to one', async ({ page }) => {
   await expect(tour.getByText('Tour step 1 of 9 · Say what the system must do', { exact: true }).last()).toBeVisible();
   await list.getByRole('button', { name: 'Define the component types', exact: true }).click();
   await expect(stepLine(tour)).toHaveText('Tour step 2 of 9 · Define the component types');
-  await expect(subtitle(tour), 'step 2 plays from its first scene').toHaveText(/^We know what the system must do\./);
+  await expect(subtitle(tour), 'step 2 plays from its first scene').toHaveText(secondStepSentence);
   await expect(list, 'choosing a step closes the list').toBeHidden();
   await expect(stepsToggle(tour)).toBeFocused();
 });
@@ -1126,12 +1129,12 @@ test('Previous step and Replay step', async ({ page }) => {
   await button(tour, 'Start tour').click();
   await stepsToggle(tour).click();
   await tourSteps(tour).getByRole('button', { name: 'Define the component types', exact: true }).click();
-  await expect(subtitle(tour)).toHaveText(/^We know what the system must do\./);
+  await expect(subtitle(tour)).toHaveText(secondStepSentence);
   await page.clock.runFor(20_000);
-  await expect(subtitle(tour), 'the step has moved on').not.toHaveText(/^We know what the system must do\./);
+  await expect(subtitle(tour), 'the step has moved on').not.toHaveText(secondStepSentence);
   await button(tour, 'Replay step').click();
   await expect(stepLine(tour)).toHaveText('Tour step 2 of 9 · Define the component types');
-  await expect(subtitle(tour), 'Replay step plays the step from its start').toHaveText(/^We know what the system must do\./);
+  await expect(subtitle(tour), 'Replay step plays the step from its start').toHaveText(secondStepSentence);
   await button(tour, 'Previous step').click();
   await expect(stepLine(tour)).toHaveText('Tour step 1 of 9 · Say what the system must do');
   await expect(subtitle(tour)).toHaveText(firstSentence);

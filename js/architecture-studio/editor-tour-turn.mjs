@@ -4,7 +4,8 @@
  * - the task as a heading, its steps as a numbered list;
  * - the checklist: each check's sentence with *Done* or *Open* in words (and a shape), read live from the Studio
  *   (`context()`, tour-host.mjs turnContext) whenever `refresh()` is called; each change from Open to Done is said once
- *   in the block's polite status (`status`); under it, "Continue finishes what is still open.";
+ *   in the block's polite status (`status`); under it, "Continue finishes what is still open." (not in the last
+ *   step's turn, where the tour ends and nothing continues);
  * - each question as a group of radio buttons (its legend the question) with the chosen answer's feedback in a polite
  *   status below it (tour-turns.mjs questionFeedback). A prediction shows no mark until the design has run.
  * The block never moves focus. It is built when a turn is shown and kept while it stays, so answers and focus stand
@@ -83,7 +84,7 @@ export function mountTurnBlock(container, { status, context }) {
     if (announce && newlyDone.length) status.textContent = newlyDone.map(check => `Done: ${check.say}`).join(' ');
   }
 
-  function build(turn) {
+  function build(turn, last) {
     const parts = [];
     if (turn.task) parts.push(element('h3', 'studio-tour-task-heading', turn.task));
     if (turn.steps.length) {
@@ -96,7 +97,8 @@ export function mountTurnBlock(container, { status, context }) {
       const list = element('ul', 'studio-tour-checks');
       list.setAttribute('aria-label', 'Checks');
       list.append(...items);
-      parts.push(list, element('p', 'studio-tour-finishes', 'Continue finishes what is still open.'));
+      parts.push(list);
+      if (!last) parts.push(element('p', 'studio-tour-finishes', 'Continue finishes what is still open.'));
     }
     const questions = turn.ask.map(questionGroup);
     container.replaceChildren(...parts, ...questions.map(entry => entry.group));
@@ -104,11 +106,11 @@ export function mountTurnBlock(container, { status, context }) {
   }
 
   return {
-    /** Show `turn`, built anew unless the same turn (`key`) is on show already. */
-    show(turn, key) {
+    /** Show `turn`, built anew unless the same turn (`key`) is on show already; `last` for the last step's turn. */
+    show(turn, key, { last = false } = {}) {
       if (shown?.key === key) return;
       status.textContent = '';
-      shown = { key, turn, ...build(turn) };
+      shown = { key, turn, ...build(turn, last) };
       renderChecks(false);
     },
     hide() {

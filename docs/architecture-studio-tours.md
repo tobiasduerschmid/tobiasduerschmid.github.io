@@ -6,14 +6,18 @@ tries it. The lesson is one YAML file, the **script**. This page describes the s
 student's side of the tour is in [Architecture Studio: Take the guided tour](architecture-studio.md#take-the-guided-tour).
 
 The first tour is [`_data/studio_tours/first-design.yml`](../_data/studio_tours/first-design.yml), played on
-`/SEBook/tools/architecture-studio-tour`. Read it next to this page.
+`/SEBook/tools/architecture-studio-tour`. Read it next to this page. The second,
+[`_data/studio_tours/plan-for-failure.yml`](../_data/studio_tours/plan-for-failure.yml), played on
+`/SEBook/tools/architecture-studio-tour-plan-for-failure`, starts from the design the first one ends with (its version
+`queued`, opened as `main`) and teaches availability: a milestone, an availability scenario, a failure model, a heartbeat
+watchdog and what it still loses.
 
 ## The parts
 
 | Part | File | What it does |
 | --- | --- | --- |
 | Script | `_data/studio_tours/<id>.yml` | The lesson. Nothing else knows the example |
-| Tour page | `SEBook/tools/architecture-studio-tour.md` | A Studio page whose front matter names the script |
+| Tour page | `SEBook/tools/architecture-studio-tour.md`, `…-tour-plan-for-failure.md` | A Studio page whose front matter names the script |
 | Panel and data | `_includes/architecture-studio-tour.html` | The panel's markup, and the script as inline JSON (`data-studio-tour-spec`) |
 | Script rules | `js/architecture-studio/tour-spec.mjs` | Pure: checks a script, applies its changes as data, computes the scene at every cue, times the narration, checks the narrated numbers |
 | Text edits | `js/architecture-studio/tour-text-edits.mjs` | Applies `add`, `set`, `remove` and `replace` to a design's text |
@@ -43,6 +47,7 @@ The first tour is [`_data/studio_tours/first-design.yml`](../_data/studio_tours/
    permalink: /SEBook/tools/architecture-studio-tour-<name>
    description: <one sentence for search results>
    architecture_studio: true
+   tour_menu_label: <the Help menu's link text>
    studio_tour: <id>
    ---
 
@@ -54,9 +59,14 @@ The first tour is [`_data/studio_tours/first-design.yml`](../_data/studio_tours/
    `studio_tour` is what makes it a tour page: the Studio include then adds the panel, the highlight layer and the
    *Skip to tour* link, leaves out the assistant and the start card's tour link, and runs a session that is not saved
    (no stored draft, overlays or Auto-run choice is read or written; Auto-run is on).
-3. Link to the page where students will find it. The Studio's Help menu and its start card link to the first tour
-   only.
-4. Run the replay test (below). It picks up every file in `_data/studio_tours/` without being told.
+3. The page is linked from two places by itself, from every page whose front matter names a script, in the order of
+   the script files' names: the Studio's Help menu, by `tour_menu_label` (the script's title when it is left out), and
+   the tour panel of every other tour page, under *More guided tours* (before the start and at the end), by the
+   script's title. The empty canvas's start card links to the first tour only, the place for a newcomer.
+4. A tour that continues another starts from that tour's end: copy the design of the version it continues from into
+   `start.design` (the script holds one design, as text), and add a test like *plan-for-failure: starts from the design
+   the first tour ends with* to the replay test, so the two cannot drift apart.
+5. Run the replay test (below). It picks up every file in `_data/studio_tours/` without being told.
 
 ## Where the panel sits, and Full screen
 
@@ -602,7 +612,8 @@ turn:
   optional: the version opened first) and `version: { open: <name> }`. The scene after the step is its last cue's
   scene plus `complete`, so every later scene contains the task's result.
 - **The panel** shows the task, its steps, the checklist with *Done* or *Open* in words beside each sentence, the line
-  *Continue finishes what is still open.*, and each question as a group of radio buttons with the chosen answer's
+  *Continue finishes what is still open.* (except in the last step's turn, where the tour ends: its `complete` is never
+  played, and its checks only tell the student how far they got), and each question as a group of radio buttons with the chosen answer's
   feedback below it (*Best answer.* or *Not the best answer.*, then the feedback). A prediction shows only the
   feedback, no mark, until the open version has run; then it says whether the run supports the answer, and the
   option's `resolved` line. Checks are read again on the live Studio whenever the design changes, a run's results come
@@ -709,12 +720,18 @@ every change applies and every version of every scene is a valid design; that th
 `run: simulation`, `wait: results` and `compare: versions`; that every `expect` holds, on fresh results; that every
 turn's checks hold after its `complete` and at least one fails before it; that every narrated number is accounted for; that a script with `rules: teaching` keeps them; and, once the script names `media`, that the recording speaks the script as it is.
 For `first-design` it also checks the nine step ids in order and that the narration, with every `pause_after`, takes
-300 to 1200 seconds.
+300 to 1200 seconds; for `plan-for-failure`, its eight step ids, 480 to 720 seconds, and that `start.design` is the
+design the first tour's version `queued` ends with. A last test checks that every script has a tour page and every tour
+page names a script.
 
 The browser checks of the first tour are in `tests/architecture-studio-tour.spec.js`: every highlight finds its
 target at 1440 × 900, the last step offers *Open the Studio* and *Start again*, and the first run shows *63 of 483*
 and *Missed* as the narration says. Behaviour tests there inject their own small scripts with `routeTourScript`
-(`tests/helpers/architecture-studio.js`) rather than depend on the first tour's wording.
+(`tests/helpers/architecture-studio.js`) rather than depend on the first tour's wording. The second tour's browser
+checks are in `tests/architecture-studio-tour-plan-for-failure.spec.js` (`openTour(page, { path })` opens another tour
+page): every highlight and form, the crashing mailer's run, each turn's checks against the student's work with the
+real controls (a wrong value stays Open, the right one turns Done), its questions' feedback, the *More guided tours*
+links and the Help menu.
 
 ## Audio
 

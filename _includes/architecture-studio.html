@@ -88,7 +88,13 @@
               <button type="button" data-studio-menu-about aria-expanded="false" aria-controls="architecture-studio-menu-about">About this view</button>
               <p class="studio-menu-about" id="architecture-studio-menu-about" data-studio-menu-about-text hidden></p>
               <button type="button" data-studio-menu-notation>Diagram notation</button>
-              <a href="{{ '/SEBook/tools/architecture-studio-tour' | relative_url }}">Take the guided tour</a>
+              {%- comment -%} Every guided tour: each page that names a tour script, in the order of the script files, by its tour_menu_label. {%- endcomment -%}
+              {%- for tour_script in site.data.studio_tours -%}
+                {%- assign tour_page = site.pages | where: 'studio_tour', tour_script[0] | first -%}
+                {%- if tour_page %}
+              <a href="{{ tour_page.url | relative_url }}">{{ tour_page.tour_menu_label | default: tour_script[1].title }}</a>
+                {%- endif -%}
+              {%- endfor %}
               <a href="{{ '/SEBook/tools/architecture-studio-lesson' | relative_url }}">Watch the Studio tutorial</a>
             </div>
           </div>

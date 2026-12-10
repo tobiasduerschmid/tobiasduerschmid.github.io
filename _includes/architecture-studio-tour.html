@@ -8,6 +8,28 @@
   </div>
   <div class="studio-tour-body" id="architecture-studio-tour-body">
     <p class="studio-tour-about" data-studio-tour-about></p>
+    {%- comment -%}
+      The other tours, each by its script's title and linked to its page (a page whose front matter names
+      studio_tour), in the order of their script files. Shown before the tour starts and once it is finished, so a
+      student can choose a tour and, at the end of one, find the next.
+    {%- endcomment %}
+    {%- assign other_tour_pages = '' | split: '' -%}
+    {%- for tour_script in site.data.studio_tours -%}
+      {%- if tour_script[0] != page.studio_tour -%}
+        {%- assign tour_page = site.pages | where: 'studio_tour', tour_script[0] | first -%}
+        {%- if tour_page -%}{%- assign other_tour_pages = other_tour_pages | push: tour_page -%}{%- endif -%}
+      {%- endif -%}
+    {%- endfor -%}
+    {%- if other_tour_pages.size > 0 %}
+    <nav class="studio-tour-others" aria-labelledby="architecture-studio-tour-others" data-studio-tour-others hidden>
+      <p id="architecture-studio-tour-others">More guided tours</p>
+      <ul>
+        {%- for tour_page in other_tour_pages %}
+        <li><a href="{{ tour_page.url | relative_url }}">{{ site.data.studio_tours[tour_page.studio_tour].title }}</a></li>
+        {%- endfor %}
+      </ul>
+    </nav>
+    {%- endif %}
     <p class="studio-tour-subtitle" data-studio-tour-subtitle aria-live="polite"></p>
     <p class="studio-tour-differs" data-studio-tour-differs hidden>Your design differs from the tour's, so your numbers can differ from the ones you hear.</p>
     <p class="studio-tour-message" data-studio-tour-message hidden></p>

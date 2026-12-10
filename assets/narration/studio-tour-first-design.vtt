@@ -1,225 +1,225 @@
 WEBVTT
 
 requirements-1
-00:00:00.000 --> 00:00:25.330
-In this tour we design the checkout feature of an online bookshop. A customer places an order, the card is charged, and a confirmation mail goes out. Architecture Studio lets us describe that design as a model and test it in a simulation, before any code is written. We build the design, run a simulation, find out why it is too slow, and then improve the architecture.
+00:00:00.000 --> 00:00:30.870
+In this tour, we design the checkout of an online bookshop. A customer places an order, we charge their card, and we send a confirmation email. Architecture Studio lets us describe that design as a model and simulate it before anyone writes code. Our question is: can this checkout confirm 95 percent of orders within one second? We'll build the design, run it, see where the time goes, and then improve it with a single design decision.
 
 requirements-2
-00:00:25.330 --> 00:00:42.140
-First, the screen. The row of views runs along the top; each view answers one question about the design. The design path lists the steps of a design and offers the next one. It starts with Requirements: what must the system do?
+00:00:30.870 --> 00:00:48.520
+Let's look at the screen first. The row of views runs along the top, and each view answers one question about the design. The design path lists the steps of a design and always offers the next one. It starts with Requirements: what must the system do?
 
 requirements-3
-00:00:42.140 --> 00:01:05.810
-A functional requirement names one thing the system must do. To add it, we press + Functional requirement and write ours as its Title: a customer can place an order and pay for it. The confirmation mail is a separate capability and will get its own requirement. We press Save functional requirement: this creates FR-1.
+00:00:48.520 --> 00:01:15.750
+A functional requirement states something the system must do: a behavior, independent of how well the system does it. To add one, we press + Functional requirement and write ours as its Title: a customer can place an order and pay for it. The confirmation email is a separate capability, so it will get its own requirement. We press Save functional requirement, and this creates FR-1.
 
 requirements-4
-00:01:05.810 --> 00:02:42.540
-This does not tell us how well the system must perform this feature. A quality attribute scenario describes one dimension of goodness in a form that can be tested objectively. To create one in Architecture Studio, press + Quality attribute scenario. Our first quality attribute is performance, and it belongs to the functional requirement FR-1. The source of stimulus is a customer, and the stimulus is what the customer does: place an order. The environment describes the conditions for which the scenario should hold, because a design can pass on a quiet day and fail on a busy one: one order per second. The affected artifact is the part that must respond, which is the checkout in our example, and the expected response is to confirm the order. Last, the response measure, the part a run can check: Requests on time, at least 95 percent, within a deadline of 1,000 milliseconds. One field remains: Stimulus workload. So far the stimulus is only words. Once the system is modeled, Architecture Studio can test this scenario automatically: a workload sends simulated orders into the design at the stated rate, and every run counts how many of them met the deadline. For that, the scenario has to be linked to the workload that stands for its stimulus. We have no workload yet, so we leave this at Link later and come back to it once the design exists. We press Save quality attribute scenario: QS-1.
+00:01:15.750 --> 00:01:35.800
+A functional requirement says what the system should do, not how well it does it. That is the job of a quality attribute scenario: it describes a measure of goodness of the system so precisely that we can test it. Every scenario has six parts, and the form asks for them in order.
 
 requirements-5
-00:02:42.540 --> 00:02:55.990
-QS-1 is the specification this design has to pass. Its card says Needs mapping because it is not yet tied to anything that can be tested in Architecture Studio automatically.
+00:01:35.800 --> 00:02:43.130
+We press + Quality attribute scenario. Its quality attribute is performance, and it belongs to the functional requirement FR-1. The source of stimulus is whoever causes the event: a customer. The stimulus is the event itself: place an order. The environment is the condition the system is in when that happens: one order per second. The affected artifact is the part of the system the stimulus arrives at: the checkout. The expected response is what it should do: confirm the order. And the response measure says how we judge that response: Requests on time, at least 95 percent, within a deadline of 1,000 milliseconds. One field is left: Stimulus workload. Later, a workload will describe how to generate these orders in the simulation, so that Architecture Studio can test the scenario automatically. We don't have a workload yet, so we leave this at Link later. We'll link it once we finish the design. We press Save quality attribute scenario, and this creates QS-1.
 
 requirements-6
-00:02:55.990 --> 00:03:13.660
-Now, your turn. The confirmation mail needs its own requirement. Press + Functional requirement, describe the mail in your own words, and save. The check turns to Done. Continue always works: the tour finishes what is still open.
+00:02:43.130 --> 00:03:02.740
+Now it's your turn. The confirmation email needs its own requirement. Press + Functional requirement, describe the email in your own words, and save. When you're done, the check turns to Done. If you get stuck, press Continue: the tour finishes whatever is still open.
 
 types-1
-00:03:13.660 --> 00:03:37.270
-We know what the system must do. What is it made of? The checkout has three jobs: take the order, charge the card, send the mail. We give each job to a part of its own. The path's second step is Component types: a component type describes one kind of part and how it behaves, much as a class describes its objects.
+00:03:02.740 --> 00:03:28.670
+With the requirements written down, we can start designing. The checkout has three jobs: take the order, charge the card, and send the email. Let's give each job to its own component. The path's second step is Component types. A component type defines a kind of component: its responsibilities, its ports and its behavior, much as a class defines its objects.
 
 types-2
-00:03:37.270 --> 00:04:01.340
-We press Components in the row of views, and in the path, Define a component type. The Studio adds a type that is already complete enough to run: one input, one output and a simple behaviour. Under Component type ID we name ours Checkout. Properties shows the details of whatever is selected, and there Enter saves a field.
+00:03:28.670 --> 00:03:54.000
+We press Components in the row of views, and in the path, Define a component type. The Studio adds a type that can already run: it has one input, one output and a simple behavior. Under Component type ID we name ours Checkout. All of this happens in Properties, which shows the details of whatever is selected. In Properties, Enter saves a field.
 
 types-3
-00:04:01.340 --> 00:04:23.230
-Its purpose and responsibilities say, in plain words, what the type is there for: it takes a customer's order and sees it through to confirmation. They are added with Add responsibility, and here they are. The simulation ignores them; they are for us. Everything we give the type next should serve one of them.
+00:03:54.000 --> 00:04:26.770
+Before we give the type any behavior, we write down what it is for. Its purpose is the reason it exists: it takes a customer's order and sees it through to confirmation. A responsibility is an obligation the type takes on: something it must do, know, or decide. We add them with Add responsibility, and the tour has filled in three for Checkout. They don't affect the simulation. They just record our intent and would then later be used by an engineer or coding agent for implementation.
 
 types-4
-00:04:23.230 --> 00:04:50.260
-A port is where a component takes something in or hands something on. A type names its ports without saying who is at the other end: that is decided later, when components are connected. So a port's name should say what passes through it. We open Ports. Orders are placed here: the input port becomes place. The type asks for the card to be charged: the output port becomes charge.
+00:04:26.770 --> 00:04:59.620
+A port is a point of interaction between a component and its environment: an input port receives messages, and an output port sends them. A component type should not assume who it is connected to, just the format of the messages it sends or receives. We connect components later. So we name a port for what data passes through it. We open Ports. Orders arrive here, so the input port becomes place. Checkout asks for the card to be charged, so the output port becomes charge.
 
 types-5
-00:04:50.260 --> 00:05:27.990
-Now its behaviour, in the rule for place. The Studio does not run real code: to simulate a part, it only needs to know how long the work takes and what is sent afterwards. A rule says that, for whatever arrives at an input port, and the run executes it once for every order. Recording an order is quick, so it works for 50 milliseconds, an estimate. With Add output we give it a port for the mail, and one more, to say that the order is confirmed. Nothing will be connected to that one: it marks the moment the customer sees the confirmation, the moment we will measure.
+00:04:59.620 --> 00:05:41.130
+Next comes its behavior. The Studio doesn't run real code. To simulate a component, it only needs to know how long the work takes and what is sent afterwards. A rule defines exactly that for one input port, and the simulation applies it once for every message that arrives. This is the rule for place. Recording an order is quick, so we estimate that it works for 50 milliseconds. With Add output we give it a port for the email, called mail, and one more, to say that the order is confirmed. We won't connect anything to that last port. It marks the moment the customer sees the confirmation, and that is the moment we will measure.
 
 types-6
-00:05:27.990 --> 00:05:55.120
-The rule for place now reads as a sentence: when place arrives, it works for 50 milliseconds, then sends charge, mail and confirmed. It sends them in that order, one after the other. So confirmed, the moment our customer is waiting for, comes last: after the charge, and after the mail. Whether checkout has to wait at each send is decided in the next step, where the parts are connected.
+00:05:41.130 --> 00:06:10.400
+The rule for place now reads like a sentence: when place arrives, it works for 50 milliseconds, then sends charge, mail and confirmed. It sends them in that order, one after the other. So confirmed, the moment our customer is waiting for, comes last: after the charge and after the email. Whether checkout has to wait at each send is not decided here. We decide that in the next step, when we connect the components.
 
 types-7
-00:05:55.120 --> 00:06:22.370
-Two more kinds of parts are needed, for the card and for the mail. New types come from Elements, Add Component type, and are filled in the same way, so here they are. We select Mailer: its rule for mail says that sending a mail takes 600 milliseconds, far longer than anything Checkout does itself. We select Payment. Unlike the mailer's, its rule for receive is still the starter rule. That one is yours.
+00:06:10.400 --> 00:06:40.490
+We need two more component types: one for the card and one for the email. New types come from Elements, Add Component type, and we fill them in the same way. To save time, the tour has added both. We select Mailer. Its rule for mail says that sending an email takes 600 milliseconds, far longer than anything Checkout does itself. We select Payment. Its rule for receive is still the starter rule, and finishing it is your job.
 
 types-8
-00:06:22.370 --> 00:06:41.160
-Your turn. Charging a card takes a quarter of a second: select Payment and set it works for to 250 milliseconds. Then open Ports and rename its ports to charge and charged, so that they too say what passes through them. Each check turns to Done.
+00:06:40.490 --> 00:06:57.160
+Your turn. Charging a card takes a quarter of a second. Select Payment and set it works for to 250 milliseconds. Then open Ports and rename its ports to charge and charged, so that they also say what passes through them.
 
 architecture-1
-00:06:41.160 --> 00:06:56.090
-Types say what kinds of parts exist. The architecture says which parts this system has, and who talks to whom: the path's next step, Architecture. We press Architecture in the row of views.
+00:06:57.160 --> 00:07:14.290
+A type says what kind of component can exist. The architecture says which components this system actually has, and how they are connected. That is the path's next step, Architecture. We press Architecture in the row of views.
 
 architecture-2
-00:06:56.090 --> 00:07:09.800
-A component is one running part of a type, as an object is one instance of its class, with a name of its own. Our system needs one of each type. Components come from the build bar.
+00:07:14.290 --> 00:07:29.000
+A component is an instance of a component type, with a name of its own, just as an object is an instance of a class. Our system needs one component of each type. We add components from the build bar.
 
 architecture-3
-00:07:09.800 --> 00:07:20.490
+00:07:29.000 --> 00:07:39.690
 We press Components in the build bar, then Add Checkout. The Studio places one component of the type Checkout and calls it checkout1.
 
 architecture-4
-00:07:20.490 --> 00:07:43.780
-We press Close Components. Results are reported by component, so under Instance ID we give it a name we will recognise: the component checkout, of the type Checkout. One thing holds for every component: it works on one order at a time. An order that arrives meanwhile waits in its queue, and Waiting capacity is that queue's length.
+00:07:39.690 --> 00:08:04.620
+We press Close Components. The results will be reported per component, so under Instance ID we give it a name we'll recognize: the component checkout, of the type Checkout. One rule holds for every component: it works on one message at a time. A message that arrives in the meantime waits in the component's queue, and Waiting capacity is the length of that queue.
 
 architecture-5
-00:07:43.780 --> 00:07:50.890
-The components payment and mailer are placed and named the same way, and here they are.
+00:08:04.620 --> 00:08:12.450
+We place and name the components payment and mailer in the same way, so the tour has added them.
 
 architecture-6
-00:07:50.890 --> 00:08:11.740
-A connector carries what one component sends to another, from a port that sends to a port that receives. Here we decide who is at the other end of a port. We press charge on checkout, the status line asks for an input port, and we press charge on payment. The Studio calls the connector connection1.
+00:08:12.450 --> 00:08:36.820
+Now we connect them. A connector is the interaction mechanism between two components: it carries messages from an output port to an input port. This is where we decide who is on the other end of a port. We press charge on checkout, the status line asks for an input port, and we press charge on payment. The Studio calls the new connector connection1.
 
 architecture-7
-00:08:11.740 --> 00:08:38.810
-Under Connector ID we name it for what it carries: charge-card. More important is its Connector type, the first real design decision of this tour: what does the sender do after sending? With a Blocking call it waits for the answer, as code waits for a function to return. With Queued it drops the message into the receiver's queue and goes on. The Studio starts with Queued. Is that right here?
+00:08:36.820 --> 00:09:08.070
+Under Connector ID we name it for what it carries: charge-card. The more important field is its Connector type, and it is our first real design decision: what does the sender do after it sends? With a Blocking call, the interaction is synchronous: the sender waits for the reply, like code waiting for a function to return. With Queued, it is asynchronous: the message goes into the receiver's queue, and the sender carries on. The Studio starts with Queued. Is that right here?
 
 architecture-8
-00:08:38.810 --> 00:09:00.460
-No. The checkout may confirm an order only once the card is charged, so it must wait for payment's answer. We choose Blocking call under Connector type: the caller waits until the callee has finished. Waiting has a price. While checkout waits it does nothing else, and the next order has to wait in its queue.
+00:09:08.070 --> 00:09:27.220
+No. The checkout may confirm an order only after the card has been charged, so it has to wait for payment's reply. We choose Blocking call under Connector type. But waiting has a cost. While checkout waits, it does nothing else, and the next order has to wait in its queue.
 
 architecture-9
-00:09:00.460 --> 00:09:20.810
-Your turn: the mail connector. Our first design does the simple thing and waits for the mailer too, as code that just calls a send function would. Press mail on checkout, then mail on mailer, name the connector send-mail, and make it a Blocking call. Three checks turn to Done.
+00:09:27.220 --> 00:09:45.610
+Your turn: connect the mailer. Our first design does the simple thing and waits for the mailer too, the way code would if it just called a send function. Press mail on checkout, then mail on mailer. Name the connector send-mail, and make it a Blocking call.
 
 deployment-1
-00:09:20.810 --> 00:09:40.580
-The path now says Workload. It passed over Availability and Deployment, whose defaults let a design run early: nothing fails, and everything runs on one machine that the Studio added by itself. We change the second now, because parts that share a machine have to take turns on it.
+00:09:45.610 --> 00:10:08.240
+So far we have said nothing about machines. The path has already moved on to Workload, because Availability and Deployment come with defaults that let a design run early: nothing fails, and everything runs on one machine that the Studio added by itself. We'll change the deployment now, because components that share a machine have to take turns on it.
 
 deployment-2
-00:09:40.580 --> 00:09:49.710
-We press Deployment. A host is a machine, and all three components sit on the automatic one, Host1.
+00:10:08.240 --> 00:10:22.590
+We press Deployment. A host is a machine that executes components, and deployment assigns each component to a host. Right now, all three components sit on the automatic one, Host1.
 
 deployment-3
-00:09:49.710 --> 00:10:09.440
-That is where the shop's own software runs, so we select Host1 and, under Host ID, call it ShopServer. The components stay on it. Processing lanes says how many of them can work at the same moment: one. So while the mailer works on a mail here, checkout cannot work.
+00:10:22.590 --> 00:10:42.900
+This is where the shop's own software runs, so we select Host1 and, under Host ID, call it ShopServer. The components stay on it. Processing lanes says how many of them can work at the same moment: one. So while the mailer is working on an email here, checkout cannot work.
 
 deployment-4
-00:10:09.440 --> 00:10:22.050
-Payment runs at the payment provider, on a machine of its own. We press Add Host and call the new host PaymentServer. MailServer is added the same way, and here it is.
+00:10:42.900 --> 00:10:56.330
+Payment runs at the payment provider, on a machine of its own. We press Add Host and call the new host PaymentServer. We need a MailServer too, and the tour has added it the same way.
 
 deployment-5
-00:10:22.050 --> 00:10:35.680
-Now each component goes where it belongs. We select the component payment, and under Assigned host we choose PaymentServer. On a host of its own, payment no longer takes turns with checkout.
+00:10:56.330 --> 00:11:11.120
+Now we assign each component to the host where it belongs. We select the component payment, and under Assigned host we choose PaymentServer. On a host of its own, payment no longer takes turns with checkout.
 
 deployment-6
-00:10:35.680 --> 00:10:47.270
-Your turn. The mailer still sits on ShopServer. Select the component mailer, and under Assigned host choose MailServer. The check turns to Done.
+00:11:11.120 --> 00:11:21.330
+Your turn. The mailer is still on ShopServer. Select the component mailer, and under Assigned host choose MailServer.
 
 workload-1
-00:10:47.270 --> 00:11:01.960
-The design is complete, and nothing happens in it yet. A workload sets it in motion: where requests arrive, how often, and when one counts as done. We press Workloads, the path's next step.
+00:11:21.330 --> 00:11:39.160
+The design is complete, but nothing happens in it yet. For that we need a workload. A workload models the stimulus: where requests arrive, in what pattern, and when a request counts as complete. We press Workloads, the path's next step.
 
 workload-2
-00:11:01.960 --> 00:11:17.370
-We press Add Workload in the build bar and name it for who causes it: under Workload ID, customers. This is what QS-1 has been waiting for: its stimulus, as something a run can produce.
+00:11:39.160 --> 00:11:54.510
+We press Add Workload in the build bar and name it for who causes it: under Workload ID, customers. This is what QS-1 has been waiting for: its stimulus, in a form the simulation can generate.
 
 workload-3
-00:11:17.370 --> 00:11:42.300
-Arrives at is where each order enters: checkout's port place, which the Studio has already picked. Completes at is the moment an order counts as done. For the customer that is the confirmation, so under Completes at we choose checkout.confirmed, the output we added to the rule for exactly this. The time between the two is the order's response time.
+00:11:54.510 --> 00:12:20.800
+Arrives at is where each order enters the system: checkout's port place, which the Studio has already picked. Completes at is the moment an order counts as complete. For the customer, that is the confirmation, so under Completes at we choose checkout.confirmed. That is the output we added to the rule for exactly this purpose. The time between the two is the order's response time.
 
 workload-4
-00:11:42.300 --> 00:12:03.470
-How often? Customers keep no schedule, so under Arrival pattern we choose Stochastic, random arrivals. The Interval of 1,000 milliseconds is then only an average: one order per second, sometimes after a long gap, sometimes two close together, and then the second finds checkout busy.
+00:12:20.800 --> 00:12:44.570
+How often do orders arrive? Customers don't follow a schedule, so under Arrival pattern we choose Stochastic, random arrivals. The Interval of 1,000 milliseconds is then only an average: one order per second, but sometimes after a long gap, and sometimes two close together. When that happens, the second order finds checkout busy.
 
 workload-5
-00:12:03.470 --> 00:12:14.300
-The Completion deadline says how long an order may take and still count as on time: 1,000 milliseconds, as QS-1 asks.
+00:12:44.570 --> 00:12:55.780
+The Completion deadline says how long an order may take and still count as on time: 1,000 milliseconds, just as QS-1 requires.
 
 workload-6
-00:12:14.300 --> 00:12:31.210
-One detail keeps the count fair. A run lasts 70 seconds, and an order arriving at the very end cannot finish. So we open Arrival window and request class, and under Stop before we end the arrivals at 60 seconds.
+00:12:55.780 --> 00:13:13.090
+One detail keeps the count fair. A run lasts 70 seconds, and an order that arrives at the very end cannot finish. So we open Arrival window and request class, and under Stop before we end the arrivals at 60 seconds.
 
 workload-7
-00:12:31.210 --> 00:12:57.380
-Now we can make the link we left open in the requirements: a workload exists that produces the scenario's stimulus. We press Requirements, select QS-1 in the list, and press Edit in its details. Under Stimulus workload we choose customers: from now on, every order this workload sends is judged against the scenario's deadline. We press Save quality attribute scenario.
+00:13:13.090 --> 00:13:39.000
+Now we can make the link we left open in the requirements, because we have a workload that generates the scenario's stimulus. We press Requirements, select QS-1 in the list, and press Edit in its details. Under Stimulus workload we choose customers. From now on, every order this workload sends is judged against the scenario's deadline. We press Save quality attribute scenario.
 
 workload-8
-00:12:57.380 --> 00:13:12.930
-QS-1 now says Ready to run, where it said Needs mapping: its stimulus is the workload, its response the confirmation, its measure the share of orders on time. The path has reached Simulate.
+00:13:39.000 --> 00:13:55.030
+QS-1 now says Ready to run, where it said Needs mapping. Its stimulus is the workload, its response is the confirmation, and its measure is the share of orders on time. The path has reached Simulate.
 
 workload-9
-00:13:12.930 --> 00:13:37.260
-Your turn, in two parts. First predict. One order needs 50 milliseconds in checkout, 250 milliseconds for the charge and 600 milliseconds for the mail: 900 milliseconds of work, and it may take 1,000 milliseconds. Will 95 percent be confirmed in time? Choose an answer. Then press Run simulation and see.
+00:13:55.030 --> 00:14:21.920
+Your turn, in two parts. First, make a prediction. One order needs 50 milliseconds in checkout, 250 milliseconds for the charge and 600 milliseconds for the email. That is 900 milliseconds of work, and the deadline is 1,000 milliseconds. Will 95 percent of orders be confirmed in time? Choose an answer. Then press Run simulation and find out.
 
 run-1
-00:13:37.260 --> 00:14:00.970
-The run played the workload through the design eight times, each with different random arrivals, so that one lucky minute cannot decide. We open the Results view. Under Quality attribute scenarios, QS-1 is missed: 63 of 483 orders were on time. Not 95 percent. 13 percent.
+00:14:21.920 --> 00:14:46.710
+The run played the workload through the design eight times, each time with different random arrivals, so that one lucky minute cannot decide the result. We open the Results view. Under Quality attribute scenarios, QS-1 is missed: 63 of 483 orders were on time. That is not 95 percent. It is 13 percent.
 
 run-2
-00:14:00.970 --> 00:14:26.240
-Why? Where the time goes shows what the component checkout does with an order. Mean processing is the 50 milliseconds of its own work. Mean blocked in calls is about 850: 250 milliseconds waiting for payment, 600 milliseconds waiting for the mailer. That is the price of our two Blocking calls: for all that time, checkout cannot take the next order.
+00:14:46.710 --> 00:15:13.240
+Why? Where the time goes shows how the component checkout spends its time on an order. Mean processing is the 50 milliseconds of its own work. Mean blocked in calls is about 850: 250 milliseconds waiting for payment, plus 600 milliseconds waiting for the mailer. That is the cost of our two Blocking calls. For all that time, checkout cannot take the next order.
 
 run-3
-00:14:26.240 --> 00:14:54.170
-So every order keeps checkout busy for 900 milliseconds, and orders come once per second, at random. When two arrive close together, the second waits in checkout's queue, and before the queue is empty the next one is there. A part that is busy nine tenths of the time has almost no room to catch up. Mean waiting is about 2,200 milliseconds: twice the deadline, before checkout even starts.
+00:15:13.240 --> 00:15:43.530
+So every order keeps checkout busy for 900 milliseconds, and orders arrive about once per second, at random. When two arrive close together, the second waits in checkout's queue, and before the queue is empty, the next one is already there. A component that is busy nine tenths of the time has almost no room to catch up. Mean waiting is about 2,200 milliseconds. That is twice the deadline, before checkout even starts on the order.
 
 run-4
-00:14:54.170 --> 00:15:13.380
-We press Architecture, then open Overlays, and check Results: an overlay brings the facts of another view onto the diagram, where the decisions were made. Beside checkout: 483 served, wait about 2,200 milliseconds, work 50 milliseconds.
+00:15:43.530 --> 00:16:06.380
+We can also see this on the diagram. We press Architecture, then open Overlays, and check Results. An overlay brings the facts of another view onto the diagram, where we made the decisions. Beside checkout it says: 483 served, wait about 2,200 milliseconds, work 50 milliseconds.
 
 run-5
-00:15:13.380 --> 00:15:26.722
-Your turn. The component checkout is blocked for most of every order. Which one decision would you change first, to meet QS-1? Choose an answer; each tells you what it would do.
+00:16:06.380 --> 00:16:20.190
+Your turn. The component checkout is blocked for most of every order. Which one decision would you change first to meet QS-1? Choose an answer. Each one tells you what it would do.
 
 improve-1
-00:15:26.722 --> 00:15:44.892
-The path points at Availability, which this tour leaves at its default. Its last step, Improve, is open. Improving a design is an experiment: change one decision, keep everything else, and compare, so that we know what made the difference.
+00:16:20.190 --> 00:16:40.140
+Now we improve the design. The path points at Availability, which this tour leaves at its default, but its last step, Improve, is open. Improving a design is an experiment: we change one decision, keep everything else the same, and compare. That way we know what made the difference.
 
 improve-2
-00:15:44.892 --> 00:16:07.182
-An experiment needs the original to compare with. A version is a copy of the design that we can change while the original stays, much like a branch in Git. We open the Menu, and press New version from this one, name it for the decision we are about to make, queued, and press Create version. The original is called main.
+00:16:40.140 --> 00:17:03.470
+An experiment needs the original to compare against. A version is a copy of the design that we can change while the original stays as it is, much like a branch in Git. We open the Menu, and press New version from this one. We name it for the decision we are about to make, queued, and press Create version. The original is called main.
 
 improve-3
-00:16:07.182 --> 00:16:30.992
-Which decision? The longest wait is the 600 milliseconds for the mailer. Must the customer wait for the mail? QS-1 asks only that the order is confirmed in time. So we select the connector send-mail. Its Connector type is Blocking call, and the rule sends mail before confirmed: that is why the confirmation waits for the mail.
+00:17:03.470 --> 00:17:28.680
+Which decision do we change? The longest wait is the 600 milliseconds for the mailer. Does the customer really have to wait for the email? QS-1 only requires that the order is confirmed in time. So we select the connector send-mail. Its Connector type is Blocking call, and the rule sends mail before confirmed. That is why the confirmation waits for the email.
 
 improve-4
-00:16:30.992 --> 00:16:53.682
-The other choice is Queued, which we turned down for the card charge. Here it fits: then checkout hands the mail over and goes straight on to confirm the order, while the mail waits in the mailer's own queue. The price: the customer sees the confirmation before the mail has gone out. For a mail that is acceptable; for the charge it was not.
+00:17:28.680 --> 00:17:53.570
+The other choice is Queued, which we rejected for the card charge. Here it fits. With Queued, checkout hands the email over and goes straight on to confirm the order, while the email waits in the mailer's own queue. This is a trade-off: the customer sees the confirmation before the email has gone out. For an email, that is acceptable. For the charge, it was not.
 
 improve-5
-00:16:53.682 --> 00:17:03.452
-Your turn. Make the decision: with send-mail selected, set its Connector type to Queued. The check turns to Done.
+00:17:53.570 --> 00:18:01.600
+Your turn. Make the decision: with send-mail selected, set its Connector type to Queued.
 
 judge-1
-00:17:03.452 --> 00:17:24.702
-Did it work? We do not guess; we compare. We press the Version control: its list is where we switch between main and queued. Then Compare versions, and Run and compare. Both versions run under the same workload with the same random arrivals, so any difference comes from our one decision.
+00:18:01.600 --> 00:18:22.550
+Did it work? We don't guess. We compare. We press the Version control, and its list is where we switch between main and queued. Then Compare versions, and Run and compare. Both versions run under the same workload with the same random arrivals, so any difference comes from our one decision.
 
 judge-2
-00:17:24.702 --> 00:17:36.192
-Quality attributes by version puts them side by side. The row QS-1 reads Missed for main, and Met for queued, at 100 percent.
+00:18:22.550 --> 00:18:34.140
+Quality attributes by version puts the two side by side. The row QS-1 reads Missed for main, and Met for queued, at 100 percent.
 
 judge-3
-00:17:36.192 --> 00:18:05.182
-The row On-time share goes from 13 percent to 100 percent. The row Mean latency, the average response time of an order, falls from 3,082 milliseconds to 370. Why so much, from one connector? In queued, an order keeps checkout busy for 300 milliseconds instead of 900 milliseconds: three tenths of the time instead of nine. Its queue has time to empty.
+00:18:34.140 --> 00:19:04.010
+The row On-time share goes from 13 percent to 100 percent. The row Mean latency, the average response time of an order, falls from 3,082 milliseconds to 370. Why does one connector make such a difference? In queued, an order keeps checkout busy for 300 milliseconds instead of 900 milliseconds. That is three tenths of the time instead of nine, so its queue has time to empty.
 
 judge-4
-00:18:05.182 --> 00:18:19.572
-One decision, in a version of its own, judged by a comparison: that is the method. And nothing got worse, as far as this design measures. It does not yet measure the mail; we come back to that.
+00:19:04.010 --> 00:19:18.960
+That is the method: one decision, in a version of its own, judged by a comparison. And nothing got worse, at least nothing this design measures. It does not measure the email yet, and we'll come back to that.
 
 judge-5
-00:18:19.572 --> 00:18:41.722
-Your turn: the whole loop, with a rival idea, more capacity. Remember Processing lanes: how many of a host's components can work at the same moment. From main, make a version called lanes, give ShopServer two Processing lanes, and compare all three. Then answer: did the second lane change the result?
+00:19:18.960 --> 00:19:44.530
+Your turn. This time you run the whole loop yourself, with a rival idea: more capacity. Remember Processing lanes, which says how many of a host's components can work at the same moment. Starting from main, make a version called lanes, give ShopServer two Processing lanes, and compare all three versions. Then answer the question: did the second lane change the result?
 
 next-1
-00:18:41.722 --> 00:19:08.452
-From here on, the design path is a loop: change one decision in a new version, run, compare. Decisions known to work have names: tactics. The Improve step of the path leads to the catalog of styles and tactics, each with what it helps and what it costs. What we did by hand is one of them, Introduce concurrency: checkout and the mailer now work at the same time.
+00:19:44.530 --> 00:20:20.760
+From here on, the design path is a loop: change one decision in a new version, run, and compare. Design decisions that are known to work have a name: tactics. A tactic is a design decision that influences how the system responds for one quality attribute, usually at a cost somewhere else. The Improve step of the path leads to the catalog of styles and tactics, and each entry says what it helps and what it costs. What we did by hand is one of them, Introduce concurrency: checkout and the mailer now work at the same time.
 
 next-2
-00:19:08.452 --> 00:19:28.899
-One requirement is still untested. We press Requirements: FR-2, the confirmation mail, has no quality attribute scenario, so nothing measures whether the mail still goes out in time. That is the price we accepted when we queued it. Measuring it, and a mailer that fails, is the second tour.
+00:20:20.760 --> 00:20:42.910
+One requirement is still untested. We press Requirements. FR-2, the confirmation email, has no quality attribute scenario, so nothing measures whether the email still goes out in time. That is the cost we accepted when we queued it. Measuring it, and dealing with a mailer that fails, is the subject of the second tour.
 
 next-3
-00:19:28.899 --> 00:19:39.969
-Your turn. Three questions, to answer from memory. Then press Open the Studio and model a small system of your own; the design path will guide you.
+00:20:42.910 --> 00:20:55.460
+Your turn, one last time. Answer three questions from memory. Then press Open the Studio and model a small system of your own. The design path will guide you.

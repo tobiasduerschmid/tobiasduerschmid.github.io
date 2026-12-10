@@ -53,6 +53,30 @@ html.dark-mode .architecture-studio {
 
 .architecture-studio .studio-tour-about { color: var(--studio-muted); }
 
+/* The other tours: a label and their titles as links on one line, wrapping where the panel is narrow. */
+.architecture-studio .studio-tour-others {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .2em .8em;
+}
+
+.architecture-studio .studio-tour-others[hidden] { display: none; }
+
+.architecture-studio .studio-tour-others p { font-weight: 600; }
+
+.architecture-studio .studio-tour-others ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .2em .8em;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.architecture-studio .studio-tour-others a,
+.architecture-studio .studio-tour-others a:visited { color: var(--studio-accent); }
+
 /* Two or three lines of the sentence being spoken. Four classes: the book's paragraph size (sebook-theme.css, body
    class plus two) must not win over it. */
 .architecture-studio .studio-float.studio-tour-panel .studio-tour-subtitle {

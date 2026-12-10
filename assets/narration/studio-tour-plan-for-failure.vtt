@@ -1,0 +1,153 @@
+WEBVTT
+
+measure-1
+00:00:00.000 --> 00:00:26.650
+This tour starts where the first one ended. The bookshop's checkout hands the email to the mailer through a Queued connector, and QS-1 is met. That design is now the version main. The first tour asked how fast the checkout is. This one asks what happens when a component fails. That quality is availability: how well a system keeps its service, or gets it back, when something goes wrong.
+
+measure-2
+00:00:26.650 --> 00:00:46.800
+Two words keep this precise. A fault is something that goes wrong inside the system, such as the mailer crashing. A failure is what a user notices, such as a customer who never gets a confirmation email. Availability tactics keep faults from becoming failures, or limit what they cost.
+
+measure-3
+00:00:46.800 --> 00:01:12.750
+The first tour ended with an open question. At FR-2, the confirmation email, a mailer crash would hurt, and FR-2 has no quality attribute scenario yet. A scenario can only be tested on something a run measures. So far, a run times each order at one moment, when checkout sends confirmed. The email goes out later, when the mailer sends sent.
+
+measure-4
+00:01:12.750 --> 00:01:40.120
+So we give the run a second moment to time. We press Workloads and select the workload customers. A milestone marks another moment in the life of the same orders. We open Output milestones, press Add milestone, and under Milestone ID we name it mailed. Then under Observed output we choose mailer.sent. This list is saved as a whole, so we press Save properties.
+
+measure-5
+00:01:40.120 --> 00:02:02.430
+Your turn. The shop promises the email within 5 seconds of the order. If the deadline is left blank, the milestone takes the order's own deadline of 1,000 milliseconds. Under Output milestones, enter 5,000 milliseconds as the Milestone deadline of mailed, and press Save properties. The check turns to Done.
+
+scenario-1
+00:02:02.430 --> 00:03:21.900
+Now the test itself. We press Requirements, then + Quality attribute scenario. Its quality attribute is availability, and it belongs to the functional requirement FR-2. In an availability scenario, the source of stimulus is often inside the system. Here it's the mailer's own software. The stimulus is the fault, a crash. The environment is normal operation: the shop is open, with about one order per second. The affected artifact is the mailer. And the expected response is what the customer needs despite the crash: recover, and still send the email. For the response measure we choose Requests on time, at least 95 percent of the emails, within a deadline of 5,000 milliseconds. A lost email is never on time, so this one measure counts the emails that are lost and the ones that are late. Under Stimulus workload we choose customers. No workload sends crashes. Those come from the mailer's failure model, which we'll describe next. The workload sends the orders whose emails are judged. Under Response output we choose mailed, the milestone, instead of the confirmation. We press Save quality attribute scenario, and that creates QS-2.
+
+scenario-2
+00:03:21.900 --> 00:03:31.910
+QS-2 says Ready to run. Its workload, its response output and its measure are linked, so a run can judge it.
+
+scenario-3
+00:03:31.910 --> 00:03:44.720
+Your turn. A scenario is only as good as its parts. Which part of QS-2 names the fault the mailer must survive? Choose an answer, and each one tells you why.
+
+failure-1
+00:03:44.720 --> 00:04:09.190
+If we ran the design now, QS-2 would pass. When nothing fails, every email goes out in time. The design path passed over its Availability step, and its default is that nothing fails. But a test of availability needs the fault. We press Availability. It shows the same components, and asks of each one how it fails and how it comes back.
+
+failure-2
+00:04:09.190 --> 00:04:26.760
+We select the component mailer. Under Failure and startup, Mean time to failure is the average time the mailer serves before it crashes. A run draws each crash at random around that mean, so crashes come irregularly, just as real ones do.
+
+failure-3
+00:04:26.760 --> 00:04:48.810
+A real email service may run for weeks between crashes, and a run of 70 seconds wouldn't see a single one. So we compress time, and under Mean time to failure we enter 60,000 milliseconds, one crash a minute on average. The question isn't how often the mailer crashes. It's what each crash costs.
+
+failure-4
+00:04:48.810 --> 00:05:05.540
+Startup time is how long the mailer needs after a restart before it serves again. It loads, and it connects to the email provider. We enter 2,000 milliseconds. While it starts, it refuses emails, just as it does while it's down.
+
+failure-5
+00:05:05.540 --> 00:05:20.070
+Your turn, in two parts. First, predict. The mailer now crashes about once a minute. What happens to it after a crash? Choose an answer. Then press Run simulation and see.
+
+cost-1
+00:05:20.070 --> 00:05:45.208
+We open the Results view. Under Quality attribute scenarios, QS-2 is missed. 341 of 483 emails went out within 5 seconds, that's 71 percent. QS-1 is still met. With Queued, the confirmation never waits for the email. So the customer is told the order went through, and the email may never come.
+
+cost-2
+00:05:45.208 --> 00:06:03.958
+Why? The Availability table has a row for the mailer. It was serving 68 percent of the time. In the 8 runs it failed 4 times, and all 4 times it was still down at the end of its run. The column Watched by says why: Not watched.
+
+cost-3
+00:06:03.958 --> 00:06:22.788
+The table Availability intervals, first run, tells the story of one crash. First Serving, then Failed, not yet detected, until the run ends. Nothing notices the crash, so nothing restarts the mailer, and its Startup time never even begins.
+
+cost-4
+00:06:22.788 --> 00:06:42.018
+And the emails? Where the time goes counts them in the mailer's row, under Rejected or lost: 138, component down. Queued drops each email into the mailer's own queue, and a mailer that's down refuses it. Those customers never get their email.
+
+cost-5
+00:06:42.018 --> 00:06:55.468
+Under Risks and nonrisks, Results says it plainly. The mailer crashed and stayed down because no watchdog watches it. It even offers a remedy: Watch with a watchdog.
+
+cost-6
+00:06:55.468 --> 00:07:07.858
+Your turn. The mailer crashes and stays down. Which one decision would you try first, to meet QS-2? Choose an answer, and each one tells you what it would do.
+
+watchdog-1
+00:07:07.858 --> 00:07:40.708
+The first tour called a tactic a design decision that influences how the system responds for one quality attribute, usually at a cost somewhere else. Noticing a crash is the first availability tactic: detect the fault. A watchdog is a separate component that monitors others. Detection alone only tells us about the crash. Set to restart, the watchdog also recovers the mailer. Then an outage lasts only as long as detection plus startup, instead of the rest of the run.
+
+watchdog-2
+00:07:40.708 --> 00:07:55.158
+One decision gets one version. We open the Menu, and there press New version from this one. We name it watchdog, and press Create version. main keeps the design without it, so we can compare.
+
+watchdog-3
+00:07:55.158 --> 00:08:09.068
+We press Availability and select the component mailer. Its Properties end with its tactics. Under Watch with a watchdog we choose New heartbeat watchdog, and press Watch.
+
+watchdog-4
+00:08:09.068 --> 00:08:30.058
+A heartbeat is one of two ways to detect a crash. The mailer itself now sends a short message, a heartbeat, at a fixed interval, through a new port, heartbeat. While heartbeats arrive, the mailer is alive. The other way is ping/echo, where the watchdog asks and the component answers.
+
+watchdog-5
+00:08:30.058 --> 00:08:40.168
+The Studio named the new component after its method. We select it on the canvas and, under Instance ID, call it watchdog.
+
+watchdog-6
+00:08:40.168 --> 00:09:05.438
+Its Watch settings say how it works. Interval: the mailer sends a heartbeat every 1,000 milliseconds. Timeout: when 2,000 milliseconds pass without one, the watchdog suspects a crash. On failure: Restart the component. That's the recovery. The sentence below works it out. A crash is detected at most 2,000 milliseconds after it happens.
+
+watchdog-7
+00:09:05.438 --> 00:09:16.728
+A watchdog is a component, so it runs on a host. We press Deployment. The Studio put the watchdog on MailServer, right beside the mailer.
+
+watchdog-8
+00:09:16.728 --> 00:09:40.498
+Your turn. A watchdog on the mailer's own machine goes down with that machine, and then nothing is left to notice. Select the component watchdog, and under Assigned host choose ShopServer. No host fails in this design, so no figure changes. The move guards against a fault this run doesn't model. The check turns to Done.
+
+judge-1
+00:09:40.498 --> 00:09:57.448
+Did the watchdog help? We press Run simulation, then open the Results view. QS-2 is still missed. But 451 of 483 emails went out within 5 seconds, that's 93 percent.
+
+judge-2
+00:09:57.448 --> 00:10:17.598
+In the Availability table, the mailer failed 10 times and was never left down. Its mean time to repair is about 3,500 milliseconds. That's the sum of the next two columns: To detect, about 1,500, and To start, 2,000, its Startup time.
+
+judge-3
+00:10:17.598 --> 00:10:41.188
+The Watchdogs table shows why detection takes that long, in its row watchdog watches mailer. A heartbeat is due every 1,000 milliseconds, and the watchdog waits for its Timeout of 2,000 milliseconds. So it notices a crash between 1,000 milliseconds and 2,000 milliseconds after it happens. That's the Computed range.
+
+judge-4
+00:10:41.188 --> 00:10:52.898
+Now we compare against main. We press the Version control, then Compare versions, and Run and compare. Both versions run with the same random orders.
+
+judge-5
+00:10:52.898 --> 00:11:16.668
+Quality attributes by version puts them side by side. The row Lowest component uptime is the mailer's. It's 68 percent in main and 94 percent with the watchdog. The crashes didn't stop, but the outages got short. The row Monitoring messages per second shows the cost: about one heartbeat a second, which main never sends.
+
+judge-6
+00:11:16.668 --> 00:11:28.038
+Your turn. Detection takes up to 2,000 milliseconds of every outage. Which setting would make it faster, and what would that cost? Choose an answer.
+
+still-lost-1
+00:11:28.038 --> 00:11:51.128
+QS-2 is still missed. So which emails does it lose? We open the Results view. Under Where the time goes, the mailer's row shows 27 refused, component down. In main it refused 138. Each outage still lasts about 3.5 seconds, and every email that arrives in it is refused.
+
+still-lost-2
+00:11:51.128 --> 00:12:10.818
+Why refused? Queued hands each email straight to the mailer, into the mailer's own queue. A mailer that's down accepts nothing. And when it crashes, the emails in its own queue go down with it. A watchdog shortens the outage. It can't give the emails a place to wait.
+
+still-lost-3
+00:12:10.818 --> 00:12:25.268
+Your turn. The emails need a place to wait that doesn't go down with the mailer. Which Connector type for send-mail would keep the emails that arrive while the mailer is down? Choose an answer, and each one tells you why.
+
+place-to-wait-1
+00:12:25.268 --> 00:12:44.838
+A message queue is a connector of its own. It holds each email outside the mailer until its one consumer, the mailer, is ready for the next. When the mailer crashes, the queue doesn't crash with it. The emails wait through detection and startup, and go out after the restart.
+
+place-to-wait-2
+00:12:44.838 --> 00:13:02.168
+Your last turn. Test it the way this tour has. From watchdog, make a version called message-queue, give send-mail the Connector type Message queue, and compare all three versions. Then decide what even a message queue doesn't keep.

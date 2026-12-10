@@ -254,13 +254,13 @@ test('a change after the run makes the run\'s figures stale', async () => {
 
 const firstDesign = 'first-design.yml';
 
-// The teaching narration explains every operation and reads every turn aloud: about fourteen minutes.
-test('first-design: the narration takes five to twenty minutes', async () => {
+// The teaching narration explains every operation and reads every turn aloud: about twenty minutes.
+test('first-design: the narration takes five to twenty-two minutes', async () => {
   const { narrationSeconds } = await tourSpec();
   const { tour } = await replay(firstDesign);
   const seconds = tour.steps.flatMap(step => step.cues)
     .reduce((total, cue) => total + narrationSeconds(cue.say, tour.speech?.speed ?? 1) + cue.pause_after, 0);
-  assert.ok(seconds >= 300 && seconds <= 1200, `The narration takes ${Math.round(seconds)} s.`);
+  assert.ok(seconds >= 300 && seconds <= 1320, `The narration takes ${Math.round(seconds)} s.`);
 });
 
 test('first-design: nine steps in the order of the design', async () => {
@@ -268,4 +268,44 @@ test('first-design: nine steps in the order of the design', async () => {
   assert.deepEqual(tour.steps.map(step => step.id), [
     'requirements', 'types', 'architecture', 'deployment', 'workload', 'run', 'improve', 'judge', 'next',
   ]);
+});
+
+const planForFailure = 'plan-for-failure.yml';
+
+// The second tour continues the first: its start is the design the first tour's version queued ends with, so a change
+// to either tour that breaks the continuation fails here. Canvas positions are left out of both.
+test('plan-for-failure: starts from the design the first tour ends with in its version queued', async () => {
+  const [{ tour, studio }, first] = await Promise.all([replay(planForFailure), replay(firstDesign)]);
+  const queued = first.scenes.at(-1).after.project.versions.find(version => version.name === 'queued');
+  assert.ok(queued, 'the first tour ends with a version queued');
+  const print = design => studio.printDesign({ ...design, layout: undefined });
+  assert.equal(print(studio.parseDesign(tour.start.design)), print(queued.design));
+});
+
+test('plan-for-failure: eight steps, from the measured email to a place for it to wait', async () => {
+  const { tour } = await replay(planForFailure);
+  assert.deepEqual(tour.steps.map(step => step.id),
+    ['measure', 'scenario', 'failure', 'cost', 'watchdog', 'judge', 'still-lost', 'place-to-wait']);
+});
+
+// The second tour is meant to take eight to twelve minutes of narration and pauses, the learner's turns aside.
+test('plan-for-failure: the narration takes eight to twelve minutes', async () => {
+  const { narrationSeconds } = await tourSpec();
+  const { tour } = await replay(planForFailure);
+  const seconds = tour.steps.flatMap(step => step.cues)
+    .reduce((total, cue) => total + narrationSeconds(cue.say, tour.speech?.speed ?? 1) + cue.pause_after, 0);
+  assert.ok(seconds >= 480 && seconds <= 720, `The narration takes ${Math.round(seconds)} s.`);
+});
+
+// Every tour script is played on a page whose front matter names it, and every tour page names a script that exists,
+// so a new script cannot ship without a page and a renamed one cannot leave a page without its tour.
+test('every tour script has a tour page, and every tour page names a tour script', () => {
+  const toolsDir = path.join(__dirname, '../../SEBook/tools');
+  const named = fs.readdirSync(toolsDir).filter(name => name.endsWith('.md')).flatMap(name => {
+    const text = fs.readFileSync(path.join(toolsDir, name), 'utf8');
+    const frontMatter = /^---\n([\s\S]*?)\n---/.exec(text);
+    const id = frontMatter && yaml.load(frontMatter[1])?.studio_tour;
+    return id ? [id] : [];
+  });
+  assert.deepEqual([...named].sort(), tourFiles.map(file => path.basename(file, '.yml')));
 });

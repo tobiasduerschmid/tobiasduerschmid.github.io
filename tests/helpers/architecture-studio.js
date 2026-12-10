@@ -18,10 +18,10 @@ async function openStudio(page) {
 }
 
 /**
- * Serve the tour page with `script` as its tour script, in place of the one the page names: a test's own small tour
- * (fault injection and targets the real tour does not have), never a change to the real one. `script` may also be a
- * function of the page's own script that returns the one to serve, for a test that needs the real tour under a
- * condition of its own (such as without its recording).
+ * Serve the tour page at `path` (the first tour's by default) with `script` as its tour script, in place of the one the
+ * page names: a test's own small tour (fault injection and targets the real tour does not have), never a change to the
+ * real one. `script` may also be a function of the page's own script that returns the one to serve, for a test that
+ * needs the real tour under a condition of its own (such as without its recording).
  */
 // The tour page's script element, however it is written: its `data-studio-tour-spec` attribute bare (the include) or
 // with an empty value (`=""`, as Jekyll's build writes it), among any other attributes, in any order and white space.
@@ -43,9 +43,9 @@ function withTourScript(html, script) {
 /** The pages whose tour script routeTourScript replaces, and what went wrong when it could not. */
 const tourScriptFaults = new WeakMap();
 
-async function routeTourScript(page, script) {
+async function routeTourScript(page, script, path = tourPath) {
   tourScriptFaults.set(page, null);
-  await page.route(`**${tourPath}`, async route => {
+  await page.route(`**${path}`, async route => {
     const response = await route.fetch();
     let body;
     try {
@@ -72,17 +72,15 @@ function contrastRatio(a, b) {
 }
 
 /**
- * Open the guided tour's page, at the step `step` names in its address when given, and wait for its panel, the region *Guided tour*, to be shown. Returns the Studio's
- * region and the tour panel's.
+ * Open a guided tour's page, the first tour's unless `path` names another, at `#step=<step>` when given, and wait for
+ * its panel, the region *Guided tour*, to be shown. Returns the Studio's region and the tour panel's. The tour plays
+ * with silent timing unless `audio` is set: its script is served without its `media` block, so a test's timing does
+ * not depend on whether a build serves the recording. A test that routes its own script (routeTourScript) gets it as
+ * it wrote it.
  */
-/**
- * Open the tour page (at `#step=<step>` when given). The tour plays with silent timing unless `audio` is set: the
- * first tour is served without its `media` block, so a test's timing does not depend on whether a build serves the
- * recording. A test that routes its own script (routeTourScript) gets it as it wrote it.
- */
-async function openTour(page, { step, audio = false } = {}) {
-  if (!audio && !tourScriptFaults.has(page)) await routeTourScript(page, ({ media, ...silent }) => silent);
-  await page.goto(step === undefined ? tourPath : `${tourPath}#step=${step}`);
+async function openTour(page, { step, audio = false, path = tourPath } = {}) {
+  if (!audio && !tourScriptFaults.has(page)) await routeTourScript(page, ({ media, ...silent }) => silent, path);
+  await page.goto(step === undefined ? path : `${path}#step=${step}`);
   const fault = tourScriptFaults.get(page);
   if (fault) throw fault;
   const studio = page.getByRole('region', { name: 'Architecture Studio workspace', exact: true });

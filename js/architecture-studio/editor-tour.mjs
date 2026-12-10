@@ -4,7 +4,8 @@
  * (*Tour step N of M · title*), the subtitle, the status, the *Your turn* block, and the control bar of the narration
  * players (editor-tour-bar.mjs): the position line, the main button whose name follows the player (Start tour, Pause,
  * Play, Continue, Start again), Back and Forward 5 seconds, Previous step, Replay step, the time, Steps, Transcript,
- * Speed and mute (only when the script names a recording); then Exit tour and Hide tour panel. On a phone the
+ * Speed and mute (only when the script names a recording); then Exit tour and Hide tour panel; and, before the start
+ * and at the end, *More guided tours*, the links to the other tours' pages that the page lists. On a phone the
  * subtitle, the main button, the skips and the time stay; the position line and the other controls sit behind one
  * disclosure button, More.
  *
@@ -129,6 +130,8 @@ export function mountStudioTour(root, host) {
   const stepList = find('step-list');
   const speed = find('speed');
   const openStudio = find('open-studio');
+  // The other tours' links (the page lists them only when there are others), offered before the start and at the end.
+  const otherTours = find('others');
   const exit = find('exit');
   const hideButton = find('hide');
   const moreButton = find('more');
@@ -321,7 +324,7 @@ export function mountStudioTour(root, host) {
     showText(tryText, step.try ?? '');
     tryText.hidden = step.try === undefined;
     task.hidden = !(turnShown && step.turn);
-    if (turnShown && step.turn) turnBlock.show(step.turn, state.stepIndex);
+    if (turnShown && step.turn) turnBlock.show(step.turn, state.stepIndex, { last: state.stepIndex === tour.steps.length - 1 });
     else turnBlock.hide();
     differs.hidden = !state.differs;
     keptLine.hidden = !state.kept;
@@ -332,6 +335,7 @@ export function mountStudioTour(root, host) {
     previous.hidden = !started;
     replay.hidden = !started;
     openStudio.hidden = state.status !== 'finished';
+    if (otherTours) otherTours.hidden = started && state.status !== 'finished';
     exit.hidden = state.status === 'finished';
     renderSteps(state);
     showText(status, announcement(state));
@@ -375,6 +379,9 @@ export function mountStudioTour(root, host) {
   const fullScreen = mountTourFullScreen(root);
   exit.addEventListener('click', () => fullScreen.release());
   openStudio.addEventListener('click', () => fullScreen.release());
+  otherTours?.addEventListener('click', event => {
+    if (event.target.closest('a')) fullScreen.release();
+  });
   const togglePlay = () => {
     const { status: now, kept } = player.state();
     if (now === 'playing') player.pause();
