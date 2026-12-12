@@ -43,6 +43,33 @@ async function expectSpeechWithoutHeadMotion(stage) {
   expect(await transform()).toBe(initialPose);
 }
 
+test('the briefing, captions and speaker finish playing without native reverse array searches', async ({page}) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.addInitScript(() => {
+    delete Array.prototype.findLast;
+    delete Array.prototype.findLastIndex;
+  });
+  await muteTestSpeakers(page);
+  const mars = '/SEBook/interviews/mars-friends/';
+  const {scenario, clips} = await (await page.request.get(mars + 'scenario.json')).json();
+  const ari = scenario.stakeholders[0];
+  await page.goto(mars);
+  const opening = page.getByRole('region', {name:'Opening briefing'});
+  await opening.getByRole('button', {name:'Start briefing'}).click();
+  await expectRecording(opening.locator('audio'), clips['opening/' + scenario.opening.beats[0].id]);
+  await opening.getByRole('button', {name:'Skip to interviews'}).click();
+  const stage = page.getByRole('region', {name:'Stakeholder reply'});
+  const audio = stage.locator('audio');
+  await expectRecording(audio, clips[ari.id + '/intro']);
+  await expect(stage.locator('#interview-stage-captions')).toContainText(ari.name + ':');
+  await finishRecording(audio);
+  await expect(audio).toHaveJSProperty('ended', true);
+  await expect(stage.getByRole('button', {name:'Forward 15 seconds'})).toBeDisabled();
+  await expect(stage.getByRole('button', {name:'Back 15 seconds'})).toBeEnabled();
+  expect(errors).toEqual([]);
+});
+
 test('first meetings voice Hi and the introduction while the next questions are available', async ({page}) => {
   await page.addInitScript(() => {
     window.interviewRecordings = [];
@@ -323,6 +350,47 @@ test('playback speed applies immediately to both voices, replays, and the next v
   await stage.getByRole('button', { name: 'Play dialogue', exact: true }).click();
   await expectRecording(audio, clips['student/' + voice + '/desk-incident']);
   await expect(audio).toHaveJSProperty('playbackRate', .75);
+});
+
+test('a question asked during a slow speaker change can only be played, skipped or pinned once its speaker appears', async ({page}) => {
+  const mars = '/SEBook/interviews/mars-friends/';
+  const {scenario, clips} = await (await page.request.get(mars + 'scenario.json')).json();
+  const [ari, noor] = scenario.stakeholders;
+  const question = noor.turns.find(turn => turn.id === 'noor-story');
+  let release;
+  const held = new Promise(resolve => { release = resolve; });
+  await page.route('**' + noor.scene.backdrop, async route => {
+    await held;
+    await route.continue();
+  });
+  const stage = page.getByRole('region', {name:'Stakeholder reply'});
+  const play = stage.getByRole('button', {name:'Play dialogue', exact:true});
+  const forward = stage.getByRole('button', {name:'Forward 15 seconds'});
+  const pin = stage.getByRole('button', {name:'Pin quote to notebook'});
+  const transcript = stage.getByRole('group', {name:'Reply transcript'});
+  const voice = 'drama3-male-a';
+  try {
+    await enterInterview(page, mars, {waitUntil:'domcontentloaded'});
+    await stage.getByText(ari.name, {exact:true}).waitFor();
+    await page.getByRole('button', {name:noor.name + ' ' + noor.role, exact:true}).click();
+    await page.getByRole('button', {name:question.label, exact:true}).click();
+    await stage.getByLabel('Read dialogue aloud').uncheck();
+    await stage.getByLabel('Your voice').selectOption(voice);
+    await expect(stage.getByRole('status')).toContainText('Loading the scene for Noor');
+    await expect(transcript).toContainText(ari.intro);
+    await expect(play).toBeDisabled();
+    await expect(forward).toBeDisabled();
+    await expect(pin).toBeDisabled();
+  } finally {
+    release();
+  }
+  await expect(transcript).toHaveAccessibleDescription(noor.name + ' ' + noor.role);
+  await expect(transcript).toContainText(question.reply);
+  await expect(forward).toBeEnabled();
+  await expect(pin).toBeEnabled();
+  await expect(stage.locator('audio')).toHaveJSProperty('paused', true);
+  await play.click();
+  await expectRecording(stage.locator('audio'), clips['student/' + voice + '/' + question.id]);
 });
 
 test('15-second jumps cross exchanges at twice the playback speed without changing the live speaker', async ({page}) => {

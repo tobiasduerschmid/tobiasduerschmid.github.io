@@ -95,3 +95,80 @@ test('a chef’s kiss opens beside the face without circling down past the waist
     assert.ok(hand[1] < C.SHOULDER[1], `kiss drops below the shoulder at ${t.toFixed(3)}s`);
   }
 });
+
+// Use the same joint geometry as the stage, including the shortening of
+// the upper arm when a hand reaches toward the viewer.
+async function interviewPose(C, { phase, gesture, face = 'excited', openSide }) {
+  const { bodyTrack, armGesture } = await import('../../js/stakeholder-interview/portrait-body.mjs');
+  const { performanceTrack } = await import('../../js/stakeholder-interview/portrait-expression.mjs');
+  const cues = {
+    faces:[{time:0, face, strength:1}], sounds:[],
+    accents:[{time:1.85, lasts:.3, size:1}, {time:2.85, lasts:.3, size:1}],
+  };
+  const mood = performanceTrack(cues.faces);
+  const pose = bodyTrack(C, cues, {
+    words:[[1.85,2.15],[2.85,3.15]], duration:6, phase, seed:7, openSide,
+    gesture:gesture && armGesture(C, gesture, true),
+  });
+  const still = {rise:0, shift:0, nod:0, tilt:0, sway:0};
+  return t => pose(t, mood(t), {level:0}, still).fields;
+}
+
+test('an emphatic explanation opens a hand between hip and shoulder and shifts the torso with it', async () => {
+  const C = cast();
+  for (const phase of [1, 3]) {
+    const at = await interviewPose(C, {phase});
+    const peak = at(2);
+    const side = ['left', 'right'].find(side => peak[side+'Shape'] === 'open');
+    assert.ok(side, 'one palm turned to the listener');
+    const hand = wrist(C, peak, side);
+    assert.ok(hand[1] > C.SHOULDER[1] && hand[1] < wrist(C, C.REST, side)[1] - 20);
+    assert.ok(peak.rise > at(5).rise && Math.abs(peak.incline) > Math.abs(at(5).incline));
+    assert.deepEqual(at(5)[side], C.REST[side]);
+    assert.deepEqual(at(2), peak, 'seeking back restores the entire gesture');
+  }
+});
+
+test('a tight crop keeps the palm above the captions and on the open side of the shot', async () => {
+  const C = cast();
+  const wide = await interviewPose(C, {phase:3});
+  const narrow = await interviewPose(C, {phase:3, openSide:'left'});
+  assert.equal(narrow(2).leftShape, 'open');
+  const raised = wrist(C, narrow(2), 'left')[1];
+  assert.ok(raised < wrist(C, wide(2), 'right')[1] - 8 && raised > C.SHOULDER[1]);
+});
+
+test('a second spoken stress cannot pull a hand off the chest or snap it back to rest', async () => {
+  const C = cast();
+  const at = await interviewPose(C, {phase:1, gesture:'chest', face:'hurt'});
+  const contact = wrist(C, at(2), 'left');
+  assert.equal(at(2).leftShape, 'flat');
+  assert.ok(contact[1] < wrist(C, C.REST, 'left')[1] - 30);
+  assert.deepEqual(wrist(C, at(2.85), 'left'), contact);
+  assert.equal(at(5).leftShape, 'rest');
+  assert.deepEqual(at(5).left, C.REST.left);
+});
+
+test('interview reaches and releases stay within the elbow and wrist limits with no abrupt reversals', async () => {
+  const C = cast();
+  const { interviewGestures } = await import('../../js/stakeholder-interview/scenario.mjs');
+  const angle = (a,b) => Math.atan2(b[1]-a[1], b[0]-a[0]) * 180 / Math.PI;
+  const offset = angle(C.ELBOW,C.WRIST) - angle(C.SHOULDER,C.ELBOW);
+  for (const gesture of [undefined, ...interviewGestures]) {
+    const at = await interviewPose(C, {phase:3, gesture});
+    let last = at(0);
+    for (let frame = 1; frame <= 5*120; frame++) {
+      const pose = at(frame/120);
+      for (const side of ['left', 'right']) {
+        const [upper, fore] = pose[side];
+        const hand = pose[side+'Hand'];
+        const label = (gesture ?? 'explanation') + ' ' + side + ' at frame ' + frame;
+        assert.ok(Math.abs(upper - fore + offset) <= 150.01, label);
+        assert.ok(hand >= -55 && hand <= 65, label);
+        assert.ok(Math.abs(fore - last[side][1]) < 4.5, label);
+        assert.ok(Math.abs(hand - last[side+'Hand']) < 2, label);
+      }
+      last = pose;
+    }
+  }
+});

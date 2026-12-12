@@ -903,3 +903,61 @@
 .oc-figure--flight-crew .oc-cuff,
 .oc-figure--flight-crew .oc-rib-band { fill: #1f3744; }
 .oc-figure--flight-crew .oc-rib { stroke: #2f5060; }
+
+/* Interview close-ups can reuse a portrait in any scene or costume. Keep highlights
+   and reflections in the scene's light in either theme, including when the
+   player falls back to the page instead of the portrait frame. */
+.oc-figure[data-interview-hands] { --mars-hand-tone: var(--hero-skin-light); }
+.oc-figure[data-portrait-material="ari"] { --mars-hand-tone: #ce8762; }
+.oc-figure[data-portrait-material="noor"] { --mars-hand-tone: #884e33; }
+.oc-figure[data-portrait-material="val"] { --mars-hand-tone: #b47b57; }
+.oc-figure[data-interview-costume="casual-hoodie"] {
+  --mars-glint: #ffe1b4;
+  --oc-cloth-light: #e68754;
+  --oc-cloth-shade: #652e21;
+  --oc-occlusion: #41150b;
+}
+.oc-figure[data-interview-costume="flight-crew"] {
+  --mars-glint: #ffe0af;
+  --oc-cloth-light: #87b1b5;
+  --oc-cloth-shade: #132538;
+  --oc-occlusion: #061123;
+}
+.oc-figure[data-interview-costume="flight-crew"][data-portrait-material="val"] {
+  --mars-glint: #c4f2ff;
+  --oc-cloth: #2a4564;
+  --oc-cloth-light: #739dc0;
+  --oc-cloth-shade: #101f35;
+  --oc-occlusion: #040e20;
+}
+.oc-figure[data-interview-costume="flight-crew"][data-portrait-material="val"] .oc-top-stop-0 { stop-color: #446788; }
+.oc-figure[data-interview-costume="flight-crew"][data-portrait-material="val"] .oc-top-stop-1 { stop-color: #2b4863; }
+.oc-figure[data-interview-costume="flight-crew"][data-portrait-material="val"] .oc-top-stop-2 { stop-color: #1b3445; }
+
+.oc-figure[data-interview-costume] .oc-ink--cool { stroke-width: .54; stroke-opacity: .5; }
+/* The two hands share a surface per pose, mirrored by the existing rig.
+   The wrist shade continues past the original cut under the rotating cuff. */
+.oc-figure[data-interview-hands] .oc-hand {
+  & .oc-hand-outline { stroke-width: .18; stroke-opacity: .32; }
+  &[data-hand-shape="open"] { --mars-hand: var(--mars-palm); }
+  &[data-hand-shape="flat"] { --mars-hand: var(--mars-back); }
+  &[data-hand-shape="point"] { --mars-hand: var(--mars-point); }
+  &[data-hand-shape="rest"] { --mars-hand: var(--mars-rest); }
+  & .oc-skin { fill: var(--mars-hand, var(--mars-hand-tone)); }
+  & :is(.oc-crease, .oc-palm-crease, .oc-tendon, .oc-knuckle-light, .oc-nail, .oc-cuff-shade) { display: none; }
+  /* A folded thumb shares its palm's illumination at the root. */
+  &[data-hand-shape="point"] .oc-skin ~ .oc-skin,
+  &[data-hand-shape="point"] .oc-skin ~ .oc-skin + g { display: none; }
+}
+.oc-figure[data-interview-costume] .oc-top-layer > .oc-form-shade { opacity: .42; }
+.oc-figure[data-interview-costume] .oc-cloth-depth-stop-3 { stop-opacity: .16; }
+.oc-figure[data-interview-costume] :is(.oc-sleeve-fold, .oc-top-layer > .oc-fold, .oc-top-layer > .oc-fold-light) { display: none; }
+.oc-figure[data-interview-costume] :is(.oc-fold, .oc-fold-light) { stroke-width: .46; opacity: .32; }
+.oc-figure[data-interview-costume] .oc-seam-line { stroke-width: .31; stroke: var(--oc-occlusion); }
+.oc-figure[data-interview-costume] .oc-topstitch { stroke-width: .2; stroke-dasharray: .54 .36; opacity: .69; }
+.oc-figure[data-interview-costume] :is(.oc-zip-stop, .oc-zip-slider, .oc-zip-pull, .oc-aglet, .oc-eyelet, .oc-snap) { fill: var(--mars-metal); }
+.oc-figure[data-interview-costume] :is(.oc-flight-piping, .oc-flight-orbit) { stroke-width: .4; }
+.oc-figure[data-interview-costume] :is(.oc-cuff, .oc-rib-band, .oc-collar) { fill: var(--mars-band); }
+.oc-figure[data-interview-costume] .oc-rib { stroke-width: .32; opacity: .57; }
+.oc-figure[data-interview-costume] .oc-drawstring { stroke: #dfd0b7; }
+.oc-figure[data-interview-costume] .oc-drawstring-shade { stroke: #8d7567; }

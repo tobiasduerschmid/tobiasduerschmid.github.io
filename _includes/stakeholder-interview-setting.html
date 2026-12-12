@@ -2,7 +2,12 @@
 {% assign location = include.scene.location | default: interview.scene.location %}
 {% assign underlay = page.scene_underlays[backdrop] %}
 {% if underlay %}<img class="interview-stage__underlay" alt="" data-stage-src="{{ underlay | relative_url | escape }}" decoding="sync">{% endif %}
-{% if backdrop %}<img class="interview-stage__set" alt="" data-stage-src="{{ backdrop | relative_url | escape }}" {% if page.animated_backdrops contains backdrop %}data-scenery-art{% endif %} {% if include.scene.lighting %}data-lighting="{{ include.scene.lighting | escape }}"{% endif %} decoding="async">{% endif %}
+{% if backdrop %}
+  <img class="interview-stage__set" alt="" data-stage-src="{{ backdrop | relative_url | escape }}"
+    {% if include.scene.fallback %}data-stage-fallback="{{ include.scene.fallback | relative_url | escape }}"{% endif %}
+    {% if page.animated_backdrops contains backdrop %}data-scenery-art{% endif %}
+    {% if include.scene.lighting %}data-lighting="{{ include.scene.lighting | escape }}"{% endif %} decoding="async">
+{% endif %}
 {% include stakeholder-interview-motion.html backdrop=backdrop %}
 <div class="interview-stage__setting">
   {% if location %}<p class="interview-stage__location"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> <span>{{ location | markdownify | remove: '<p>' | remove: '</p>' | strip }}</span></p>{% endif %}

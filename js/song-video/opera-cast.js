@@ -254,6 +254,7 @@
    *   nod, tilt     0–1 a dip of the head; its tilt in degrees
    *   crouch        0–1 a give at the knees; hop: how high it jumps
    *   lean          degrees the figure leans about its feet
+   *   spine         optional degrees the upper body inclines about the waist
    *   age           0–1 the hair (brows, beard) gone silver
    *   mask          0–1 a sleep mask pulled down over the eyes
    */
@@ -298,8 +299,12 @@
   function poseAt(keys, t, reduced) {
     const pose = { ...REST };
     for (const [name, track] of tracksFor(keys)) {
-      const key = track.findLast((entry) => entry.start <= t);
-      if (key) pose[name] = samplePoseKey(key, t, reduced);
+      for (let i = track.length - 1; i >= 0; i--) {
+        if (track[i].start <= t) {
+          pose[name] = samplePoseKey(track[i], t, reduced);
+          break;
+        }
+      }
     }
     return pose;
   }
@@ -1988,6 +1993,8 @@
      * the main silhouette's few (CLOSE_UP_HANDS).
      */
     function handFront(name) {
+      // A costume's fitted hand supplies both the visible contour and its cast shadow.
+      if (fig.handSurfaces?.[name]) return fig.handSurfaces[name];
       const near = closeUp ? CLOSE_UP_HANDS[name] : null;
       if (near?.front) return near.front;
       return HANDS[name].front.map((part, i) => (i === 0 && near?.details ? { ...part, details: near.details } : part));
@@ -2329,10 +2336,13 @@
       neutralHeadTop = bounds.length ? Math.min(...bounds.map(rect => rect.y)) : null;
     }
     function pose(p, time, open, blink) {
-      const drop = 7 * p.crouch;
+      const drop = 7 * p.crouch - (p.chest || 0);
       const squash = 1 - drop / (HEMS - WAIST);
       legs.setAttribute('transform', `translate(0 ${HEMS}) scale(1 ${squash.toFixed(4)}) translate(0 ${-HEMS})`);
-      trunk.setAttribute('transform', `translate(0 ${drop.toFixed(2)})`);
+      // Keep the neck, both arms and contact shadows in the rib cage's
+      // frame. A small inclination can move the shoulders over a planted hip.
+      const incline = p.spine ? ` rotate(${p.spine.toFixed(3)} 80 ${WAIST})` : '';
+      trunk.setAttribute('transform', `translate(0 ${drop.toFixed(2)})` + incline);
       let relative = null;
       // A geometry read can force layout. Only upright props need it, and
       // both matrices must include the same viewport scale for the cane.
@@ -2724,9 +2734,9 @@
       ...settle(hold, [side]),
     ],
     /** A knowing tap at the temple: "I'm certain I know". */
-    temple: ({ hold = 1.2, side = 'right', taps = 2 }) => {
-      const at = reach([TEMPLE[0] + 12, TEMPLE[1] + 25], { shorten: 1 - LIFT * 0.5 });
-      const off = reach([TEMPLE[0] + 15, TEMPLE[1] + 28], { shorten: 1 - LIFT * 0.5 });
+    temple: ({ hold = 1.2, side = 'right', taps = 2, temple = TEMPLE }) => {
+      const at = reach([temple[0] + 12, temple[1] + 25], { shorten: 1 - LIFT * 0.5 });
+      const off = reach([temple[0] + 15, temple[1] + 28], { shorten: 1 - LIFT * 0.5 });
       const taps2 = repetitions(taps, hold, (i) => armFields(side, { arm: i % 2 ? at : off, lift: 0.5, shape: 'point', dir: -112 }));
       return [[-0.4, 0.65, { ...armFields(side, { arm: at, lift: 0.5, shape: 'point', dir: -112 }), brow: 0.8, smile: 1, tilt: 4 }], ...taps2, ...settle(hold, [side])];
     },

@@ -9,20 +9,20 @@ import { directionProblems } from './expression-cues.mjs';
 // A turn's `emotion` names one of them, and so does each feeling in a spoken direction
 // (see expression-cues.mjs).
 export const interviewEmotions = Object.freeze({
-  neutral: { smile: .32, brow: .09, browBias: 0, frown: 0, wide: 0, happy: .15, misery: 0, round: 0, nod: 0, tilt: 0, gaze: 0, glance: 0, open: 0 },
-  warm: { smile: 1.25, happy: 1, brow: .2, browBias: .06, tilt: 1.5 },
-  amused: { smile: 1.35, happy: 1, brow: .3, browBias: .12, tilt: 2 },
+  neutral: { smile: .32, cornerBias: 0, brow: .09, browBias: 0, frown: 0, wide: 0, happy: .15, misery: 0, round: 0, nod: 0, tilt: 0, gaze: 0, glance: 0, open: 0 },
+  warm: { smile: 1.14, happy: .85, brow: .14, browBias: .04, tilt: 1.6, nod: .35 },
+  amused: { smile: 1.34, happy: 1, brow: .27, browBias: .28, cornerBias: .23, tilt: 2.1, glance: .09 },
   laughing: { smile: 1.5, happy: 1, brow: .36, nod: -1.2, tilt: 1.5, open: .5 },
-  wry: { smile: .62, happy: .35, brow: .22, browBias: .45, tilt: 2.5 },
-  confident: { smile: .82, happy: .45, brow: .22, browBias: .12, nod: -.5 },
-  excited: { smile: 1.3, happy: .7, brow: .55, wide: .7, nod: -.6 },
+  wry: { smile: .55, happy: .31, brow: .14, browBias: .47, cornerBias: .36, tilt: 2.5, glance: .13 },
+  confident: { smile: .65, happy: .48, brow: .07, browBias: .27, cornerBias: .26, wide: -.12, nod: -1.25, tilt: -.82 },
+  excited: { smile: 1.45, happy: .89, brow: .54, wide: .68, nod: -.4, tilt: .78, gaze: -.06 },
   relieved: { smile: .88, happy: .72, misery: .2, brow: .3, nod: .5 },
-  tender: { smile: .5, happy: .32, misery: .34, brow: .28, tilt: 2.5, gaze: .15 },
-  wistful: { smile: .26, misery: .5, brow: .24, tilt: 3, gaze: .35, glance: .25 },
+  tender: { smile: .66, happy: .49, misery: .42, brow: .24, tilt: 2.7, nod: .68, gaze: .12 },
+  wistful: { smile: .28, cornerBias: .14, misery: .54, brow: .23, tilt: 2.7, gaze: .32, glance: .27 },
   sheepish: { smile: .46, happy: .25, misery: .36, brow: .3, browBias: .24, nod: 1.2, tilt: -2.5, gaze: .4, glance: -.3 },
   thoughtful: { smile: .04, frown: .26, brow: .2, browBias: .26, round: .08, tilt: 3, gaze: -.2, glance: .4 },
   earnest: { smile: .12, misery: .24, brow: .4, wide: .32, nod: .4 },
-  concerned: { smile: -.42, misery: .58, wide: .22, brow: .28, nod: .5 },
+  concerned: { smile: -.39, misery: .68, wide: .32, brow: .22, browBias: .11, frown: .14, nod: .62, tilt: 1.2 },
   sad: { smile: -.66, misery: .8, brow: .18, nod: 1.7, gaze: .45 },
   hurt: { smile: -.8, misery: .88, brow: .32, wide: .12, nod: 2, tilt: 2.5, gaze: .55 },
   weary: { smile: -.16, misery: .54, brow: -.04, nod: 1.4, gaze: .3 },
@@ -31,6 +31,15 @@ export const interviewEmotions = Object.freeze({
   exasperated: { smile: -.42, frown: .46, brow: .38, wide: .38, nod: -.8, tilt: -2 },
   skeptical: { smile: -.2, frown: .38, brow: .2, browBias: .55, tilt: 3.5 },
   surprised: { smile: .02, brow: .7, wide: 1, round: .55, nod: -1 },
+});
+
+// A speaking style belongs to the performer, independently of the backdrop,
+// costume or drawing technique. The sign of bias picks the leading side.
+export const expressionStyles = Object.freeze({
+  natural:  { pace: 1,    brow: 1,    cheek: 1,    bias: 1,   tilt: 1 },
+  animated: { pace: 1.13, brow: 1.12, cheek: 1,    bias: 1.1, tilt: 1.06 },
+  gentle:   { pace: .95,  brow: .94,  cheek: 1.12, bias: -.9, tilt: 1.12 },
+  composed: { pace: .96,  brow: .86,  cheek: .94,  bias: .76, tilt: .82 },
 });
 
 function validateEmotion(value, owner) {
@@ -120,6 +129,9 @@ export function indexScenario(scenario) {
   for (const person of scenario.stakeholders) {
     uniqueId(person, people, 'Stakeholder');
     checkFace(person);
+    if (person.expressionStyle !== undefined && !Object.hasOwn(expressionStyles, person.expressionStyle)) {
+      throw new Error(person.id + ': unknown expression style ' + person.expressionStyle);
+    }
     requireText(person, ['name', 'role', 'cast', 'voice', 'intro'], person.id);
     validateEmotion(person.introEmotion, person.id);
     for (const problem of directionProblems({delivery:person.introDelivery, phrasing:person.introPhrasing}, person.intro)) {

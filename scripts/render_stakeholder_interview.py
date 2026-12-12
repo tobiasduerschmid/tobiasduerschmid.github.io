@@ -24,6 +24,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 CLIP_NAME = re.compile(r"[0-9a-f]{64}\.mp3")
+RHYTHM_HZ = 25
+RHYTHM_ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_"
 
 
 def sha256(data):
@@ -227,26 +229,56 @@ def publish(lines, voices, directory, manifest, encode, retakes=(), spoken=None)
     if directed:
         index["takes"] = directed
     # Timings belong to a recording and stay with it for as long as it is published.
-    for timing in ("sentences", "words"):
+    for timing in ("sentences", "words", "rhythm"):
         if timing in previous:
             index[timing] = {name: previous[timing][name] for name in set(clips.values()) & previous[timing].keys()}
     if index != previous:
         replace_bytes(manifest, (json.dumps(index, indent=2, sort_keys=True) + "\n").encode())
 
 
+def speech_rhythm(samples):
+    """One six-bit mouth opening cue every 40 ms, starting at the first decoded sample."""
+    import numpy as np
+    from scipy.signal import butter, sosfiltfilt
+    from narration_speech.audio import RATE
+
+    if not len(samples):
+        return ""
+    # Favor vowel energy over rumble and sibilants. The filter and the
+    # overlapping windows are centered so neither delays a syllable.
+    band = butter(2, (170, 2800), btype="bandpass", fs=RATE, output="sos")
+    voice = sosfiltfilt(band, samples, padlen=0)
+    hop = RATE // RHYTHM_HZ
+    padded = np.pad(voice, (hop, hop - 1))
+    frames = np.lib.stride_tricks.sliding_window_view(padded, 2 * hop)[::hop]
+    rms = np.sqrt(np.average(frames ** 2, axis=1, weights=np.hanning(2 * hop)))
+
+    # Ignore isolated peaks when leveling the take. Leave quiet room tone
+    # at zero and compress the remaining range to retain soft syllables.
+    peak = max(.02, np.percentile(rms, 97))
+    floor = max(.002, .025 * peak)
+    strength = np.sqrt(np.clip((rms - floor) / (peak - floor), 0, 1))
+    return "".join(RHYTHM_ALPHABET[i] for i in np.rint(63 * strength).astype(int))
+
+
 def align_published(lines, directory, manifest, pronunciations):
-    """Time each new recording against its caption: where sentences begin, and each word of a cast line."""
+    """Time sentences and match each speaking face to its recorded words and syllables."""
+    from narration_speech.audio import decode
     from narration_speech.sentences import heard_words, match_sentences, match_words, sentences
 
     index = read_index(manifest)
     timings, marks = index.setdefault("sentences", {}), index.setdefault("words", {})
-    known = len(timings) + len(marks)
+    rhythm = index.setdefault("rhythm", {})
+    known = len(timings) + len(marks) + len(rhythm)
     for key, _, text in lines:
         name = index["clips"][key]
         parts = [(spoken_form(line, pronunciations), end) for line, end in sentences(text)]
         wants_sentences = name not in timings and len(parts) >= 2
         # Faces follow the cast word by word. A student's question and the briefing have no face.
-        wants_words = name not in marks and not key.startswith(("student/", "opening/"))
+        cast = not key.startswith(("student/", "opening/"))
+        if cast and name not in rhythm:
+            rhythm[name] = speech_rhythm(decode((directory / name).read_bytes()))
+        wants_words = cast and name not in marks
         if not (wants_sentences or wants_words):
             continue
         heard = heard_words(directory / name)
@@ -255,7 +287,7 @@ def align_published(lines, directory, manifest, pronunciations):
             print(f"{key}: {len(timings[name])}/{len(parts)} sentences aligned", flush=True)
         if wants_words:
             marks[name] = match_words(text, heard)
-    if len(timings) + len(marks) != known:
+    if len(timings) + len(marks) + len(rhythm) != known:
         replace_bytes(manifest, (json.dumps(index, indent=2, sort_keys=True) + "\n").encode())
 
 

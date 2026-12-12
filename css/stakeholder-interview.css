@@ -26,8 +26,43 @@ html.dark-mode .interview { --interview-lead-gold: var(--sebook-gold); }
 }
 .interview *, .interview ::before, .interview ::after { box-sizing: border-box; }
 .interview [hidden] { display: none !important; }
+/* Compact controls must be readable while the icon stylesheet or font is unavailable.
+   The aria-hidden symbols inherit the control's color, including forced-color themes. */
+.interview:not(.has-icon-font) :is(.fa,.fa-solid)::before {
+  content: "";
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  vertical-align: -.125em;
+  background: currentColor;
+  forced-color-adjust: none;
+  forced-color-adjust: preserve-parent-color;
+  -webkit-mask: var(--interview-symbol) center / contain no-repeat;
+  mask: var(--interview-symbol) center / contain no-repeat;
+}
+.interview:not(.has-icon-font) :is(.fa-rotate-right,.fa-chevron-right)::before { transform: scaleX(-1); }
+.interview :is(.fa-rotate-left, .fa-rotate-right) { --interview-symbol: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill-rule='evenodd' d='M2 2L5 5A10 10 0 1 1 2 15L5 14A7 7 0 1 0 7 7L10 10H2Z'/></svg>"); }
+.interview .fa-floppy-disk { --interview-symbol: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill-rule='evenodd' d='M3 2H17L21 6V22H3ZM7 3V9H17V3ZM7 14V20H17V14ZM13 4H16V8H13Z'/></svg>"); }
+.interview .fa-music { --interview-symbol: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill-rule='evenodd' d='M8 5L21 2V16A4 3.5 0 1 1 18 13V7L11 8.5V19A4 3.5 0 1 1 8 16Z'/></svg>"); }
+.interview .fa-volume-xmark { --interview-symbol: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill-rule='evenodd' d='M2 8H6L12 3V21L6 16H2ZM14 9L16 7L19 10L22 7L24 9L21 12L24 15L22 17L19 14L16 17L14 15L17 12Z'/></svg>"); }
+.interview .fa-play { --interview-symbol: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill-rule='evenodd' d='M5 2L22 12L5 22Z'/></svg>"); }
+.interview .fa-pause { --interview-symbol: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill-rule='evenodd' d='M5 3H10V21H5ZM14 3H19V21H14Z'/></svg>"); }
+.interview .fa-sun { --interview-symbol: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill-rule='evenodd' d='M12 0L15 4H20V9L24 12L20 15V20H15L12 24L9 20H4V15L0 12L4 9V4H9ZM12 6A6 6 0 1 0 12 18A6 6 0 1 0 12 6M12 8A4 4 0 1 0 12 16A4 4 0 1 0 12 8'/></svg>"); }
+.interview .fa-moon { --interview-symbol: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill-rule='evenodd' d='M15 2A10 10 0 1 0 22 16A9 9 0 0 1 15 2Z'/></svg>"); }
+.interview .fa-file-lines { --interview-symbol: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill-rule='evenodd' d='M4 1H15L21 7V23H4ZM14 3V8H19ZM7 11V13H18V11ZM7 16V18H16V16Z'/></svg>"); }
+.interview .fa-expand { --interview-symbol: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill-rule='evenodd' d='M2 2H10V5H5V10H2ZM14 2H22V10H19V5H14ZM22 14V22H14V19H19V14ZM10 22H2V14H5V19H10Z'/></svg>"); }
+.interview .fa-compress { --interview-symbol: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill-rule='evenodd' d='M2 7H7V2H10V10H2ZM14 2H17V7H22V10H14ZM14 14H22V17H17V22H14ZM2 14H10V22H7V17H2Z'/></svg>"); }
+.interview :is(.fa-chevron-left, .fa-chevron-right) { --interview-symbol: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill-rule='evenodd' d='M15 2L18 5L11 12L18 19L15 22L5 12Z'/></svg>"); }
+.interview .fa-thumbtack { --interview-symbol: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill-rule='evenodd' d='M5 2H19V5H17V10L21 14V16H13.5L12 24L10.5 16H3V14L7 10V5H5Z'/></svg>"); }
+.interview .fa-check { --interview-symbol: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill-rule='evenodd' d='M1 13L4 10L9 15L20 4L23 7L9 21Z'/></svg>"); }
+.interview .fa-closed-captioning { --interview-symbol: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill-rule='evenodd' d='M1 3H23V21H1ZM11 7H5L4 8V16L5 17H11V14H7V10H11ZM20 7H14L13 8V16L14 17H20V14H16V10H20Z'/></svg>"); }
+.interview .fa-volume-high { --interview-symbol: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill-rule='evenodd' d='M1 8H6L12 3V21L6 16H1ZM14 9L16 7A7 7 0 0 1 16 17L14 15A4 4 0 0 0 14 9M18 5L20 3A13 13 0 0 1 20 21L18 19A10 10 0 0 0 18 5'/></svg>"); }
+.interview .fa-location-dot { --interview-symbol: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill-rule='evenodd' d='M12 23Q4 15 4 9A8 8 0 0 1 20 9Q20 15 12 23ZM12 6A3 3 0 1 0 12 12A3 3 0 1 0 12 6'/></svg>"); }
+.interview .fa-comment-dots { --interview-symbol: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill-rule='evenodd' d='M2 22L4 16A11 9 0 1 1 9 20ZM5 10V13H8V10ZM10.5 10V13H13.5V10ZM16 10V13H19V10Z'/></svg>"); }
+.interview .fa-book-open { --interview-symbol: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill-rule='evenodd' d='M1 3Q7 2 11 5V21Q7 18 1 19ZM23 3Q17 2 13 5V21Q17 18 23 19Z'/></svg>"); }
 .interview-control-help {
   position: fixed;
+  z-index: 6;
   inset: var(--interview-help-y, 0px) auto auto var(--interview-help-x, 0px);
   margin: 0;
   max-inline-size: min(23em, calc(100% - 16px));
@@ -234,6 +269,10 @@ html body.interview-page .interview a.interview-exit:is(:hover,:focus-visible) {
   box-shadow: var(--sebook-shadow);
 }
 .interview [popover]:not(:popover-open) { display: none; }
+/* Keep panels closed during startup before the native dialog fallback is installed. */
+@supports not selector(:popover-open) {
+  .interview [popover] { display: none; }
+}
 .interview-overlay::backdrop { background: color-mix(in srgb, var(--sebook-nav-bg) 76%, transparent); }
 .interview-overlay-title { justify-content: space-between; margin-bottom: .8em; }
 .interview-briefing { max-width: min(39em, calc(100% - 2em)); }

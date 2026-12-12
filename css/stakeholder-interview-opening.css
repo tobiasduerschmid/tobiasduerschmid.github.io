@@ -27,8 +27,7 @@
   transform-origin: var(--scenery-x) var(--scenery-y);
 }
 .interview-opening__outgoing { z-index: 1; pointer-events: none; }
-.interview-opening__camera.is-arriving { visibility: hidden; }
-/* Shown on the dark stage until the first painting and its motion are ready. */
+/* The complete first painting can appear while its optional motion loads. */
 .interview-opening__scene[data-loading]::after {
   content: "Loading the briefing…"; position: absolute; inset: 0; display: grid; place-items: center;
   color: #e6edf0; background: #10191e;
@@ -64,8 +63,10 @@
   from { transform: scale(clamp(1, var(--zoom-from), var(--opening-native-scale, 1.16))); }
   to { transform: scale(clamp(1, var(--zoom-to), var(--opening-native-scale, 1.16))); }
 }
-.interview-opening__scene img[data-lighting="sunrise"] { filter: saturate(1.035) contrast(1.015); }
-.interview-opening__scene img[data-lighting="orbit"] { filter: saturate(1.19) contrast(1.12) brightness(1.045); }
+/* Browsers without container units can still centre the full-height still. */
+@supports not (width: 1cqw) {
+  .interview-opening__camera, .interview-opening__outgoing { inset: 0; height: 100%; }
+}
 html.prm-reduce .interview-opening__outgoing { display: none; }
 @media (prefers-reduced-motion: reduce) { .interview-opening__outgoing { display: none; } }
 .interview-opening[data-view="desk"] .interview-opening__scene > :is(img, .interview-scene-motion) {

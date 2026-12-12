@@ -1,3 +1,5 @@
+import {findLast} from './reverse-search.mjs';
+
 /**
  * The portrait takes its cues from the same directions as the voice.
  * A reply's `delivery` and `phrasing` say how each stretch is spoken. This module reads
@@ -29,13 +31,18 @@ const feelings = Object.entries({
   neutral: 'matter-of-fact plain level brisk practical methodical exact precise calm measured patient clear candid prompt careful teacherly unhurried',
 }).flatMap(([face, words]) => words.split(' ').map(word => [word, face]));
 const faceOfWord = new Map(feelings);
-const feelingWord = new RegExp('(?<![\\w-])(' + feelings.map(([word]) => word).join('|') + ')', 'g');
+const feelingWord = new RegExp('(?:^|[^\\w-])(' + feelings.map(([word]) => word).join('|') + ')', 'g');
 
 // Words that turn a feeling down. The face then shows it at a little over half its strength.
-const softened = /(?<![\w-])(?:a little|a touch|slightly|mildly|faintly)(?![\w-])/;
+const softened = /(?:^|[^\w-])(?:a little|a touch|slightly|mildly|faintly)(?![\w-])/;
 const strengthOf = direction => (softened.test(String(direction ?? '')) ? .55 : 1);
-// A face cue for a direction. Full strength is left unsaid.
-const faceCue = (at, direction) => ({ at, face: feelingOf(direction), ...(strengthOf(direction) < 1 && { strength: strengthOf(direction) }) });
+// Small physical directions can accompany a feeling in the same phrase.
+function faceCue(at, direction) {
+  const strength = strengthOf(direction);
+  const action = /\bshaking (?:his|her|their) head\b/i.test(direction) ? 'shake'
+    : /\bshrugging\b/i.test(direction) ? 'shrug' : /\bwincing\b/i.test(direction) ? 'wince' : null;
+  return { at, face: feelingOf(direction), ...(strength < 1 && { strength }), ...(action && {action}) };
+}
 
 // A sound is a tag of its own, written where it happens: its kind, and how big it is.
 const sounds = new Map([
@@ -105,7 +112,7 @@ export function expressionCues(text, { emotion = 'neutral', delivery, phrasing }
 
 /** The feeling in force at a caption offset, as `{ face, strength }`. */
 export function feelingAt(cues, offset) {
-  const { face, strength = 1 } = cues.findLast(cue => cue.face && cue.at <= offset) ?? {};
+  const { face, strength = 1 } = findLast(cues, cue => cue.face && cue.at <= offset) ?? {};
   return { face, strength };
 }
 
@@ -152,9 +159,10 @@ export function expressionTrack(cues, { marks = [], sentences = [], duration, le
       track.sounds.push({ kind: cue.sound, size: cue.size, start: Math.max(0, word.start - lasts), end: word.start });
     } else if (cue.face) {
       // The face turns just ahead of the words. After a pause it has already turned; after a laugh it follows.
-      const led = track.sounds.findLast(sound => sound.end === word.start);
+      const led = findLast(track.sounds, sound => sound.end === word.start);
       const time = !cue.at ? 0 : !led ? word.start - .12 : led.kind === 'pause' ? led.start + .1 : word.start - .04;
-      track.faces.push({ time: Math.max(0, time), face: cue.face, strength: cue.strength ?? 1 });
+      track.faces.push({ time: Math.max(0, time), face: cue.face, strength: cue.strength ?? 1,
+        ...(cue.action && {action:cue.action}) });
     } else if (cue.accent) {
       const start = timeAt(cue.at);
       track.accents.push({ time: start, size: cue.accent, lasts: Math.max(.3, timeAt(cue.at + cue.length) - start) });
@@ -192,7 +200,7 @@ function sentenceStarts(sentences) {
  * takes it over while strong enough to see), and the pull of a stressed word.
  */
 export function expressionAt(track, time) {
-  const { face: name, strength: degree = 1 } = track.faces.findLast(cue => cue.time <= time) ?? track.faces[0] ?? {};
+  const { face: name, strength: degree = 1 } = findLast(track.faces, cue => cue.time <= time) ?? track.faces[0] ?? {};
   const feeling = { face: name, strength: degree };
   // Sounds and stresses swell and fade, so the body never jolts into them.
   const heard = track.sounds.find(({ start, end }) => time >= start - .05 && time <= end + .3);

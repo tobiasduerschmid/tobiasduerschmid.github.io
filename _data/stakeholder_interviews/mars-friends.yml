@@ -69,8 +69,7 @@ opening:
     - id: service
       artwork: /assets/stakeholder-interviews/scenes/opening/habitat-breakfast
       lighting: sunrise
-      focus: [47, 72]
-      move: pan-down
+      focus: [50, 77]
       view: desk
       title: What the cooperative wants built
       text: They want a personal correspondence service, a place for messages, photos and small rituals between friends on two planets. Today personal messages ride on the settlement's operations relay, which forwards them automatically. That relay was built for work orders and supply lists. Nobody has yet asked what friends need from it.
@@ -101,10 +100,14 @@ stakeholders:
     name: Ari
     scene:
       location: 'Kitchen in Seattle, **Earth**'
+      lighting: window-dawn
       backdrop: /assets/stakeholder-interviews/scenes/earth-kitchen.svg
+      fallback: /assets/stakeholder-interviews/scenes/opening/seattle-breakfast/vector.svg
     role: Friend on Earth
     cast: casual-hoodie
     portrait: /assets/stakeholder-interviews/cast/ari.webp
+    portraitMaterial: ari
+    expressionStyle: animated
     face:
       appearance:
         skin: '#d4a183'
@@ -483,9 +486,12 @@ stakeholders:
       location: 'Surface habitat on **Mars**'
       lighting: sunrise
       backdrop: /assets/stakeholder-interviews/scenes/mars-friends.svg
+      fallback: /assets/stakeholder-interviews/scenes/opening/habitat-breakfast/vector.svg
     role: Astronaut on Mars
     cast: flight-crew
     portrait: /assets/stakeholder-interviews/cast/noor.webp
+    portraitMaterial: noor
+    expressionStyle: gentle
     face:
       appearance:
         blushStyle: subtle
@@ -976,9 +982,12 @@ stakeholders:
       location: 'Space station in **Mars** orbit'
       lighting: orbit
       backdrop: /assets/stakeholder-interviews/scenes/mars-orbital-station.svg
+      fallback: /assets/stakeholder-interviews/scenes/opening/orbital-relay/vector.svg
     role: Orbital relay steward
     cast: flight-crew
     portrait: /assets/stakeholder-interviews/cast/val.webp
+    portraitMaterial: val
+    expressionStyle: composed
     face:
       appearance:
         eyelashStyle: short-soft

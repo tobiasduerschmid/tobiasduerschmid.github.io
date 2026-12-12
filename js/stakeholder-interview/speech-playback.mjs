@@ -1,3 +1,5 @@
+import {findLastIndex} from './reverse-search.mjs';
+
 /** One media element plays an ordered exchange; missing recordings remain readable. */
 export function createSpeechPlayback(audio, changed) {
   const listeners = new AbortController();
@@ -146,7 +148,7 @@ export function createSpeechPlayback(audio, changed) {
     select([]);
   }
   function position() {
-    const cue = phase === 'ended' ? cues.findLastIndex(item => item.src) : index;
+    const cue = phase === 'ended' ? findLastIndex(cues, item => item.src) : index;
     return {cue, time:phase === 'idle' ? 0 : audio.currentTime, duration:audio.duration, phase};
   }
 

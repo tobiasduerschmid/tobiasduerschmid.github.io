@@ -1,4 +1,5 @@
 import {splitCaption} from './sentence-highlight.mjs';
+import {findLast} from './reverse-search.mjs';
 
 const phraseLength = 32;
 const weakEnding = /^(?:a|an|the|my|your|our|their|to|of|for|on|in|at|with|and|or|but|that|when|where|which|last|first|next)$/i;
@@ -94,7 +95,7 @@ export function createStageCaptions(root, audio, signal, reading = () => {}) {
       if (manual) cue = cues[manualIndex];
       else if (phase === 'playing' || phase === 'paused') {
         const duration = Number.isFinite(audio.duration) ? audio.duration : Infinity;
-        cue = cues.findLast(item => item.speaker === state.speaker && cueTime(item, duration) <= audio.currentTime);
+        cue = findLast(cues, item => item.speaker === state.speaker && cueTime(item, duration) <= audio.currentTime);
       }
     }
     if (shownCue === cue && manualMode === manual) return;

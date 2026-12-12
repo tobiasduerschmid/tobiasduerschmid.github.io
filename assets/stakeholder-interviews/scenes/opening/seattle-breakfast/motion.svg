@@ -1,10 +1,14 @@
 <?xml-stylesheet type="text/css" href="../../../../../css/stakeholder-interview-artwork.css"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160" viewBox="0 0 820 461.25">
-  <title>Rain creeps down the Seattle window while coffee steams in the amber mug</title>
+  <title>Sunlight ripples on the bay as rain runs down the glass and coffee steams in the amber mug</title>
   <defs>
-    <!-- The open pane ends at the chair back, table edge and both mug silhouettes. -->
+    <!-- The rain stays inside the four panes, clear of the kettle, lamp and plant. -->
     <clipPath id="bare-glass">
-      <path d="M226 0h594v265l-168-11c0-15-4-28-14-36-9-7-21-8-32-7-4-11-21-17-55-17-32 0-58 3-65 12l-2 41-81-4c-21-8-99-11-143-4-4-32-16-48-34-54z"/>
+      <path d="M135 0H438V19L135 26Z M448 0H742V11L448 18Z M135 36L438 28V261H188V241H135Z M448 27L739 20L733 52L738 70L731 140L733 160L726 173L734 210V261H448Z"/>
+    </clipPath>
+    <clipPath id="channel">
+      <path d="M135 179H437V202H410V193H377V215H300L282 181 268 215H135Z
+               M449 179H732V213H700L688 189 673 214H593L579 183 565 212H449Z"/>
     </clipPath>
     <radialGradient id="bead-light" cx=".33" cy=".26" r=".8">
       <stop stop-color="#f3f6ee" stop-opacity=".86"/>
@@ -31,6 +35,21 @@
   </style>
   <g class="weather">
     <g clip-path="url(#bare-glass)">
+      <!-- Short broken reflections under the Needle and the downtown
+           lights. The ferry and the foreground firs stay clear. -->
+      <g clip-path="url(#channel)" fill="none" stroke-linecap="round" stroke-width=".72">
+        <g>
+          <path stroke="#ffd88d" d="M148 182h3M182 184h5M196 181h5M193 186h7M197 192h4M193 196h5M192 203h8M189 210h6M218 186h5M237 183h2M256 188h7M314 185h4M320 192h6M368 183h5M405 187h4M473 186h6M506 184h4M524 190h5M560 187h5M598 190h5M620 183h4M621 193h6M633 188h6M644 183h5M661 195h8M697 183h4M711 188h6"/>
+          <path stroke="#c7d1e1" opacity=".47" d="M159 201q7-.8 14 0M223 208h12M238 198h8M305 200h9M352 205q6-.6 16 0M464 201h13M501 209h17M544 197h10M607 206h11M651 201h8M703 197h7"/>
+          <animateTransform attributeName="transform" type="translate" from="-3 -.5" to="3 .7" dur="3.7s" repeatCount="indefinite"/>
+          <animate attributeName="opacity" values="0;.56;.23;.52;0" dur="3.7s" repeatCount="indefinite"/>
+        </g>
+        <g stroke="#ffb575">
+          <path d="M152 189h4M176 184h3M194 184h4M197 189h4M195 199h7M190 206h5M212 194h4M233 190h6M243 186h4M250 199h6M302 190h4M327 187h5M350 184h5M374 189h6M392 184h4M420 191h7M467 187h5M486 192h6M509 189h4M535 186h4M554 181h3M595 183h4M604 196h8M617 189h5M621 185h6M618 198h8M636 194h5M650 186h4M660 191h8M676 185h3M695 189h4M710 184h3"/>
+          <animateTransform attributeName="transform" type="translate" from="-4 -.5" to="4 .9" begin="-2s" dur="4.4s" repeatCount="indefinite"/>
+          <animate attributeName="opacity" values="0;.45;.25;.62;0" begin="-2s" dur="4.4s" repeatCount="indefinite"/>
+        </g>
+      </g>
       <g><use href="#drop"/>
         <animateMotion path="M292 17c-1 21 0 36-1.8 62s1 37-.5 49" dur="9.1s" begin="-3s" repeatCount="indefinite"/>
         <animate attributeName="opacity" values="0;.86;.78;0" keyTimes="0;.12;.82;1" dur="9.1s" begin="-3s" repeatCount="indefinite"/>
@@ -52,12 +71,12 @@
         <animate attributeName="opacity" values="0;.79;.75;0" keyTimes="0;.12;.83;1" dur="8.3s" begin="-2.1s" repeatCount="indefinite"/>
       </g>
       <g><use href="#drop" transform="scale(.79)"/>
-        <animateMotion path="M762 101c-1.2 14 .6 33-.6 50s.6 32-.8 42" dur="7.6s" begin="-3.9s" repeatCount="indefinite"/>
+        <animateMotion path="M199 101c-1.2 14 .6 33-.6 50s.6 32-.8 42" dur="7.6s" begin="-3.9s" repeatCount="indefinite"/>
         <animate attributeName="opacity" values="0;.76;.72;0" keyTimes="0;.12;.83;1" dur="7.6s" begin="-3.9s" repeatCount="indefinite"/>
       </g>
     </g>
     <!-- These sheets bend in the rising air. Their roots stay on the coffee surface. -->
-    <g transform="translate(538 209)" fill="url(#vapor)" filter="url(#vapor-edge)">
+    <g transform="translate(596 286) scale(1.35)" fill="url(#vapor)" filter="url(#vapor-edge)">
       <path d="M0 0C4-9 4-16 0-25S-6-40 4-51C-2-41-1-35 3-26S6-10 0 0Z">
         <animate attributeName="d" dur="6.7s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.5;1" keySplines=".4 0 .6 1;.4 0 .6 1" values="M0 0C4-9 4-16 0-25S-6-40 4-51C-2-41-1-35 3-26S6-10 0 0Z;M0 0C1-9-4-17-2-26S8-39 3-52C11-40 2-34 1-25S4-9 0 0Z;M0 0C4-9 4-16 0-25S-6-40 4-51C-2-41-1-35 3-26S6-10 0 0Z"/>
         <animate attributeName="opacity" values=".3;.73;.44;.3" dur="8.7s" repeatCount="indefinite"/>

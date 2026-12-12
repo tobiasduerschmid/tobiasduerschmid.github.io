@@ -5,6 +5,200 @@ const yaml = require('js-yaml');
 
 const cues = import('../../js/stakeholder-interview/expression-cues.mjs');
 const model = import('../../js/stakeholder-interview/scenario.mjs');
+const speech = import('../../js/stakeholder-interview/portrait-speech.mjs');
+const mouth = import('../../js/stakeholder-interview/portrait-mouth.mjs');
+const expressions = import('../../js/stakeholder-interview/portrait-expression.mjs');
+
+function castMood(emotions, name) {
+  const emotion = emotions[name];
+  return { ...emotions.neutral, ...emotion, down: emotion.gaze ?? 0 };
+}
+
+test('a smile raises both mouth corners and a frown lowers them, even with the lips sealed', async () => {
+  const { lipPose } = await mouth;
+  const { interviewEmotions } = await model;
+  const smile = lipPose(castMood(interviewEmotions, 'warm'), 0, 1);
+  const frown = lipPose(castMood(interviewEmotions, 'hurt'), 0, 1);
+  // In the portrait, y increases toward the chin.
+  for (const side of ['left', 'right']) {
+    assert.ok(smile[side] < smile.upper, side + ' corner above the lip line');
+    assert.ok(frown[side] > frown.upper, side + ' corner below the lip line');
+  }
+});
+
+test('rounded and spread lips close smoothly without crossing, even at the extremes of expression', async () => {
+  const { lipPose } = await mouth;
+  const { interviewEmotions } = await model;
+  for (const name of ['hurt', 'firm', 'laughing', 'surprised']) {
+    const mood = castMood(interviewEmotions, name);
+    for (const width of [.8, 1.05]) {
+      const gap = open => {
+        const { upper, lower } = lipPose(mood, open, width);
+        return lower - upper;
+      };
+      const label = name + ' at width ' + width;
+      const wide = gap(1), small = gap(.19), closing = gap(.001);
+      assert.ok(wide > small && small > closing && closing >= 0, label);
+      assert.ok(closing < wide * .01, 'no jump just before closure for ' + label);
+      assert.equal(gap(0), 0, label);
+    }
+  }
+});
+
+test('both eyelids ease into full closure and reopen completely despite squinting or looking down', async () => {
+  const { lidPose } = await import('../../js/stakeholder-interview/portrait-features.mjs');
+  const { interviewEmotions } = await model;
+  for (const name of ['laughing', 'hurt', 'surprised', 'skeptical']) {
+    const mood = castMood(interviewEmotions, name);
+    for (const side of [-1, 1]) {
+      const label = name + ' on side ' + side;
+      const [closed, almostClosed, middle, almostOpen, open] = [1, .95, .5, .05, 0]
+        .map(amount => lidPose(amount, mood, side).blink);
+      assert.equal(closed, 1, label);
+      assert.ok(almostClosed > .95 && almostClosed < closed, label);
+      assert.ok(almostClosed > middle && middle > almostOpen, label);
+      assert.ok(almostOpen > open && almostOpen < .05, label);
+      assert.equal(open, 0, label);
+    }
+  }
+});
+
+test('close-up speech rounds, spreads and closes lips on the recording clock, including after seeking', async () => {
+  const {lipTrack, lipsAt} = await speech;
+  const track = lipTrack('oo ee M', [[0, .2, .6], [3, 1, 1.4], [6, 2, 2.4]]);
+  const rounded = lipsAt(track, .35);
+  const spread = lipsAt(track, 1.15);
+  assert.ok(rounded.open > 0 && spread.open > 0);
+  assert.ok(rounded.width < spread.width);
+  for (const time of [0, .8, 2.2, 2.4, 7]) {
+    assert.equal(lipsAt(track, time).open, 0, 'closed at ' + time);
+  }
+  assert.deepEqual(lipsAt(track, .35), rounded);
+  assert.equal(lipsAt(lipTrack('', []), 0).open, 0);
+});
+
+test('fast speech blends through an adjoining vowel without jumping at the word boundary', async () => {
+  const {lipTrack, lipsAt} = await speech;
+  const track = lipTrack('bee you', [[0, 0, .25], [4, .25, .55]]);
+  const before = lipsAt(track, .249);
+  const after = lipsAt(track, .251);
+  assert.ok(before.open > 0 && after.open > 0);
+  assert.ok(Math.abs(before.open - after.open) < .03);
+  assert.ok(Math.abs(before.width - after.width) < .03);
+});
+
+test('a vowel at the very start of a clip opens from rest and returns to rest on its last frame', async () => {
+  const { lipTrack, lipsAt } = await speech;
+  const track = lipTrack('A', [[0, 0, .07]]);
+  const rest = { open: 0, width: 1 };
+  assert.deepEqual(lipsAt(track, 0), rest);
+  const vowel = lipsAt(track, .03);
+  assert.ok(vowel.open > 0);
+  assert.ok(lipsAt(track, .001).open < vowel.open * .01);
+  assert.deepEqual(lipsAt(track, .07), rest);
+  assert.deepEqual(lipsAt(track, .03), vowel);
+});
+
+test('only an actual gap between two sustained vowels brings the lips to rest', async () => {
+  const { lipTrack, lipsAt } = await speech;
+  const track = lipTrack('oo ee oo', [[0, 0, .5], [3, .5, 1], [6, 1.4, 1.9]]);
+  for (let t = .2; t < .8; t += .02) assert.ok(lipsAt(track, t).open > .1, 'vowels join at ' + t);
+  assert.equal(lipsAt(track, 1.2).open, 0);
+});
+
+test('a long silence allows distinct blinks and seeking back restores the same gaze', async () => {
+  const { attentionTrack, attentionAt } = await import('../../js/stakeholder-interview/portrait-attention.mjs');
+  const words = [[0, .34], [4, 4.3], [4.3, 4.6], [6, 6.3], [9, 9.4], [10, 10.4]];
+  const track = attentionTrack(words, 11, 6);
+  const at = time => attentionAt(track, time, 6);
+  const shut = [];
+  for (let i = 0; i < 660; i++) {
+    if (at(i / 60).blink === 1 && at((i - 1) / 60).blink < 1) shut.push(i / 60);
+  }
+  assert.ok(shut.length >= 2, 'eyes do not freeze after a long pause');
+  assert.ok(shut.some(time => time > 7), 'blinks continue through the second pause');
+  const during = at(shut[0]);
+  assert.equal(at(shut[1] - .4).blink, 0);
+  assert.deepEqual(at(shut[0]), during);
+});
+
+test('energy separates two syllables inside a single word and closes the jaw through the pause', async () => {
+  const { voiceTrack, recordedLips, lipTrack } = await speech;
+  const voice = voiceTrack('0000____00000000000XXXX00000');
+  const keys = lipTrack('hello', [[0, 0, 1.12]], voice);
+  const at = time => recordedLips(keys, voice, time);
+  const strong = at(.22);
+  assert.equal(at(0).open, 0);
+  assert.equal(at(.52).open, 0);
+  assert.ok(strong.open > at(.82).open && at(.82).open > 0);
+  assert.equal(at(1.12).open, 0);
+  assert.deepEqual(at(.22), strong, 'seeking back to a syllable restores it');
+  assert.ok(recordedLips([], voice, .22).open > 0, 'a missing word cannot silence the actor');
+  assert.equal(voiceTrack('00*00'), null, 'invalid data falls back to word times');
+});
+
+test('the same direction works across styles without knowing a character, recording or location', async () => {
+  const { expressionPose, performanceTrack } = await expressions;
+  const { expressionStyles } = await model;
+  for (const style of Object.keys(expressionStyles)) {
+    const at = performanceTrack([{time:0, face:'excited'}, {time:2, face:'confident'}], style);
+    const excited = at(1);
+    const confident = at(3);
+    assert.ok(excited.smile > confident.smile && excited.wide > confident.wide, style);
+    assert.ok(Math.abs(confident.cornerBias) > Math.abs(excited.cornerBias), style);
+    assert.ok(at(2.15).smile < excited.smile && at(2.15).smile > confident.smile, style);
+    assert.deepEqual(at(1), excited);
+    assert.deepEqual(at(0), expressionPose(style, 'listening'));
+    const soft = expressionPose(style, 'concerned', .55);
+    assert.ok(soft.misery > 0 && soft.misery < expressionPose(style, 'concerned').misery);
+  }
+});
+
+test('a change of thought leads with the eyes, and a laugh eases back into the underlying mood', async () => {
+  const { performanceTrack } = await expressions;
+  const at = performanceTrack([{time:0, face:'neutral'}, {time:1, face:'excited'}]);
+  const before = at(.8), entering = at(1.07), settled = at(2);
+  assert.ok(entering.wide / settled.wide > (entering.smile-before.smile) / (settled.smile-before.smile));
+  assert.ok(at(.8, {kind:'laugh',level:.7}).smile > before.smile);
+  assert.deepEqual(at(.8, {kind:'laugh',level:0}), before);
+});
+
+test('the eyes react before the torso, then relax while the speaker holds the thought', async () => {
+  const { performanceTrack } = await expressions;
+  const { expressionStyles } = await model;
+  for (const style of Object.keys(expressionStyles)) {
+    const at = performanceTrack([{time:0, face:'excited'}, {time:4, face:'hurt'}], style);
+    const start = at(0), early = at(.24), peak = at(.5), sustained = at(3);
+    const advance = key => (early[key] - start[key]) / (peak[key] - start[key]);
+    assert.ok(advance('wide') > advance('chest'), style);
+    assert.ok(peak.wide > sustained.wide && sustained.chest > start.chest, style);
+    assert.ok(at(5).chest < start.chest, style);
+    assert.ok(at(3, { kind:'laugh', level:1 }).squeeze > sustained.squeeze, style);
+    assert.deepEqual(at(3), sustained);
+  }
+});
+
+test('a spoken accent follows the audible part of the word, with the brow leading the chin', async () => {
+  const { phrasingTrack, phrasingAt } = await import('../../js/stakeholder-interview/portrait-phrasing.mjs');
+  const cues = { faces:[], accents:[{time:1, lasts:.9, size:1}] };
+  const words = [[1,1.9]];
+  const take = start => phrasingTrack(cues, words, t => t >= start && t <= start+.24 ? .9 : 0);
+  const early = take(1.03), late = take(1.6);
+  assert.ok(phrasingAt(early,1.16).stress > .8 && phrasingAt(late,1.16).stress === 0);
+  assert.ok(phrasingAt(late,1.7).stress > .8 && phrasingAt(early,1.7).stress === 0);
+  assert.ok(phrasingAt(late,1.56).brow > phrasingAt(late,1.78).brow);
+  assert.ok(phrasingAt(late,1.56).nod < phrasingAt(late,1.78).nod);
+  assert.equal(phrasingAt(phrasingTrack(cues, words, () => 0),1.45).stress, 0);
+});
+
+test('a speaker takes a breath between phrases even when adjacent word marks include the silence', async () => {
+  const { phrasingTrack, phrasingAt } = await import('../../js/stakeholder-interview/portrait-phrasing.mjs');
+  const track = { faces:[], accents:[] }, words = [[0,1],[1,2]];
+  const paused = phrasingTrack(track, words, t => t > .62 && t < 1.4 ? 0 : .8);
+  assert.ok(phrasingAt(paused,1.32).inhale > .8);
+  assert.equal(phrasingAt(phrasingTrack(track,words),1.32).inhale, 0);
+  assert.equal(phrasingAt(paused,3).inhale, 0);
+});
 
 const text = 'Ugh. Okay. I waited. And then, nothing. Never sent it.';
 const directed = {

@@ -1,3 +1,5 @@
+import {findLast} from './reverse-search.mjs';
+
 const english = Intl.Segmenter && new Intl.Segmenter('en', {granularity:'sentence'});
 
 function recordedSentences(characters, timings) {
@@ -59,7 +61,7 @@ export function createSentenceHighlight(audio, signal) {
 
   function update() {
     const track = tracks.get(current);
-    const next = track?.sentences.findLast(sentence => {
+    const next = track && findLast(track.sentences, sentence => {
       const estimate = sentence.offset === 0 ? 0 : audio.duration * sentence.offset / track.weight;
       return (sentence.time ?? estimate) <= audio.currentTime;
     });

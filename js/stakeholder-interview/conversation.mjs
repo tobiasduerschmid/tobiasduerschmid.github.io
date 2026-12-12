@@ -1,4 +1,5 @@
 import {indexScenario, evidenceAvailable, turnKinds} from './scenario.mjs';
+import {findLast} from './reverse-search.mjs';
 
 const stopWords = new Set(('a an and are at can could did do does for from had has have how i in is it me of on or please tell than that the their them then this to us was we were what when where which who why will with would you your about').split(' '));
 function words(text) {
@@ -140,7 +141,7 @@ export class Interview {
     return [...new Set([...first, ...fresh]), ...asked];
   }
   lastReply(speaker) {
-    const id = this.history.findLast(id => this.entries.get(id).person.id === speaker);
+    const id = findLast(this.history, id => this.entries.get(id).person.id === speaker);
     return this.entries.get(id)?.turn ?? null;
   }
   meet(speaker) {

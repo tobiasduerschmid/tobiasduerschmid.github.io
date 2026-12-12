@@ -2,6 +2,7 @@ const { test, expect } = require('@playwright/test');
 const {muteTestSpeakers} = require('./helpers/stakeholder-interview');
 
 const interview = '/SEBook/interviews/concert-cues/';
+const mars = '/SEBook/interviews/mars-friends/';
 
 // The browser may resize its viewport when entering native fullscreen. These
 // layout checks keep the supplied widths fixed; fullscreen is tested separately.
@@ -38,6 +39,46 @@ for (const viewport of [{width:3840, height:2160}, {width:390, height:844}]) {
     expect(requested.filter(url => url.endsWith('/vector.svg'))).toEqual([]);
   });
 }
+
+function painting(opening, beat) {
+  return opening.locator(`img[src="${beat.artwork}/3840.webp"]`);
+}
+
+function watchPaintings(page) {
+  const paintings = [];
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname;
+    if (path.endsWith('/3840.webp')) paintings.push(path);
+  });
+  return paintings;
+}
+
+test('skipping the Mars briefing on scene one requests only the first two paintings', async ({page}) => {
+  const {scenario} = await (await page.request.get(mars + 'scenario.json')).json();
+  const [first, second] = scenario.opening.beats.map(beat => beat.artwork + '/3840.webp');
+  const paintings = watchPaintings(page);
+  await muteTestSpeakers(page);
+  await page.goto(mars);
+  await expect.poll(() => paintings).toContain(second);
+  await page.getByRole('button', {name:'Skip to interviews'}).click();
+  await expect(cast(page)).toBeVisible();
+  expect(paintings).toEqual([first, second]);
+});
+
+test('data saver downloads only the 4K scenes the learner visits', async ({page}) => {
+  const {scenario} = await (await page.request.get(mars + 'scenario.json')).json();
+  const [first, second] = scenario.opening.beats;
+  await page.addInitScript(() => Object.defineProperty(navigator, 'connection', {value:{saveData:true}}));
+  await page.emulateMedia({reducedMotion:'reduce'});
+  const paintings = watchPaintings(page);
+  await page.goto(mars);
+  const opening = page.getByRole('region', {name:'Opening briefing'});
+  await expect(painting(opening, first)).toBeVisible();
+  expect(paintings).toEqual([first.artwork + '/3840.webp']);
+  await opening.getByRole('button', {name:'Next scene'}).click();
+  await expect(painting(opening, second)).toBeVisible();
+  expect(paintings).toEqual([first.artwork + '/3840.webp', second.artwork + '/3840.webp']);
+});
 
 test.describe('briefing camera on a high-density display', () => {
   test.use({deviceScaleFactor:1.5, reducedMotion:'no-preference'});
@@ -373,6 +414,67 @@ test('skipping a buffered opening releases the audio before the first interview 
   await expect(audio).toHaveJSProperty('paused', true);
   await expect(opening).toBeHidden();
   expect(requests).not.toContain(clips['opening/' + beats[1].id]);
+});
+
+async function delayMedia(page, ...sources) {
+  let release;
+  const waiting = new Promise(resolve => { release = resolve; });
+  for (const source of sources) {
+    await page.route(source, async route => { await waiting; await route.continue(); });
+  }
+  return release;
+}
+
+test('pausing scenery during a slow transition leaves only the new still on screen', async ({page}) => {
+  const {scenario} = await (await page.request.get(mars + 'scenario.json')).json();
+  const [first, second] = scenario.opening.beats;
+  // Hold the motion timeout so only the pause action can complete the transition.
+  await page.clock.install({time:new Date('2026-01-01T12:00:00Z')});
+  await page.clock.pauseAt(new Date('2026-01-01T12:01:00Z'));
+  const release = await delayMedia(page, '**' + second.artwork + '/motion.svg');
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.goto(mars, {waitUntil:'domcontentloaded'});
+  const opening = page.getByRole('region', {name:'Opening briefing'});
+  try {
+    await expect(opening.getByTitle('Background scenery')).toBeVisible();
+    await opening.getByRole('button', {name:'Next scene'}).click();
+    await expect(painting(opening, second)).toBeVisible();
+    await expect(painting(opening, first)).toBeVisible();
+    await page.getByRole('button', {name:'Pause scenery'}).click();
+    await expect(painting(opening, first)).toBeHidden();
+  } finally { release(); }
+  await page.getByRole('button', {name:'Play scenery'}).click();
+  await expect(opening.getByTitle('Background scenery')).toHaveAttribute('src', second.artwork + '/motion.svg');
+  await expect(opening.getByTitle('Background scenery')).toBeVisible();
+  await expect(painting(opening, second)).toBeVisible();
+});
+
+test('replaying the Mars briefing while a scene and voice load keeps the restarted picture and voice together', async ({page}) => {
+  const {scenario, clips} = await (await page.request.get(mars + 'scenario.json')).json();
+  const [first, second, third] = scenario.opening.beats;
+  const slowPainting = '**' + third.artwork + '/3840.webp';
+  const slowVoice = '**/' + clips['opening/' + third.id];
+  const release = await delayMedia(page, slowPainting, slowVoice);
+  const loading = Promise.all([page.waitForRequest(slowPainting), page.waitForRequest(slowVoice)]);
+  await muteTestSpeakers(page);
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto(mars, {waitUntil:'domcontentloaded'});
+  const opening = page.getByRole('region', {name:'Opening briefing'});
+  const next = opening.getByRole('button', {name:'Next scene'});
+  const audio = opening.locator('audio');
+  try {
+    await opening.getByRole('button', {name:'Start briefing'}).click();
+    await next.click();
+    await expect(painting(opening, second)).toBeVisible();
+    await next.click();
+    await loading;
+    await opening.getByRole('button', {name:'Replay briefing'}).click();
+    await expect(painting(opening, first)).toBeVisible();
+  } finally { release(); }
+  await playing(audio, clips['opening/' + first.id]);
+  await expect(opening.getByRole('heading', {name:first.title})).toBeVisible();
+  await expect(painting(opening, first)).toBeVisible();
+  await expect(painting(opening, third)).toHaveCount(0);
 });
 
 test('a slow shot keeps its predecessor and its motion together, and a fallback shows the plain illustration', async ({page}) => {

@@ -1,11 +1,20 @@
 <?xml-stylesheet type="text/css" href="../../../../../css/stakeholder-interview-artwork.css"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160" viewBox="0 0 820 461.25">
-  <title>Crosswinds lift fine dust along the dry canyon below Noor’s window</title>
+  <title>Steam rises from Noor’s coffee as dust moves through the valley</title>
   <defs>
-    <!-- The dust lies behind the outpost, bridge, rail and breakfast table. -->
+    <!-- Keep each wind gust inside its own pane, above the walkway. -->
     <clipPath id="exposed-valley">
-      <path d="M298 117c53 1 92 12 138 10 39 0 99-5 159 0l-5 20-21 8-20 10-50 15-36 11-46 3-29-8-38-6-34-19z"/>
+      <path d="M207 117H430V182H207Z M438 102H641V155L569 176H438Z"/>
     </clipPath>
+    <linearGradient id="steam" x1="0" x2="0" y1="1" y2="0">
+      <stop stop-color="#ffe6c7" stop-opacity="0"/>
+      <stop offset=".24" stop-color="#ffe3c6" stop-opacity=".55"/>
+      <stop offset=".54" stop-color="#fcead7" stop-opacity=".36"/>
+      <stop offset="1" stop-color="#faead1" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="diffusion" filterUnits="userSpaceOnUse" x="-19" y="-107" width="53" height="111">
+      <feGaussianBlur stdDeviation="1.6"/>
+    </filter>
     <radialGradient id="suspended-dust">
       <stop stop-color="#f7d2ae" stop-opacity=".8"/>
       <stop offset=".38" stop-color="#ecbea6" stop-opacity=".54"/>
@@ -19,6 +28,8 @@
       .wind { display: inline; }
       .lee { animation: dust 19s cubic-bezier(.32,.08,.68,.93) -8s infinite; }
       .floor { animation: dust 14s cubic-bezier(.3,.09,.62,.93) -3s infinite; }
+      .plume { animation: steam-rise 6.3s ease-in-out -1.4s infinite; }
+      .plume + .plume { animation-duration: 8.2s; animation-delay: -5s; }
     }
     @keyframes dust {
       0% { opacity: 0; transform: translate(-12px, 1px); }
@@ -26,15 +37,25 @@
       68% { opacity: .42; }
       100% { opacity: 0; transform: translate(22px, -2px); }
     }
+    @keyframes steam-rise {
+      0% { opacity: 0; transform: translate(0, 1px) scaleY(.76); }
+      30% { opacity: .66; }
+      67% { opacity: .43; transform: translate(3px, -6px) scaleY(1.06); }
+      100% { opacity: 0; transform: translate(7px, -19px) scaleY(1.19); }
+    }
   </style>
   <g class="wind" clip-path="url(#exposed-valley)" fill="url(#suspended-dust)">
     <g class="lee">
-      <ellipse cx="362" cy="139" rx="43" ry="2.6" transform="rotate(5 362 139)"/>
-      <ellipse cx="386" cy="141" rx="16" ry="1.9"/>
+      <ellipse cx="389" cy="152" rx="43" ry="2.6" transform="rotate(5 389 152)"/>
+      <ellipse cx="414" cy="154" rx="16" ry="1.9"/>
     </g>
     <g class="floor">
       <ellipse cx="477" cy="172" rx="37" ry="2.8" transform="rotate(-9 477 172)"/>
       <ellipse cx="492" cy="167" rx="16" ry="2.1" transform="rotate(-7 492 167)"/>
     </g>
+  </g>
+  <g class="wind" transform="translate(628 246)" fill="url(#steam)" filter="url(#diffusion)" opacity=".8">
+    <path class="plume" d="M0 0C8-15-11-24-4-39S6-61-5-72C12-62 4-49 0-38S12-14 0 0Z"/>
+    <path class="plume" d="M11 0C7-10 15-14 10-31S11-50 17-55C12-48 10-44 15-31S10-10 11 0Z"/>
   </g>
 </svg>

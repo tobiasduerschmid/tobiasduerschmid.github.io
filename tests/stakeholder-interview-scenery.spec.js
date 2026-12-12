@@ -160,6 +160,27 @@ test('the briefing preloads interview scenes and Val appears together with the M
   }
 });
 
+test('a missing painting gets a complete still and revisiting the speaker retries the scene', async ({page}) => {
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  const painting = '**/underlays/mars-friends.webp';
+  await page.route(painting, route => route.abort());
+  await enterInterview(page, mars);
+  const stage = page.getByRole('region', {name:'Stakeholder reply'});
+  const noor = page.getByRole('button', {name:/^Noor Astronaut/});
+  await noor.click();
+  const still = stage.locator('img.interview-stage__set');
+  await expect(still).toHaveAttribute('src', /habitat-breakfast\/vector\.svg$/);
+  await expect.poll(() => still.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+  await expect(stage.locator('.interview-scene-motion')).toHaveCount(0);
+  await expect(stage.getByLabel('Reply transcript')).not.toBeEmpty();
+  await page.unroute(painting);
+  await page.getByRole('button', {name:/^Ari Friend/}).click();
+  await expect(stage.getByText('Ari', {exact:true})).toBeVisible();
+  await noor.click();
+  await expect(still).toHaveAttribute('src', /mars-friends\.svg#in-motion$/);
+  await expect(stage.locator('.interview-scene-motion')).toBeVisible();
+});
+
 test('a slow moving layer keeps the full static station visible until it can take over', async ({page}) => {
   await page.emulateMedia({reducedMotion:'no-preference'});
   const backdrop = '/assets/stakeholder-interviews/scenes/mars-orbital-station.svg';
@@ -265,7 +286,7 @@ test('scenery can be stopped across a change of speaker and resumed with its own
   await page.getByRole('button', {name:/Val Orbital/}).click();
   await expect(page.getByText('Space station in Mars orbit', {exact:true})).toBeVisible();
   const station = '/assets/stakeholder-interviews/scenes/motion/mars-orbital-station.svg';
-  // Layers are fetched ahead of time. A stopped scene still mounts none.
+  expect(active).not.toContain(station);
   const layers = page.getByRole('region', {name:'Stakeholder reply'}).locator('.interview-scene-motion iframe');
   await expect(layers).toHaveCount(0);
   await play.click();

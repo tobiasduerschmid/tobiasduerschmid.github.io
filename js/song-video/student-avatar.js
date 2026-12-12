@@ -584,6 +584,8 @@
     let fit;
     let painted;
     return (expression, from, blend, singing, emotion) => {
+      // A close-up can replace the stage mouth once its own artwork has loaded.
+      if (!reaction.parentNode) return;
       const state = [expression, from, blend, singing, emotion?.smile, emotion?.frown, emotion?.misery, emotion?.happy, emotion?.round].join('|');
       if (state === painted) return;
       const end = shapes[expression] ? expression : 'neutral';
@@ -685,6 +687,7 @@
       shut(blink, Math.max(blink, wink));
       const emotion = smile === null ? null : { smile, misery, frown, happy: conversational ? happy : 0, round };
       brows?.forEach((node, i) => {
+        if (!node.parentNode) return;
         if (!browPivots[i]) {
           const box = node.getBBox();
           if (!box.width) return;

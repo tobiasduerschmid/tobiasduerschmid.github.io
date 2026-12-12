@@ -2,7 +2,7 @@
 """Bake the habitat's survey rover into both its SVG still and its native SVG animation.
 
 The route is sampled from the canyon's graded road in world X, height, Z. The
-camera is level, one unit above the plain, with a shifted horizon at y=194.
+camera is level, one unit above the plain, looking toward the sunrise.
 All poses, wheel contacts and the gravel turnouts use this same camera.
 """
 from dataclasses import dataclass
@@ -12,22 +12,26 @@ from math import atan, cos, degrees, dist, hypot, pi, sin
 from pathlib import Path
 
 SCENES = Path(__file__).resolve().parents[1] / "assets/stakeholder-interviews/scenes"
-ROAD = [
-    (1.33362, 0, 5.63974), (1.26371, 0, 5.82712), (1.197, 0, 6.01566),
-    (1.13087, 0, 6.20441), (1.06576, .00005, 6.39352), (1.00265, .00017, 6.58330),
-    (.94259, .00058, 6.77406), (.88212, .00167, 6.96470), (.82216, .00399, 7.15550),
-    (.76715, .00956, 7.34777), (.74268, .01201, 7.44473), (.72076, .01143, 7.54230),
-    (.70171, .00942, 7.64046), (.67226, .00852, 7.83826), (.65088, .00462, 8.03710),
-    (.63437, .00160, 8.23642), (.62062, .00057, 8.43594), (.60779, .00409, 8.63553),
-    (.60104, .00791, 8.73530), (.59318, .00378, 8.83499), (.58382, .00022, 8.93455),
-    (.56375, .00032, 9.13354), (.54921, .00048, 9.33299), (.54764, .00061, 9.43296),
-    (.54957, .00069, 9.49293),
+# Centre of the twin tracks in the 1200 × 740 habitat painting, near to far.
+# Stop short of the guide lamps at the greenhouse airlock.
+HORIZON = 180
+CENTRE = 784
+FOCAL = 950
+# Back-project onto the plain before calculating distance, steering or wheel rotation.
+ROAD_PIXELS = [
+    (933, 333.5), (931, 332.7), (926, 331), (916, 328), (899, 323),
+    (889, 319), (884, 316), (883, 313), (886, 310.5), (892, 307.5),
+    (898, 305), (900, 303), (899, 301), (895, 298.5), (887, 296),
+    (870, 291.5), (857, 288.5), (846, 285.5), (844, 284), (845, 282.5),
+    (850, 279.5), (851, 278), (849, 277), (839, 276), (831, 274.5),
+    (829, 273), (831.5, 271.5), (833, 270),
 ]
-UNIT = .0043  # vehicle drawing units to canyon units; wheel centres sit on the existing ruts
+ROAD = [((x - CENTRE) / (y - HORIZON), 0., FOCAL / (y - HORIZON)) for x, y in ROAD_PIXELS]
+UNIT = .00455  # vehicle drawing units to canyon units
 TRACK = 6.3
 RADIUS = 2.75
 PERIOD = 66
-START = 9
+START = 55
 
 
 def fmt(value, places=2):
@@ -43,14 +47,14 @@ def turnaround(stop, approach):
     points = []
     for i in range(1, 33):
         t = pi * i / 32
-        along = .202 * sin(t)
-        across = .113 * sin(2 * t) * sin(t)
+        along = .154 * sin(t)
+        across = .094 * sin(2 * t) * sin(t)
         points.append((x + fx * along + fz * across, y, z + fz * along - fx * across))
     return points
 
 
 def project(x, y, z):
-    return (760 + 950 * x / z, 194 + 950 * (1 - y) / z)
+    return (CENTRE + FOCAL * x / z, HORIZON + FOCAL * (1 - y) / z)
 
 
 @dataclass
@@ -67,7 +71,7 @@ class Pose:
         dx = UNIT * (self.fx * forward + self.fz * side)
         dz = UNIT * (self.fz * forward - self.fx * side)
         dy = UNIT * (height + self.grade * forward)
-        scale = 950 / self.z
+        scale = FOCAL / self.z
         return (scale * (dx - self.x / self.z * dz), scale * (-dy - (1 - self.y) / self.z * dz))
 
     def facing_camera(self, forward, height, side):
@@ -193,7 +197,7 @@ class VectorPose:
         # An upright side plane projects to scale(a,k) × skewY(b/k).
         # This stays continuous even when the chassis is seen straight from the front.
         along = [p.local(1, 0, 0) for p in self.poses]
-        heights = [950 * UNIT / p.z for p in self.poses]
+        heights = [FOCAL * UNIT / p.z for p in self.poses]
         shears = [(degrees(atan(b / k)),) for (_, b), k in zip(along, heights)]
         art = self.transform("skewY", shears, drawing, .2)
         art = self.transform("scale", [(a, k) for (a, _), k in zip(along, heights)], art, .004)
@@ -215,27 +219,29 @@ SIDE = """
 
 
 def wheels(rig):
+    # The tangent projection gives all six tires the same changing silhouette.
+    # Only their axle centres differ. Keep tread width in a head-on view.
+    silhouettes = []
+    for p in rig.poses:
+        along = p.local(RADIUS, 0, 0)
+        up = p.local(0, RADIUS, 0)
+        width = p.local(0, 0, .95)
+        ring = []
+        for j in range(12):
+            nx, ny = cos(j * pi / 6), sin(j * pi / 6)
+            a, b = nx * along[0] + ny * along[1], ny * up[1]
+            h = max(hypot(a, b), 1e-7)
+            edge = 1 if nx * width[0] + ny * width[1] >= 0 else -1
+            ring.append(tuple((a * along[k] + b * up[k]) / h + edge * width[k] for k in (0, 1)))
+        silhouettes.append(ring)
+    tire = rig.polygon(silhouettes, 'id="rover-tire" fill="#353032"')
+    tire_art = [f'<defs>{tire}</defs>']
     sides = []
-    tire_art = []
-    # Cylinder silhouettes include tread width in a head-on view. The hubs use their actual axle planes.
     for side in (-1, 1):
         face = []
         for axle in (-10.4, 0, 10.4):
-            silhouettes = []
-            for p in rig.poses:
-                center = p.local(axle, RADIUS, side * TRACK)
-                along = p.local(RADIUS, 0, 0)
-                up = p.local(0, RADIUS, 0)
-                width = p.local(0, 0, .95)
-                ring = []
-                for j in range(12):
-                    nx, ny = cos(j * pi / 6), sin(j * pi / 6)
-                    a, b = nx * along[0] + ny * along[1], ny * up[1]
-                    h = max(hypot(a, b), 1e-7)
-                    edge = 1 if nx * width[0] + ny * width[1] >= 0 else -1
-                    ring.append(tuple(center[k] + (a * along[k] + b * up[k]) / h + edge * width[k] for k in (0, 1)))
-                silhouettes.append(ring)
-            tire_art.append(rig.polygon(silhouettes, 'fill="#353032"'))
+            centres = [p.local(axle, RADIUS, side * TRACK) for p in rig.poses]
+            tire_art.append(rig.transform("translate", centres, '<use href="#rover-tire"/>', .035))
             face.append(f'<use href="#rover-hub" transform="translate({axle} -{RADIUS})"/>')
         sides.append(rig.facing((0, 0, side), rig.plane(side * (TRACK + .96), "".join(face))))
     return "".join(tire_art), "".join(sides)
@@ -250,17 +256,21 @@ def rover(rig):
     rotation = [(a,) for a in rotations] if rig.moving else [(rig.at_start(rotations[i], rotations[i + 1]),)]
     spokes = rig.transform("rotate", rotation, '<path d="M0-.5v-1M.43.25l.86.5m-1.72 0 .86-.5" stroke="#ccc1af" stroke-width=".4"/>', 4)
     hub = f'<defs><g id="rover-hub"><circle r="2.73" fill="#403b3d"/><circle r="1.7" fill="#807c7b"/><circle r="1.22" fill="#565558"/>{spokes}<circle r=".48" fill="#e8d5b1"/></g></defs>'
-    shadow = []
+    shadow, contact = [], []
     for p in rig.poses:
+        # The contact patch stays between the axles, even when the low sun
+        # throws the long shadow almost parallel to the vehicle.
+        contact.append([p.local(f, 0, w) for f, w in [(-11, -6), (11, -6), (11, 6), (-11, 6)]])
         # Low sun beyond the right-hand rim. Cast onto the local ground, separately from the turning body.
         corners = []
         for f, h, w in [(-14, 10, -6), (9, 14, -6), (13, 10, 6), (13, 0, 6), (-14, 0, 6), (-14, 0, -6)]:
             x, y = p.local(f, 0, w)
-            drop = UNIT * h * 4.7
-            corners.append((x + 950 / p.z * drop * (-.78 + .62 * p.x / p.z), y + 950 / p.z * drop * .62 * (1 - p.y) / p.z))
+            drop = UNIT * h * 3.85
+            corners.append((x + FOCAL / p.z * drop * (-.78 + .62 * p.x / p.z), y + FOCAL / p.z * drop * .62 * (1 - p.y) / p.z))
         shadow.append(corners)
     tires, hubs = wheels(rig)
-    body = [rig.polygon(shadow, 'fill="#452b30" opacity=".52"'), tires]
+    body = [rig.polygon(shadow, 'fill="#452128" opacity=".44"'),
+            rig.polygon(contact, 'fill="#28181a" opacity=".76"'), tires]
     for side in (-1, 1):
         undercarriage = """
           <path d="m-12.8-6.5 25.6.1-1.3 3.1-2.8.6H-8.8l-3.5-.8Z" fill="#4b4644"/>
@@ -322,8 +332,8 @@ def graded_turnouts():
             tracks.append(line)
         def path(points):
             return "M" + " ".join(f"{fmt(x)} {fmt(y)}" for x, y in points)
-        art.append(f'<path d="{path(tracks[0]+tracks[1][::-1])}Z" fill="#ae694c" opacity=".52"/>')
-        art.append(f'<path d="{path(tracks[2])}{path(tracks[3])}" fill="none" stroke="#c58964" stroke-width=".45" opacity=".65"/>')
+        art.append(f'<path d="{path(tracks[0]+tracks[1][::-1])}Z" fill="#b36a48" opacity=".25"/>')
+        art.append(f'<path d="{path(tracks[2])}{path(tracks[3])}" fill="none" stroke="#ffc089" stroke-width=".46" opacity=".24"/>')
     return "\n".join(art)
 
 
@@ -336,5 +346,5 @@ def write_section(file, content):
 
 
 if __name__ == "__main__":
-    write_section(SCENES / "motion/mars-friends.svg", '<g clip-path="url(#rover-view)">\n' + rover(VectorPose(True)) + '\n</g>')
+    write_section(SCENES / "motion/mars-friends.svg", rover(VectorPose(True)))
     write_section(SCENES / "mars-friends.svg", graded_turnouts() + '\n<g id="parked-rover">\n' + rover(VectorPose(False)) + '\n</g>')

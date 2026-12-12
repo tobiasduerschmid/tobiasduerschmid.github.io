@@ -12,12 +12,30 @@
   position: absolute; content: ""; inset: 0; z-index: -1; pointer-events: none;
   background: linear-gradient(0deg, #1423328c, transparent 28%), linear-gradient(90deg, #1626384a, transparent 23%, transparent 86%, #15253655);
 }
-/* Each picture gets its own compositor layer: the motion layer's frames then never re-rasterize the detailed still beneath it. */
-.interview-stage__scene :is(.interview-stage__underlay, .interview-stage__set, .interview-scene-motion) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; will-change: transform; }
-.interview-scene-motion { container-type: size; overflow: hidden; pointer-events: none; visibility: hidden; }
+/* Keep the moving details separate. The two still images can share a backing surface. */
+.interview-stage__scene :is(.interview-stage__underlay, .interview-stage__set, .interview-scene-motion) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; }
+.interview-scene-motion { container-type: size; overflow: hidden; pointer-events: none; visibility: hidden; will-change: transform; }
 .interview-scene-motion.is-ready { visibility: visible; }
 /* Automatic darkening must not repaint the transparent cutouts in the stills. */
 .interview-stage__set, .interview-stage__underlay, .interview-opening__set { color-scheme: only light; }
+/* Grade only the paintings, including during dissolves. Keep the wide Mars
+   view a little richer than the close-up of the sunlit breakfast table. */
+@media screen {
+  .interview-stage__underlay[src$="/mars-friends.webp"] {
+    filter: saturate(.88) contrast(.91) brightness(1.02);
+  }
+  .interview-opening__scene img[src$="/habitat-breakfast/3840.webp"] {
+    filter: saturate(.84) contrast(.91) brightness(1.02);
+  }
+  .interview-stage__underlay[src$="/earth-kitchen.webp"],
+  .interview-opening__scene img[src$="/seattle-breakfast/3840.webp"] {
+    filter: saturate(.9) contrast(.95);
+  }
+  .interview-opening__scene img[src$="/residents-cooperative/3840.webp"],
+  .interview-opening__scene img[src$="/interview-desk/3840.webp"] {
+    filter: saturate(1.04);
+  }
+}
 /* Negotiate the same transparent canvas as the artwork document, even
    when the browser prefers dark and the interview itself uses light. */
 .interview-scene-motion iframe, .interview-stage__picture iframe { color-scheme: light dark; }
@@ -44,7 +62,8 @@
   max-inline-size: min(23em, 44%);
 }
 .interview-stage__location, .interview-stage .interview-stage__byline {
-  background-color: color-mix(in srgb, var(--sebook-surface) 75%, transparent);
+  background-color: var(--sebook-surface);
+  background-color: color-mix(in srgb, var(--sebook-surface) 90%, transparent);
   border: 1px solid var(--sebook-button-border); border-radius: var(--radius-md);
   line-height: 1.28;
 }
@@ -63,6 +82,9 @@
 }
 .interview-stage__scene:has([data-lighting="sunrise"]) { --rim-x: 1.4px; --scene-rim: #ffb974bc; }
 .interview-stage__scene:has([data-lighting="orbit"]) { --rim-x: -1.2px; --scene-rim: #80e6fbad; }
+/* These portraits already carry rim lighting in their hair and fabric.
+   Avoid a full-frame blur pass every time a speaker blinks or moves. */
+[data-source$="/mars-friends/scenario.json"] .interview-stage__picture { filter: none; }
 /* Keep the split peak above Noor’s shoulder even in a shallow widescreen frame. */
 .interview-stage__scene:has(.interview-stage__set[src*="/scenes/mars-friends.svg"]) :is(.interview-stage__underlay, .interview-stage__set, .interview-scene-motion) {
   --scenery-y: 40%; object-position: center var(--scenery-y);
@@ -153,7 +175,7 @@
 }
 @media (max-width: 60.99em), (max-height: 32.99em) {
   .interview-stage { grid-template-rows: auto auto; }
-  .interview-stage__scene { height: clamp(16em, 52svh, 35em); }
+  .interview-stage__scene { height: clamp(16em, 52vh, 35em); height: clamp(16em, 52svh, 35em); }
   .interview-stage__picture { --portrait-center: 49%; }
 }
 @media (max-width: 41em) {
@@ -167,6 +189,7 @@
   .interview-stage__controls :is(.interview-pin-icon,[data-pinned] .interview-stage__pinned-icon) { margin: 0; }
   .interview-stage__scene {
     /* Keep enough horizontal scenery in the crop on unusually tall phones. */
+    height: clamp(11.4em, 33vh - 1em, min(19em, 68vw));
     height: calc(clamp(11.4em, 33svh - 1em, min(19em, 68vw)) + var(--caption-headroom, 0px));
   }
   /* Enlarge the art only when larger captions need more than the normal phone frame. */
@@ -227,19 +250,34 @@
 }
 /* Keep Olympus Mons and the relay hologram in Val’s shallow phone crop. */
 @media (max-width: 41em) {
+  /* A large caption can wrap to four lines on a narrow phone. Reserve
+     space for those lines without enlarging the speaker along with them. */
+  [data-source$="/mars-friends/scenario.json"] .interview-stage:has([data-stage-cc][aria-pressed=true]) .interview-stage__scene {
+    --caption-headroom: max(0px, (var(--vn-caption-scale, 1) - 1.25) * clamp(4em, 23em - 78vw, 8.25em));
+  }
+  /* Leave room above the captions for a hand at the chest. In off-centre
+     shots, open the palm towards the unoccupied part of the picture. */
+  [data-source$="/mars-friends/scenario.json"] .interview-stage__picture {
+    --scene-height: calc(100% - var(--caption-headroom, 0px));
+    --portrait-top: calc(3.85em - var(--scene-height) * .145);
+    --portrait-center: 69%;
+    --open-palm-side: left;
+    height: min(var(--scene-height) * 1.16, var(--scene-height) * 2.5 - 14em);
+  }
   /* Ari stands between the kettle and the two breakfast mugs on a phone. */
   .interview-stage__scene:has(.interview-stage__set[data-stage-src$="/earth-kitchen.svg"]) {
     --seattle-zoom: 1;
     & :is(.interview-stage__underlay, .interview-stage__set, .interview-scene-motion) {
       --scenery-x: 64%; object-position: var(--scenery-x) center;
     }
-    & .interview-stage__picture { --portrait-center: 52%; }
+    & .interview-stage__picture { --portrait-center: 52%; --open-palm-side: auto; }
   }
   .interview-stage__scene:has(.interview-stage__set[data-stage-src$="/mars-orbital-station.svg"]) {
     & :is(.interview-stage__underlay, .interview-stage__set, .interview-scene-motion) {
-      inset-inline-start: -4%; width: 141%; max-width: none; --scenery-y: 44%; object-position: center var(--scenery-y);
+      inset-inline-start: -4%; width: clamp(126%, 210% - 16em, 141%); max-width: none;
+      --scenery-x: 0%; --scenery-y: 35%; object-position: left var(--scenery-y);
     }
-    & .interview-stage__picture { left: 79%; }
+    & .interview-stage__picture { left: 72%; }
   }
 }
 @media (forced-colors: active) {

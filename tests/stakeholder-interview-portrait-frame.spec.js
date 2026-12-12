@@ -12,6 +12,8 @@ test.use({ reducedMotion: 'reduce', viewport: { width: 1440, height: 900 } });
 const GESTURES = [['chest', 'left'], ['shrug', undefined], ['reassure', 'right'], ['finger', 'right'], ['temple', 'right']];
 
 test('a gesturing arm stays inside the portrait frame, which only the scene may crop', async ({ page }) => {
+  // Capture and compare all 130 poses, even on a software renderer.
+  test.slow();
   await enterInterview(page, '/SEBook/interviews/mars-friends/');
   const frame = page.locator('[data-stage-portrait] iframe');
   await expect(page.locator('[data-stage-portrait]')).toHaveAttribute('data-face-state', 'ready');

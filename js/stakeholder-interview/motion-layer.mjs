@@ -15,7 +15,10 @@ export function mountMotionLayer(template, loaded) {
   let suspended = [];
   frame.onload = () => {
     const root = frame.contentDocument?.documentElement;
-    if (root?.localName !== 'svg' || !root.viewBox.baseVal.height) {
+    // Use the complete still if the browser cannot align the overlay or freeze both clocks.
+    if (root?.localName !== 'svg' || !root.viewBox?.baseVal.height || !root.viewBox.baseVal.width
+        || !root.pauseAnimations || !root.unpauseAnimations || !root.ownerDocument.getAnimations
+        || !CSS.supports('width', '1cqw') || !CSS.supports('translate', '1px')) {
       loaded(false);
       return;
     }

@@ -72,7 +72,7 @@ export function createOpening(root, beats, media, enterInterviews, showScenery) 
     // manually advanced caption when the learner is reading without sound.
     part('script').setAttribute('aria-live', narrate && cue.src ? 'off' : 'polite');
     root.dataset.view = beat.artwork ? 'illustration' : (beat.view ?? 'wide');
-    art.show(beat);
+    void art.show(beat, beats[index + 1]);
     part('count').textContent = `Scene ${index + 1} of ${beats.length}`;
     part('title').textContent = beat.title;
     captions.setText('narrator', part('caption'), beat.text, cue.timings);
@@ -85,7 +85,6 @@ export function createOpening(root, beats, media, enterInterviews, showScenery) 
     active = true;
     root.hidden = false;
     showBeat(0, narrate);
-    art.preload(beats);
   }
 
   function close() {

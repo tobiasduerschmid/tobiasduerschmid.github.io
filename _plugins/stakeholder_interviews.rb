@@ -91,6 +91,7 @@ module StakeholderInterviews
         raise Jekyll::Errors::FatalException, "#{id}: scene location must be nonempty text"
       end
       validate_image(site, id, 'backdrop', scene['backdrop']) unless scene['backdrop'].nil?
+      validate_image(site, id, 'fallback', scene['fallback']) if scene.key?('fallback')
     end
 
     def validate_image(site, id, label, path)
@@ -125,7 +126,7 @@ module StakeholderInterviews
       clips = current_clips(site, scenario, manifest)
       interview_data = { 'scenario' => scenario, 'clips' => clips }
       # Sentence starts drive the captions. Word times let a face follow the voice.
-      %w[sentences words].each do |timing|
+      %w[sentences words rhythm].each do |timing|
         timings = manifest[timing] if manifest.is_a?(Hash)
         interview_data[timing] = timings.slice(*clips.values) if timings.is_a?(Hash)
       end

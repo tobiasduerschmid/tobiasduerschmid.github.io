@@ -260,6 +260,50 @@ def test_a_respelling_changes_what_is_spoken_and_longer_phrases_win():
     assert spoken_form("Nothing to respell.", respell) == "Nothing to respell."
 
 
+def test_rhythm_follows_syllables_without_delaying_them_or_opening_for_hiss():
+    import numpy as np
+    from narration_speech.audio import RATE
+    from render_stakeholder_interview import speech_rhythm
+
+    time = np.arange(RATE) / RATE
+
+    def pulse(center, frequency):
+        envelope = np.maximum(0, 1 - abs(time - center) / .07)
+        return envelope * np.sin(2 * np.pi * frequency * time)
+
+    samples = .15 * pulse(.16, 480) + .04 * pulse(.48, 480) + .15 * pulse(.80, 7000)
+    alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_"
+    levels = [alphabet.index(char) for char in speech_rhythm(samples)]
+    assert len(levels) == 25
+    assert levels.index(max(levels)) == 4
+    assert levels[4] >= 50
+    assert 15 < levels[12] < levels[4]
+    assert levels[20] < 8
+    assert speech_rhythm(np.zeros(RATE + 1)) == "0" * 26
+    assert speech_rhythm(np.empty(0)) == ""
+
+
+def test_alignment_adds_rhythm_only_for_cast_and_retakes_drop_only_replaced_cues(tmp_path, monkeypatch):
+    import numpy as np
+    from narration_speech import audio
+    from render_stakeholder_interview import align_published
+
+    directory, manifest = tmp_path / "media", tmp_path / "scenario.json"
+    lines = speech_lines() + [("student/ask", "cast-a", "Where?"), ("opening/start", "cast-b", "Today.")]
+    publish(lines, VOICES, directory, manifest, encode)
+    index = json.loads(manifest.read_text())
+    coordinator = index["clips"]["coordinator/intro"]
+    operator = index["clips"]["operator/intro"]
+    index["words"] = {name: [[0, 0, .4]] for name in (coordinator, operator)}
+    manifest.write_text(json.dumps(index))
+    monkeypatch.setattr(audio, "decode", lambda data: np.zeros(audio.RATE * 2 // 5))
+
+    align_published(lines, directory, manifest, {})
+    assert json.loads(manifest.read_text())["rhythm"] == {coordinator: "0" * 10, operator: "0" * 10}
+    publish(lines, VOICES, directory, manifest, lambda *args: b"new take", retakes=["coordinator/confirm"])
+    assert json.loads(manifest.read_text())["rhythm"] == {operator: "0" * 10}
+
+
 def test_a_faster_pace_shortens_the_recording_and_keeps_its_pitch():
     import numpy as np
     from narration_speech.audio import RATE, quicken

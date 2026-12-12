@@ -1,3 +1,5 @@
+import {supportsPopovers} from './overlays.mjs';
+
 const selector = '[data-interview-help]';
 let nextDescription = 0;
 
@@ -25,7 +27,7 @@ export function bindControlHelp(root) {
   for (const control of root.querySelectorAll(selector)) describeControl(control, control.dataset.interviewHelp, root);
   const tip = document.createElement('div');
   tip.className = 'interview-control-help';
-  tip.setAttribute('popover', 'manual');
+  if (supportsPopovers) tip.setAttribute('popover', 'manual');
   // The same text is already associated with the control through its description.
   tip.setAttribute('aria-hidden', 'true');
   let trigger;
@@ -35,12 +37,12 @@ export function bindControlHelp(root) {
   function dismiss() {
     clearTimeout(showTimer);
     clearTimeout(hideTimer);
-    if (tip.matches(':popover-open')) tip.hidePopover();
+    tip.remove();
     trigger = undefined;
   }
 
   function position() {
-    if (!tip.matches(':popover-open')) return;
+    if (!tip.isConnected) return;
     if (!trigger.getClientRects().length) {
       dismiss();
       return;
@@ -70,9 +72,9 @@ export function bindControlHelp(root) {
     trigger = control;
     tip.textContent = control.getAttribute('aria-description') || control.dataset.interviewHelp;
     // Keep help in the active dialog or popover so it stays reachable by the pointer.
-    const layer = control.closest('dialog[open], :popover-open') ?? root;
+    const layer = control.closest('.interview-overlay') ?? root;
     layer.append(tip);
-    tip.showPopover();
+    if (supportsPopovers) tip.showPopover();
     position();
   }
 
@@ -86,7 +88,7 @@ export function bindControlHelp(root) {
   root.addEventListener('pointerover', event => {
     const control = event.target.closest(selector);
     if (event.pointerType === 'touch' || !control || control.contains(event.relatedTarget)) return;
-    if (control === trigger && tip.matches(':popover-open')) {
+    if (control === trigger && tip.isConnected) {
       clearTimeout(hideTimer);
       return;
     }
@@ -118,7 +120,7 @@ export function bindControlHelp(root) {
   }, true);
   document.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || !trigger) return;
-    if (tip.matches(':popover-open')) {
+    if (tip.isConnected) {
       event.preventDefault();
       event.stopPropagation();
     }

@@ -131,6 +131,31 @@ test('a crew member can still answer if their portrait fails, then wear their ow
   await expectCastFace(stage, first);
 });
 
+test('Mars keeps the speaker and dialogue when a close-up cannot load, and recovers on return', async ({page}) => {
+  const url = '/SEBook/interviews/mars-friends/';
+  const {scenario} = await (await page.request.get(url + 'scenario.json')).json();
+  const [ari, noor] = scenario.stakeholders;
+  const missing = '**/cast/materials/ari.webp';
+  await page.route(missing, route => route.abort());
+  const unavailable = page.waitForEvent('requestfailed', request => request.url().endsWith('/cast/materials/ari.webp'));
+  await enterInterview(page, url);
+  const stage = page.getByRole('region', {name:'Stakeholder reply'});
+  await stage.getByLabel('Read dialogue aloud').uncheck();
+  await unavailable;
+  await expectCastFace(stage, ari);
+  await page.getByRole('button', {name:ari.turns[0].label, exact:true}).click();
+  await expect(stage.getByLabel('Reply transcript')).toContainText(ari.turns[0].reply);
+
+  await page.unroute(missing);
+  const portrait = portraitArtwork(stage).getByTestId('song-hero-head');
+  for (const person of [noor, ari]) {
+    await page.getByRole('button', {name:person.name + ' ' + person.role, exact:true}).click();
+    await expect(stage.getByText(person.name, {exact:true})).toBeVisible();
+    await expect(portrait.locator('image')).toHaveAttribute('href', new RegExp('/' + person.id + '\\.webp$'));
+    await expect(portrait.locator('.song-hero-expression-mouth')).toBeVisible();
+  }
+});
+
 test('a blocked art document still shows the speaker and lets the interview continue', async ({page}) => {
   await page.route('**/assets/stakeholder-interviews/portrait.html', route => route.abort());
   await enterInterview(page, interview);
@@ -149,25 +174,29 @@ test('a silent listener blinks, shifts slightly and settles when scenery is paus
   const head = portraitArtwork(stage).getByTestId('song-hero-head');
   await expect(head).toBeVisible();
 
-  // Observe the actual eye mask and head transform of the face students see.
+  // Watch both visible eye openings. The underlying fallback face retains
+  // its own blink mask, which can change even if the fitted lids freeze.
+  await expect(head.locator('[clip-path] > [data-hero-eye-surface]')).toHaveCount(2);
   async function watchListener() {
     const frame = stage.getByTitle('Stakeholder portrait');
     // The player animates the script-free art document from its parent.
     await frame.evaluate(frame => {
       const svg = frame.contentDocument.querySelector('[data-testid="song-hero-head"]');
-      const closed = svg.querySelector('mask[id$="-eyes-shut"] rect');
-      const samples = {angles:[], blink:0};
+      const eyes = Array.from(svg.querySelectorAll('[clip-path] > [data-hero-eye-surface]'));
+      const samples = {angles:[], blink:0, reopened:false};
       const observer = new MutationObserver(() => {
         const m = svg.getScreenCTM();
         samples.angles.push(Math.atan2(m.b, m.a));
-        samples.blink = Math.max(samples.blink, Number(closed.getAttribute('fill-opacity')));
+        const visible = eyes.map(eye => Number(getComputedStyle(eye.parentNode).opacity));
+        if (samples.blink > .8 && Math.min(...visible) > .9) samples.reopened = true;
+        samples.blink = Math.max(samples.blink, 1 - Math.max(...visible));
       });
-      observer.observe(closed, {attributes:true, attributeFilter:['fill-opacity']});
+      observer.observe(svg, {attributes:true, subtree:true, attributeFilter:['opacity', 'transform']});
       frame.finishObservation = () => {
         observer.disconnect();
         // How far the head moved, whatever pose its expression holds it in.
         const travel = samples.angles.length ? Math.max(...samples.angles) - Math.min(...samples.angles) : 0;
-        return {blink:samples.blink, travel};
+        return {blink:samples.blink, reopened:samples.reopened, travel};
       };
     });
     await page.clock.runFor(6100);
@@ -177,12 +206,13 @@ test('a silent listener blinks, shifts slightly and settles when scenery is paus
   await page.clock.runFor(1500);
   const listening = await watchListener();
   expect(listening.blink).toBeGreaterThan(.8);
+  expect(listening.reopened).toBe(true);
   expect(listening.travel).toBeGreaterThan(.002);
   expect(listening.travel).toBeLessThan(.04);
   await expect(head.locator('.song-hero-singing-mouth')).toBeHidden();
   await expect(stage.locator('audio')).toHaveJSProperty('paused', true);
   await page.getByRole('button', {name:'Pause scenery'}).click();
-  expect(await watchListener()).toEqual({blink:0, travel:0});
+  expect(await watchListener()).toEqual({blink:0, reopened:false, travel:0});
   await page.getByRole('button', {name:'Play scenery'}).click();
   expect((await watchListener()).blink).toBeGreaterThan(.8);
 });
@@ -303,9 +333,14 @@ test('magnifying the interview and panning to its questions keeps the active act
   await expect(head).not.toBeInViewport();
   const frame = page.getByTitle('Stakeholder portrait');
   await expect.poll(() => frame.evaluate(frame => new Promise(resolve => {
-    const rect = frame.contentDocument.querySelector('mask[id$="-eyes-shut"] rect');
-    const observer = new MutationObserver(() => {observer.disconnect(); resolve(true);});
-    observer.observe(rect,{attributes:true,attributeFilter:['fill-opacity']});
+    const face = frame.contentDocument.querySelector('[data-testid="song-hero-head"]');
+    const start = face.getScreenCTM();
+    const observer = new MutationObserver(() => {
+      if (face.getScreenCTM().b === start.b) return;
+      observer.disconnect();
+      resolve(true);
+    });
+    observer.observe(face, {attributes:true,subtree:true,attributeFilter:['transform']});
     setTimeout(() => {observer.disconnect(); resolve(false);},350);
   }))).toBe(true);
   // Pan back to the stationary frame; the face inside it keeps moving.

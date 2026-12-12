@@ -1,5 +1,6 @@
 import {element} from './controls.mjs';
 import {downloadNotebook, printOutsideTopLayer} from './notebook.mjs';
+import {showOverlay} from './overlays.mjs';
 
 // The closing step: the student's own evidence beside questions about how they learned it.
 // Nothing can change behind an open debrief, so it is drawn when it opens and before printing.
@@ -43,10 +44,10 @@ export function bindDebrief(part, session, {save}) {
       save();
     });
   }
-  panel.addEventListener('beforetoggle', event => { if (event.newState === 'open') render(); });
   // The debrief takes the notebook's place, so one overlay is open at a time.
   part('open-debrief').addEventListener('click', () => {
-    panel.showPopover();
+    showOverlay(panel);
+    render();
     panel.querySelector('h2').focus();
   });
   // Its opener closed with the notebook. Return to the control that leads back to both.

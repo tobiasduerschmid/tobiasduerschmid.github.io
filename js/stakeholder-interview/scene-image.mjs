@@ -1,28 +1,45 @@
-/**
- * Load a scene image before inserting it and, where supported, decode it too. A picture fetched
- * well ahead of its turn can skip the decoding (`decode: false`): the file is small, and its
- * decoded pixels are not.
- */
-export async function loadSceneImage(image, source, { decode = true } = {}) {
-  const loaded = await new Promise(resolve => {
-    image.onload = () => resolve(true);
-    image.onerror = () => resolve(false);
-    image.src = source;
-  });
-  image.onload = image.onerror = null;
-  if (!loaded || !decode || !image.decode) return loaded;
-  return image.decode().then(() => true, () => false);
+// An unresponsive asset server must not indefinitely lock out a text conversation.
+export async function withArtworkTimeout(loading, milliseconds = 8000) {
+  let timer;
+  const deadline = new Promise(resolve => { timer = setTimeout(resolve, milliseconds); });
+  try {
+    return await Promise.race([loading, deadline]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
-/** Prepare the actual image nodes that will be painted, including any terrain behind the vector set. */
+/** Load and decode the actual image node before inserting it. */
+export async function loadSceneImage(image, source, milliseconds) {
+  const loaded = await withArtworkTimeout(new Promise(resolve => {
+    image.onload = () => {
+      // Some browsers reject decode() for a drawable SVG.
+      if (!image.decode) return resolve(true);
+      image.decode().then(() => resolve(true), () => resolve(image.complete && image.naturalWidth > 0));
+    };
+    image.onerror = () => resolve(false);
+    image.src = source;
+  }), milliseconds);
+  image.onload = image.onerror = null;
+  return Boolean(loaded);
+}
+
+/** Only a complete, registered pair can carry motion or be cached for a return visit. */
 export async function loadSettingImages(fragment, priority) {
   const images = Array.from(fragment.querySelectorAll('img[data-stage-src]'));
   const loaded = await Promise.all(images.map(image => {
     image.fetchPriority = priority;
-    return loadSceneImage(image, image.dataset.stageSrc);
+    return loadSceneImage(image, image.dataset.stageSrc, 6000);
   }));
   if (loaded.every(Boolean)) return true;
-  for (const image of images) image.remove();
   fragment.querySelector('template[data-scenery-layer]')?.remove();
+  const still = fragment.querySelector('[data-stage-fallback]');
+  for (const image of images) {
+    if (image !== still) image.remove();
+  }
+  if (still?.hasAttribute('src')) {
+    still.removeAttribute('data-scenery-art');
+    if (!await loadSceneImage(still, still.dataset.stageFallback, 2000)) still.remove();
+  }
   return false;
 }

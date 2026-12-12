@@ -1,14 +1,5 @@
 import {mountMotionLayer} from './motion-layer.mjs';
 
-// Shot and setting templates hold the template that names their moving layer.
-function layerSources(root, found = new Set()) {
-  for (const template of root.querySelectorAll('template')) {
-    if (template.dataset.sceneryLayer) found.add(template.dataset.sceneryLayer);
-    layerSources(template.content, found);
-  }
-  return found;
-}
-
 /**
  * Mount only the current place's moving details. The base illustration is always present.
  * Showing a place returns a promise that settles once its moving layer is painted, has failed,
@@ -26,7 +17,6 @@ export function bindScenery(button, setAmbientMotion) {
   let art;
   let paused = false;
   let portrait = false;
-  let fetched = false;
   let settle = () => {};
 
   function useMotionFrame(artwork, moving) {
@@ -34,6 +24,21 @@ export function bindScenery(button, setAmbientMotion) {
     // Only hide the authored still details once their moving counterparts can be painted.
     const source = artwork.getAttribute('src').split('#')[0] + (moving ? '#in-motion' : '');
     if (artwork.getAttribute('src') !== source) artwork.setAttribute('src', source);
+  }
+
+  function startLayer(template) {
+    const pending = mountMotionLayer(template, ready => {
+      // The learner may already have moved on, even to another copy of the same shot.
+      if (layer !== pending) return;
+      if (!ready) {
+        failed = template;
+        pending.remove();
+        layer = null;
+      }
+      update();
+      settle();
+    });
+    layer = pending;
   }
 
   function update() {
@@ -52,28 +57,16 @@ export function bindScenery(button, setAmbientMotion) {
     icon.classList.toggle('fa-play', playing);
     icon.classList.toggle('fa-pause', !playing);
 
-    if (!reduced && !fetched) {
-      // Fetch every place's moving layer up front, so mounting one later only has to parse it.
-      fetched = true;
-      for (const source of layerSources(button.ownerDocument)) void fetch(source).catch(() => { /* Mounting reports a missing layer. */ });
-    }
     if (reduced) {
       layer?.remove();
       layer = null;
       failed = null;
     } else if (current && playing && !layer && failed !== current) {
-      layer = mountMotionLayer(current, ready => {
-        if (!ready) {
-          failed = current;
-          layer.remove();
-          layer = null;
-        }
-        update();
-        settle();
-      });
+      startLayer(current);
     }
     layer?.setPlaying(playing);
     useMotionFrame(art, layer?.visible);
+    if (!playing || !layer || layer.visible) settle();
   }
 
   button.addEventListener('click', () => {
@@ -94,7 +87,7 @@ export function bindScenery(button, setAmbientMotion) {
     const template = region.querySelector('template[data-scenery-layer]');
     if (template !== current) {
       // A shot that is fading out keeps its own motion until that shot is removed.
-      if (!keepPrevious) layer?.remove();
+      if (!keepPrevious || !layer?.visible) layer?.remove();
       layer = null;
       failed = null;
       current = template;
@@ -102,7 +95,6 @@ export function bindScenery(button, setAmbientMotion) {
     settle();
     const painted = new Promise(resolve => { settle = resolve; });
     update();
-    if (!layer || layer.visible) settle();
     return painted;
   };
 }

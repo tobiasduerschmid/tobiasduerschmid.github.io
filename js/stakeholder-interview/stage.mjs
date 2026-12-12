@@ -69,8 +69,6 @@ export function createInterviewStage(root, media, ended, sceneChanged) {
   const options = { signal: listeners.signal };
   const captions = createStageCaptions(root, audio, listeners.signal, portrait.read);
   bindSpeechSpeed(root, audio, listeners.signal);
-  let stakeholderId;
-  let replyId;
   let questionId;
   let playbackNotice = '';
   let seekNotice = '';
@@ -99,8 +97,8 @@ export function createInterviewStage(root, media, ended, sceneChanged) {
     playIcon.classList.toggle('fa-pause', action[state.phase] === 'Pause');
     play.setAttribute('aria-label', action[state.phase] + ' ' + noun);
     replay.setAttribute('aria-label', 'Replay ' + noun);
-    play.disabled = !state.available;
-    replay.disabled = !state.available || state.phase === 'idle';
+    play.disabled = Boolean(pendingScene) || !state.available;
+    replay.disabled = play.disabled || state.phase === 'idle';
     const speaking = state.phase === 'playing' ? state.speaker : null;
     if (speaking) root.dataset.speaking = speaking;
     else delete root.dataset.speaking;
@@ -127,15 +125,15 @@ export function createInterviewStage(root, media, ended, sceneChanged) {
     else portrait.rest();
   }
 
-  function selectDialogue(person, student, id, text) {
-    questionId = id;
-    const cues = exchangeRecordings(media, stakeholderId, replyId, student ? {...student, id} : null);
+  function selectDialogue(person, turnId, student, text) {
+    questionId = student?.id ?? turnId;
+    const cues = exchangeRecordings(media, person.id, turnId, student ? {...student, id:questionId} : null);
     captions.select(person.name, student?.label ?? '', text, cues);
     playback.select(cues);
   }
 
   function prepare(person, priority) {
-    return Promise.all([settings.prepare(person, priority), portrait.prepare(person.face)]);
+    return Promise.all([settings.prepare(person, priority), portrait.prepare(person, priority)]);
   }
 
   function preload(people, first) {
@@ -146,16 +144,13 @@ export function createInterviewStage(root, media, ended, sceneChanged) {
     // The face follows the same directions as the voice, on the clock of this reply's recording.
     const recording = media.clips?.[person.id + '/' + turnId];
     const expression = { cues: expressionCues(text, { emotion, delivery, phrasing }),
+      rhythm: media.rhythm?.[recording],
       marks: media.words?.[recording] ?? [], sentences: media.sentences?.[recording] ?? [] };
     const ready = visibleScene?.person === person
       ? visibleScene
       : {person, nodes:settings.ready(person), look:portrait.ready(person.face)};
-    const request = {person, autoplay};
+    const request = {person, autoplay, student};
     pendingScene = ready.nodes && ready.look ? undefined : request;
-    if (pendingScene) portrait.rest();
-    stakeholderId = person.id;
-    replyId = turnId;
-    selectDialogue(person, student, student?.id ?? turnId, text);
 
     function present(nodes, look) {
       pendingScene = undefined;
@@ -164,21 +159,27 @@ export function createInterviewStage(root, media, ended, sceneChanged) {
       portrait.show(person, text, gesture, emotion, look, expression);
       part('name').textContent = person.name;
       part('role').textContent = person.role;
-      captions.reflect(playbackState, true);
-      if (request.focusReading && document.activeElement === cc) captions.focusReading();
+      selectDialogue(person, turnId, request.student, text);
+      if (request.focusReading && document.activeElement === cc) focusExchange(request.autoplay);
       fitBadges();
       if (changed) sceneChanged();
-      updatePortrait(playbackState);
-      renderNotice();
-      if (request.autoplay && playbackState.phase === 'idle' && playbackState.available) playback.replay();
+      if (request.autoplay && playbackState.available) playback.replay();
     }
-    if (!pendingScene) present(ready.nodes, ready.look);
-    else void prepare(person, 'auto').then(([nodes, look]) => {
+    if (!pendingScene) return present(ready.nodes, ready.look);
+    // Keep the transcript with its speaker. On first load it can be read before any face appears.
+    portrait.rest();
+    if (visibleScene) playback.stop();
+    else selectDialogue(person, turnId, student, text);
+    return prepare(person, 'auto').then(([nodes, look]) => {
       if (pendingScene === request) present(nodes, look);
     });
   }
 
   function setStudentVoice(voice) {
+    if (pendingScene) {
+      if (pendingScene.student) pendingScene.student = {...pendingScene.student, voice};
+      return;
+    }
     if (!questionId) return;
     const cue = speechCue(media, `student/${voice}/${questionId}`, 'student');
     captions.retimeQuestion(cue.timings);
@@ -211,5 +212,6 @@ export function createInterviewStage(root, media, ended, sceneChanged) {
     portrait.destroy();
   }
   return { show, preload, setStudentVoice, setAmbientMotion: portrait.setAmbientMotion, stop, focusExchange,
+    get loading() { return Boolean(pendingScene); },
     position:playback.position, seek:playback.seek, setSeekNotice, destroy };
 }
