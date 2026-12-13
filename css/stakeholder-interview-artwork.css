@@ -11,10 +11,15 @@ html, .interview-portrait { height: 100%; margin: 0; overflow: hidden; backgroun
 .interview-portrait .song-hero-expression-seam { opacity: .78; }
 @media print { .interview-portrait { display: none; } }
 
-/* Local SVG coordinates put each leaf's pivot at its stem. Different
-   masses settle at different rates after the same gentle draft. */
-.vine-leaf, .cloud-bank { display: none; }
+/* The SVGs place each pivot at a stem, trunk or plume base. Keep decorative
+   motion on the scenery clock, including when the player samples dialogue. */
+.vine-leaf, .vine-shoot, .cloud-bank, .fir-tip, .dust-lift, .dust-skirt { display: none; }
 @media screen and (prefers-reduced-motion: no-preference) {
+  .vine-shoot {
+    display: inline;
+    transform-origin: 0 0;
+    animation: draft 11.8s ease-in-out -1.7s infinite;
+  }
   .vine-leaf {
     display: inline;
     transform-origin: 0 0;
@@ -22,24 +27,115 @@ html, .interview-portrait { height: 100%; margin: 0; overflow: hidden; backgroun
   }
   .vine-leaf.light-tip { animation-duration: 6.3s; animation-delay: -3.2s; }
   .vine-leaf.sheltered { animation-duration: 10.9s; animation-delay: -7.2s; }
+  /* A little spring after the stem bends. The hanging tip follows last. */
+  .vine-shoot .vine-leaf { animation: draft 11.8s ease-in-out -1.48s infinite; }
+  .vine-shoot .light-tip { animation-delay: -1.24s; }
+  .vine-shoot .fold { animation: leaf-sway 7.3s ease-in-out -4.2s infinite; }
   .cloud-bank {
     display: inline;
     animation: cloud-passage 37s linear -12s infinite;
   }
   .cloud-bank.high { animation-duration: 58s; animation-delay: -39s; }
+  /* Seattle's rain blows left. On Mars the dust trails off to the right. */
+  #coast .cloud-bank { animation: squall 42s linear -12s infinite; }
+  #coast .cloud-bank.high { animation-duration: 65s; animation-delay: -42s; }
+  #coast .cloud-bank.low { animation-duration: 32s; animation-delay: -21s; }
+  .fir-tip, .rain-gust {
+    display: inline;
+    transform-origin: 0 0;
+    animation: cross-breeze 13.6s ease-in-out -1.8s infinite;
+  }
+  .fir-tip { --lean: -4deg; }
+  .fir-tip.east { animation-delay: -2.45s; --lean: -3deg; }
+  .fir-tip.west { animation-delay: -.9s; --lean: -5deg; }
+  .rain-gust { --lean: 0deg; --drift: -12px; animation-delay: -2.25s; }
+  /* Dark facets briefly cut across the light paths before the next
+     wave catches the skyline. Nearer gusts travel farther. */
+  .reflection { animation: broken-light 3.8s linear -1.2s infinite; }
+  .reflection.middle { animation-duration: 4.7s; animation-delay: -3.1s; }
+  .reflection.near { animation-duration: 5.3s; animation-delay: -.4s; }
+  .water-gust { animation: catspaw 9.6s linear -3.1s infinite; }
+  .water-gust.near { animation-duration: 8.4s; animation-delay: -6.2s; }
+  #habitat .cloud-bank.high { animation-duration: 35s; }
+  #habitat .cloud-bank.low { animation-duration: 21s; animation-delay: -6s; }
+  .dust-lift {
+    display: inline;
+    animation: updraft 5.6s linear -1.2s infinite;
+  }
+  .dust-lift.outer { animation-duration: 6.7s; animation-delay: -4.4s; }
+  .dust-skirt {
+    display: inline;
+    animation: dust-sweep 8.9s ease-out -3.8s infinite;
+  }
+}
+@keyframes draft {
+  0%, 100% { transform: rotate(-1deg); }
+  11% { transform: rotate(-2.8deg); }
+  23% { transform: rotate(5.3deg); }
+  34% { transform: rotate(-1.7deg); }
+  41% { transform: rotate(1.6deg); }
+  56% { transform: rotate(.3deg); }
+  72% { transform: rotate(-4.2deg); }
+  84% { transform: rotate(2.1deg); }
 }
 @keyframes leaf-sway {
   0%, 100% { transform: rotate(-2deg); }
-  28% { transform: rotate(4.5deg) scaleX(.96); }
-  47% { transform: rotate(.4deg); }
-  61% { transform: rotate(1.6deg) scaleX(.99); }
-  86% { transform: rotate(-3.8deg) scaleX(.97); }
+  22% { transform: rotate(6.5deg) scaleX(.91); }
+  37% { transform: rotate(-.8deg); }
+  49% { transform: rotate(2.2deg) scaleX(.96); }
+  77% { transform: rotate(-5.6deg) scaleX(.93); }
+  88% { transform: rotate(.7deg); }
+}
+@keyframes cross-breeze {
+  0%, 100% { transform: rotate(0); }
+  12%, 63% { transform: translateX(var(--drift, 0px)) rotate(var(--lean)); }
+  20%, 74% { transform: rotate(calc(var(--lean) * -.12)); }
+  31%, 52%, 80% { transform: rotate(calc(var(--lean) * .4)); }
+  39%, 86% { transform: rotate(calc(var(--lean) * .06)); }
+}
+@keyframes broken-light {
+  0% { transform: translate(3px, -1.8px); opacity: 0; }
+  23% { opacity: .95; }
+  51% { transform: translate(-.7px, 0); opacity: .44; }
+  73% { opacity: .88; }
+  100% { transform: translate(-3.6px, 2.6px); opacity: 0; }
+}
+@keyframes catspaw {
+  0% { transform: translate(50px, -2px); opacity: 0; }
+  18% { opacity: .64; }
+  42% { opacity: .43; }
+  64% { opacity: .82; }
+  100% { transform: translate(-76px, 4px); opacity: 0; }
 }
 /* Fade while travelling in one direction so there is no visible reset. */
+@keyframes squall {
+  0% { transform: translate(128px, -3px); opacity: 0; }
+  13% { opacity: .76; }
+  45% { opacity: .97; }
+  84% { opacity: .72; }
+  100% { transform: translate(-140px, 4px); opacity: 0; }
+}
 @keyframes cloud-passage {
   0% { transform: translate(-76px, 2px); opacity: 0; }
   16% { opacity: .62; }
   48% { opacity: .81; }
   81% { opacity: .6; }
   100% { transform: translate(76px, -2px); opacity: 0; }
+}
+/* The column bends with the painted vortex. A widening, cooler veil peels
+   off at the top while fresh dust is picked up at ground level. */
+@keyframes updraft {
+  0% { transform: translate(0, 0) scale(.52); opacity: 0; }
+  13% { transform: translate(2px, -7px) scale(.72); opacity: .9; }
+  26% { transform: translate(-1px, -15px) scale(.86); }
+  39% { transform: translate(-4px, -22px) scale(1.05); opacity: .74; }
+  54% { transform: translate(-1px, -30px) scale(1.23); }
+  72% { transform: translate(5px, -39px) scale(1.55); opacity: .44; }
+  100% { transform: translate(15px, -53px) scale(2.2); opacity: 0; }
+}
+@keyframes dust-sweep {
+  0% { transform: translate(-14px, 1px) scale(.34, .5); opacity: 0; }
+  21% { opacity: .85; }
+  62% { transform: translate(14px, -1px) scale(1.12, 1); opacity: .48; }
+  100% { transform: translate(43px, -3px) scale(1.65, 1.4); opacity: 0; }
 }

@@ -1,0 +1,17 @@
+<!-- Place the origin on a vine. The curved stem moves as a unit and the
+     individual blades flex about their petioles a little later. -->
+<g class="vine-shoot">
+  <path d="M0 0C-5 7-14 8-13 18S-12 32-16 37Q-20 43-17 51"
+        fill="none" stroke="#554419" stroke-width="1.35"/>
+  <path d="M.4 0C-4.6 7-13.6 8-12.6 18S-11.6 32-15.6 37Q-19.6 43-16.6 51"
+        fill="none" stroke="#e2b847" stroke-width=".54"/>
+  <g transform="translate(-13 16) rotate(48) scale(.96 .88)">
+    <use class="vine-leaf" href="#trailing-leaf"/>
+  </g>
+  <g transform="translate(-14 34) rotate(-27) scale(.84 .91)">
+    <use class="vine-leaf fold" href="#folded-leaf"/>
+  </g>
+  <g transform="translate(-17 51) rotate(17) scale(.71 .8)">
+    <use class="vine-leaf light-tip" href="#trailing-leaf"/>
+  </g>
+</g>

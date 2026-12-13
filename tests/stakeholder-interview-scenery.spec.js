@@ -5,7 +5,11 @@ const {enterInterview, portraitArtwork} = require('./helpers/stakeholder-intervi
 const mars = '/SEBook/interviews/mars-friends/';
 const concert = '/SEBook/interviews/concert-cues/';
 const animation = /\/scenes\/(?:motion\/[^/]+|opening\/[^/]+\/motion)\.svg$/;
-const seattleMotion = {ferry:'#ferry-crossing', rain:'.rain-sheet', clouds:'.cloud-bank', leaves:'.vine-leaf'};
+const seattleMotion = {
+  ferry:'#ferry-crossing', rain:'.rain-sheet', clouds:'.cloud-bank',
+  leaves:'.vine-leaf', vine:'.vine-shoot', treetops:'.fir-tip',
+  ripples:'.water-gust', reflections:'.reflection',
+};
 
 // The scenery lives in an SVG iframe. Its local matrices capture both CSS and
 // SVG animation independently of the briefing camera panning over the iframe.
@@ -242,29 +246,21 @@ test('pausing scenery holds the painted frame and resumes its motion in the brie
   const pause = page.getByRole('button', {name:'Pause scenery', exact:true});
   const play = page.getByRole('button', {name:'Play scenery', exact:true});
 
-  for (const live of [false, true]) {
-    if (live) await page.getByRole('button', {name:'Skip to interviews'}).click();
-    const scene = page.getByRole('region', {name:live ? 'Stakeholder reply' : 'Opening briefing'});
-    const layer = scene.locator('.interview-scene-motion');
-    await expect(layer).toBeVisible();
+  async function checkPauseAndResume(scene, selectors, readTime) {
+    const frame = scene.getByTitle('Background scenery');
+    await expect(frame).toBeVisible();
     await pause.click();
     await expect(play).toBeVisible();
-    await expect(layer).toBeVisible();
-    const frame = layer.getByTitle('Background scenery');
+    await expect(frame).toBeVisible();
     // A CSS pause takes effect on the SVG document's next painted frame.
     await frame.evaluate(async frame => {
       await Promise.all(frame.contentDocument.getAnimations().map(animation => animation.ready));
       await new Promise(resolve => frame.contentWindow.requestAnimationFrame(resolve));
     });
-    const selectors = live
-      ? {...seattleMotion, crests:'.wave-crest', rings:'.rain-rings ellipse'}
-      : {dust:'.drift', leaves:'.vine-leaf'};
-    const [held, ...paused] = await frame.evaluate(sampleScenery, {selectors, minFrames:3});
+    // Observe long enough to catch motion even at the slower dialogue cadence.
+    const [held, ...paused] = await frame.evaluate(sampleScenery, {selectors, minFrames:6, minDuration:250});
     for (const pose of paused) expect(pose).toEqual(held);
-    const time = () => frame.evaluate((frame, live) => {
-      const doc = frame.contentDocument;
-      return live ? doc.documentElement.getCurrentTime() : doc.querySelector('.drift').getAnimations()[0].currentTime;
-    }, live);
+    const time = () => frame.evaluate(readTime);
     const pausedTime = await time();
     await play.click();
     await expect.poll(time).toBeGreaterThan(pausedTime);
@@ -276,9 +272,22 @@ test('pausing scenery holds the painted frame and resumes its motion in the brie
     }
     await expect(pause).toBeVisible();
   }
+
+  const briefing = page.getByRole('region', {name:'Opening briefing'});
+  await checkPauseAndResume(briefing, {dust:'.drift', leaves:'.vine-leaf'},
+    frame => frame.contentDocument.querySelector('.drift').getAnimations()[0].currentTime);
+
+  await page.getByRole('button', {name:'Skip to interviews'}).click();
+  const stage = page.getByRole('region', {name:'Stakeholder reply'});
+  const sceneTime = frame => frame.contentDocument.documentElement.getCurrentTime();
+  await checkPauseAndResume(stage, {...seattleMotion, crests:'.wave-crest', rings:'.rain-rings ellipse'}, sceneTime);
+
+  await page.getByRole('button', {name:/^Noor Astronaut/}).click();
+  await expect(stage.getByText('Surface habitat on Mars', {exact:true})).toBeVisible();
+  await checkPauseAndResume(stage, {vortex:'.dust-lift', vine:'.vine-shoot', leaves:'.vine-leaf'}, sceneTime);
 });
 
-test('the portrait gets most frames while the ferry, rain, clouds and leaves move through the question and the reply', async ({page}) => {
+test('the portrait gets most frames while the ferry, weather and plants move through the question and the reply', async ({page}) => {
   await page.emulateMedia({reducedMotion:'no-preference'});
   await enterInterview(page, mars);
   const stage = page.getByRole('region', {name:'Stakeholder reply'});
@@ -355,6 +364,48 @@ test('reduced motion shows scenery as paused and loads only the still scenes', a
   await page.goto(concert);
   await expect(page.getByRole('button', {name:'Start briefing'})).toBeVisible();
   await expect(page.getByRole('button', {name:/scenery/i})).toHaveCount(0);
+});
+
+test('rain and water reflections stay behind the kitchen vine', async ({page}) => {
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.setViewportSize({width:1200, height:740});
+  await page.goto('/assets/stakeholder-interviews/scenes/motion/earth-kitchen.svg');
+  const vine = page.locator('.vine-shoot');
+  await expect(vine).toBeVisible();
+  // Freeze one gust with the trailing leaves across the city lights.
+  await page.evaluate(async () => {
+    document.documentElement.pauseAnimations();
+    document.documentElement.setCurrentTime(6.2);
+    await Promise.all(document.getAnimations().map(animation => {
+      animation.pause();
+      animation.currentTime = 6200;
+      return animation.ready;
+    }));
+    document.documentElement.style.backgroundColor = 'black';
+  });
+  const clip = await vine.boundingBox();
+  const pixels = async () => PNG.sync.read(await page.screenshot({clip})).data;
+  const scene = await pixels();
+  await vine.evaluate(group => { group.style.visibility = 'hidden'; });
+  const outdoors = await pixels();
+  await vine.evaluate(group => { group.style.visibility = 'visible'; });
+  await page.locator('.bay, .weather').evaluateAll(groups => {
+    for (const group of groups) group.style.visibility = 'hidden';
+  });
+  const onBlack = await pixels();
+  await page.evaluate(() => { document.documentElement.style.backgroundColor = 'white'; });
+  const onWhite = await pixels();
+
+  // Opaque interiors keep their color on either backing. Ignore antialiased edges.
+  let overlap = 0, leaked = 0;
+  for (let i = 0; i < scene.length; i += 4) {
+    const rgb = [i, i + 1, i + 2];
+    if (rgb.some(c => onBlack[c] !== onWhite[c]) || rgb.every(c => outdoors[c] < 12)) continue;
+    overlap++;
+    if (rgb.some(c => Math.abs(scene[c] - onBlack[c]) > 3)) leaked++;
+  }
+  expect(overlap, 'the vine covers outdoor light').toBeGreaterThan(0);
+  expect(leaked, 'rain and reflected light stay behind the leaves').toBe(0);
 });
 
 test('the moving Seattle ferry and its wake pass behind shoreline trees', async ({page}) => {

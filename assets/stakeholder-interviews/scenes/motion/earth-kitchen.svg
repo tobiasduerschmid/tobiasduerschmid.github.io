@@ -1,7 +1,7 @@
 ---
 ---
 <?xml-stylesheet type="text/css" href="../../../../css/stakeholder-interview-artwork.css"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 740" preserveAspectRatio="xMidYMid slice">
+<svg xmlns="http://www.w3.org/2000/svg" id="coast" viewBox="0 0 1200 740" preserveAspectRatio="xMidYMid slice">
   <title>Clouds and rain over Elliott Bay, ripples on the water, swaying leaves and steam from Ari’s coffee</title>
   <style>
     @media (prefers-reduced-motion: reduce), print { .weather, .harbour, .bay { display: none; } }
@@ -56,11 +56,48 @@
   <defs>
     {% include stakeholder-interview-vine.svg %}
     {% include stakeholder-interview-clouds.svg %}
+    <!-- Backlit lower edge of a rain cloud. Short, uneven wisps travel
+         faster than the storm bank above them. -->
+    <radialGradient id="sunset-edge">
+      <stop stop-color="#ffab87" stop-opacity=".55"/>
+      <stop offset=".5" stop-color="#ff967c" stop-opacity=".24"/>
+      <stop offset="1" stop-color="#d78380" stop-opacity="0"/>
+    </radialGradient>
+    <g id="scud" fill="url(#cloud-shadow)">
+      <ellipse cx="-50" cy="-4" rx="66" ry="10"/>
+      <ellipse cx="-21" cy="-7" rx="29" ry="12"/>
+      <ellipse cx="4" cy="-2" rx="47" ry="10"/>
+      <ellipse cx="38" cy="-6" rx="22" ry="8"/>
+      <ellipse cx="70" cy="-10" rx="51" ry="7"/>
+      <g fill="url(#sunset-edge)" opacity=".66">
+        <ellipse cx="-50" cy="1" rx="39" ry="4.2"/>
+        <ellipse cx="-28" cy="3" rx="15" ry="2.2"/>
+        <ellipse cx="-12" cy="4" rx="28" ry="4" transform="rotate(4 -12 4)"/>
+        <ellipse cx="14" cy="3" rx="22" ry="3.6"/>
+        <ellipse cx="49" cy="-4" rx="24" ry="3" transform="rotate(-6 49 -4)"/>
+      </g>
+    </g>
+    <!-- A pliable leader with successively longer sprays. Its base is
+         inside the dark crown of a fir on the near shore. -->
+    <filter id="soft-needles" x="-15" y="-40" width="30" height="45" filterUnits="userSpaceOnUse">
+      <feGaussianBlur stdDeviation=".55"/>
+    </filter>
+    <g id="fir-leader" fill="#111924" filter="url(#soft-needles)">
+      <path d="M-1 0L-.25-33L.25-36L1 0Z"/>
+      <path d="M0-33l-1.8 3.4 1.5-.8L0-28l-2.6 2 .7.1-1 .9L0-26l1.3 1.2 2.1.2L.3-28l.1-2.4 1.5 1.2Z
+               M0-25l-2.6 3-1.4-.1.9 1.1-2 .7 3.5-.2L0-22l1.6 1.8 3.5.2-1.8-1.3.4-.6-1.5.1Z
+               M0-21l-2.8 3.1-2 .8.6.5-2.2.4 2.3.7 4.1-2.1 2.2 1.9 2.5-.2 2.4-1-3.6-.4.7-.9-2.6-.2Z
+               M0-17l-3 3-2 .2.4 1-3.7.8 2.9.9-.3.8 3.3-1.1L0-14l3 2.3 3.4.6-.9-1 3.3-.3-4.2-1 .1-.9-1.5.3Z"/>
+      <path d="M0-12q-4 6-10 3l2 1.8-2.9.5 4.2.9L-3-7l3-2 4 2.4 4 1-1-.9 4-.3-3.7-1.4.6-1L5-8Z"/>
+      <path d="M-1-21l-3-2 .9 2-2 .8 3-.1M1-19l4-2-2 2 3 .3-4 .6M-2-13l-5-2 2 2-1 2 2-1M2-10l4-2-.5 1.5 3-.4-2.6 1.8Z"/>
+    </g>
     <!-- Keep the clouds above the Space Needle and behind Rainier. -->
     <clipPath id="rain-sky">
       <path d="M274 60 685 43V93L274 109Z M700 42 1112 22V77L700 93Z
-               M274 120 685 105V193H368L356 168 342 193H274Z
-               M700 104 1112 89V159L1020 128 972 131 916 150 831 195H700Z"/>
+               M274 120 685 105V222H363L365 205 373 201 369 198 361 195 359 180 356 179 355 195 346 197 341 201 350 205 352 222H274Z
+               M700 104 1112 89V181L1098 176 1090 177 1081 172 1072 171 1060 166
+               1051 158 1046 157 1039 159 1025 151 1018 149 1005 142 988 136 975 136 958 139
+               948 145 935 150 928 151 918 151 900 162 888 168 881 175 868 184 858 190 848 198 833 201 813 207H700Z"/>
     </clipPath>
 <clipPath id="glass"><path d="M274 60 685 43 685 93 274 109Z M700 42 1112 22 1112 77 700 93Z M274 120 685 105 685 411 274 431Z M700 104 1112 89 1112 390 700 410Z"/></clipPath>
 <linearGradient id="ferry-hull" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f4b52"/><stop offset="1" stop-color="#1d3238"/></linearGradient>
@@ -88,6 +125,28 @@
     <linearGradient id="vapour" x1="0" x2="0" y1="0" y2="-44" gradientUnits="userSpaceOnUse">
       <stop stop-color="#f1ece0" stop-opacity=".16"/><stop offset=".35" stop-color="#f7f1df" stop-opacity=".85"/><stop offset=".77" stop-color="#f5e9d2" stop-opacity=".72"/><stop offset="1" stop-color="#f3ebd8" stop-opacity="0"/>
     </linearGradient>
+    <!-- Keep the light paths below their sources. Several short wave
+         faces break each reflection, with longer faces nearer the viewer. -->
+    <radialGradient id="reflected-light">
+      <stop stop-color="#ffe9b6"/>
+      <stop offset=".42" stop-color="#ffc175" stop-opacity=".88"/>
+      <stop offset="1" stop-color="#ff9659" stop-opacity="0"/>
+    </radialGradient>
+    <g id="shimmer" fill="url(#reflected-light)">
+      <path fill="#192842" opacity=".52" d="M-9 1Q-3-.7 10 .5Q-2 2.4-9 1M-5 5Q0 3.6 8 5Q1 6.9-5 5M-14 12Q-7 9.8 4 11.3Q-6 13.3-14 12M-6 17Q0 15.6 14 16.8Q2 18.6-6 17Z"/>
+      <ellipse cx="1" rx="9" ry="1.45"/>
+      <ellipse cx="-2" cy="3.7" rx="6.4" ry="1.3"/>
+      <ellipse cx="-4" cy="10.3" rx="7" ry="1.58"/>
+      <ellipse cx="3" cy="15.8" rx="10" ry="1.74"/>
+      <path d="M-2 2.2h2.1m.9 0h2.6M.4 7h4M-5 9.6h3M-3 13.7h1m2 0h5.6" stroke="#ffe5ac" stroke-opacity=".84" stroke-width=".93" stroke-linecap="round"/>
+    </g>
+    <g id="wind-ripples">
+      <path fill="#142742" opacity=".5" d="M-71 0Q-52-4-12-1Q-40 1-71 0M-26 4Q-6 1 39 4Q9 6-26 4M18-4Q39-7 76-4Q53-2 18-4M-4 10Q25 7 56 9Q34 11-4 10Z"/>
+      <g stroke-linecap="round" fill="none" stroke-opacity=".74">
+        <path stroke="#ccd8df" stroke-width=".82" d="M-57-1.7h5m4 0 11-.2M-39 1.1h2m4 0h5M-23-5h8M-9 2.9l15-.3m3 .1h5M27-5.7h4m3 0 6-.3M18 8h9m5-.1h5M48 .2h6"/>
+        <path stroke="#ed9976" stroke-width="1.1" d="M-64 3h6M-43-4h8M-31 7h12M-16 1h5M2-3h6M16 6h10M38 3h5M43-2h12"/>
+      </g>
+    </g>
   <clipPath id="bay-water"><rect x="-20" y="251" width="1040" height="80"/></clipPath>
   </defs>
   <g clip-path="url(#rain-sky)">
@@ -99,21 +158,48 @@
     <g class="cloud-bank">
       <use href="#rain-front" transform="translate(528 155) rotate(-3) scale(1.17 1.09)"/>
       <use href="#storm-bank" transform="translate(821 169) scale(-.77 .58)"/>
+      <use href="#storm-bank" transform="translate(299 147) rotate(-5) scale(.7 .61)"/>
+    </g>
+    <g class="cloud-bank low">
+      <use href="#scud" transform="translate(365 196) rotate(-3)"/>
+      <use href="#scud" transform="translate(595 207) scale(-.84 .8)"/>
+      <use href="#scud" transform="translate(848 177) rotate(-8) scale(.81 .67)"/>
     </g>
   </g>
-  <g transform="translate(1131 191) rotate(34) scale(.91 1.05)">
-    <use class="vine-leaf sheltered" href="#folded-leaf"/>
-  </g>
-  <g transform="translate(1146 218) rotate(-23) scale(-.83 .96)">
-    <use class="vine-leaf" href="#trailing-leaf"/>
-  </g>
-  <g transform="translate(1142 314) rotate(39) scale(.85 .97)">
-    <use class="vine-leaf light-tip" href="#trailing-leaf"/>
-  </g>
   <!-- The moving water breaks the reflected light and stays behind the near shoreline. -->
-  <g class="bay" opacity=".60" clip-path="url(#glass)">
+  <g class="bay" opacity=".82" clip-path="url(#glass)">
     <g transform="translate(278 43) scale(.836 1)" mask="url(#behind-shore)">
       <g clip-path="url(#bay-water)">
+        <g class="water-gust">
+          <use href="#wind-ripples" transform="translate(176 275) scale(1 .77)"/>
+          <use href="#wind-ripples" transform="translate(712 269) scale(-1.26 .75)"/>
+          <use href="#wind-ripples" transform="translate(966 285) scale(.71)"/>
+        </g>
+        <g class="water-gust near">
+          <use href="#wind-ripples" transform="translate(68 296) scale(-1 .91)"/>
+          <use href="#wind-ripples" transform="translate(351 301) scale(1.32 1.14)"/>
+          <use href="#wind-ripples" transform="translate(855 303) scale(-1.45 1.21)"/>
+        </g>
+        <g class="reflection">
+          <use href="#shimmer" transform="translate(95 253) scale(1.16 .8)"/>
+          <use href="#shimmer" transform="translate(199 258) scale(-.62 .57)"/>
+          <use href="#shimmer" transform="translate(724 254) scale(-.89 .72)"/>
+          <use href="#shimmer" transform="translate(813 260) scale(.95 .78)"/>
+          <use href="#shimmer" transform="translate(925 253) scale(.65 .71)"/>
+        </g>
+        <g class="reflection middle">
+          <use href="#shimmer" transform="translate(97 269) scale(-1.23 1.15)"/>
+          <use href="#shimmer" transform="translate(129 256) scale(.68 .82)"/>
+          <use href="#shimmer" transform="translate(790 253) scale(.94 1.24)"/>
+          <use href="#shimmer" transform="translate(890 258) scale(-.8 .93)"/>
+          <use href="#shimmer" transform="translate(993 255) scale(-.9 .9)"/>
+        </g>
+        <g class="reflection near">
+          <use href="#shimmer" transform="translate(95 291) scale(1.35 1.25)"/>
+          <use href="#shimmer" transform="translate(725 272) scale(1.1 1.1)"/>
+          <use href="#shimmer" transform="translate(794 277) scale(-1.28 1.38)"/>
+          <use href="#shimmer" transform="translate(927 272) scale(-1.1 1.05)"/>
+        </g>
         <g id="wind-on-the-bay" fill="none" stroke-linecap="round">
           <g class="wave-crest tide-1">
             <path class="trough" d="M224.3 284.3q10.3 -1 24.5 -.4q-14.5 1 -24.5 .4zM813.3 297.1q16.3 -1.2 38.8 -.1q-22.9 1.4 -38.8 .1zM715.9 313.9q17.6 -1.5 41.9 .1q-24.7 1.8 -41.9 -.1zM972.5 257.4q5.8 -.6 13.8 -.4q-8.1 .3 -13.8 .4zM338.2 285.7q10.5 -1 25.1 -.6q-14.8 1.1 -25.1 .6zM808.6 256.2q4.6 -.5 10.9 -.3q-6.4 .3 -10.9 .3zM209.7 266.9q6.8 -.7 16.3 -.5q-9.6 .6 -16.3 .5zM408.8 311.3q23.2 -1.5 55.2 .2q-32.6 1.8 -55.2 -.2zM451.4 298.7q17.2 -1.3 41 -.2q-24.2 1.4 -41 .2zM393.6 299.2q11.4 -1.3 27.1 -.4q-16 1.4 -27.1 .4zM934.5 264q4.5 -.7 10.7 -.1q-6.3 .5 -10.7 .1zM679.4 291q13.9 -1.1 33.2 -.2q-19.6 1.2 -33.2 .2zM293.1 265.7q6.9 -.7 16.3 .1q-9.6 .5 -16.3 -.1zM410.2 315.2q21.5 -1.5 51.2 -.6q-30.2 1.9 -51.2 .6zM316.3 266.5q6.6 -.7 15.7 -.5q-9.3 .6 -15.7 .5zM258 280.7q15.3 -1 36.5 -.4q-21.5 .9 -36.5 .4zM424.5 301.5q17.5 -1.3 41.8 -.5q-24.7 1.5 -41.8 .5zM657.2 315.4q14.8 -1.5 35.2 -.4q-20.8 1.9 -35.2 .4zM497.6 262q6.6 -.6 15.8 .1q-9.3 .4 -15.8 -.1zM172 293.4q15.3 -1.2 36.5 -.4q-21.5 1.3 -36.5 .4zM61.9 324.1q28.4 -1.7 67.6 .1q-39.9 2.1 -67.6 -.1zM889.3 276.8q9.6 -.9 22.8 0q-13.4 .8 -22.8 0zM790.7 328.2q20 -1.8 47.6 -.6q-28.1 2.2 -47.6 .6zM575.8 296.2q19.7 -1.2 46.8 0q-27.6 1.4 -46.8 0zM528.4 317.7q20.5 -1.6 48.9 .2q-28.8 1.9 -48.9 -.2zM-2 276.6q8 -.9 19.1 -.4q-11.3 .8 -19.1 .4zM74.7 266.1q6.2 -.7 14.7 -.6q-8.7 .5 -14.7 .6zM72.7 302.9q12 -1.3 28.5 .3q-16.8 1.5 -28.5 -.3z"/>
@@ -169,10 +255,17 @@
       </g><g id="ferry" stroke-linejoin="round"><path d="M-22-0.8c12 1.1 30 0.8 45-1.3L19 2.2c-0.90.9-2 1.5-3.6 1.7l-29.60.8c-3.3-0.2-5.5-2.3-7.8-5.5z" fill="url(#ferry-hull)"/><path d="m-20.6-0.8 41.8-1.40.5 1.3-41.2 1.4z" fill="#2e7a5a"/><path d="m-18.2-1.2 2.6-4.9 30.2-0.8 4.4 4.6c-11.8 1.4-27 2-37.2 1.1z" fill="url(#ferry-cream)"/><path d="m-11.4-6.2 2.4-4 17.4-0.6 5.4 4.3z" fill="url(#ferry-cream)"/><path d="m-2-10.60.3-2.6 5.6-0.10.4 2.6z" fill="#3b4a51"/><path d="m-1.8-13.1 5.9-0.1v-0.8l-5.90.1z" fill="#1f282d"/><path d="m-14.2-4.3 26.8-0.8 1.6 1.9-29.10.8zM-7.6-9l13.8-0.5 1.9 2-16.90.6z" fill="#34505c"/><path d="M-13.3-3.6h1.4m1.6-0.1h1.4m1.6-0.1h1.4m1.6-0.1h1.4m1.6-0.1h1.4m1.6-0.1h1.4m1.6-0.1h1.4m1.6-0.1h1.4m1.6-0.1h1.4M-6-8.1h1.3m1.6-0.1h1.3m1.6-0.1h1.3m1.6-0.1h1.3m1.6-0.1h1.3" stroke="#ffc060" stroke-width="1"/><path d="M1-13.4v-2.6" stroke="#c5cdd0" stroke-width="0.5"/><circle cx="1" cy="-16.2" r="0.7" fill="#fff6dc"/></g></g></g>
     </g>
   </g>
+  <g clip-path="url(#glass)" opacity=".91">
+    <g transform="translate(374 351) scale(.71 .81)"><use class="fir-tip west" href="#fir-leader"/></g>
+    <g transform="translate(469 319) scale(.86 .96)"><use class="fir-tip" href="#fir-leader"/></g>
+    <g transform="translate(890 317) scale(.72 .87)"><use class="fir-tip east" href="#fir-leader"/></g>
+    <g transform="translate(1038 322) scale(.83 .75)"><use class="fir-tip east" href="#fir-leader"/></g>
+  </g>
   <g class="weather" opacity=".56">
     <g clip-path="url(#glass)">
       <!-- Moving sheets differ in spacing, wind angle, speed, and phase. The rectangle
            boundaries always remain outside all four panes; the wooden sash stays dry. -->
+      <g class="rain-gust">
       <g transform="skewX(-12)">
         <g class="rain-sheet"><animateTransform attributeName="transform" type="translate" from="0 0" to="0 109" dur="1.42s" begin="-.83s" repeatCount="indefinite"/><g fill="none" stroke="#e5ebe4" stroke-linecap="round"><path d="M303 -202v8M351 -149v12M450 -202v8M498 -149v12M597 -202v8M645 -149v12M744 -202v8M792 -149v12M891 -202v8M939 -149v12M1038 -202v8M1086 -149v12M1185 -202v8M303 -93v8M351 -40v12M450 -93v8M498 -40v12M597 -93v8M645 -40v12M744 -93v8M792 -40v12M891 -93v8M939 -40v12M1038 -93v8M1086 -40v12M1185 -93v8M303 16v8M351 69v12M450 16v8M498 69v12M597 16v8M645 69v12M744 16v8M792 69v12M891 16v8M939 69v12M1038 16v8M1086 69v12M1185 16v8M303 125v8M351 178v12M450 125v8M498 178v12M597 125v8M645 178v12M744 125v8M792 178v12M891 125v8M939 178v12M1038 125v8M1086 178v12M1185 125v8M303 234v8M351 287v12M450 234v8M498 287v12M597 234v8M645 287v12M744 234v8M792 287v12M891 234v8M939 287v12M1038 234v8M1086 287v12M1185 234v8M303 343v8M351 396v12M450 343v8M498 396v12M597 343v8M645 396v12M744 343v8M792 396v12M891 343v8M939 396v12M1038 343v8M1086 396v12M1185 343v8M303 452v8M351 505v12M450 452v8M498 505v12M597 452v8M645 505v12M744 452v8M792 505v12M891 452v8M939 505v12M1038 452v8M1086 505v12M1185 452v8" stroke-width=".87" opacity=".47"/><path d="M328 -179v6M351 -113v7M475 -179v6M498 -113v7M622 -179v6M645 -113v7M769 -179v6M792 -113v7M916 -179v6M939 -113v7M1063 -179v6M1086 -113v7M1210 -179v6M328 -70v6M351 -4v7M475 -70v6M498 -4v7M622 -70v6M645 -4v7M769 -70v6M792 -4v7M916 -70v6M939 -4v7M1063 -70v6M1086 -4v7M1210 -70v6M328 39v6M351 105v7M475 39v6M498 105v7M622 39v6M645 105v7M769 39v6M792 105v7M916 39v6M939 105v7M1063 39v6M1086 105v7M1210 39v6M328 148v6M351 214v7M475 148v6M498 214v7M622 148v6M645 214v7M769 148v6M792 214v7M916 148v6M939 214v7M1063 148v6M1086 214v7M1210 148v6M328 257v6M351 323v7M475 257v6M498 323v7M622 257v6M645 323v7M769 257v6M792 323v7M916 257v6M939 323v7M1063 257v6M1086 323v7M1210 257v6M328 366v6M351 432v7M475 366v6M498 432v7M622 366v6M645 432v7M769 366v6M792 432v7M916 366v6M939 432v7M1063 366v6M1086 432v7M1210 366v6M328 475v6M351 541v7M475 475v6M498 541v7M622 475v6M645 541v7M769 475v6M792 541v7M916 475v6M939 541v7M1063 475v6M1086 541v7M1210 475v6" stroke-width=".71" opacity=".39"/></g></g>
       </g>
@@ -181,6 +274,7 @@
       </g>
       <g transform="skewX(-15)">
         <g class="rain-sheet"><animateTransform attributeName="transform" type="translate" from="0 0" to="0 182" dur=".94s" begin="-.59s" repeatCount="indefinite"/><g><use href="#near-drop" transform="translate(344 -262) scale(.91 1.08)"/><use href="#near-drop" transform="translate(441 -346) scale(.83 .74)" opacity=".77"/><use href="#near-drop" transform="translate(505 -236) scale(1.06 1.15)"/><use href="#near-drop" transform="translate(600 -307) scale(.88 .91)" opacity=".81"/><use href="#near-drop" transform="translate(667 -262) scale(.91 1.08)"/><use href="#near-drop" transform="translate(764 -346) scale(.83 .74)" opacity=".77"/><use href="#near-drop" transform="translate(828 -236) scale(1.06 1.15)"/><use href="#near-drop" transform="translate(923 -307) scale(.88 .91)" opacity=".81"/><use href="#near-drop" transform="translate(990 -262) scale(.91 1.08)"/><use href="#near-drop" transform="translate(1087 -346) scale(.83 .74)" opacity=".77"/><use href="#near-drop" transform="translate(1151 -236) scale(1.06 1.15)"/><use href="#near-drop" transform="translate(1246 -307) scale(.88 .91)" opacity=".81"/><use href="#near-drop" transform="translate(344 -80) scale(.91 1.08)"/><use href="#near-drop" transform="translate(441 -164) scale(.83 .74)" opacity=".77"/><use href="#near-drop" transform="translate(505 -54) scale(1.06 1.15)"/><use href="#near-drop" transform="translate(600 -125) scale(.88 .91)" opacity=".81"/><use href="#near-drop" transform="translate(667 -80) scale(.91 1.08)"/><use href="#near-drop" transform="translate(764 -164) scale(.83 .74)" opacity=".77"/><use href="#near-drop" transform="translate(828 -54) scale(1.06 1.15)"/><use href="#near-drop" transform="translate(923 -125) scale(.88 .91)" opacity=".81"/><use href="#near-drop" transform="translate(990 -80) scale(.91 1.08)"/><use href="#near-drop" transform="translate(1087 -164) scale(.83 .74)" opacity=".77"/><use href="#near-drop" transform="translate(1151 -54) scale(1.06 1.15)"/><use href="#near-drop" transform="translate(1246 -125) scale(.88 .91)" opacity=".81"/><use href="#near-drop" transform="translate(344 102) scale(.91 1.08)"/><use href="#near-drop" transform="translate(441 18) scale(.83 .74)" opacity=".77"/><use href="#near-drop" transform="translate(505 128) scale(1.06 1.15)"/><use href="#near-drop" transform="translate(600 57) scale(.88 .91)" opacity=".81"/><use href="#near-drop" transform="translate(667 102) scale(.91 1.08)"/><use href="#near-drop" transform="translate(764 18) scale(.83 .74)" opacity=".77"/><use href="#near-drop" transform="translate(828 128) scale(1.06 1.15)"/><use href="#near-drop" transform="translate(923 57) scale(.88 .91)" opacity=".81"/><use href="#near-drop" transform="translate(990 102) scale(.91 1.08)"/><use href="#near-drop" transform="translate(1087 18) scale(.83 .74)" opacity=".77"/><use href="#near-drop" transform="translate(1151 128) scale(1.06 1.15)"/><use href="#near-drop" transform="translate(1246 57) scale(.88 .91)" opacity=".81"/><use href="#near-drop" transform="translate(344 284) scale(.91 1.08)"/><use href="#near-drop" transform="translate(441 200) scale(.83 .74)" opacity=".77"/><use href="#near-drop" transform="translate(505 310) scale(1.06 1.15)"/><use href="#near-drop" transform="translate(600 239) scale(.88 .91)" opacity=".81"/><use href="#near-drop" transform="translate(667 284) scale(.91 1.08)"/><use href="#near-drop" transform="translate(764 200) scale(.83 .74)" opacity=".77"/><use href="#near-drop" transform="translate(828 310) scale(1.06 1.15)"/><use href="#near-drop" transform="translate(923 239) scale(.88 .91)" opacity=".81"/><use href="#near-drop" transform="translate(990 284) scale(.91 1.08)"/><use href="#near-drop" transform="translate(1087 200) scale(.83 .74)" opacity=".77"/><use href="#near-drop" transform="translate(1151 310) scale(1.06 1.15)"/><use href="#near-drop" transform="translate(1246 239) scale(.88 .91)" opacity=".81"/><use href="#near-drop" transform="translate(344 466) scale(.91 1.08)"/><use href="#near-drop" transform="translate(441 382) scale(.83 .74)" opacity=".77"/><use href="#near-drop" transform="translate(505 492) scale(1.06 1.15)"/><use href="#near-drop" transform="translate(600 421) scale(.88 .91)" opacity=".81"/><use href="#near-drop" transform="translate(667 466) scale(.91 1.08)"/><use href="#near-drop" transform="translate(764 382) scale(.83 .74)" opacity=".77"/><use href="#near-drop" transform="translate(828 492) scale(1.06 1.15)"/><use href="#near-drop" transform="translate(923 421) scale(.88 .91)" opacity=".81"/><use href="#near-drop" transform="translate(990 466) scale(.91 1.08)"/><use href="#near-drop" transform="translate(1087 382) scale(.83 .74)" opacity=".77"/><use href="#near-drop" transform="translate(1151 492) scale(1.06 1.15)"/><use href="#near-drop" transform="translate(1246 421) scale(.88 .91)" opacity=".81"/></g></g>
+      </g>
       </g>
       <!-- Water on the near side of the view gathers and crawls down the glass much
            more slowly than the wind-driven rain behind it. -->
@@ -230,5 +324,19 @@
         <animate attributeName="opacity" values="0;.6;.47;0" keyTimes="0;.29;.7;1" dur="7.6s" begin="-5.7s" repeatCount="indefinite"/>
       </path>
     </g>
+  </g>
+  <!-- Inside the glass. Keep even the outermost leaves in front of the
+       rain, trees and reflected lights at the full extent of their swing. -->
+  <g transform="translate(1131 191) rotate(34) scale(.91 1.05)">
+    <use class="vine-leaf sheltered" href="#folded-leaf"/>
+  </g>
+  <g transform="translate(1146 218) rotate(-23) scale(-.83 .96)">
+    <use class="vine-leaf" href="#trailing-leaf"/>
+  </g>
+  <g transform="translate(1142 314) rotate(39) scale(.85 .97)">
+    <use class="vine-leaf light-tip" href="#trailing-leaf"/>
+  </g>
+  <g transform="translate(1138 249) rotate(20) scale(1.03 1.16)">
+    {% include stakeholder-interview-shoot.svg %}
   </g>
 </svg>
