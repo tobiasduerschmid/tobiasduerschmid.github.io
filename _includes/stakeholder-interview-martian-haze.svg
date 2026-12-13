@@ -1,0 +1,13 @@
+<!-- Narrow streaks of suspended dust, backlit above the canyon rim. -->
+<radialGradient id="dust-light">
+  <stop stop-color="#ffbc8a" stop-opacity=".46"/>
+  <stop offset=".48" stop-color="#f49873" stop-opacity=".29"/>
+  <stop offset="1" stop-color="#cc795f" stop-opacity="0"/>
+</radialGradient>
+<g id="high-dust" fill="url(#dust-light)">
+  <ellipse cx="-36" cy="1.6" rx="49" ry="5.9"/>
+  <ellipse cx="-14" cy="-2" rx="26" ry="3.9"/>
+  <ellipse cx="23" cy="-1.8" rx="66" ry="4.8" transform="rotate(-2 23 -1.8)"/>
+  <ellipse cx="9" cy="5.2" rx="36" ry="2.8"/>
+  <ellipse cx="61" cy="-7" rx="47" ry="1.7"/>
+</g>

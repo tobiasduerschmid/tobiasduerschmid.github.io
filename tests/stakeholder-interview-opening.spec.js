@@ -80,8 +80,30 @@ test('data saver downloads only the 4K scenes the learner visits', async ({page}
   expect(paintings).toEqual([first.artwork + '/3840.webp', second.artwork + '/3840.webp']);
 });
 
+async function breakfastPainting(page) {
+  const {scenario} = await (await page.request.get(mars + 'scenario.json')).json();
+  await page.goto(mars);
+  const opening = page.getByRole('region', {name:'Opening briefing'});
+  await opening.getByRole('button', {name:'Next scene'}).click();
+  const frame = painting(opening, scenario.opening.beats[1]);
+  await expect(frame).toBeVisible();
+  return frame;
+}
+
 test.describe('briefing camera on a high-density display', () => {
   test.use({deviceScaleFactor:1.5, reducedMotion:'no-preference'});
+
+  test('when the whole painting height is visible, scene two pans across the cropped sides without further zoom', async ({page}) => {
+    await page.setViewportSize({width:1024, height:1850});
+    const frame = await breakfastPainting(page);
+    await holdCamera(frame, false);
+    const start = await frame.boundingBox();
+    await holdCamera(frame, true);
+    const end = await frame.boundingBox();
+    expect(Math.abs(end.x - start.x)).toBeGreaterThan(15);
+    expect(end.height).toBeCloseTo(start.height, 0);
+    expect((await overhang(frame)).spare).toBeCloseTo(0, 0);
+  });
 
   test('the camera keeps 4K paintings sharp at native size and can zoom on smaller screens', async ({page}) => {
     await page.setViewportSize({width:1280, height:720});
@@ -143,6 +165,22 @@ test.describe('authored camera moves in the Mars briefing', () => {
     const rest = await overhang(frame);
     expect(rest.above).toBeLessThan(rest.spare * 0.08);
   });
+
+  for (const viewport of [{width:1280, height:720}, {width:390, height:844}]) {
+    test(`scene two pans down from the Martian window to breakfast at ${viewport.width}px`, async ({page}) => {
+      await page.emulateMedia({reducedMotion:'no-preference'});
+      await page.setViewportSize(viewport);
+      const frame = await breakfastPainting(page);
+      await holdCamera(frame, false);
+      const start = await overhang(frame);
+      await holdCamera(frame, true);
+      const end = await overhang(frame);
+      // Travel between opposite edges, even when the stage is taller than the artwork.
+      expect(start.above).toBeCloseTo(0, 0);
+      expect(end.above - start.above).toBeGreaterThan(15);
+      expect(Math.abs(end.spare - end.above)).toBeLessThan(end.spare * .1);
+    });
+  }
 
   test('with reduced motion the shot simply rests on its focal point', async ({page}) => {
     await page.emulateMedia({reducedMotion:'reduce'});

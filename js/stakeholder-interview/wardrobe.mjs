@@ -1,25 +1,14 @@
-import { detailHands } from './hands.mjs';
+import { castPaint } from '../song-video/cast-paint.mjs';
+import { detailHands } from '../song-video/articulated-hands.mjs';
 
 // Interview-size cloth detail. All coordinates are in the cast's rest pose.
 // The actor owns the transforms, joint clips, hand shapes and moving shadows.
 const svg = (tag, attributes, parent) => window.SongKit.svg(tag, attributes, parent);
-let serial = 0;
 
 function materials(figure, fleece, tailored) {
-  const defs = svg('defs', {}, figure);
-  const prefix = 'mars-cloth-' + ++serial + '-';
-  function gradient(kind, name, geometry, stops) {
-    const id = prefix + name;
-    const ramp = svg(kind, { id, ...geometry }, defs);
-    for (const [offset, color, opacity = 1] of stops) {
-      svg('stop', { offset, 'stop-color': color, 'stop-opacity': opacity }, ramp);
-    }
-    return 'url(#' + id + ')';
-  }
-  const halo = (name, color) => gradient('radialGradient', name, {}, [
-    [0, color, .9], [.46, color, .42], [1, color, 0],
-  ]);
-  detailHands(figure, { defs, prefix, gradient, halo });
+  const paint = castPaint(figure);
+  detailHands(figure, paint);
+  const {defs, prefix, gradient, halo} = paint;
   if (!tailored) return;
   const light = 'var(--oc-cloth-light)';
   const shade = 'var(--oc-occlusion)';
@@ -149,14 +138,14 @@ function sleeves(figure, paint) {
   lobe(upper, paint.shine, 109, 114, 5, 26, -6, .23);
   drape(upper, paint, [
     [107, 103, 9, 2.3, 62, .42], [111, 121, 10, 2.7, -57, .45],
-    [105, 125, 10, 2.1, 31, .56], [112, 129, 8, 1.9, -34, .73],
-    [107, 133, 8, 1.6, 16, .49],
+    [105, 125, 10, 2.1, 31, .4], [112, 129, 8, 2.3, -34, .39],
+    [107, 133, 8, 1.9, 16, .22],
   ]);
   const fore = svg('g', { id: paint.prefix + 'fore' }, paint.defs);
   lobe(fore, paint.shine, 111, 152, 4, 18, -2, .32);
   lobe(fore, paint.shadow, 105, 153, 3, 16, -4, .47);
   drape(fore, paint, [
-    [111, 145, 8, 2, -18, .55], [105, 147, 7, 1.6, 13, .54],
+    [111, 145, 8, 2.3, -18, .29], [105, 147, 7, 1.9, 13, .31],
     [112, 154, 7, 2.8, -45, .33], [108, 158, 7, 1.5, 24, .59],
     [113, 162, 7, 2.1, -23, .65], [109, 166, 8, 1.3, 17, .76],
   ]);
@@ -179,7 +168,6 @@ export function detailWardrobe(figure, stakeholder) {
   if (!figure.classList.contains('oc-art--close-up') || !figure.classList.contains('oc-art--hero')) return;
   const fleece = stakeholder.cast === 'casual-hoodie';
   const crew = stakeholder.cast === 'flight-crew';
-  figure.dataset.interviewHands = '';
   const paint = materials(figure, fleece, fleece || crew);
   if (!paint) return;
   figure.dataset.interviewCostume = stakeholder.cast;

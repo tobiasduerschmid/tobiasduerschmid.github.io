@@ -63,6 +63,8 @@ export function createOpeningArt(scene, shots, showScenery) {
     const next = camera?.querySelector('.interview-opening__set');
     cameraSize.disconnect();
     if (next?.currentSrc && new URL(next.currentSrc).pathname.endsWith('.webp')) {
+      // The pan margin sizes the image itself. Set it before observing that size.
+      camera.style.setProperty('--opening-native-height', next.naturalHeight / window.devicePixelRatio + 'px');
       const box = 'devicePixelContentBoxSize' in ResizeObserverEntry.prototype ? 'device-pixel-content-box' : 'content-box';
       cameraSize.observe(next, {box});
     }

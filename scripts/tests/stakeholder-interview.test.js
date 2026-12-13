@@ -298,6 +298,40 @@ test('an optional actor direction is checked for introductions and individual re
     assert.throws(() => new Interview(scenario), /unknown emotion/);
   }
 });
+
+test('visual directions require unambiguous words, a recognized face, a degree and an optional focus', async () => {
+  const {Interview} = await model;
+  const scenario = clinic();
+  const person = scenario.stakeholders[0], turn = person.turns[0];
+  const cue = {face:'wistful',strength:.3,focus:'recall'};
+  person.introExpressions = {'I sent it.':cue};
+  turn.reply = 'I was there. I saw it.';
+  turn.expressions = {'I was':cue,'I saw':{face:'earnest',strength:1.5}};
+  assert.doesNotThrow(() => new Interview(scenario));
+  for (const bad of [null, [], {'I':cue}, {'absent':cue}, {'I was':cue,'was there':cue},
+    ...[{face:'unknown'},{focus:'missing'},{strength:.29},{strength:1.51},{strength:'1'},{strength:NaN},
+      {strength:undefined},{face:null},{strenght:1}].map(change => ({'I was':{...cue,...change}}))]) {
+    turn.expressions = bad;
+    assert.throws(() => new Interview(scenario), /incident: expression/);
+  }
+  delete turn.expressions;
+  person.introExpressions = {'Not in this greeting':cue};
+  assert.throws(() => new Interview(scenario), /nurse: expression/);
+});
+
+test('a counting gesture names one unambiguous phrase and uses one to four fingers', async () => {
+  const {Interview} = await model;
+  const scenario = clinic();
+  const turn = scenario.stakeholders[0].turns[0];
+  turn.reply = 'One sample here and four samples there.';
+  turn.counts = {'One sample': 1, 'four samples': 4};
+  assert.doesNotThrow(() => new Interview(scenario));
+  for (const counts of [null, ['One'], {missing:1}, {sample:1}, {One:0}, {One:1.5}, {One:5}]) {
+    turn.counts = counts;
+    assert.throws(() => new Interview(scenario), /count/);
+  }
+});
+
 const debriefed = () => ({...clinic(), debrief: [
   {id: 'checked', question: 'Whose account did you check?'},
   {id: 'next', question: 'What would you ask next?', probe: 'Why that?'}]});

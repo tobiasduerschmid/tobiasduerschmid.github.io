@@ -10,3 +10,36 @@ html, .interview-portrait { height: 100%; margin: 0; overflow: hidden; backgroun
 .interview-portrait .song-hero-expression-mouth .song-hero-expression-edge { stroke: none; }
 .interview-portrait .song-hero-expression-seam { opacity: .78; }
 @media print { .interview-portrait { display: none; } }
+
+/* Local SVG coordinates put each leaf's pivot at its stem. Different
+   masses settle at different rates after the same gentle draft. */
+.vine-leaf, .cloud-bank { display: none; }
+@media screen and (prefers-reduced-motion: no-preference) {
+  .vine-leaf {
+    display: inline;
+    transform-origin: 0 0;
+    animation: leaf-sway 8.7s ease-in-out -1.1s infinite;
+  }
+  .vine-leaf.light-tip { animation-duration: 6.3s; animation-delay: -3.2s; }
+  .vine-leaf.sheltered { animation-duration: 10.9s; animation-delay: -7.2s; }
+  .cloud-bank {
+    display: inline;
+    animation: cloud-passage 37s linear -12s infinite;
+  }
+  .cloud-bank.high { animation-duration: 58s; animation-delay: -39s; }
+}
+@keyframes leaf-sway {
+  0%, 100% { transform: rotate(-2deg); }
+  28% { transform: rotate(4.5deg) scaleX(.96); }
+  47% { transform: rotate(.4deg); }
+  61% { transform: rotate(1.6deg) scaleX(.99); }
+  86% { transform: rotate(-3.8deg) scaleX(.97); }
+}
+/* Fade while travelling in one direction so there is no visible reset. */
+@keyframes cloud-passage {
+  0% { transform: translate(-76px, 2px); opacity: 0; }
+  16% { opacity: .62; }
+  48% { opacity: .81; }
+  81% { opacity: .6; }
+  100% { transform: translate(76px, -2px); opacity: 0; }
+}

@@ -1,6 +1,8 @@
+---
+---
 <?xml-stylesheet type="text/css" href="../../../../css/stakeholder-interview-artwork.css"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 740" preserveAspectRatio="xMidYMid slice">
-  <title>Rain falling over Elliott Bay, wave crests and raindrop rings on the water, and steam from Ari’s coffee</title>
+  <title>Clouds and rain over Elliott Bay, ripples on the water, swaying leaves and steam from Ari’s coffee</title>
   <style>
     @media (prefers-reduced-motion: reduce), print { .weather, .harbour, .bay { display: none; } }
     #ferry-crossing { animation: cross-inlet 64s linear -21.45s infinite; }
@@ -52,6 +54,14 @@
     }
   </style>
   <defs>
+    {% include stakeholder-interview-vine.svg %}
+    {% include stakeholder-interview-clouds.svg %}
+    <!-- Keep the clouds above the Space Needle and behind Rainier. -->
+    <clipPath id="rain-sky">
+      <path d="M274 60 685 43V93L274 109Z M700 42 1112 22V77L700 93Z
+               M274 120 685 105V193H368L356 168 342 193H274Z
+               M700 104 1112 89V159L1020 128 972 131 916 150 831 195H700Z"/>
+    </clipPath>
 <clipPath id="glass"><path d="M274 60 685 43 685 93 274 109Z M700 42 1112 22 1112 77 700 93Z M274 120 685 105 685 411 274 431Z M700 104 1112 89 1112 390 700 410Z"/></clipPath>
 <linearGradient id="ferry-hull" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f4b52"/><stop offset="1" stop-color="#1d3238"/></linearGradient>
 <linearGradient id="ferry-cream" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4efe2"/><stop offset="1" stop-color="#c9c6ba"/></linearGradient>
@@ -80,6 +90,26 @@
     </linearGradient>
   <clipPath id="bay-water"><rect x="-20" y="251" width="1040" height="80"/></clipPath>
   </defs>
+  <g clip-path="url(#rain-sky)">
+    <g class="cloud-bank high">
+      <use href="#storm-bank" transform="translate(357 86) scale(1.3 .84)"/>
+      <use href="#rain-front" transform="translate(756 132) rotate(-4)"/>
+      <use href="#storm-bank" transform="translate(978 51) scale(.83 .68)"/>
+    </g>
+    <g class="cloud-bank">
+      <use href="#rain-front" transform="translate(528 155) rotate(-3) scale(1.17 1.09)"/>
+      <use href="#storm-bank" transform="translate(821 169) scale(-.77 .58)"/>
+    </g>
+  </g>
+  <g transform="translate(1131 191) rotate(34) scale(.91 1.05)">
+    <use class="vine-leaf sheltered" href="#folded-leaf"/>
+  </g>
+  <g transform="translate(1146 218) rotate(-23) scale(-.83 .96)">
+    <use class="vine-leaf" href="#trailing-leaf"/>
+  </g>
+  <g transform="translate(1142 314) rotate(39) scale(.85 .97)">
+    <use class="vine-leaf light-tip" href="#trailing-leaf"/>
+  </g>
   <!-- The moving water breaks the reflected light and stays behind the near shoreline. -->
   <g class="bay" opacity=".60" clip-path="url(#glass)">
     <g transform="translate(278 43) scale(.836 1)" mask="url(#behind-shore)">

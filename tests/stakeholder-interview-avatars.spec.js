@@ -151,7 +151,13 @@ test('Mars keeps the speaker and dialogue when a close-up cannot load, and recov
   for (const person of [noor, ari]) {
     await page.getByRole('button', {name:person.name + ' ' + person.role, exact:true}).click();
     await expect(stage.getByText(person.name, {exact:true})).toBeVisible();
-    await expect(portrait.locator('image')).toHaveAttribute('href', new RegExp('/' + person.id + '\\.webp$'));
+    await expect(portraitArtwork(stage).locator('[data-portrait-material]')).toHaveAttribute('data-portrait-material', person.id);
+    // A lit texture may already be composited into a local image.
+    await expect.poll(() => portrait.locator('image').evaluateAll(async images => {
+      if (images.length !== 1) return false;
+      try { await images[0].decode(); return true; } catch { return false; }
+    })).toBe(true);
+    await expect(portrait.locator('[clip-path] > [data-hero-eye-surface]')).toHaveCount(2);
     await expect(portrait.locator('.song-hero-expression-mouth')).toBeVisible();
   }
 });
@@ -249,6 +255,15 @@ test('pausing midway through a reply holds the speaker’s gesture', async ({ pa
   const paused = await head.evaluate(picture);
   expect(farthest(held, paused)).toBeLessThan(.05);
   expect(paused.lean).toBeCloseTo(held.lean, 4);
+  await page.evaluate(() => {
+    for (const hidden of [true,false]) {
+      Object.defineProperty(document, 'hidden', {configurable:true, value:hidden});
+      document.dispatchEvent(new Event('visibilitychange'));
+    }
+  });
+  const returned = await head.evaluate(picture);
+  expect(farthest(paused, returned)).toBeLessThan(.05);
+  expect(returned.lean).toBeCloseTo(paused.lean, 4);
 });
 
 for (const [scenarioId, first, second] of [

@@ -75,6 +75,10 @@ export function createSpeechPlayback(audio, changed) {
     const src = source ?? cues[index].src;
     currentSrc = src;
     publish('loading');
+    // Paused jumps use a local copy that the seek bar already fetched.
+    // With preload=none Firefox defers even the seek until playback,
+    // leaving the portrait and timed captions on different speakers.
+    audio.preload = source && paused ? 'metadata' : 'none';
     if (audio.getAttribute('src') !== src) audio.src = src;
     else if (audio.error) audio.load();
     // Some browsers reset the active rate when moving to another recording.

@@ -1,6 +1,6 @@
 // @ts-check
 const { test, expect } = require('@playwright/test');
-const { enterInterview } = require('./helpers/stakeholder-interview');
+const { enterInterview, portraitArtwork } = require('./helpers/stakeholder-interview');
 
 // The portrait is drawn in its own frame over the scene. An arm swung out
 // in a gesture must be cut only by the scene's edge, never by that frame's
@@ -10,6 +10,259 @@ const { enterInterview } = require('./helpers/stakeholder-interview');
 test.use({ reducedMotion: 'reduce', viewport: { width: 1440, height: 900 } });
 
 const GESTURES = [['chest', 'left'], ['shrug', undefined], ['reassure', 'right'], ['finger', 'right'], ['temple', 'right']];
+
+async function marsPortrait(page) {
+  await enterInterview(page, '/SEBook/interviews/mars-friends/');
+  const head = portraitArtwork(page).getByTestId('song-hero-head');
+  await expect(head).toBeVisible();
+  await page.getByLabel('Read dialogue aloud').uncheck();
+  return selectMarsPortrait(page, 'Noor');
+}
+
+async function selectMarsPortrait(page, speaker) {
+  // Keep the next real figure so the test can pose both arms synchronously
+  // without relying on any particular line of dialogue or playback speed.
+  const portrait = await page.evaluateHandle(() => {
+    const cast = window.OperaCast, build = cast.buildFigure;
+    const next = {};
+    cast.buildFigure = (...args) => {
+      cast.buildFigure = build;
+      next.actor = build(...args);
+      return next.actor;
+    };
+    return next;
+  });
+  await page.getByRole('button', {name:new RegExp('^' + speaker + ' ')}).click();
+  await expect(page.locator('[data-stage-name]')).toHaveText(speaker);
+  return portrait;
+}
+
+test('an extended Mars hand measures just under one face width from wrist to fingertips', async ({page}) => {
+  const first = await marsPortrait(page);
+  for (const speaker of ['Noor','Val','Ari']) {
+    const portrait = speaker === 'Noor' ? first : await selectMarsPortrait(page, speaker);
+    const lengths = await portrait.evaluate(({actor}) => {
+      const {HEAD, REST} = window.OperaCast;
+      const samples = [];
+      // Upright fingers let us read the visible tip directly, including
+      // the hand's own scale but excluding its shadows and cuff.
+      for (const shape of ['open','flat','point']) {
+        actor.pose({...REST, left:[38,180], right:[38,180], leftHand:0, rightHand:0,
+          leftGrip:0, rightGrip:0, leftRoll:1, rightRoll:1, leftCount:4,
+          leftShape:shape, rightShape:shape}, 0, 0, 0);
+        for (const side of ['left','right']) {
+          const {hand, limbFill} = actor.arms[side];
+          const skin = [...hand.querySelectorAll('.oc-skin')].map(path => path.getBoundingClientRect());
+          const tip = Math.min(...skin.filter(box => box.width).map(box => box.top));
+          const wrist = hand.getScreenCTM().f;
+          const {a,b} = limbFill.getScreenCTM();
+          samples.push({side, shape, ratio:(wrist-tip)/(HEAD.width * Math.hypot(a,b))});
+        }
+      }
+      return samples;
+    });
+    for (const {side, shape, ratio} of lengths) {
+      const label = [speaker,side,shape].join(' ');
+      expect(ratio, label).toBeGreaterThan(.82);
+      expect(ratio, label).toBeLessThan(1);
+    }
+  }
+});
+
+test('reaching forward shortens each sleeve to the wrist without shrinking the hand', async ({ page }) => {
+  const portrait = await marsPortrait(page);
+  const depth = .35;
+  const samples = await portrait.evaluate(measureForearms, depth);
+  for (const {side, frames} of samples) {
+    const [flat, forward, reset] = frames;
+    expect(forward.length, side + ' projected elbow to wrist').toBeCloseTo(flat.length * (1-depth), 1);
+    expect(forward.width, side + ' hand width').toBeCloseTo(flat.width, 1);
+    expect(forward.height, side + ' hand height').toBeCloseTo(flat.height, 1);
+    expect(forward.joined, side + ' sleeve ends under the cuff').toBe(true);
+    expect(reset, side + ' after seeking back').toEqual(flat);
+  }
+});
+
+function measureForearms({actor}, depth) {
+  const {REST, ELBOW} = window.OperaCast;
+  return ['left','right'].map(side => {
+    const {hand, limbFill} = actor.arms[side];
+    // A hanging upper arm fixes the elbow. A straight wrist keeps the
+    // hand's local y-axis aligned with the forearm through the cuff.
+    const pose = {...REST, [side]:[0,90], [side+'Hand']:0, [side+'Shape']:'open'};
+    const frames = [0,depth,0].map(amount => {
+      actor.pose({...pose, [side+'Depth']:amount}, 0, 0, 0);
+      const local = DOMMatrix.fromMatrix(limbFill.getScreenCTM()).inverse().multiply(hand.getScreenCTM());
+      const length = Math.hypot(local.e - ELBOW[0], local.f - ELBOW[1]);
+      const sleeve = y => limbFill.isPointInFill(new DOMPoint(0,y).matrixTransform(local));
+      const {width, height} = hand.getBoundingClientRect();
+      return {length, width, height, joined:sleeve(-3) && !sleeve(3)};
+    });
+    return {side, frames};
+  });
+}
+
+test('both Mars hands curl independently and keep fingers, thumbs and cuffs aligned through a seek', async ({ page }) => {
+  const portrait = await marsPortrait(page);
+  for (const {shape, bend, side, other, poses} of fingerCurls()) {
+    const hands = await portrait.evaluate(measureHands, poses);
+    const frames = hands.map(pair => ({hand:pair[side], other:pair[other]}));
+    const label = `${side} ${shape} at ${bend}°`;
+    const [extended, midway, curled, replay] = frames;
+    expect(extended.hand.reach - curled.hand.reach, label + ' visible curl').toBeGreaterThan(1);
+    expect(midway.hand.reach, label).toBeLessThan(extended.hand.reach);
+    expect(midway.hand.reach, label).toBeGreaterThan(curled.hand.reach);
+    expect(replay, label + ' after seeking back').toEqual(extended);
+    for (const {hand, other} of frames) {
+      expect(other, label + ' leaves the other hand still').toEqual(extended.other);
+      expect(hand.joined, label + ' has a continuous wrist').toBe(true);
+      if (shape === 'point') expect(hand.fingers, label + ' extends only the index').toBe(1);
+      if (shape === 'open' || shape === 'flat') {
+        expect(hand.fingers, label + ' has four distinct fingers past the thumb').toBe(4);
+        expect(hand.thumb, label + ' thumb side').toBe((side === 'right' ? 1 : -1) * (shape === 'open' ? 1 : -1));
+      }
+    }
+  }
+});
+
+function* fingerCurls() {
+  for (const shape of ['rest','open','flat','point']) {
+    for (const bend of [-55,65]) {
+      const pose = {leftHand:bend, rightHand:bend, leftShape:shape, rightShape:shape, leftGrip:0, rightGrip:0};
+      for (const [side, other] of [['left','right'], ['right','left']]) {
+        const poses = [0, .5, 1, 0].map(grip => ({...pose, [side+'Grip']:grip}));
+        yield {shape, bend, side, other, poses};
+      }
+    }
+  }
+}
+
+test('each hand shows one through four raised fingers and restores the same count when seeking back', async ({ page }) => {
+  const portrait = await marsPortrait(page);
+  const counts = [[1,4], [2,4], [3,3], [4,2], [4,1]];
+  const poses = counts.map(([leftCount, rightCount]) => ({
+    leftShape:'point', rightShape:'point', leftGrip:.1, rightGrip:.1,
+    leftRoll:1, rightRoll:1, leftCount, rightCount,
+  }));
+  const frames = await portrait.evaluate(measureHands, [...poses, ...poses.slice(0,-1).reverse()]);
+  for (const [i, [left, right]] of counts.entries()) {
+    expect(frames[i].left.fingers, 'left hand at step ' + i).toBe(left);
+    expect(frames[i].right.fingers, 'right hand at step ' + i).toBe(right);
+    if (i < counts.length-1) expect(frames.at(-1-i), 'seeking back to step ' + i).toEqual(frames[i]);
+  }
+});
+
+test('both hands turn thumb-first so the fingertips curl inward halfway to palm-up', async ({ page }) => {
+  const portrait = await marsPortrait(page);
+  for (const shape of ['open', 'point']) {
+    const poses = [0, 1].map(grip => ({
+      leftShape:shape, rightShape:shape, leftRoll:.5, rightRoll:.5, leftGrip:grip, rightGrip:grip,
+    }));
+    const [extended, curled] = await portrait.evaluate(measureHands, poses);
+    // The arm names refer to the screen. In the upright wrist frame the
+    // screen-right palm faces left at half turn, and its partner faces right.
+    for (const side of ['left', 'right']) {
+      const inward = side === 'left' ? 1 : -1;
+      const label = side + ' ' + shape;
+      expect(extended[side].thumb, label + ' thumb leads the turn').toBe(inward);
+      const travel = curled[side].tipX - extended[side].tipX;
+      expect(inward * travel, label + ' fingertips bend toward the palm').toBeGreaterThan(1);
+    }
+  }
+});
+
+test('both hands turn through a solid side view without flipping or detaching from the cuff', async ({ page }) => {
+  const portrait = await marsPortrait(page);
+  for (const shape of ['open','flat','point']) {
+    const rest = {leftGrip:.33, rightGrip:.33};
+    const final = {...rest, leftShape:shape, rightShape:shape};
+    // Turn the two wrists in opposite directions so one cannot drive both.
+    const turn = t => ({...final, leftRoll:t, rightRoll:1-t});
+    const steps = 32;
+    const poses = Array.from({length:steps+1}, (_, i) => turn(i/steps));
+    const [relaxed, target, ...frames] = await portrait.evaluate(measureHands,
+      [rest, final, ...poses, turn(.5)]);
+    const replay = frames.pop();
+    for (const side of ['left','right']) {
+      const label = side + ' ' + shape;
+      const hands = frames.map(pair => pair[side]);
+      if (side === 'right') hands.reverse();
+      expect(hands[0], label + ' starts at rest').toEqual(relaxed[side]);
+      expect(hands.at(-1), label + ' reaches its original shape').toEqual(target[side]);
+      expect(hands[steps/2], label + ' after seeking back').toEqual(replay[side]);
+      checkTurn(hands, side, shape);
+    }
+  }
+});
+
+function checkTurn(hands, side, shape) {
+  const label = side + ' ' + shape;
+  const palmSide = side === 'right' ? 1 : -1;
+  const width = hand => hand.right - hand.left;
+  const rest = width(hands[0]);
+  expect(hands[0].thumb, label + ' resting thumb').toBe(-palmSide);
+  if (shape === 'open') {
+    expect(width(hands[(hands.length-1)/2]), label + ' turns edge-on').toBeLessThan(.8 * rest);
+    expect(hands.at(-1).thumb, label + ' upturned thumb').toBe(palmSide);
+  }
+  if (shape === 'point') {
+    expect(hands.at(-2).fingerWidth, label + ' fingers fold before contact').toBeLessThan(.6 * hands[0].fingerWidth);
+    expect(hands.at(-1).fingers, label + ' extends only the index').toBe(1);
+  }
+  for (const [i, hand] of hands.entries()) {
+    if (shape === 'flat') expect(hand.thumb, label + ' stays dorsal at step ' + i).toBe(-palmSide);
+    expect(hand.joined, label + ' cuff at step ' + i).toBe(true);
+    expect(hand.solid, label + ' palm stays opaque through the turn at step ' + i).toBe(true);
+    expect(width(hand), label + ' palm thickness at step ' + i).toBeGreaterThan(.25 * rest);
+    if (!i) continue;
+    const last = hands[i-1];
+    const step = Math.max(Math.abs(hand.left-last.left), Math.abs(hand.right-last.right), Math.abs(hand.reach-last.reach));
+    expect(step, label + ' contour at step ' + i).toBeLessThan(rest/4);
+  }
+}
+
+function measureHands({actor}, poses) {
+  function silhouette({hand, fore}) {
+    // Undo rotation and scale in the browser's rendered geometry, retaining
+    // the reflection of the whole arm as well as that of the hand itself.
+    const {c, d, e, f} = hand.getScreenCTM();
+    const upright = new DOMMatrix([d, -c, c, d, e, f]);
+    const mask = path => {
+      const local = DOMMatrix.fromMatrix(path.getScreenCTM()).inverse().multiply(upright);
+      return (x,y) => path.isPointInFill(new DOMPoint(x,y).matrixTransform(local));
+    };
+    const paths = [...hand.querySelectorAll('.oc-skin')].filter(path => path.getBoundingClientRect().width);
+    const reach = Math.max(...paths.map(path => path.getBBox().y + path.getBBox().height));
+    const fills = paths.map(mask);
+    const skin = (x,y) => fills.some(inside => inside(x,y));
+    // The thumb crosses the index in projection. Their outlines can
+    // cancel each other even while the outside silhouette looks right.
+    // A narrow strip inside the palm stays filled even when edge-on.
+    let solid = true;
+    for (let y=4; y<=10.5 && solid; y+=.5) {
+      for (let x=-1.8; x<=1.8 && solid; x+=.3) solid = skin(x,y);
+    }
+    const cuff = mask(fore.querySelector('.oc-cuff'));
+    const joined = cuff(0,-1) && [-3,0,3].every(x => [-1,0,1].every(y => skin(x,y)));
+    // Sample across the knuckles and the thumb in wrist units, independent of device pixels.
+    const across = Array.from({length:561}, (_, i) => i / 20 - 14);
+    const palm = across.filter(x => skin(x,11.5));
+    const thumb = Math.sign(palm[0] + palm.at(-1));
+    // Cross the fingers above the webs but before the curled little fingertip.
+    const row = across.map(x => skin(x,17.25));
+    const fingers = row.filter((filled, i) => filled && !row[i-1]).length;
+    const fingerWidth = row.filter(Boolean).length / 20;
+    // Follow the leading fingertip as a curl shortens its projected reach.
+    const tip = across.filter((x,i) => i % 5 === 0 && skin(x,reach-1));
+    const tipX = (tip[0] + tip.at(-1)) / 2;
+    return {joined, solid, fingers, fingerWidth, thumb, reach, tipX, left:palm[0], right:palm.at(-1)};
+  }
+  const base = {...window.OperaCast.REST, left:[10,105], right:[10,105]};
+  return poses.map(pose => {
+    actor.pose({...base, ...pose}, 0, 0, 0);
+    return {left:silhouette(actor.arms.left), right:silhouette(actor.arms.right)};
+  });
+}
 
 test('a gesturing arm stays inside the portrait frame, which only the scene may crop', async ({ page }) => {
   // Capture and compare all 130 poses, even on a software renderer.

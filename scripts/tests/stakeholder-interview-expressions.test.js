@@ -178,6 +178,118 @@ test('the eyes react before the torso, then relax while the speaker holds the th
   }
 });
 
+test('an established feeling carries into the first spoken frame and survives a seek', async () => {
+  const {expressionPose, performanceTrack} = await expressions;
+  const opening = expressionPose('gentle','hurt');
+  const at = performanceTrack([{time:0,face:'concerned'}], 'gentle', {opening});
+  assert.deepEqual(at(0),opening);
+  const firstWord = at(.13);
+  assert.ok(firstWord.smile < 0 && firstWord.misery > .5);
+  assert.ok(at(1).gaze < firstWord.gaze);
+  assert.deepEqual(at(.13),firstWord);
+});
+
+test('a chuckle starts in the eyes, carries through the shoulders and settles at different speeds', async () => {
+  const {performanceTrack} = await expressions;
+  const faces = [{time:0,face:'neutral'}];
+  const sound = {kind:'laugh',start:4,end:4.8,size:.6};
+  const at = performanceTrack(faces,'natural',{sounds:[sound]});
+  const base = at(3), first = at(4.12), peak = at(4.78);
+  const fraction = key => (first[key]-base[key])/(peak[key]-base[key]);
+  assert.ok(fraction('squeeze') > fraction('smile') && fraction('smile') > fraction('chest'));
+  assert.ok(at(5.36).chest > base.chest && at(5.36).smile === base.smile);
+  assert.deepEqual(at(6),base);
+  assert.deepEqual(at(4.12),first);
+});
+
+test('the listener anticipates a difficult answer near the end of either student recording', async () => {
+  const {expressionPose} = await expressions;
+  const {listeningAt} = await import('../../js/stakeholder-interview/portrait-body.mjs');
+  const hurt = expressionPose('gentle','hurt');
+  const bright = expressionPose('animated','excited');
+  assert.deepEqual(listeningAt(2,6,hurt),{});
+  assert.ok(listeningAt(5.8,6,hurt).inflection < 0);
+  assert.ok(listeningAt(5.8,6,bright).inflection > 0);
+  assert.ok(listeningAt(2.6,3,bright).nod > listeningAt(2.6,3,hurt).nod);
+  assert.deepEqual(listeningAt(1,Infinity,hurt),{});
+});
+
+test('the listener registers the setup on the selected voice and carries the reaction into the first word', async () => {
+  const {expressionPose, listeningPose, performanceTrack} = await expressions;
+  const {listeningAt} = await import('../../js/stakeholder-interview/portrait-body.mjs');
+  const waiting = expressionPose('animated','listening');
+  const answer = expressionPose('animated','hurt');
+  const react = (time, at) => listeningPose(waiting,answer,listeningAt(time,7,answer,at).anticipation);
+  assert.ok(react(2,2).misery > 0);
+  assert.deepEqual(react(2,3.5),waiting);
+  assert.ok(react(3.5,3.5).misery > 0);
+  assert.ok(react(4.4,3.5).smile < waiting.smile,'a difficult premise stays with the listener');
+  const opening = react(6.98,3.5);
+  assert.ok(opening.smile < .1 && opening.smile > answer.smile);
+  assert.equal(opening.open,0);
+  assert.equal(opening.gaze,waiting.gaze);
+  const at = performanceTrack([{time:0,face:'hurt'}],'animated',{opening});
+  assert.deepEqual(at(0),opening);
+  assert.ok(at(.42).misery > opening.misery);
+});
+
+test('a local feeling follows its recorded words, then releases to the continuing delivery even in a pause', async () => {
+  const {expressionCues, expressionTrack, expressionAt, faceWhileReading} = await cues;
+  const {performanceTrack} = await expressions;
+  const text = 'Before. I missed you. Then.';
+  const marks = [[0,0,.8],[8,1,1.3],[10,1.3,1.8],[17,1.8,2.1],[22,5,5.4]];
+  const direction = {face:'sad',strength:1.25,focus:'connect'};
+  const delivery = {delivery:'warm',phrasing:{'missed you.':'[thoughtful] missed you.'}};
+  const authored = expressionCues(text,{...delivery,expressions:{'I missed you.':direction}});
+  const options = {marks,length:text.length,duration:5.5};
+  const track = expressionTrack(authored,options);
+  const base = expressionTrack(expressionCues(text,delivery),options);
+  assert.deepEqual(faceWhileReading(authored,8,22),{face:'sad',strength:1.25});
+  assert.equal(expressionAt(track,.8).face,'warm');
+  assert.equal(expressionAt(track,1.9).face,'sad');
+  assert.equal(expressionAt(track,2.2).face,'thoughtful');
+  for (const style of ['natural','animated','gentle','composed']) {
+    const at = performanceTrack(track.faces,style,track);
+    const normal = performanceTrack(base.faces,style,base);
+    assert.deepEqual(at(.4),normal(.4));
+    const peak = at(1.9);
+    assert.ok(peak.smile < 0 && peak.misery > normal(1.9).misery);
+    assert.deepEqual(at(3.5),normal(3.5));
+    assert.deepEqual(at(1.9),peak,'seeking back keeps the same expression');
+  }
+});
+
+test('stronger feelings lead with the face and keep head travel restrained', async () => {
+  const {expressionPose} = await expressions;
+  const {lidPose} = await import('../../js/stakeholder-interview/portrait-features.mjs');
+  const pose = strength => expressionPose('animated','excited',strength);
+  const soft = pose(.65), regular = pose(1), strong = pose(1.3);
+  assert.ok(soft.brow < regular.brow && regular.brow < strong.brow);
+  assert.ok(strong.chest/regular.chest < strong.wide/regular.wide);
+  for (const side of [-1,1]) {
+    const opening = mood => {
+      const {inner, outer, lift} = lidPose(0,{...mood,down:0},side);
+      return inner+outer-1.95*lift;
+    };
+    assert.ok(opening(strong) > opening(regular));
+    assert.ok(opening(strong) > opening(expressionPose('animated','earnest')));
+  }
+});
+
+test('recalling a memory drops the eyes before the head and returns to the student within the phrase', async () => {
+  const {addressAt} = await import('../../js/stakeholder-interview/portrait-attention.mjs');
+  const at = (time,focus='recall') => addressAt([{start:2,end:3.7,focus,strength:1}],time,8,1);
+  assert.ok(at(2).down > at(2).nod);
+  assert.ok(at(2.35).down > 0 && at(2.35).look > 0);
+  assert.equal(at(2.35,'connect').down,0);
+  assert.ok(at(3.11).nod > 0 && at(3.11).down === 0);
+  assert.equal(at(3.65).look,0);
+  assert.equal(at(3.65).contact,1);
+  assert.equal(at(5).contact,0);
+  assert.equal(at(7.9).contact,1);
+  assert.equal(addressAt([],0,undefined,1).contact,1,'streaming before the duration is known');
+});
+
 test('a spoken accent follows the audible part of the word, with the brow leading the chin', async () => {
   const { phrasingTrack, phrasingAt } = await import('../../js/stakeholder-interview/portrait-phrasing.mjs');
   const cues = { faces:[], accents:[{time:1, lasts:.9, size:1}] };
@@ -198,6 +310,16 @@ test('a speaker takes a breath between phrases even when adjacent word marks inc
   assert.ok(phrasingAt(paused,1.32).inhale > .8);
   assert.equal(phrasingAt(phrasingTrack(track,words),1.32).inhale, 0);
   assert.equal(phrasingAt(paused,3).inhale, 0);
+});
+
+test('pausing between words lets the speaker settle and give a new point its own nod', async () => {
+  const {phrasingTrack, phrasingAt} = await import('../../js/stakeholder-interview/portrait-phrasing.mjs');
+  const track = {faces:[], accents:[{time:.25,lasts:.4,size:1.2},{time:1.85,lasts:.4,size:1}]};
+  const together = phrasingTrack(track, [[0,.7],[.7,1.8],[1.8,2.5]]);
+  const separate = phrasingTrack(track, [[0,.7],[1.8,2.5]]);
+  assert.ok(phrasingAt(separate,1.24).release > .8);
+  assert.ok(phrasingAt(separate,1.24).carry < phrasingAt(together,1.24).carry);
+  assert.ok(phrasingAt(separate,2.1).nod > phrasingAt(together,2.1).nod);
 });
 
 const text = 'Ugh. Okay. I waited. And then, nothing. Never sent it.';

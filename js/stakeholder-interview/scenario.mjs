@@ -37,7 +37,7 @@ export const interviewEmotions = Object.freeze({
 // costume or drawing technique. The sign of bias picks the leading side.
 export const expressionStyles = Object.freeze({
   natural:  { pace: 1,    brow: 1,    cheek: 1,    bias: 1,   tilt: 1 },
-  animated: { pace: 1.13, brow: 1.12, cheek: 1,    bias: 1.1, tilt: 1.06 },
+  animated: { pace: 1.13, brow: 1.12, cheek: 1,    bias: 1.1, tilt: 1.06, expressiveness: 1.12 },
   gentle:   { pace: .95,  brow: .94,  cheek: 1.12, bias: -.9, tilt: 1.12 },
   composed: { pace: .96,  brow: .86,  cheek: .94,  bias: .76, tilt: .82 },
 });
@@ -45,6 +45,34 @@ export const expressionStyles = Object.freeze({
 function validateEmotion(value, owner) {
   if (value !== undefined && (typeof value !== 'string' || !Object.hasOwn(interviewEmotions, value))) {
     throw new Error(owner + ': unknown emotion ' + value);
+  }
+}
+
+function validateExpressions(expressions, words, owner) {
+  if (expressions === undefined) return;
+  if (!expressions || typeof expressions !== 'object' || Array.isArray(expressions)) {
+    throw new Error(owner + ': expressions must map spoken phrases to directions');
+  }
+  const spans = [];
+  for (const [phrase, cue] of Object.entries(expressions)) {
+    const label = owner + ': expression on “' + phrase + '”';
+    const at = words.indexOf(phrase);
+    if (!phrase.trim() || at < 0 || at !== words.lastIndexOf(phrase)) {
+      throw new Error(label + ' needs the phrase exactly once');
+    }
+    const end = at + phrase.length;
+    if (spans.some(span => at < span.end && end > span.at)) throw new Error(label + ' overlaps another expression');
+    spans.push({at,end});
+    if (!cue?.face || Object.keys(cue).some(key => !['face','strength','focus'].includes(key))) {
+      throw new Error(label + ' expects face, strength and optional focus');
+    }
+    validateEmotion(cue.face, label);
+    if (!Number.isFinite(cue.strength) || cue.strength < .3 || cue.strength > 1.5) {
+      throw new Error(label + ' needs strength between 0.3 and 1.5');
+    }
+    if (cue.focus !== undefined && !['connect','recall'].includes(cue.focus)) {
+      throw new Error(label + ' needs focus connect or recall');
+    }
   }
 }
 
@@ -134,6 +162,7 @@ export function indexScenario(scenario) {
     }
     requireText(person, ['name', 'role', 'cast', 'voice', 'intro'], person.id);
     validateEmotion(person.introEmotion, person.id);
+    validateExpressions(person.introExpressions, person.intro, person.id);
     for (const problem of directionProblems({delivery:person.introDelivery, phrasing:person.introPhrasing}, person.intro)) {
       throw new Error(person.id + ': ' + problem);
     }
@@ -142,7 +171,21 @@ export function indexScenario(scenario) {
       uniqueId(turn, ids, person.id);
       requireText(turn, ['label', 'kind', 'reply'], turn.id);
       validateEmotion(turn.emotion, turn.id);
+      validateExpressions(turn.expressions, turn.reply, turn.id);
       if (turn.gesture && !interviewGestures.includes(turn.gesture)) throw new Error(turn.id + ': unknown gesture ' + turn.gesture);
+      if (turn.counts !== undefined) {
+        if (!turn.counts || typeof turn.counts !== 'object' || Array.isArray(turn.counts)) {
+          throw new Error(turn.id + ': counts must map spoken phrases to finger counts');
+        }
+        for (const [phrase,count] of Object.entries(turn.counts)) {
+          if (!Number.isInteger(count) || count < 1 || count > 4) {
+            throw new Error(turn.id + ': count on “' + phrase + '” must be between one and four fingers');
+          }
+          if (!phrase.trim() || turn.reply.split(phrase).length !== 2) {
+            throw new Error(turn.id + ': counting phrase “' + phrase + '” must appear exactly once in the reply');
+          }
+        }
+      }
       if (!turnKinds.includes(turn.kind)) throw new Error(turn.id + ': unknown kind ' + turn.kind);
       if (turn.keywords && (!Array.isArray(turn.keywords) || turn.keywords.some(w => typeof w !== 'string' || !w.trim()))) {
         throw new Error(turn.id + ': keywords must contain search phrases');

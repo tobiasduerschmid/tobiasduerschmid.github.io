@@ -1,7 +1,14 @@
+---
+---
 <?xml-stylesheet type="text/css" href="../../../../../css/stakeholder-interview-artwork.css"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160" viewBox="0 0 820 461.25">
   <title>Steam rises from Noor’s coffee as dust moves through the valley</title>
   <defs>
+    {% include stakeholder-interview-vine.svg %}
+    {% include stakeholder-interview-martian-haze.svg %}
+    <clipPath id="dusk-sky">
+      <path d="M359 22H429V69H359Z M439 38H642V68H439Z M656 28H820V71H656Z"/>
+    </clipPath>
     <!-- Keep each wind gust inside its own pane, above the walkway. -->
     <clipPath id="exposed-valley">
       <path d="M207 117H430V182H207Z M438 102H641V155L569 176H438Z"/>
@@ -44,6 +51,21 @@
       100% { opacity: 0; transform: translate(7px, -19px) scaleY(1.19); }
     }
   </style>
+  <g clip-path="url(#dusk-sky)" opacity=".66">
+    <g class="cloud-bank high">
+      <use href="#high-dust" transform="translate(456 51) rotate(-3) scale(.82 .69)"/>
+      <use href="#high-dust" transform="translate(727 53) rotate(-2) scale(.67 .57)"/>
+    </g>
+  </g>
+  <g transform="translate(93 73) rotate(-29) scale(-1.02 1.22)">
+    <use class="vine-leaf sheltered" href="#folded-leaf"/>
+  </g>
+  <g transform="translate(75 124) rotate(4) scale(1.16 1.31)">
+    <use class="vine-leaf" href="#trailing-leaf"/>
+  </g>
+  <g transform="translate(33 164) rotate(-19) scale(-.92 1.13)">
+    <use class="vine-leaf light-tip" href="#trailing-leaf"/>
+  </g>
   <g class="wind" clip-path="url(#exposed-valley)" fill="url(#suspended-dust)">
     <g class="lee">
       <ellipse cx="389" cy="152" rx="43" ry="2.6" transform="rotate(5 389 152)"/>

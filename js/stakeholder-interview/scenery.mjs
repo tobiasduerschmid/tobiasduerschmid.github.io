@@ -19,6 +19,13 @@ export function bindScenery(button, setAmbientMotion) {
   let portrait = false;
   let settle = () => {};
 
+  // Both a question and a reply animate the portrait. Change only the scenery
+  // clock on a speaker transition, leaving the artwork and controls untouched.
+  function syncMotion() {
+    layer?.setPlaying(region.classList.contains('is-moving'), region.hasAttribute('data-speaking'));
+  }
+  const dialogue = new MutationObserver(syncMotion);
+
   function useMotionFrame(artwork, moving) {
     if (!artwork) return;
     // Only hide the authored still details once their moving counterparts can be painted.
@@ -64,7 +71,7 @@ export function bindScenery(button, setAmbientMotion) {
     } else if (current && playing && !layer && failed !== current) {
       startLayer(current);
     }
-    layer?.setPlaying(playing);
+    syncMotion();
     useMotionFrame(art, layer?.visible);
     if (!playing || !layer || layer.visible) settle();
   }
@@ -79,8 +86,12 @@ export function bindScenery(button, setAmbientMotion) {
   new MutationObserver(update).observe(document.documentElement, {attributes:true, attributeFilter:['class']});
 
   return (next, {keepPrevious = false} = {}) => {
-    region = next;
-    portrait = region.hasAttribute('data-interview-stage');
+    if (region !== next) {
+      region = next;
+      portrait = region.hasAttribute('data-interview-stage');
+      dialogue.disconnect();
+      if (portrait) dialogue.observe(region, {attributes:true, attributeFilter:['data-speaking']});
+    }
     const artwork = region.querySelector('[data-scenery-art]');
     if (art !== artwork) useMotionFrame(art, false);
     art = artwork;

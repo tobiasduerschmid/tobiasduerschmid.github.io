@@ -4104,22 +4104,33 @@
    * setter starts no clock. Zero restores the fitted frontal geometry exactly.
    * Reduced motion forces frontal; pause freezes the consumer's clock.
    */
-  function setHeadTurn(svg, amount) {
-    const turn = prefersReducedMotion() || !Number.isFinite(amount) ? 0 : Math.max(-1, Math.min(1, amount));
+  function setHeadTurn(svg, amount, nod = 0) {
+    const still = prefersReducedMotion();
+    const turn = still || !Number.isFinite(amount) ? 0 : Math.max(-1, Math.min(1, amount));
+    const pitch = still || !Number.isFinite(nod) ? 0 : Math.max(-.36, Math.min(.36, nod));
     let rig = headTurns.get(svg);
     if (!rig) {
       rig = { planes: headTurnPlanes(svg), turn: null };
       headTurns.set(svg, rig);
     }
-    if (rig.turn === turn) return;
+    if (rig.turn === turn && rig.pitch === pitch) return;
     rig.turn = turn;
+    rig.pitch = pitch;
     svg.setAttribute('data-hero-head-turn', String(turn));
     const angle = turn * Math.PI / 15;
     const depth = Math.sin(angle) / Math.sin(Math.PI / 15);
+    // Use the same depth ordering for a nod. Project about the eye line
+    // once, then let the local nose plane inherit the parent's scale.
+    const inclination = pitch * Math.PI / 15;
+    const vertical = Math.sin(inclination) / Math.sin(Math.PI / 15);
     for (const plane of rig.planes) {
-      const width = plane.hasAttribute('data-hero-turn-local') ? 1 : Math.cos(angle);
-      const offset = Number(plane.getAttribute('data-hero-turn-plane')) * depth;
-      plane.setAttribute('transform', `matrix(${width} 0 0 1 ${400 * (1 - width) + offset} 0)`);
+      const local = plane.hasAttribute('data-hero-turn-local');
+      const width = local ? 1 : Math.cos(angle);
+      const height = local ? 1 : Math.cos(inclination);
+      const z = Number(plane.getAttribute('data-hero-turn-plane'));
+      const x = 400 * (1 - width) + z * depth;
+      const y = 185 * (1 - height) + z * vertical;
+      plane.setAttribute('transform', `matrix(${width} 0 0 ${height} ${x} ${y})`);
     }
   }
 

@@ -19,11 +19,15 @@ export function lidPose(amount, mood, side) {
   const {wide, happy, misery, frown, browBias, down, squeeze = 0} = mood;
   const t = clamp(amount);
   const blink = t * t * (3 - 2 * t);
-  const lift = .92 * happy + .39 * frown + .12 * misery + .18 * blink + .87 * squeeze;
-  const attention = 1.62 * wide - .32 * happy - .97 * frown - .72 * down - .93 * squeeze;
-  const outer = attention - 1.45 * misery + .95 * side * browBias;
-  const inner = attention + .48 * misery + .46 * side * browBias;
-  return {blink, lift, outer, inner};
+  const cheek = clamp(.8 * happy + .2 * squeeze - .16 * side * (mood.cornerBias || 0));
+  const lift = 1.14 * cheek + .39 * frown + .12 * misery + .18 * blink + .61 * squeeze;
+  // In an animated smile the upper lid can rise independently of the
+  // cheek. Limit the opening so the iris remains seated under the lid.
+  const bright = clamp(happy)*clamp(wide);
+  const attention = Math.min(2.14,1.46*wide + .86*bright) - .27*happy - .97*frown - 1.18*down - .93*squeeze;
+  const outer = attention - 1.84 * misery + .95 * side * browBias;
+  const inner = attention + .57 * misery + .46 * side * browBias;
+  return {blink, lift, outer, inner, cheek};
 }
 
 function eyePaints({defs, prefix, map}) {
@@ -45,6 +49,9 @@ function eyePaints({defs, prefix, map}) {
     ]),
     light:gradient(defs, prefix + 'light', {}, [
       [0,'#ffcfad',.26], [.57,'#ffbf98',.12], [1,'#ffc59c',0],
+    ]),
+    glint:gradient(defs, prefix + 'glint', {}, [
+      [0,'#fff8e9',.93],[.36,'#fff4dc',.68],[.64,'#ffe6c8',.19],[1,'#ffe6c8',0],
     ]),
   };
 }
@@ -98,6 +105,9 @@ function fitEye({defs, map, prefix, sample, scale, paint:skin, edge}, eyes, iris
   globe.append(iris);
   svg('ellipse',{cx:x3,cy:y3,rx:3.5,ry:2.5,fill:paints.tear},globe);
   const shade = svg('path',{fill:paints.shade,opacity:.82},globe);
+  // Corneal reflection of the same window in both eyes. It travels
+  // less than the pupil and vanishes under the lash during a blink.
+  const glint = svg('ellipse',{cx:cx-1.12,cy:184.1,rx:.79,ry:.69,fill:paints.glint},globe);
   const lidShadow = svg('path',{fill:'#371913',opacity:.38},eyes);
   const lowerRim = svg('path',{fill:'#562516',stroke:'#41170a','stroke-width':.49,'stroke-opacity':.38},eyes);
   const crease = svg('path',{fill:'#35160e'},eyes);
@@ -110,10 +120,21 @@ function fitEye({defs, map, prefix, sample, scale, paint:skin, edge}, eyes, iris
   const cheek = svg('g',{},eyes);
   svg('ellipse',{cx:cx-side*4,cy:201,rx:14,ry:10,fill:paints.flush},cheek);
   svg('ellipse',{cx:cx-side*2,cy:197,rx:10,ry:4,fill:paints.light},cheek);
-  let previous;
+  let previous, previousBlink, previousCheek, previousLight, previousGaze;
   return (amount, mood) => {
-    const {blink:t,lift,outer,inner} = lidPose(amount,mood,side);
-    const state = [t,lift,outer,inner,mood.happy].map(n=>n.toFixed(3)).join();
+    const gaze = 'translate(' + (1.85*mood.look).toFixed(2) + ' ' + (1.6*mood.down).toFixed(2) + ')';
+    if (gaze !== previousGaze) {
+      glint.setAttribute('transform', gaze);
+      previousGaze = gaze;
+    }
+    const {blink:t,lift,outer,inner,cheek:raise} = lidPose(amount,mood,side);
+    const flush = +raise.toFixed(2);
+    if (flush !== previousCheek) {
+      cheek.setAttribute('opacity',flush);
+      cheek.setAttribute('transform',`translate(${-side*flush} ${-2*flush})`);
+      previousCheek = flush;
+    }
+    const state = [t,lift,outer,inner].map(n=>n.toFixed(3)).join();
     if (previous === state) return;
     previous = state;
     const mix = (a,b) => a + (b-a) * t;
@@ -121,21 +142,37 @@ function fitEye({defs, map, prefix, sample, scale, paint:skin, edge}, eyes, iris
     const a = mix(x1,x5), b = mix(y1-outer,lo), c = mix(x2,x4), d = mix(y2-inner,li);
     const top = start + arc(a,b,c,d) + end;
     const bottom = arc(x4,li,x5,lo) + point(x0,y0) + 'Z';
-    margin.setAttribute('d',top+bottom);
-    sclera.setAttribute('d',top+bottom);
+    const opening = top+bottom;
+    margin.setAttribute('d',opening);
+    sclera.setAttribute('d',opening);
+    shade.setAttribute('d',opening);
     lidShadow.setAttribute('d',top+arc(c,d-1.05,a,b-1.94)+point(x0,y0)+'Z');
     lowerRim.setAttribute('d',start+arc(x5,lo+.96,x4,li+.77)+end+bottom);
-    lowerRim.setAttribute('opacity',.54-.35*t);
-    shade.setAttribute('d',top+bottom);
-    globe.setAttribute('opacity', clamp((1-t)*8));
-    const foldY = 1.34 * t;
-    crease.setAttribute('d',start + arc(x1,y1-2.1+foldY,x2,y2-2.2+foldY) + end
-      + arc(x2,y2-2.65+foldY,x1,y1-2.77+foldY) + point(x0,y0) + 'Z');
-    crease.setAttribute('opacity',.34-.27*t);
     water.setAttribute('d',start+arc(x5,lo+.41,x4,li+.18) + end + bottom);
-    water.setAttribute('opacity',.11*(1-t));
     lash.setAttribute('d',top + arc(c,d-.39,a,b-1.34) + point(x0,y0) + 'Z');
-    lash.setAttribute('opacity',.89-.08*t);
+    // The fold follows the opening with less travel than the lash line.
+    // On closure it gives way to the lid, leaving a single dark margin.
+    const tail = y1 - 2.1 - .53*outer*(1-t) + 1.34*t;
+    const root = y2 - 2.2 - .57*inner*(1-t) + 1.34*t;
+    crease.setAttribute('d',start + arc(x1,tail,x2,root) + end
+      + arc(x2,root-.45,x1,tail-.67) + point(x0,y0) + 'Z');
+    // Distance between the two cubics at their midpoint. At the same
+    // blink time a smiling eye admits less light than a surprised one.
+    // Shade the globe under the lashes before the two margins meet.
+    const gap = .375 * (lo-b + li-d);
+    const light = t > 0 ? clamp((gap-.68)/2.1) : 1;
+    const visibility = 1 - (1-light*light*(3-2*light))*clamp(t*2.6);
+    if (visibility !== previousLight) {
+      globe.setAttribute('opacity',visibility);
+      previousLight = visibility;
+    }
+    if (t !== previousBlink) {
+      previousBlink = t;
+      crease.setAttribute('opacity',.34-.27*t);
+      lowerRim.setAttribute('opacity',.54-.35*t);
+      water.setAttribute('opacity',.11*(1-t)**3);
+      lash.setAttribute('opacity',.89-.08*t);
+    }
     // Short, tapered lashes attached to the outer third of the cubic.
     const onLid = (p,q,r,s,u) => (1-u)**3*p + 3*(1-u)**2*u*q + 3*(1-u)*u*u*r + u**3*s;
     let hairs = '';
@@ -148,7 +185,6 @@ function fitEye({defs, map, prefix, sample, scale, paint:skin, edge}, eyes, iris
         +'Q'+point(x-side*.42,y+dy*.22-.31)+point(x+side*.16,y-.18)+'Z';
     }
     fan.setAttribute('d',hairs);
-    cheek.setAttribute('opacity',clamp(mood.happy));
   };
 }
 

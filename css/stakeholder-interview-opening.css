@@ -21,8 +21,8 @@
 /* The camera holds the whole 16:9 painting. On a wide stage the part that does not fit
    hangs above and below, placed by the focal point, so a pan is one smooth slide. */
 .interview-opening__camera, .interview-opening__outgoing {
-  --pan-room: max(0px, 56.25cqw - 100cqh);
-  position: absolute; inset-inline: 0; height: calc(100cqh + var(--pan-room));
+  --pan-room: max(0px, 56.25cqw - 100cqh, var(--pan-min, 0px));
+  position: absolute; inset-inline: calc(var(--pan-side, 0px) / -2); height: calc(100cqh + var(--pan-room));
   top: calc(var(--pan-room) * var(--focus-y, 50) / -100);
   transform-origin: var(--scenery-x) var(--scenery-y);
 }
@@ -33,6 +33,13 @@
   color: #e6edf0; background: #10191e;
 }
 @media (prefers-reduced-motion: no-preference) {
+  /* Tall stages crop the sides, leaving no vertical travel. Keep a small
+     margin for pans, including during the dissolve, within the source pixels. */
+  html:not(.prm-reduce) .interview-opening__scene [data-move*="pan-"] {
+    --pan-min: min(8cqh, var(--opening-native-height, 108cqh) - 100cqh);
+    /* When the full native height is in view, use the cropped sides instead. */
+    --pan-side: clamp(0px, 8cqh - var(--pan-room), 100cqh * 16 / 9 - 100cqw);
+  }
   html:not(.prm-reduce) .interview-opening__camera {
     animation: opening-camera-move 24s ease-in-out infinite alternate;
     animation-play-state: paused;
@@ -55,8 +62,14 @@
   to { transform: scale(clamp(1, 1.034, var(--opening-native-scale, 1.034))); }
 }
 @keyframes opening-camera-pan {
-  from { translate: 0 calc(var(--pan-room) * (var(--focus-y, 50) - var(--pan-from)) / 100); }
-  to { translate: 0 calc(var(--pan-room) * (var(--focus-y, 50) - var(--pan-to)) / 100); }
+  from {
+    translate: calc(var(--pan-side, 0px) * (50 - var(--pan-from)) / 100)
+               calc(var(--pan-room) * (var(--focus-y, 50) - var(--pan-from)) / 100);
+  }
+  to {
+    translate: calc(var(--pan-side, 0px) * (50 - var(--pan-to)) / 100)
+               calc(var(--pan-room) * (var(--focus-y, 50) - var(--pan-to)) / 100);
+  }
 }
 /* Never magnify a painting past its own pixels. */
 @keyframes opening-camera-zoom {

@@ -9,7 +9,7 @@ const round = n => +n.toFixed(4);
  * quieter upper lip. Both arcs end at exactly the same two points. */
 export function lipPose(mood, speech, width) {
   const {smile, happy, misery, browBias, frown} = mood;
-  const joy = clamp(smile / 1.35);
+  const joy = clamp(smile / 1.65);
   const tension = clamp(-smile + .22 * misery);
   const open = clamp(speech);
   const purse = clamp((1 - width) * 5 + mood.round * .45);
@@ -18,12 +18,15 @@ export function lipPose(mood, speech, width) {
   const span = .98 + .107 * joy * (1-purse) - .045 * tension - .133 * purse + .33 * clamp(width-1);
   const angle = open * .31;
   const drop = 1.44 * Math.sin(angle);
-  const lift = (.307 * joy - .132 * tension - .034 * frown) * (1-.79*purse);
+  // At lip contact the cheek can keep lifting while the corners stop
+  // short of a deep bow. Keep this continuous across voiced consonants.
+  const release = 1 - .14 * joy*joy * (1-clamp(3*open));
+  const lift = (.382*joy*release - .153*tension - .034*frown) * (1-.79*purse) * (1-.27*open);
   // A knowing smile can favor one corner without pulling up the whole
   // brow. Keep both corners on the same arc through a rounded syllable.
   const offset = (.012 + .103 * browBias + .108 * (mood.cornerBias || 0) + .023 * happy) * (1-.63*purse);
   const corners = -.025 - lift + .24 * drop;
-  const upper = -.225 * drop - .04 * joy + .017 * purse;
+  const upper = -(.225 + .19*joy*(1-purse)) * drop - .04 * joy + .017 * purse;
   const lower = upper + drop;
   return {span, upper, lower, left: corners + offset, right: corners - offset, purse, joy};
 }
@@ -100,6 +103,17 @@ export function fitMouth(context) {
   }));
   const upper = lipSurface(context,mouth,'upper',-1,panels);
   const lower = lipSurface(context,mouth,'lower',1,panels);
+  // A soft hollow follows the smiling cheek outside each lip corner.
+  // Release the crease as the lips round, especially on a narrow vowel.
+  const hollow = gradient(defs,prefix+'smile-fold',{},[
+    [0,'#491b10',.36],[.47,'#572015',.18],[1,'#582213',0],
+  ]);
+  const folds = [-1,1].map(side => {
+    const fold = svg('g',{},mouth);
+    svg('ellipse',{cx:.045*side,cy:-.054,rx:.113,ry:.246,fill:hollow,
+      transform:'rotate('+side*19+')'},fold);
+    return fold;
+  });
 
   const cavity = svg('g',{class:'song-hero-singing-mouth'},mouth);
   const inside = svg('path',{class:'song-hero-mouth-interior',fill:gradient(defs,prefix+'throat',{cy:'.86',r:'.67'},[
@@ -138,6 +152,12 @@ export function fitMouth(context) {
     const top = rim(pose,pose.upper), bottom = rim(pose,pose.lower);
     upper(pose,pose.upper,top);
     lower(pose,pose.lower,bottom);
+    for (const [i,fold] of folds.entries()) {
+      const corner = i ? pose.right : pose.left;
+      const pull = clamp(.47*pose.joy - 1.94*corner)*(1-pose.purse);
+      fold.setAttribute('opacity',round(pull));
+      fold.setAttribute('transform',`translate(${round(i ? pose.span : -pose.span)} ${round(corner)})`);
+    }
     seam.setAttribute('d',top.forward + rim(pose,pose.upper+.016).back + 'Z');
     const gap = pose.lower - pose.upper;
     cavity.setAttribute('display', gap > .003 ? 'inline' : 'none');

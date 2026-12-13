@@ -83,6 +83,29 @@ test('Ari’s face follows what his voice is told to feel, sentence by sentence,
   await expect(await faceAt(track.faces[3].time + .6)).toHaveAttribute('data-expression', 'earnest');
 });
 
+test('Noor softens on the word home and returns to the earlier feeling when the student seeks back', async ({page}) => {
+  const url = '/SEBook/interviews/mars-friends/';
+  const {scenario, clips, words} = await (await page.request.get(url+'scenario.json')).json();
+  const noor = scenario.stakeholders.find(person => person.id === 'noor');
+  const story = noor.turns.find(turn => turn.id === 'noor-story');
+  const clip = clips['noor/noor-story'];
+  await enterInterview(page,url);
+  await page.getByRole('button',{name:/^Noor\b/}).click();
+  const stage = page.getByRole('region',{name:'Stakeholder reply'});
+  await hearReply(page,stage,story.label,clip);
+  const portrait = stage.locator('[data-stage-portrait]');
+  const audio = stage.locator('audio');
+  await expect(stage).toHaveAttribute('data-speaking','stakeholder');
+  await stage.getByRole('button',{name:'Pause dialogue',exact:true}).click();
+  await expect(stage.getByRole('button',{name:'Resume dialogue'})).toBeVisible();
+  for (const [word,feeling] of [['one hour','wistful'], ['home.', 'tender'], ['one hour','wistful']]) {
+    const [,start,end] = words[clip].find(([offset]) => offset === story.reply.indexOf(word));
+    await audio.evaluate((el, time) => { el.currentTime = time; }, (start+end)/2);
+    await expect(portrait).toHaveAttribute('data-expression',feeling);
+    await expect(audio).toHaveJSProperty('paused',true);
+  }
+});
+
 test('the feeling a reply ends on lingers after the last word, then Ari settles back to listening', async ({ page }) => {
   await page.emulateMedia({reducedMotion:'no-preference'});
   await enterInterview(page, '/SEBook/interviews/mars-friends/');

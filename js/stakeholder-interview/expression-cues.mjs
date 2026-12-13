@@ -83,7 +83,7 @@ export function directionProblems({ delivery, phrasing = {} }, words) {
  * Cues at caption offsets, in order: `face` from a direction, `sound` from a sound tag, and
  * `accent` from a stressed word. The opening face comes from `delivery`, or else from `emotion`.
  */
-export function expressionCues(text, { emotion = 'neutral', delivery, phrasing } = {}) {
+export function expressionCues(text, { emotion = 'neutral', delivery, phrasing, expressions } = {}) {
   const cues = [feelingOf(delivery) ? faceCue(0, delivery) : { at: 0, face: emotion }];
   for (const [phrase, said] of Object.entries(phrasing ?? {})) {
     const base = text.indexOf(phrase);
@@ -105,6 +105,12 @@ export function expressionCues(text, { emotion = 'neutral', delivery, phrasing }
       }
     }
   }
+  // A visual direction belongs to a particular phrase. Keep its bounds
+  // separate from the continuing delivery and from any laugh or breath.
+  for (const [phrase, direction] of Object.entries(expressions ?? {})) {
+    const at = text.indexOf(phrase);
+    if (at >= 0) cues.push({...direction, at, until:at+phrase.length});
+  }
   // Keep the authored order of cues that share an offset: a sound comes before the mood it leads into.
   return cues.map((cue, order) => ({ ...cue, order })).sort((a, b) => a.at - b.at || a.order - b.order)
     .map(({ order, ...cue }) => cue);
@@ -112,7 +118,8 @@ export function expressionCues(text, { emotion = 'neutral', delivery, phrasing }
 
 /** The feeling in force at a caption offset, as `{ face, strength }`. */
 export function feelingAt(cues, offset) {
-  const { face, strength = 1 } = findLast(cues, cue => cue.face && cue.at <= offset) ?? {};
+  const local = findLast(cues, cue => cue.at <= offset && offset < cue.until);
+  const { face, strength = 1 } = local ?? findLast(cues, cue => cue.face && !cue.until && cue.at <= offset) ?? {};
   return { face, strength };
 }
 
@@ -122,7 +129,9 @@ export function feelingAt(cues, offset) {
  */
 export function faceWhileReading(cues, from, to) {
   const sound = cues.find(cue => soundFaces[cue.sound] && cue.at >= from && cue.at < to);
-  return sound ? { face: soundFaces[sound.sound], strength: 1 } : feelingAt(cues, to - 1);
+  if (sound) return { face: soundFaces[sound.sound], strength: 1 };
+  const aside = findLast(cues, cue => cue.at < to && cue.until > from);
+  return aside ? {face:aside.face, strength:aside.strength} : feelingAt(cues, to - 1);
 }
 
 const ramp = (time, start, end, rise, fall) =>
@@ -150,8 +159,17 @@ export function expressionTrack(cues, { marks = [], sentences = [], duration, le
     const start = marks[index][1] + (index ? 0 : soundBeforeFirstWord(marks, length));
     return { start, quiet: start - (index ? marks[index - 1][2] : 0) };
   }
-  const track = { faces: [], sounds: [], accents: [] };
+  const track = { faces: [], sounds: [], accents: [], phrases: [] };
   for (const cue of cues) {
+    if (cue.until) {
+      // The following word may be on the other side of a long pause.
+      // Use the last marked word's *end* and let a final thought linger.
+      const last = findLast(marks, ([at]) => at >= cue.at && at < cue.until);
+      const start = timeAt(cue.at);
+      const end = cue.until === length && Number.isFinite(duration) ? duration : last?.[2] ?? timeAt(cue.until);
+      track.phrases.push({start, end:Math.max(start,end), face:cue.face, strength:cue.strength, focus:cue.focus});
+      continue;
+    }
     const word = wordAfter(cue.at);
     if (cue.sound) {
       const [least, most] = soundSpan[cue.sound];
@@ -200,7 +218,8 @@ function sentenceStarts(sentences) {
  * takes it over while strong enough to see), and the pull of a stressed word.
  */
 export function expressionAt(track, time) {
-  const { face: name, strength: degree = 1 } = findLast(track.faces, cue => cue.time <= time) ?? track.faces[0] ?? {};
+  const local = track.phrases?.find(cue => time >= cue.start && time <= cue.end);
+  const { face: name, strength: degree = 1 } = local ?? findLast(track.faces, cue => cue.time <= time) ?? track.faces[0] ?? {};
   const feeling = { face: name, strength: degree };
   // Sounds and stresses swell and fade, so the body never jolts into them.
   const heard = track.sounds.find(({ start, end }) => time >= start - .05 && time <= end + .3);

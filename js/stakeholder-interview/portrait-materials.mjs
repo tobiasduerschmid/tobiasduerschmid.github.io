@@ -11,16 +11,16 @@ import { loadSceneImage } from './scene-image.mjs';
  */
 const surfaces = {
   ari: {
-    width:1254, height:1254, x:636, eyes:554, mouth:833,
+    width:1254, height:1254, x:636, eyes:554, mouth:833, chin:1059,
     complexion:'#cf8b67', pupils:[514,756], radius:24, lips:[638,835,111,.09,.115], neck:[447,1068,400,79],
     brows:[[178,176.1,175.5,175.5,176],[178.2,175.9,175.3,175.4,176]], forehead:[.78,165,7,.22],
     lashes:.52, temple:2.7, leftTemple:.55,
     lid:[451,561, 484,535, 530,528, 577,566, 537,568, 492,576],
-    perimeter:'M0 0H1254V779H918C894 950 774 1059 642 1063C485 1055 389 930 363 778H0Z',
+    perimeter:'M0 0H1254V779H918C894 950 774 1056 642 1059C485 1052 389 930 363 778H0Z',
     hair:'M211 503C335 502 327 566 350 605C390 285 462 404 792 323C917 363 910 480 927 564Q939 502 1047 489V0H211Z',
   },
   noor: {
-    width:1254, height:1254, x:629, eyes:650, mouth:925,
+    width:1254, height:1254, x:629, eyes:650, mouth:925, chin:1102,
     complexion:'#84472c', pupils:[500,757], radius:26, lips:[632,927,119,.13,.175], neck:[374,709,115,100],
     brows:[[174.4,172.7,172.4,173.1,174.1],[173.7,172.4,172.4,173.1,174]], forehead:[.93,195,8,.39],
     curls:[[362,168,10.4,9.1],[395,167.3,12,8.3],[437,170,8.3,9]],
@@ -30,7 +30,7 @@ const surfaces = {
     hair:'M0 0H1254V1118H848Q828 1022 815 1016C940 828 975 690 866 591Q850 570 861 542L842 523Q798 549 772 520Q752 500 761 459Q738 469 721 451Q715 500 682 499Q667 544 637 527C632 582 602 594 569 565Q538 564 512 536Q487 552 445 527Q450 564 395 578C301 659 327 853 437 1014Q401 1018 370 1115H0Z',
   },
   val: {
-    width:971, height:1619, x:500, eyes:494, mouth:740,
+    width:971, height:1619, x:500, eyes:494, mouth:740, chin:895,
     complexion:'#b97955', pupils:[395,604], radius:21, lips:[502,743,100,.1,.135], neck:[371,900,252,52],
     brows:[[179,176,174.5,175.1,176.6],[178.3,175.5,174.5,175.1,176.2]], forehead:[.83,164,7,.13],
     lashes:.65, temple:1.4,
@@ -41,11 +41,69 @@ const surfaces = {
 };
 const svg = (type, attrs, parent) => window.SongKit.svg(type, attrs, parent);
 
-// Light the shared surface once, before sampling its moving parts. One unit
-// is the distance between the pupils. The alpha mask follows even the loose
-// strands, so the light never paints a halo on the window behind the actor.
-function windowLight(texture, map, scale, prefix, defs) {
-  const atlas = svg('g', {}, defs);
+// Positions and radii in pupil distances from the eye line. The live SVG
+// and its cached image share the same light sources and falloff.
+const windowLights = [
+  ['skylight', -.61, -.51, 1.53, 2.65, '#19233d', .16],
+  ['dawn', -1.49, .48, .69, 1.47, '#ff6638', .31],
+  ['pendant', 1.43, -.28, .76, 2.02, '#ff9740', .24],
+];
+const lightStops = [[0,1], [.54,.55], [1,0]];
+
+// Each brow, eye, lip and cheek samples the same pattern. Composite the
+// static light at the image's native resolution once per material, so
+// moving these samples doesn't have to re-rasterize the mask and gradients.
+const litAtlases = new WeakMap();
+async function bakeWindowLight(image, map) {
+  const canvas = document.createElement('canvas');
+  try {
+    if (!canvas.toBlob || !URL.createObjectURL) return;
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const sx = canvas.width / map.width, sy = canvas.height / map.height;
+    const span = map.pupils[1] - map.pupils[0];
+    for (const [,cx,cy,rx,ry,color,opacity] of windowLights) {
+      ctx.setTransform(rx*span*sx, 0, 0, ry*span*sy, (map.x+cx*span)*sx, (map.eyes+cy*span)*sy);
+      const ramp = ctx.createRadialGradient(0,0,0,0,0,1);
+      for (const [offset,amount] of lightStops) {
+        ramp.addColorStop(offset, color + Math.round(255*opacity*amount).toString(16).padStart(2,'0'));
+      }
+      ctx.fillStyle = ramp;
+      ctx.fillRect(-1,-1,2,2);
+    }
+    // Mask all the lights together before placing the hair and face behind
+    // them. This preserves the original translucent fringe, strand by strand.
+    ctx.setTransform(1,0,0,1,0,0);
+    ctx.globalCompositeOperation = 'destination-in';
+    ctx.drawImage(image,0,0);
+    ctx.globalCompositeOperation = 'destination-over';
+    ctx.drawImage(image,0,0);
+    const png = await new Promise(resolve => canvas.toBlob(resolve));
+    if (png && !ctx.isContextLost?.()) return URL.createObjectURL(png);
+  } catch {
+    // Canvas export may be disabled. The original SVG stays in use.
+  } finally {
+    canvas.width = 0;
+  }
+}
+
+async function useLitAtlas(texture, atlas, map) {
+  const src = await litAtlases.get(map);
+  if (!src || !atlas.isConnected || !texture.decode) return;
+  const lit = texture.cloneNode(false);
+  lit.id = atlas.id;
+  lit.setAttribute('href', src);
+  // Check in the actual portrait document, including its image policy.
+  try { await lit.decode(); } catch { return; }
+  if (atlas.isConnected) atlas.replaceWith(lit);
+}
+
+function windowLight(texture, map, scale, prefix) {
+  const atlas = svg('g', {});
+  // Keep the mask and its source together when the cached image takes over.
+  const defs = svg('defs', {}, atlas);
   texture.id = prefix + 'source';
   atlas.append(texture);
   const silhouette = svg('mask', {id:prefix + 'silhouette', 'mask-type':'alpha'}, defs);
@@ -53,18 +111,14 @@ function windowLight(texture, map, scale, prefix, defs) {
   const light = svg('g', {mask:'url(#' + silhouette.id + ')'}, atlas);
   const span = (map.pupils[1] - map.pupils[0]) * scale;
   const plane = svg('g', {transform:`translate(${2 + map.x*scale} ${2 + map.eyes*scale}) scale(${span})`}, light);
-  function bounce(name, cx, cy, rx, ry, color, opacity) {
+  for (const [name,cx,cy,rx,ry,color,opacity] of windowLights) {
     const ramp = svg('radialGradient', {id:prefix + name}, defs);
-    for (const [offset, amount] of [[0,1], [.54,.55], [1,0]]) {
+    for (const [offset, amount] of lightStops) {
       svg('stop', {offset, 'stop-color':color, 'stop-opacity':opacity*amount}, ramp);
     }
     svg('ellipse', {cx,cy,rx,ry,fill:'url(#' + ramp.id + ')'}, plane);
   }
-  // Cool skylight on the shadow side, low red light through the glass,
-  // and a more concentrated amber highlight from the pendant on the right.
-  bounce('skylight', -.61, -.51, 1.53, 2.65, '#19233d', .16);
-  bounce('dawn', -1.49, .48, .69, 1.47, '#ff6638', .31);
-  bounce('pendant', 1.43, -.28, .76, 2.02, '#ff9740', .24);
+  void useLitAtlas(texture, atlas, map);
   return atlas;
 }
 
@@ -92,7 +146,7 @@ function fitMaterials(head, map, texture, defs, lighting) {
     id:prefix + 'material', patternUnits:'userSpaceOnUse', x:x-2, y:y-2,
     width:map.width * scale + 4, height:map.height * scale + 4,
   }, defs);
-  const atlas = lighting === 'window-dawn' ? windowLight(texture, map, scale, prefix, defs) : texture;
+  const atlas = lighting === 'window-dawn' ? windowLight(texture, map, scale, prefix) : texture;
   atlas.id = prefix + 'atlas';
   pattern.append(atlas);
   const paint = 'url(#' + pattern.id + ')';
@@ -127,6 +181,14 @@ function fitMaterials(head, map, texture, defs, lighting) {
   for (const original of head.querySelectorAll('[data-hero-polish="face"],[data-hero-cheek-surface],[data-hero-face-detail-surface],[data-hero-head-feature-layer]')) {
     original.setAttribute('opacity','0');
   }
+  // Keep the occlusion on the head side of the moving collar. Its dense
+  // centre hides under the chin and falls off across the upper neck.
+  const shadow = svg('radialGradient',{id:prefix+'jaw-shadow'},defs);
+  for (const [offset,opacity] of [[0,.89],[.39,.73],[.66,.32],[1,0]]) {
+    svg('stop',{offset,'stop-color':'#210d09','stop-opacity':opacity},shadow);
+  }
+  const contact = svg('ellipse',{cx:400,cy:y + map.chin*scale - 4,rx:31,ry:14,
+    fill:'url(#'+shadow.id+')'},cheek);
   const skin = surface(cheek, outline);
   // Sample inside the temples. Noor's fringe covers the whole forehead,
   // so the light on the upper cheek provides her corresponding skin tone.
@@ -189,15 +251,19 @@ function fitMaterials(head, map, texture, defs, lighting) {
   const neck = head.closest('.oc-figure').querySelector('[data-mars-neck]');
   if (neck) neck.setAttribute('fill', sample('neck', ...map.neck));
   const {blink,speak} = fitFeatures({head, defs, map, prefix, sample, scale, paint, edge});
+  // Only retire the stage face when all of its replacements are mounted.
+  if (blink && speak && express) head.setAttribute('data-portrait-features','');
   let previous;
-  return (amount, speech, width = 1, pose) => {
+  return (amount, speech, width = 1, pose, chin = speech) => {
     settleHair?.(pose);
     express?.(pose);
     blink?.(amount, pose);
     speak?.(pose,speech,width);
-    if (previous === speech) return;
-    previous = speech;
-    jaw.setAttribute('transform', 'translate(0 ' + (speech * 2.9).toFixed(2) + ')');
+    if (previous === chin) return;
+    previous = chin;
+    const drop = 'translate(0 ' + (chin * 2.9).toFixed(2) + ')';
+    jaw.setAttribute('transform', drop);
+    contact.setAttribute('transform', drop);
   };
 }
 
@@ -227,7 +293,7 @@ function fitNeck(figure, map) {
   svg('path', {d, fill:'url(#' + form.id + ')'}, neck);
   svg('path', {d, fill:'none', 'data-mars-neck':'', opacity:.49}, neck);
   svg('path', {d:'M386 232Q388 250 398 261Q391 249 386 232M414 232Q412 250 403 261Q410 249 414 232',
-    fill:map.complexion, opacity:.32}, neck);
+    fill:map.complexion, opacity:.16}, neck);
   svg('path', {d, fill:'url(#' + shadow.id + ')'}, neck);
 }
 
@@ -242,6 +308,12 @@ export function prepareMaterial(person, priority) {
     image.fetchPriority = priority;
     images.set(person, loadSceneImage(image, src).then(ok => {
       if (!ok) images.delete(person);
+      const map = surfaces[person.portraitMaterial];
+      // At most one object URL per registered portrait for this document's
+      // lifetime, including rapid switches, replays and interview restarts.
+      if (ok && person.scene?.lighting === 'window-dawn' && !litAtlases.has(map)) {
+        litAtlases.set(map, bakeWindowLight(image, map));
+      }
       return ok ? image : null;
     }));
   }

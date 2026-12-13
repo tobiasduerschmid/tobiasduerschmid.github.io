@@ -1,3 +1,32 @@
+// During a conversation leave most display frames to the face and hands. Sample
+// the existing SVG and CSS timelines together so the motion keeps its real speed.
+const dialogueInterval = 1000 / 12;
+
+function sampleScenery(svg, animations) {
+  const svgStart = svg.getCurrentTime();
+  const offsets = animations.map(animation => animation.currentTime);
+  const start = performance.now();
+  let next = start + dialogueInterval;
+  let frames = 0;
+  let frame = requestAnimationFrame(sample);
+
+  function sample(now) {
+    // Even on a slow device, keep at least two out of three frames free of scenery work.
+    frames++;
+    if (frames >= 3 && now >= next) {
+      frames = 0;
+      const elapsed = now - start;
+      svg.setCurrentTime(svgStart + elapsed / 1000);
+      for (let i = 0; i < animations.length; i++) animations[i].currentTime = offsets[i] + elapsed;
+      // A busy frame skips ahead instead of replaying missed frames.
+      next = (now - next >= dialogueInterval ? now : next) + dialogueInterval;
+    }
+    frame = requestAnimationFrame(sample);
+  }
+
+  return () => cancelAnimationFrame(frame);
+}
+
 /** Keep the SVG in its own document so its CSS and SVG animations have controllable clocks. */
 export function mountMotionLayer(template, loaded) {
   const layer = document.createElement('span');
@@ -11,8 +40,9 @@ export function mountMotionLayer(template, loaded) {
   frame.src = template.dataset.sceneryLayer;
 
   let svg;
-  let playing;
-  let suspended = [];
+  let mode;
+  let suspended;
+  let stopSampling;
   frame.onload = () => {
     const root = frame.contentDocument?.documentElement;
     // Use the complete still if the browser cannot align the overlay or freeze both clocks.
@@ -33,25 +63,35 @@ export function mountMotionLayer(template, loaded) {
   layer.append(frame);
   template.after(layer);
 
-  function setPlaying(next) {
-    if (!svg || playing === next) return;
-    playing = next;
-    if (next) {
-      layer.classList.add('is-ready');
+  function setPlaying(playing, dialogue) {
+    if (!svg) return;
+    const sample = dialogue && svg.setCurrentTime && svg.getCurrentTime;
+    const next = !playing ? 'paused' : sample ? 'sampled' : 'native';
+    if (mode === next) return;
+    mode = next;
+    stopSampling?.();
+    stopSampling = null;
+    if (playing) layer.classList.add('is-ready');
+    if (mode === 'native') {
+      if (!suspended) return;
       svg.unpauseAnimations();
       for (const animation of suspended) animation.play();
-      suspended = [];
-    } else {
+      suspended = null;
+      return;
+    }
+    if (!suspended) {
       svg.pauseAnimations();
       suspended = svg.ownerDocument.getAnimations().filter(animation => animation.playState === 'running');
       for (const animation of suspended) animation.pause();
     }
+    if (mode === 'sampled') stopSampling = sampleScenery(svg, suspended);
   }
 
   return {
     setPlaying,
     get visible() { return layer.classList.contains('is-ready'); },
     remove() {
+      stopSampling?.();
       frame.onload = frame.onerror = null;
       layer.remove();
     },

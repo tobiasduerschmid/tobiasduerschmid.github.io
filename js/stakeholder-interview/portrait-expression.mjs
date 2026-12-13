@@ -1,7 +1,7 @@
 import { expressionStyles, interviewEmotions } from './scenario.mjs';
 import { findLast } from './reverse-search.mjs';
 
-const listening = { smile: .84, happy: .57, brow: .17, browBias: .08 };
+const listening = { smile: .65, happy: .4, brow: .11, browBias: .06 };
 // A lifted sternum opens the shoulders, a small bend at the waist lets
 // the listener lean into a confidence. The actor's style sets the side.
 // Values are rise in figure units, inclination in degrees and eye squeeze.
@@ -18,24 +18,47 @@ const stance = {
 const neutral = {...interviewEmotions.neutral, chest:0, spine:0, squeeze:0};
 const channels = Object.keys(neutral);
 const ease = t => t <= 0 ? 0 : t >= 1 ? 1 : t*t*(3-2*t);
+const posture = new Set(['nod', 'tilt', 'chest', 'spine']);
 
 /** Both reading and speaking use the same expression at rest. */
 export function expressionPose(style, name, strength = 1) {
-  const {brow, cheek, bias, tilt} = expressionStyles[style] ?? expressionStyles.natural;
+  const {brow, cheek, bias, tilt, expressiveness = 1} = expressionStyles[style] ?? expressionStyles.natural;
   const [rise, lean, squeeze = 0] = stance[name] ?? [0, 0];
   const mood = name === 'listening' ? listening : interviewEmotions[name];
   const pose = {...neutral};
+  // Let a stronger feeling read mostly in the face. A larger head tilt
+  // or a wider sidelong glance can instead make the speaker turn away.
+  const weight = strength > 1 ? 1 + .38 * (strength-1) : strength;
+  const face = name === 'listening' ? strength : strength * expressiveness;
   for (const [key,value] of Object.entries(mood)) {
-    pose[key] += (value - neutral[key]) * strength;
+    const amount = posture.has(key) || key === 'gaze' || key === 'glance' ? weight : face;
+    pose[key] += (value - neutral[key]) * amount;
   }
+  // The inner brow is already near the hairline on a hurt expression.
+  // Extra intensity can still move the lids, cheeks and mouth.
+  if (pose.misery > .72) pose.misery = .72 + .28*Math.tanh((pose.misery-.72)/.28);
   pose.brow *= brow;
   pose.browBias *= bias;
   pose.cornerBias *= bias;
   pose.tilt *= tilt;
   pose.happy *= cheek;
-  pose.chest = rise * strength * tilt;
-  pose.spine = lean * strength * bias;
-  pose.squeeze = squeeze * strength;
+  pose.chest = rise * weight * tilt;
+  pose.spine = lean * weight * bias;
+  pose.squeeze = squeeze * weight;
+  return pose;
+}
+
+// Stay engaged while the question lands, without mouthing the answer
+// or assuming its full expression before it has been spoken.
+export function listeningPose(current, reply, anticipation) {
+  if (!reply || !anticipation) return current;
+  const pose = {...current};
+  const concern = Math.min(1, Math.max(reply.misery,reply.frown));
+  for (const key of ['brow','browBias','wide','misery','frown','squeeze','happy','smile','cornerBias']) {
+    const lips = key === 'smile' || key === 'cornerBias';
+    const weight = lips ? .28 + .26*concern : .4;
+    pose[key] += (reply[key]-pose[key]) * weight * (lips ? anticipation*anticipation : anticipation);
+  }
   return pose;
 }
 
@@ -81,14 +104,53 @@ function poseAt(turn, time) {
   return pose;
 }
 
+// Cheeks rise before the laugh opens out. Let the skull and rib cage
+// follow more slowly, preserving the speaker's underlying attitude. Ease
+// the progress before applying the size, including for a small chuckle.
+function react(pose, target, {size, start, end}, time) {
+  const envelope = (lead, attack, release) =>
+    size * ease((time - start + lead)/attack) * ease(1 + (end - time)/release);
+  const eyes = envelope(.1,.28,.42);
+  const face = envelope(.05,.32,.5);
+  const head = .58 * envelope(.03,.48,.67);
+  const trunk = .42 * envelope(0,.62,.84);
+  for (const key of channels) {
+    let weight = face;
+    if (key === 'chest' || key === 'spine') weight = trunk;
+    else if (key === 'nod' || key === 'tilt') weight = head;
+    else if (key === 'happy' || key === 'squeeze' || key === 'wide' || key === 'brow') weight = eyes;
+    pose[key] += (target[key] - pose[key]) * weight;
+  }
+}
+
+// A short aside has its own attack and release inside a longer thought.
+// Blend into the moving delivery beneath it, including when two phrases
+// touch. The eye reaction gives way before the smile or the posture does.
+function inflect(pose, {start, end, target, pace}, time) {
+  const age = time-start;
+  const onset = Math.min(.24,start);
+  const entry = (age+onset)*pace;
+  const rest = time-end;
+  const eyes = ease(entry/.34)*ease(1-rest/.53);
+  const face = ease(entry/.54)*ease(1-rest/.78);
+  const body = ease(entry/.86)*ease(1-rest/1.04);
+  const soften = ease((age-.42)/1.18);
+  for (const key of channels) {
+    const quick = (timing[key] ?? 1) < .75;
+    const amount = posture.has(key) ? body : quick ? eyes : face;
+    const held = quick ? .32 : .12;
+    pose[key] += (target[key]-pose[key])*amount*(1-held*soften);
+  }
+}
+
 /**
  * Compile from the authored phrase directions once per recording. A pause,
  * rate change or seek then has exactly one clock for the whole performance.
  * Overlapping cues inherit the face actually reached by the previous cue.
  */
-export function performanceTrack(faces, style) {
+export function performanceTrack(faces, style, {opening, sounds = [], phrases = []} = {}) {
   const {pace} = expressionStyles[style] ?? expressionStyles.natural;
-  const rest = expressionPose(style, 'listening');
+  const rest = opening ?? expressionPose(style, 'listening');
   const turns = [];
   for (const {time, face, strength} of faces) {
     const start = Math.max(0, time - .085);
@@ -97,13 +159,21 @@ export function performanceTrack(faces, style) {
     const to = expressionPose(style, face, strength);
     turns.push({start, face, from, to, span:(durations[face] ?? .52) / pace});
   }
-  const laugh = expressionPose(style, 'laughing');
-  const sigh = expressionPose(style, 'sighing');
+  const reactions = {laugh:expressionPose(style, 'laughing'), sigh:expressionPose(style, 'sighing')};
+  const asides = phrases.map(cue => ({...cue, pace, target:expressionPose(style, cue.face, cue.strength)}));
+  const directed = sounds.filter(cue => reactions[cue.kind]);
   return (time, sound) => {
     const turn = findLast(turns, item => item.start <= time);
     const pose = turn ? poseAt(turn,time) : {...rest};
-    const overlay = sound?.kind === 'laugh' ? laugh : sound?.kind === 'sigh' ? sigh : null;
-    if (overlay) {
+    for (const cue of asides) {
+      if (time >= cue.start-.24 && time < cue.end+1.04) inflect(pose, cue, time);
+    }
+    for (const cue of directed) {
+      if (time >= cue.start - .1 && time < cue.end + .84) react(pose, reactions[cue.kind], cue, time);
+    }
+    // Undirected playback may only supply a current sound level.
+    const overlay = reactions[sound?.kind];
+    if (!directed.length && overlay) {
       const weight = ease(sound.level);
       for (const key of channels) pose[key] += (overlay[key] - pose[key]) * weight;
     }

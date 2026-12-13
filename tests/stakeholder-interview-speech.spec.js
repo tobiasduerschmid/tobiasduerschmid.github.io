@@ -393,6 +393,31 @@ test('a question asked during a slow speaker change can only be played, skipped 
   await expectRecording(stage.locator('audio'), clips['student/' + voice + '/' + question.id]);
 });
 
+test('paused jumps show Ari’s expression at the destination and restore listening on the question', async ({page}) => {
+  await enterInterview(page, '/SEBook/interviews/mars-friends/');
+  const stage = page.getByRole('region', {name:'Stakeholder reply'});
+  const portrait = stage.locator('[data-stage-portrait]');
+  const mouth = portraitArtwork(stage).getByTestId('song-hero-head').locator('.song-hero-singing-mouth');
+  const audio = stage.locator('audio');
+  await page.getByLabel('Your voice').selectOption('drama3-female6');
+  await page.getByRole('button', {name:/how did these breakfasts get started/}).click();
+  await expect(stage).toHaveAttribute('data-speaking', 'student');
+  await stage.getByRole('button', {name:'Pause dialogue', exact:true}).click();
+  // Anchor the first jump within the question. The two jumps land in
+  // the memory of Noor leaving and the later, amused part of the story.
+  await audio.evaluate(clip => { clip.currentTime = .5; });
+  const forward = stage.getByRole('button', {name:'Forward 15 seconds'});
+  const back = stage.getByRole('button', {name:'Back 15 seconds'});
+  for (const [jump, expression] of [[forward,'wistful'], [forward,'amused'], [back,'wistful'], [back,'listening']]) {
+    await jump.click();
+    await expect(portrait).toHaveAttribute('data-expression', expression);
+    await expect(audio).toHaveJSProperty('paused', true);
+    if (expression === 'wistful') await expect(mouth).toBeVisible();
+  }
+  await expect(stage.locator('[data-stage-subtitle-speaker]')).toHaveText('You:');
+  await expect(mouth).toBeHidden();
+});
+
 test('15-second jumps cross exchanges at twice the playback speed without changing the live speaker', async ({page}) => {
   const url = '/SEBook/interviews/mars-friends/';
   const {scenario, clips, sentences} = await (await page.request.get(url + 'scenario.json')).json();

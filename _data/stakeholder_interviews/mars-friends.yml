@@ -70,6 +70,7 @@ opening:
       artwork: /assets/stakeholder-interviews/scenes/opening/habitat-breakfast
       lighting: sunrise
       focus: [50, 77]
+      move: pan-down
       view: desk
       title: What the cooperative wants built
       text: They want a personal correspondence service, a place for messages, photos and small rituals between friends on two planets. Today personal messages ride on the settlement's operations relay, which forwards them automatically. That relay was built for work orders and supply lists. Nobody has yet asked what friends need from it.
@@ -124,6 +125,13 @@ stakeholders:
     introEmotion: warm
     intro: Hey, I'm Ari. You've caught me in my kitchen in Seattle. I've got coffee, and I've burnt the toast again, so, normal morning. Noor says you're the people building the new messaging thing? I'm so glad that you'll help me keep our breakfasts. Breakfasts with Noor are the best part of my week. Ask me whatever you need to know.
     introDelivery: warm, bright, a little scattered, glad of the company
+    introExpressions:
+      "Hey, I'm Ari.": {face: warm, strength: 1.18, focus: connect}
+      "burnt the toast again": {face: amused, strength: 1.21, focus: recall}
+      "the new messaging thing?": {face: thoughtful, strength: 0.88, focus: connect}
+      "I'm so glad": {face: excited, strength: 1.16, focus: connect}
+      "the best part of my week.": {face: tender, strength: 1.26, focus: recall}
+      "Ask me whatever you need to know.": {face: warm, strength: 1.08, focus: connect}
     introPhrasing:
       "and I've burnt the toast again,": "[amused, sheepish] and I've burnt the toast <emphasis>again</emphasis>,"
       "I'm so glad that you'll help me keep our breakfasts.": "[earnest, warm] I'm <stress>so glad</stress> that you'll help me keep our breakfasts."
@@ -139,6 +147,12 @@ stakeholders:
         emotion: warm
         reply: Oh, okay. So we were roommates for five years. By the time she left for Mars, she was my best friend. One Saturday the last two slices of toast just vanished. It was probably me, honestly. Anyway, we made up this whole story about the woman upstairs stealing them, and we each wrote an ending and hid it under our mug. We've swapped endings at breakfast ever since. And look, I can wait a whole day to hear what Noor thought of mine. I just want it to be over breakfast. Hers and mine.
         delivery: warm, fond, smiling as he remembers
+        expressions:
+          "she left for Mars,": {face: wistful, strength: 0.92, focus: recall}
+          "she was my best friend.": {face: wistful, strength: 1.29, focus: connect}
+          "It was probably me, honestly.": {face: amused, strength: 1.22, focus: connect}
+          "And look,": {face: earnest, strength: 1.14, focus: connect}
+          "Hers and mine.": {face: tender, strength: 1.33, focus: connect}
         phrasing:
           "By the time she left for Mars, she was my best friend.": "[wistful, quieter] By the time she left for Mars, she was my <emphasis>best friend</emphasis>."
           "It was probably me, honestly.": "[laughs] It was probably me, honestly."
@@ -155,6 +169,9 @@ stakeholders:
         emotion: warm
         reply: I mean she reads mine at her breakfast, and I read hers at mine. It doesn't have to be the same hour. It used to be one table, and now it's two, a long way apart. As long as each of us is sitting down with a mug when we open it, that's breakfast together to me. If she reads it standing in a corridor, that's just a normal message, not breakfast with me.
         delivery: warm, earnest, picturing the two tables
+        expressions:
+          "a long way apart.": {face: wistful, strength: 1.19, focus: recall}
+          "not breakfast with me.": {face: sad, strength: 0.79, focus: connect}
         phrasing:
           "It used to be one table,": "[wistful] It used to be <emphasis>one</emphasis> table,"
           "As long as each of us is sitting down with a mug": "[warm, tender] As long as each of us is <emphasis>sitting down with a mug</emphasis>"
@@ -169,6 +186,14 @@ stakeholders:
         emotion: concerned
         reply: Ugh. Okay. So this was our third Saturday having breakfast by message. The first one was perfect. I sent mine at eight, and hers came back before my coffee was gone. The second one, hers showed up around lunch, and I figured she'd slept in. So Friday I texted her, “Breakfast tomorrow? I've got an ending.” And she wrote back, “Tomorrow. Yes.” Saturday at eight I put out both mugs, took a picture of her blue one, and sent it. And then, nothing. By lunch I'd written her this whole apology for bothering her. Never sent it.
         delivery: sheepish, groaning, bracing himself
+        expressions:
+          "The first one was perfect.": {face: excited, strength: 1.12, focus: connect}
+          "Tomorrow. Yes.": {face: relieved, strength: 1.15}
+          "her blue one,": {face: tender, strength: 1.12, focus: recall}
+          "And then,": {face: concerned, strength: 0.92, focus: recall}
+          "nothing.": {face: hurt, strength: 1.07, focus: connect}
+          "for bothering her.": {face: sheepish, strength: 1.14, focus: recall}
+          "Never sent it.": {face: sad, strength: 0.94, focus: connect}
         phrasing:
           "The first one was perfect.": "[warm, proud] The first one was <emphasis>perfect</emphasis>."
           "The second one, hers showed up around lunch,": "[thoughtful, shrugging it off] The second one, hers showed up around lunch,"
@@ -187,6 +212,13 @@ stakeholders:
         emotion: neutral
         reply: Oh, that's easy. Tell me the moment Noor has read my message. The sending part works fine, it gets there in a couple of minutes like anything else. I just can't see her end. I just want my phone to say “Seen”. If I'd had that last Saturday, I would've saved myself a very long morning and a very dumb apology. Build that, and I'll be your happiest customer on this planet.
         delivery: excited, upbeat, sure of himself
+        expressions:
+          "Oh, that's easy.": {face: excited, strength: 1.27, focus: connect}
+          "The sending part works fine,": {face: confident, strength: 1.33, focus: connect}
+          "I just can't see her end.": {face: concerned, strength: 0.78}
+          "a very dumb apology.": {face: sheepish, strength: 1.2, focus: recall}
+          "happiest customer": {face: excited, strength: 1.24}
+          "on this planet.": {face: amused, strength: 1.25, focus: connect}
         phrasing:
           "Tell me the moment": "Tell me <emphasis>the moment</emphasis>"
           "The sending part works fine,": "[confident, breezy] The sending part works <emphasis>fine</emphasis>,"
@@ -205,6 +237,9 @@ stakeholders:
         emotion: thoughtful
         reply: Same as every Saturday. Eight o'clock, right here, radio on. And I'd worked it out, you know? The first week her morning matched mine, so I figured Mars is basically on Seattle time. Same zone, give or take. I'm looking at the message now, and it just says tomorrow. Nothing about Seattle. Nothing about eight. I figured morning is morning.
         delivery: confident, matter-of-fact, sure of himself
+        expressions:
+          "you know?": {face: confident, strength: 1.28, focus: connect}
+          "Nothing about eight.": {face: concerned, strength: 0.88, focus: recall}
         phrasing:
           "And I'd worked it out, you know?": "[excited, proud] And I'd <emphasis>worked it out</emphasis>, you know?"
           "I'm looking at the message now,": "[pause] [thoughtful, slower, doubt creeping in] I'm looking at the message now,"
@@ -221,6 +256,12 @@ stakeholders:
         emotion: concerned
         reply: Honestly? That she'd read my ending and hated it. I mean, as far as I knew, it had been sitting on her tablet since eight. Or, I don't know, that breakfast was just my thing now. She's out there growing lettuce on another planet and I'm sending her toast jokes. So I wrote this long apology for bugging her. All I wanted was some sign she'd read it. A thumbs up. Anything.
         delivery: hurt, voice low and unsteady
+        expressions:
+          "Honestly?": {face: hurt, strength: 0.82, focus: connect}
+          "and hated it.": {face: hurt, strength: 1.15, focus: recall}
+          "just my thing now.": {face: sad, strength: 1.24, focus: connect}
+          "toast jokes.": {face: wistful, strength: 1.08, focus: recall}
+          "Anything.": {face: earnest, strength: 1.28, focus: connect}
         phrasing:
           "Honestly?": "[shaky breath] Honestly?"
           "That she'd read my ending and hated it.": "[hurt, slow] That she'd read my ending and <stress>hated</stress> it."
@@ -241,7 +282,11 @@ stakeholders:
         keywords: [phone, status, sent, check, resend, duplicate, twice]
         emotion: surprised
         reply: It just said “Sent.” And it's the internet, right? Sent means it's there, a couple of minutes, tops. So by five past eight I figured it was on her tablet. By nine thirty I'd changed my mind and decided the photo was too big and it had gotten stuck. So I sent the whole thing again to push it through, like you do on a bad connection. Then I had two messages that said “Sent” and still nothing back.
+        counts: {"two messages": 2}
         delivery: confident, matter-of-fact, sure how the internet works
+        expressions:
+          "it's the internet, right?": {face: confident, strength: 1.19, focus: connect}
+          "still nothing back.": {face: hurt, strength: 0.91, focus: connect}
         phrasing:
           "And it's the internet, right?": "[amused, obvious to him] And it's the <emphasis>internet</emphasis>, right?"
           "Sent means it's there": "<emphasis>Sent</emphasis> means it's <emphasis>there</emphasis>"
@@ -259,7 +304,11 @@ stakeholders:
         keywords: [need, know, decide, resend, reassurance, outcome, replay]
         emotion: thoughtful
         reply: Whether I needed to do anything. That's really it. If the message is still on its way, just say so. If nobody knows where it is yet, say that. I can wait, I'm actually good at waiting. I waited four months for a couch once. Terrible couch, by the way. Turns out, the couch wasn't worth the wait, but I still waited. What I can't do is guess. Guessing is how I ended up sending it twice.
+        counts: {"four months": 4, "twice": 2}
         delivery: thoughtful, honest, working it out as he speaks
+        expressions:
+          "Terrible couch, by the way.": {face: amused, strength: 1.03, focus: connect}
+          "What I can't do is guess.": {face: earnest, strength: 1.31, focus: connect}
         phrasing:
           "Whether I needed to do anything.": "Whether I needed to <emphasis>do</emphasis> anything."
           "If the message is still on its way,": "[earnest] If the message is still on its way,"
@@ -296,6 +345,10 @@ stakeholders:
         emotion: thoughtful
         reply: No, that's it. Top of the list. Although, hmm, hang on. If it had said “Seen” at nine and she still hadn't answered by lunch, I think I would've felt worse. And it's Noor's inbox, not mine. I'm not sure she'd love me watching it. Maybe ask her before you write that one in ink.
         delivery: excited, quick, certain
+        expressions:
+          "Top of the list.": {face: confident, strength: 1.32, focus: connect}
+          "hmm, hang on.": {face: thoughtful, strength: 1.1, focus: recall}
+          "I would've felt worse.": {face: concerned, strength: 1.1, focus: connect}
         phrasing:
           "Although, hmm, hang on.": "[pause] [thoughtful, hesitating] Although, hmm, hang on."
           "I think I would've felt worse.": "[a little concerned, wincing] I think I would've felt <emphasis>worse</emphasis>."
@@ -312,6 +365,9 @@ stakeholders:
         emotion: neutral
         reply: Wait, seriously? It was already there? And I had decided it was stuck. So I had it backwards the whole time. Then there would've been one message and no apology. Okay, so here's what you build. A tracker, like for a parcel. Show me where my message is right now, and what time it'll get to her. One look at that and I'd have put the phone down and eaten my eggs while they were still hot.
         delivery: surprised, startled, voice jumping
+        expressions:
+          "It was already there?": {face: surprised, strength: 1.08, focus: connect}
+          "backwards the whole time.": {face: sheepish, strength: 1.08, focus: recall}
         phrasing:
           "It was already there?": "It was <stress>already there</stress>?"
           "And I had decided it was stuck.": "[sheepish, groaning] And I had decided it was <emphasis>stuck</emphasis>."
@@ -348,6 +404,10 @@ stakeholders:
         emotion: thoughtful
         reply: The little blue mug? From the margins? She remembers that? Okay, yeah. That works. More than works. If I know the message got there, the rest is up to her. Some weeks she sends the mug and I grin all day. Some weeks she doesn't, and that's fine. She doesn't owe me a mug. She definitely doesn't owe me an explanation.
         delivery: surprised, touched, voice lifting
+        expressions:
+          "She remembers that?": {face: tender, strength: 1.38, focus: connect}
+          "More than works.": {face: relieved, strength: 1.27}
+          "I grin all day.": {face: amused, strength: 1.26, focus: recall}
         phrasing:
           "She remembers that?": "She <stress>remembers</stress> that?"
           "Okay, yeah. That works.": "[relieved, warm, breaking into a smile] Okay, yeah. That works."
@@ -367,6 +427,9 @@ stakeholders:
         emotion: warm
         reply: Wait. Slid? So the first week was just luck? Okay, give me a second. So last Saturday my morning was her bedtime. She showed up for her breakfast hours later, and nothing told either of us. Oh. I meant eight on Saturday here. She meant when she got up. What time would that have been for me? Okay, so I'll move. Tell me what her eight o'clock is over here, and that's our new time. Breakfast at five? Fine by me.
         delivery: surprised, thrown, working it out aloud
+        expressions:
+          "just luck?": {face: skeptical, strength: 1.14, focus: connect}
+          "Fine by me.": {face: warm, strength: 1.13, focus: connect}
         phrasing:
           "So the first week was just luck?": "So the first week was just <stress>luck</stress>?"
           "So last Saturday my morning was her bedtime.": "[thoughtful, slow, piecing it together] So last Saturday <emphasis>my</emphasis> morning was <emphasis>her</emphasis> bedtime."
@@ -387,6 +450,8 @@ stakeholders:
         emotion: concerned
         reply: Oh, all the time. Noor's not a morning person. If she overslept I'd just eat, and my scrap of paper stayed under my mug until she showed up. So the ending waited. The toast didn't. And that was fine, because an ending keeps for days, as long as nobody sees it. A joke about how badly I burnt the toast is only funny that same morning.
         delivery: amused, fond, easygoing
+        expressions:
+          "The toast didn't.": {face: wry, strength: 1.23, focus: connect}
         phrasing:
           "Oh, all the time.": "[laughs] Oh, <emphasis>all</emphasis> the time."
           "So the ending waited.": "[warm] So the <emphasis>ending</emphasis> waited."
@@ -404,6 +469,9 @@ stakeholders:
         emotion: warm
         reply: Mostly the same way. Except I peeked once. It was right there! But the rule was the rule. You put yours down before you lift mine. If only one of us has an ending on the table, it isn't a swap yet. So I wouldn't want the service showing Noor mine before hers is written.
         delivery: amused, caught out
+        expressions:
+          "Except I peeked once.": {face: sheepish, strength: 1.19, focus: recall}
+          "It was right there!": {face: amused, strength: 1.2, focus: connect}
         phrasing:
           "Except I peeked once.": "[sheepish, amused] Except I peeked <emphasis>once</emphasis>."
           "It was right there!": "[amused, defending himself] It was <emphasis>right there</emphasis>!"
@@ -420,6 +488,8 @@ stakeholders:
         emotion: concerned
         reply: Each week? So it keeps moving. Huh. Okay. Where her morning is this week. That's it. If my phone had said, Noor's breakfast is around five tonight, I'd have had my eggs, kept my ending in my pocket, and sent it for when she's up. I don't need her timetable, that's her business. Five in the afternoon would've been fine. I just wish I'd known before I put her mug out.
         delivery: surprised, taking it in
+        expressions:
+          "before I put her mug out.": {face: wistful, strength: 1.22, focus: recall}
         phrasing:
           "So it keeps moving.": "[thoughtful] So it <emphasis>keeps moving</emphasis>."
           "Where her morning is this week.": "[confident, decided] Where her morning is <emphasis>this week</emphasis>."
@@ -437,6 +507,9 @@ stakeholders:
         emotion: thoughtful
         reply: Huh. Not the toast, obviously. It's the swap. Knowing mine is out there and hers is on its way, and neither of us can take it back. I don't even need her to be awake for it. I just need to know we both put something on the table that week. Everything else, the photos, the jokes, that's garnish.
         delivery: thoughtful, searching for it
+        expressions:
+          "Not the toast, obviously.": {face: wry, strength: 1.22, focus: connect}
+          "we both put something on the table": {face: tender, strength: 1.28, focus: connect}
         phrasing:
           "Not the toast, obviously.": "[amused] Not the toast, <emphasis>obviously</emphasis>."
           "It's the swap.": "[excited, lighting up] It's the <emphasis>swap</emphasis>."
@@ -453,7 +526,12 @@ stakeholders:
         keywords: [success, going well, how would you know, better, next saturday, measure]
         emotion: warm
         reply: Okay. I send it once. One time. I look at my phone maybe twice all morning instead of, I don't know, forty times. I eat while the eggs are hot. And at some point that day or the next, her ending shows up and I open it with my coffee. If all that happens, I honestly wouldn't care if the thing took six hours.
+        counts: {"One time": 1, "twice": 2}
         delivery: warm, picturing it, counting on his fingers
+        expressions:
+          "One time.": {face: confident, strength: 1.2, focus: connect}
+          "forty times.": {face: sheepish, strength: 1.2, focus: recall}
+          "her ending shows up": {face: relieved, strength: 1.2}
         phrasing:
           "I send it once.": "I send it <emphasis>once</emphasis>."
           "forty times.": "[small laugh] <emphasis>forty</emphasis> times."
@@ -472,7 +550,12 @@ stakeholders:
         keywords: [anything else, missed, closing, last question, wrap up]
         emotion: warm
         reply: Hmm. Maybe one thing. Everybody assumes I want it faster, and I really don't. I'm the one who rushed. I sent a message twice because I was guessing. I'd take slow and sure over quick and guessing any day. I just want it to feel like she's across the table, even if she's a day behind. Oh, and tell her the blue mug's still out.
+        counts: {"twice": 2}
         delivery: thoughtful, sincere
+        expressions:
+          "I'm the one who rushed.": {face: sheepish, strength: 1.2, focus: connect}
+          "she's across the table,": {face: wistful, strength: 1.17, focus: recall}
+          "the blue mug's still out.": {face: tender, strength: 1.34, focus: connect}
         phrasing:
           "and I really don't.": "[earnest] and I <emphasis>really don't</emphasis>."
           "I'm the one who rushed.": "[sheepish] <emphasis>I'm</emphasis> the one who rushed."
@@ -513,6 +596,9 @@ stakeholders:
     introPhrasing:
       "I've got some good, warm tea,": "[warm, content] I've got some <emphasis>good, warm</emphasis> tea,"
       "I expect Ari's told you I owe him one.": "[small laugh] [wry, teasing] I expect Ari's told you I <emphasis>owe him one</emphasis>."
+    introExpressions:
+      "I'm ready for your questions.": {face: warm, strength: 1.12, focus: connect}
+      "I owe him one.": {face: sheepish, strength: 0.84}
     turns:
       # Two ways to begin
       - id: noor-breakfast
@@ -530,6 +616,11 @@ stakeholders:
           "I'd said tomorrow,": "[a little sad, quieter] I'd said <emphasis>tomorrow</emphasis>,"
           "been and gone without me.": "been and gone <emphasis>without me</emphasis>."
           "I ate my porridge alone, feeling like a rubbish friend.": "[pause] [a little sad, dry] I ate my porridge <emphasis>alone</emphasis>, feeling like a <soft>rubbish friend</soft>."
+        expressions:
+          "a picture of my blue mug": {face: wistful, strength: 0.94, focus: recall}
+          "been and gone without me.": {face: hurt, strength: 0.96, focus: connect}
+          "alone, feeling like": {face: sad, strength: 1.09, focus: recall}
+          "a rubbish friend.": {face: sad, strength: 0.99, focus: connect}
         evidence: I'd said tomorrow, and there was Ari's breakfast, been and gone without me.
       - id: noor-story
         kind: Open
@@ -545,6 +636,9 @@ stakeholders:
           "I laugh till my tea goes cold.": "[warm, fond] I laugh till my tea goes cold."
           "But out here,": "[pause] [wistful, quieter] But out here,"
           "still feels like home.": "still feels like <slow>home</slow>."
+        expressions:
+          "Ari's are dreadful.": {face: amused, strength: 1.22, focus: connect}
+          "still feels like home.": {face: tender, strength: 1.19, focus: recall}
         evidence: out here, it's the one hour of my week that still feels like home.
       # The incident from Noor's side
       - id: noor-meant
@@ -563,6 +657,9 @@ stakeholders:
           "By last Saturday his breakfast time was my bedtime.": "[concerned] By last Saturday <emphasis>his</emphasis> breakfast time was <emphasis>my</emphasis> bedtime."
           "meant two different breakfasts": "meant <emphasis>two different</emphasis> breakfasts"
           "I kept my promise and still felt like I'd broken it.": "[pause] [a little sad, quiet] I kept my promise and still felt like I'd <emphasis>broken</emphasis> it."
+        expressions:
+          "I kept my promise": {face: earnest, strength: 1.08, focus: connect}
+          "felt like I'd broken it.": {face: sad, strength: 0.93}
         evidence: My first breakfast after I'd slept.
       - id: noor-felt
         kind: React
@@ -583,6 +680,12 @@ stakeholders:
           "I just never showed up.": "I just <emphasis>never showed up</emphasis>."
           "Nobody was there to say,": "[earnest, soft] Nobody was there to say,"
           "she hasn't forgotten you.": "she <slow>hasn't forgotten you</slow>."
+        expressions:
+          "You have to understand about the mug.": {face: concerned, strength: 0.97, focus: connect}
+          "Back at the apartment": {face: wistful, strength: 0.78, focus: recall}
+          "I'll be there.": {face: tender, strength: 1.14, focus: connect}
+          "I just never showed up.": {face: hurt, strength: 1.06, focus: recall}
+          "she hasn't forgotten you.": {face: tender, strength: 1.28, focus: connect}
         evidence: as far as Ari could tell, I just never showed up
       - id: noor-sol
         kind: Probe
@@ -615,6 +718,8 @@ stakeholders:
           "Tess sleeps on the other side of that curtain.": "[a little guilty] Tess sleeps on the <emphasis>other side</emphasis> of that curtain."
           "and she let me know about it.": "[sheepish, wincing] and she <emphasis>let me know</emphasis> about it."
           "The second time I just grabbed it in the dark to shut it up.": "[a little exasperated] The second time I just <emphasis>grabbed</emphasis> it in the dark to shut it up."
+        expressions:
+          "Twice, a good while apart": {face: exasperated, strength: 0.82}
         evidence: The tablet buzzed on the shelf and lit up the whole curtain.
       - id: noor-glance
         kind: Probe
@@ -630,6 +735,8 @@ stakeholders:
           "but you can't unsee four words, can you?": "[wry] but you can't <emphasis>unsee</emphasis> four words, can you?"
           "And I hadn't written mine yet.": "[a little dismayed, flat] And I hadn't written <emphasis>mine</emphasis> yet."
           "Under the mug, nobody sees anything": "[earnest] Under the mug, <emphasis>nobody</emphasis> sees anything"
+        expressions:
+          "unsee four words, can you?": {face: wry, strength: 1.16, focus: connect}
         evidence: The first line of Ari's ending. Right there on the lock screen
       # Quiet until her own morning
       - id: noor-quiet
@@ -647,6 +754,9 @@ stakeholders:
           "it's a treat,": "it's a <emphasis>treat</emphasis>,"
           "Honestly, I'd rather find three messages at breakfast": "[earnest] Honestly, I'd rather find <emphasis>three</emphasis> messages at breakfast"
           "She already puts up with my snoring.": "[amused, dry] She already puts up with my <emphasis>snoring</emphasis>."
+        expressions:
+          "it's a treat": {face: warm, strength: 1.24}
+          "puts up with my snoring.": {face: sheepish, strength: 1.04}
         evidence: No buzz, no light, not even a glow under the cover.
       - id: noor-means-glow
         kind: Probe
@@ -747,6 +857,9 @@ stakeholders:
           "I need room to read it": "[earnest] I need <emphasis>room</emphasis> to read it"
           "When I'm ready, he hears it from me.": "[warm, tender] When I'm ready, he hears it from <emphasis>me</emphasis>."
           "Some mornings that's just the little blue mug": "[amused, fond] Some mornings that's just the little <emphasis>blue mug</emphasis>"
+        expressions:
+          "Oh, Ari.": {face: tender, strength: 1.31}
+          "that's where it stops.": {face: firm, strength: 0.85, focus: connect}
         evidence: once he can see that, every hour I don't answer looks like I didn't like it. I need room to read it and say nothing for a while.
       - id: noor-watch
         kind: Confirm
@@ -771,6 +884,9 @@ stakeholders:
           "The second he can see I've opened it,": "[a little exasperated] The <emphasis>second</emphasis> he can see I've opened it,"
           "my quiet read turns into a reply I owe him.": "my quiet read turns into a reply I <emphasis>owe</emphasis> him."
           "I need to read in my own time.": "[pause] [earnest, quiet] I need to read in <emphasis>my own</emphasis> time."
+        expressions:
+          "That wasn't reading.": {face: firm, strength: 0.97, focus: connect}
+          "a reply I owe him.": {face: weary, strength: 0.9}
         evidence: The second he can see I've opened it, my quiet read turns into a reply I owe him. I need to read in my own time.
       - id: noor-repair
         kind: Probe
@@ -789,6 +905,8 @@ stakeholders:
           "and I start reading with one eye on the clock.": "[wry] and I start reading with one eye on the <emphasis>clock</emphasis>."
           "I need to read it in my own time.": "[earnest] I need to read it in <emphasis>my own</emphasis> time."
           "When I've got something to say, he hears it from me.": "[warm, tender] When I've got something to say, he hears it from <emphasis>me</emphasis>."
+        expressions:
+          "the little blue mug": {face: tender, strength: 1.13, focus: recall}
         evidence: If he can see that, he starts counting the hours until I answer, and I start reading with one eye on the clock. I need to read it in my own time.
       # Two breakfasts, one date
       - id: noor-two-breakfasts
@@ -808,6 +926,8 @@ stakeholders:
           "And what did I know?": "[wry] And what did I <emphasis>know</emphasis>?"
           "Honestly, I'd rather we stopped promising a day at all.": "[pause] [a little firm, decided] Honestly, I'd rather we stopped <emphasis>promising</emphasis> a day at all."
           "and then nobody gets stood up.": "[a little sad] and then <emphasis>nobody</emphasis> gets stood up."
+        expressions:
+          "we both showed up": {face: relieved, strength: 0.72}
         evidence: So we both showed up, just not to the same breakfast. His morning had slid right into my night.
       - id: noor-convert
         kind: Confirm
@@ -843,6 +963,9 @@ stakeholders:
           "and a tin week never broke anything.": "[warm] and a tin week never <emphasis>broke</emphasis> anything."
           "I'd want that out here,": "[earnest, sincere] I'd <emphasis>want</emphasis> that out here,"
           "I don't want a missed story to count as a missed breakfast.": "[earnest] I don't want a missed <emphasis>story</emphasis> to count as a missed <emphasis>breakfast</emphasis>."
+        expressions:
+          "Well, I didn't.": {face: wry, strength: 1.25, focus: connect}
+          "I've got nothing.": {face: weary, strength: 0.68}
         evidence: I don't want a missed story to count as a missed breakfast.
       - id: noor-means-tin
         kind: Probe
@@ -892,6 +1015,8 @@ stakeholders:
           "I haven't got one this week,": "[sheepish] I haven't got one this week,"
           "Could either of us still do that?": "[a little worried] Could either of us still <emphasis>do</emphasis> that?"
           "So keep the rule, but let either of us call a tin week.": "[confident, decided] So keep the rule, but let <emphasis>either</emphasis> of us call a tin week."
+        expressions:
+          "Could either of us still do that?": {face: concerned, strength: 1.03, focus: connect}
         evidence: keep the rule, but let either of us call a tin week.
       - id: noor-noticed
         kind: Probe
@@ -941,6 +1066,8 @@ stakeholders:
           "and I laugh into my tea.": "[amused, happy] and I laugh into my tea."
           "not because I filed a report.": "[wry] <emphasis>not</emphasis> because I filed a report."
           "The fourth is a tin week.": "[amused, warm] The fourth is a <emphasis>tin week</emphasis>."
+        expressions:
+          "nobody's been woken.": {face: relieved, strength: 0.94}
         evidence: Ari knows I turned up because my ending arrives, not because I filed a report
       - id: noor-workaround
         kind: Probe
@@ -957,6 +1084,8 @@ stakeholders:
           "Then I slept through a work order": "[sheepish, wincing] Then I slept through a <emphasis>work order</emphasis>"
           "So the fix for my friend's messages breaks my actual job.": "[a little exasperated, dry] So the fix for my friend's messages breaks my <emphasis>actual job</emphasis>."
           "I shouldn't have to choose between Ari and the greenhouse.": "[pause] [earnest] I shouldn't have to <emphasis>choose</emphasis> between Ari and the greenhouse."
+        expressions:
+          "I shouldn't have to choose": {face: firm, strength: 0.96}
         evidence: twice I just switched it off. Then I slept through a work order
       # Closing
       - id: noor-close
@@ -975,6 +1104,10 @@ stakeholders:
           "Nobody's asked her anything.": "[a little exasperated] Nobody's asked her <emphasis>anything</emphasis>."
           "Oh, and tell Ari I've still got his old yellow mug.": "[pause] [warm, tender, smiling] Oh, and tell Ari I've still got his old <emphasis>yellow</emphasis> mug."
           "It came all the way to Mars in a sock.": "[laughs] It came <slow>all the way to Mars</slow> in a sock."
+        expressions:
+          "You should hear her side.": {face: earnest, strength: 1.17, focus: connect}
+          "his old yellow mug.": {face: tender, strength: 1.21, focus: recall}
+          "in a sock.": {face: amused, strength: 1.22}
         evidence: Tess has never sent one through this thing, and she had to get up for an early start on half a night's sleep.
   - id: val
     name: Val

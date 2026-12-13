@@ -1,0 +1,30 @@
+<!-- The petiole starts at the origin. Place that point on the painted vine
+     so the stem stays attached as the leaf catches the air. -->
+<linearGradient id="leaf-blade" x1=".12" y1=".08" x2=".93" y2=".7">
+  <stop stop-color="#343710"/>
+  <stop offset=".28" stop-color="#77721f"/>
+  <stop offset=".48" stop-color="#555314"/>
+  <stop offset=".54" stop-color="#393a0d"/>
+  <stop offset=".86" stop-color="#555314"/>
+  <stop offset="1" stop-color="#8b7827"/>
+</linearGradient>
+<radialGradient id="leaf-glow" cx=".86" cy=".65" r=".78">
+  <stop stop-color="#f5c350" stop-opacity=".54"/>
+  <stop offset=".63" stop-color="#d3a529" stop-opacity=".21"/>
+  <stop offset="1" stop-color="#d3a529" stop-opacity="0"/>
+</radialGradient>
+<g id="trailing-leaf">
+  <path d="M0 0Q2 3.1 .4 7" fill="none" stroke="#8e7222" stroke-width=".82"/>
+  <path d="M.5 6.8C3.3 2.9 9.7 4.7 9.3 11.4C9 17.3 2.7 19.6 1.7 27.9C.6 23.7-5.8 21.3-7.6 15.2C-10 7.6-4.3 2 .5 6.8Z" fill="url(#leaf-blade)"/>
+  <path d="M.5 6.8C3.3 2.9 9.7 4.7 9.3 11.4C9 17.3 2.7 19.6 1.7 27.9C1.5 20.4-2.7 12.3 .5 6.8Z" fill="url(#leaf-glow)"/>
+  <path d="M.5 6.8C-1 13.4 1.3 18.7 1.7 27.9C.4 20.5-1.9 13 .5 6.8M-7.7 14.9Q-5.4 6.4 .2 7.1Q-4.6 7.8-7.7 14.9" fill="#e3ba4e" opacity=".65"/>
+  <path d="M-.3 9Q-4.6 10.3-6.9 16.5M-.2 13Q-3.6 14-4.6 19.5M.3 16.5Q-1.8 18-1.5 21M.4 7Q6.8 6.4 8.6 12.3M.1 10.1Q5.2 10.9 6.8 16M.2 13.8Q4 15 4.8 18.5M1 18.1Q2.6 18.7 3.2 20.9" fill="none" stroke="#d2a93f" stroke-width=".32" opacity=".46"/>
+  <path d="M9.2 9.1C10.8 17.3 2.9 20 1.7 27.9C2.4 19.7 10.1 16.8 9.2 9.1" fill="#ffdf85" opacity=".86"/>
+</g>
+<g id="folded-leaf">
+  <path d="M0 0Q-1 4 .6 8" fill="none" stroke="#78591c" stroke-width=".83"/>
+  <path d="M.6 7.4C3.3 3 9.6 6 8.5 11.8C7.1 19.3 1 19.8-2.4 26.6C-2.4 21.1-6.3 17.1-5.8 11.1C-5.3 6.1-2.4 4.3 .6 7.4Z" fill="url(#leaf-blade)"/>
+  <path d="M.6 7.4Q-2 14.7-2.4 26.6C-2.4 21.1-6.3 17.1-5.8 11.1C-5.3 6.1-2.4 4.3 .6 7.4Z" fill="#182306" opacity=".55"/>
+  <path d="M.6 7.4Q-1.6 14-2.4 26.6Q-2.6 15.3 .6 7.4M8.5 10.9C8.4 17 1.1 20.4-2.4 26.6C.6 19.6 7.6 17.1 8.5 10.9" fill="#e4b852" opacity=".77"/>
+  <path d="M-.1 10Q4.5 8.6 7.8 12M-1 13.5Q2.3 12 6.1 15.4M-1.9 18Q1.2 16.1 3.7 18.5M-.5 10.7Q-3.7 10.3-5.2 14.8M-1.4 15Q-3.3 15.3-4 18.5" fill="none" stroke="#c5a53c" stroke-width=".47" opacity=".32"/>
+</g>

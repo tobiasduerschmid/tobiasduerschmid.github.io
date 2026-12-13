@@ -277,7 +277,8 @@
       inset-inline-start: -4%; width: clamp(126%, 210% - 16em, 141%); max-width: none;
       --scenery-x: 0%; --scenery-y: 35%; object-position: left var(--scenery-y);
     }
-    & .interview-stage__picture { left: 72%; }
+    /* The relay diagram occupies the left of the compact frame. */
+    & .interview-stage__picture { left: 70.5%; --open-palm-side: right; }
   }
 }
 @media (forced-colors: active) {

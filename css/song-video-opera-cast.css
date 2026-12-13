@@ -907,10 +907,44 @@
 /* Interview close-ups can reuse a portrait in any scene or costume. Keep highlights
    and reflections in the scene's light in either theme, including when the
    player falls back to the page instead of the portrait frame. */
-.oc-figure[data-interview-hands] { --mars-hand-tone: var(--hero-skin-light); }
-.oc-figure[data-portrait-material="ari"] { --mars-hand-tone: #ce8762; }
-.oc-figure[data-portrait-material="noor"] { --mars-hand-tone: #884e33; }
-.oc-figure[data-portrait-material="val"] { --mars-hand-tone: #b47b57; }
+.oc-figure[data-articulated-hands] {
+  --oc-hand-tone: var(--hero-skin-light);
+  --oc-hand-mid: var(--hero-skin-mid);
+  --oc-hand-flush: var(--hero-cheek);
+  --oc-nail-bed: var(--hero-lip-fill);
+}
+/* Keep the transition from palm to fingertips in the portrait's light.
+   Reuse the face pigments for warmth, including on custom complexions. */
+@supports (color: color-mix(in srgb, red, blue)) {
+  .oc-figure[data-articulated-hands] {
+    --oc-hand-mid: color-mix(in srgb, var(--oc-hand-tone) 72%, var(--hero-skin-mid));
+    --oc-hand-flush: color-mix(in srgb, var(--hero-cheek) 66%, #c55341);
+    --oc-nail-bed: color-mix(in srgb, var(--hero-lip-fill) 58%, #ffcac1);
+  }
+}
+.oc-figure[data-portrait-material="ari"] {
+  --oc-hand-tone: #cf8766;
+  --oc-hand-pad: #df9977;
+  --oc-hand-light: #ffbc98;
+  --oc-hand-rim: #ffdd98;
+  --oc-hand-shade: #481b10;
+}
+.oc-figure[data-portrait-material="noor"] {
+  --oc-hand-tone: #aa6444;
+  --oc-hand-pad: #bd7956;
+  --oc-hand-light: #f8b088;
+  --oc-hand-rim: #ffd38f;
+  --oc-hand-shade: #2e0d07;
+}
+.oc-figure[data-portrait-material="val"] {
+  --oc-hand-tone: #ba7a56;
+  --oc-hand-pad: #cb8d68;
+  --oc-hand-light: #f6b58b;
+  --oc-hand-rim: #fcedce;
+  --oc-hand-shade: #3d150b;
+  --oc-hand-lines: .38;
+  --oc-hand-veins: .12;
+}
 .oc-figure[data-interview-costume="casual-hoodie"] {
   --mars-glint: #ffe1b4;
   --oc-cloth-light: #e68754;
@@ -935,24 +969,21 @@
 .oc-figure[data-interview-costume="flight-crew"][data-portrait-material="val"] .oc-top-stop-2 { stop-color: #1b3445; }
 
 .oc-figure[data-interview-costume] .oc-ink--cool { stroke-width: .54; stroke-opacity: .5; }
-/* The two hands share a surface per pose, mirrored by the existing rig.
-   The wrist shade continues past the original cut under the rotating cuff. */
-.oc-figure[data-interview-hands] .oc-hand {
-  & .oc-hand-outline { stroke-width: .18; stroke-opacity: .32; }
-  &[data-hand-shape="open"] { --mars-hand: var(--mars-palm); }
-  &[data-hand-shape="flat"] { --mars-hand: var(--mars-back); }
-  &[data-hand-shape="point"] { --mars-hand: var(--mars-point); }
-  &[data-hand-shape="rest"] { --mars-hand: var(--mars-rest); }
-  & .oc-skin { fill: var(--mars-hand, var(--mars-hand-tone)); }
-  & :is(.oc-crease, .oc-palm-crease, .oc-tendon, .oc-knuckle-light, .oc-nail, .oc-cuff-shade) { display: none; }
-  /* A folded thumb shares its palm's illumination at the root. */
-  &[data-hand-shape="point"] .oc-skin ~ .oc-skin,
-  &[data-hand-shape="point"] .oc-skin ~ .oc-skin + g { display: none; }
+/* Hands share the actor's palette and the direction of the stage light. */
+.oc-figure[data-articulated-hands] .oc-hand:is([data-hand-shape="open"], [data-hand-shape="flat"], [data-hand-shape="point"], [data-hand-shape="rest"]) {
+  & .oc-skin { fill: var(--oc-hand-skin); }
+  /* Fingers have their own curved surfaces. The silhouette contributes only
+     the directional edge light, since its shadow can span an entire finger. */
+  & .oc-form-light--skin { fill: var(--oc-hand-rim, var(--hero-skin-highlight)); opacity: .19; }
+  & .oc-form-shadow--skin { fill: var(--oc-hand-shade, var(--hero-skin-shadow)); opacity: .24; }
+  & .oc-cuff-shade { display: none; }
 }
 .oc-figure[data-interview-costume] .oc-top-layer > .oc-form-shade { opacity: .42; }
 .oc-figure[data-interview-costume] .oc-cloth-depth-stop-3 { stop-opacity: .16; }
 .oc-figure[data-interview-costume] :is(.oc-sleeve-fold, .oc-top-layer > .oc-fold, .oc-top-layer > .oc-fold-light) { display: none; }
 .oc-figure[data-interview-costume] :is(.oc-fold, .oc-fold-light) { stroke-width: .46; opacity: .32; }
+.oc-art--close-up .oc-crook-folds .oc-fold { fill: var(--oc-cloth-shade); stroke: none; }
+.oc-art--close-up .oc-crook-folds .oc-fold-light { fill: var(--oc-cloth-light); stroke: none; }
 .oc-figure[data-interview-costume] .oc-seam-line { stroke-width: .31; stroke: var(--oc-occlusion); }
 .oc-figure[data-interview-costume] .oc-topstitch { stroke-width: .2; stroke-dasharray: .54 .36; opacity: .69; }
 .oc-figure[data-interview-costume] :is(.oc-zip-stop, .oc-zip-slider, .oc-zip-pull, .oc-aglet, .oc-eyelet, .oc-snap) { fill: var(--mars-metal); }

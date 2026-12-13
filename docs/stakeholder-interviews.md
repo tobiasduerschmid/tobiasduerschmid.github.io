@@ -75,9 +75,11 @@ The three Mars settings split the scenery into layers. [Jekyll](../_plugins/stak
 
 - `underlays/mars-friends.webp` holds the detailed painting.
 - `mars-friends.svg` adds the snapshot of the two friends, the turning bays and the parked rover. It embeds the small photograph. The page loads the much larger underlay separately because an SVG displayed as an image cannot rely on loading external images.
-- `motion/mars-friends.svg` carries the moving rover, dust, steam and the cursor on the communications screen. Keep animation out of the still so the browser can reuse the painting between frames.
+- `motion/mars-friends.svg` carries the moving rover, dust, high haze, trailing leaves, steam and the cursor on the communications screen. Keep animation out of the still so the browser can reuse the painting between frames.
 
 Match both SVGs to the final crop of the painting. The three Mars settings use `viewBox="0 0 1200 740"`. Trace masks against the finished image so the Seattle ferry passes behind the trees and the rain stays on the glass. Link each motion SVG to `css/stakeholder-interview-artwork.css` with a relative `xml-stylesheet` instruction so the layer stays transparent in both themes. The animated speaker has a separate art document so page themes can recolor the controls without changing skin tones or facial details.
+
+The kitchen and habitat share [leaf shapes](../_includes/stakeholder-interview-vine.svg) with their briefing shots. Keep the empty front matter on these motion SVGs so Jekyll expands the includes. Position the parent group on the painted stem and put `vine-leaf` on the child `use` so the leaf pivots at its attachment. Put each `cloud-bank` inside a stationary sky clip. The [artwork stylesheet](../css/stakeholder-interview-artwork.css) sets the timing, and the player pauses and samples these animations along with the rest of the scenery.
 
 If an object has a stationary copy, give the backdrop SVG root `id="in-motion"`. Hide just that copy with `@media screen and (prefers-reduced-motion: no-preference) { svg:target .frozen-copy { display: none; } }`. The [player](../js/stakeholder-interview/scenery.mjs) selects `#in-motion` once the matching layer is visible. **Pause scenery** freezes the effects in place independently of speech. **Play scenery** continues from that frame. A new setting opens on the complete still while paused, under reduced motion or if the browser cannot align or pause the animation.
 
@@ -109,7 +111,7 @@ For a separately composed opening shot, set the beat’s `artwork` to a director
 
 The [opening player](../js/stakeholder-interview/opening-art.mjs) shows the first still as soon as it decodes. After each shot appears and any dissolve finishes, it prepares only the next still at low priority. It skips this prefetch when the browser reports data saver. Each shot keeps its own motion through a dissolve. Skipping or replaying the briefing discards pending artwork.
 
-Use `focus: [56, 74]` to position the shot as horizontal and vertical percentages. Set `move` to `pan-up` to travel from the bottom edge to the top, or `pan-down` for the reverse. Combine a pan with `zoom-in` or `zoom-out`, as in `move: pan-down zoom-in`. The zoom stops at the painting’s native resolution. Without `move`, the camera drifts slightly. **Pause scenery** stops the camera too. Reduced motion holds the shot at its focus.
+Use `focus: [56, 74]` to position the shot as horizontal and vertical percentages. Set `move` to `pan-up` to travel from the bottom edge to the top, or `pan-down` for the reverse. On tall screens that already show the painting’s full native height, the camera pans across the cropped sides. Combine a pan with `zoom-in` or `zoom-out`, as in `move: pan-down zoom-in`. The zoom stops at the painting’s native resolution. Without `move`, the camera drifts slightly. **Pause scenery** stops the camera too. Reduced motion holds the shot at its focus.
 
 Keep the same room recognizable across shots. In the habitat, the pressure window, the canyon and the low bench establish the space. The opening frames the bowl between the tablet and coffee. The interview leaves the middle clear for the speaker. Each shot can have its own light and arrangement of the breakfast things.
 
@@ -145,7 +147,17 @@ The [eyelids](../js/stakeholder-interview/portrait-features.mjs) clip each iris 
 
 For close-ups, the [phrasing](../js/stakeholder-interview/portrait-phrasing.mjs) follows sustained sounds within stressed words and finds room for a breath in the gaps. The brows lead the accent, the chin follows it and the shoulders settle last. The [body](../js/stakeholder-interview/portrait-body.mjs) leans at the waist and balances a reach with a small shift of weight. A private admission can draw the hand in. An explanation can open the palm. The timing comes from the recording, so pausing, changing speed or seeking keeps the movement with the voice.
 
-The collar and sleeves follow the costume. Both arms share the [hand shapes](../js/stakeholder-interview/hands.mjs) and cast contact shadows from those same outlines. Reserve explicit gestures for specific moments, such as Noor bringing her hand to her chest when she talks about the mug. These gestures take priority over automatic movements until the hand is back at rest.
+The collar and sleeves follow the costume. Both arms share the [finger joints](../js/song-video/hand-rig.mjs) and [skin detail](../js/song-video/articulated-hands.mjs) and cast contact shadows from those same outlines. Reserve explicit gestures for specific moments, such as Noor bringing her hand to her chest when she talks about the mug. These gestures take priority over automatic movements until the hand is back at rest.
+
+For a deliberate counting gesture, give a reply a `counts` mapping. Each key must match a phrase exactly once in the reply, including capitalization. Each value specifies one to four raised fingers. The player uses the recording’s word marks to time the reach. Pick words that the speaker would naturally count aloud. In Ari’s answer, he holds the first finger up through “One time” and raises a second for “twice”. The larger number later in the same sentence needs no gesture.
+
+```yaml
+counts:
+  "One time": 1
+  "twice": 2
+```
+
+The [arm track](../js/stakeholder-interview/portrait-arms.mjs) keeps nearby counts on the same hand and brings the arm down during longer gaps. A missing word mark skips the corresponding count. The cast mirrors the wrist and fingertip motion for the other arm. In another close-up, use `leftRoll` or `rightRoll` from 0 at rest to 1 at the destination. With a `point` hand shape, `leftCount` and `rightCount` control the number of extended fingers. A fractional count unfolds the next finger.
 
 When checking a new performance, pause during a blink and a reach, switch speakers during loading, then return and replay with reduced motion. Check both the full stage and a narrow phone with captions. The fingertip should meet the temple, the jaw should sit in front of the collar and the speaker should keep their own expression across a pause.
 
@@ -231,4 +243,16 @@ Students can play a single exchange on demand or request a repeat. **Playback sp
 
 A reply with spoken directions (`delivery`, `phrasing`) needs nothing more. For a reply without directions, set `emotion` beside the turn’s `reply`, or `introEmotion` beside the stakeholder’s `intro`, to any face in the table above. Omitted cues default to neutral. Each [expression](../js/stakeholder-interview/portrait-expression.mjs) includes posture. Hurt lowers the eyes and chest. Confidence lifts the chin and straightens the back. Let the initial reaction soften over a long sentence. Keep brows moderate when adding a face, because they also move with spoken emphasis.
 
-The stakeholder listens with a relaxed smile during the student’s recording. A new feeling starts in the eyes and spreads to the mouth, head and torso. Each cue picks up from the expression reached so far. After a reply the last feeling lingers before the [portrait](../js/stakeholder-interview/portrait.mjs) settles back into listening. Reduced motion holds the head, gaze and body still while the lips follow the voice gently.
+Use `expressions` on a reply or `introExpressions` on a stakeholder to direct a short change within the spoken delivery. Pick a moment when the speaker is remembering something, testing a belief or waiting for the interviewer’s reaction. A brief turn to the listener can say more than another hand gesture.
+
+```yaml
+expressions:
+  "And then,": {face: concerned, strength: 0.92, focus: recall}
+  "nothing.": {face: hurt, strength: 1.07, focus: connect}
+```
+
+Each excerpt must occur exactly once in the words. Choose whole words and keep excerpts separate. Use a face from the table and a numeric `strength` from 0.3 to 1.5. Start at 1 for the speaker’s usual expression. Try 0.7 for a hint of a feeling or 1.2 for a stronger reaction. The face has more room to move than the head. Optional `focus: recall` lets the eyes drop briefly and return before the chin follows. Use `focus: connect` for direct eye contact. Omit `focus` to leave the gaze to the speaker.
+
+These directions use existing recording times. They leave the voice, caption text and speech generation unchanged. The expression builds just ahead of the first word, then fades back into the ongoing delivery after the last one. A laugh or sigh can still pass over it. A silent reader sees the expression for the excerpt in the displayed caption.
+
+The stakeholder acknowledges the lead-in to a recorded question when the selected voice has sentence timings. As the question ends, the eyes and mouth begin to reflect the answer. The speaker starts from that expression. After a reply the last feeling lingers before the [portrait](../js/stakeholder-interview/portrait.mjs) settles back into listening. Reduced motion holds the head, gaze and body still while the lips follow the voice gently.

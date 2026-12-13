@@ -1,7 +1,14 @@
+---
+---
 <?xml-stylesheet type="text/css" href="../../../../../css/stakeholder-interview-artwork.css"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160" viewBox="0 0 820 461.25">
-  <title>Sunlight ripples on the bay as rain runs down the glass and coffee steams in the amber mug</title>
+  <title>Rain clouds drift over the bay, the vine stirs and coffee steams in the amber mug</title>
   <defs>
+    {% include stakeholder-interview-vine.svg %}
+    {% include stakeholder-interview-clouds.svg %}
+    <clipPath id="seattle-sky">
+      <path d="M133 0H742V54L644 59 521 112H209L198 89 186 113H133Z"/>
+    </clipPath>
     <!-- The rain stays inside the four panes, clear of the kettle, lamp and plant. -->
     <clipPath id="bare-glass">
       <path d="M135 0H438V19L135 26Z M448 0H742V11L448 18Z M135 36L438 28V261H188V241H135Z M448 27L739 20L733 52L738 70L731 140L733 160L726 173L734 210V261H448Z"/>
@@ -33,6 +40,27 @@
     .weather { display: none; }
     @media screen and (prefers-reduced-motion: no-preference) { .weather { display: inline; } }
   </style>
+  <g clip-path="url(#bare-glass)">
+    <g clip-path="url(#seattle-sky)">
+      <g class="cloud-bank high">
+        <use href="#storm-bank" transform="translate(193 53) rotate(-4) scale(.81)"/>
+        <use href="#rain-front" transform="translate(518 44) scale(.91 .65)"/>
+      </g>
+      <g class="cloud-bank">
+        <use href="#rain-front" transform="translate(359 91) rotate(-2) scale(.9 .77)"/>
+        <use href="#storm-bank" transform="translate(645 39) scale(-.62 .44)"/>
+      </g>
+    </g>
+  </g>
+  <g transform="translate(755 118) rotate(36) scale(.75 .85)">
+    <use class="vine-leaf sheltered" href="#folded-leaf"/>
+  </g>
+  <g transform="translate(771 151) rotate(-25) scale(-.65 .76)">
+    <use class="vine-leaf" href="#trailing-leaf"/>
+  </g>
+  <g transform="translate(769 226) rotate(39) scale(.72 .81)">
+    <use class="vine-leaf light-tip" href="#trailing-leaf"/>
+  </g>
   <g class="weather">
     <g clip-path="url(#bare-glass)">
       <!-- Short broken reflections under the Needle and the downtown

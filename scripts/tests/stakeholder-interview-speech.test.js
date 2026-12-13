@@ -46,3 +46,56 @@ test('a bad word mark cannot close the mouth across a sustained recording', asyn
   const frames = Array.from({ length: 80 }, (_, i) => at(.1 + i * .01));
   assert.ok(frames.filter(frame => frame.open > .2).length > 60);
 });
+
+test('a compound with one shared timestamp still shapes both words in order', async () => {
+  const at = await recording('twenty-four', [[0, .1, .6], [7, .1, .6]], 'k'.repeat(17));
+  assert.ok(at(.35).width > 1, 'spread at the end of twenty');
+  assert.ok(at(.53).width < .92, 'round for four');
+});
+
+test('a rushed W flows into the following vowel without a one-frame jump', async () => {
+  const at = await recording('we', [[0, .2, .26]], 'k'.repeat(9));
+  const widths = Array.from({length:10}, (_, i) => at(.15 + i/60).width);
+  assert.ok(Math.min(...widths) < .96 && widths.at(-1) > .99, 'rounds then releases');
+  // A jump of .05 in width would move through a fifth of the entire
+  // range from a rounded to a spread vowel in one frame.
+  for (let i = 1; i < widths.length; i++) assert.ok(Math.abs(widths[i] - widths[i-1]) < .05);
+});
+
+test('two close M sounds leave a smooth vowel peak between distinct closures', async () => {
+  const at = await recording('memorize', [[0, .2, .6]], 'k'.repeat(17));
+  const openings = Array.from({length:10}, (_, i) => at(.21 + i/60).open);
+  assert.equal(openings[0], 0);
+  assert.equal(openings.at(-1), 0);
+  assert.ok(Math.max(...openings) > .2);
+  for (let i = 1; i < openings.length - 1; i++) {
+    const change = openings[i+1] - 2*openings[i] + openings[i-1];
+    assert.ok(Math.abs(change) < .16, 'the jaw slows before reversing direction');
+  }
+});
+
+test('the chin moves less than the lips through a voiced M and rests in silence', async () => {
+  const at = await recording('a me', [[0, .13, .3], [2, .3, .44]], '0000_______00000000000');
+  const vowel = at(.22), contact = at(.31);
+  assert.equal(at(0).jaw, 0);
+  assert.equal(contact.open, 0);
+  assert.ok(contact.jaw > 0 && contact.jaw < vowel.jaw);
+  assert.ok(vowel.jaw - contact.jaw < vowel.open - contact.open);
+  assert.ok(at(.39).open > 0, 'the lips release into the next vowel');
+  assert.equal(at(.6).jaw, 0);
+  assert.deepEqual(at(.31), contact, 'seeking restores the same jaw position');
+});
+
+test('a laugh between words opens the jaw on the voiced beats and rests between them', async () => {
+  const {voiceTrack, recordedLips} = await speech;
+  const voice = voiceTrack('000_______0000000000________00');
+  const at = (time, laugh) => recordedLips([], voice, time, laugh);
+  for (const time of [.23,.94]) {
+    const ordinary = at(time,0), chuckle = at(time,.5), laugh = at(time,1);
+    for (const movement of ['open','jaw']) {
+      assert.ok(ordinary[movement] < chuckle[movement] && chuckle[movement] < laugh[movement]);
+    }
+  }
+  assert.equal(at(.6,1).jaw, 0);
+  assert.equal(at(.6,1).open, 0);
+});

@@ -5,6 +5,27 @@ const {enterInterview, portraitArtwork} = require('./helpers/stakeholder-intervi
 const mars = '/SEBook/interviews/mars-friends/';
 const concert = '/SEBook/interviews/concert-cues/';
 const animation = /\/scenes\/(?:motion\/[^/]+|opening\/[^/]+\/motion)\.svg$/;
+const seattleMotion = {ferry:'#ferry-crossing', rain:'.rain-sheet', clouds:'.cloud-bank', leaves:'.vine-leaf'};
+
+// The scenery lives in an SVG iframe. Its local matrices capture both CSS and
+// SVG animation independently of the briefing camera panning over the iframe.
+async function sampleScenery(frame, {selectors, minFrames = 1, minDuration = 0}) {
+  const details = Object.entries(selectors).map(([name, selector]) => {
+    const item = frame.contentDocument.querySelector(selector);
+    if (!item) throw new Error('Missing scenery detail ' + name);
+    return [name, item];
+  });
+  const samples = [];
+  const start = performance.now();
+  do {
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    samples.push(Object.fromEntries(details.map(([name, item]) => {
+      const {a, b, c, d, e, f} = item.getCTM();
+      return [name, [a, b, c, d, e, f].join(',')];
+    })));
+  } while (samples.length < minFrames || performance.now() - start < minDuration);
+  return samples;
+}
 
 function meanColorChange(first, second, left, right) {
   let sum = 0, channels = 0;
@@ -229,29 +250,17 @@ test('pausing scenery holds the painted frame and resumes its motion in the brie
     await pause.click();
     await expect(play).toBeVisible();
     await expect(layer).toBeVisible();
-    const frame = layer.locator('iframe');
+    const frame = layer.getByTitle('Background scenery');
     // A CSS pause takes effect on the SVG document's next painted frame.
     await frame.evaluate(async frame => {
       await Promise.all(frame.contentDocument.getAnimations().map(animation => animation.ready));
       await new Promise(resolve => frame.contentWindow.requestAnimationFrame(resolve));
     });
-    // Read the ferry, falling rain, wave crests and expanding rings, or the briefing's drifting dust.
-    const pose = () => layer.locator('iframe').evaluate((frame, live) => {
-      const doc = frame.contentDocument;
-      const item = doc.querySelector(live ? '#ferry-crossing' : '.drift');
-      const transforms = [doc.defaultView.getComputedStyle(item).transform];
-      if (live) {
-        const rain = doc.querySelector('animateTransform').parentElement.transform.animVal.getItem(0);
-        transforms.push(rain.matrix.f);
-        for (const selector of ['.wave-crest', '.rain-rings ellipse']) {
-          transforms.push(doc.defaultView.getComputedStyle(doc.querySelector(selector)).transform);
-        }
-      }
-      return transforms;
-    }, live);
-    const held = await pose();
-    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-    expect(await pose()).toEqual(held);
+    const selectors = live
+      ? {...seattleMotion, crests:'.wave-crest', rings:'.rain-rings ellipse'}
+      : {dust:'.drift', leaves:'.vine-leaf'};
+    const [held, ...paused] = await frame.evaluate(sampleScenery, {selectors, minFrames:3});
+    for (const pose of paused) expect(pose).toEqual(held);
     const time = () => frame.evaluate((frame, live) => {
       const doc = frame.contentDocument;
       return live ? doc.documentElement.getCurrentTime() : doc.querySelector('.drift').getAnimations()[0].currentTime;
@@ -259,10 +268,33 @@ test('pausing scenery holds the painted frame and resumes its motion in the brie
     const pausedTime = await time();
     await play.click();
     await expect.poll(time).toBeGreaterThan(pausedTime);
-    for (const [index, value] of held.entries()) {
-      await expect.poll(async () => (await pose())[index]).not.toEqual(value);
+    for (const [name, value] of Object.entries(held)) {
+      await expect.poll(async () => {
+        const [pose] = await frame.evaluate(sampleScenery, {selectors});
+        return pose[name];
+      }, {message:name + ' resumes after playing scenery'}).not.toEqual(value);
     }
     await expect(pause).toBeVisible();
+  }
+});
+
+test('the portrait gets most frames while the ferry, rain, clouds and leaves move through the question and the reply', async ({page}) => {
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await enterInterview(page, mars);
+  const stage = page.getByRole('region', {name:'Stakeholder reply'});
+  const layer = stage.getByTitle('Background scenery');
+  await expect(layer).toBeVisible();
+  await page.getByRole('group', {name:'Your next turn'}).getByRole('button', {name:/last Saturday didn't go to plan/}).click();
+  for (const speaker of ['student', 'stakeholder']) {
+    await expect(stage).toHaveAttribute('data-speaking', speaker);
+    // Compare actual display frames, regardless of refresh rate.
+    const samples = await layer.evaluate(sampleScenery, {selectors:seattleMotion, minFrames:9, minDuration:450});
+    for (const motion of Object.keys(seattleMotion)) {
+      const changes = samples.filter((pose, i) => i > 0 && pose[motion] !== samples[i - 1][motion]).length;
+      expect(changes, motion + ' keeps moving during ' + speaker).toBeGreaterThan(0);
+      expect(changes, motion + ' yields to the portrait during ' + speaker).toBeLessThan(samples.length / 2);
+    }
+    if (speaker === 'student') await stage.locator('audio').evaluate(clip => { clip.currentTime = clip.duration - .1; });
   }
 });
 

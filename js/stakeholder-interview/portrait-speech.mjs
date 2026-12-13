@@ -15,7 +15,8 @@ function shape(sound) {
   return [.49, 1];
 }
 
-function wordShapes(word) {
+function wordShapes(text, offset) {
+  const word = text.slice(offset).match(/^[“‘"']*([a-z][a-z’']*)/i)?.[1]?.toLowerCase() ?? '';
   // Keep the vowel in “be”, “see” and “me” but omit silent final e.
   // Doubled letters and clusters such as “mp” share a single closure.
   const spoken = word.replace(/ph/g, 'f').replace(/[mbp]{2,}/g, 'm')
@@ -76,7 +77,7 @@ function wordKeys(shapes, [start, end], voice) {
       keys.push([centre - hold, open, width], [centre + hold, open, width]);
     } else {
       // A rushed “pop” must still part the lips between the two stops.
-      const pressure = open === 0 ? Math.min(1, duration / .035) : 0;
+      const pressure = open === 0 ? Math.min(1, duration / .035) ** 2 : 0;
       keys.push([soundTime([centre, duration], open, voice), open, width, pressure]);
     }
     cursor += duration;
@@ -88,15 +89,22 @@ function wordKeys(shapes, [start, end], voice) {
 export function lipTrack(text, marks, voice) {
   const keys = [];
   let previousEnd = -Infinity;
-  for (const [offset, from, to] of marks) {
+  for (let i = 0; i < marks.length; i++) {
+    const [offset, from, to] = marks[i];
     if (!Number.isFinite(from) || !Number.isFinite(to) || to <= from) continue;
     const [start, end] = soundedSpan(from, to, voice);
-    const word = text.slice(offset).match(/^[“‘"']*([a-z][a-z’']*)/i)?.[1]?.toLowerCase() ?? '';
+    const shapes = wordShapes(text, offset);
+    // A transcript can give both parts of “twenty-four” the same times.
+    // Share that interval so the first word leaves room for the second.
+    while (marks[i+1]?.[1] === from && marks[i+1][2] === to) {
+      i++;
+      shapes.push(...wordShapes(text, marks[i][0]));
+    }
     if (start - previousEnd > .15) {
       if (keys.length) keys.push([Math.max(previousEnd, keys.at(-1)[0] + .09), 0, 1]);
       keys.push([start - .05, 0, 1]);
     }
-    for (const key of wordKeys(wordShapes(word), [start, end], voice)) {
+    for (const key of wordKeys(shapes, [start, end], voice)) {
       if (key[0] > keys.at(-1)[0]) keys.push(key);
     }
     previousEnd = Math.max(previousEnd, end);
@@ -109,46 +117,49 @@ function ease(t) {
   return t*t*(3-2*t);
 }
 
-function sample(keys, time) {
-  if (!keys.length || time < keys[0][0] || time >= keys.at(-1)[0]) return rest;
-  let low = 0, high = keys.length - 1;
+function firstKey(keys, time) {
+  let low = 0, high = keys.length;
   while (high - low > 1) {
     const mid = (low + high) >> 1;
     if (keys[mid][0] <= time) low = mid;
     else high = mid;
   }
-  const [start, a, x] = keys[low];
-  const [end, b, y] = keys[high];
-  const weight = ease((time - start) / (end - start));
-  return {open:a + (b-a)*weight, width:x + (y-x)*weight, low};
+  return low;
 }
 
-// The lips touch for about two frames at 60 Hz. Limit contact to this
-// neighbourhood so a misaligned word cannot mute a sustained vowel.
-function contact(keys, low, time) {
-  if (!keys.length) return 0;
-  if (low === undefined) low = time < keys[0][0] ? -1 : keys.length - 1;
-  const reach = .089, hold = .015;
-  let seal = 0, first = low + 1;
-  while (first > 0 && time - keys[first-1][0] < reach) first--;
-  for (let i = first; i < keys.length && keys[i][0] - time < reach; i++) {
-    const pressure = keys[i][3];
-    if (!pressure) continue;
-    const distance = Math.abs(time - keys[i][0]);
-    seal = Math.max(seal, pressure * ease(Math.min(1, (reach - distance) / (reach - hold))));
-  }
-  return seal;
+// Zero velocity and acceleration at the ends of a stroke. Fast sounds
+// overlap instead of driving a whole lip movement in a single frame.
+function travel(offset, duration) {
+  const u = .5 + offset / duration;
+  if (u <= 0) return 0;
+  if (u >= 1) return 1;
+  return u*u*u * (10 + u * (-15 + 6*u));
 }
 
-/** Sample both sides of a syllable so the heavier jaw has time to
- * accelerate. There is no mutable smoothing state after a seek. */
+// The corners start rounding before the jaw moves. Blend the change
+// between each pair of targets, keeping its midpoint on the sound.
+// Contacts still close the lips briefly even if the next vowel has begun.
 function articulation(keys, time) {
-  const here = sample(keys,time);
-  const before = sample(keys,time-.032);
-  const after = sample(keys,time+.032);
-  const open = .5*here.open + .25*(before.open+after.open);
-  const width = .5*here.width + .25*(before.width+after.width);
-  return {open, width, seal:contact(keys,here.low,time)};
+  const reach = .1, hold = .012;
+  if (!keys.length) return {open:0, width:1, seal:0};
+  const first = firstKey(keys, time-reach);
+  let [, open, width] = keys[first];
+  let seal = 0;
+  for (let i = first; i < keys.length; i++) {
+    const [at, mouth, span, pressure] = keys[i];
+    const distance = Math.abs(at-time);
+    if (pressure && distance < reach) {
+      const closing = pressure * ease(Math.min(1, (reach-distance)/(reach-hold)));
+      seal += (1-seal)*closing;
+    }
+    if (i === first) continue;
+    const [start, a, x] = keys[i-1];
+    const offset = time - (at+start)*.5;
+    open += (mouth-a) * travel(offset, Math.max(.16, at-start));
+    width += (span-x) * travel(offset, Math.max(2*reach, at-start));
+    if (at >= time+reach) break;
+  }
+  return {open, width, seal};
 }
 
 export function lipsAt(keys, time) {
@@ -178,15 +189,26 @@ export function voiceTrack(encoded) {
   };
 }
 
-/** The recording drives the jaw even when a word is missing. The lips
- * can still close on a voiced M without muting the surrounding vowels. */
-export function recordedLips(keys, voice, time) {
-  if (time <= 0) return rest;
-  const level = voice(time);
+/** The lip opening and slower chin drop share a 0–1 scale. The jaw can
+ * continue moving through a voiced M while the lips briefly meet. */
+export function recordedLips(keys, voice, time, laugh = 0) {
+  if (time <= 0) return {open:0, width:1, jaw:0};
+  const level = Math.max(0, voice(time) - .001);
+  const before = voice(time-.044), after = voice(time+.044);
   const {open, width, seal} = articulation(keys, time);
-  const weight = ease(Math.min(1, time / .085));
-  const jaw = weight * level * (.45 + .41 * open);
-  // Lip rounding anticipates the vowel and outlasts the peak of its sound.
-  const round = Math.min(1, voice(time - .044) + level + voice(time + .044));
-  return {open:jaw * (1-seal), width:1 + weight * round * (width-1)};
+  // Ease through short dips in energy. A silent frame stays
+  // closed and the symmetric samples add no lag, including after a seek.
+  const energy = Math.sqrt(level * (.5*level + .25*(before+after)));
+  // A voiced laugh between words has no vowel mark. Give it the open
+  // jaw of an "ah", still driven by the recording, including its rests.
+  const vowel = .49 + .35*open + laugh*(.41 - .35*open);
+  const gap = ease(Math.min(1, time/.085)) * energy * vowel * (1-seal);
+  // Give adjacent samples more weight on the heavier mandible. Fade the
+  // support to zero in silence so neither side of a pause pulls it open.
+  const support = (.25*level + .375*(before+after)) * level / (level + .015);
+  const settle = ease(Math.min(1, time/.12));
+  const jaw = settle * support * vowel * (1-.35*seal);
+  // Round into the vowel and out of it without clipping at stressed peaks.
+  const round = 1 - (1-before)*(1-level)*(1-after);
+  return {open:gap, width:1 + settle * round * (width-1), jaw};
 }

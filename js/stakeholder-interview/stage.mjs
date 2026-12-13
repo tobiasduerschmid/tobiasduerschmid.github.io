@@ -70,6 +70,7 @@ export function createInterviewStage(root, media, ended, sceneChanged) {
   const captions = createStageCaptions(root, audio, listeners.signal, portrait.read);
   bindSpeechSpeed(root, audio, listeners.signal);
   let questionId;
+  let questionAt;
   let playbackNotice = '';
   let seekNotice = '';
   let seekNoticeOnlyForReaders = false;
@@ -119,15 +120,16 @@ export function createInterviewStage(root, media, ended, sceneChanged) {
     const acting = state.speaker === 'stakeholder' || ['idle', 'failed'].includes(state.phase)
       || (state.phase === 'ended' && state.missing.includes('stakeholder'));
     portrait.express(acting, { settle: state.phase === 'ended' });
-    if (state.speaker !== 'stakeholder') portrait.rest();
+    if (['paused', 'loading'].includes(state.phase)) portrait.pause();
+    else if (state.speaker !== 'stakeholder') portrait.rest(state.speaker === 'student' && state.phase === 'playing', questionAt);
     else if (state.phase === 'playing') portrait.start();
-    else if (['paused', 'loading'].includes(state.phase)) portrait.pause();
     else portrait.rest();
   }
 
   function selectDialogue(person, turnId, student, text) {
     questionId = student?.id ?? turnId;
     const cues = exchangeRecordings(media, person.id, turnId, student ? {...student, id:questionId} : null);
+    questionAt = cues.find(cue => cue.speaker === 'student')?.timings?.at(-1)?.[1];
     captions.select(person.name, student?.label ?? '', text, cues);
     playback.select(cues);
   }
@@ -140,10 +142,10 @@ export function createInterviewStage(root, media, ended, sceneChanged) {
     for (const person of people) void prepare(person, person.id === first ? 'auto' : 'low');
   }
 
-  function show(person, turnId, text, { play: autoplay = false, student, gesture, emotion, delivery, phrasing } = {}) {
+  function show(person, turnId, text, { play: autoplay = false, student, gesture, counts, emotion, delivery, phrasing, expressions } = {}) {
     // The face follows the same directions as the voice, on the clock of this reply's recording.
     const recording = media.clips?.[person.id + '/' + turnId];
-    const expression = { cues: expressionCues(text, { emotion, delivery, phrasing }),
+    const expression = { counts, cues: expressionCues(text, { emotion, delivery, phrasing, expressions }),
       rhythm: media.rhythm?.[recording],
       marks: media.words?.[recording] ?? [], sentences: media.sentences?.[recording] ?? [] };
     const ready = visibleScene?.person === person
@@ -182,6 +184,7 @@ export function createInterviewStage(root, media, ended, sceneChanged) {
     }
     if (!questionId) return;
     const cue = speechCue(media, `student/${voice}/${questionId}`, 'student');
+    questionAt = cue.timings?.at(-1)?.[1];
     captions.retimeQuestion(cue.timings);
     playback.changeStudentSource(cue.src);
   }
@@ -196,6 +199,14 @@ export function createInterviewStage(root, media, ended, sceneChanged) {
 
   play.addEventListener('click', playback.toggle, options);
   replay.addEventListener('click', () => playback.replay({pressed:true}), options);
+  function samplePaused() {
+    if (pendingScene || playbackState.phase !== 'paused' || audio.seeking || !audio.paused) return;
+    portrait.seekPaused(playbackState.speaker === 'student', questionAt);
+  }
+  // A jump to the beginning of another recording can load at zero
+  // without a separate seek event.
+  audio.addEventListener('loadedmetadata', samplePaused, options);
+  audio.addEventListener('seeked', samplePaused, options);
   window.addEventListener('pagehide', stop, options);
 
   function stop() {
