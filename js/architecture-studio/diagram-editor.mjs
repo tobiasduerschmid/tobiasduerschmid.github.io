@@ -1,6 +1,6 @@
 import {
   diagramAdd, diagramConnect, diagramConnectionIssue, diagramCreateAttached, diagramCreationChoices, diagramRemove, diagramUpdate,
-  diagramWatchWith,
+  diagramWatchWith, withCreationChoices,
 } from './diagram-model.mjs';
 import { canRemoveDiagramItem, mountDiagramProperties } from './diagram-properties.mjs';
 import { mountDiagramContextMenu } from './diagram-context-menu.mjs';
@@ -122,7 +122,16 @@ export function mountDiagramEditor(root, host) {
   let resultsPending = false;
   let activeOverlays = new Set();
   // What a port-to-port drag in Architecture draws (New connectors), for this page session only.
-  let drawConnector = 'direct:queue';
+  // On an exercise page (`host.exercise`, see exerciseRulesFor), a part the exercise does not offer is in no parts box,
+  // choice list or menu, and an element the exercise keeps cannot be renamed or removed.
+  const exercise = host.exercise;
+  const offered = (tools, design) => (exercise && tools ? exercise.offeredTools(tools, design) : tools);
+  const keptByExercise = target => {
+    const record = selectedItem(graph, target)?.record;
+    const list = { instance: 'instances', host: 'hosts', type: 'types', connection: 'connections', workload: 'workloads' }[selectedItem(graph, target)?.kind];
+    return Boolean(exercise && list && typeof record?.id === 'string' && exercise.keeps([list, record.id]));
+  };
+  let drawConnector = (exercise ? exercise.offeredChoices(drawChoices(), host.getModel?.() ?? {})[0]?.value : undefined) ?? 'direct:queue';
   // The node to bring clear of the panels once they have been measured with the Properties card that its selection
   // opened (renderSelection), and the node last brought clear, so a redraw of the same selection does not pan again.
   let pendingReveal;
@@ -187,7 +196,10 @@ export function mountDiagramEditor(root, host) {
     },
     // A component type added in Components is named first: focus goes to its name in Properties (spec section 2).
     focusAdded: id => view.kind === 'library' && id.startsWith('type:') && focusField('id'),
-    attachmentChoices: endpoint => diagramCreationChoices(model, view, endpoint),
+    attachmentChoices: endpoint => {
+      const definition = diagramCreationChoices(model, view, endpoint);
+      return exercise ? withCreationChoices(definition, exercise.offeredCreations(definition.choices, model)) : definition;
+    },
     createAttached: (endpoint, choice, position) => change(() => diagramCreateAttached(model, view, endpoint, choice),
       'Element connected.', position)?.select?.id,
     announce,
@@ -214,7 +226,9 @@ export function mountDiagramEditor(root, host) {
     remove: () => remove(),
     selection: () => selection,
     removeTarget: target => remove(target),
-    canRemove: target => canRemoveDiagramItem(selectedItem(graph, target)),
+    canRemove: target => canRemoveDiagramItem(selectedItem(graph, target)) && !keptByExercise(target),
+    offersTactic: tactic => exercise?.offersTactic(tactic) ?? true,
+    offersWatchdogs: () => exercise?.offersWatchdogs ?? true,
     openNested: item => openScope(item.open),
     showProperties(target) {
       select(target);
@@ -236,7 +250,7 @@ export function mountDiagramEditor(root, host) {
     // An element can be renamed in place when its record has an ID the Properties card edits (its `id` field).
     canRename(target) {
       const item = selectedItem(graph, target);
-      return Boolean(item && !item.readOnly && typeof item.record?.id === 'string');
+      return Boolean(item && !item.readOnly && typeof item.record?.id === 'string') && !keptByExercise(target);
     },
     nameOf: target => selectedItem(graph, target)?.record?.id ?? '',
     rename(target, name) {
@@ -259,6 +273,7 @@ export function mountDiagramEditor(root, host) {
     openNested: item => openScope(item.open),
     duplicate: duplicateComponent,
     remove: item => remove({ kind: 'node', id: item.id }),
+    canRemove: item => !keptByExercise({ kind: 'node', id: item.id }),
   });
   const code = mountCodeView(get('code'), {
     getModel: () => model,
@@ -313,6 +328,7 @@ export function mountDiagramEditor(root, host) {
     }), 'Watch saved.'),
     watchWithWatchdog: item => watchWithWatchdog({ view, kind: 'node', id: item.id }),
     inspection: host.getInspection,
+    exercise,
     confirm: host.confirm,
     openDefinition: host.openDefinition,
     openReview: () => host.openView('review', { focus: true }),
@@ -341,7 +357,8 @@ export function mountDiagramEditor(root, host) {
   }
 
   function graphFor(current, architecture = model) {
-    return availableDiagramSnapshot(architecture, current);
+    const snapshot = availableDiagramSnapshot(architecture, current);
+    return snapshot?.palette && exercise ? { ...snapshot, palette: offered(snapshot.palette, architecture) } : snapshot;
   }
 
   function counterpart(key, item = selectedItem(graph, selection)) {

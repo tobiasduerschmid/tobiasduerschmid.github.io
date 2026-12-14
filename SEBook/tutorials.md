@@ -65,3 +65,30 @@ browser — no install required — and saves your progress locally.
     <p>No tutorials are currently published.</p>
   {% endif %}
 </div>
+
+# Architecture Studio Exercises
+
+Each exercise opens [Architecture Studio]({{ '/SEBook/tools/architecture-studio' | relative_url }}) with an architecture
+that misses what its stakeholders need. You find out why from a simulation run and repair the design within what the
+exercise leaves open. Tests tell you which scenarios your design meets, and your work is saved in your browser.
+
+<div class="tutorials-index">
+  {% comment %}
+    One card for each exercise file (`_data/studio_exercises/<id>.yml`), joined to the page that names it with
+    `studio_exercise: <id>` and `layout: sebook`. Its print page names the same id and is left out.
+  {% endcomment %}
+  {% assign exercise_pages = site.html_pages | where: "layout", "sebook" %}
+  <ul class="tutorials-index-list">
+    {% for entry in site.data.studio_exercises %}
+      {% assign exercise_page = exercise_pages | where: "studio_exercise", entry[0] | first %}
+      {% if exercise_page %}
+      <li class="tutorial-card">
+        <h2 class="tutorial-card-title">
+          <a href="{{ exercise_page.url | relative_url }}">{{ entry[1].title }}</a>
+        </h2>
+        <p class="tutorial-card-desc">{{ entry[1].description }} About {{ entry[1].estimated_minutes }} minutes.</p>
+      </li>
+      {% endif %}
+    {% endfor %}
+  </ul>
+</div>

@@ -329,6 +329,18 @@ test('drop on empty space offers every compatible authored input and attaches th
   assert.equal(created.model.connections.length, model.connections.length + 1);
 });
 
+test('a handle with fewer choices says why when none of those left can be used', async () => {
+  const { model, diagramCreationChoices, withCreationChoices } = await setup('relay');
+  const offer = diagramCreationChoices(model, topology, handle('instance:receiver', 'dispatch'));
+  const unusable = offer.choices.filter(choice => choice.issue);
+  assert.ok(unusable.length > 0 && unusable.length < offer.choices.length, 'the relay offers usable and unusable choices here');
+  assert.equal(offer.issue, undefined);
+
+  assert.deepEqual(withCreationChoices(offer, offer.choices), offer);
+  assert.deepEqual(withCreationChoices(offer, unusable), { ...offer, choices: unusable, issue: unusable[0].issue });
+  assert.deepEqual(withCreationChoices(offer, []), { ...offer, choices: [], issue: 'No new element can attach to this handle.' });
+});
+
 test('drop from an existing input creates a sender with an event accepted by that input', async () => {
   const { model, diagramCreationChoices, diagramCreateAttached, diagramSnapshot } = await setup('relay');
   const endpoint = handle('instance:alerts', 'notify');

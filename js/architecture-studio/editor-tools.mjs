@@ -381,6 +381,7 @@ export function mountStudioTools(root, host) {
       else host.openProperty(location.target, { field: location.field });
     },
     watch: method => host.addWatchdog(method),
+    offersTactic: host.offersTactic,
   });
   catalog.addEventListener('toggle', () => {
     if (!catalog.open) return;

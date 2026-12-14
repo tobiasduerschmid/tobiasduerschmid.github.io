@@ -1,0 +1,86 @@
+{%- comment -%}
+  A knowledge check as a print view shows it: each question with its options, the correct ones marked, the feedback of
+  each option and the explanation. Shared by tutorial print views (tutorial-print-content.html) and Architecture Studio
+  exercise print views (studio-exercise-print.html).
+
+  Parameters: quiz (the quiz, in the tutorial quiz schema); optional (true when passing it is not required, which words
+  the threshold as a practice target).
+{%- endcomment -%}
+{% assign quiz = include.quiz %}
+  <div class="print-quiz">
+    <div class="print-quiz-header">
+      <span class="print-quiz-icon"><i class="fa fa-question-circle"></i></span>
+      <h3 class="print-quiz-title">{{ quiz.title | escape | replace: '=', '&#61;' }}</h3>
+      {% if quiz.min_score %}
+      <span class="print-quiz-threshold">{% if include.optional %}Practice target: {{ quiz.min_score | times: 100 | round }}% (optional){% else %}Min. score: {{ quiz.min_score | times: 100 | round }}%{% endif %}</span>
+      {% endif %}
+    </div>
+    <div class="print-quiz-body">
+      {% for q in quiz.questions %}
+      <div class="print-quiz-question">
+        <p class="print-quiz-q-text">
+          {{ forloop.index }}. {{ q.question | markdownify | replace: ' id="', ' data-print-id="' | remove: '<p>' | remove: '</p>' | strip }}
+          {% if q.type == 'multiple' %}<span class="print-quiz-q-type">(select all that apply)</span>{% endif %}
+          {% if q.type == 'parsons' %}<span class="print-quiz-q-type">(arrange in order)</span>{% endif %}
+        </p>
+        {% if q.type == 'parsons' %}
+        <div class="print-parsons-label">{% if q.interchangeable %}One correct order:{% else %}Correct order:{% endif %}</div>
+        <ol class="print-parsons-lines">
+          {% for line in q.lines %}
+          <li class="print-parsons-line"><code>{{ line | xml_escape }}</code></li>
+          {% endfor %}
+        </ol>
+        {% if q.interchangeable %}
+        <div class="print-parsons-label">Also accepted, in any order:</div>
+        <ul class="print-parsons-lines">
+          {% for group in q.interchangeable %}
+          <li class="print-parsons-line print-parsons-alternative">{% for block in group %}{% if block.size > 1 %}lines {{ block.first | plus: 1 }}–{{ block.last | plus: 1 }}{% else %}line {{ block.first | plus: 1 }}{% endif %}{% unless forloop.last %}; {% endunless %}{% endfor %}</li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+        {% if q.distractors %}
+        <div class="print-parsons-label">Distractors (not used):</div>
+        <ul class="print-parsons-lines">
+          {% for d in q.distractors %}
+          <li class="print-parsons-line print-parsons-distractor"><code>{{ d | xml_escape }}</code></li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+        {% else %}
+        <ul class="print-quiz-options">
+          {% for opt in q.options %}
+          {% assign opt_index = forloop.index0 %}
+          {% if q.type == 'multiple' %}
+            {% assign is_correct = false %}
+            {% for ci in q.correct_indices %}
+              {% if ci == opt_index %}{% assign is_correct = true %}{% endif %}
+            {% endfor %}
+          {% else %}
+            {% if q.correct_index == opt_index %}
+              {% assign is_correct = true %}
+            {% else %}
+              {% assign is_correct = false %}
+            {% endif %}
+          {% endif %}
+          {% assign opt_fb = nil %}
+          {% if q.option_feedback %}
+            {% assign opt_fb = q.option_feedback[opt_index] %}
+            {% unless opt_fb %}{% assign opt_fb_key = opt_index | append: '' %}{% assign opt_fb = q.option_feedback[opt_fb_key] %}{% endunless %}
+          {% endif %}
+          <li class="print-quiz-option{% if is_correct %} correct{% endif %}">
+            <span class="print-quiz-option-marker{% if q.type == 'multiple' %} multi{% endif %}"></span>
+            <span>{{ opt | markdownify | replace: ' id="', ' data-print-id="' | remove: '<p>' | remove: '</p>' | strip }}</span>
+            {% if opt_fb %}
+            <div class="print-quiz-option-feedback">{{ opt_fb | markdownify | replace: ' id="', ' data-print-id="' }}</div>
+            {% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+        {% if q.explanation %}
+        <div class="print-quiz-explanation">{{ q.explanation | markdownify | replace: ' id="', ' data-print-id="' }}</div>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </div>

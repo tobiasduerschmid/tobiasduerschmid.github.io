@@ -65,6 +65,8 @@ explicit copy-in/copy-out, macro expansion, and Python argument binding.
 
 Use [Architecture Studio]({{ '/SEBook/tools/architecture-studio' | relative_url }}) to edit a component architecture and simulate how it responds to workloads and host failures.
 
+In an [Architecture Studio exercise]({{ '/SEBook/tutorials' | relative_url }}#architecture-studio-exercises) you repair a given architecture that misses what its stakeholders need. The first one is {% assign first_exercise_page = site.html_pages | where: "layout", "sebook" | where: "studio_exercise", "autograder-deadline" | first %}[Deadline Night at the Autograder]({{ first_exercise_page.url | relative_url }}).
+
 # Supplemental Tooling
 
 [Haskell](/SEBook/tools/haskell.html) explains pure expressions, types, recursion, higher-order functions, laziness, and persistent data through worked examples. Its three interactive tutorials turn those concepts into practice: [Expressions, Types, and Recursion](/SEBook/tools/haskell-tutorial), [Functions and Laziness](/SEBook/tools/haskell-functions-tutorial), and [Data and Persistent Programs](/SEBook/tools/haskell-data-tutorial).

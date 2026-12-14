@@ -3117,6 +3117,13 @@ soon as the workspace starts. Any
 detached panes it opens reuse the normal `ttsync-<path>` tutorial popout
 channel.
 
+**Architecture Studio exercises are not tutorials.** An exercise in which students
+repair a given architecture runs in the Studio itself, from
+`_data/studio_exercises/<id>.yml` on a page with `studio_exercise: <id>`. It follows
+this skill's rules for student text (step openers, `# Pedagogy:` comments, hints,
+knowledge checks, a print page) but has its own format, runtime and replay test:
+see [`docs/architecture-studio-exercises.md`](../../../docs/architecture-studio-exercises.md).
+
 **Runtime-generated Architecture Studio tutorial.** The Studio's "Write and
 run in Python" opens `/SEBook/tools/architecture-studio-run`, which builds a
 `pyodide` tutorial in the browser from the design, on the

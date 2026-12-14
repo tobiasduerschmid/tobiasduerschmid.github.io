@@ -29,6 +29,8 @@ function actionsOf(entry, host) {
   if (studio.kind === 'watchdog') {
     return (studio.method ? [studio.method] : Object.keys(watchdogLabels)).map(method => [watchdogLabels[method], () => host.watch(method)]);
   }
+  // On an exercise page, a tactic the exercise does not offer is described and cannot be used.
+  if (studio.kind === 'rewrite' && !(host.offersTactic?.(studio.tactic) ?? true)) return [];
   const action = { rewrite: ['Use this tactic', host.use], property: ['Show where to change it', host.locate] }[studio.kind];
   return action ? [[action[0], () => action[1](entry)]] : [];
 }

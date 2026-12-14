@@ -46,8 +46,8 @@ export function mountDiagramContextMenu({ menu, toggle, viewport }, host) {
   function openComponent(item, point, returnTo) {
     host.cancel();
     host.select({ kind: 'node', id: item.id });
-    const offers = tacticsFor(item, scene.view, scene.model);
-    const watch = watchOfferFor(item, scene.view);
+    const offers = tacticsFor(item, scene.view, scene.model).filter(({ tactic }) => host.offersTactic(tactic));
+    const watch = host.offersWatchdogs() ? watchOfferFor(item, scene.view) : null;
     const code = host.codeTarget(item);
     open(`Actions for ${item.label}`, [
       { label: 'Duplicate', run: () => host.duplicate(item) },
@@ -56,7 +56,7 @@ export function mountDiagramContextMenu({ menu, toggle, viewport }, host) {
       ...(watch ? [{ label: watch.label, run: () => host.watchWithWatchdog(item) }] : []),
       ...(code ? [{ label: 'Code', name: `Show ${codeTargetLabel(code, scene.model)} as code`, run: () => host.showCode(code) }] : []),
       ...(host.canRename({ kind: 'node', id: item.id }) ? [{ label: 'Rename', run: () => rename('node', item.id) }] : []),
-      { label: 'Delete', run: host.remove },
+      ...(host.canRemove({ kind: 'node', id: item.id }) ? [{ label: 'Delete', run: host.remove }] : []),
     ], { returnTo, point });
   }
 

@@ -655,6 +655,16 @@ info_nav_title: "Browser storage"
         <td class="status-cell"></td>
         <td class="action-cell"></td>
       </tr>
+      {%- comment -%} One entry for each Architecture Studio exercise (_data/studio_exercises/<id>.yml), linked to its page. {%- endcomment -%}
+      {%- for exercise_file in site.data.studio_exercises %}
+      {%- assign exercise_page = site.pages | where: 'studio_exercise', exercise_file[0] | where: 'layout', 'sebook' | first %}
+      <tr data-storage="localStorage" data-key="architecture-studio-exercise-{{ exercise_file[0] }}">
+        <td class="storage-key">architecture-studio-exercise-{{ exercise_file[0] }}</td>
+        <td>Your work on the Architecture Studio exercise {% if exercise_page %}<a href="{{ exercise_page.url | relative_url }}">{{ exercise_file[1].title }}</a>{% else %}{{ exercise_file[1].title }}{% endif %}, saved when you change the design or work on a step: your design with its versions, in the Studio language, and your progress (the open step, your predictions and written answers, the knowledge checks and tests you passed, and the verdicts of your last test run). It is kept apart from your Studio draft, which an exercise neither reads nor changes. An exercise opened in instructor mode stores nothing.</td>
+        <td class="status-cell"></td>
+        <td class="action-cell"></td>
+      </tr>
+      {%- endfor %}
     </tbody>
   </table>
 

@@ -1,4 +1,13 @@
-<section class="architecture-studio" data-architecture-studio{% if jekyll.environment == 'development' or jekyll.environment == 'test' %} data-assistant-demo{% endif %}{% if page.studio_tour %} data-studio-tour="{{ page.studio_tour }}"{% endif %} aria-label="Architecture Studio workspace">
+{%- comment -%}
+  A page is a tour (studio_tour) or an exercise (studio_exercise), never both. Either adds a companion panel that floats
+  above the bottom row (css/architecture-studio-companion.css). A tour page has no assistant; an exercise page has one
+  only when its exercise file switches it on (studio.assistant).
+{%- endcomment -%}
+{%- assign studio_exercise = site.data.studio_exercises[page.studio_exercise] -%}
+{%- assign studio_without_assistant = false -%}
+{%- if page.studio_tour -%}{%- assign studio_without_assistant = true -%}{%- endif -%}
+{%- if studio_exercise and studio_exercise.studio.assistant != true -%}{%- assign studio_without_assistant = true -%}{%- endif -%}
+<section class="architecture-studio" data-architecture-studio{% if jekyll.environment == 'development' or jekyll.environment == 'test' %} data-assistant-demo{% endif %}{% if page.studio_tour %} data-studio-tour="{{ page.studio_tour }}" data-studio-companion{% endif %}{% if studio_exercise %} data-studio-exercise="{{ page.studio_exercise }}" data-studio-companion{% endif %} aria-label="Architecture Studio workspace">
   <div class="studio-window-bar" data-studio-window-bar hidden>
     <p role="status" data-studio-window-status></p>
     <a href="{{ '/SEBook/tools/architecture-studio' | relative_url }}" data-studio-window-reopen hidden>Open Architecture Studio</a>
@@ -7,7 +16,8 @@
   <div class="studio-window-chat" data-studio-window-chat hidden></div>
   <div class="studio-workspace" data-studio-workspace>
   <a class="studio-skip-link" href="#architecture-studio-canvas" data-studio-skip-link>Skip to canvas</a>
-  {% if page.studio_tour %}<a class="studio-skip-link" href="#architecture-studio-tour-play" data-studio-skip-link data-studio-tour-skip-link hidden>Skip to tour</a>{% endif %}
+  {% if page.studio_tour %}<a class="studio-skip-link" href="#architecture-studio-tour-play" data-studio-skip-link data-studio-companion-skip-link data-studio-tour-skip-link hidden>Skip to tour</a>{% endif %}
+  {% if studio_exercise %}<a class="studio-skip-link" href="#architecture-studio-exercise-step" data-studio-skip-link data-studio-companion-skip-link data-studio-exercise-skip-link>Skip to exercise</a>{% endif %}
   <div class="studio-float-row studio-float-row-top">
       <div class="studio-float studio-menu-panel" data-studio-float="menu" role="group" aria-label="Design and menu">
         <button type="button" class="studio-menu-toggle" data-studio-menu-toggle title="Menu" aria-expanded="false" aria-controls="architecture-studio-menu">
@@ -26,7 +36,7 @@
           <div class="studio-menu-section studio-project-body">
             <h2 id="architecture-studio-menu-project">Project</h2>
             <p data-studio-counts></p>
-            {% unless page.studio_tour %}<label class="studio-assistant-switch"><input type="checkbox" data-assistant-enabled> Enable AI assistant for this project</label>
+            {% unless studio_without_assistant %}<label class="studio-assistant-switch"><input type="checkbox" data-assistant-enabled> Enable AI assistant for this project</label>
             <button type="button" data-assistant-options-open aria-haspopup="dialog" aria-controls="studio-assistant-options" hidden>ThinkMate options</button>{% endunless %}
             <form class="studio-form studio-name-form" data-studio-name-form>
               <div class="studio-field">
@@ -96,6 +106,13 @@
                 {%- endif -%}
               {%- endfor %}
               <a href="{{ '/SEBook/tools/architecture-studio-lesson' | relative_url }}">Watch the Studio tutorial</a>
+              {%- comment -%} Every exercise: each page that names an exercise file, in the order of the files. {%- endcomment -%}
+              {%- for exercise_file in site.data.studio_exercises -%}
+                {%- assign exercise_page = site.pages | where: 'studio_exercise', exercise_file[0] | where: 'layout', 'sebook' | first -%}
+                {%- if exercise_page %}
+              <a href="{{ exercise_page.url | relative_url }}">Exercise: {{ exercise_file[1].title }}</a>
+                {%- endif -%}
+              {%- endfor %}
             </div>
           </div>
         </div>
@@ -195,7 +212,7 @@
       </div>
   </div>
 
-  {% unless page.studio_tour %}{% include architecture-studio-assistant.html %}{% endunless %}
+  {% unless studio_without_assistant %}{% include architecture-studio-assistant.html %}{% endunless %}
   <dialog class="studio-find-dialog" data-studio-find-dialog aria-labelledby="architecture-studio-find-title">
     <div class="studio-find-header">
       <h2 id="architecture-studio-find-title">Find in design</h2>
@@ -746,6 +763,7 @@
         <div class="studio-diagnostics" data-studio-diagnostics role="alert"></div>
       </div>
       {% if page.studio_tour %}{% include architecture-studio-tour.html %}{% endif %}
+      {% if studio_exercise %}{% include architecture-studio-exercise.html %}{% endif %}
       <div class="studio-float studio-status-panel" data-studio-float="status" role="group" aria-label="Status">
         <!-- One space keeps the messages separate for screen readers. -->
         <div class="studio-status-line" role="status"><span data-studio-save-status></span> <span data-studio-run-status></span></div>
@@ -803,5 +821,5 @@
   <button type="button" class="studio-float studio-show-panels" data-studio-float="show-panels" data-studio-show-panels hidden>Show panels</button>
   </div>
   {% if page.studio_tour %}<div class="studio-tour-highlight" data-studio-tour-highlight aria-hidden="true" hidden><div class="studio-tour-ring" data-studio-tour-ring data-testid="studio-tour-ring"></div><span class="studio-tour-label" data-studio-tour-label></span></div>{% endif %}
-  {% unless page.studio_tour %}{% include architecture-studio-proposal.html %}{% endunless %}
+  {% unless studio_without_assistant %}{% include architecture-studio-proposal.html %}{% endunless %}
 </section>

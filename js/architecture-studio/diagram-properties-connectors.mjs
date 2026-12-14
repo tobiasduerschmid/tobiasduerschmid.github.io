@@ -109,13 +109,14 @@ function attachmentList(form, connector, model, activate) {
  * entry and Library type, grouped, with the meaning of the chosen one under it. A change converts the connector at
  * once; a refused change shows the saved type again.
  */
-export function connectorTypeField(model, view, item) {
+export function connectorTypeField(model, view, item, offered = choices => choices) {
   const control = node('select');
   control.required = true;
   const groups = new Map();
   // On the top-level Architecture, the connector types the declared style allows come first.
   const style = view.assembly === undefined && view.kind === 'topology' ? styleVocabulary(model) : null;
-  for (const choice of connectorChoices(model, view, item, style)) {
+  // An exercise page lists the types its exercise offers, and always the one the connector has.
+  for (const choice of offered(connectorChoices(model, view, item, style), model)) {
     if (!groups.has(choice.group)) {
       const group = node('optgroup');
       group.label = choice.group;
@@ -140,9 +141,9 @@ export function connectorTypeField(model, view, item) {
   return field;
 }
 
-function instanceProperties(form, connector, model, view, item, activate) {
+function instanceProperties(form, connector, model, view, item, activate, offered) {
   const id = identifierField('Connector instance ID', connector.id);
-  const typeField = connectorTypeField(model, view, item);
+  const typeField = connectorTypeField(model, view, item, offered);
   const settings = subgroup('Instance overrides');
   form.append(fieldGrid({ id, connectorType: typeField }), settings);
   const definition = connectorType(model, connector.type);
@@ -181,10 +182,10 @@ function attachmentProperties(form, item, view, model) {
   return () => ({ role: role.read(), endpoint: endpoint.read(), match: match.control.disabled ? undefined : match.read() || undefined });
 }
 
-export function namedConnectorProperties(form, item, view, model, activate) {
+export function namedConnectorProperties(form, item, view, model, activate, offered) {
   if (item.kind === 'connector-type') return typeProperties(form, item.record);
   if (item.kind === 'connector-instance') {
-    const read = instanceProperties(form, item.record, model, view, item, activate);
+    const read = instanceProperties(form, item.record, model, view, item, activate, offered);
     if (!view.assembly) for (const { sentence } of connectorCrossings(model, item.record)) form.append(node('p', `This connector ${sentence}.`, 'studio-help'));
     return read;
   }

@@ -202,7 +202,9 @@ function findingItem(finding, index, context) {
     actions.append(button);
   };
   if (finding.target && context.showOnDiagram) action('Show on diagram', button => context.showOnDiagram(finding.target, button));
-  if (finding.remedy && context.applyRemedy) action(finding.remedy.label, button => context.applyRemedy(finding.remedy, button));
+  // On an exercise page, a remedy that is a tactic the exercise does not offer is left out; the finding stays.
+  const offered = finding.remedy?.kind !== 'tactic' || (context.offersTactic?.(finding.remedy.tactic) ?? true);
+  if (finding.remedy && offered && context.applyRemedy) action(finding.remedy.label, button => context.applyRemedy(finding.remedy, button));
   if (actions.childElementCount) item.append(actions);
   return item;
 }

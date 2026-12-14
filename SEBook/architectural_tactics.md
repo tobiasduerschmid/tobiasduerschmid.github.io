@@ -387,6 +387,8 @@ Tactics also need to be written down where others can check them. Record in the 
 
 Tactics do not remove trade-offs. They make trade-offs inspectable.
 
+To practice this sequence on a system that misses its scenarios, work through the Architecture Studio exercise [Deadline Night at the Autograder](/SEBook/architecture/autograder-exercise). You find what blocks each response measure from a simulation run, and choose among allocation, more copies of a computation and waiting capacity within given constraints.
+
 # Architectural Tactics Quiz and Flashcards
 {: #architectural-tactics-review-and-practice }
 

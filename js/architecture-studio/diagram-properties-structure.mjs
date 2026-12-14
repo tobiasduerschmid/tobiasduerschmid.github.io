@@ -22,7 +22,7 @@ function sharingSentence(model, type) {
 
 /** The instance's type behavior as sentences, the same rule list as Components shows; an edit applies to every instance of the type. */
 function typeBehavior(form, model, type, host) {
-  const group = ruleList(form, model, type, host.rules, { actions: false });
+  const group = ruleList(form, model, type, host.rules, { actions: false, given: host.exercise?.isGiven(['types', type.id]) });
   group.append(node('p', sharingSentence(model, type), 'studio-help'));
 }
 
@@ -160,7 +160,7 @@ function hostProperties(form, record, { model }) {
 }
 
 /** A line is a connector too: its two ends are the source and destination roles, its mode is its connector type. */
-function connectionProperties(form, record, { model, view, item }) {
+function connectionProperties(form, record, { model, view, item, host }) {
   const inputs = diagramEndpoints(model, view, 'input');
   const outputs = diagramEndpoints(model, view, 'output');
   const compatible = source => inputs.filter(input => input.event === outputs.find(output => output.value === source)?.event);
@@ -168,7 +168,7 @@ function connectionProperties(form, record, { model, view, item }) {
     id: identifierField('Connector ID', record.id),
     from: selectField('Source role attached to', outputs, record.from, 'Choose an output'),
     to: selectField('Destination role attached to', compatible(record.from), record.to, 'Choose a compatible input'),
-    connectorType: connectorTypeField(model, view, item),
+    connectorType: connectorTypeField(model, view, item, host.exercise?.offeredChoices),
     delayMs: numberField('Transfer delay (ms)', record.delayMs),
   };
   form.append(fieldGrid(fields));

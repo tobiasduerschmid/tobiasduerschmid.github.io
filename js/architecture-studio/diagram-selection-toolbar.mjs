@@ -51,8 +51,9 @@ export function toolbarPlacement(box, size, frame, obstacles) {
  * (editor-properties-drawer.mjs); the component actions show only for a component occurrence.
  *
  * @param {HTMLElement} element The `[data-studio-selection-toolbar]` group.
- * @param {{ openNested(item): void, duplicate(item): void, remove(item): void }} host The editor's commands; `item` is
- *   the selected graph node.
+ * @param {{ openNested(item): void, duplicate(item): void, remove(item): void, canRemove?(item): boolean }} host The
+ *   editor's commands; `item` is the selected graph node. *Delete* is left out for an item `canRemove` refuses (on an
+ *   exercise page, a component the exercise keeps).
  */
 export function mountSelectionToolbar(element, host) {
   const get = name => element.querySelector(`[data-studio-selection-${name}]`);
@@ -102,6 +103,7 @@ export function mountSelectionToolbar(element, host) {
       if (element.hidden) return;
       element.setAttribute('aria-label', `${node ? node.label : 'Selection'} actions`);
       for (const button of actions) button.hidden = !item;
+      if (item && host.canRemove && !host.canRemove(item)) get('delete').hidden = true;
       const nested = item?.open && ['behavior', 'topology'].includes(item.open.kind) ? item.open : null;
       open.hidden = !nested;
       if (nested) open.textContent = nested.kind === 'behavior' ? 'Open behavior' : 'Open assembly';

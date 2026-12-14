@@ -37,6 +37,23 @@ The tour's page runs a session of its own: its design is not saved, and the stat
 
 How tours are written, checked and given audio is in [Write a guided tour of Architecture Studio](architecture-studio-tours.md).
 
+## Work through an exercise
+
+An exercise opens the Studio with an architecture that misses what its stakeholders need, and asks you to find out why and repair it. The first one, *Deadline Night at the Autograder*, is at `/SEBook/architecture/autograder-exercise`; **Menu → Help** and `/SEBook/tutorials` list every exercise.
+
+The panel *Exercise* sits where a tour's panel does, and **Skip to exercise** leads to it. Its step line reads *Exercise · Step 3 of 6: The Wrong Machine*. Below it are the step's text, what the step asks for, and **Previous step** and **Next step**. A locked Next says what the step still waits for, such as *Pass the tests to continue.*
+
+- **Steps** lists every step with its state (current step, done, open, locked) and its minutes. It also holds **Put the given design back**, which keeps your answers, and **Start the exercise over**, which clears them; each asks first.
+- **Hide exercise panel** shrinks the panel to a chip with the step line, **Test my work** where the step has tests, and **Show exercise panel**. After a test the chip says in one line how it went, for example *2 of 3 tests passed.* *Hide panels* leaves the same chip.
+- A step can ask for a prediction (you lock in one option; once the design has run, the panel says what the run shows about it), a written answer (you compare it with an expert's and check it against a list; nothing is scored), tests, and a knowledge check.
+- **Test my work** runs the step's scenarios on your design in the simulator. Each row reads *Passed*, *Not yet* or *Could not run*. A scenario of the design shows its target and what was measured, and its name opens it in Requirements. A further scenario, which is not in Requirements, shows only its verdict. Your own Run, Results and Auto-run are not involved. **Hints** lists hints for the tests that failed. After an edit, the rows are marked *From an earlier design*.
+
+Some parts of the design are given. Properties names them in a note, their fields are unavailable, a given type's rules are text with the tag *given*, and an edit that would change one, by any way, changes nothing and says *Given by the exercise: … cannot be changed here.* An exercise can also leave out Studio features: a kind of component or connector, or a tactic, that is off is in no parts box, list or menu, and applied text that uses it is refused with *Not part of this exercise: ….* *New design*, *Load example*, *Open DSL design*, *Add example as version* and pop-out views are not offered on an exercise page, and the design path is not shown.
+
+Your design, with its versions, and your progress are saved in this browser for that exercise, apart from your Studio draft, which an exercise neither reads nor changes. The address names the step, as `#step=lanes`. **Print the exercise** opens a print view.
+
+How exercises are written and checked is in [Write an Architecture Studio exercise](architecture-studio-exercises.md).
+
 ## The workspace
 
 The diagram fills the Studio edge to edge, below the site's top bar, and every control sits in a small floating panel over it. The page's footer follows below the Studio and is reached by scrolling the page.

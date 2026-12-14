@@ -1,0 +1,1286 @@
+# Architecture Studio exercise: improve a given architecture (format: docs/architecture-studio-exercises.md).
+# Design: docs/superpowers/specs/2026-12-13-architecture-studio-exercises-design.md, section 7.
+#
+# The diagnosis has three layers, each with evidence of its own:
+#   1. The grader runs on the web VM and holds its one lane for seconds (steps 2 and 3).
+#   2. One grader uses one of the grading box's four lanes and is short of capacity for the whole hour (step 4).
+#   3. A one-minute rush finds every grader busy and every waiting place taken, so students hold receipts for
+#      submissions that are never graded (step 5). Only the further scenarios show this.
+# Expected verdicts for the given design, accepted repairs and mistakes, checked under several seeds:
+#   scripts/tests/fixtures/studio-exercises/autograder-deadline/repairs.mjs (replayed by
+#   scripts/tests/architecture-studio-exercises.test.js).
+# Rates were tuned so that no plausible design passes or fails by the luck of the seed: 40 submissions a minute against
+# 18.75 a minute for one grader, and a rush of 160 in one minute against 75 for four graders.
+version: 1
+id: autograder-deadline
+title: "Deadline Night at the Autograder"
+description: "Find out why a course autograder fails its students on deadline night although its servers are mostly idle, and repair it without touching the servers or the code."
+estimated_minutes: 50
+learning_objectives:
+  - "Analyze the results of a simulation run to find where requests wait and what they are waiting for"
+  - "Distinguish a symptom from the mechanism that produces it and from the design decision behind it"
+  - "Evaluate the remedies a tool suggests against given constraints and against the stakeholders' scenarios"
+  - "Apply allocation and replication to put hardware that is given to use"
+  - "Evaluate when more room for waiting helps a system and when it only hides a shortage"
+  - "Evaluate what an acknowledgement promises once accepting a request and completing it are separate"
+require_tests: true
+require_quiz: true
+
+# What the Studio offers here: deployment, replication and waiting places are what the exercise is about. A message
+# queue or a competing-consumers queue asks a busy receiver again every millisecond, which exceeds the simulator's
+# event limit under these workloads, so only the two lines that do not ask again are offered.
+studio:
+  assistant: false
+  component_kinds: none
+  connectors: [queue, dispatch]
+  tactics: [replicate-and-distribute, increase-waiting-capacity]
+
+start:
+  view: architecture
+  design: |
+    System "Autograder on deadline night" {
+      Component portal : Portal {
+        WaitingCapacity 32;
+      }
+      Component grader : Grader {
+        WaitingCapacity 8;
+      }
+      Component gradebook : Gradebook {
+        WaitingCapacity 32;
+      }
+      Connector run-tests {
+        Role source;
+        Role destination;
+        Mode queue;
+        Delay 0 ms;
+        Attachment portal.grade To run-tests.source;
+        Attachment grader.job To run-tests.destination;
+      }
+      Connector save-grade {
+        Role source;
+        Role destination;
+        Mode queue;
+        Delay 0 ms;
+        Attachment grader.result To save-grade.source;
+        Attachment gradebook.record To save-grade.destination;
+      }
+      Review {
+        Scenario status-page {
+          Source "A student";
+          Stimulus "opens the status page";
+          Environment "in the hour before the deadline";
+          Artifact "the portal";
+          Response "the page shows where each submission stands";
+          Measure "95% of status checks are answered within 300 ms";
+          Workload status-checks;
+          Title "Status page";
+          Metric on-time;
+          Threshold 95;
+          DeadlineMs 300;
+        }
+        Scenario receipt {
+          Source "A student";
+          Stimulus "submits a homework";
+          Environment "in the hour before the deadline";
+          Artifact "the portal";
+          Response "the student gets a receipt for the submission";
+          Measure "95% of submissions get their receipt within 2 s";
+          Workload submissions;
+          Milestone receipt;
+          Title "Receipt";
+          Metric on-time;
+          Threshold 95;
+          DeadlineMs 2000;
+        }
+        Scenario graded {
+          Source "A student";
+          Stimulus "submits a homework";
+          Environment "in the hour before the deadline";
+          Artifact "the autograder";
+          Response "the submission is graded and the grade is recorded";
+          Measure "every submission is graded within 60 s";
+          Workload submissions;
+          Title "Grading";
+          Metric on-time;
+          Threshold 100;
+          DeadlineMs 60000;
+        }
+      }
+      Library {
+        ComponentType Portal {
+          Port submit Input Submission;
+          Port status Input StatusQuery;
+          Port grade Output Submission;
+          Port received Output Receipt;
+          Port page Output StatusPage;
+          On submit {
+            Outcome {
+              Probability 1;
+              Duration 20 ms;
+              Emit grade;
+              Emit received;
+            }
+          }
+          On status {
+            Outcome {
+              Probability 1;
+              Duration 10 ms;
+              Emit page;
+            }
+          }
+        }
+        ComponentType Grader {
+          Port job Input Submission;
+          Port result Output Grade;
+          On job {
+            Outcome {
+              Probability 0.7;
+              Duration 2000 ms;
+              Emit result;
+            }
+            Outcome {
+              Probability 0.3;
+              Duration 6000 ms;
+              Emit result;
+            }
+          }
+        }
+        ComponentType Gradebook {
+          Port record Input Grade;
+          Port recorded Output Grade;
+          On record {
+            Outcome {
+              Probability 1;
+              Duration 30 ms;
+              Emit recorded;
+            }
+          }
+        }
+      }
+      Deployment {
+        Host WebVM {
+          Lanes 1;
+          MeanFailure never;
+          MeanRepair never;
+          IdlePower 20 W;
+          ActivePower 60 W;
+          DownPower 0 W;
+        }
+        Host GradeBox {
+          Lanes 4;
+          MeanFailure never;
+          MeanRepair never;
+          IdlePower 80 W;
+          ActivePower 300 W;
+          DownPower 0 W;
+        }
+        Allocate portal To WebVM;
+        Allocate grader To WebVM;
+        Allocate gradebook To WebVM;
+      }
+      Workloads {
+        Workload submissions {
+          Target portal.submit;
+          Completion gradebook.recorded;
+          Schedule poisson;
+          Start 0 ms;
+          Interval 1500 ms;
+          Until 120000 ms;
+          Deadline 60000 ms;
+          Observe receipt At portal.received {
+            Deadline 2000 ms;
+          }
+        }
+        Workload status-checks {
+          Target portal.status;
+          Completion portal.page;
+          Schedule poisson;
+          Start 0 ms;
+          Interval 250 ms;
+          Until 120000 ms;
+          Deadline 300 ms;
+        }
+        Experiment {
+          Horizon 200000 ms;
+          Replications 8;
+          Seed 17;
+        }
+      }
+    }
+
+# Read-only parts. A path with * gives each record the given design has there, and leaves added records free: a student
+# may add graders, workloads and scenarios of their own. Whole lists (types, hosts) take no additions.
+given:
+  - path: types
+    name: "the set of component types"
+  - path: types.*
+    name: "the type {id} and its behavior"
+  - path: hosts
+    name: "the hosts and their processing lanes"
+  - path: instances.*.type
+    name: "the name and type of the component {id}"
+  - path: instances.portal.host
+    name: "the host of the portal"
+  - path: workloads.*
+    name: "the workload {id}"
+  - path: experiment
+    name: "the experiment"
+  - path: review.scenarios.*
+    name: "the scenario {id}"
+
+# The last minute: one minute at the hour's rate, then one minute in which submissions arrive four times as fast. Never
+# shown. It runs 20 times, so that a design passes only if it loses no submission in any of them.
+workloads:
+  rush: |
+    Workloads {
+      Workload submissions {
+        Target portal.submit;
+        Completion gradebook.recorded;
+        Schedule poisson;
+        Start 0 ms;
+        Interval 1500 ms;
+        Until 60000 ms;
+        Deadline 180000 ms;
+        Observe receipt At portal.received {
+          Deadline 2000 ms;
+        }
+      }
+      Workload rush {
+        Target portal.submit;
+        Completion gradebook.recorded;
+        Schedule poisson;
+        Start 60000 ms;
+        Interval 375 ms;
+        Until 120000 ms;
+        Deadline 180000 ms;
+        Observe receipt At portal.received {
+          Deadline 2000 ms;
+        }
+      }
+      Workload status-checks {
+        Target portal.status;
+        Completion portal.page;
+        Schedule poisson;
+        Start 0 ms;
+        Interval 250 ms;
+        Until 120000 ms;
+        Deadline 300 ms;
+      }
+      Experiment {
+        Horizon 310000 ms;
+        Replications 20;
+        Seed 17;
+      }
+    }
+
+steps:
+  # Pedagogy: advance organizer. The brief gives the stakeholders' needs and the constraints before any tool work, and
+  # asks only for orientation in the views, so that the first run in step 2 is read with the scenarios in mind.
+  # Objectives: 3 (constraints). Minutes: 5.
+  - key: brief
+    title: "The Brief"
+    estimated_minutes: 5
+    instructions: |
+      ### Why this matters
+
+      A system can fail the people who use it while most of its hardware does nothing. Finding out why from the evidence of a run, within limits you did not choose, is asked of an architect far more often than designing from a blank page.
+
+      ### 🎯 You will learn to
+
+      - **Analyze** what stakeholders need from a system as scenarios with a response measure
+      - **Distinguish** what an exercise gives you from what is yours to change
+
+      **The situation.** A course runs its own autograder. It has three parts:
+
+      - The **portal** takes a submission, passes it on to be graded and hands the student a receipt. It also answers status checks ("where is my submission?").
+      - The **grader** runs the tests on one submission at a time. That takes 2 s for most submissions and 6 s for some.
+      - The **gradebook** records each grade.
+
+      The department gave the course two servers: a web VM with **one** processing lane and a grading box with **four**. All three parts run on the web VM, where the code was first deployed.
+
+      **Deadline night.** In the hour before a deadline, about 40 submissions and 240 status checks arrive per minute. Students wait many seconds for the status page, receipts come late, and submissions disappear. A run plays two minutes of that hour, eight times over, so **Results** counts a few hundred submissions.
+
+      **What students and staff need.** These are the three scenarios in **Requirements**:
+
+      | Scenario | Response measure |
+      | --- | --- |
+      | Status page | 95% of status checks are answered within 300 ms |
+      | Receipt | 95% of submissions get their receipt within 2 s |
+      | Grading | Every submission is graded within 60 s |
+
+      **What is given.** You cannot change these, and the Studio tells you so when you try:
+
+      - **The code:** the three component types and what they do. How long a grader takes is not yours to change.
+      - **The servers:** the two hosts and their processing lanes.
+      - **The portal's place:** it runs on the web VM, the only server that students' browsers can reach.
+      - **The load and the needs:** the two workloads, the experiment, and the three scenarios.
+
+      **What is yours to change.** Where the grader and the gradebook run, how many graders there are, how the parts are connected, and how many requests can wait at each part.
+
+      **Your tasks**
+
+      1. **Look around.** Open **Architecture**, **Deployment** and **Requirements**, and find the three parts, the two hosts and the three scenarios. **Hide exercise panel** gives the Studio the whole window; the chip it leaves shows the panel again.
+      2. **Continue** to the next step. Do not run the simulation yet: the next step asks you for a prediction first.
+
+      New to the Studio? Take the guided tour [Your first design](/SEBook/tools/architecture-studio-tour) first. The moves you will choose among are described in [Architectural Tactics](/SEBook/architectural_tactics.html#performance-tactics).
+
+  # Pedagogy: PRIMM — Predict, then Run and Investigate. The prediction is committed before the first run and is not
+  # marked; the run resolves it. The tempting option ("the web VM cannot serve that many status checks") is the
+  # misconception that step 3 takes apart. The knowledge check can only be answered from the run.
+  # Objectives: 1. Minutes: 8.
+  - key: wrong
+    title: "What Is Wrong"
+    estimated_minutes: 8
+    instructions: |
+      ### Why this matters
+
+      A simulation run is evidence. Before you can say what is wrong with a design, you have to read what the run measured, and keep that apart from what you expected it to show.
+
+      ### 🎯 You will learn to
+
+      - **Analyze** a run to find which scenarios are missed, and by how much
+      - **Analyze** where requests wait and where they are lost
+
+      **Your tasks**
+
+      1. **Predict.** Lock in the prediction below before you run anything. It is not graded.
+      2. **Run.** Press **Run simulation**.
+      3. **Read the scenarios.** In **Requirements**, open each of the three scenarios and read its status and what was observed.
+      4. **Read the results.** In **Results**, find:
+         - how busy each of the two hosts is,
+         - where arrivals are rejected, and how many,
+         - how long requests wait before their work starts, and where.
+      5. **Compare.** Read what the run says about your prediction. It appears below your prediction once the design has run.
+      6. **Answer** the knowledge check from what you read. Every answer is in the run.
+    predict:
+      question: "A status check is 10 ms of work, and on deadline night the status page takes many seconds. What do you expect the run to show as the main reason?"
+      options:
+        - text: "The web VM cannot do the work of that many status checks."
+          resolved: "The run shows the web VM's lane free almost a third of the time, and 240 status checks a minute at 10 ms each need only about 4% of a lane. The lane is not too small for the status checks. Look at what has it while they wait."
+        - text: "The portal has too few waiting places."
+          resolved: "The portal did turn many arrivals away because its waiting places were full. But the requests it admitted still waited about ten seconds. Waiting places decide who may wait. They do not explain why waiting takes that long."
+        - text: "A status check waits while something else uses the web VM's lane."
+          resolved: "The run agrees: requests wait about ten seconds at the portal for a lane that is busy about 70% of the time. The next step asks what has the lane for so long, and why it is on this host."
+        - text: "The grading box is too slow for the grading jobs."
+          resolved: "The grading box did no work in this run: none of its four lanes was ever busy. Whatever slows the status page is on the other host."
+    quiz:
+      title: "Step 2 — Knowledge Check"
+      min_score: 0.8
+      questions:
+        - question: "In the run of the given autograder design, how much of the time are the two hosts busy?"
+          difficulty: basic
+          options:
+            - "WebVM about 70% of the time, GradeBox not at all"
+            - "Both hosts more than 90% of the time"
+            - "GradeBox about 70% of the time, WebVM not at all"
+            - "Both hosts less than 10% of the time"
+          correct_index: 0
+          option_feedback:
+            1: "A host at its limit shows lanes that are almost never free. In this run neither host is there, and one of them did no work at all."
+            2: "**Deployment** shows all three components on WebVM in the given design. Nothing runs on GradeBox, so it cannot be the busy one."
+            3: "Results reports WebVM's one lane busy most of the time. Only GradeBox is idle."
+          explanation: "Results reports WebVM's one lane busy about 70% of the time and GradeBox at 0%. The system as a whole is not short of processing lanes: four of its five do nothing."
+        - question: "In the run of the given autograder design, where are arrivals rejected?"
+          difficulty: basic
+          options:
+            - "At the portal, because its waiting places are full"
+            - "At the grader, because its waiting places are full"
+            - "At the gradebook, because it records too slowly"
+            - "Nowhere: requests are late, but none is lost"
+          correct_index: 0
+          option_feedback:
+            1: "In the given design the grader turns nothing away. Results counts every rejected arrival at the portal, where both workloads enter."
+            2: "Recording a grade takes 30 ms, and the gradebook rejects nothing in this run."
+            3: "Results counts rejected arrivals apart from late ones. In this run almost 2,000 arrivals were rejected."
+          explanation: "Results reports about 2,000 arrivals rejected at the portal because its queue was full. Status checks and submissions both enter at the portal, so both are lost there."
+        - question: "A status check needs 10 ms of work. In the run of the given autograder design it took about 10 s on average. What was that time spent on?"
+          difficulty: intermediate
+          options:
+            - "Waiting at the portal before its work started"
+            - "Being worked on by the portal, once it had started"
+            - "Travelling over a connector to the portal"
+            - "Waiting for the gradebook to record an earlier grade"
+          correct_index: 0
+          option_feedback:
+            1: "Processing a status check takes the 10 ms its rule states, in this run as in any other. Results reports waiting time apart from working time."
+            2: "The workloads enter at the portal's ports directly, and the connectors of this design have a delay of 0 ms."
+            3: "The portal answers a status check alone: its rule emits the page without any work by the gradebook."
+          explanation: "Results reports that requests wait about ten seconds at the portal before processing starts. The work is as short as its rule says. The time goes to waiting for something else to finish."
+        - question: "Which of its three scenarios does the given autograder design meet in the run?"
+          difficulty: basic
+          options:
+            - "None of the three"
+            - "Only Grading"
+            - "Only Status page"
+            - "Status page and Receipt"
+          correct_index: 0
+          option_feedback:
+            1: "About half of the submissions are graded within 60 s, and the Grading scenario asks for every one of them."
+            2: "About 3% of status checks are answered within 300 ms, far from the 95% the scenario asks for."
+            3: "Both are far below their 95%: about 3% of status checks and about 5% of receipts are in time."
+          explanation: "Requirements shows all three scenarios as Missed: about 3% of status checks, about 5% of receipts and about 52% of grades are in time."
+        - question: "Which observation from the run of the given autograder design is hardest to explain with \"the web VM cannot handle that many status checks\"?"
+          difficulty: advanced
+          options:
+            - "The lane is free almost a third of the time, yet requests wait seconds"
+            - "Status checks arrive more often than submissions, and both are lost"
+            - "The portal's waiting places are full, and further arrivals are rejected"
+            - "Receipts and status pages both miss their deadlines by a wide margin"
+          correct_index: 0
+          option_feedback:
+            1: "A web VM that is too small for the status checks would lose status checks and submissions alike, so this observation fits that explanation as well as any other."
+            2: "Full waiting places and rejections are what a lane that is too small would produce too. They show that requests wait, not why."
+            3: "Both are handled by the portal on the same lane, so both would be late if the lane were too small. This does not tell the explanations apart."
+          explanation: "A lane that is too small for its work is busy all the time. A lane that is free almost a third of the time while requests wait ten seconds points at how the lane is used: something has it for long stretches, and short requests wait behind that."
+
+  # Pedagogy: self-explanation, then comparison with an expert's answer (generation before the worked explanation).
+  # The step separates symptom, mechanism and design decision, and asks the student to judge the Studio's three
+  # suggested remedies before using one: all three are wrong here (longer waiting, cannot be applied, given).
+  # Objectives: 2, 3, 4. Minutes: 10.
+  - key: machine
+    title: "The Wrong Machine"
+    estimated_minutes: 10
+    instructions: |
+      ### Why this matters
+
+      The first thing a run shows you is a symptom. A repair aimed at the symptom often makes it worse, and a repair aimed at the decision behind it can cost nothing at all.
+
+      ### 🎯 You will learn to
+
+      - **Distinguish** a symptom, the mechanism that produces it, and the design decision behind that
+      - **Evaluate** the remedies a tool suggests against what is given
+
+      **What the run showed.** Requests wait about ten seconds at the portal, although the web VM's lane is free almost a third of the time.
+
+      **One rule of the simulator matters here.** A processing lane runs one job at a time, and a component keeps the lane until the job it is working on is finished.
+
+      **Your tasks**
+
+      1. **Find the cause.** In **Deployment**, see which components share the web VM's lane. In **Components**, compare how long each of them works on one job.
+      2. **Judge the suggestions.** **Results** offers remedies for what it found. Before you use one, decide what it would change:
+         - *Increase waiting capacity of portal*: would a request that is waiting start any sooner?
+         - *Replicate portal*: on which host could a second portal run?
+         - *Set processing lanes on WebVM*: is that yours to change?
+      3. **Write your diagnosis** below, then compare it with an expert's.
+      4. **Repair** the design so that the status page and the receipts meet their scenarios while submissions are still graded, and press **Test my work**. Change only what the exercise leaves open.
+
+      **Undo** takes back a change you do not want to keep, and **New version from this one** keeps a design to return to.
+    written:
+      prompt: "Why does a status check that needs 10 ms of work take seconds? Name what it waits for, what makes that take so long, and which decision in the design is behind it."
+      min_words: 25
+      expert: |
+        **Symptom.** Status pages and receipts take seconds, and the portal turns arrivals away.
+
+        **Mechanism.** The web VM has one processing lane. A grading job has it for 2 to 6 seconds, and a component keeps the lane until its job is done. Every status check and every submission that arrives meanwhile waits at the portal. Its waiting places fill up, and further arrivals are turned away.
+
+        **Design decision.** The grader was deployed on the web VM, beside the portal, while the grading box with its four lanes does nothing. The lane is not too small for the portal's work. It is shared with work that does not belong on it.
+      self_check:
+        - "It names the web VM's one processing lane as what a request waits for."
+        - "It says that a grading job has the lane for seconds at a time."
+        - "It names the grader's place on the web VM as the decision behind it."
+        - "It does not blame the number of status checks or the portal's waiting places."
+    tests:
+      - scenario: status-page
+        # Shared by every test that the web VM's lane decides; a hint that several failed tests share is listed once.
+        # The first hint orients. The others show only while the portal still turns arrivals away.
+        hints: &web-vm-hints
+          - title: "What a few milliseconds of work are waiting for"
+            text: "Answering a status check is 10 ms of work, and handing out a receipt is 20 ms. Open **Results** and look at the portal: how long does a request wait there before its work starts?"
+          - title: "Who has the lane"
+            when: { value: run.instances.portal.rejected, at_least: 1 }
+            text: "The portal still turns arrivals away, so requests are still waiting for the web VM's one processing lane. A component keeps the lane until the job it is working on is done. In **Deployment**, see which components run on the web VM, and compare how long one job takes for each of them."
+          - title: "What may run elsewhere"
+            when: { value: run.instances.portal.rejected, at_least: 1 }
+            text: "The brief lists what is given and what is yours to change. Of the components that run on the web VM, which may run on another host, and which host has lanes that nothing uses?"
+      - scenario: receipt
+        hints: *web-vm-hints
+      # A design that takes the grader out of the system would meet both scenarios above, because nothing would hold
+      # the web VM's lane any more. This test fails when next to no submission is graded in time; the given design
+      # passes it. Later steps need no such test: their Grading scenario asks for every submission.
+      - id: still-graded
+        description: "Submissions are still graded"
+        measure: { metric: on-time, workload: submissions, threshold: 1 }
+        hints:
+          - title: "A portal with nothing behind it"
+            text: "In this run next to no submission was graded. A quick status page and quick receipts are worth something only while the work behind them is still done. In **Architecture**, check that submissions still reach a grader and that grades still reach the gradebook."
+    solution:
+      explanation: |
+        Move the grader to the grading box: in **Deployment**, allocate `grader` to `GradeBox`. The portal then has the web VM's lane to itself (the gradebook's 30 ms per grade do not matter), and status checks and receipts are in time.
+
+        None of the three remedies Results offers is the repair. More waiting places at the portal let more requests wait longer. A second portal cannot be applied, because no connector leads into the portal. The web VM's lanes are given.
+
+        The Grading scenario is still missed, which is the next step's subject.
+      design: |
+        System "Autograder on deadline night" {
+          Component portal : Portal {
+            WaitingCapacity 32;
+          }
+          Component grader : Grader {
+            WaitingCapacity 8;
+          }
+          Component gradebook : Gradebook {
+            WaitingCapacity 32;
+          }
+          Connector run-tests {
+            Role source;
+            Role destination;
+            Mode queue;
+            Delay 0 ms;
+            Attachment portal.grade To run-tests.source;
+            Attachment grader.job To run-tests.destination;
+          }
+          Connector save-grade {
+            Role source;
+            Role destination;
+            Mode queue;
+            Delay 0 ms;
+            Attachment grader.result To save-grade.source;
+            Attachment gradebook.record To save-grade.destination;
+          }
+          Review {
+            Scenario status-page {
+              Source "A student";
+              Stimulus "opens the status page";
+              Environment "in the hour before the deadline";
+              Artifact "the portal";
+              Response "the page shows where each submission stands";
+              Measure "95% of status checks are answered within 300 ms";
+              Workload status-checks;
+              Title "Status page";
+              Metric on-time;
+              Threshold 95;
+              DeadlineMs 300;
+            }
+            Scenario receipt {
+              Source "A student";
+              Stimulus "submits a homework";
+              Environment "in the hour before the deadline";
+              Artifact "the portal";
+              Response "the student gets a receipt for the submission";
+              Measure "95% of submissions get their receipt within 2 s";
+              Workload submissions;
+              Milestone receipt;
+              Title "Receipt";
+              Metric on-time;
+              Threshold 95;
+              DeadlineMs 2000;
+            }
+            Scenario graded {
+              Source "A student";
+              Stimulus "submits a homework";
+              Environment "in the hour before the deadline";
+              Artifact "the autograder";
+              Response "the submission is graded and the grade is recorded";
+              Measure "every submission is graded within 60 s";
+              Workload submissions;
+              Title "Grading";
+              Metric on-time;
+              Threshold 100;
+              DeadlineMs 60000;
+            }
+          }
+          Library {
+            ComponentType Portal {
+              Port submit Input Submission;
+              Port status Input StatusQuery;
+              Port grade Output Submission;
+              Port received Output Receipt;
+              Port page Output StatusPage;
+              On submit {
+                Outcome {
+                  Probability 1;
+                  Duration 20 ms;
+                  Emit grade;
+                  Emit received;
+                }
+              }
+              On status {
+                Outcome {
+                  Probability 1;
+                  Duration 10 ms;
+                  Emit page;
+                }
+              }
+            }
+            ComponentType Grader {
+              Port job Input Submission;
+              Port result Output Grade;
+              On job {
+                Outcome {
+                  Probability 0.7;
+                  Duration 2000 ms;
+                  Emit result;
+                }
+                Outcome {
+                  Probability 0.3;
+                  Duration 6000 ms;
+                  Emit result;
+                }
+              }
+            }
+            ComponentType Gradebook {
+              Port record Input Grade;
+              Port recorded Output Grade;
+              On record {
+                Outcome {
+                  Probability 1;
+                  Duration 30 ms;
+                  Emit recorded;
+                }
+              }
+            }
+          }
+          Deployment {
+            Host WebVM {
+              Lanes 1;
+              MeanFailure never;
+              MeanRepair never;
+              IdlePower 20 W;
+              ActivePower 60 W;
+              DownPower 0 W;
+            }
+            Host GradeBox {
+              Lanes 4;
+              MeanFailure never;
+              MeanRepair never;
+              IdlePower 80 W;
+              ActivePower 300 W;
+              DownPower 0 W;
+            }
+            Allocate portal To WebVM;
+            Allocate grader To GradeBox;
+            Allocate gradebook To WebVM;
+          }
+          Workloads {
+            Workload submissions {
+              Target portal.submit;
+              Completion gradebook.recorded;
+              Schedule poisson;
+              Start 0 ms;
+              Interval 1500 ms;
+              Until 120000 ms;
+              Deadline 60000 ms;
+              Observe receipt At portal.received {
+                Deadline 2000 ms;
+              }
+            }
+            Workload status-checks {
+              Target portal.status;
+              Completion portal.page;
+              Schedule poisson;
+              Start 0 ms;
+              Interval 250 ms;
+              Until 120000 ms;
+              Deadline 300 ms;
+            }
+            Experiment {
+              Horizon 200000 ms;
+              Replications 8;
+              Seed 17;
+            }
+          }
+        }
+
+  # Pedagogy: PRIMM — Predict, then Run and Modify. Removing the first limit exposes the second. The Studio offers two
+  # remedies for the same symptom (rejections at the grader); the prediction is committed before either is tried, and
+  # the run resolves it: waiting places remove the rejections and leave the grades late.
+  # Objectives: 1, 3, 4. Minutes: 8.
+  - key: lanes
+    title: "One Grader, Four Lanes"
+    estimated_minutes: 8
+    instructions: |
+      ### Why this matters
+
+      Removing one limit shows you the next one. Reading the second run as carefully as the first, instead of taking the repair for finished, is how you find it.
+
+      ### 🎯 You will learn to
+
+      - **Analyze** a run after a repair to find the next limit
+      - **Evaluate** two remedies that remove the same symptom
+
+      **Where you are.** The status page and the receipts are quick. Look at **Requirements** again: one scenario is still missed, and hundreds of students now hold a receipt for a submission that was never graded.
+
+      **Your tasks**
+
+      1. **Read the run.** In **Results**, find where submissions are turned away and how busy the grading box is.
+      2. **Predict.** Results offers two remedies for what it found. Lock in the prediction below before you try either.
+      3. **Estimate.** About 40 submissions arrive per minute. Grading one takes 2 s for seven in ten and 6 s for the rest. How many does one grader finish per minute?
+      4. **Repair** the design so that every submission is graded within 60 s, and press **Test my work**.
+    predict:
+      question: "After your repair the grader turns away a large share of the submissions. Results offers two remedies: more waiting places at the grader, or more graders. Which do you expect to get every submission graded within 60 s?"
+      options:
+        - text: "More waiting places: then no submission is turned away."
+          resolved: "With enough waiting places nothing is turned away. But one grader still finishes fewer submissions per minute than arrive, so the line grows for the whole hour, and about half of the grades come after 60 s."
+        - text: "More graders: one grader is short of capacity for the whole hour."
+          resolved: "About 40 submissions arrive per minute, and one grader finishes about 19. That shortage lasts the whole hour, so only more grading at the same time closes it. The grading box has four lanes, and one grader uses one of them."
+        - text: "Either one: both remove the rejections."
+          resolved: "Both remove the rejections, and only one of them gets the grades out in time. Waiting places decide how many submissions can wait. They do not change how many are finished per minute."
+        - text: "Neither: the grading box needs more lanes."
+          resolved: "The grading box has four lanes, and one grader uses one of them at a time. Three of its lanes did no work in the run."
+    tests:
+      - scenario: status-page
+        hints: *web-vm-hints
+      - scenario: receipt
+        hints: *web-vm-hints
+      - scenario: graded
+        # Each later hint has a condition read on the run of the hour, so it shows only for a design it describes.
+        hints: &graded-hints
+          - title: "Where submissions go missing"
+            text: "Open **Results** and find where submissions are turned away, and how busy the grading box is while that happens."
+          - title: "Lanes that do no work"
+            when: { value: run.workloads.submissions.lost, at_least: 1 }
+            text: "Submissions are lost in the hour before the deadline. Compare how many arrive per minute with how many your design can grade per minute. Then look at the grading box: what would have to be true of the design for all of its lanes to do work?"
+          - title: "Nothing lost, still too late"
+            when: { value: run.workloads.submissions.lost, equals: 0 }
+            text: "No submission is lost in the hour now, but grades arrive after 60 s. Compare how many submissions arrive per minute with how many your design grades per minute. What does the line of waiting submissions do over the hour?"
+          - title: "Graded more than once"
+            when: { value: run.workloads.submissions.duplicates, at_least: 1 }
+            text: "Grades for the same submission are recorded more than once. Look at the connectors that leave the portal: does each submission go to one grader, or to every grader?"
+    solution:
+      explanation: |
+        One grader finishes about 19 submissions per minute (3.2 s on average), and 40 arrive. Use the grading box's idle lanes: apply **Replicate and distribute** to `grader` with three replicas on `GradeBox`. Four graders finish about 75 per minute. Three are enough for the hour as well.
+
+        More waiting places at the grader remove the rejections and leave about half of the grades late, because the shortage lasts the whole hour.
+      design: |
+        System "Autograder on deadline night" {
+          Component portal : Portal {
+            WaitingCapacity 32;
+          }
+          Component grader : Grader {
+            WaitingCapacity 8;
+          }
+          Component gradebook : Gradebook {
+            WaitingCapacity 32;
+          }
+          Connector run-tests {
+            Role source;
+            Role destination;
+            Mode queue;
+            Delay 0 ms;
+            Attachment portal.grade To run-tests.source;
+            Attachment grader.job To run-tests.destination;
+          }
+          Connector save-grade {
+            Role source;
+            Role destination;
+            Mode queue;
+            Delay 0 ms;
+            Attachment grader.result To save-grade.source;
+            Attachment gradebook.record To save-grade.destination;
+          }
+          Review {
+            Scenario status-page {
+              Source "A student";
+              Stimulus "opens the status page";
+              Environment "in the hour before the deadline";
+              Artifact "the portal";
+              Response "the page shows where each submission stands";
+              Measure "95% of status checks are answered within 300 ms";
+              Workload status-checks;
+              Title "Status page";
+              Metric on-time;
+              Threshold 95;
+              DeadlineMs 300;
+            }
+            Scenario receipt {
+              Source "A student";
+              Stimulus "submits a homework";
+              Environment "in the hour before the deadline";
+              Artifact "the portal";
+              Response "the student gets a receipt for the submission";
+              Measure "95% of submissions get their receipt within 2 s";
+              Workload submissions;
+              Milestone receipt;
+              Title "Receipt";
+              Metric on-time;
+              Threshold 95;
+              DeadlineMs 2000;
+            }
+            Scenario graded {
+              Source "A student";
+              Stimulus "submits a homework";
+              Environment "in the hour before the deadline";
+              Artifact "the autograder";
+              Response "the submission is graded and the grade is recorded";
+              Measure "every submission is graded within 60 s";
+              Workload submissions;
+              Title "Grading";
+              Metric on-time;
+              Threshold 100;
+              DeadlineMs 60000;
+            }
+          }
+          Tactic tactic-1 : replicate-and-distribute {
+            Instance grader;
+            Ingress run-tests;
+            Replica grader2 On GradeBox;
+            Replica grader3 On GradeBox;
+            Replica grader4 On GradeBox;
+            DistinctHosts false;
+          }
+          Library {
+            ComponentType Portal {
+              Port submit Input Submission;
+              Port status Input StatusQuery;
+              Port grade Output Submission;
+              Port received Output Receipt;
+              Port page Output StatusPage;
+              On submit {
+                Outcome {
+                  Probability 1;
+                  Duration 20 ms;
+                  Emit grade;
+                  Emit received;
+                }
+              }
+              On status {
+                Outcome {
+                  Probability 1;
+                  Duration 10 ms;
+                  Emit page;
+                }
+              }
+            }
+            ComponentType Grader {
+              Port job Input Submission;
+              Port result Output Grade;
+              On job {
+                Outcome {
+                  Probability 0.7;
+                  Duration 2000 ms;
+                  Emit result;
+                }
+                Outcome {
+                  Probability 0.3;
+                  Duration 6000 ms;
+                  Emit result;
+                }
+              }
+            }
+            ComponentType Gradebook {
+              Port record Input Grade;
+              Port recorded Output Grade;
+              On record {
+                Outcome {
+                  Probability 1;
+                  Duration 30 ms;
+                  Emit recorded;
+                }
+              }
+            }
+          }
+          Deployment {
+            Host WebVM {
+              Lanes 1;
+              MeanFailure never;
+              MeanRepair never;
+              IdlePower 20 W;
+              ActivePower 60 W;
+              DownPower 0 W;
+            }
+            Host GradeBox {
+              Lanes 4;
+              MeanFailure never;
+              MeanRepair never;
+              IdlePower 80 W;
+              ActivePower 300 W;
+              DownPower 0 W;
+            }
+            Allocate portal To WebVM;
+            Allocate grader To GradeBox;
+            Allocate gradebook To WebVM;
+          }
+          Workloads {
+            Workload submissions {
+              Target portal.submit;
+              Completion gradebook.recorded;
+              Schedule poisson;
+              Start 0 ms;
+              Interval 1500 ms;
+              Until 120000 ms;
+              Deadline 60000 ms;
+              Observe receipt At portal.received {
+                Deadline 2000 ms;
+              }
+            }
+            Workload status-checks {
+              Target portal.status;
+              Completion portal.page;
+              Schedule poisson;
+              Start 0 ms;
+              Interval 250 ms;
+              Until 120000 ms;
+              Deadline 300 ms;
+            }
+            Experiment {
+              Horizon 200000 ms;
+              Replications 8;
+              Seed 17;
+            }
+          }
+        }
+
+  # Pedagogy: productive failure, then self-explanation. Every scenario the student can see passes, and a further one
+  # does not. The student explains what happens to a submission that finds no room before repairing, and estimates the
+  # room a one-minute rush needs. The same change that was wrong in step 4 (waiting places) is right here.
+  # Objectives: 1, 5, 6. Minutes: 12.
+  - key: last-minute
+    title: "The Last Minute"
+    estimated_minutes: 12
+    instructions: |
+      ### Why this matters
+
+      A design that meets every scenario you were given can still fail on the day. Scenarios describe the load that someone thought of. An architect also asks what the system does at the edge of that load, and what its users are told when it cannot keep up.
+
+      ### 🎯 You will learn to
+
+      - **Analyze** what a design does with work that it cannot start at once
+      - **Evaluate** how much room for waiting a short burst needs
+
+      **What the staff adds.** The three scenarios describe the hour before the deadline. The course staff knows one more thing: in the **last minute**, submissions arrive **four times as fast** as during the hour. For that minute they ask for the same three things: every submission that arrives is graded in time, receipts come quickly, and the status page stays quick.
+
+      These scenarios are not in **Requirements**, and you cannot open their workload. **Test my work** runs them and tells you which of them hold.
+
+      **Your tasks**
+
+      1. **Test.** Press **Test my work** and read which scenarios hold.
+      2. **Explain.** Answer the question below in your own words, then compare your answer with an expert's.
+      3. **Estimate.** How many submissions arrive in the last minute? How many do your graders finish in a minute? Where are the others meanwhile, and how many fit there?
+      4. **Repair** the design and test again.
+
+      You can watch a rush yourself: in **Workloads**, add a workload of your own that sends submissions to the portal at the last minute's rate, run the simulation and read **Results**. The tests ignore workloads you add.
+    written:
+      prompt: "A submission arrives in the last minute while every grader is busy and every waiting place is taken. What happens to it? What did the student who sent it see, and when do they find out?"
+      min_words: 25
+      expert: |
+        The submission is turned away before any grader has it, and it is never graded.
+
+        The portal had already done its part: the student got a receipt within 2 s, and the status page stays quick. So the student holds a receipt for work that is lost, and finds out only when no grade appears.
+
+        The three scenarios of the hour do not show this, because during the hour your graders keep up. The loss needs a minute in which more arrives than the graders finish and than can wait.
+      self_check:
+        - "It says that the submission is turned away and never graded."
+        - "It says that the student already holds a receipt."
+        - "It says why the scenarios of the hour do not show the loss."
+    tests:
+      - scenario: status-page
+        hints: *web-vm-hints
+      - scenario: receipt
+        hints: *web-vm-hints
+      - scenario: graded
+        hints: *graded-hints
+      - id: rush-graded
+        description: "The last minute: every submission that arrives is graded in time"
+        workloads: rush
+        measure: { metric: on-time, workload: rush, threshold: 100 }
+        show: verdict
+        hints:
+          - title: "What the last minute asks"
+            text: "In the last minute, submissions arrive four times as fast as during the hour. Estimate how many arrive in that minute, and how many your graders finish in a minute."
+          - title: "Where a submission is while it waits"
+            when: { value: run.workloads.rush.lost, at_least: 1 }
+            text: "Submissions of the last minute are lost, not late. A submission that arrives while every grader is busy has to be somewhere until a grader is free. Where is that in your design, how many fit there in total, and is it the same for every grader?"
+          - title: "Nothing lost, but too late"
+            when: { value: run.workloads.rush.lost, equals: 0 }
+            text: "No submission of the last minute is lost now, but some are graded too late. With the graders you have, how long does it take to work off what piled up in that minute?"
+          - title: "A rush of your own"
+            text: "You can watch this happen. In **Workloads**, add a workload of your own that sends submissions to the portal at the last minute's rate for one minute, run the simulation, and read what **Results** says about dispatches that found no destination."
+      - id: rush-receipt
+        description: "The last minute: receipts stay quick"
+        workloads: rush
+        measure: { metric: on-time, workload: rush, milestone: receipt, threshold: 95 }
+        show: verdict
+        hints: *web-vm-hints
+      - id: rush-status
+        description: "The last minute: the status page stays quick"
+        workloads: rush
+        measure: { metric: on-time, workload: status-checks, threshold: 95 }
+        show: verdict
+        hints: *web-vm-hints
+    solution:
+      explanation: |
+        In the last minute 160 submissions arrive, and four graders finish about 75. The other 85 or so have to wait, and so does whatever a busy stretch adds. With 8 waiting places at each grader, 32 can wait, and the rest are turned away after the portal has handed out their receipts.
+
+        Give every grader more waiting places: set **Waiting capacity** of `grader` to 32 in **Properties**; its replicas take the value. Four graders with 32 places each, or three with 48, carry the rush.
+
+        *Increase waiting capacity* applied to `grader` after it was replicated raises only that one grader's places, and the rush is still lost at the other three. Two graders with any number of places lose nothing and grade the last submissions too late.
+      design: |
+        System "Autograder on deadline night" {
+          Component portal : Portal {
+            WaitingCapacity 32;
+          }
+          Component grader : Grader {
+            WaitingCapacity 32;
+          }
+          Component gradebook : Gradebook {
+            WaitingCapacity 32;
+          }
+          Connector run-tests {
+            Role source;
+            Role destination;
+            Mode queue;
+            Delay 0 ms;
+            Attachment portal.grade To run-tests.source;
+            Attachment grader.job To run-tests.destination;
+          }
+          Connector save-grade {
+            Role source;
+            Role destination;
+            Mode queue;
+            Delay 0 ms;
+            Attachment grader.result To save-grade.source;
+            Attachment gradebook.record To save-grade.destination;
+          }
+          Review {
+            Scenario status-page {
+              Source "A student";
+              Stimulus "opens the status page";
+              Environment "in the hour before the deadline";
+              Artifact "the portal";
+              Response "the page shows where each submission stands";
+              Measure "95% of status checks are answered within 300 ms";
+              Workload status-checks;
+              Title "Status page";
+              Metric on-time;
+              Threshold 95;
+              DeadlineMs 300;
+            }
+            Scenario receipt {
+              Source "A student";
+              Stimulus "submits a homework";
+              Environment "in the hour before the deadline";
+              Artifact "the portal";
+              Response "the student gets a receipt for the submission";
+              Measure "95% of submissions get their receipt within 2 s";
+              Workload submissions;
+              Milestone receipt;
+              Title "Receipt";
+              Metric on-time;
+              Threshold 95;
+              DeadlineMs 2000;
+            }
+            Scenario graded {
+              Source "A student";
+              Stimulus "submits a homework";
+              Environment "in the hour before the deadline";
+              Artifact "the autograder";
+              Response "the submission is graded and the grade is recorded";
+              Measure "every submission is graded within 60 s";
+              Workload submissions;
+              Title "Grading";
+              Metric on-time;
+              Threshold 100;
+              DeadlineMs 60000;
+            }
+          }
+          Tactic tactic-1 : replicate-and-distribute {
+            Instance grader;
+            Ingress run-tests;
+            Replica grader2 On GradeBox;
+            Replica grader3 On GradeBox;
+            Replica grader4 On GradeBox;
+            DistinctHosts false;
+          }
+          Library {
+            ComponentType Portal {
+              Port submit Input Submission;
+              Port status Input StatusQuery;
+              Port grade Output Submission;
+              Port received Output Receipt;
+              Port page Output StatusPage;
+              On submit {
+                Outcome {
+                  Probability 1;
+                  Duration 20 ms;
+                  Emit grade;
+                  Emit received;
+                }
+              }
+              On status {
+                Outcome {
+                  Probability 1;
+                  Duration 10 ms;
+                  Emit page;
+                }
+              }
+            }
+            ComponentType Grader {
+              Port job Input Submission;
+              Port result Output Grade;
+              On job {
+                Outcome {
+                  Probability 0.7;
+                  Duration 2000 ms;
+                  Emit result;
+                }
+                Outcome {
+                  Probability 0.3;
+                  Duration 6000 ms;
+                  Emit result;
+                }
+              }
+            }
+            ComponentType Gradebook {
+              Port record Input Grade;
+              Port recorded Output Grade;
+              On record {
+                Outcome {
+                  Probability 1;
+                  Duration 30 ms;
+                  Emit recorded;
+                }
+              }
+            }
+          }
+          Deployment {
+            Host WebVM {
+              Lanes 1;
+              MeanFailure never;
+              MeanRepair never;
+              IdlePower 20 W;
+              ActivePower 60 W;
+              DownPower 0 W;
+            }
+            Host GradeBox {
+              Lanes 4;
+              MeanFailure never;
+              MeanRepair never;
+              IdlePower 80 W;
+              ActivePower 300 W;
+              DownPower 0 W;
+            }
+            Allocate portal To WebVM;
+            Allocate grader To GradeBox;
+            Allocate gradebook To WebVM;
+          }
+          Workloads {
+            Workload submissions {
+              Target portal.submit;
+              Completion gradebook.recorded;
+              Schedule poisson;
+              Start 0 ms;
+              Interval 1500 ms;
+              Until 120000 ms;
+              Deadline 60000 ms;
+              Observe receipt At portal.received {
+                Deadline 2000 ms;
+              }
+            }
+            Workload status-checks {
+              Target portal.status;
+              Completion portal.page;
+              Schedule poisson;
+              Start 0 ms;
+              Interval 250 ms;
+              Until 120000 ms;
+              Deadline 300 ms;
+            }
+            Experiment {
+              Horizon 200000 ms;
+              Replications 8;
+              Seed 17;
+            }
+          }
+        }
+
+  # Pedagogy: retrieval and transfer. The knowledge check returns to step 3's mechanism after two other steps, contrasts
+  # the two situations in which waiting places were wrong and right, and ends on another system with the same cause.
+  # Objectives: 2, 5, 6. Minutes: 7.
+  - key: costs
+    title: "What the Repair Costs"
+    estimated_minutes: 7
+    instructions: |
+      ### Why this matters
+
+      Every change you made bought something and cost something. An architect who can say what a change costs can defend it, and knows when to take it back.
+
+      ### 🎯 You will learn to
+
+      - **Evaluate** when more room for waiting helps a system and when it only hides a shortage
+      - **Evaluate** what an acknowledgement promises once accepting work and finishing it are separate
+
+      **What you changed**
+
+      | Change | What it bought | What it costs |
+      | --- | --- | --- |
+      | The grader runs on the grading box | The portal has the web VM's lane to itself | Every submission crosses from one host to another. In this model that takes no time; on a real network it does, and it can fail |
+      | Several graders | Grading keeps up during the hour | More copies of the grader to deploy and to keep the same |
+      | More waiting places | The last minute's rush is carried | A submission can wait a long time behind others before grading starts |
+
+      **One thing that no test names.** The portal hands out a receipt as soon as it has passed a submission on, before grading has started. That was so in the given design as well. What your first repair changed is what a receipt is worth: once the portal was quick it accepted every submission, and it was the grader that turned submissions away, after their receipts were out. A receipt promises only what the rest of the design keeps.
+
+      **Your tasks**
+
+      1. **Look back.** More waiting places were the wrong remedy in step 4 and the right one in step 5. Decide what made the difference before you read on.
+      2. **Answer** the knowledge check below.
+
+      The moves you used are two of the performance tactics in the SE Book: [Maintain multiple copies of computations](/SEBook/architectural_tactics.html#maintain-multiple-copies-of-computations) and [Bound queue sizes](/SEBook/architectural_tactics.html#bound-queue-sizes).
+    quiz:
+      title: "Step 6 — Knowledge Check"
+      min_score: 0.8
+      questions:
+        - question: "In the given autograder design, a status check waited about 10 s for 10 ms of work. What held it up?"
+          difficulty: intermediate
+          options:
+            - "A grading job had the web VM's only lane for seconds at a time"
+            - "The portal had too few waiting places for the status checks"
+            - "The web VM's lane was busy all the time with status checks"
+            - "The grading box worked through its jobs more slowly than the web VM"
+          correct_index: 0
+          option_feedback:
+            1: "Waiting places decide how many requests may wait. The requests that were admitted still waited ten seconds, so something else decided how long."
+            2: "240 status checks a minute at 10 ms each need about 4% of one lane, and the lane was free almost a third of the time."
+            3: "The grading box did no work at all in the given design, so its speed played no part."
+          explanation: "The grader ran on the web VM and had its one lane for 2 to 6 seconds per submission. Short requests waited behind each grading job."
+        - question: "In the autograder exercise, more waiting places at the grader did not get the grades out in time during the hour, and did carry the last minute's rush. What is the difference between the two situations?"
+          difficulty: advanced
+          options:
+            - "The hour's shortage never ends, and the rush's ends after a minute"
+            - "The hour had one grader, and waiting places only help several graders"
+            - "The rush's submissions are smaller, so more of them fit in a queue"
+            - "During the hour the grader still ran on the wrong host, the web VM"
+          correct_index: 0
+          option_feedback:
+            1: "Waiting places work the same for one grader as for four. What differs is whether the work that piles up can ever be worked off."
+            2: "Every submission takes one waiting place, in the hour and in the last minute alike."
+            3: "By then the grader already ran on the grading box. It was short of capacity there for the whole hour."
+          explanation: "A queue lets work wait until there is capacity for it. When more arrives than is finished for the whole period, that time never comes: the queue grows and everything is late. When it is so for a minute, the backlog is worked off afterwards, if it had somewhere to wait."
+        - question: "The autograder's portal hands out a receipt as soon as it has passed a submission on, before grading has started. What does a receipt tell a student about their submission?"
+          difficulty: advanced
+          options:
+            - "It was accepted, and it is graded unless it is dropped later"
+            - "It has been graded, and its grade is recorded in the gradebook"
+            - "It will be graded within 60 s of the time on the receipt"
+            - "Nothing at all, because a receipt is sent before any work is done"
+          correct_index: 0
+          option_feedback:
+            1: "The portal's rule emits the receipt as soon as it has passed the submission on. Grading starts later, on another host."
+            2: "That is what the Grading scenario asks of the design. A receipt does not make it true: after the grader was moved, the design handed out receipts for submissions that were then turned away."
+            3: "A receipt does say that the portal accepted the submission and passed it on. What that is worth depends on what the rest of the design does with it."
+          explanation: "The portal accepts a submission and hands it on, and grading happens later, on another component. That keeps receipts quick. Its cost is that a receipt only says \"accepted\". The design has to make sure that what it accepts is also graded, which is what the Grading scenario and the last minute's scenario check."
+        - question: "Suppose the connector from the autograder's portal to its graders made the portal wait whenever no grader has a free waiting place. What would the last minute look like?"
+          difficulty: expert
+          options:
+            - "Receipts and status pages are late while the graders are full"
+            - "Every submission is graded in time, and nothing else changes"
+            - "The graders finish sooner, because the portal sends them less work"
+            - "Nothing changes, because the portal has a lane of its own"
+          correct_index: 0
+          option_feedback:
+            1: "While the portal waits for a grader it keeps the web VM's only lane, so everything else the portal does waits as well."
+            2: "A grader takes as long for a submission as its rule says. Slowing the sender does not speed up the receiver."
+            3: "The portal has the lane to itself only as long as it does not wait for anyone. A portal that waits for a grader keeps the lane while it waits."
+          explanation: "A portal that waits for a grader keeps the web VM's one lane meanwhile, so status checks and further submissions wait behind it: the symptom of the given design returns for as long as the graders are full. In exchange, no student gets a receipt for a submission that is then dropped. Which of the two a course prefers on deadline night is for its stakeholders to decide."
+        - question: "A photo site runs its web server and its thumbnail worker on one single-core machine, and a second machine stands idle. A page needs 5 ms of work and a thumbnail 3 s. During bursts of uploads, pages take seconds. Which change addresses the cause?"
+          difficulty: advanced
+          options:
+            - "Run the thumbnail worker on the second machine"
+            - "Give the web server a longer queue for page requests"
+            - "Add a second web server on the same machine"
+            - "Make each upload wait until its thumbnail is finished"
+          correct_index: 0
+          option_feedback:
+            1: "A longer queue lets more page requests wait behind a thumbnail job. It does not shorten the wait of any of them."
+            2: "Two web servers on one core still take turns with the thumbnail job for that core."
+            3: "Then every upload has the web server for three seconds, and pages wait behind uploads as well."
+          explanation: "Pages wait because long jobs and short requests share one core. Running the long jobs on the idle machine takes them out of the way of the short ones. The other changes leave them on the same core."
