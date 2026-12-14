@@ -335,6 +335,21 @@ test('an existing interview draft saved before the opening was introduced resume
   await expect(page.getByRole('region', {name:'Opening briefing'})).toBeHidden();
 });
 
+test('Mars Friends defaults to a 1× briefing and 1.25× dialogue until the student chooses a speed', async ({page}) => {
+  const {opening, audio} = await firstVisit(page, mars);
+  await expect(opening.getByLabel('Playback speed')).toHaveValue('1');
+  await expect(audio).toHaveJSProperty('playbackRate', 1);
+  await opening.getByRole('button', {name:'Skip to interviews'}).click();
+  const stage = page.getByRole('region', {name:'Stakeholder reply'});
+  const speed = stage.getByLabel('Playback speed');
+  await expect(speed).toHaveValue('1.25');
+  await expect(stage.locator('audio')).toHaveJSProperty('playbackRate', 1.25);
+  await speed.selectOption('1');
+  await expect(stage.locator('audio')).toHaveJSProperty('playbackRate', 1);
+  await page.reload();
+  await expect(speed).toHaveValue('1');
+});
+
 test('the opening is user-started, captioned against each recording, and hands off to the first greeting', async ({ page }) => {
   const { opening, audio, beats, clips, requests } = await firstVisit(page);
   await expect(cast(page)).toBeHidden();

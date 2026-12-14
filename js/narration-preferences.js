@@ -11,7 +11,8 @@
   function normalize(value) {
     return {
       captions: typeof value?.captions === 'boolean' ? value.captions : true,
-      speed: speeds.includes(value?.speed) ? value.speed : 1,
+      // Leave speed unset until chosen, even when saving another preference.
+      speed: speeds.includes(value?.speed) ? value.speed : undefined,
       finalCheckOnly: value?.finalCheckOnly === true,
       captionSize: captionSizes.includes(value?.captionSize) ? value.captionSize : 1,
       landscape: typeof value?.landscape === 'boolean' ? value.landscape : true,
@@ -41,7 +42,7 @@
   function apply(next) {
     if (Object.keys(next).every(key => next[key] === current[key])) return;
     current = next;
-    listeners.forEach(listener => listener({ ...current }));
+    listeners.forEach(listener => listener(current));
   }
 
   // Cookies have no storage event. Returning to an open tab (or a cached
@@ -67,11 +68,13 @@
     return lastCookie === value;
   }
 
-  function subscribe(listener) {
+  function subscribe(listener, {defaultSpeed} = {}) {
     refresh();
-    listeners.add(listener);
-    listener({ ...current });
-    return () => listeners.delete(listener);
+    const fallback = speeds.includes(defaultSpeed) ? defaultSpeed : 1;
+    const notify = preferences => listener({ ...preferences, speed: preferences.speed ?? fallback });
+    listeners.add(notify);
+    notify(current);
+    return () => listeners.delete(notify);
   }
 
   window.addEventListener('focus', refresh);

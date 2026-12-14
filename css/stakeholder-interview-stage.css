@@ -80,11 +80,10 @@
   height: 97%; aspect-ratio: 140/175; max-width: 99%;
   filter: drop-shadow(var(--rim-x, -.7px) -1px 1.1px var(--scene-rim, #ffd7a278)) drop-shadow(2px 6px 6px #101e3159);
 }
-.interview-stage__scene:has([data-lighting="sunrise"]) { --rim-x: 1.4px; --scene-rim: #ffb974bc; }
-.interview-stage__scene:has([data-lighting="orbit"]) { --rim-x: -1.2px; --scene-rim: #80e6fbad; }
-/* These portraits already carry rim lighting in their hair and fabric.
-   Avoid a full-frame blur pass every time a speaker blinks or moves. */
-[data-source$="/mars-friends/scenario.json"] .interview-stage__picture { filter: none; }
+/* A scene's lighting rig sets the rim's side and colour on the picture
+   (stage.mjs). A painted close-up already carries rim lighting in its hair
+   and fabric: skip the full-frame blur pass every time it blinks or moves. */
+.interview-stage__picture[data-painted] { filter: none; }
 /* Keep the split peak above Noor’s shoulder even in a shallow widescreen frame. */
 .interview-stage__scene:has(.interview-stage__set[src*="/scenes/mars-friends.svg"]) :is(.interview-stage__underlay, .interview-stage__set, .interview-scene-motion) {
   --scenery-y: 40%; object-position: center var(--scenery-y);

@@ -1,60 +1,47 @@
 import { fitBrows } from './portrait-brows.mjs';
 import { fitFeatures } from './portrait-features.mjs';
-import { fitValHair } from './val-hair.mjs';
+import { fitDrape, fitGlasses } from './portrait-hair.mjs';
+import { fitLines } from './portrait-lines.mjs';
+import { lipPose } from './portrait-mouth.mjs';
 import { loadSceneImage } from './scene-image.mjs';
+import { skinTones } from './portrait-skin.mjs';
+import { tintHands } from './wardrobe.mjs';
 
 /**
- * Close-up materials for the three interview rigs. Each map is registered by
- * the midpoint of the pupils and the distance to the mouth in the source art.
- * The existing cast projects the temples, brow, cheeks and nose at different
- * depths when the head turns. Eyes, lids, jaw and lips belong to the actor.
+ * A painted close-up worn over the cast's head. An actor's `material` registers the painting by
+ * the midpoint of the pupils and the distance to the mouth (cast.mjs). The cast projects the
+ * temples, brow, cheeks and nose at different depths when the head turns. Eyes, lids, jaw and
+ * lips belong to the actor.
  */
-const surfaces = {
-  ari: {
-    width:1254, height:1254, x:636, eyes:554, mouth:833, chin:1059,
-    complexion:'#cf8b67', pupils:[514,756], radius:24, lips:[638,835,111,.09,.115], neck:[447,1068,400,79],
-    brows:[[178,176.1,175.5,175.5,176],[178.2,175.9,175.3,175.4,176]], forehead:[.78,165,7,.22],
-    lashes:.52, temple:2.7, leftTemple:.55,
-    lid:[451,561, 484,535, 530,528, 577,566, 537,568, 492,576],
-    perimeter:'M0 0H1254V779H918C894 950 774 1056 642 1059C485 1052 389 930 363 778H0Z',
-    hair:'M211 503C335 502 327 566 350 605C390 285 462 404 792 323C917 363 910 480 927 564Q939 502 1047 489V0H211Z',
-  },
-  noor: {
-    width:1254, height:1254, x:629, eyes:650, mouth:925, chin:1102,
-    complexion:'#84472c', pupils:[500,757], radius:26, lips:[632,927,119,.13,.175], neck:[374,709,115,100],
-    brows:[[174.4,172.7,172.4,173.1,174.1],[173.7,172.4,172.4,173.1,174]], forehead:[.93,195,8,.39],
-    curls:[[362,168,10.4,9.1],[395,167.3,12,8.3],[437,170,8.3,9]],
-    lashes:1, temple:3.8,
-    lid:[436,650, 469,624, 529,622, 564,662, 531,667, 477,679],
-    perimeter:'M0 0H1254V1101H866Q866 1040 827 1010C715 1135 537 1130 432 1012Q397 1025 386 1102H0Z',
-    hair:'M0 0H1254V1118H848Q828 1022 815 1016C940 828 975 690 866 591Q850 570 861 542L842 523Q798 549 772 520Q752 500 761 459Q738 469 721 451Q715 500 682 499Q667 544 637 527C632 582 602 594 569 565Q538 564 512 536Q487 552 445 527Q450 564 395 578C301 659 327 853 437 1014Q401 1018 370 1115H0Z',
-  },
-  val: {
-    width:971, height:1619, x:500, eyes:494, mouth:740, chin:895,
-    complexion:'#b97955', pupils:[395,604], radius:21, lips:[502,743,100,.1,.135], neck:[371,900,252,52],
-    brows:[[179,176,174.5,175.1,176.6],[178.3,175.5,174.5,175.1,176.2]], forehead:[.83,164,7,.13],
-    lashes:.65, temple:1.4,
-    lid:[348,496, 374,475, 415,469, 447,507, 412,504, 382,516],
-    perimeter:'M0 0H971V1057C950 1074 938 1042 918 1027Q940 1062 931 1091Q928 1064 915 1049Q928 1077 919 1085Q916 1067 906 1058C909 1085 894 1104 903 1152Q890 1126 889 1098C880 1133 911 1197 886 1294C875 1342 853 1363 870 1417Q854 1391 858 1360C850 1424 922 1471 874 1579Q889 1531 866 1497C882 1538 859 1596 827 1608Q845 1577 831 1547C815 1506 776 1495 758 1447Q766 1471 795 1511C708 1418 765 1343 784 1281Q800 1212 754 1141Q779 1186 777 1221C765 1123 655 1094 670 938Q665 979 671 1003Q665 973 666 826Q511 968 335 817C348 940 325 1002 304 1037Q324 988 322 960C308 1070 232 1113 211 1190Q222 1159 230 1123C214 1162 173 1184 176 1263C179 1314 217 1374 172 1445Q188 1408 181 1385C177 1481 100 1514 109 1603Q96 1564 120 1508C75 1541 72 1542 69 1594Q64 1557 95 1514C163 1421 55 1301 90 1181Q78 1203 76 1237Q77 1157 121 1051Q102 1070 87 1124Q90 1080 104 1040C76 1078 70 1077 45 1093Q63 1077 76 1046Q56 1079 0 1104Z',
-    hair:'M0 0H971V801H675C752 690 792 457 648 395C581 351 561 264 508 225Q366 372 314 402C231 528 247 710 316 801H0Z',
-  },
-};
 const svg = (type, attrs, parent) => window.SongKit.svg(type, attrs, parent);
 
-// Positions and radii in pupil distances from the eye line. The live SVG
-// and its cached image share the same light sources and falloff.
-const windowLights = [
-  ['skylight', -.61, -.51, 1.53, 2.65, '#19233d', .16],
-  ['dawn', -1.49, .48, .69, 1.47, '#ff6638', .31],
-  ['pendant', 1.43, -.28, .76, 2.02, '#ff9740', .24],
-];
+// A rig's face lights are placed in pupil distances from the eye line. The live SVG
+// and its cached image share the same sources and falloff.
 const lightStops = [[0,1], [.54,.55], [1,0]];
+
+// Work in the painting's registered coordinates for both the full face and
+// the small sampling window that supplies the hands with their colours.
+function paintLights(ctx, map, lights) {
+  const span = map.pupils[1] - map.pupils[0];
+  for (const {cx,cy,rx,ry,color,strength} of lights) {
+    ctx.save();
+    ctx.transform(rx*span, 0, 0, ry*span, map.x+cx*span, map.eyes+cy*span);
+    const ramp = ctx.createRadialGradient(0,0,0,0,0,1);
+    for (const [offset,amount] of lightStops) {
+      ramp.addColorStop(offset, color + Math.round(255*strength*amount).toString(16).padStart(2,'0'));
+    }
+    ctx.fillStyle = ramp;
+    ctx.fillRect(-1,-1,2,2);
+    ctx.restore();
+  }
+}
 
 // Each brow, eye, lip and cheek samples the same pattern. Composite the
 // static light at the image's native resolution once per material, so
 // moving these samples doesn't have to re-rasterize the mask and gradients.
 const litAtlases = new WeakMap();
-async function bakeWindowLight(image, map) {
+const litAtlas = (map, lights) => litAtlases.get(map)?.get(lights);
+async function bakeLight(image, map, lights) {
   const canvas = document.createElement('canvas');
   try {
     if (!canvas.toBlob || !URL.createObjectURL) return;
@@ -62,17 +49,8 @@ async function bakeWindowLight(image, map) {
     canvas.height = image.naturalHeight;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    const sx = canvas.width / map.width, sy = canvas.height / map.height;
-    const span = map.pupils[1] - map.pupils[0];
-    for (const [,cx,cy,rx,ry,color,opacity] of windowLights) {
-      ctx.setTransform(rx*span*sx, 0, 0, ry*span*sy, (map.x+cx*span)*sx, (map.eyes+cy*span)*sy);
-      const ramp = ctx.createRadialGradient(0,0,0,0,0,1);
-      for (const [offset,amount] of lightStops) {
-        ramp.addColorStop(offset, color + Math.round(255*opacity*amount).toString(16).padStart(2,'0'));
-      }
-      ctx.fillStyle = ramp;
-      ctx.fillRect(-1,-1,2,2);
-    }
+    ctx.scale(canvas.width / map.width, canvas.height / map.height);
+    paintLights(ctx, map, lights);
     // Mask all the lights together before placing the hair and face behind
     // them. This preserves the original translucent fringe, strand by strand.
     ctx.setTransform(1,0,0,1,0,0);
@@ -89,8 +67,8 @@ async function bakeWindowLight(image, map) {
   }
 }
 
-async function useLitAtlas(texture, atlas, map) {
-  const src = await litAtlases.get(map);
+async function useLitAtlas(texture, atlas, map, lights) {
+  const src = await litAtlas(map, lights);
   if (!src || !atlas.isConnected || !texture.decode) return;
   const lit = texture.cloneNode(false);
   lit.id = atlas.id;
@@ -100,7 +78,7 @@ async function useLitAtlas(texture, atlas, map) {
   if (atlas.isConnected) atlas.replaceWith(lit);
 }
 
-function windowLight(texture, map, scale, prefix) {
+function sceneLight(texture, map, scale, prefix, lights) {
   const atlas = svg('g', {});
   // Keep the mask and its source together when the cached image takes over.
   const defs = svg('defs', {}, atlas);
@@ -111,18 +89,18 @@ function windowLight(texture, map, scale, prefix) {
   const light = svg('g', {mask:'url(#' + silhouette.id + ')'}, atlas);
   const span = (map.pupils[1] - map.pupils[0]) * scale;
   const plane = svg('g', {transform:`translate(${2 + map.x*scale} ${2 + map.eyes*scale}) scale(${span})`}, light);
-  for (const [name,cx,cy,rx,ry,color,opacity] of windowLights) {
+  for (const {name,cx,cy,rx,ry,color,strength} of lights) {
     const ramp = svg('radialGradient', {id:prefix + name}, defs);
     for (const [offset, amount] of lightStops) {
-      svg('stop', {offset, 'stop-color':color, 'stop-opacity':opacity*amount}, ramp);
+      svg('stop', {offset, 'stop-color':color, 'stop-opacity':strength*amount}, ramp);
     }
     svg('ellipse', {cx,cy,rx,ry,fill:'url(#' + ramp.id + ')'}, plane);
   }
-  void useLitAtlas(texture, atlas, map);
+  void useLitAtlas(texture, atlas, map, lights);
   return atlas;
 }
 
-function fitMaterials(head, map, texture, defs, lighting) {
+function fitMaterials(head, map, texture, defs, lights, shadeNeck) {
   const scale = 40 / (map.mouth - map.eyes);
   const x = 400 - map.x * scale;
   const y = 185 - map.eyes * scale;
@@ -146,7 +124,7 @@ function fitMaterials(head, map, texture, defs, lighting) {
     id:prefix + 'material', patternUnits:'userSpaceOnUse', x:x-2, y:y-2,
     width:map.width * scale + 4, height:map.height * scale + 4,
   }, defs);
-  const atlas = lighting === 'window-dawn' ? windowLight(texture, map, scale, prefix) : texture;
+  const atlas = lights.length ? sceneLight(texture, map, scale, prefix, lights) : texture;
   atlas.id = prefix + 'atlas';
   pattern.append(atlas);
   const paint = 'url(#' + pattern.id + ')';
@@ -187,7 +165,7 @@ function fitMaterials(head, map, texture, defs, lighting) {
   for (const [offset,opacity] of [[0,.89],[.39,.73],[.66,.32],[1,0]]) {
     svg('stop',{offset,'stop-color':'#210d09','stop-opacity':opacity},shadow);
   }
-  const contact = svg('ellipse',{cx:400,cy:y + map.chin*scale - 4,rx:31,ry:14,
+  const contact = svg('ellipse',{cx:400,cy:y + map.chin*scale - 4,rx:29,ry:12,
     fill:'url(#'+shadow.id+')'},cheek);
   const skin = surface(cheek, outline);
   // Sample inside the temples. Noor's fringe covers the whole forehead,
@@ -212,7 +190,9 @@ function fitMaterials(head, map, texture, defs, lighting) {
     svg('ellipse',{cx,cy,rx:rx*1.21,ry:ry*1.35,fill:fade,opacity:.34},skin);
   }
   coat(skin, {mask:`url(#${gaps.id})`});
-  const settleHair = map === surfaces.val ? fitValHair(skin, y, scale) : null;
+  if (map.glasses) fitGlasses(head);
+  const settleHair = map.drape ? fitDrape(skin, y, scale, map.drape) : null;
+  const crease = fitLines({skin, map, scale});
   // The mandible rotates about the ears. Only the front edge of the chin
   // drops visibly in this camera angle. Feather its join below the lower lip.
   const jawFade = svg('linearGradient', {id:prefix + 'jaw-fade', gradientUnits:'userSpaceOnUse',
@@ -256,90 +236,148 @@ function fitMaterials(head, map, texture, defs, lighting) {
   let previous;
   return (amount, speech, width = 1, pose, chin = speech) => {
     settleHair?.(pose);
+    const lips = lipPose(pose, speech, width);
+    crease(pose, lips);
     express?.(pose);
     blink?.(amount, pose);
-    speak?.(pose,speech,width);
+    speak?.(lips);
+    shadeNeck?.(pose, chin);
     if (previous === chin) return;
     previous = chin;
-    const drop = 'translate(0 ' + (chin * 2.9).toFixed(2) + ')';
+    const drop = 'translate(0 ' + (chin * 4.6).toFixed(2) + ')';
     jaw.setAttribute('transform', drop);
     contact.setAttribute('transform', drop);
   };
 }
 
-function fitNeck(figure, map) {
+/**
+ * The neck joins a head of any size to the cast's collar: a column that is narrowest under the
+ * jaw and widens into the shoulders, with the two muscles that run from behind the ears to the
+ * pit of the throat. `anatomy.neck` gives its landmarks in the head's units (portrait-build.mjs).
+ */
+function fitNeck(figure, map, {neck:{top, chin, base, halfWidth:w}}) {
   const neck = figure.querySelector('[data-hero-neck-base]');
   if (!neck) return;
-  // The hood is open below Ari's beard. The collar conceals most of a
-  // flight jacket's neck. Keep the jaw shadow attached through head turns.
-  const openCollar = figure.classList.contains('oc-figure--casual-hoodie');
-  const width = openCollar ? 1.6 : 1.38;
-  neck.setAttribute('transform', 'translate(400 0) scale(' + width + ' 1) translate(-400 0)');
+  // The fitted neck replaces the narrow column from the stage costume.
+  neck.replaceChildren();
   const defs = svg('defs', {}, neck);
   const id = neck.ownerSVGElement.dataset.heroStyleScope;
+  const length = base - chin;
+  const dip = base + .1 * length;
+  const at = (side, across, down) => (400 + side * across * w).toFixed(2) + ' ' + (chin + down * length).toFixed(2);
+  const edge = side => `C${at(side,1.02,.89)} ${at(side,.97,.7)} ${at(side,.96,.45)}C${at(side,.95,.2)} ${at(side,1,0)} ${(400+side*1.05*w).toFixed(2)} ${top.toFixed(2)}`;
+  // The collar covers the widening into the shoulders, so the column ends just inside it.
+  const d = `M${(400-1.05*w).toFixed(2)} ${top.toFixed(2)}C${at(-1,1,0)} ${at(-1,.95,.2)} ${at(-1,.96,.45)}C${at(-1,.97,.7)} ${at(-1,1.02,.89)} ${at(-1,1.14,1)}`
+    + `Q400 ${dip.toFixed(2)} ${at(1,1.14,1)}${edge(1)}Z`;
+  // The column turns away from the light at both sides, a little more on the far one.
   const form = svg('linearGradient', {id:id + '-neck-form'}, defs);
-  // With the hood down the exposed neck starts much lower, under the
-  // beard. Let the shadow taper off just before it reaches the collar.
-  const shadow = svg('radialGradient', {id:id + '-neck-light', cx:openCollar ? .48 : .53,
-    cy:openCollar ? .55 : .32, r:openCollar ? .44 : .49}, defs);
-  for (const [offset, color, opacity] of [[0,'#341907',.93],[.25,map.complexion,.98],[.51,'#532616',.45],
-    [.78,map.complexion,1],[1,'#562d1c',.97]]) {
-    svg('stop', {offset, 'stop-color':color, 'stop-opacity':opacity}, form);
+  for (const [offset, color] of [[0,'#401b0e'],[.21,map.complexion],[.82,map.complexion],[1,'#592818']]) {
+    svg('stop', {offset, 'stop-color':color}, form);
   }
-  for (const [offset, opacity] of [[0,.89],[.32,.65],[.67,.24],[1,.02]]) {
+  // The jaw's shadow is deepest right under the chin and tapers off before the collar.
+  const shadow = svg('radialGradient', {id:id + '-neck-light', gradientUnits:'userSpaceOnUse',
+    cx:0, cy:0, r:1}, defs);
+  for (const [offset, opacity] of [[0,.68],[.38,.46],[.65,.16],[.87,.04],[1,0]]) {
     svg('stop', {offset, 'stop-color':'#2d130b', 'stop-opacity':opacity}, shadow);
   }
-  const d = 'M384 208C386 225 388 241 384 253Q383 259 375 262Q400 273 425 262Q418 258 416 253C412 239 414 225 416 208Z';
+  // The pit of the throat between the two muscles.
+  const hollow = svg('radialGradient', {id:id + '-neck-hollow'}, defs);
+  for (const [offset, opacity] of [[0,.36],[.6,.14],[1,0]]) {
+    svg('stop', {offset, 'stop-color':'#2d130b', 'stop-opacity':opacity}, hollow);
+  }
+  if (map.drape) {
+    const behind = svg('linearGradient', {id:id + '-neck-hair'}, defs);
+    for (const [offset, opacity] of [[0,0],[.22,1],[.78,1],[1,0]]) {
+      svg('stop', {offset, 'stop-color':map.drape.shade, 'stop-opacity':opacity}, behind);
+    }
+    svg('rect', {x:400 - 2.1*w, y:top, width:4.2*w, height:base - top, fill:'url(#' + behind.id + ')'}, neck);
+  }
   svg('path', {d, fill:'url(#' + form.id + ')'}, neck);
-  svg('path', {d, fill:'none', 'data-mars-neck':'', opacity:.49}, neck);
-  svg('path', {d:'M386 232Q388 250 398 261Q391 249 386 232M414 232Q412 250 403 261Q410 249 414 232',
-    fill:map.complexion, opacity:.16}, neck);
+  svg('path', {d, fill:'none', 'data-mars-neck':'', opacity:.28}, neck);
+  // Paired sternomastoid muscles taper toward the hollow between the clavicles.
+  const ridge = svg('radialGradient', {id:id+'-neck-ridge'}, defs);
+  for (const [offset, opacity] of [[0,.19],[.55,.08],[1,0]]) {
+    svg('stop', {offset, 'stop-color':'#ffdbb4', 'stop-opacity':opacity}, ridge);
+  }
+  for (const side of [-1,1]) {
+    svg('ellipse', {cx:0, cy:0, rx:.19*w, ry:.67*length, fill:'url(#'+ridge.id+')',
+      transform:`translate(${at(side,.59,.34)}) rotate(${side*24})`}, neck);
+  }
+  svg('ellipse', {cx:400, cy:chin + .96*length, rx:.3*w, ry:.2*length, fill:'url(#' + hollow.id + ')'}, neck);
   svg('path', {d, fill:'url(#' + shadow.id + ')'}, neck);
+  function shade({yaw = 0, nod = 0, tilt = 0}, jaw) {
+    const x = 400 + 4.8*yaw, y = chin + 4.1*nod + 3.8*jaw;
+    shadow.setAttribute('gradientTransform', `translate(${x.toFixed(2)} ${y.toFixed(2)}) rotate(${tilt.toFixed(2)}) scale(${1.42*w} ${.91*length})`);
+  }
+  shade({}, 0);
+  return shade;
 }
 
 // Keep image events in the player. WebKit suppresses handlers inside the
 // sandboxed portrait frame. Optional detail never holds up a conversation.
 const images = new WeakMap();
-export function prepareMaterial(person, priority) {
-  if (!Object.hasOwn(surfaces, person.portraitMaterial) || (priority === 'low' && navigator.connection?.saveData)) return;
-  if (!images.has(person)) {
-    const src = new URL('../../assets/stakeholder-interviews/cast/materials/' + person.portraitMaterial + '.webp', import.meta.url);
+export function prepareMaterial(actor, priority) {
+  const map = actor.material;
+  if (!map || (priority === 'low' && navigator.connection?.saveData)) return;
+  if (!images.has(map)) {
+    const src = new URL('../..' + map.image, import.meta.url);
     const image = new Image();
     image.fetchPriority = priority;
-    images.set(person, loadSceneImage(image, src).then(ok => {
-      if (!ok) images.delete(person);
-      const map = surfaces[person.portraitMaterial];
-      // At most one object URL per registered portrait for this document's
-      // lifetime, including rapid switches, replays and interview restarts.
-      if (ok && person.scene?.lighting === 'window-dawn' && !litAtlases.has(map)) {
-        litAtlases.set(map, bakeWindowLight(image, map));
-      }
+    images.set(map, loadSceneImage(image, src).then(ok => {
+      if (!ok) images.delete(map);
       return ok ? image : null;
     }));
   }
-  return images.get(person);
+  const lights = actor.lighting?.face ?? [];
+  // At most one object URL per painting and light for this document's
+  // lifetime, including rapid switches, replays and interview restarts.
+  if (lights.length && !litAtlas(map, lights)) {
+    if (!litAtlases.has(map)) litAtlases.set(map, new Map());
+    litAtlases.get(map).set(lights, images.get(map).then(image => image && bakeLight(image, map, lights)));
+  }
+  return images.get(map);
 }
 
-/** A blocked map leaves the complete vector portrait in place. */
-export async function finishPortrait(figure, person) {
-  if (!Object.hasOwn(surfaces, figure.dataset.portraitMaterial)) return;
-  const map = surfaces[figure.dataset.portraitMaterial];
+// A single character can appear under different lights in two scenes.
+const skins = new WeakMap();
+function tones(image, actor) {
+  if (!skins.has(actor)) {
+    const {material, lighting} = actor;
+    skins.set(actor, skinTones(image, material, ctx => paintLights(ctx, material, lighting?.face ?? [])));
+  }
+  return skins.get(actor);
+}
+
+/**
+ * Seat the head on the body by the actor's build, then dress it in its painting.
+ * A blocked painting leaves the complete vector portrait in place, at the same size.
+ */
+export async function finishPortrait(figure, actor, anatomy, body) {
+  // Cast the hand and cuff shadows away from the scene's edge light,
+  // even while the face loads or if its pixels cannot be sampled.
+  const rim = actor.lighting?.rim;
+  if (rim) body?.light?.([rim.offset, -1]);
+  const map = actor.material;
   const assembly = figure.querySelector('[data-hero-head-assembly]');
-  if (!map || !assembly) return;
+  if (!anatomy || !assembly) return;
   const head = assembly.ownerSVGElement;
-  // Scale about the base of the skull. The collar and neck stay attached
-  // to the shoulders, including when the optional texture is unavailable.
-  const flight = person.cast === 'flight-crew';
-  const fit = svg('g', {transform:flight
-    ? 'translate(400 200) scale(.79) translate(-400 -205)'
-    : 'translate(400 205) scale(.81) translate(-400 -205)'});
+  // The collar and neck stay attached to the shoulders, including when
+  // the optional texture is unavailable.
+  const fit = svg('g', {transform:anatomy.transform});
   assembly.before(fit);
   fit.append(assembly);
-  fitNeck(figure, map);
-  const image = await prepareMaterial(person, 'auto');
+  if (!map) return;
+  const shadeNeck = fitNeck(figure, map, anatomy);
+  const image = await prepareMaterial(actor, 'auto');
   if (!image || !figure.isConnected) return;
+  // Only infer direction from the cheeks in a scene without an explicit light.
+  const skin = tones(image, actor);
+  if (skin) {
+    tintHands(figure, { ...skin, ...actor.hands });
+    if (!rim) body?.light?.(skin.key);
+  }
   const defs = svg('defs', {}, head);
   const scale = 40 / (map.mouth - map.eyes);
   const texture = svg('image', {href:image.src, x:2, y:2, width:map.width * scale, height:map.height * scale}, defs);
-  return fitMaterials(head, map, texture, defs, person.scene?.lighting);
+  return fitMaterials(head, map, texture, defs, actor.lighting?.face ?? [], shadeNeck);
 }

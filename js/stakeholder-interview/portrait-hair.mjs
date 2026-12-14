@@ -1,6 +1,8 @@
-// The two arms of the wire frames share mirrored coordinates. In Val's
-// portrait both slip under the hair a few millimetres behind the hinge.
-function fitGlasses(head) {
+// Finishes for hair and glasses that a painting registers (cast.mjs).
+
+// The two arms of wire frames share mirrored coordinates. Both slip under
+// the hair a few millimetres behind the hinge.
+export function fitGlasses(head) {
   const frames = head.querySelector('[data-hero-option="wireframe-glasses"][display="inline"]');
   if (!frames) return;
   const {svg} = window.SongKit;
@@ -35,13 +37,13 @@ function fitGlasses(head) {
   for (const hinge of frames.querySelectorAll('ellipse')) hinge.setAttribute('fill', '#d8b997');
 }
 
-// Row 916 of Val's atlas sits at the cast's chin pivot. Below that seam the
-// weight of the locks rests on the jacket. Reuse the same paint and contour
-// so the strands meet even while the skull tips or nods.
-export function fitValHair(skin, y, scale) {
-  fitGlasses(skin.closest('svg'));
+// Long hair hinges at the painting's `hinge` row, which sits at the cast's
+// chin pivot. Below that seam the weight of the locks rests on the costume.
+// Reuse the same paint and contour so the strands meet even while the skull
+// tips or nods.
+export function fitDrape(skin, y, scale, drape) {
   const atlas = skin.lastElementChild;
-  const hinge = y + 916 * scale;
+  const hinge = y + drape.hinge * scale;
   const length = atlas.height.baseVal.value - (hinge - y);
   const locks = window.SongKit.svg('g', {});
   const lower = skin.cloneNode(false);

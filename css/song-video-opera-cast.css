@@ -919,31 +919,15 @@
   .oc-figure[data-articulated-hands] {
     --oc-hand-mid: color-mix(in srgb, var(--oc-hand-tone) 72%, var(--hero-skin-mid));
     --oc-hand-flush: color-mix(in srgb, var(--hero-cheek) 66%, #c55341);
-    --oc-nail-bed: color-mix(in srgb, var(--hero-lip-fill) 58%, #ffcac1);
+    --oc-nail-bed: color-mix(in srgb, var(--hero-lip-fill) 60%, var(--oc-hand-rim, #ffcac1));
   }
-}
-.oc-figure[data-portrait-material="ari"] {
-  --oc-hand-tone: #cf8766;
-  --oc-hand-pad: #df9977;
-  --oc-hand-light: #ffbc98;
-  --oc-hand-rim: #ffdd98;
-  --oc-hand-shade: #481b10;
-}
-.oc-figure[data-portrait-material="noor"] {
-  --oc-hand-tone: #aa6444;
-  --oc-hand-pad: #bd7956;
-  --oc-hand-light: #f8b088;
-  --oc-hand-rim: #ffd38f;
-  --oc-hand-shade: #2e0d07;
-}
-.oc-figure[data-portrait-material="val"] {
-  --oc-hand-tone: #ba7a56;
-  --oc-hand-pad: #cb8d68;
-  --oc-hand-light: #f6b58b;
-  --oc-hand-rim: #fcedce;
-  --oc-hand-shade: #3d150b;
-  --oc-hand-lines: .38;
-  --oc-hand-veins: .12;
+  /* Reflected light tints the lit edges, leaving skin and fabric midtones intact. */
+  .oc-figure[data-interview-costume] {
+    --oc-lit-cloth: color-mix(in srgb, var(--oc-cloth-light) 60%, var(--oc-scene-light, var(--oc-cloth-light)));
+    & .oc-form-light--cloth { fill: var(--oc-lit-cloth); }
+    & .oc-cuff-light-stop-0 { stop-color: var(--oc-lit-cloth); }
+    --oc-lit-skin: color-mix(in srgb, var(--oc-hand-rim) 50%, var(--oc-scene-light, var(--oc-hand-rim)));
+  }
 }
 .oc-figure[data-interview-costume="casual-hoodie"] {
   --mars-glint: #ffe1b4;
@@ -957,18 +941,14 @@
   --oc-cloth-shade: #132538;
   --oc-occlusion: #061123;
 }
-.oc-figure[data-interview-costume="flight-crew"][data-portrait-material="val"] {
-  --mars-glint: #c4f2ff;
-  --oc-cloth: #2a4564;
-  --oc-cloth-light: #739dc0;
-  --oc-cloth-shade: #101f35;
-  --oc-occlusion: #040e20;
-}
-.oc-figure[data-interview-costume="flight-crew"][data-portrait-material="val"] .oc-top-stop-0 { stop-color: #446788; }
-.oc-figure[data-interview-costume="flight-crew"][data-portrait-material="val"] .oc-top-stop-1 { stop-color: #2b4863; }
-.oc-figure[data-interview-costume="flight-crew"][data-portrait-material="val"] .oc-top-stop-2 { stop-color: #1b3445; }
+/* A character sheet can give any costume its own cloth: the three body
+   colours from lit to shaded, set on the figure by wardrobe.mjs. */
+.oc-figure[data-cast-body] .oc-top-stop-0 { stop-color: var(--cast-body-0); }
+.oc-figure[data-cast-body] .oc-top-stop-1 { stop-color: var(--cast-body-1); }
+.oc-figure[data-cast-body] .oc-top-stop-2 { stop-color: var(--cast-body-2); }
 
 .oc-figure[data-interview-costume] .oc-ink--cool { stroke-width: .54; stroke-opacity: .5; }
+.oc-figure[data-portrait-material] .oc-hand-outline { stroke-width: .3; stroke-opacity: .34; }
 /* Hands share the actor's palette and the direction of the stage light. */
 .oc-figure[data-articulated-hands] .oc-hand:is([data-hand-shape="open"], [data-hand-shape="flat"], [data-hand-shape="point"], [data-hand-shape="rest"]) {
   & .oc-skin { fill: var(--oc-hand-skin); }
@@ -976,7 +956,13 @@
      the directional edge light, since its shadow can span an entire finger. */
   & .oc-form-light--skin { fill: var(--oc-hand-rim, var(--hero-skin-highlight)); opacity: .19; }
   & .oc-form-shadow--skin { fill: var(--oc-hand-shade, var(--hero-skin-shadow)); opacity: .24; }
+  /* A fine rim like the one on the painted cheek and chin, in either theme. */
+  .oc-figure[data-portrait-material] & .oc-form-light--skin { fill: var(--oc-lit-skin, var(--oc-hand-rim)); opacity: .58; }
+  .oc-figure[data-portrait-material] & .oc-form-shadow--skin { opacity: .47; }
   & .oc-cuff-shade { display: none; }
+  /* How much paler the palm is than the back of the hand: each channel of the skin under
+     it is brightened in proportion, so black changes nothing. */
+  & .oc-hand-paler { fill: var(--oc-hand-palm, #000); mix-blend-mode: color-dodge; }
 }
 .oc-figure[data-interview-costume] .oc-top-layer > .oc-form-shade { opacity: .42; }
 .oc-figure[data-interview-costume] .oc-cloth-depth-stop-3 { stop-opacity: .16; }

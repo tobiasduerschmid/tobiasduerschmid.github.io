@@ -13,35 +13,48 @@ export function lipPose(mood, speech, width) {
   const tension = clamp(-smile + .22 * misery);
   const open = clamp(speech);
   const purse = clamp((1 - width) * 5 + mood.round * .45);
+  // Lips pressed together roll inward and thin, the way resolve or a held-back word shows.
+  // Speech parts them again.
+  const press = clamp(mood.press || 0) * (1 - clamp(4 * open));
   // Rounding draws both corners forward and releases the cheek pull.
   // Carrying the full smile through a rounded vowel makes a sharp V.
-  const span = .98 + .107 * joy * (1-purse) - .045 * tension - .133 * purse + .33 * clamp(width-1);
+  const span = .98 + .107 * joy * (1-purse) - .045 * tension - .146 * purse + .33 * clamp(width-1) - .03 * press;
   const angle = open * .31;
-  const drop = 1.44 * Math.sin(angle);
+  const drop = 1.64 * Math.sin(angle);
   // At lip contact the cheek can keep lifting while the corners stop
   // short of a deep bow. Keep this continuous across voiced consonants.
   const release = 1 - .14 * joy*joy * (1-clamp(3*open));
-  const lift = (.382*joy*release - .153*tension - .034*frown) * (1-.79*purse) * (1-.27*open);
+  const lift = (.37*joy*release - .112*tension - .028*frown) * (1-.79*purse) * (1-.29*open);
   // A knowing smile can favor one corner without pulling up the whole
   // brow. Keep both corners on the same arc through a rounded syllable.
-  const offset = (.012 + .103 * browBias + .108 * (mood.cornerBias || 0) + .023 * happy) * (1-.63*purse);
-  const corners = -.025 - lift + .24 * drop;
-  const upper = -(.225 + .19*joy*(1-purse)) * drop - .04 * joy + .017 * purse;
+  const offset = (.009 + .048 * browBias + .136 * (mood.cornerBias || 0) + .019 * happy) * (1-.74*purse);
+  // Release the last bit of cheek pull as a smile fades. A fixed
+  // upturn would still read as amusement after a difficult answer.
+  const corners = -.025 * clamp(2*smile) - lift + .24 * drop + .02 * press;
+  const upper = -(.205 + .18*joy*(1-purse)) * drop - .04 * joy * (1 - .6 * press) + .008 * purse;
   const lower = upper + drop;
-  return {span, upper, lower, left: corners + offset, right: corners - offset, purse, joy};
+  return {span, upper, lower, left: corners + offset, right: corners - offset, purse, joy, press};
 }
 
-function rim({span, left, right, purse}, middle) {
+function rim({span, left, right, purse, upper, lower}, middle) {
   const point = (x,y) => round(x * span) + ' ' + round(y);
   const a = point(-1,left), b = point(1,right), centre = point(.012,middle);
-  // Tangents flatten as they reach the tubercle, with a small asymmetric dip.
-  const pull = .34 + .16 * purse;
-  const l = point(-.67 + .075 * purse, left * pull + middle * (1-pull));
-  const r = point(.66 - .075 * purse, right * pull + middle * (1-pull));
-  const u = point(-.31,middle-.023), v = point(.28,middle-.018);
+  // On "oo" the lips touch along both sides of the opening. End the
+  // contact at the same point on both lips, then bow around the vowel.
+  const contact = .54 * purse * clamp((lower-upper)*9);
+  const radius = 1 - contact;
+  const edge = corner => corner + contact * (upper + .44*(lower-upper) - corner);
+  const start = point(-radius,edge(left)), end = point(radius,edge(right));
+  const pull = .34 - .18*purse;
+  const l = point(-radius*(.67+.18*purse), edge(left)*pull + middle*(1-pull));
+  const r = point(radius*(.66+.19*purse), edge(right)*pull + middle*(1-pull));
+  const u = point(-.31*radius,middle-.023*(1-purse)), v = point(.28*radius,middle-.018*(1-purse));
+  const front = 'C' + l + ' ' + u + ' ' + centre + 'C' + v + ' ' + r + ' ' + end;
+  const back = 'C' + r + ' ' + v + ' ' + centre + 'C' + u + ' ' + l + ' ' + start;
   return {
-    forward:'M' + a + 'C' + l + ' ' + u + ' ' + centre + 'C' + v + ' ' + r + ' ' + b,
-    back:'C' + r + ' ' + v + ' ' + centre + 'C' + u + ' ' + l + ' ' + a,
+    forward:'M' + a + (contact ? 'L' + start + front + 'L' + b : front),
+    back:contact ? 'L' + end + back + 'L' + a : back,
+    inside:'M' + start + front, returnInside:back,
   };
 }
 
@@ -56,7 +69,7 @@ function lipSurface({defs, prefix, map}, parent, name, direction, panels) {
   return (pose, cy, curve) => {
     const {span,left,right,purse} = pose;
     edge.setAttribute('d', curve.forward + 'H1.65V' + direction * 1.45 + 'H-1.65V' + left + 'Z');
-    const thickness = 1 + .08 * purse - .07 * pose.joy;
+    const thickness = 1 + .12 * purse - .07 * pose.joy - .2 * pose.press;
     const matrix = (slope,y) => 'matrix(' + [span,slope,0,thickness,0,y].map(round).join(' ') + ')';
     surfaces[0].setAttribute('transform', matrix(0,cy));
     for (const [i,side] of [-1,1].entries()) {
@@ -144,8 +157,7 @@ export function fitMouth(context) {
   ])},dental);
   const seam = svg('path',{class:'song-hero-expression-seam'},mouth);
   let previous;
-  return (mood, speech, width) => {
-    const pose = lipPose(mood,speech,width);
+  return pose => {
     const state = Object.values(pose).map(round).join();
     if (state === previous) return;
     previous = state;
@@ -162,12 +174,12 @@ export function fitMouth(context) {
     const gap = pose.lower - pose.upper;
     cavity.setAttribute('display', gap > .003 ? 'inline' : 'none');
     if (gap <= .003) return;
-    const cut = top.forward + bottom.back + 'Z';
+    const cut = top.inside + bottom.returnInside + 'Z';
     for (const path of [inside,opening,shadow]) path.setAttribute('d', cut);
-    tongue.setAttribute('cy',pose.lower+.043);
-    tongue.setAttribute('opacity',.8 * clamp((gap-.11)*5));
-    const reveal = clamp((gap-.074+.021*pose.joy)/.162);
-    teeth.setAttribute('opacity', reveal * (1-.91*pose.purse));
+    tongue.setAttribute('cy',pose.lower+.046+.04*pose.purse);
+    tongue.setAttribute('opacity',.8 * clamp((gap-.11)*5) * (1-.52*pose.purse));
+    const reveal = clamp((gap-.041+.026*pose.joy)/.162);
+    teeth.setAttribute('opacity', reveal * (1-.96*pose.purse));
     teeth.setAttribute('transform', 'translate(0 ' + (.012*pose.joy-.065*pose.purse-.012) + ')');
   };
 }

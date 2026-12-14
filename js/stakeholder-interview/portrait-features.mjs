@@ -16,27 +16,29 @@ function gradient(defs, id, attrs, stops) {
 // apprehension raises the inner upper lid and a downward gaze draws it down.
 // The two margins meet on the same arc, even on a smile or a sidelong look.
 export function lidPose(amount, mood, side) {
-  const {wide, happy, misery, frown, browBias, down, squeeze = 0} = mood;
+  const {wide, happy, misery, frown, browBias, down = 0, squeeze = 0} = mood;
   const t = clamp(amount);
   const blink = t * t * (3 - 2 * t);
   const cheek = clamp(.8 * happy + .2 * squeeze - .16 * side * (mood.cornerBias || 0));
-  const lift = 1.14 * cheek + .39 * frown + .12 * misery + .18 * blink + .61 * squeeze;
+  // Both lids follow the globe down. The upper lid travels farther.
+  // Keep the lower rim seated against the iris as the cheek rises.
+  const lift = 1.04 * cheek + .36 * frown + .12 * misery + .18 * blink + .52 * squeeze - .72 * down;
   // In an animated smile the upper lid can rise independently of the
   // cheek. Limit the opening so the iris remains seated under the lid.
   const bright = clamp(happy)*clamp(wide);
-  const attention = Math.min(2.14,1.46*wide + .86*bright) - .27*happy - .97*frown - 1.18*down - .93*squeeze;
-  const outer = attention - 1.84 * misery + .95 * side * browBias;
-  const inner = attention + .57 * misery + .46 * side * browBias;
+  const attention = 2.7*Math.tanh((1.72*wide + .92*bright)/2.7) - .23*happy - .94*frown - 2.35*down - .86*squeeze;
+  const outer = attention - 1.29 * misery + .86 * side * browBias;
+  const inner = attention + .68 * misery + .46 * side * browBias;
   return {blink, lift, outer, inner, cheek};
 }
 
 function eyePaints({defs, prefix, map}) {
   return {
     white:gradient(defs, prefix + 'eye', {cy:'.6', r:'.57'}, [
-      [0,'#d9c6b5'], [.46,'#baa699'], [.78,'#886459'], [1,'#4b2921'],
+      [0,'#e4d7c9'], [.46,'#c7b6ab'], [.78,'#97776a'], [1,'#583127'],
     ]),
     shade:gradient(defs, prefix + 'lash-shadow', {cy:'.9', r:'.87'}, [
-      [0,'#210b04',0], [.35,'#210b04',.04], [.74,'#200b06',.37], [1,'#160600',.9],
+      [0,'#210b04',0], [.4,'#210b04',.03], [.74,'#200b06',.26], [1,'#160600',.84],
     ]),
     lid:gradient(defs, prefix + 'lid', {cy:'.45', r:'.49'}, [
       [0,map.complexion,.32], [.29,'#7c381f',.24], [.63,'#461d13',.46], [1,'#28100a',.77],
@@ -62,6 +64,10 @@ function fitEye({defs, map, prefix, sample, scale, paint:skin, edge}, eyes, iris
   const side = i ? -1 : 1;
   const [x0,y0,x1,y1,x2,y2,x3,y3,x4,y4,x5,y5] = map.lid.map((value, index) =>
     index % 2 ? 185 + (value - map.eyes) * scale : cx + side * (value - map.pupils[0]) * scale);
+  // A smile in the painting should not leave a permanent squint.
+  // Compare the lid gap at the midpoint of the two cubics to the iris.
+  const aperture = .375 * (y5-y1 + y4-y2);
+  const relax = Math.max(0, 1.54*r*scale - aperture);
   const orbit = svg('mask', {id:prefix + 'orbit-' + i}, defs);
   svg('ellipse', {cx, cy:186, rx:16, ry:6.2, fill:edge}, orbit);
   svg('rect', {x:cx-16, y:179, width:32, height:14, fill:skin, mask:paint(orbit)},eyes);
@@ -107,11 +113,11 @@ function fitEye({defs, map, prefix, sample, scale, paint:skin, edge}, eyes, iris
   const shade = svg('path',{fill:paints.shade,opacity:.82},globe);
   // Corneal reflection of the same window in both eyes. It travels
   // less than the pupil and vanishes under the lash during a blink.
-  const glint = svg('ellipse',{cx:cx-1.12,cy:184.1,rx:.79,ry:.69,fill:paints.glint},globe);
+  const glint = svg('ellipse',{cx:cx-1.08,cy:184.17,rx:.89,ry:.78,fill:paints.glint},globe);
   const lidShadow = svg('path',{fill:'#371913',opacity:.38},eyes);
   const lowerRim = svg('path',{fill:'#562516',stroke:'#41170a','stroke-width':.49,'stroke-opacity':.38},eyes);
   const crease = svg('path',{fill:'#35160e'},eyes);
-  const water = svg('path',{fill:'#ffdfc9'}, eyes);
+  const water = svg('path',{fill:'#fff2de'}, eyes);
   const lash = svg('path',{fill:'#23100b',stroke:'#29130c','stroke-width':.32,'stroke-opacity':.48},eyes);
   const fan = svg('path',{fill:'#200c09',opacity:.53 * map.lashes},eyes);
 
@@ -138,8 +144,9 @@ function fitEye({defs, map, prefix, sample, scale, paint:skin, edge}, eyes, iris
     if (previous === state) return;
     previous = state;
     const mix = (a,b) => a + (b-a) * t;
-    const lo = y5-lift*1.2+1.69*t, li = y4-lift*.75+1.01*t;
-    const a = mix(x1,x5), b = mix(y1-outer,lo), c = mix(x2,x4), d = mix(y2-inner,li);
+    const lo = y5+.22*relax-lift*1.2+1.12*t, li = y4+.2*relax-lift*.75+.74*t;
+    const a = mix(x1,x5), b = mix(y1-outer-1.1*relax,lo);
+    const c = mix(x2,x4), d = mix(y2-inner-.94*relax,li);
     const top = start + arc(a,b,c,d) + end;
     const bottom = arc(x4,li,x5,lo) + point(x0,y0) + 'Z';
     const opening = top+bottom;
@@ -152,8 +159,8 @@ function fitEye({defs, map, prefix, sample, scale, paint:skin, edge}, eyes, iris
     lash.setAttribute('d',top + arc(c,d-.39,a,b-1.34) + point(x0,y0) + 'Z');
     // The fold follows the opening with less travel than the lash line.
     // On closure it gives way to the lid, leaving a single dark margin.
-    const tail = y1 - 2.1 - .53*outer*(1-t) + 1.34*t;
-    const root = y2 - 2.2 - .57*inner*(1-t) + 1.34*t;
+    const tail = y1 - 2.1 - .6*(outer+relax)*(1-t) + 1.34*t;
+    const root = y2 - 2.2 - .62*(inner+relax)*(1-t) + 1.34*t;
     crease.setAttribute('d',start + arc(x1,tail,x2,root) + end
       + arc(x2,root-.45,x1,tail-.67) + point(x0,y0) + 'Z');
     // Distance between the two cubics at their midpoint. At the same
@@ -170,7 +177,7 @@ function fitEye({defs, map, prefix, sample, scale, paint:skin, edge}, eyes, iris
       previousBlink = t;
       crease.setAttribute('opacity',.34-.27*t);
       lowerRim.setAttribute('opacity',.54-.35*t);
-      water.setAttribute('opacity',.11*(1-t)**3);
+      water.setAttribute('opacity',.31*(1-t)**3);
       lash.setAttribute('opacity',.89-.08*t);
     }
     // Short, tapered lashes attached to the outer third of the cubic.

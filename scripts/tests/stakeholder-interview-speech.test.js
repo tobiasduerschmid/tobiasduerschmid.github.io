@@ -86,6 +86,16 @@ test('the chin moves less than the lips through a voiced M and rests in silence'
   assert.deepEqual(at(.31), contact, 'seeking restores the same jaw position');
 });
 
+test('the jaw follows a vowel through a brief dip in volume but comes to rest in a pause', async () => {
+  const {recordedLips,voiceTrack} = await speech;
+  const voice = voiceTrack('______000______0000000000');
+  const at = time => recordedLips([],voice,time);
+  const dip = at(.27);
+  assert.ok(dip.jaw > dip.open && dip.jaw < at(.16).jaw);
+  assert.equal(at(.8).jaw,0);
+  assert.deepEqual(at(.27),dip);
+});
+
 test('a laugh between words opens the jaw on the voiced beats and rests between them', async () => {
   const {voiceTrack, recordedLips} = await speech;
   const voice = voiceTrack('000_______0000000000________00');

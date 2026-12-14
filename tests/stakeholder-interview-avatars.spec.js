@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const {enterInterview, portraitArtwork} = require('./helpers/stakeholder-interview');
+const {enterInterview, interviewPeople, portraitArtwork} = require('./helpers/stakeholder-interview');
 
 const interview = '/SEBook/interviews/concert-cues/';
 
@@ -133,8 +133,7 @@ test('a crew member can still answer if their portrait fails, then wear their ow
 
 test('Mars keeps the speaker and dialogue when a close-up cannot load, and recovers on return', async ({page}) => {
   const url = '/SEBook/interviews/mars-friends/';
-  const {scenario} = await (await page.request.get(url + 'scenario.json')).json();
-  const [ari, noor] = scenario.stakeholders;
+  const [ari, noor] = await interviewPeople(page, url);
   const missing = '**/cast/materials/ari.webp';
   await page.route(missing, route => route.abort());
   const unavailable = page.waitForEvent('requestfailed', request => request.url().endsWith('/cast/materials/ari.webp'));

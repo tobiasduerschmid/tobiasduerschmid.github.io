@@ -23,4 +23,11 @@ function portraitArtwork(scope) {
   return scope.getByTitle('Stakeholder portrait', {exact:true}).contentFrame();
 }
 
-module.exports = {enterInterview, muteTestSpeakers, portraitArtwork};
+// The people of an interview as the stage draws them: a stakeholder cast from a character sheet
+// takes its face from that sheet.
+async function interviewPeople(page, interview) {
+  const {scenario, cast = {}} = await (await page.request.get(interview + 'scenario.json')).json();
+  return scenario.stakeholders.map(person => ({...person, face:person.face ?? cast[person.character]?.face}));
+}
+
+module.exports = {enterInterview, interviewPeople, muteTestSpeakers, portraitArtwork};

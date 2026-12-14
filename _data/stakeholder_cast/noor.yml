@@ -1,0 +1,55 @@
+# Noor: a gentle, unhurried astronaut in the crew's teal flight jacket.
+# A scenario casts her with `character: noor`. The format is described in docs/stakeholder-cast.md.
+thumbnail: /assets/stakeholder-interviews/cast/noor.webp
+costume: flight-crew
+face:
+  appearance:
+    blushStyle: subtle
+    skin: '#87573f'
+    hairColor: '#342829'
+    eyeColor: '#493328'
+    headStyle: high-cheek-oval
+    hairStyle: curly-bob
+    eyebrowStyle: soft-arched
+    eyeShape: soft-almond
+    eyelashStyle: short-soft
+    noseShape: medium-broad-soft-tip
+    mouthStyle: warm-smile
+    faceFeature: soft-dimples
+persona:
+  style: gentle
+  # A slow smile, with a little more movement on one side.
+  pace: .89
+  bias: -1.06
+  cheek: 1.08
+  tilt: .98
+  gaze: .4
+  gestures: .76
+build:
+  heads: 7.5
+  neck: {width: .75, length: .28}
+portrait:
+  image: /assets/stakeholder-interviews/cast/materials/noor.webp
+  size: [1254, 1254]
+  complexion: '#84472c'
+  midline: 629
+  eyeline: 650
+  mouthline: 925
+  chin: 1102
+  cheeks: [347, 916]
+  pupils: [500, 757]
+  iris: 26
+  eyelid: [436, 650, 469, 624, 529, 622, 564, 662, 531, 667, 477, 679]
+  lines: .8
+  lashes: 1
+  brows:
+    left: [174.4, 172.7, 172.4, 173.1, 174.1]
+    right: [173.7, 172.4, 172.4, 173.1, 174]
+    temple: 3.8
+  forehead: {crop: .93, top: 195, height: 8, shade: .39}
+  # Curls that hang over the brows stay with the scalp when a brow moves.
+  curls: [[362, 168, 10.4, 9.1], [395, 167.3, 12, 8.3], [437, 170, 8.3, 9]]
+  lips: {centre: [632, 927], halfWidth: 119, corners: [.13, .175]}
+  neckSkin: [374, 709, 115, 100]
+  outline: M0 0H1254V1101H866Q866 1040 827 1010C715 1135 537 1130 432 1012Q397 1025 386 1102H0Z
+  hairline: M0 0H1254V1118H848Q828 1022 815 1016C940 828 975 690 866 591Q850 570 861 542L842 523Q798 549 772 520Q752 500 761 459Q738 469 721 451Q715 500 682 499Q667 544 637 527C632 582 602 594 569 565Q538 564 512 536Q487 552 445 527Q450 564 395 578C301 659 327 853 437 1014Q401 1018 370 1115H0Z

@@ -1,5 +1,5 @@
-// Use the recording clock for both fixations and blinks. A replay or
-// backward seek must land on the same look, even after a dropped frame.
+// Where a speaker means to look, on the recording's clock: at the listener, or away for a thought.
+// The eyes themselves (their leaps and blinks) are in portrait-eyes.mjs.
 const hash = n => { const x = Math.sin(n * 12.9898) * 43758.5453; return x - Math.floor(x); };
 const ease = t => t <= 0 ? 0 : t >= 1 ? 1 : t*t*(3-2*t);
 const hold = (t, span, enter, leave) => ease(t/enter) * ease((span-t)/leave);
@@ -15,20 +15,28 @@ export function addressAt(phrases, time, duration, side) {
     const t = time-start;
     contact = Math.max(contact,hold(t+.28,end-start+.9,.28,.62));
     if (focus !== 'recall') continue;
-    const span = Math.min(1.18,Math.max(.47,(end-start)*.7));
+    // Save time to meet the listener's eyes again. A fleeting last word
+    // can carry the feeling without a second look away.
+    const room = Number.isFinite(duration) ? duration-start-.32 : Infinity;
+    const span = Math.min(1.18,room,(end-start)*.7);
+    if (span < .42) continue;
     const weight = Math.min(1,.64+.26*strength);
-    look += weight*hold(t+.13,span,.18,.19);
-    dip += weight*hold(t+.015,span+.3,.33,.44);
+    look = Math.max(look,weight*hold(t+.13,span,.18,.19));
+    dip = Math.max(dip,weight*hold(t+.015,span+.3,.42,.51));
   }
-  return {contact, look:side*.56*look, down:.48*look, nod:.84*dip, turn:side*.26*dip};
+  return {contact, look:side*.44*look, down:.45*look, nod:.59*dip, turn:side*.21*dip};
 }
 
-/** Prefer the short silences between phrases for a change of focus. */
-export function attentionTrack(words, duration, seed, stresses = []) {
-  const beats = [];
-  let next = 1.65 + .88 * hash(seed);
+/**
+ * The moments a speaker looks away to think, preferring the short silences between phrases.
+ * `gaze` is how readily this speaker does (0 steady, 1 often). A glance ends before the next
+ * stressed word and before the reply does, because a point is made to the listener.
+ */
+export function attentionTrack(words, duration, seed, stresses = [], {gaze = .5} = {}) {
+  const glances = [];
+  let next = 1.2 + .9 * hash(seed);
   let i = 1;
-  while (next < duration && beats.length < words.length) {
+  while (next < duration && i < words.length) {
     while (i < words.length && words[i][0] < next - .54) i++;
     let gap;
     for (let j=i; j<words.length && words[j][0]<next+.65; j++) {
@@ -37,53 +45,37 @@ export function attentionTrack(words, duration, seed, stresses = []) {
         break;
       }
     }
-    // Settle just inside the pause. A long silence may already contain a
-    // blink, so never rewind the clock to its beginning on the next pass.
+    // Settle just inside the pause, and never rewind to the beginning of a long one.
     let at = gap === undefined ? next : Math.max(next - .54,gap+.035);
     const emphasis = stresses.find(b => b.accent && b.at > at-.2 && b.at < at+.36);
     if (emphasis) at = emphasis.at+.28;
     const reach = hash(at + seed);
-    // Give the listener eye contact through a point and at the end of
-    // the answer. An incidental blink needn't take the eyes off them.
     const nextAccent = stresses.find(b => b.accent && b.at > at);
-    const span = Math.min(.68 + reach*.55, (nextAccent?.at ?? duration) - at - .36, duration-at-.54);
-    const recall = span > .63 && reach > (gap === undefined ? .78 : .36);
-    beats.push({at, side:hash(i + seed) < .5 ? -1 : 1, recall, span:recall ? span : 0,
-      speed:.89+.23*hash(at+1)});
-    next = at + 2.75 + 2.26 * hash(at * 3 + seed);
+    const span = Math.min(.6 + reach*.65, (nextAccent?.at ?? duration) - at - .36, duration-at-.54);
+    // A thought is gathered in a silence far more often than in the middle of a phrase.
+    const away = span > .5 && reach > (gap === undefined ? .78 : .36) + .6 * (.5 - gaze);
+    if (away) {
+      // Most glances drop to one side. Some search upward for a word.
+      glances.push({at, side:hash(i + seed) < .5 ? -1 : 1, span, lift:hash(at*1.7 + seed) < .28 ? -.62 : 1});
+    }
+    next = at + (away ? span + .5 : 0) + (1.5 + 1.7 * hash(at * 3 + seed)) * (1.25 - .5 * gaze);
   }
-  return beats;
+  return glances;
 }
 
-/** Contact, a short glance while remembering, then contact again. A
- * secondary fixation on the listener's other eye barely moves the head. */
-export function attentionAt(beats, time, phase) {
-  // Choose one fixation per window. Leave room for the head to settle
-  // before the next window, including on a seek across its boundary.
-  const clock = time + phase * .3;
-  const cycle = Math.floor(clock / 2.7);
-  const seed = cycle + phase;
-  const when = clock - cycle * 2.7 - .13 - .88 * hash(seed+3.4);
-  const span = .52 + .87*hash(seed+1.9);
-  const near = hold(when, span, .09, .14);
-  const side = (hash(seed) - .5) * .43;
-  let look = side * near;
-  let down = (.114*hash(seed+2.8)-.036)*near, tilt = 0, blink = 0;
-  let turn = side * .36 * hold(when - .12, span+.16, .37, .39);
-  for (const beat of beats) {
-    const t = time - beat.at;
+/** Where a thought takes the eyes at `time`, and how the head follows: later and less far. */
+export function attentionAt(glances, time) {
+  let look = 0, down = 0, turn = 0, tilt = 0;
+  for (const {at, side, span, lift} of glances) {
+    const t = time - at;
     if (t < -.21) break;
-    if (t > beat.span + .35) continue;
-    // Closing is quicker than reopening. Leave the lid in contact briefly.
-    const lid = t * beat.speed;
-    blink = Math.max(0, Math.min(1, lid/.083, (.232-lid)/.122));
-    if (!beat.recall) continue;
-    const glance = hold(t+.14, beat.span, .155, .18);
-    const head = hold(t+.018, beat.span+.125, .34, .42);
-    look += beat.side * .46 * glance;
-    down += .26 * glance;
-    turn += beat.side * .245 * head;
-    tilt = beat.side * .93 * head;
+    if (t > span + .35) continue;
+    const glance = hold(t+.14, span, .155, .18);
+    const head = hold(t+.018, span+.125, .34, .42);
+    look += side * .46 * glance;
+    down += .26 * lift * glance;
+    turn += side * .245 * head;
+    tilt += side * .93 * head;
   }
-  return {look,down,turn,tilt,blink};
+  return {look,down,turn,tilt};
 }

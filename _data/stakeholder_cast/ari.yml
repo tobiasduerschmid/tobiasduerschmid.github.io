@@ -1,0 +1,53 @@
+# Ari: a warm, quick, slightly scattered friend in a rust hoodie.
+# A scenario casts him with `character: ari`. The format is described in docs/stakeholder-cast.md.
+thumbnail: /assets/stakeholder-interviews/cast/ari.webp
+costume: casual-hoodie
+face:
+  appearance:
+    skin: '#d4a183'
+    hairColor: '#52372f'
+    eyeColor: '#566445'
+    headStyle: soft-square
+    hairStyle: clean-taper
+    eyebrowStyle: full-straight
+    eyeShape: relaxed-almond
+    noseShape: prominent-straight
+    mouthStyle: closed-smile
+    facialHair: trimmed-beard
+persona:
+  style: animated
+  # Quick, expressive eyes. His shoulders take longer to catch up.
+  brow: 1.08
+  expressiveness: 1.07
+  tilt: .95
+  gaze: .52
+  gestures: 1.08
+  pace: 1.06
+build:
+  heads: 7.5
+  # Measured from the beard's edge, which hangs below the chin, to the pit of the neck.
+  neck: {width: .84, length: .24}
+portrait:
+  image: /assets/stakeholder-interviews/cast/materials/ari.webp
+  size: [1254, 1254]
+  complexion: '#cf8b67'
+  midline: 636
+  eyeline: 554
+  mouthline: 833
+  chin: 1059
+  cheeks: [356, 916]
+  pupils: [514, 756]
+  iris: 24
+  eyelid: [451, 561, 484, 535, 530, 528, 577, 566, 537, 568, 492, 576]
+  lines: .9
+  lashes: .52
+  brows:
+    left: [178, 176.1, 175.5, 175.5, 176]
+    right: [178.2, 175.9, 175.3, 175.4, 176]
+    temple: 2.7
+    leftTemple: .55
+  forehead: {crop: .78, top: 165, height: 7, shade: .22}
+  lips: {centre: [638, 835], halfWidth: 111, corners: [.09, .115]}
+  neckSkin: [447, 1068, 400, 79]
+  outline: M0 0H1254V779H918C894 950 774 1056 642 1059C485 1052 389 930 363 778H0Z
+  hairline: M211 503C335 502 327 566 350 605C390 285 462 404 792 323C917 363 910 480 927 564Q939 502 1047 489V0H211Z

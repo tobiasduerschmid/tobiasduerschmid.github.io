@@ -25,6 +25,7 @@ module StakeholderInterviews
         scenario.fetch('stakeholders').each do |person|
           validate_scenery(site, "#{id}/#{person['id']}", person['scene'])
           validate_image(site, id, "#{person['id']} portrait", person['portrait']) if person.key?('portrait')
+          validate_character(site, "#{id}/#{person['id']}", person['character']) if person.key?('character')
         end
         validate_opening(id, scenario) if scenario.key?('opening')
         validate_music(site, id, scenario) if scenario.key?('music')
@@ -94,6 +95,17 @@ module StakeholderInterviews
       validate_image(site, id, 'fallback', scene['fallback']) if scene.key?('fallback')
     end
 
+    # A stakeholder cast with `character` is drawn from a sheet in _data/stakeholder_cast.
+    # The browser checks the sheet's contents (cast.mjs). Its pictures must exist here.
+    def validate_character(site, id, name)
+      sheet = site.data.dig('stakeholder_cast', name) if name.is_a?(String) && SLUG.match?(name)
+      unless sheet.is_a?(Hash)
+        raise Jekyll::Errors::FatalException, "#{id}: character must name a sheet in _data/stakeholder_cast: #{name}"
+      end
+      validate_image(site, id, "#{name} thumbnail", sheet['thumbnail']) if sheet.key?('thumbnail')
+      validate_image(site, id, "#{name} portrait", sheet.dig('portrait', 'image')) if sheet.key?('portrait')
+    end
+
     def validate_image(site, id, label, path)
       if !path.is_a?(String) || !path.start_with?('/') || path.start_with?('//') ||
          path.split('/').include?('..') || !File.file?(site.in_source_dir(path))
@@ -125,6 +137,12 @@ module StakeholderInterviews
       manifest = site.data.dig('stakeholder_interview_audio', id)
       clips = current_clips(site, scenario, manifest)
       interview_data = { 'scenario' => scenario, 'clips' => clips }
+      # Only the character sheets and lighting rigs this scenario uses travel with it.
+      characters = scenario.fetch('stakeholders').filter_map { |person| person['character'] }.uniq
+      interview_data['cast'] = site.data.fetch('stakeholder_cast', {}).slice(*characters) unless characters.empty?
+      rigs = scenes.compact.filter_map { |scene| scene['lighting'] }.grep(String).uniq
+      lighting = (site.data['stakeholder_lighting'] || {}).slice(*rigs)
+      interview_data['lighting'] = lighting unless lighting.empty?
       # Sentence starts drive the captions. Word times let a face follow the voice.
       %w[sentences words rhythm].each do |timing|
         timings = manifest[timing] if manifest.is_a?(Hash)

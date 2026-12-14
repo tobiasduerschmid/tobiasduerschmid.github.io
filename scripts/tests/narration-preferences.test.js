@@ -69,6 +69,18 @@ test('each supported speed survives reload and changing one field preserves the 
   assert.doesNotMatch(http.writes[0], /; Secure/);
 });
 
+test('saving captions leaves each player’s speed default intact until a speed is chosen', () => {
+  const page = preferencePage();
+  page.preferences.set({captions:false});
+  const next = preferencePage(page.stored);
+  let dialogue;
+  next.preferences.subscribe(value => { dialogue = value.speed; }, {defaultSpeed:1.25});
+  assert.equal(next.current.speed, 1);
+  assert.equal(dialogue, 1.25);
+  next.preferences.set({speed:1});
+  assert.equal(dialogue, 1);
+});
+
 test('subscribers share changes, including when the script is included by multiple players', () => {
   const page = preferencePage();
   const second = [];
