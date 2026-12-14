@@ -161,11 +161,14 @@ export function createExerciseHost(seam, exercise, { session, confirm, runDesign
     listener();
   }
 
+  // A change of the design marks the last test runs as from an earlier design; any other change of the Studio (another
+  // view opened) is passed on as it is, so the panel can show which of the step's views is open.
   seam.onChange(() => {
-    if (seam.revision() === testedAt) return;
+    if (seam.revision() === testedAt) return listener();
     testedAt = seam.revision();
     const progress = session.progress();
     if (Object.values(progress.tests).some(tests => !tests.stale)) update(withStaleTests(progress));
+    else listener();
   });
 
   // A prediction is resolved by the first results that come after it was locked in. What waits is read from the saved
@@ -253,6 +256,11 @@ export function createExerciseHost(seam, exercise, { session, confirm, runDesign
 
     /** Open one of the Studio's views by the name an exercise file uses (`architecture`, `requirements`, …). */
     openView(view) { seam.openView(studioViewOf[view] ?? view); },
+    /** The view on screen, by the name an exercise file uses for it; null for a view no step can name. */
+    currentView() {
+      const shownView = seam.view?.();
+      return Object.keys(studioViewOf).find(name => studioViewOf[name] === shownView) ?? null;
+    },
     putGivenBack: () => reset('given', progress => withStaleTests(progress)),
     startOver: () => reset('over', startProgress),
     /** For an instructor: add the solution of step `key` as a version, and say what was added. */

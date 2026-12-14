@@ -1,6 +1,6 @@
 {%- comment -%}
-  The Exercise panel of an exercise page (a page whose front matter names studio_exercise), in the place a tour's panel
-  has on a tour page. js/architecture-studio/editor-exercise.mjs fills and drives it; its rules are in
+  The Exercise panel of an exercise page (a page whose front matter names studio_exercise), docked at the Studio's left
+  edge beside the workspace (on a phone, above it). js/architecture-studio/editor-exercise.mjs fills and drives it; its rules are in
   js/architecture-studio/exercise-*.mjs and its format in docs/architecture-studio-exercises.md.
 
   The exercise travels as one JSON block. The panel renders only from its public form (exercisePublic), which holds no
@@ -10,7 +10,7 @@
 {%- endcomment -%}
 {%- assign exercise = site.data.studio_exercises[page.studio_exercise] -%}
 {%- assign exercise_interview = site.data.stakeholder_interviews[exercise.interview] -%}
-<section class="studio-float studio-companion-panel studio-exercise-panel" id="architecture-studio-exercise" data-studio-float="exercise" data-studio-exercise-panel aria-label="Exercise" hidden>
+<section class="studio-exercise-panel" id="architecture-studio-exercise" data-studio-exercise-panel aria-label="Exercise" hidden>
   <div class="studio-exercise-head">
     <h2 class="studio-exercise-step" id="architecture-studio-exercise-step" tabindex="-1" data-studio-exercise-step></h2>
     <button type="button" class="studio-exercise-chip-test studio-primary" data-studio-exercise-chip-test hidden>Test my work</button>
@@ -31,9 +31,15 @@
       {%- endif %}
       <a class="studio-exercise-link" href="{{ page.url | append: '/print' | relative_url }}" data-studio-exercise-print>Print the exercise</a>
     </div>
-    <button type="button" class="studio-exercise-hide" data-studio-exercise-hide aria-expanded="true" aria-controls="architecture-studio-exercise-body">Hide exercise panel</button>
-    {%- comment -%} Shown on the chip only: how the step's tests went, whose rows the chip hides. {%- endcomment %}
+    {%- comment -%} Short on screen; its name says what it hides (editor-exercise.mjs keeps the two in step). {%- endcomment %}
+    <button type="button" class="studio-exercise-hide" data-studio-exercise-hide aria-label="Hide exercise panel" aria-expanded="true" aria-controls="architecture-studio-exercise-body"><span class="studio-exercise-hide-mark" aria-hidden="true" data-studio-exercise-hide-mark>«</span> <span data-studio-exercise-hide-word>Hide</span></button>
+    {%- comment -%} Shown on the rail only: how the step's tests went, whose rows the rail hides. {%- endcomment %}
     <p class="studio-exercise-chip-result" data-studio-exercise-chip-result hidden></p>
+  </div>
+  {%- comment -%} The views the step works in, one press away; the open one is pressed. {%- endcomment %}
+  <div class="studio-exercise-views" role="group" aria-labelledby="architecture-studio-exercise-views-label" data-studio-exercise-views hidden>
+    <span class="studio-exercise-views-label" id="architecture-studio-exercise-views-label">Views for this step</span>
+    <span class="studio-exercise-view-buttons" data-studio-exercise-view-buttons></span>
   </div>
   {%- comment -%} The body scrolls when it is taller than its room, so it can take focus. {%- endcomment %}
   <div class="studio-exercise-body" id="architecture-studio-exercise-body" role="group" aria-labelledby="architecture-studio-exercise-step" tabindex="0" data-studio-exercise-body>

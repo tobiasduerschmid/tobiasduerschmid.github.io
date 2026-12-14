@@ -7,13 +7,15 @@
 {%- assign studio_without_assistant = false -%}
 {%- if page.studio_tour -%}{%- assign studio_without_assistant = true -%}{%- endif -%}
 {%- if studio_exercise and studio_exercise.studio.assistant != true -%}{%- assign studio_without_assistant = true -%}{%- endif -%}
-<section class="architecture-studio" data-architecture-studio{% if jekyll.environment == 'development' or jekyll.environment == 'test' %} data-assistant-demo{% endif %}{% if page.studio_tour %} data-studio-tour="{{ page.studio_tour }}" data-studio-companion{% endif %}{% if studio_exercise %} data-studio-exercise="{{ page.studio_exercise }}" data-studio-companion{% endif %} aria-label="Architecture Studio workspace">
+<section class="architecture-studio" data-architecture-studio{% if jekyll.environment == 'development' or jekyll.environment == 'test' %} data-assistant-demo{% endif %}{% if page.studio_tour %} data-studio-tour="{{ page.studio_tour }}" data-studio-companion{% endif %}{% if studio_exercise %} data-studio-exercise="{{ page.studio_exercise }}"{% endif %} aria-label="Architecture Studio workspace">
   <div class="studio-window-bar" data-studio-window-bar hidden>
     <p role="status" data-studio-window-status></p>
     <a href="{{ '/SEBook/tools/architecture-studio' | relative_url }}" data-studio-window-reopen hidden>Open Architecture Studio</a>
     <button type="button" data-studio-window-close>Close window</button>
   </div>
   <div class="studio-window-chat" data-studio-window-chat hidden></div>
+  {%- comment -%} An exercise's panel is docked beside the workspace, which keeps the rest of the window. {%- endcomment %}
+  {% if studio_exercise %}{% include architecture-studio-exercise.html %}{% endif %}
   <div class="studio-workspace" data-studio-workspace>
   <a class="studio-skip-link" href="#architecture-studio-canvas" data-studio-skip-link>Skip to canvas</a>
   {% if page.studio_tour %}<a class="studio-skip-link" href="#architecture-studio-tour-play" data-studio-skip-link data-studio-companion-skip-link data-studio-tour-skip-link hidden>Skip to tour</a>{% endif %}
@@ -763,7 +765,6 @@
         <div class="studio-diagnostics" data-studio-diagnostics role="alert"></div>
       </div>
       {% if page.studio_tour %}{% include architecture-studio-tour.html %}{% endif %}
-      {% if studio_exercise %}{% include architecture-studio-exercise.html %}{% endif %}
       <div class="studio-float studio-status-panel" data-studio-float="status" role="group" aria-label="Status">
         <!-- One space keeps the messages separate for screen readers. -->
         <div class="studio-status-line" role="status"><span data-studio-save-status></span> <span data-studio-run-status></span></div>

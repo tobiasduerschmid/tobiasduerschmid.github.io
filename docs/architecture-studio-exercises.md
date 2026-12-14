@@ -26,7 +26,7 @@ on `/SEBook/architecture/autograder-exercise`. Read it next to this page.
 | Host | `js/architecture-studio/exercise-host.mjs` | Joins the rules to the editor: the page's exercise, its saved session, the panel's host |
 | Panel | `js/architecture-studio/editor-exercise.mjs`, `editor-exercise-elements.mjs` | The panel, and the prediction, written answer, tests and knowledge check of a step |
 | Given marks | `js/architecture-studio/diagram-properties-given.mjs` | The note and the unavailable controls in Properties |
-| Styles | `css/architecture-studio-exercise.css`, `css/architecture-studio-companion.css` | The panel and the marks in light, dark and print; the placement it shares with a tour's panel |
+| Styles | `css/architecture-studio-exercise.css` | The docked panel, its rail and the marks, in light, dark and print |
 | Print view | `_layouts/print-studio-exercise.html`, `_includes/studio-exercise-print.html`, `css/studio-exercise-print.css` | The print page |
 | Replay test | `scripts/tests/architecture-studio-exercises.test.js`, `scripts/tests/fixtures/studio-exercises/<id>/repairs.mjs` | Replays every file against the simulator |
 
@@ -151,6 +151,7 @@ exercise keeps. The canvas carries no mark, so the first step should say what is
   - key: lanes                # stable and unique; the address and the saved progress use it
     title: "One Grader, Four Lanes"
     estimated_minutes: 8
+    views: [results, deployment]   # the views the step works in: buttons in the panel, in this order
     instructions: |           # opens with "### Why this matters" and "### 🎯 You will learn to"
     predict: { question, options: [ { text, resolved } ] }
     written: { prompt, min_words, expert, self_check: [ … ] }
@@ -232,8 +233,11 @@ Three rules for further scenarios:
   when steps or tests change so that earlier answers or passed tests would be wrong. A change of the given parts
   alone needs no new version, because a saved design that breaks them is not opened anyway.
 - **Put the given design back** restores the design and keeps the answers. **Start the exercise over** clears both.
-- **Hide exercise panel** leaves a chip with the step line and, where the step has tests, **Test my work** and one
-  line that says how the tests went.
+- The panel is docked at the Studio's left edge (above the workspace on a phone). **Hide** collapses it to a rail
+  with the step's number and, where the step has tests, **Test my work** and one line that says how the tests went.
+- A step's `views` (any of `requirements`, `components`, `architecture`, `availability`, `deployment`, `workloads`,
+  `results`) become the panel's **Views for this step**: one press opens each, and the open one is pressed. List them
+  in the order the step's text sends the student there.
 - The print view lists a step's tests as the panel does: a scenario of the given design by its title, a further
   scenario by its description, and hidden tests only counted.
 - `?instructor-mode=true` on the page opens every step, lists every test with its measure, shows each step's

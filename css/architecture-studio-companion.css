@@ -1,10 +1,11 @@
 /*
  * architecture-studio-companion.css
  *
- * Where a companion panel sits: the panel a guided tour or an exercise adds to the Studio (the pages that set
- * data-studio-companion on the Studio; the panel has the class studio-companion-panel). The tour's own styles are in
- * architecture-studio-tour.css and the exercise's in architecture-studio-exercise.css. These rules only place the
- * panel, so they hold in both themes; print hides each panel in its own stylesheet.
+ * Where a companion panel sits: the panel a guided tour adds to the Studio (the pages that set data-studio-companion on
+ * the Studio; the panel has the class studio-companion-panel). The tour's own styles are in architecture-studio-tour.css.
+ * An exercise's panel is docked beside the workspace instead (architecture-studio-exercise.css); only the rule for its
+ * skip link, below, serves both. These rules only place the panel, so they hold in both themes; print hides each panel
+ * in its own stylesheet.
  */
 
 /* Where the panels float, the companion panel (a tour's or an exercise's) floats over the workspace: it adds nothing to the bottom row, so the Studio's
@@ -105,14 +106,6 @@
   .architecture-studio[data-studio-companion].studio-panels-in-flow .studio-float-row-bottom {
     position: sticky;
     inset-block-end: 0;
-  }
-
-  /* On a phone the Studio's stack of notices takes no room while it has nothing to say (architecture-studio-phone.css).
-     A stack that holds a companion panel always has something on screen. Without this rule an exercise's panel is
-     squeezed to nothing until the status line first speaks, which on a first visit it has not done yet. */
-  .architecture-studio[data-studio-companion] .studio-float-row > .studio-float-stack:has(> .studio-companion-panel:not([hidden])) {
-    flex: 1 1 100%;
-    gap: var(--studio-float-gap);
   }
 }
 

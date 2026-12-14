@@ -18,7 +18,7 @@ async function fakeSeam(design) {
   const { projectOf, openEntry, addVersion } = await versions;
   const listeners = {};
   const seam = {
-    versions: projectOf(structuredClone(design)), revisionCount: 0, state: 'none', saves: 0, opened: [],
+    versions: projectOf(structuredClone(design)), revisionCount: 0, state: 'none', saves: 0, opened: [], shown: 'topology',
     flush() {},
     project: () => seam.versions,
     design: () => openEntry(seam.versions).design,
@@ -27,6 +27,7 @@ async function fakeSeam(design) {
     onChange(listener) { listeners.change = listener; },
     onEvidence(listener) { listeners.evidence = listener; },
     openView(view) { seam.opened.push(view); },
+    view: () => seam.shown,
     save() { seam.saves += 1; },
     replaceProject(next) {
       seam.versions = next;
@@ -41,6 +42,11 @@ async function fakeSeam(design) {
       seam.versions = projectOf(next);
       seam.revisionCount += 1;
       seam.state = seam.state === 'none' ? 'none' : 'stale';
+      listeners.change?.();
+    },
+    // The student opens another view: the editor reports it as a change that leaves the revision as it was.
+    showView(view) {
+      seam.shown = view;
       listeners.change?.();
     },
     showResults() {
@@ -237,6 +243,20 @@ test('a prediction still waits for results after the given design is put back', 
   seam.showResults();
 
   assert.deepEqual([host.progress().predictions.brief, host.progress().ran.brief], [0, true]);
+});
+
+test('the panel hears when another view opens, and knows it by the exercise file\'s name', async () => {
+  const { host, seam } = await hosted();
+  let heard = 0;
+  host.onUpdate(() => { heard += 1; });
+
+  assert.equal(host.currentView(), 'architecture');
+  seam.showView('deployment-diagram');
+
+  assert.equal(heard, 1);
+  assert.equal(host.currentView(), 'deployment');
+  host.openView('results');
+  assert.deepEqual(seam.opened, ['results']);
 });
 
 test('a step opens only when the steps before it are done', async () => {

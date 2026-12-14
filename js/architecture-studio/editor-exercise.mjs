@@ -1,7 +1,7 @@
 /**
- * The Exercise panel of an exercise page (_includes/architecture-studio-exercise.html): the step line, the steps list
- * with its two ways to start again, the step's text and what it asks for, Previous and Next, and the chip that Hide
- * exercise panel leaves. The panel shows what its host says (exercise-host.mjs) and asks the host for every change; it
+ * The Exercise panel of an exercise page (_includes/architecture-studio-exercise.html), docked beside the workspace:
+ * the step line, the steps list with its two ways to start again, the views the step works in, the step's text and what
+ * it asks for, Previous and Next, and the rail that Hide exercise panel leaves. The panel shows what its host says (exercise-host.mjs) and asks the host for every change; it
  * renders from the exercise's public form and from the page's templates, never from the exercise file's own text.
  */
 import { downloadDsl, fileName } from './editor-download.mjs';
@@ -10,6 +10,11 @@ import { predictionElement, quizElement, testsElement, writtenElement } from './
 import { elementsOf, stepDone } from './exercise-progress.mjs';
 
 const elementMakers = { predict: predictionElement, written: writtenElement, tests: testsElement, quiz: quizElement };
+/** What a view is called on its button, by the name an exercise file uses for it. */
+const viewNames = {
+  requirements: 'Requirements', components: 'Components', architecture: 'Architecture', availability: 'Availability',
+  deployment: 'Deployment', workloads: 'Workloads', results: 'Results',
+};
 const stepPattern = /(?:^#|&)step=([a-z0-9-]+)/;
 
 /** Say on a page whose exercise file is faulty what is wrong with it, where the exercise would be. */
@@ -42,6 +47,8 @@ export function mountStudioExercise(root, host) {
   const chipResult = find('chip-result');
   const finished = find('finished');
   const print = find('print');
+  const views = find('views');
+  const viewButtons = find('view-buttons');
   const lastIndex = exercise.steps.length - 1;
   // The step on screen, and what it asks for as { node, refresh, flush?, test? }.
   let shownIndex = -1;
@@ -108,8 +115,8 @@ export function mountStudioExercise(root, host) {
   }
 
   /**
-   * The chip's own parts: Test my work where the step has tests, and a line that says how they went. While the panel
-   * is a chip its rows are hidden, so without that line a press on the chip's button would show nothing.
+   * The rail's own parts: Test my work where the step has tests, and a line that says how they went. While the panel
+   * is collapsed its rows are hidden, so without that line a press on the rail's button would show nothing.
    */
   function renderChip() {
     const tests = parts.find(part => part.test);
@@ -118,12 +125,37 @@ export function mountStudioExercise(root, host) {
     chipResult.hidden = !chipResult.textContent;
   }
 
+  /** The step's views, each a button that opens it; the one on screen is pressed. */
+  function renderViews(step) {
+    const names = step.views ?? [];
+    views.hidden = names.length === 0;
+    viewButtons.replaceChildren(...names.map(name => {
+      const open = node('button', viewNames[name], 'studio-exercise-view');
+      open.type = 'button';
+      open.dataset.studioExerciseView = name;
+      open.addEventListener('click', () => host.openView(name));
+      return open;
+    }));
+    pressOpenView();
+  }
+
+  function pressOpenView() {
+    const shownView = host.currentView();
+    for (const open of viewButtons.children) open.setAttribute('aria-pressed', String(open.dataset.studioExerciseView === shownView));
+  }
+
   /** Build the step at `index` and show it. */
   function renderStep(index, { focus = false } = {}) {
     for (const part of parts) part.flush?.();
     shownIndex = index;
     const step = exercise.steps[index];
-    stepLine.textContent = `Exercise · Step ${step.number} of ${exercise.steps.length}: ${step.title}`;
+    // In parts, so that the rail can show the step's number alone; the heading reads the same whole.
+    stepLine.replaceChildren(
+      node('span', 'Exercise · ', 'studio-exercise-step-of'),
+      node('span', `Step ${step.number} of ${exercise.steps.length}`, 'studio-exercise-step-number'),
+      node('span', `: ${step.title}`, 'studio-exercise-step-title'),
+    );
+    renderViews(step);
     instructions.replaceChildren(text(`step.${step.key}.instructions`));
     const context = {
       host, step, text, inline, say, root, last: index === lastIndex,
@@ -174,6 +206,7 @@ export function mountStudioExercise(root, host) {
     if (progress.step !== shownIndex) renderStep(progress.step);
     else for (const part of parts) part.refresh();
     renderChip();
+    pressOpenView();
     renderSteps();
     renderNavigation();
   }
@@ -214,11 +247,14 @@ export function mountStudioExercise(root, host) {
   previous.addEventListener('click', () => { if (host.progress().step > 0) go(host.progress().step - 1); });
   next.addEventListener('click', advance);
 
-  // Hide exercise panel leaves a chip: the step line, Test my work where the step has tests, and Show exercise panel.
+  // Hide exercise panel collapses the dock to a rail: the step's number, Test my work where the step has tests, and
+  // Show exercise panel. The workspace beside it takes the room back.
   hide.addEventListener('click', () => {
-    const chip = panel.classList.toggle('is-chip');
-    hide.textContent = chip ? 'Show exercise panel' : 'Hide exercise panel';
-    hide.setAttribute('aria-expanded', String(!chip));
+    const collapsed = panel.classList.toggle('is-collapsed');
+    hide.setAttribute('aria-label', collapsed ? 'Show exercise panel' : 'Hide exercise panel');
+    find('hide-word').textContent = collapsed ? 'Show' : 'Hide';
+    find('hide-mark').textContent = collapsed ? '»' : '«';
+    hide.setAttribute('aria-expanded', String(!collapsed));
   });
   chipTest.addEventListener('click', () => parts.find(part => part.test)?.test());
   // On a phone the head shows the step line and Hide; More shows Steps and the links.

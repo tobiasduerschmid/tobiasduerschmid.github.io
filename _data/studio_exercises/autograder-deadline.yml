@@ -282,6 +282,7 @@ steps:
   - key: brief
     title: "The Brief"
     estimated_minutes: 5
+    views: [architecture, deployment, requirements]
     instructions: |
       ### Why this matters
 
@@ -333,6 +334,7 @@ steps:
   - key: wrong
     title: "What Is Wrong"
     estimated_minutes: 8
+    views: [requirements, results]
     instructions: |
       ### Why this matters
 
@@ -442,6 +444,7 @@ steps:
   - key: machine
     title: "The Wrong Machine"
     estimated_minutes: 10
+    views: [deployment, components, results]
     instructions: |
       ### Why this matters
 
@@ -691,6 +694,7 @@ steps:
   - key: lanes
     title: "One Grader, Four Lanes"
     estimated_minutes: 8
+    views: [requirements, results, architecture]
     instructions: |
       ### Why this matters
 
@@ -931,6 +935,7 @@ steps:
   - key: last-minute
     title: "The Last Minute"
     estimated_minutes: 12
+    views: [requirements, workloads, results]
     instructions: |
       ### Why this matters
 

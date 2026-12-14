@@ -209,6 +209,23 @@ test('for an instructor every test is listed with its measure, nothing locks, an
   assert.equal(exercise.steps[1].tests[1].show, 'hidden', 'the exercise itself is unchanged');
 });
 
+test('a step may name the views it works in, and the public form lists them in that order', async () => {
+  const { checkExercise, exercisePublic } = await rules;
+  const { exerciseEngine } = await adapter;
+
+  const exercise = checkExercise(exerciseFile(raw => { raw.steps[1].views = ['deployment', 'results']; }), exerciseEngine);
+
+  assert.deepEqual(exercise.steps[1].views, ['deployment', 'results']);
+  assert.deepEqual(exercisePublic(exercise).steps[1].views, ['deployment', 'results']);
+  assert.equal(exercise.steps[0].views, undefined, 'a step without views has none');
+});
+
+test('a step\'s views are views the Studio has, each named once', async () => {
+  assert.equal((await faultOf(raw => { raw.steps[0].views = ['canvas']; }))?.where, 'steps[0].views');
+  assert.equal((await faultOf(raw => { raw.steps[0].views = ['results', 'results']; }))?.where, 'steps[0].views');
+  assert.equal((await faultOf(raw => { raw.steps[0].views = 'results'; }))?.where, 'steps[0].views');
+});
+
 test('a step is found by its key', async () => {
   const { exerciseStepIndex } = await rules;
   const { exercise } = await gradingExercise();

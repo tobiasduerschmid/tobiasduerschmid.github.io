@@ -1473,6 +1473,8 @@ function mountStudio(root, linked) {
       onEvidence(listener) { onTourEvidence = listener; },
       flush: () => diagram.flushProperties(),
       openView: key => openView(key, { focus: true }),
+      // The view on screen, by its key (topology, deployment-diagram, results, …), for the panel's view buttons.
+      view: () => currentPlace()?.view ?? null,
       // Progress is saved with the design, in the exercise's one entry.
       save: () => saveDraft(),
       replaceProject: showProject,

@@ -31,6 +31,11 @@ const bodyOf = panel => panel.getByRole('group', { name: /^Exercise · Step / })
 const canvas = studio => studio.getByRole('region', { name: 'Diagram canvas', exact: true });
 const diagnostics = studio => studio.getByRole('alert');
 const saved = page => page.evaluate(key => JSON.parse(localStorage.getItem(key)), exerciseKey);
+/** The client box of what `locator` finds. */
+const boxOf = locator => locator.evaluate(element => {
+  const { left, top, right, bottom } = element.getBoundingClientRect();
+  return { left, top, right, bottom };
+});
 // Step 3's third test: a design passes it while its submissions still reach a grader and its grades the gradebook.
 const stillGraded = 'Submissions are still graded';
 /** The text of a row that shows a verdict and the test's name, and nothing measured. */
@@ -122,6 +127,48 @@ test('the page opens the given design with the Exercise panel on its first step'
   const size = locator => locator.evaluate(element => parseFloat(getComputedStyle(element).fontSize));
   const text = await size(panel.getByText(/^A system can fail the people who use it/));
   expect(await size(stepLine(panel)), 'the step line, a heading, is 1.4 times the size of the text').toBeGreaterThanOrEqual(1.4 * text - 0.01);
+});
+
+test('the panel is docked at the Studio\'s left edge beside the canvas, and collapses to a rail that gives the room back', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const { studio, panel } = await openExercise(page);
+  const frame = await boxOf(studio);
+
+  const docked = await boxOf(panel);
+  const beside = await boxOf(canvas(studio));
+  expect(Math.abs(docked.left - frame.left), 'at the left edge').toBeLessThanOrEqual(1);
+  expect(Math.abs(docked.top - frame.top) + Math.abs(docked.bottom - frame.bottom), 'as tall as the Studio').toBeLessThanOrEqual(2);
+  expect(beside.left, 'the canvas starts beside the panel, not under it').toBeGreaterThanOrEqual(docked.right - 1);
+  expect(docked.right - docked.left, 'the panel leaves most of the width to the Studio').toBeLessThanOrEqual(0.35 * 1280);
+
+  await button(panel, 'Hide exercise panel').click();
+  const rail = await boxOf(panel);
+  expect(rail.right - rail.left, 'a narrow rail').toBeLessThan(90);
+  expect(Math.abs(rail.bottom - rail.top - (frame.bottom - frame.top)), 'still as tall as the Studio').toBeLessThanOrEqual(2);
+  expect((await boxOf(canvas(studio))).left, 'the canvas takes the room back').toBeLessThan(beside.left - 100);
+  await expect(stepLine(panel)).toBeVisible();
+
+  await button(panel, 'Show exercise panel').click();
+  expect((await boxOf(panel)).right).toBeCloseTo(docked.right, 0);
+  await expect(button(panel, 'Hide exercise panel')).toBeFocused();
+});
+
+test('the panel opens the views the step works in, and shows which of them is open', async ({ page }) => {
+  await seedWork(page, await savedWork(exerciseFile.start.design, 'machine'));
+  const { studio, panel } = await openExercise(page);
+  const views = panel.getByRole('group', { name: 'Views for this step', exact: true });
+
+  await expect(views.getByRole('button')).toHaveText(['Deployment', 'Components', 'Results']);
+  await expect(button(views, 'Deployment')).toHaveAttribute('aria-pressed', 'false');
+  await button(views, 'Deployment').click();
+  await expect(button(canvas(studio), 'WebVM')).toBeVisible();
+  await expect(button(views, 'Deployment')).toHaveAttribute('aria-pressed', 'true');
+
+  await button(views, 'Results').click();
+  await expect(studio.getByRole('heading', { name: 'Results', exact: true })).toBeVisible();
+  await expect(button(views, 'Results')).toHaveAttribute('aria-pressed', 'true');
+  await expect(button(views, 'Deployment')).toHaveAttribute('aria-pressed', 'false');
+  await expect(stepLine(panel), 'the step stays in view beside the sheet').toBeInViewport();
 });
 
 test('the exercise is saved in an entry of its own and leaves the Studio draft as it was', async ({ page }) => {
@@ -429,7 +476,7 @@ test('Put the given design back keeps the answers, and Start the exercise over c
   expect((await saved(page)).progress.quizzes).toEqual([]);
 });
 
-test('Hide exercise panel leaves a chip that tests the design and shows the panel again', async ({ page }) => {
+test('Hide exercise panel leaves a rail that tests the design and shows the panel again', async ({ page }) => {
   await seedWork(page, await savedWork(exerciseFile.start.design, 'machine'));
   const { panel } = await openExercise(page);
 
@@ -540,10 +587,11 @@ test('on a phone the panel takes the width of the window from the first visit, a
   // saved yet, so the Studio's status line is still empty.
   const width = 320;
   await page.setViewportSize({ width, height: 800 });
-  const { panel } = await openExercise(page);
+  const { studio, panel } = await openExercise(page);
 
   await expect(panel.getByRole('heading', { name: 'Why this matters' })).toBeVisible();
   const box = await panel.boundingBox();
+  expect(box.y + box.height, 'on a phone the panel sits above the canvas').toBeLessThanOrEqual((await boxOf(canvas(studio))).top + 1);
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(width);
   expect(box.width, 'the panel has the window\'s width, less its margins').toBeGreaterThanOrEqual(width - 24);

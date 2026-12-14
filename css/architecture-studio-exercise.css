@@ -5,8 +5,8 @@
  * js/architecture-studio/editor-exercise.mjs), the marks Properties shows on given parts
  * (js/architecture-studio/diagram-properties-given.mjs), and what the Studio leaves out on such a page.
  *
- * The panel is one of the Studio's floating panels (.studio-float) and is placed by
- * architecture-studio-companion.css. Its colors are the Studio's tokens, which html.dark-mode sets for the dark theme
+ * The panel is docked: a column at the Studio's left edge beside the workspace (above it on a phone), so it covers
+ * nothing. Its colors are the Studio's tokens, which html.dark-mode sets for the dark theme
  * (architecture-studio.css); the three verdict colors are set for both themes below, and each verdict is a word, so
  * no state is told by color alone. Text is paragraph size. Print shows no panel.
  */
@@ -31,13 +31,37 @@ html.dark-mode .architecture-studio {
   display: none;
 }
 
+/* On an exercise page the Studio is a row: the docked panel, then the workspace, which keeps the rest of the window.
+   editor-panels.mjs measures the workspace, so the canvas, the sheets and the floating panels fit what the dock leaves,
+   and the dock never covers any of them. In Full screen the row fills the screen. */
+@media screen {
+  .architecture-studio[data-studio-exercise]:not(.studio-linked-window) {
+    display: flex;
+    flex-direction: row;
+  }
+
+  .architecture-studio[data-studio-exercise] > .studio-workspace {
+    flex: 1 1 0;
+    min-inline-size: 0;
+    block-size: auto;
+  }
+}
+
+/* The dock: its head and the step's views stay in view, the body scrolls between them and Previous and Next. */
 .architecture-studio .studio-exercise-panel {
   display: flex;
+  flex: none;
   flex-direction: column;
   gap: .4em;
   box-sizing: border-box;
-  inline-size: min(46em, 100%);
+  inline-size: clamp(18em, 30vw, 28em);
+  min-block-size: 0;
+  /* The site gives a section room above it; the dock fills the Studio's height from its top. */
+  margin: 0;
   padding: .5em .8em .6em;
+  border-inline-end: 1px solid var(--studio-panel-edge);
+  background: var(--studio-bg);
+  color: var(--studio-text);
 }
 
 .architecture-studio .studio-exercise-panel :is(button, summary, a, textarea, input) {
@@ -75,6 +99,9 @@ html.dark-mode .architecture-studio {
   gap: .2em .8em;
 }
 
+/* Hide (Show on the rail) ends the row of tools. */
+.architecture-studio .studio-exercise-hide { margin-inline-start: auto; }
+
 .architecture-studio .studio-exercise-panel a,
 .architecture-studio .studio-exercise-panel a:visited {
   color: var(--studio-accent);
@@ -82,11 +109,35 @@ html.dark-mode .architecture-studio {
   text-decoration: underline;
 }
 
-/* Steps opens upwards, towards the canvas, like the canvas panel's popovers. */
+/* Steps opens downwards from the dock's head, over the dock and, where it is wider, the workspace beside it. */
 .architecture-studio .studio-exercise-steps .studio-popover-body {
-  inset-block: auto calc(100% + .28em);
-  inset-inline: auto 0;
+  inset-block: calc(100% + .28em) auto;
+  inset-inline: 0 auto;
   inline-size: min(26em, calc(100vw - 3.5em));
+}
+
+/* The views the step works in: one press opens each, and the open one is pressed (bold and outlined, and named
+   pressed to a screen reader), so the student keeps the step beside the view it asks about. */
+.architecture-studio .studio-exercise-views {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .3em .4em;
+}
+
+.architecture-studio .studio-exercise-views-label {
+  margin-inline-end: .2em;
+  color: var(--studio-muted);
+  font-size: .9em;
+}
+
+.architecture-studio .studio-exercise-view-buttons { display: contents; }
+
+.architecture-studio .studio-exercise-panel button.studio-exercise-view[aria-pressed="true"] {
+  border-color: var(--studio-accent);
+  background: var(--studio-emphasis);
+  color: var(--studio-emphasis-text);
+  font-weight: 700;
 }
 
 .architecture-studio .studio-exercise-step-list {
@@ -124,12 +175,13 @@ html.dark-mode .architecture-studio {
   border-block-start: 1px solid var(--studio-divider);
 }
 
-/* The body scrolls inside the panel, so the canvas keeps most of the window. */
+/* The body scrolls inside the dock and takes the height its head leaves. */
 .architecture-studio .studio-exercise-body {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   gap: .6em;
-  max-block-size: min(20em, 34vh);
+  min-block-size: 0;
   padding-inline-end: .3em;
   overflow: auto;
   overscroll-behavior: contain;
@@ -334,13 +386,20 @@ html.dark-mode .architecture-studio {
 .architecture-studio .studio-exercise-quiz .quiz-container { margin: 0; }
 .architecture-studio .studio-exercise-quiz .quiz-container h2 { font-size: 1.2em; }
 
+/* Previous and Next stay at the foot of the body while the step's text scrolls above them, over the knowledge
+   check's cards. */
 .architecture-studio .studio-exercise-nav {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 3;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: .4em .8em;
-  padding-block-start: .4em;
+  margin-block-start: auto;
+  padding-block: .4em .1em;
   border-block-start: 1px solid var(--studio-divider);
+  background: var(--studio-bg);
 }
 
 .architecture-studio .studio-exercise-lock {
@@ -349,48 +408,85 @@ html.dark-mode .architecture-studio {
   color: var(--studio-text);
 }
 
-/* Hide exercise panel leaves a chip: the step line, Test my work where the step has tests, a line that says how the
-   tests went, and the button that shows the panel again. Hide panels leaves the same chip. */
+/* Hide exercise panel collapses the dock: the step's number, Test my work where the step has tests, a line that says
+   how the tests went, and the button that shows the panel again. On a screen with room it is a rail down the left
+   edge, its words running top to bottom; on a phone, one line above the workspace. Hide panels collapses it too. */
 .architecture-studio :is(.studio-exercise-chip-test, .studio-exercise-chip-result) { display: none; }
 
-.architecture-studio :is(.studio-exercise-panel.is-chip, .studio-panels-hidden .studio-exercise-panel) {
+.architecture-studio :is(.studio-exercise-panel.is-collapsed, .studio-panels-hidden .studio-exercise-panel) {
   inline-size: auto;
-  max-inline-size: 100%;
 }
 
-.architecture-studio :is(.studio-exercise-panel.is-chip, .studio-panels-hidden .studio-exercise-panel)
-  :is(.studio-exercise-body, .studio-exercise-tools, .studio-exercise-more) {
+.architecture-studio :is(.studio-exercise-panel.is-collapsed, .studio-panels-hidden .studio-exercise-panel)
+  :is(.studio-exercise-body, .studio-exercise-tools, .studio-exercise-more, .studio-exercise-views) {
   display: none;
 }
 
-.architecture-studio :is(.studio-exercise-panel.is-chip, .studio-panels-hidden .studio-exercise-panel) .studio-exercise-chip-test:not([hidden]) {
+/* The step line shows the step's number alone; the rest stays in the heading for a screen reader. */
+.architecture-studio :is(.studio-exercise-panel.is-collapsed, .studio-panels-hidden .studio-exercise-panel)
+  :is(.studio-exercise-step-of, .studio-exercise-step-title) {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.architecture-studio :is(.studio-exercise-panel.is-collapsed, .studio-panels-hidden .studio-exercise-panel) .studio-exercise-chip-test:not([hidden]) {
   display: inline-block;
 }
 
-.architecture-studio :is(.studio-exercise-panel.is-chip, .studio-panels-hidden .studio-exercise-panel) .studio-exercise-chip-result:not([hidden]) {
+.architecture-studio :is(.studio-exercise-panel.is-collapsed, .studio-panels-hidden .studio-exercise-panel) .studio-exercise-chip-result:not([hidden]) {
   display: block;
-  /* A line of its own that does not widen the chip: it asks for no width and then takes the chip's. */
-  flex: 0 0 100%;
-  inline-size: 0;
-  min-inline-size: 100%;
   margin: 0;
   font-weight: 700;
 }
 
-.architecture-studio :is(.studio-exercise-panel.is-chip, .studio-panels-hidden .studio-exercise-panel) .studio-exercise-step {
+.architecture-studio :is(.studio-exercise-panel.is-collapsed, .studio-panels-hidden .studio-exercise-panel) .studio-exercise-step {
   flex: 0 1 auto;
 }
 
 .architecture-studio.studio-panels-hidden .studio-exercise-hide { display: none; }
 
-/* On a phone the panel keeps most of the window for the Studio: the head shows the step line, More and Hide, and More
-   shows Steps and the links. */
+@media screen and (width > 680px) {
+  .architecture-studio :is(.studio-exercise-panel.is-collapsed, .studio-panels-hidden .studio-exercise-panel) {
+    padding: .5em .35em;
+    overflow-y: auto;
+  }
+
+  .architecture-studio :is(.studio-exercise-panel.is-collapsed, .studio-panels-hidden .studio-exercise-panel) .studio-exercise-head {
+    flex-wrap: nowrap;
+    gap: .6em;
+    writing-mode: vertical-rl;
+  }
+}
+
+/* On a phone the panel sits above the workspace and keeps most of the window for the Studio: the head shows the step
+   line, More and Hide, and More shows Steps and the links. */
 .architecture-studio .studio-exercise-more { display: none; }
 
 @media screen and (width <= 680px) {
-  .architecture-studio .studio-exercise-panel:not(.is-chip) .studio-exercise-more { display: inline-block; }
+  .architecture-studio[data-studio-exercise]:not(.studio-linked-window) { flex-direction: column; }
+
+  .architecture-studio[data-studio-exercise] > .studio-workspace {
+    min-inline-size: auto;
+    min-block-size: 0;
+  }
+
+  .architecture-studio .studio-exercise-panel {
+    inline-size: auto;
+    border-inline-end: 0;
+    border-block-end: 1px solid var(--studio-panel-edge);
+  }
+
+  .architecture-studio :is(.studio-exercise-panel.is-collapsed, .studio-panels-hidden .studio-exercise-panel) .studio-exercise-chip-result:not([hidden]) {
+    flex: 0 0 100%;
+  }
+
+  .architecture-studio .studio-exercise-panel:not(.is-collapsed) .studio-exercise-more { display: inline-block; }
   .architecture-studio .studio-exercise-panel:not(.is-more-open) .studio-exercise-tools { display: none; }
-  .architecture-studio .studio-exercise-body { max-block-size: 38vh; }
+  .architecture-studio .studio-exercise-body { flex: 0 1 auto; max-block-size: 38vh; }
   .architecture-studio .studio-exercise-row { grid-template-columns: minmax(0, 1fr); }
   .architecture-studio .studio-exercise-measure { grid-column: 1; }
 

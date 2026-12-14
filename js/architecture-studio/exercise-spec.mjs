@@ -17,7 +17,7 @@ export { ExerciseError } from './exercise-error.mjs';
 const exerciseKeys = ['version', 'id', 'title', 'description', 'estimated_minutes', 'learning_objectives', 'interview',
   'require_tests', 'require_quiz', 'studio', 'start', 'given', 'workloads', 'steps'];
 const startKeys = ['view', 'design'];
-const stepKeys = ['key', 'title', 'estimated_minutes', 'instructions', 'predict', 'written', 'tests', 'quiz', 'solution'];
+const stepKeys = ['key', 'title', 'estimated_minutes', 'instructions', 'views', 'predict', 'written', 'tests', 'quiz', 'solution'];
 const predictionKeys = ['question', 'options'];
 const optionKeys = ['text', 'resolved'];
 const writtenKeys = ['prompt', 'min_words', 'expert', 'self_check'];
@@ -28,6 +28,8 @@ const solutionKeys = ['design', 'explanation'];
 
 /** The views an exercise page can open first. */
 export const exerciseViews = ['requirements', 'components', 'architecture', 'availability', 'deployment', 'workloads'];
+/** The views a step may name for the panel to open: the ones a design is shown in, and Results. */
+export const stepViews = [...exerciseViews, 'results'];
 /** How much of a test's result a row shows. */
 export const testShows = ['measure', 'verdict', 'hidden'];
 /** The name that stands for the given design's own workloads and experiment. */
@@ -146,8 +148,11 @@ function checkSteps(steps, context) {
     ensure(step.estimated_minutes === undefined || (isNumber(step.estimated_minutes) && step.estimated_minutes > 0),
       `${where}.estimated_minutes`, 'Estimate the minutes the step takes.');
     ensure(isText(step.instructions), `${where}.instructions`, 'Write what the student reads in this step.');
+    const { views } = step;
+    ensure(views === undefined || (Array.isArray(views) && views.every(view => stepViews.includes(view)) && new Set(views).size === views.length),
+      `${where}.views`, `List the views the step works in, each once, from ${stepViews.join(', ')}.`);
     return withoutUndefined({
-      key: step.key, title: step.title, estimatedMinutes: step.estimated_minutes, number: index + 1,
+      key: step.key, title: step.title, estimatedMinutes: step.estimated_minutes, number: index + 1, views,
       predict: step.predict === undefined ? undefined : checkPrediction(step.predict, `${where}.predict`),
       written: step.written === undefined ? undefined : checkWritten(step.written, `${where}.written`),
       tests: checkTests(step.tests, `${where}.tests`, furtherIds, context),
@@ -354,7 +359,7 @@ export function exercisePublic(exercise) {
 function publicStep(step, instructor) {
   const listed = step.tests.filter(test => test.show !== 'hidden');
   return withoutUndefined({
-    key: step.key, title: step.title, number: step.number, estimatedMinutes: step.estimatedMinutes,
+    key: step.key, title: step.title, number: step.number, estimatedMinutes: step.estimatedMinutes, views: step.views,
     predict: step.predict, written: step.written,
     tests: listed.map(({ id, kind, show, scenario, title }) => withoutUndefined({ id, kind, show, scenario, title })),
     hiddenCount: step.tests.length - listed.length,
