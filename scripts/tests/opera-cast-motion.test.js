@@ -99,10 +99,22 @@ test('a chef’s kiss opens beside the face without circling down past the waist
   }
 });
 
+// A speaker's proportions say where a hand finds the temple or the heart: take the cast's default build.
+async function speakerAnatomy() {
+  const { castActors } = await import('../../js/stakeholder-interview/cast.mjs');
+  const { anatomyOf } = await import('../../js/stakeholder-interview/portrait-build.mjs');
+  const scenario = { id: 'take', stakeholders: [{ id: 'speaker', name: 'Speaker', role: 'Speaker', cast: 'casual-hoodie' }] };
+  return anatomyOf(castActors(scenario, {}, {}).values().next().value);
+}
+
+// The stage tells a portrait where its picture has room: a side, or `auto` for a shallow frame
+// with room on both (portrait.mjs reads it the same way).
+const framing = room => ({ compact: Boolean(room), openSide: room === 'left' || room === 'right' ? room : undefined });
+
 async function spokenGestures(line, {emotion = 'earnest', gesture, openSide} = {}) {
   const { expressionCues, expressionTrack } = await import('../../js/stakeholder-interview/expression-cues.mjs');
   const { phrasingTrack } = await import('../../js/stakeholder-interview/portrait-phrasing.mjs');
-  const { armTrack, armGesture } = await import('../../js/stakeholder-interview/portrait-arms.mjs');
+  const { armTrack } = await import('../../js/stakeholder-interview/portrait-arms.mjs');
   const C = cast();
   const text = line.replace(/<[^>]+>|\[[^\]]+\]\s*/g, '');
   const marks = Array.from(text.matchAll(/\S+/g), ({index}, i) => [index, 1+i*.7, 1.6+i*.7]);
@@ -110,8 +122,7 @@ async function spokenGestures(line, {emotion = 'earnest', gesture, openSide} = {
   const cues = expressionCues(text, {emotion, phrasing:{[text]:line}});
   const track = expressionTrack(cues, {marks, duration, length:text.length});
   const { beats } = phrasingTrack(track, marks.map(([,start,end]) => [start,end]));
-  const actions = armTrack(C, beats, {text, marks, duration, lead:'right', openSide,
-    gesture:gesture && armGesture(C,gesture,true)});
+  const actions = armTrack(C, beats, {text, marks, duration, lead:'right', ...framing(openSide), gesture, anatomy:await speakerAnatomy()});
   return actions.map(action => {
     const mark = marks.find(([,start,end]) => action.at >= start && action.at <= end);
     return {...action, word:mark && text.slice(mark[0]).split(/\s+/)[0]};
@@ -121,8 +132,8 @@ async function spokenGestures(line, {emotion = 'earnest', gesture, openSide} = {
 test('the same earnest voice opens a palm for a quantity and draws inward for a personal need', async () => {
   const [fact] = await spokenGestures('It takes <emphasis>five minutes</emphasis> to arrive.');
   const [need] = await spokenGestures('I need <emphasis>room</emphasis> to think.');
-  assert.equal(fact.target.rightShape, 'open');
-  assert.equal(need.target.rightShape, 'flat');
+  assert.equal(fact.target.shape, 'open');
+  assert.equal(need.target.shape, 'flat');
 });
 
 test('a stressed filler, a wince and a subdued factual aside can leave both hands at rest', async () => {
@@ -146,11 +157,11 @@ test('a stronger point wins over a nearby count and a later contrast uses the ot
 test('a directed chest contact takes precedence over another reach on a personal admission', async () => {
   const line = 'I need <stress>room</stress> to think. I want to be honest about how I feel. I felt <stress>alone</stress> that day.';
   const actions = await spokenGestures(line, {gesture:'chest', emotion:'sad'});
-  assert.deepEqual(actions.map(action => action.kind), ['chest']);
+  assert.deepEqual(actions.map(action => action.name), ['chest']);
 });
 
 async function interviewPose(C, { phase, gesture, face = 'excited', openSide, style, text, marks, counts, duration = 6 }) {
-  const { bodyTrack, armGesture } = await import('../../js/stakeholder-interview/portrait-body.mjs');
+  const { bodyTrack } = await import('../../js/stakeholder-interview/portrait-body.mjs');
   const { performanceTrack } = await import('../../js/stakeholder-interview/portrait-expression.mjs');
   const cues = {
     faces:[{time:0, face, strength:1}], sounds:[],
@@ -159,8 +170,7 @@ async function interviewPose(C, { phase, gesture, face = 'excited', openSide, st
   const mood = performanceTrack(cues.faces);
   const pose = bodyTrack(C, cues, {
     words:marks?.map(([,a,b]) => [a,b]) ?? [[1.85,2.15],[2.85,3.15]], text, marks, counts,
-    duration, phase, seed:7, openSide, style,
-    gesture:gesture && armGesture(C, gesture, true),
+    duration, phase, seed:7, ...framing(openSide), style, gesture, anatomy:await speakerAnatomy(),
   });
   const still = {rise:0, shift:0, nod:0, tilt:0, sway:0};
   return t => pose(t, mood(t), {level:0}, still).fields;
@@ -220,8 +230,10 @@ test('a later count preserves the introductory gesture and ignores an unmarked n
   const text = 'Maybe one thing. I sent a message twice.';
   const at = await interviewPose(C, {phase:1, gesture:'reassure', text, duration:16, counts:{twice:2},
     marks:[[text.indexOf('one'),1.2,1.58], [text.indexOf('twice'),10.44,10.88]]});
-  assert.equal(at(1.4).rightShape, 'open');
-  assert.equal(at(1.4).leftShape, 'rest');
+  // Both are the leading hand's: it makes the directed gesture, comes down, and counts later.
+  assert.equal(at(1.4).leftShape, 'open');
+  assert.equal(at(1.4).rightShape, 'rest');
+  assert.equal(at(6).leftShape, 'rest');
   assert.equal(at(10.44).leftCount, 2);
 });
 
@@ -238,6 +250,36 @@ test('an emphatic explanation opens a hand between hip and shoulder and shifts t
     assert.deepEqual(at(5)[side], C.REST[side]);
     assert.deepEqual(at(2), peak, 'seeking back restores the entire gesture');
   }
+});
+
+test('a long answer in one feeling is not one held pose: the head and shoulders re-set between thoughts', async () => {
+  const C = cast();
+  // Six thoughts of four words in two seconds, with most of a second of silence between them.
+  const said = Array.from({ length: 24 }, (_, i) => 'word' + i);
+  const text = said.join(' ');
+  const marks = said.map((word, i) => {
+    const start = .4 + Math.floor(i / 4) * 2.8 + (i % 4) * .5;
+    return [text.indexOf(word), start, start + .45];
+  });
+  const attitudes = async style => {
+    const at = await interviewPose(C, { phase: 1, face: 'neutral', style, text, marks, duration: 18 });
+    return Array.from({ length: 6 }, (_, k) => {
+      // The head's lean through the middle of each thought, with its beats averaged out.
+      const samples = Array.from({ length: 21 }, (_, i) => at(.4 + k * 2.8 + .5 + i * .05));
+      const mean = key => samples.reduce((sum, pose) => sum + pose[key], 0) / samples.length;
+      return { tilt: mean('tilt'), incline: mean('incline') };
+    });
+  };
+  const spread = values => Math.max(...values) - Math.min(...values);
+  const natural = await attitudes('natural');
+  const changes = natural.slice(1).filter(({ tilt }, k) => Math.abs(tilt - natural[k].tilt) > .8).length;
+  assert.ok(changes >= 3, 'the head leans differently for most new thoughts: ' + changes + ' of 5');
+  assert.ok(spread(natural.map(a => a.tilt)) < 8, 'and stays within a head\'s range');
+  // The shoulders go the same way as the head, less far.
+  const [low, high] = [natural.reduce((a, b) => (a.tilt < b.tilt ? a : b)), natural.reduce((a, b) => (a.tilt > b.tilt ? a : b))];
+  assert.ok(high.incline > low.incline && high.incline - low.incline < high.tilt - low.tilt);
+  const tilts = async style => spread((await attitudes(style)).map(a => a.tilt));
+  assert.ok(await tilts('composed') < await tilts('animated'), 'a composed speaker re-sets with less travel');
 });
 
 test('a tight crop keeps the palm above the captions and on the open side of the shot', async () => {
@@ -340,8 +382,9 @@ test('interview fingers unfold for a spoken point, curl on the way down and sett
 
 test('a second accent keeps the fingertips steady through a temple tap or chest contact', async () => {
   const C = cast();
-  for (const [gesture, side] of [['temple','right'], ['chest','left']]) {
-    const at = await interviewPose(C, {phase:1, gesture, face:'hurt'});
+  // The leading hand goes to its own temple. The hand across from the heart goes to the chest.
+  for (const [gesture, phase, side] of [['temple',3,'right'], ['temple',1,'left'], ['chest',1,'left'], ['chest',3,'left']]) {
+    const at = await interviewPose(C, {phase, gesture, face:'hurt'});
     for (const t of [2, 2.14, 2.28, 2.85]) {
       const grip = at(t)[side+'Grip'];
       if (gesture === 'temple') assert.equal(grip, 0, 'index finger reaches the temple');

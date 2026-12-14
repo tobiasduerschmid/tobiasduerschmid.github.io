@@ -10,19 +10,21 @@ function place(layer, part, x, y, angle = 0, width = 1, length = 1) {
 }
 
 function pad(layer, fill, x, y, rx, ry, opacity, angle = 0) {
-  svg('ellipse', { cx: x, cy: y, rx, ry, fill, opacity, transform: `rotate(${angle} ${x} ${y})` }, layer);
+  return svg('ellipse', { cx: x, cy: y, rx, ry, fill, opacity, transform: `rotate(${angle} ${x} ${y})` }, layer);
 }
 
+// Skin folds are valleys of shade. Drawn as hairlines they read as pen marks beside a
+// painted face, so each is a wider, fainter stroke.
 function crease(layer, d, width = .086, opacity = .42) {
   svg('path', { d, fill: 'none', stroke: 'var(--oc-hand-shade, var(--hero-face-edge-ink))', 'stroke-linecap': 'round',
-    'stroke-width': width, opacity }, layer);
+    'stroke-width': width * 1.5, opacity: typeof opacity === 'number' ? opacity * .5 : `calc(${opacity} * .5)` }, layer);
 }
 
 // A crease catches light on the far lip and fades to a point at either
 // end. Use the same curve for the light and dark sides of the fold.
 function furrow(layer, d, opacity) {
-  svg('path', { d, transform:'translate(0 .105)', fill:'#ffdcad', opacity:opacity*.66 }, layer);
-  svg('path', { d, fill:'#56241b', opacity }, layer);
+  svg('path', { d, transform:'translate(0 .105)', fill:'#ffdcad', opacity:opacity*.4 }, layer);
+  svg('path', { d, fill:'var(--oc-hand-shade, #56241b)', opacity:opacity*.62 }, layer);
 }
 
 function anatomy({ defs, prefix, gradient, halo }) {
@@ -94,10 +96,10 @@ function anatomy({ defs, prefix, gradient, halo }) {
 
   // Light across a rounded digit. The cuticle and the folds sit above
   // this base, so the lighting remains continuous as they roll away.
+  // The same on both sides: which side is lit is the key light's to say (relief, below).
   const cylinder = gradient('linearGradient','finger',{x1:0,x2:1,y1:0,y2:0},[
-    [0,'var(--hero-skin-shadow)'], [.12,'var(--oc-hand-shade, var(--hero-skin-shadow))',.42],
-    [.35,'var(--oc-hand-tone)'], [.65,'var(--oc-hand-pad, var(--hero-skin-light))'],
-    [.82,'var(--oc-hand-tone)'], [1,'var(--hero-skin-shadow)'],
+    [0,'var(--oc-hand-mid)'], [.2,'var(--oc-hand-tone)'], [.5,'var(--oc-hand-pad, var(--hero-skin-light))'],
+    [.8,'var(--oc-hand-tone)'], [1,'var(--oc-hand-mid)'],
   ]);
   // Fade the start of each rounded surface into the web. A hard cut
   // at the joint would leave a visible arc across the palm in profile.
@@ -110,8 +112,16 @@ function anatomy({ defs, prefix, gradient, halo }) {
     svg('rect',{width:1,height:1,fill},mask);
     return 'url(#'+mask.id+')';
   }
-  return { light, shade, flush, rim, skin, cylinder, nail, fold, pores, knuckle, pulp,
+  return { light, shade, flush, rim, skin, cylinder, nail, fold, pores, knuckle, pulp, defs, prefix,
     blend:fade('root',0,.34), thumbBlend:fade('saddle',.22,.62) };
+}
+
+// The key light across the hand: `x` is how far it comes from the side the thumb is on in a palm
+// view (-1 to 1). Relief drawn for light from that side is mirrored to follow it, and fades as
+// the light comes round to fall along the fingers, where neither side is the lit one.
+function lit(relief, x, axis = 0) {
+  relief.setAttribute('transform', x < 0 ? `translate(${2 * axis} 0) scale(-1 1)` : '');
+  opacity(relief, 1.7 * Math.abs(x));
 }
 
 function palmHeel(layer, {shade, light, flush}) {
@@ -169,24 +179,27 @@ const move = (layer,x,y,sx=1,sy=1) => layer.setAttribute('transform',`translate(
 function digit(layer, art, index) {
   const {shade,light,flush} = art;
   const root = group(layer);
-  pad(root, shade, -1.18, 2.21, 1.18, 4.73, .36);
   svg('path',{d:'M-1.21 -.47Q-1.5 2.03 -1.21 5.13Q-1.16 6.58 -1.1 9.68C-1.12 11.75 1.14 11.75 1.1 9.67Q1.1 7.2 1.23 5Q1.47 1.21 1.21 -.47Q.11 -2.28 -1.21 -.47',
     fill:art.cylinder,mask:art.blend},root);
-  pad(root,shade,-1.16,5.76,.69,7.06,.46);
-  pad(root,shade,-.66,3.21,.66,1.68,.2);
-  pad(root,shade,-.68,7.91,.48,1.23,.23);
+  // A finger is a rounded form: a shaded side, a lit side and a thin bright edge. Drawn here
+  // for light from +x, and turned to the key light by `lit`.
+  const relief = group(root);
+  pad(relief, shade, -1.18, 2.21, 1.18, 4.73, .3);
+  pad(relief,shade,-1.16,5.76,.69,7.06,.5);
+  pad(relief,shade,-.66,3.21,.66,1.68,.2);
+  pad(relief,shade,-.68,7.91,.48,1.23,.23);
+  pad(relief,art.rim,.87,9.94,.29,1.02,.5,-8);
+  pad(relief,art.rim,.98,6.16,.2,1.44,.34);
+  pad(relief,art.rim,1.13,2.93,.21,1.71,.42,4);
+  pad(relief,light,.33,2.51,.97,2.19,.4);
+  pad(relief,light,.41,6.19,.85,1.81,.42);
+  pad(relief,light,.53,9.55,.27,.93,.4);
+  pad(relief,light,.62,2.73,.22,1.48,.26);
+  // The pad of the fingertip, whichever way the light falls.
   pad(root,shade,.13,10.95,1.28,.77,.14);
-  pad(root,art.rim,.87,9.94,.29,1.02,.64,-8);
-  pad(root,art.rim,.19,10.88,.69,.3,.49,-14);
-  pad(root,art.rim,.98,6.16,.2,1.44,.41);
-  pad(root,art.rim,1.13,2.93,.21,1.71,.55,4);
-  pad(root,shade,1.29,5.63,.38,6.69,.3);
-  pad(root,light,.33,2.51,.97,2.19,.54);
-  pad(root,light,.41,6.19,.85,1.81,.55);
+  pad(root,art.rim,.19,10.88,.69,.3,.36,-14);
   pad(root,flush,-.18,9.78,1.31,2.08,.35);
-  pad(root,light,.26,10.17,.9,1.18,.64);
-  pad(root,light,.53,9.55,.27,.93,.48);
-  pad(root,light,.62,2.73,.22,1.48,.31);
+  pad(root,light,.26,10.17,.9,1.18,.42);
   crease(root,'M-.79 5.53L-.54 5.61M.48 7.81Q.74 7.82 .86 7.7M-.81 9.54Q-.65 8.91 -.31 8.83', .053, .22);
   const pulp = place(root,art.pulp,0,9.86,4-index*3);
   const joint = (width, length, angle) => {
@@ -242,8 +255,9 @@ function digit(layer, art, index) {
     place(folded,art.knuckle,0,2.02,-4,1.11,.94);
     pad(folded,shade,-1.28,1,.69,3.66,.88);
   }
-  return (frame, c, s) => {
+  return (frame, c, s, light) => {
     root.setAttribute('transform',frame.axis);
+    lit(relief, light);
     // A folded finger shows its dorsal joints above the web.
     const normal = c*(1-2*frame.tuck);
     first(frame.arc,frame.proximal,normal,s,1-.53*frame.tuck);
@@ -311,8 +325,13 @@ function thumb(layer,art) {
   };
 }
 
+// Each hand has a light ramp of its own, since each turns its own way to the light.
+let forms = 0;
+
 function renderHand(layer,art) {
   const {shade,light} = art;
+  // The detail starts from the skin itself, so what is laid over it can blend with it.
+  svg('rect',{x:-14,y:-6,width:28,height:34,fill:art.skin},layer);
   pad(layer,shade,0,.25,7.38,3.93,.73);
   pad(layer,light,-1,4.63,5.24,7.03,.23);
   pad(layer,light,-4.1,7.67,1.12,4.78,.29,12);
@@ -335,18 +354,46 @@ function renderHand(layer,art) {
     fingers.push(digit(layer,art,i));
   }
   const oppose = thumb(layer,art);
+  // A palm is paler than the back of its hand, and far paler on dark skin (--oc-hand-palm
+  // carries how much). It brightens the whole palm side in proportion as it turns into view,
+  // so the creases stay as dark against it as they were (.oc-hand-paler).
+  const paler = svg('rect',{class:'oc-hand-paler',x:-14,y:-6,width:28,height:34,opacity:0},layer);
+  // The hand as one form in the key light: a lit side, and a shaded side as deep as a cheek's.
+  const ramp = svg('linearGradient',{id:art.prefix+'hand-form-'+ ++forms,gradientUnits:'userSpaceOnUse'},art.defs);
+  svg('stop',{offset:0,'stop-color':'var(--oc-hand-rim, var(--hero-skin-highlight))','stop-opacity':.16},ramp);
+  svg('stop',{offset:.36,'stop-color':'var(--oc-hand-shade, var(--hero-skin-shadow))','stop-opacity':0},ramp);
+  svg('stop',{offset:1,'stop-color':'var(--oc-hand-shade, var(--hero-skin-shadow))','stop-opacity':.5},ramp);
+  svg('rect',{x:-14,y:-6,width:28,height:34,fill:'url(#'+ramp.id+')'},layer);
   svg('rect',{x:-14,y:-6,width:28,height:34,fill:'url(#'+art.pores.id+')'},layer);
-  return frame => {
+  let frame, across = 0;
+  const draw = () => {
     const {c,s} = frame;
     opacity(back,-c);
     opacity(palm,c);
+    opacity(paler,c);
     opacity(profile,s*s);
     move(palm,0,0,frame.palm/6.19,1);
     frame.fingers.forEach((joint,i)=>{
-      fingers[i](joint,c,s);
+      fingers[i](joint,c,s,across);
       tendons[i].setAttribute('transform',`translate(${joint.x} ${joint.height}) rotate(${-joint.x*3.42})`);
     });
     oppose(frame);
+  };
+  return {
+    redraw(next) { frame = next; draw(); },
+    /** Turn the light to come from `direction`, a vector in the hand's own frame. */
+    relight([x,y]) {
+      const far = Math.hypot(x,y) || 1;
+      const [lx,ly] = [x/far,y/far];
+      // From the lit edge of the hand, through the middle of the palm, to the far edge.
+      for (const [end,sign] of [[1,1],[2,-1]]) {
+        ramp.setAttribute('x'+end,(sign*9.5*lx).toFixed(2));
+        ramp.setAttribute('y'+end,(11+sign*9.5*ly).toFixed(2));
+      }
+      if (lx === across) return;
+      across = lx;
+      if (frame) draw();
+    },
   };
 }
 
@@ -359,7 +406,7 @@ export function detailHands(figure, paint = castPaint(figure)) {
   figure.style.setProperty('--oc-hand-skin',art.skin);
   function surface(side) {
     const home = window.OperaCast.REST[side<0 ? 'leftGrip' : 'rightGrip'];
-    let previous, lastRoll, lastShape, lastCount, redraw;
+    let previous, lastRoll, lastShape, lastCount, hand, light = [.6,-.8];
     function flex(grip=home,roll=1,shape,count=1) {
       const step = Math.round(128*Math.max(0,Math.min(1,grip)));
       if (previous===step && lastRoll===roll && lastShape===shape && lastCount===count) return;
@@ -368,12 +415,20 @@ export function detailHands(figure, paint = castPaint(figure)) {
       previous = step;
       lastRoll = roll;
       const frame = handFrame(shape,step/128,roll,count);
-      redraw(frame);
+      hand.redraw(frame);
       return frame.fill;
     }
     return [{
       fill:handFrame('rest',home,0).fill, scale:handScale, flex,
-      detail(layer) { redraw = renderHand(layer,art); },
+      detail(layer) {
+        hand = renderHand(layer,art);
+        hand.relight(light);
+      },
+      /** The cast's key light as this hand sees it (opera-cast.js turns it with the wrist). */
+      aim(direction) {
+        light = direction;
+        hand?.relight(light);
+      },
     }];
   }
   figure.handSurfaces = new Map(['rest','flat','open','point'].map(shape => [shape, surface]));

@@ -5,8 +5,7 @@
 {% if backdrop %}
   <img class="interview-stage__set" alt="" data-stage-src="{{ backdrop | relative_url | escape }}"
     {% if include.scene.fallback %}data-stage-fallback="{{ include.scene.fallback | relative_url | escape }}"{% endif %}
-    {% if page.animated_backdrops contains backdrop %}data-scenery-art{% endif %}
-    {% if include.scene.lighting %}data-lighting="{{ include.scene.lighting | escape }}"{% endif %} decoding="async">
+    {% if page.animated_backdrops contains backdrop %}data-scenery-art{% endif %} decoding="async">
 {% endif %}
 {% include stakeholder-interview-motion.html backdrop=backdrop %}
 <div class="interview-stage__setting">

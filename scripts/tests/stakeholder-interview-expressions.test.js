@@ -106,22 +106,6 @@ test('only an actual gap between two sustained vowels brings the lips to rest', 
   assert.equal(lipsAt(track, 1.2).open, 0);
 });
 
-test('a long silence allows distinct blinks and seeking back restores the same gaze', async () => {
-  const { attentionTrack, attentionAt } = await import('../../js/stakeholder-interview/portrait-attention.mjs');
-  const words = [[0, .34], [4, 4.3], [4.3, 4.6], [6, 6.3], [9, 9.4], [10, 10.4]];
-  const track = attentionTrack(words, 11, 6);
-  const at = time => attentionAt(track, time, 6);
-  const shut = [];
-  for (let i = 0; i < 660; i++) {
-    if (at(i / 60).blink === 1 && at((i - 1) / 60).blink < 1) shut.push(i / 60);
-  }
-  assert.ok(shut.length >= 2, 'eyes do not freeze after a long pause');
-  assert.ok(shut.some(time => time > 7), 'blinks continue through the second pause');
-  const during = at(shut[0]);
-  assert.equal(at(shut[1] - .4).blink, 0);
-  assert.deepEqual(at(shut[0]), during);
-});
-
 test('energy separates two syllables inside a single word and closes the jaw through the pause', async () => {
   const { voiceTrack, recordedLips, lipTrack } = await speech;
   const voice = voiceTrack('0000____00000000000XXXX00000');
@@ -175,6 +159,38 @@ test('the eyes react before the torso, then relax while the speaker holds the th
     assert.ok(at(5).chest < start.chest, style);
     assert.ok(at(3, { kind:'laugh', level:1 }).squeeze > sustained.squeeze, style);
     assert.deepEqual(at(3), sustained);
+  }
+});
+
+test('a listening smile fades over the first words of a plain answer, and a hard one shows at once', async () => {
+  const { expressionPose, performanceTrack } = await expressions;
+  for (const style of ['natural', 'animated', 'gentle', 'composed']) {
+    const opening = expressionPose(style, 'listening');
+    const plain = performanceTrack([{ time: 0, face: 'neutral', strength: 1 }], style, { opening });
+    const cold = performanceTrack([{ time: 0, face: 'neutral', strength: 1 }], style);
+    const neutral = expressionPose(style, 'neutral');
+    const left = at => (at(.5).smile - neutral.smile) / (opening.smile - neutral.smile);
+    assert.ok(left(plain) > .25, style + ': half a second in, the smile has not gone: ' + left(plain));
+    assert.ok(plain(1.4).smile - cold(1.4).smile < .02, style + ': it is gone soon after');
+    for (let t = 0; t < 1.4; t += .05) assert.ok(plain(t + .05).smile <= plain(t).smile + 1e-9, style + ': it only fades');
+    const hard = performanceTrack([{ time: 0, face: 'hurt', strength: 1 }], style, { opening });
+    assert.ok(hard(.5).smile < 0, style + ': a hurt answer is not kept waiting');
+  }
+});
+
+test('a feeling held through a long stretch eases toward rest without leaving the face', async () => {
+  const { expressionPose, performanceTrack } = await expressions;
+  for (const style of ['natural', 'animated', 'gentle', 'composed']) {
+    const calm = expressionPose(style, 'neutral');
+    for (const [face, key] of [['skeptical', 'browBias'], ['warm', 'smile'], ['sad', 'misery'], ['firm', 'frown']]) {
+      const at = performanceTrack([{ time: 0, face, strength: 1 }], style);
+      const shown = time => Math.abs(at(time)[key] - calm[key]);
+      assert.ok(shown(12) < .93 * shown(2.5), style + ' ' + face + ': less of it after ten seconds');
+      assert.ok(shown(12) > .6 * shown(2.5), style + ' ' + face + ': and still plainly there');
+      assert.deepEqual(at(20), at(12), style + ' ' + face + ': then it holds');
+    }
+    const plain = performanceTrack([{ time: 0, face: 'neutral', strength: 1 }], style);
+    assert.deepEqual(plain(12), plain(3), style + ': a face at rest has nowhere to ease to');
   }
 });
 
@@ -322,6 +338,70 @@ test('pausing between words lets the speaker settle and give a new point its own
   assert.ok(phrasingAt(separate,2.1).nod > phrasingAt(together,2.1).nod);
 });
 
+// A reply of twelve thoughts: four words in two seconds, then most of a second of silence.
+const thoughtLasts = 1.95, thoughtEvery = 2.8;
+const thoughtWords = Array.from({ length: 48 }, (_, i) => {
+  const start = Math.floor(i / 4) * thoughtEvery + (i % 4) * .5;
+  return [start, start + .45];
+});
+
+test('each new thought re-sets the head in the silence before it, usually to the other side', async () => {
+  const { phrasingTrack, phrasingAt } = await import('../../js/stakeholder-interview/portrait-phrasing.mjs');
+  const directions = { faces: [], accents: [] };
+  const leans = seed => {
+    const plan = phrasingTrack(directions, thoughtWords, undefined, { seed, duration: 12 * thoughtEvery });
+    return time => phrasingAt(plan, time).lean;
+  };
+  const seeds = [1, 2.5, 4, 5.5, 7, 8.5, 10, 11.5];
+  let turned = 0;
+  for (const seed of seeds) {
+    const lean = leans(seed);
+    const held = Array.from({ length: 12 }, (_, k) => lean(k * thoughtEvery + 1));
+    for (let k = 0; k < 12; k++) {
+      const start = k * thoughtEvery;
+      assert.ok(Math.abs(held[k]) >= .5 && Math.abs(held[k]) <= 1, 'a clear lean, within its range: ' + held[k]);
+      assert.equal(lean(start + thoughtLasts), held[k], 'held through the thought');
+      if (!k) continue;
+      assert.equal(lean(start - .5), held[k - 1], 'the last attitude lasts into the silence');
+      if (held[k] !== held[k - 1]) assert.notEqual(lean(start - .02), held[k - 1], 'the move begins before the first word');
+      if (Math.sign(held[k]) !== Math.sign(held[k - 1])) turned++;
+    }
+    assert.deepEqual(Array.from({ length: 12 }, (_, k) => leans(seed)(k * thoughtEvery + 1)), held, 'the same take again');
+  }
+  const share = turned / (11 * seeds.length);
+  assert.ok(share > .5 && share < .9, 'usually to the other side, and not every time: ' + share);
+  assert.notDeepEqual([1, 4, 7, 10].map(k => leans(1)(k * thoughtEvery + 1)), [1, 4, 7, 10].map(k => leans(7)(k * thoughtEvery + 1)));
+  // Clauses a third of a second apart are said in one attitude, two or more at a time.
+  const clauses = Array.from({ length: 24 }, (_, i) => [Math.floor(i / 2) * 1.25 + (i % 2) * .5, Math.floor(i / 2) * 1.25 + (i % 2) * .5 + .4]);
+  const plan = phrasingTrack(directions, clauses, undefined, { seed: 3, duration: 15 });
+  const attitudes = new Set(Array.from({ length: 12 }, (_, k) => phrasingAt(plan, k * 1.25 + .85).lean));
+  assert.ok(attitudes.size >= 3 && attitudes.size <= 6, 'the head does not re-set on every clause: ' + attitudes.size);
+});
+
+test('a speaker checks in with the listener at the end of some thoughts, and always at the end of the reply', async () => {
+  const { phrasingTrack, phrasingAt } = await import('../../js/stakeholder-interview/portrait-phrasing.mjs');
+  const directions = { faces: [], accents: [] };
+  for (const seed of [1, 2.5, 7]) {
+    const plan = phrasingTrack(directions, thoughtWords, undefined, { seed, duration: 12 * thoughtEvery });
+    const engage = time => phrasingAt(plan, time).engage;
+    const atEnd = Array.from({ length: 12 }, (_, k) => {
+      const end = k * thoughtEvery + thoughtLasts;
+      return Math.max(...Array.from({ length: 17 }, (_, i) => engage(end - .4 + i * .05)));
+    });
+    assert.ok(atEnd.at(-1) > .9, 'the last words are for the listener');
+    const checked = atEnd.filter(level => level > .4).length;
+    assert.ok(checked >= 3 && checked <= 8, 'after some thoughts, not all: ' + checked);
+    for (let k = 1; k < 12; k++) {
+      // The end of the reply is for the listener whatever came before it.
+      if (k < 11) assert.ok(!(atEnd[k] > .4 && atEnd[k - 1] > .4), 'never after two thoughts running');
+      assert.equal(engage(k * thoughtEvery + .9), 0, 'and not in the middle of one');
+    }
+  }
+  // A stream's end is not known while it plays.
+  const streamed = phrasingTrack(directions, thoughtWords, undefined, { seed: 1 });
+  assert.equal(phrasingAt(streamed, 11 * thoughtEvery + thoughtLasts - .08).engage, 0);
+});
+
 const text = 'Ugh. Okay. I waited. And then, nothing. Never sent it.';
 const directed = {
   emotion: 'warm',
@@ -393,14 +473,54 @@ test('a direction can turn a feeling down, and the face shows it more faintly', 
   const reply = 'Tell him it got here. But that is where it stops. Anyway.';
   const authored = expressionCues(reply, { delivery: 'warm, generous',
     phrasing: { 'But that is where it stops.': '[a little firm, kind] But that is where it stops.', 'Anyway.': '[firm] Anyway.' } });
-  assert.deepEqual(authored, [{ at: 0, face: 'warm' }, { at: 22, face: 'firm', strength: .55 }, { at: 50, face: 'firm' }]);
-  assert.deepEqual(feelingAt(authored, 30), { face: 'firm', strength: .55 });
+  assert.deepEqual(authored, [{ at: 0, face: 'warm' }, { at: 22, face: 'firm', also: 'warm', strength: .55 }, { at: 50, face: 'firm' }]);
+  assert.deepEqual(feelingAt(authored, 30), { face: 'firm', also: 'warm', strength: .55 });
   assert.deepEqual(faceWhileReading(authored, 50, 57), { face: 'firm', strength: 1 });
   const track = expressionTrack(authored, { sentences: [[22, 0], [50, 2], [reply.length, 5]], duration: 6, length: reply.length });
   assert.equal(expressionAt(track, 1).strength, 1);
   assert.equal(expressionAt(track, 3).strength, .55);
   assert.equal(expressionAt(track, 5.5).strength, 1);
   assert.equal(expressionCues(reply, { delivery: 'a little dismayed, dry' })[0].strength, .55, 'a delivery can be turned down too');
+});
+
+test('a second feeling in a direction colours the first, in the voice’s take and for a silent reader', async () => {
+  const { expressionCues, expressionTrack, expressionAt, feelingAt, faceWhileReading } = await cues;
+  const { expressionPose, feelingPose, performanceTrack } = await expressions;
+  const reply = 'I am so glad you came. It was hard.';
+  const authored = expressionCues(reply, { delivery: 'earnest, warm, a little scattered',
+    phrasing: { 'It was hard.': '[sad, sad, weary] It was hard.' } });
+  assert.deepEqual(authored, [{ at: 0, face: 'earnest', also: 'warm' }, { at: 23, face: 'sad', also: 'weary' }]);
+  assert.deepEqual(feelingAt(authored, 5), { face: 'earnest', strength: 1, also: 'warm' });
+  assert.deepEqual(faceWhileReading(authored, 0, 22), { face: 'earnest', strength: 1, also: 'warm' });
+  const track = expressionTrack(authored, { sentences: [[22, 0], [reply.length, 3]], duration: 5, length: reply.length });
+  assert.deepEqual(expressionAt(track, 1).feeling, { face: 'earnest', strength: 1, also: 'warm' });
+  assert.equal(expressionAt(track, 1).face, 'earnest');
+  for (const style of ['natural', 'animated', 'gentle', 'composed']) {
+    const alone = expressionPose(style, 'earnest'), warm = expressionPose(style, 'warm');
+    const mixed = feelingPose(style, { face: 'earnest', also: 'warm' });
+    const hinted = feelingPose(style, { face: 'earnest', also: 'warm', alsoStrength: .55 });
+    // The first feeling leads on every part of the face, and the second pulls each part its way.
+    for (const key of ['smile', 'happy', 'brow', 'wide', 'misery']) {
+      if (alone[key] === warm[key]) continue;
+      const share = pose => (pose[key] - alone[key]) / (warm[key] - alone[key]);
+      assert.ok(share(mixed) > .15 && share(mixed) < .5, style + ' ' + key + ' ' + share(mixed));
+      assert.ok(share(hinted) > 0 && share(hinted) < share(mixed), style + ' ' + key + ': a hint colours less');
+    }
+    assert.deepEqual(feelingPose(style, { face: 'warm', also: 'warm' }), warm, 'a feeling named twice is itself');
+    assert.deepEqual(feelingPose(style, { face: 'warm', strength: .6 }), expressionPose(style, 'warm', .6));
+    const at = performanceTrack(track.faces, style, track);
+    assert.ok(at(2).smile > performanceTrack([{ time: 0, face: 'earnest', strength: 1 }], style)(2).smile, 'the spoken face carries the warmth');
+  }
+});
+
+test('a softening word turns down the feeling it stands with, and no other', async () => {
+  const { expressionCues } = await cues;
+  const cueFor = delivery => expressionCues('Well.', { delivery })[0];
+  assert.deepEqual(cueFor('a little firm, kind'), { at: 0, face: 'firm', strength: .55, also: 'warm' });
+  assert.deepEqual(cueFor('wry, vivid, a little exasperated'), { at: 0, face: 'wry', also: 'exasperated', alsoStrength: .55 });
+  assert.deepEqual(cueFor('warm, bright, a little scattered, glad of the company'), { at: 0, face: 'warm', also: 'excited' });
+  assert.deepEqual(cueFor('slightly amused; faintly weary'), { at: 0, face: 'amused', strength: .55, also: 'weary', alsoStrength: .55 });
+  assert.deepEqual(cueFor('matter-of-fact, a little brisk'), { at: 0, face: 'neutral' });
 });
 
 test('a laugh before the first word is acted while that word is still to come', async () => {

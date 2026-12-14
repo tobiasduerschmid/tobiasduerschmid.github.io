@@ -73,23 +73,24 @@ function flightJacket(front, back, {gradient, panel, contact}) {
 function fleece(front, back, {gradient, panel, contact}) {
   const cords = front.querySelectorAll('.oc-eyelet,.oc-eyelet ~ *');
   front.replaceChildren();
-  const lining = gradient('lining', [63, 73, 97, 73], [[0, cloth], [.27, dark], [.5, shade], [.78, dark], [1, cloth]]);
-  path(back, 'M62 83Q63 69 72 67Q88 65 95 72L98 82Q83 89 62 83Z', lining);
+  // The hood lies down the back. From the front its rolled rim rises from each
+  // shoulder to the nape, with a strip of shaded lining between rim and neck.
+  const lining = gradient('lining', [66, 73, 94, 73], [[0, dark], [.2, shade], [.5, shade], [.8, shade], [1, dark]]);
+  path(back, 'M61.4 83.9C63 79.6 65.9 75.5 69.6 72.6C73 70.9 87 70.9 90.4 72.6C94.1 75.5 97 79.6 98.6 83.9Q80 89 61.4 83.9Z', lining);
   // Keep a sliver of the inner rib visible as the chin rises.
-  path(front, 'M71 76.6Q80 82.4 89 76.6L88 82L80 85L72 82Z', shade);
-  seam(front, 'M72 77.9Q80 82.9 88 77.9', cloth, .22, .8);
-  // One half of the hood has slipped lower on the shoulder. A second
-  // compressed fold catches the light just above the drawstring channel.
-  const left = 'M79.8 85.7C75.6 83 68.7 80.8 69.8 72.3Q70 68.6 73.5 66C67.5 65.7 61.5 69.5 61.3 74.7C58.7 76.4 59.8 80 58.7 82Q61.3 85.5 66 86Q72.8 86 79.8 85.7Z';
-  const right = 'M80 85.7Q89 79 89.2 71Q89 68.2 86.7 66.8C90.2 66.1 94.3 68.3 96.6 72.5Q99 73.4 99.7 78Q102.5 79.1 102 82.6C98.9 85.1 88.5 87.3 80 85.7Z';
-  panel(front, left, gradient('left', [60, 74, 73, 81], [[0, dark], [.24, cloth], [.47, light], [.63, cloth], [.8, dark], [1, shade]]));
-  panel(front, right, gradient('right', [89, 77, 99.7, 80], [[0, shade], [.19, dark], [.57, cloth], [.79, light], [1, dark]]));
-  const valley = gradient('valley', [67, 70, 71, 78], [[0, dark], [.32, cloth], [.64, shade], [1, dark]]);
-  path(front, 'M59 81.8C61.5 77.8 66 77.6 69.2 73.7Q65.6 80.2 59 81.8Z', valley, .62);
-  path(front, 'M61.3 74.7Q67 72.6 70 68C67.6 72.9 65.2 74.7 61.3 74.7Z', shade, .32);
-  path(front, 'M61.3 76.3Q67 74.5 68.3 71.8Q67 75.8 61.3 76.3Z', rim, .23);
-  path(front, 'M99.8 78.2Q94.3 77.3 91.6 71.3Q95 75.5 99.8 78.2Z', dark, .61);
-  path(front, 'M89.2 74.6Q93 80.8 101.5 81C94 81.8 90.1 79.6 89.2 74.6Z', shade, .36);
+  path(front, 'M71.6 77.4Q80 82.8 88.4 77.4L88 82.4L80 85.2L72 82.4Z', shade);
+  seam(front, 'M72.4 78.5Q80 83.2 87.6 78.5', cloth, .22, .8);
+  // Each side of the rim is a crescent, thickest over the collarbone. One
+  // half has slipped a little lower on the shoulder.
+  const left = 'M71.9 71.8C67.4 73 63 76.6 61.2 81.6Q60.8 83.4 62.6 84.5C66 85.9 69.6 85.2 72.5 83.6C71.3 79.8 71.1 75.6 71.9 71.8Z';
+  const right = 'M88.1 72.3C92.6 73.4 97 77 98.9 82Q99.3 83.8 97.5 84.9C94.1 86.2 90.5 85.5 87.6 83.8C88.8 80.1 88.9 76 88.1 72.3Z';
+  panel(front, left, gradient('left', [60, 76, 72.5, 81.5], [[0, dark], [.2, cloth], [.44, light], [.62, cloth], [.84, dark], [1, shade]]));
+  panel(front, right, gradient('right', [87.5, 81.5, 100, 76.5], [[0, shade], [.2, dark], [.5, cloth], [.76, light], [1, dark]]));
+  // The rim turns over at its top edge and sinks toward the neck.
+  path(front, 'M71.9 71.8C67.4 73 63 76.6 61.2 81.6C63.6 77.8 67 75.2 71.5 73.9Z', rim, .26);
+  path(front, 'M88.1 72.3C92.6 73.4 97 77 98.9 82C96.5 78.2 93 75.6 88.5 74.4Z', rim, .16);
+  path(front, 'M71.9 71.8C71.1 75.6 71.3 79.8 72.5 83.6C70.2 80.4 69.5 76 71.9 71.8Z', shade, .42);
+  path(front, 'M88.1 72.3C88.9 76 88.8 80.1 87.6 83.8C89.9 80.6 90.5 76.4 88.1 72.3Z', shade, .5);
   const edge = 'M60.6 81.8C68.7 80.3 69 76 71.8 78.1C75 80.9 78 81.8 80.2 81.9Q85.6 80.4 88 77.6C90 76 91.6 81.4 101 82.4C95.7 86.4 88.3 84.2 82.1 87.6Q80 88.8 77.3 87.5C71.7 85.8 64 86.7 60.6 81.8Z';
   contact(edge);
   panel(front, edge, gradient('roll', [64, 80, 97, 80], [[0, dark], [.14, light], [.3, cloth], [.47, dark], [.55, shade], [.66, cloth], [.8, light], [1, dark]]));

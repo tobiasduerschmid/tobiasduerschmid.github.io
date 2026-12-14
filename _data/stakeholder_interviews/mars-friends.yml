@@ -105,22 +105,7 @@ stakeholders:
       backdrop: /assets/stakeholder-interviews/scenes/earth-kitchen.svg
       fallback: /assets/stakeholder-interviews/scenes/opening/seattle-breakfast/vector.svg
     role: Friend on Earth
-    cast: casual-hoodie
-    portrait: /assets/stakeholder-interviews/cast/ari.webp
-    portraitMaterial: ari
-    expressionStyle: animated
-    face:
-      appearance:
-        skin: '#d4a183'
-        hairColor: '#52372f'
-        eyeColor: '#566445'
-        headStyle: soft-square
-        hairStyle: clean-taper
-        eyebrowStyle: full-straight
-        eyeShape: relaxed-almond
-        noseShape: prominent-straight
-        mouthStyle: closed-smile
-        facialHair: trimmed-beard
+    character: ari
     voice: drama3-jules
     introEmotion: warm
     intro: Hey, I'm Ari. You've caught me in my kitchen in Seattle. I've got coffee, and I've burnt the toast again, so, normal morning. Noor says you're the people building the new messaging thing? I'm so glad that you'll help me keep our breakfasts. Breakfasts with Noor are the best part of my week. Ask me whatever you need to know.
@@ -571,24 +556,7 @@ stakeholders:
       backdrop: /assets/stakeholder-interviews/scenes/mars-friends.svg
       fallback: /assets/stakeholder-interviews/scenes/opening/habitat-breakfast/vector.svg
     role: Astronaut on Mars
-    cast: flight-crew
-    portrait: /assets/stakeholder-interviews/cast/noor.webp
-    portraitMaterial: noor
-    expressionStyle: gentle
-    face:
-      appearance:
-        blushStyle: subtle
-        skin: '#87573f'
-        hairColor: '#342829'
-        eyeColor: '#493328'
-        headStyle: high-cheek-oval
-        hairStyle: curly-bob
-        eyebrowStyle: soft-arched
-        eyeShape: soft-almond
-        eyelashStyle: short-soft
-        noseShape: medium-broad-soft-tip
-        mouthStyle: warm-smile
-        faceFeature: soft-dimples
+    character: noor
     voice: drama3-mira
     introEmotion: warm
     intro: Hello from Mars. Noor here. I'm ready for your questions. I've got some good, warm tea, so I'm in no hurry. Ask about the breakfasts if you like. I expect Ari's told you I owe him one.
@@ -1114,27 +1082,12 @@ stakeholders:
     scene:
       location: 'Space station in **Mars** orbit'
       lighting: orbit
+      # The relay diagram fills the left of the picture. An open hand has room on the right.
+      shot: {hands: right}
       backdrop: /assets/stakeholder-interviews/scenes/mars-orbital-station.svg
       fallback: /assets/stakeholder-interviews/scenes/opening/orbital-relay/vector.svg
     role: Orbital relay steward
-    cast: flight-crew
-    portrait: /assets/stakeholder-interviews/cast/val.webp
-    portraitMaterial: val
-    expressionStyle: composed
-    face:
-      appearance:
-        eyelashStyle: short-soft
-        skin: '#b78965'
-        hairColor: '#897e79'
-        eyeColor: '#524030'
-        headStyle: long-tapered-jaw
-        hairStyle: loose-waves
-        eyebrowStyle: soft-arched
-        eyeShape: soft-single-eyelid
-        noseShape: soft-low-bridge
-        mouthStyle: warm-smile
-        faceFeature: smile-lines
-      accessories: [wireframe-glasses]
+    character: val
     voice: drama3-ren
     introEmotion: neutral
     intro: Hi, Val here, on the relay station. I look after the relay that carries people's messages. I should say up front, it carries them by itself. Nobody up here reads messages or passes them along.
@@ -1142,6 +1095,9 @@ stakeholders:
     introPhrasing:
       "it carries them by itself.": "[matter-of-fact] it carries them <emphasis>by itself</emphasis>."
       "Nobody up here reads messages or passes them along.": "[earnest] <emphasis>Nobody</emphasis> up here reads messages or passes them along."
+    # A plain speaker still greets the people she is meeting.
+    introExpressions:
+      "Hi, Val here,": {face: warm, strength: 0.8, focus: connect}
     turns:
       # Two ways to begin
       - id: val-shift

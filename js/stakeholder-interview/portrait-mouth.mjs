@@ -13,9 +13,12 @@ export function lipPose(mood, speech, width) {
   const tension = clamp(-smile + .22 * misery);
   const open = clamp(speech);
   const purse = clamp((1 - width) * 5 + mood.round * .45);
+  // Lips pressed together roll inward and thin, the way resolve or a held-back word shows.
+  // Speech parts them again.
+  const press = clamp(mood.press || 0) * (1 - clamp(4 * open));
   // Rounding draws both corners forward and releases the cheek pull.
   // Carrying the full smile through a rounded vowel makes a sharp V.
-  const span = .98 + .107 * joy * (1-purse) - .045 * tension - .133 * purse + .33 * clamp(width-1);
+  const span = .98 + .107 * joy * (1-purse) - .045 * tension - .133 * purse + .33 * clamp(width-1) - .03 * press;
   const angle = open * .31;
   const drop = 1.44 * Math.sin(angle);
   // At lip contact the cheek can keep lifting while the corners stop
@@ -25,10 +28,10 @@ export function lipPose(mood, speech, width) {
   // A knowing smile can favor one corner without pulling up the whole
   // brow. Keep both corners on the same arc through a rounded syllable.
   const offset = (.012 + .103 * browBias + .108 * (mood.cornerBias || 0) + .023 * happy) * (1-.63*purse);
-  const corners = -.025 - lift + .24 * drop;
-  const upper = -(.225 + .19*joy*(1-purse)) * drop - .04 * joy + .017 * purse;
+  const corners = -.025 - lift + .24 * drop + .02 * press;
+  const upper = -(.225 + .19*joy*(1-purse)) * drop - .04 * joy * (1 - .6 * press) + .017 * purse;
   const lower = upper + drop;
-  return {span, upper, lower, left: corners + offset, right: corners - offset, purse, joy};
+  return {span, upper, lower, left: corners + offset, right: corners - offset, purse, joy, press};
 }
 
 function rim({span, left, right, purse}, middle) {
@@ -56,7 +59,7 @@ function lipSurface({defs, prefix, map}, parent, name, direction, panels) {
   return (pose, cy, curve) => {
     const {span,left,right,purse} = pose;
     edge.setAttribute('d', curve.forward + 'H1.65V' + direction * 1.45 + 'H-1.65V' + left + 'Z');
-    const thickness = 1 + .08 * purse - .07 * pose.joy;
+    const thickness = 1 + .08 * purse - .07 * pose.joy - .2 * pose.press;
     const matrix = (slope,y) => 'matrix(' + [span,slope,0,thickness,0,y].map(round).join(' ') + ')';
     surfaces[0].setAttribute('transform', matrix(0,cy));
     for (const [i,side] of [-1,1].entries()) {

@@ -35,9 +35,9 @@ function materials(figure, fleece, tailored) {
     patternTransform: fleece ? 'rotate(-11) scale(.76)' : 'rotate(28) scale(.72)',
   }, defs);
   svg('path', { d: 'M.2 .4h1.4m.6 0h.7M.9 1.45h.7m.6 0h1.6M.1 2.4h.8m.8 0h1.4M1 3.5h1.3m.5 0h.9',
-    stroke: glint, 'stroke-width': .24, 'stroke-opacity': .18 }, weave);
+    stroke: glint, 'stroke-width': .24, 'stroke-opacity': .1 }, weave);
   svg('path', { d: fleece ? 'M.7 .7l.6 .4M2.1 1.9l.6 .3M2.8 3l.7 .3M.2 2.8l1 .4'
-    : 'M.35 0v4M1.4 0v4M2.35 0v4M3.4 0v4', stroke: shade, 'stroke-width': .24, 'stroke-opacity': .22 }, weave);
+    : 'M.35 0v4M1.4 0v4M2.35 0v4M3.4 0v4', stroke: shade, 'stroke-width': .24, 'stroke-opacity': .12 }, weave);
   // Only instance-specific paint references need to cross into the stylesheet.
   figure.style.setProperty('--mars-band', band);
   figure.style.setProperty('--mars-metal', metal);
@@ -164,13 +164,36 @@ function sleeves(figure, paint) {
   }
 }
 
-export function detailWardrobe(figure, stakeholder) {
+// A character's own colours: the cloth of a shared costume and the skin of the hands.
+// Each is a custom property the cast's stylesheet reads, with the costume's colours as defaults.
+const clothProperties = { cloth: '--oc-cloth', light: '--oc-cloth-light', shade: '--oc-cloth-shade', occlusion: '--oc-occlusion', glint: '--mars-glint' };
+const handProperties = { tone: '--oc-hand-tone', pad: '--oc-hand-pad', light: '--oc-hand-light', rim: '--oc-hand-rim', shade: '--oc-hand-shade',
+  mid: '--oc-hand-mid', flush: '--oc-hand-flush', palm: '--oc-hand-palm', lines: '--oc-hand-lines', veins: '--oc-hand-veins' };
+
+function tint(figure, properties, colours) {
+  for (const [name, value] of Object.entries(colours ?? {})) {
+    if (properties[name]) figure.style.setProperty(properties[name], value);
+  }
+}
+
+/** Skin colours for the hands: a sheet's own, or those read from the painted face (portrait-skin.mjs). */
+export function tintHands(figure, colours) {
+  tint(figure, handProperties, colours);
+}
+
+export function detailWardrobe(figure, actor) {
+  tintHands(figure, actor.hands);
   if (!figure.classList.contains('oc-art--close-up') || !figure.classList.contains('oc-art--hero')) return;
-  const fleece = stakeholder.cast === 'casual-hoodie';
-  const crew = stakeholder.cast === 'flight-crew';
+  const fleece = actor.costume === 'casual-hoodie';
+  const crew = actor.costume === 'flight-crew';
   const paint = materials(figure, fleece, fleece || crew);
   if (!paint) return;
-  figure.dataset.interviewCostume = stakeholder.cast;
+  figure.dataset.interviewCostume = actor.costume;
+  tint(figure, clothProperties, actor.palette);
+  if (actor.palette?.body) {
+    figure.dataset.castBody = '';
+    actor.palette.body.forEach((colour, i) => figure.style.setProperty('--cast-body-' + i, colour));
+  }
   chest(figure, paint);
   sleeves(figure, paint);
   if (fleece) hood(figure, paint);

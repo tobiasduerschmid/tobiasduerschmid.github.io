@@ -16,8 +16,11 @@ function audioNotice({ available, dialogue, missing, failed }) {
     : `The recording for ${line} is unavailable. Both lines are available in closed captions.`;
 }
 
-/** Present a stakeholder intro or a complete, individually voiced exchange. */
-export function createInterviewStage(root, media, ended, sceneChanged) {
+/**
+ * Present a stakeholder intro or a complete, individually voiced exchange.
+ * `actors` gives the figure each stakeholder is played by (cast.mjs).
+ */
+export function createInterviewStage(root, media, ended, sceneChanged, actors) {
   const part = name => root.querySelector(`[data-stage-${name}]`);
   const audio = part('audio');
   const play = part('play');
@@ -61,7 +64,17 @@ export function createInterviewStage(root, media, ended, sceneChanged) {
   sceneSize.observe(root.querySelector('.interview-stage__scene'));
   const bylineSize = new ResizeObserver(updateBylineFocus);
   bylineSize.observe(byline);
-  const portrait = createPortrait(part('portrait'), audio);
+  const picture = part('portrait');
+  const portrait = createPortrait(picture, audio);
+  // The scene's light leaves a rim on the figure's edge. A painted close-up carries its own.
+  function lightPicture({material, lighting}) {
+    picture.toggleAttribute('data-painted', Boolean(material));
+    const rim = lighting?.rim;
+    for (const [name, value] of [['--rim-x', rim && rim.offset + 'px'], ['--scene-rim', rim?.color]]) {
+      if (value) picture.style.setProperty(name, value);
+      else picture.style.removeProperty(name);
+    }
+  }
   let pendingScene;
   let visibleScene;
   let playbackState;
@@ -135,7 +148,7 @@ export function createInterviewStage(root, media, ended, sceneChanged) {
   }
 
   function prepare(person, priority) {
-    return Promise.all([settings.prepare(person, priority), portrait.prepare(person, priority)]);
+    return Promise.all([settings.prepare(person, priority), portrait.prepare(actors.get(person), priority)]);
   }
 
   function preload(people, first) {
@@ -150,7 +163,7 @@ export function createInterviewStage(root, media, ended, sceneChanged) {
       marks: media.words?.[recording] ?? [], sentences: media.sentences?.[recording] ?? [] };
     const ready = visibleScene?.person === person
       ? visibleScene
-      : {person, nodes:settings.ready(person), look:portrait.ready(person.face)};
+      : {person, nodes:settings.ready(person), look:portrait.ready(actors.get(person))};
     const request = {person, autoplay, student};
     pendingScene = ready.nodes && ready.look ? undefined : request;
 
@@ -158,7 +171,8 @@ export function createInterviewStage(root, media, ended, sceneChanged) {
       pendingScene = undefined;
       visibleScene = {person, nodes, look};
       const changed = settings.show(nodes);
-      portrait.show(person, text, gesture, emotion, look, expression);
+      lightPicture(actors.get(person));
+      portrait.show(actors.get(person), text, gesture, emotion, look, expression);
       part('name').textContent = person.name;
       part('role').textContent = person.role;
       selectDialogue(person, turnId, request.student, text);

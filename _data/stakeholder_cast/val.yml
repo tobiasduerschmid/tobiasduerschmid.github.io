@@ -1,0 +1,63 @@
+# Val: a composed, exact relay steward, long silver hair over a navy flight jacket.
+# A scenario casts them with `character: val`. The format is described in docs/stakeholder-cast.md.
+thumbnail: /assets/stakeholder-interviews/cast/val.webp
+costume: flight-crew
+# The station's cooler light on the crew jacket.
+palette:
+  cloth: '#2a4564'
+  light: '#739dc0'
+  shade: '#101f35'
+  occlusion: '#040e20'
+  glint: '#c4f2ff'
+  body: ['#446788', '#2b4863', '#1b3445']
+face:
+  appearance:
+    eyelashStyle: short-soft
+    skin: '#b78965'
+    hairColor: '#897e79'
+    eyeColor: '#524030'
+    headStyle: long-tapered-jaw
+    hairStyle: loose-waves
+    eyebrowStyle: soft-arched
+    eyeShape: soft-single-eyelid
+    noseShape: soft-low-bridge
+    mouthStyle: warm-smile
+    faceFeature: smile-lines
+  accessories: [wireframe-glasses]
+persona:
+  style: composed
+build:
+  heads: 7.5
+  neck: {width: .72, length: .31}
+# An older hand: more of its lines and veins show.
+hands:
+  lines: .38
+  veins: .12
+portrait:
+  image: /assets/stakeholder-interviews/cast/materials/val.webp
+  size: [971, 1619]
+  complexion: '#b97955'
+  midline: 500
+  eyeline: 494
+  mouthline: 740
+  chin: 895
+  cheeks: [254, 743]
+  pupils: [395, 604]
+  iris: 21
+  eyelid: [348, 496, 374, 475, 415, 469, 447, 507, 412, 504, 382, 516]
+  lines: 1.15
+  lashes: .65
+  brows:
+    left: [179, 176, 174.5, 175.1, 176.6]
+    right: [178.3, 175.5, 174.5, 175.1, 176.2]
+    temple: 1.4
+  forehead: {crop: .83, top: 164, height: 7, shade: .13}
+  lips: {centre: [502, 743], halfWidth: 100, corners: [.1, .135]}
+  neckSkin: [371, 900, 252, 52]
+  outline: M0 0H971V1057C950 1074 938 1042 918 1027Q940 1062 931 1091Q928 1064 915 1049Q928 1077 919 1085Q916 1067 906 1058C909 1085 894 1104 903 1152Q890 1126 889 1098C880 1133 911 1197 886 1294C875 1342 853 1363 870 1417Q854 1391 858 1360C850 1424 922 1471 874 1579Q889 1531 866 1497C882 1538 859 1596 827 1608Q845 1577 831 1547C815 1506 776 1495 758 1447Q766 1471 795 1511C708 1418 765 1343 784 1281Q800 1212 754 1141Q779 1186 777 1221C765 1123 655 1094 670 938Q665 979 671 1003Q665 973 666 826Q511 968 335 817C348 940 325 1002 304 1037Q324 988 322 960C308 1070 232 1113 211 1190Q222 1159 230 1123C214 1162 173 1184 176 1263C179 1314 217 1374 172 1445Q188 1408 181 1385C177 1481 100 1514 109 1603Q96 1564 120 1508C75 1541 72 1542 69 1594Q64 1557 95 1514C163 1421 55 1301 90 1181Q78 1203 76 1237Q77 1157 121 1051Q102 1070 87 1124Q90 1080 104 1040C76 1078 70 1077 45 1093Q63 1077 76 1046Q56 1079 0 1104Z
+  hairline: M0 0H971V801H675C752 690 792 457 648 395C581 351 561 264 508 225Q366 372 314 402C231 528 247 710 316 801H0Z
+  # Long hair rests on the jacket below this row of the painting and yields as the head moves.
+  # `shade` is the hair in shadow, seen behind the neck.
+  drape: {hinge: 916, shade: '#3f3b3a'}
+  # Fitted wire frames pick up the scene's light on their rims.
+  glasses: wire

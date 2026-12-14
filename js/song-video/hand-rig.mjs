@@ -1,20 +1,24 @@
 // The hand rotates about the forearm, with +Y along the fingers. The
 // cast mirrors the whole arm for left-handed poses. Distances are in
 // local units, in the order little, ring, middle and index.
-// A straight middle finger reaches about 28 figure units from the wrist,
-// just short of the cast's 34-unit face width. Keep the wrist itself the
-// same size as the end of the forearm, including when the hand turns.
+// A straight middle finger is about three quarters of the palm's length and
+// four times as long as it is wide, and the whole hand about as long as the
+// face from chin to hairline. Keep the wrist itself the same size as the end
+// of the forearm, including when the hand turns.
 export const handScale = 1.145;
 const wrist = 4.4 / handScale;
 // Base across the knuckle arch, distance from wrist, spread in degrees,
 // thickness and length. The middle and ring travel as a loose pair.
 const rest = [[-4.22,11.18,-3.5,.87,.69], [-1.86,12.04,-1.8,1,.92], [.67,12.69,-.5,1.08,.99], [3.34,12.32,-4.6,1.03,.89]];
-const flat = [[-4.53,11.72,5.1,.94,.745], [-1.96,12.23,1,1.075,.957], [1.13,12.82,-.4,1.13,1.058], [4.02,12.42,-5.6,1.11,.921]];
-const open = [[-4.61,11.68,6.2,.94,.76], [-1.88,12.41,1.2,1.07,.958], [1.06,12.94,-.7,1.13,1.045], [4.12,12.56,-7.6,1.1,.94]];
-const point = [[-4.42,11.25,4,.91,.71], [-1.94,11.91,3,1.04,.895], [.95,12.32,0,1.11,1], [4.12,13.03,1.4,1.13,1.067]];
+// A talking hand is relaxed: its fingers lie together and converge a little
+// toward the middle one. Spread and straight, the same hand waves, and the
+// gaps between its fingers make each finger look thin.
+const flat = [[-4.3,11.36,2.9,.96,.78], [-1.86,12.2,.8,1.1,.957], [.98,12.82,-.3,1.15,1.058], [3.74,12.42,-3.3,1.13,.921]];
+const open = [[-4.33,11.3,3.1,.97,.795], [-1.82,12.36,.9,1.1,.958], [.95,12.94,-.4,1.16,1.045], [3.78,12.56,-3.8,1.13,.94]];
+const point = [[-4.42,11.25,4,.91,.71], [-1.94,11.91,3,1.04,.895], [.95,12.32,0,1.11,1], [4.12,13.03,1.4,1.16,.99]];
 // Show numbers with the palm forward, straight fingers rising in a
 // shallow fan. Count from the index, leaving the thumb across the palm.
-const counting = [[-4.82,12.03,11,.91,.7],[-2.07,12.55,4.8,1.03,.93],[1.04,12.91,-.4,1.12,1.08],[4.14,12.7,-9.2,1.07,.99]];
+const counting = [[-4.82,12.03,9.5,.99,.63],[-2.07,12.55,4.2,1.11,.83],[1.04,12.91,-.4,1.19,.95],[4.14,12.7,-8,1.15,.88]];
 const poses = {rest, flat, open, point};
 
 const mix = (a,b,t) => a+(b-a)*t;
@@ -138,8 +142,8 @@ function thumbWeb(thumb, tip, index) {
   // edge-on. Wind by the projected order or the web cuts out the skin.
   const gap = tip-index.x;
   const side = Math.sign(gap)*smooth(Math.abs(gap)/5.4);
-  const start = thumb(.77,-.93*side);
-  const near = thumb(.42,-1.42*side);
+  const start = thumb(.71,-.93*side);
+  const near = thumb(.36,-1.42*side);
   const far = index.contour(-.17,1.25*side);
   const end = index.contour(.24,1.07*side);
   const saddle = thumb(.21,0);
@@ -148,25 +152,28 @@ function thumbWeb(thumb, tip, index) {
     : 'M'+knuckle+'L'+end+'C'+far+near+start+'L'+saddle+'Z';
 }
 
+// A thumb is broader than any finger.
+const girth = 1.12;
+
 function thumb(pose,t,grip,c,s,count,index) {
   const folded = pose === point;
   const flat = pose === poses.flat;
   const turn = folded ? smooth((t-.49)/.49) : 0;
-  const span = flat ? 10.27-1.24*grip : 11.26-1.5*grip;
+  const span = flat ? 10.27-1.24*grip : 10.7-1.3*grip;
   const base = (3.47+1.23*turn)*c - 1.65*s;
   const cross = smooth((count-1)/3);
   // Oppose the thumb in depth during the turn, then uncurl it toward
   // the listener. Its pad clears the index in a three-quarter view.
   const opposition = pose === open ? 5.15-3.12*smooth(c) : 5.15;
   const tip = mix(c*mix(6.66-.21*grip,folded?6.3:span,t)-s*opposition,-1.69+.3*grip-1.55*cross,turn);
-  const y = mix(14.51,folded?12.28-1.32*cross:flat?14.52+.42*grip:12.99+.77*grip,t);
-  const {axis} = bone(base,4.71,tip-base,y-4.71,1);
+  const y = mix(14.51,folded?12.28-1.32*cross:flat?14.52+.42*grip:14.2+.5*grip,t);
+  const {axis} = bone(base,4.71,tip-base,y-4.71,girth);
   // The folded thumb lies on top of the palm. Its first metacarpal
   // recedes behind the heel, leaving a smooth outside contour.
   const joint = base - 2.1*turn;
   const arc = (1-turn)*(.68*c+.24*s);
-  const {at,length} = bone(joint,4.71,tip-joint,y-4.71,1-.28*turn,arc);
-  const cap = 1-1.25/length;
+  const {at,length} = bone(joint,4.71,tip-joint,y-4.71,girth*(1-.28*turn),arc);
+  const cap = 1-1.25*girth/length;
   // Bury the root in the rounded heel, not a cut end across the wrist.
   const edge = 'M'+at(-.33,0)+'C'+at(-.2,1.43)+at(.07,2.41)+at(.31,1.96)
     +'C'+at(.48,1.6)+at(.45,1.45)+at(.58,1.53)+'C'+at(.68,1.56)+at(.73,1.22)+at(cap,1.29)
@@ -192,10 +199,13 @@ export function handFrame(shape, grip, roll, count=1) {
   // Mirror the fullness of the thumb pad and the lower little-finger
   // knuckle as the hand turns. Keep the heel tangent to the wrist.
   const arch = 13.28-1.18*s*s;
-  const surface = 'M'+xy(wrist,0)+'C'+xy(wrist,2.5)+xy(heel+.82*c,3.18)+xy(palm-.22,7.41)
+  // The two pads of the heel fill out the palm right above the wrist: the
+  // thumb's on its side of the hand, and a smaller one under the little finger.
+  const pads = [heel+.575+.325*c, heel+.575-.325*c];
+  const surface = 'M'+xy(wrist,0)+'C'+xy(wrist,1.9)+xy(pads[0],2.9)+xy(palm-.22,7.41)
     +'C'+xy(palm+.16,10.74)+xy(palm-.55,arch-.8-.32*c)+xy(0,arch)
     +'C'+xy(-palm+.55,arch-.8+.32*c)+xy(-palm-.16,10.74)+xy(-palm+.22,7.41)
-    +'C'+xy(-heel+.82*c,3.18)+xy(-wrist,2.5)+xy(-wrist,0)
+    +'C'+xy(-pads[1],2.9)+xy(-wrist,1.9)+xy(-wrist,0)
     +'C'+xy(-wrist,-4.8)+xy(wrist,-4.8)+xy(wrist,0)+'Z';
   const fill = surface+outerEdge(c,fingers[0])
     +fingers.map((f,i)=>f.edge+(i ? web(fingers[i-1],f) : '')).join('')+thumbFrame.edge;

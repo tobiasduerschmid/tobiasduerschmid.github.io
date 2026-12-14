@@ -1,4 +1,5 @@
-import { expressionStyles, interviewEmotions } from './scenario.mjs';
+import { interviewEmotions } from './scenario.mjs';
+import { traitsOf } from './persona.mjs';
 import { findLast } from './reverse-search.mjs';
 
 const listening = { smile: .65, happy: .4, brow: .11, browBias: .06 };
@@ -22,7 +23,7 @@ const posture = new Set(['nod', 'tilt', 'chest', 'spine']);
 
 /** Both reading and speaking use the same expression at rest. */
 export function expressionPose(style, name, strength = 1) {
-  const {brow, cheek, bias, tilt, expressiveness = 1} = expressionStyles[style] ?? expressionStyles.natural;
+  const {brow, cheek, bias, tilt, expressiveness = 1} = traitsOf(style);
   const [rise, lean, squeeze = 0] = stance[name] ?? [0, 0];
   const mood = name === 'listening' ? listening : interviewEmotions[name];
   const pose = {...neutral};
@@ -45,6 +46,21 @@ export function expressionPose(style, name, strength = 1) {
   pose.chest = rise * weight * tilt;
   pose.spine = lean * weight * bias;
   pose.squeeze = squeeze * weight;
+  return pose;
+}
+
+// How far a second feeling colours the first one named with it.
+const tint = .36;
+
+/**
+ * The face for a feeling as a direction gives it: `face` at `strength`, coloured by the feeling
+ * `also` where the direction names a second one. People rarely show one feeling alone.
+ */
+export function feelingPose(style, {face, strength = 1, also, alsoStrength = 1}) {
+  const pose = expressionPose(style, face, strength);
+  if (!also || also === face) return pose;
+  const colour = expressionPose(style, also, strength);
+  for (const key of channels) pose[key] += (colour[key] - pose[key]) * tint * alsoStrength;
   return pose;
 }
 
@@ -73,13 +89,17 @@ const durations = {
   excited: .36, surprised: .31, amused: .4, confident: .47,
   tender: .64, sad: .69, wistful: .65, hurt: .61,
 };
+// How far each part of a held face eases back toward the speaker's face at rest.
+const settling = Object.entries({wide:.2, brow:.2, browBias:.22, cornerBias:.22, smile:.14, happy:.14, misery:.14, frown:.15, press:.15});
+// How much longer the mouth and cheeks take to let go of a listening smile.
+const linger = {smile:1.9, happy:1.9, cornerBias:1.9};
 
 function poseAt(turn, time) {
   const u = (time - turn.start) / turn.span;
   if (u <= 0) return {...turn.from};
   const pose = {};
   for (const key of channels) {
-    const weight = ease(u / (timing[key] ?? 1));
+    const weight = ease(u / ((timing[key] ?? 1) * (turn.linger?.[key] ?? 1)));
     pose[key] = turn.from[key] + (turn.to[key] - turn.from[key]) * weight;
   }
   // The initial reaction passes before the sentiment does. Keeping a
@@ -101,6 +121,12 @@ function poseAt(turn, time) {
   pose.misery *= 1 - .23 * soften;
   pose.chest *= 1 - .31 * soften;
   pose.spine *= 1 - .33 * soften;
+  // A face held through a long stretch goes on easing toward rest: nobody keeps one brow up for a
+  // quarter of a minute. The stresses of the words lift it again (portrait-body.mjs).
+  const settle = ease((age - 2.6) / 6);
+  if (settle && turn.calm) {
+    for (const [key, share] of settling) pose[key] -= share * settle * (turn.to[key] - turn.calm[key]);
+  }
   return pose;
 }
 
@@ -149,18 +175,22 @@ function inflect(pose, {start, end, target, pace}, time) {
  * Overlapping cues inherit the face actually reached by the previous cue.
  */
 export function performanceTrack(faces, style, {opening, sounds = [], phrases = []} = {}) {
-  const {pace} = expressionStyles[style] ?? expressionStyles.natural;
+  const {pace} = traitsOf(style);
   const rest = opening ?? expressionPose(style, 'listening');
+  const calm = expressionPose(style, 'neutral');
   const turns = [];
-  for (const {time, face, strength} of faces) {
+  for (const cue of faces) {
+    const {time, face} = cue;
     const start = Math.max(0, time - .085);
     const previous = turns.at(-1);
     const from = previous ? poseAt(previous, start) : rest;
-    const to = expressionPose(style, face, strength);
-    turns.push({start, face, from, to, span:(durations[face] ?? .52) / pace});
+    const to = feelingPose(style, cue);
+    // A listener's smile does not drop the moment they begin a plain answer. It fades over the first words.
+    const plain = !previous && opening && to.misery + to.frown < .15 && to.smile < from.smile;
+    turns.push({start, face, from, to, calm, span:(durations[face] ?? .52) / pace, ...(plain && {linger})});
   }
   const reactions = {laugh:expressionPose(style, 'laughing'), sigh:expressionPose(style, 'sighing')};
-  const asides = phrases.map(cue => ({...cue, pace, target:expressionPose(style, cue.face, cue.strength)}));
+  const asides = phrases.map(cue => ({...cue, pace, target:feelingPose(style, cue)}));
   const directed = sounds.filter(cue => reactions[cue.kind]);
   return (time, sound) => {
     const turn = findLast(turns, item => item.start <= time);

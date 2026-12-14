@@ -54,8 +54,10 @@ export function fitBrows({slot, defs, map, prefix, coat, socket, edge, fade}) {
     for (const {side,pivot,arch,tail,root,y} of joints) {
       const raised = brow + (side > 0 ? 1 : -.48) * browBias;
       const draw = side * (1.24*frown + .67*misery);
-      const peak = -3.3*raised - .52*wide - .96*misery + 1.3*frown + .28*happy;
-      const inner = -3.1*raised - 4.83*misery + 4.16*frown;
+      // In sorrow the inner end lifts and the brows draw together. A brow is anchored
+      // along its length, so it bows there. It does not swing up like a hinge.
+      const peak = -3.3*raised - .52*wide - .84*misery + 1.3*frown + .28*happy;
+      const inner = -3.1*raised - 3.5*misery + 4.16*frown;
       const outer = -1.42*raised - .32*wide + .32*misery;
       const rotate = angle => 'rotate(' + round(side * angle) + ' ' + pivot + ' ' + y + ')';
       arch.setAttribute('transform','translate(' + round(draw) + ' ' + round(peak) + ')');

@@ -1,5 +1,6 @@
-import { expressionStyles } from './scenario.mjs';
+import { traitsOf } from './persona.mjs';
 import { addressAt, attentionAt, attentionTrack } from './portrait-attention.mjs';
+import { eyeTrack } from './portrait-eyes.mjs';
 import { phrasingTrack, phrasingAt, pulse } from './portrait-phrasing.mjs';
 import { armTrack, armsAt } from './portrait-arms.mjs';
 export { armGesture } from './portrait-arms.mjs';
@@ -48,54 +49,98 @@ function directionAt(fields, faces, time, sign) {
   }
 }
 
-/** A shared clock for the whole performance. Only joint targets and
- * times are stored. No frame history or DOM measurements are needed. */
-export function bodyTrack(cast, track, {words, text, marks, counts, duration, voice, phase, seed, style, gesture, openSide}) {
-  const phrasing = phrasingTrack(track, words, voice);
-  const attention = attentionTrack(phrasing.spans,duration,seed,phrasing.beats);
-  const delivery = expressionStyles[style] ?? expressionStyles.natural;
-  const lead = phase > 2 ? 'right' : 'left';
+// A face at rest, for a take whose feelings are not known.
+const calm = {glance:0, gaze:0, misery:0};
+
+/**
+ * A shared clock for the whole performance. Only joint targets and times are stored. No frame
+ * history or DOM measurements are needed. `moodAt(time)` is the feeling on the face through the
+ * take (portrait-expression.mjs), which the eyes are planned around.
+ */
+export function bodyTrack(cast, track, {words, text, marks, counts, duration, voice, phase, seed, style, gesture, openSide, compact, room, anatomy, moodAt}) {
+  const phrasing = phrasingTrack(track, words, voice, {seed, duration});
+  const delivery = traitsOf(style);
+  const attention = attentionTrack(phrasing.spans,duration,seed,phrasing.beats,delivery);
+  // How much this person's body joins in. A composed speaker makes the same points with less travel.
+  const vigor = delivery.energy;
+  // The hand that leads is the persona's, or else settled by the stakeholder for good.
+  const lead = delivery.hand ?? (phase > 2 ? 'right' : 'left');
   const sign = lead === 'right' ? 1 : -1;
-  const actions = armTrack(cast,phrasing.beats,{duration,gesture,pace:delivery.pace,lead,openSide,style,text,marks,counts});
+  const actions = armTrack(cast,phrasing.beats,{duration,gesture,persona:delivery,lead,openSide,compact,room,text,marks,counts,anatomy});
+
+  /**
+   * Where the speaker wants their eyes: on the listener for a point, away for a thought, down in a
+   * vulnerable pause, and wherever the feeling itself takes them.
+   */
+  function gazeAt(time, beat, mood) {
+    const focus = attentionAt(attention,time);
+    const address = addressAt(track.phrases ?? [],time,duration,sign);
+    const accent = Math.min(1,beat.stress);
+    const contact = 1 - Math.min(.94, .78*accent + .7*beat.engage + Math.abs(mood.glance) + .85*Math.abs(mood.gaze));
+    // In a vulnerable moment the gaze can drop in the pause, then come
+    // back up to the listener as the speaker commits to the next words.
+    const resolve = Math.min(1,.69*beat.carry + .61*accent);
+    let look = focus.look*contact - .45*mood.glance*resolve;
+    let down = focus.down*contact + (.09+.23*mood.misery)*beat.release - .68*mood.gaze*resolve;
+    for (const cue of track.sounds) {
+      if (cue.kind !== 'pause' || time < cue.start-.14 || time > cue.end+.71) continue;
+      const t = Math.min(0,time-cue.start-.24) + Math.max(0,time-cue.end);
+      down += .16*cue.size*pulse(t,.38,.56);
+    }
+    // Authored contact overrides the incidental glance, including the part the feeling carries.
+    look += address.look - address.contact*(look + mood.glance);
+    down += address.down - address.contact*(down + mood.gaze);
+    return {focus, address, contact, look:look + mood.glance, down:down + mood.gaze,
+      lock:Math.max(.9*accent,address.contact,beat.engage)};
+  }
+  const silences = phrasing.spans.slice(1).map(([start],i) => [phrasing.spans[i][1],start]);
+  const eyes = eyeTrack(time => gazeAt(time,phrasingAt(phrasing,time),moodAt?.(time) ?? calm), {
+    seed, blink:delivery.blink, gaze:delivery.gaze, pauses:silences,
+    accents:phrasing.beats.filter(beat => beat.accent).map(beat => beat.at),
+    // Sorrow and weariness slow a blink and hold it shut a moment.
+    heavy:moodAt && (time => (moodAt(time).misery - .3)/.5),
+  });
   return (time, mood, sound, idle) => {
     const beat = phrasingAt(phrasing,time);
-    const focus = attentionAt(attention,time,phase);
-    const address = addressAt(track.phrases ?? [],time,duration,sign);
+    const {focus, address, contact} = gazeAt(time,beat,mood);
+    const eye = eyes(time);
     const {misery, happy, wide, frown} = mood;
     const energy = delivery.tilt * (1 + .22*happy + .18*wide - .46*misery);
     const accent = Math.min(1,beat.stress);
     const pause = sound.kind === 'pause' ? sound.level : 0;
     const relaxed = cast.REST.rightGrip + .09*misery + .06*frown - .05*happy - .12*idle.rise - .065*beat.inhale + .045*pause;
     const drift = .028*Math.sin(.84*time + phase);
-    const contact = 1 - Math.min(.94, .78*accent + Math.abs(mood.glance) + .85*Math.abs(mood.gaze));
     const phrase = track.faces.reduce((level, cue) =>
       Math.max(level,cue.strength*pulse(time-cue.time-.31,.43,.98)),0);
     const lift = energy*beat.lift;
-    // In a vulnerable moment the gaze can drop in the pause, then come
-    // back up to the listener as the speaker commits to the next words.
-    const resolve = Math.min(1,.69*beat.carry + .61*accent);
     const soften = beat.release;
-    const lean = delivery.tilt*(beat.carry - .57*soften);
+    const lean = vigor*delivery.tilt*(beat.carry - .57*soften);
     const warmth = Math.max(0,happy - misery);
-    const arms = armsAt(cast,actions,time,{lead, relaxed, drift, accent, lift:lift*(1-.52*misery)});
-    const reach = side => Math.min(1,Math.abs(arms[side][1]-cast.REST[side][1])/90);
-    const right = reach('right'), left = reach('left');
+    // How far this person's head joins in, and how open the face is to a passing smile.
+    const poise = vigor*delivery.tilt;
+    const social = Math.max(0,1 - 2.5*(misery + frown))*delivery.cheek;
+    const brows = delivery.brow*Math.max(.1,1 - .76*frown - .49*wide - .35*misery);
+    const {raised:{right, left}, shrug, ...arms} = armsAt(cast,actions,time,{relaxed, drift, accent});
     const counter = left-right;
     const fields = {
       ...arms,
-      look:focus.look*contact - .45*mood.glance*resolve,
-      down:focus.down*contact + (.09+.23*misery)*soften - .68*mood.gaze*resolve,
-      turn:focus.turn*contact + sign*(.095*phrase - .065*lean),
-      nod:.8*beat.nod*energy + .33*idle.nod - .25*beat.inhale + .41*misery*soften - .23*lean,
-      tilt:focus.tilt*contact + sign*(.65*phrase-.42*lift + .51*lean) + .46*idle.tilt,
-      browLift:(.19*beat.brow + .085*phrase + .074*lean)*Math.max(.1,1 - .76*frown - .49*wide - .35*misery),
+      // The eyes' whole direction, feeling included: they leap between fixations (portrait-eyes.mjs).
+      eyes:true, look:eye.look, down:eye.down,
+      // Each thought has its own attitude of the head, under the beats of its words.
+      turn:focus.turn*contact + sign*(.095*phrase - .065*lean + .1*poise*beat.lean),
+      nod:1.5*beat.nod*energy*(.5+.5*vigor) + .33*idle.nod - .25*beat.inhale + .41*misery*soften - .23*lean
+        + .22*poise*beat.chin + .16*beat.engage,
+      tilt:focus.tilt*contact + sign*(.65*phrase-.42*lift + .51*lean + 2.5*poise*beat.lean) + .46*idle.tilt,
+      browLift:(.3*beat.brow + .085*phrase + .074*lean + .1*beat.engage)*brows,
       asymmetry:sign*(.09*phrase - .065*accent + .054*lean),
-      inflection:.13*accent + .1*phrase + .11*beat.carry - .09*soften - .065,
-      cheek:.09*warmth*(beat.brow - .56*soften),
+      inflection:.13*accent + .1*phrase + .16*beat.carry - .12*soften - .075,
+      cheek:.09*warmth*(beat.brow - .56*soften) + .12*social*beat.engage,
+      // A stressed word opens the eyes a little, and a check-in lifts the corners of the mouth.
+      widen:.26*accent*brows, corners:.11*social*beat.engage,
       squint:.07*soften + .076*warmth*beat.lift,
-      rise:idle.rise + .44*beat.inhale + .34*lift + .24*(right+left) + .31*lean,
-      incline:.52*counter + sign*(.19*phrase - .23*lift + .32*lean),
-      sway:idle.sway, shift:idle.shift + .36*counter - sign*.24*lean,
+      rise:idle.rise + .44*beat.inhale + .34*lift + .24*(right+left) + .31*lean + 1.25*shrug,
+      incline:.52*counter + sign*(.19*vigor*phrase - .23*lift + .32*lean + .55*shrug + .3*poise*beat.lean),
+      sway:vigor*idle.sway, shift:vigor*idle.shift + .36*counter - sign*.24*lean,
     };
     directionAt(fields,track.faces,time,sign);
     for (const cue of track.sounds) {
@@ -113,14 +158,11 @@ export function bodyTrack(cast, track, {words, text, marks, counts, duration, vo
       else if (cue.kind === 'sigh') {
         fields.rise -= .72*weight;
         fields.nod += .46*weight;
-      } else if (cue.kind === 'pause') fields.down += .16*weight;
+      }
     }
-    // Override the incidental glance, including the part carried by
-    // the underlying feeling. Keep a little movement between the eyes.
-    fields.look += address.look - address.contact*(fields.look + mood.glance - .23*focus.look);
-    fields.down += address.down - address.contact*(fields.down + mood.gaze - .18*focus.down);
+    // The head turns back to the listener with the eyes, and dips into a memory after them.
     fields.turn += address.turn - address.contact*(.4*mood.glance + .78*focus.turn*contact);
     fields.nod += address.nod;
-    return {fields, blink:words.length ? focus.blink : cast.blinkAt(time,3)};
+    return {fields, blink:eye.blink};
   };
 }

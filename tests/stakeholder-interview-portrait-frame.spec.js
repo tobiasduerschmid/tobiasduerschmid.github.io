@@ -6,10 +6,8 @@ const { enterInterview, portraitArtwork } = require('./helpers/stakeholder-inter
 // in a gesture must be cut only by the scene's edge, never by that frame's
 // edge in the middle of the scenery. The oracle is the painted figure: the
 // frame's pixels with a stand-in figure shown, against the same pixels with
-// it hidden, through every gesture the interviews use.
+// it hidden, through every gesture a close-up can make.
 test.use({ reducedMotion: 'reduce', viewport: { width: 1440, height: 900 } });
-
-const GESTURES = [['chest', 'left'], ['shrug', undefined], ['reassure', 'right'], ['finger', 'right'], ['temple', 'right']];
 
 async function marsPortrait(page) {
   await enterInterview(page, '/SEBook/interviews/mars-friends/');
@@ -37,12 +35,24 @@ async function selectMarsPortrait(page, speaker) {
   return portrait;
 }
 
-test('an extended Mars hand measures just under one face width from wrist to fingertips', async ({page}) => {
+test('an extended Mars hand is about four fifths as long as the head is tall', async ({page}) => {
+  const {scenario, cast} = await (await page.request.get('/SEBook/interviews/mars-friends/scenario.json')).json();
   const first = await marsPortrait(page);
   for (const speaker of ['Noor','Val','Ari']) {
     const portrait = speaker === 'Noor' ? first : await selectMarsPortrait(page, speaker);
+    const head = portraitArtwork(page).getByTestId('song-hero-head');
+    await expect(head.locator('[clip-path] > [data-hero-eye-surface]')).toHaveCount(2);
+    // The eyes sit halfway down a head. The painting's own landmarks give the head's
+    // height on screen from the distance between the eyes and the lips.
+    const face = cast[scenario.stakeholders.find(person => person.name === speaker).character].portrait;
+    const eyesToMouth = await head.evaluate(svg => {
+      const middle = node => { const box = node.getBoundingClientRect(); return box.top + box.height / 2; };
+      const eyes = Array.from(svg.querySelectorAll('[clip-path] > [data-hero-eye-surface]'), middle);
+      return middle(svg.querySelector('.song-hero-expression-seam')) - (eyes[0] + eyes[1]) / 2;
+    });
+    const headHeight = eyesToMouth * 2 * (face.chin - face.eyeline) / (face.mouthline - face.eyeline);
     const lengths = await portrait.evaluate(({actor}) => {
-      const {HEAD, REST} = window.OperaCast;
+      const {REST} = window.OperaCast;
       const samples = [];
       // Upright fingers let us read the visible tip directly, including
       // the hand's own scale but excluding its shadows and cuff.
@@ -51,20 +61,19 @@ test('an extended Mars hand measures just under one face width from wrist to fin
           leftGrip:0, rightGrip:0, leftRoll:1, rightRoll:1, leftCount:4,
           leftShape:shape, rightShape:shape}, 0, 0, 0);
         for (const side of ['left','right']) {
-          const {hand, limbFill} = actor.arms[side];
+          const {hand} = actor.arms[side];
           const skin = [...hand.querySelectorAll('.oc-skin')].map(path => path.getBoundingClientRect());
           const tip = Math.min(...skin.filter(box => box.width).map(box => box.top));
-          const wrist = hand.getScreenCTM().f;
-          const {a,b} = limbFill.getScreenCTM();
-          samples.push({side, shape, ratio:(wrist-tip)/(HEAD.width * Math.hypot(a,b))});
+          samples.push({side, shape, length:hand.getScreenCTM().f - tip});
         }
       }
       return samples;
     });
-    for (const {side, shape, ratio} of lengths) {
+    for (const {side, shape, length} of lengths) {
+      // A hand is about 19 cm from wrist to fingertip on a head of about 23 cm.
       const label = [speaker,side,shape].join(' ');
-      expect(ratio, label).toBeGreaterThan(.82);
-      expect(ratio, label).toBeLessThan(1);
+      expect(length / headHeight, label).toBeGreaterThan(.68);
+      expect(length / headHeight, label).toBeLessThan(.92);
     }
   }
 });
@@ -265,7 +274,7 @@ function measureHands({actor}, poses) {
 }
 
 test('a gesturing arm stays inside the portrait frame, which only the scene may crop', async ({ page }) => {
-  // Capture and compare all 130 poses, even on a software renderer.
+  // Capture and compare a few hundred poses, even on a software renderer.
   test.slow();
   await enterInterview(page, '/SEBook/interviews/mars-friends/');
   const frame = page.locator('[data-stage-portrait] iframe');
@@ -275,15 +284,35 @@ test('a gesturing arm stays inside the portrait frame, which only the scene may 
   await page.evaluate(() => document.querySelectorAll('audio').forEach((clip) => clip.pause()));
   await page.addStyleTag({ content: '.interview-stage__underlay, .interview-stage__set, .interview-scene-motion, .interview-stage__subtitles, .interview-stage__byline, [data-stage-setting] { visibility: hidden !important; }' });
   // A stand-in figure, framed as the portrait frames its own (portrait.mjs),
-  // in place of the live one, which reacts to the conversation.
-  await frame.evaluate((iframe) => {
+  // in place of the live one, which reacts to the conversation. Plan each of the
+  // close-up's own gestures for both hands and for the widest reach a persona allows.
+  const gestures = await frame.evaluate(async (iframe) => {
     const doc = iframe.contentDocument;
     const surface = doc.querySelector('.interview-portrait');
-    for (const live of surface.querySelectorAll('.oc-art')) live.style.visibility = 'hidden';
-    const svg = window.SongKit.svg('svg', { class: 'oc-figure oc-figure--casual-hoodie oc-art', viewBox: '10 6 140 175', preserveAspectRatio: 'xMidYMin slice', 'data-testid': 'stand-in' }, surface);
+    const live = surface.querySelector('.oc-art');
+    for (const figure of surface.querySelectorAll('.oc-art')) figure.style.visibility = 'hidden';
+    const svg = window.SongKit.svg('svg', { class: 'oc-figure oc-figure--casual-hoodie oc-art', viewBox: live.getAttribute('viewBox'), preserveAspectRatio: 'xMidYMin slice', 'data-testid': 'stand-in' }, surface);
     window.standIn = window.OperaCast.buildFigure(svg, window.SongKit.svg('g', {}, svg), 'casual-hoodie');
     window.standIn.pose({ ...window.OperaCast.REST }, 0, 0, 0);
+    const root = new URL(document.querySelector('[data-interview]').dataset.siteRoot, location.href);
+    const load = name => import(new URL('js/stakeholder-interview/' + name, root));
+    const [{ castActors }, { anatomyOf }, { armTrack, armsAt }, { gestureLibrary }] = await Promise.all(
+      ['cast.mjs', 'portrait-build.mjs', 'portrait-arms.mjs', 'portrait-gestures.mjs'].map(load));
+    const { scenario, cast, lighting } = await (await fetch(document.querySelector('[data-interview]').dataset.source)).json();
+    const actor = castActors(scenario, cast, lighting).values().next().value;
+    const anatomy = anatomyOf(actor);
+    window.gestureAt = ({ name, lead, t }) => {
+      const beat = { at: 1.2, strength: 1, accent: true, hold: 1.4 };
+      const actions = armTrack(window.OperaCast, [beat], { duration: 8, gesture: name === 'count' ? undefined : name,
+        persona: { ...actor.persona, reach: 1.4, gestures: 0 }, lead, text: 'four', marks: [[0, 1.2, 1.6]],
+        counts: name === 'count' ? { four: 4 } : undefined, anatomy });
+      const { raised, shrug, ...arms } = armsAt(window.OperaCast, actions, actions[0].start + t, { relaxed: .57 });
+      window.standIn.pose({ ...window.OperaCast.REST, ...arms }, 0, 0, 0);
+      return actions[0].end - actions[0].start;
+    };
+    return Object.keys(gestureLibrary);
   });
+  expect(gestures).toEqual(expect.arrayContaining(['chest', 'shrug', 'reassure', 'finger', 'temple', 'offer', 'count']));
   const box = await frame.boundingBox();
   const scene = await page.locator('.interview-stage__scene').boundingBox();
   if (!box || !scene) throw new Error('the stage has no layout');
@@ -301,13 +330,10 @@ test('a gesturing arm stays inside the portrait frame, which only the scene may 
   const without = await page.screenshot({ clip });
   await setStandIn(true);
   const reached = [];
-  for (const [move, side] of GESTURES) {
-    for (let t = 0; t <= 2.6; t += 0.1) {
-      await frame.evaluate((iframe, { move, side, t }) => {
-        const C = window.OperaCast;
-        const keys = C.MOVES[move]({ side, pats: 0, taps: 1 });
-        window.standIn.pose({ ...C.REST, ...C.poseAt(keys, Math.min(...keys.map(([at]) => at)) + t, false) }, 0, 0, 0);
-      }, { move, side, t });
+  for (const name of gestures) for (const lead of ['right', 'left']) {
+    const lasts = await frame.evaluate((iframe, pose) => window.gestureAt(pose), { name, lead, t: 0 });
+    for (let t = 0.1; t < lasts; t += 0.3) {
+      await frame.evaluate((iframe, pose) => { window.gestureAt(pose); }, { name, lead, t });
       const shot = await page.screenshot({ clip });
       // The columns the figure paints, against the frame without it.
       const [first, last] = await page.evaluate(async ([a, b]) => {
@@ -333,7 +359,7 @@ test('a gesturing arm stays inside the portrait frame, which only the scene may 
         }
         return [lo, hi];
       }, [without.toString('base64'), shot.toString('base64')]);
-      if ((sides.left && first <= 1) || (sides.right && last >= clip.width - 2)) reached.push(`${move} ${side || 'both'} at ${t.toFixed(1)} s`);
+      if ((sides.left && first <= 1) || (sides.right && last >= clip.width - 2)) reached.push(`${name} ${lead} at ${t.toFixed(2)} s`);
     }
   }
   expect(reached, 'moments when the figure reaches the frame\'s edge').toEqual([]);

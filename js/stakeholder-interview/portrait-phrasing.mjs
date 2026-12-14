@@ -2,6 +2,7 @@ import { soundedSpan } from './portrait-speech.mjs';
 import { findLast } from './reverse-search.mjs';
 
 const ease = t => t <= 0 ? 0 : t >= 1 ? 1 : t*t*(3-2*t);
+const hash = n => { const x = Math.sin(n * 12.9898) * 43758.5453; return x - Math.floor(x); };
 // Separate attack and release. A nod lands quickly, but takes its time
 // coming back up. All timings below are seconds on the recording.
 export const pulse = (t, attack, release) => ease(1 + t/attack) * ease(1 - t/release);
@@ -50,9 +51,50 @@ function phrasesOf(spans, beats) {
   return phrases;
 }
 
+/**
+ * A thought is one or more phrases said in a single attitude. A speaker re-sets for the next one
+ * in the silence before it: the head settles a little to one side, usually the other, and the chin
+ * a little up or down. Short phrases stay inside the thought they follow, so the head does not
+ * re-set on every clause.
+ */
+function thoughtsOf(phrases, seed) {
+  const thoughts = [];
+  for (const {start, end} of phrases) {
+    const last = thoughts.at(-1);
+    const gap = last ? start - last.end : 0;
+    if (!last || (gap >= .3 && last.end - last.start >= 1.5)) thoughts.push({start, end, gap});
+    else last.end = end;
+  }
+  let side = hash(seed + 2.3) < .5 ? -1 : 1;
+  thoughts.forEach((thought, k) => {
+    if (k && hash(seed + k*7.13) < .7) side = -side;
+    thought.lean = side*(.5 + .5*hash(seed + k*3.31));
+    thought.lift = 2*hash(seed + k*5.77) - 1;
+    // The move begins in the silence and is over a little after the first word.
+    thought.from = Math.max(0, thought.start - Math.min(.32, .6*thought.gap));
+    thought.lasts = .5 + .22*hash(seed + k*1.91);
+  });
+  return thoughts;
+}
+
+/**
+ * At the end of some thoughts a speaker checks in with the listener: the eyes meet theirs, the brows
+ * lift a little and the face opens for a moment. Not after every sentence, and not twice in a row.
+ */
+function checkInsOf(thoughts, duration, seed) {
+  const checkIns = [];
+  thoughts.forEach(({end}, k) => {
+    const final = k === thoughts.length - 1;
+    if (final && !Number.isFinite(duration)) return;
+    if (!final && (hash(seed + k*4.47) > .58 || end - (checkIns.at(-1)?.at ?? -9) < 3.2)) return;
+    checkIns.push({at:end - .16, size:final ? 1 : .55 + .45*hash(seed + k*2.09)});
+  });
+  return checkIns;
+}
+
 /** Plan once per take. Authored stresses outrank the smaller conversational
  * beats. Leave space around them and keep a short run of words one thought. */
-export function phrasingTrack(track, words, voice) {
+export function phrasingTrack(track, words, voice, {seed = 0, duration} = {}) {
   const spans = words.map(([a,b]) => soundedSpan(a,b,voice));
   const beats = [];
   const intakes = [];
@@ -86,14 +128,30 @@ export function phrasingTrack(track, words, voice) {
     beats.push({...candidate,face,occupied});
   }
   beats.sort((a,b) => a.at-b.at);
-  return {beats, intakes, spans, phrases:phrasesOf(spans,beats)};
+  const phrases = phrasesOf(spans,beats);
+  const thoughts = thoughtsOf(phrases,seed);
+  return {beats, intakes, spans, phrases, thoughts, checkIns:checkInsOf(thoughts,duration,seed)};
 }
 
-/** The brows anticipate the vowel. The chin follows through after it.
- * Shoulder motion spans a longer breath, with no per-syllable bobbing. */
-export function phrasingAt({beats,intakes,phrases}, time) {
+/**
+ * The brows anticipate the vowel. The chin follows through after it.
+ * Shoulder motion spans a longer breath, with no per-syllable bobbing.
+ * `lean` (-1 to 1) and `chin` (-1 to 1) are the attitude of the thought being spoken, and `engage`
+ * (0 to 1) rises while the speaker checks in with the listener.
+ */
+export function phrasingAt({beats,intakes,phrases,thoughts = [],checkIns = []}, time) {
   let brow = 0, stress = 0, nod = 0, lift = 0, inhale = 0;
-  let carry = 0, release = 0;
+  let carry = 0, release = 0, lean = 0, chin = 0, engage = 0;
+  for (const thought of thoughts) {
+    if (time <= thought.from) break;
+    const u = ease((time - thought.from)/thought.lasts);
+    lean += (thought.lean - lean)*u;
+    chin += (thought.lift - chin)*u;
+  }
+  for (const {at,size} of checkIns) {
+    if (time < at-.4) break;
+    engage = Math.max(engage,size*pulse(time-at-.08,.32,.85));
+  }
   for (const {start,end,at,weight} of phrases) {
     if (time < start-.28) break;
     if (time < end+.5) carry = Math.max(carry,weight*pulse(time-at,at-start+.28,end-at+.5));
@@ -115,5 +173,5 @@ export function phrasingAt({beats,intakes,phrases}, time) {
     release = Math.max(release,depth*pulse(t+.5*quiet,.5*quiet+.24,.5*quiet+.14));
     if (t < 1.36) inhale = Math.max(inhale,depth*pulse(t,.42,1.36));
   }
-  return {brow,stress,nod,lift,inhale,carry,release};
+  return {brow,stress,nod,lift,inhale,carry,release,lean,chin,engage};
 }

@@ -1861,6 +1861,10 @@
     // shadows, finer edges); a song's stage of small figures is not.
     const closeUp = Boolean(fig.closest('[data-stage-portrait]'));
     fig.classList.toggle('oc-art--close-up', closeUp);
+    // Towards this figure's key light. A close-up can turn it to its scene's
+    // (light()), and everything lit from it follows.
+    let key = KEY_LIGHT;
+    const relit = [];
     const silhouette = costume.silhouette || TOP;
     const defs = svg('defs', {}, fig);
     const id = (name) => `oc-${name}-${++uid}`;
@@ -1915,7 +1919,10 @@
       paint.torsoClip = `url(#${torso.id})`;
       // Shadows of what is laid on the torso (contactShadow), kept on it.
       const contacts = svg('g', { 'clip-path': paint.torsoClip });
-      paint.contacts = svg('g', { class: 'oc-contact-shadow', transform: `translate(${xy(scalePoint(KEY_LIGHT, -CONTACT))})` }, contacts);
+      paint.contacts = svg('g', { class: 'oc-contact-shadow' }, contacts);
+      const layContacts = () => paint.contacts.setAttribute('transform', `translate(${xy(scalePoint(key, -CONTACT))})`);
+      layContacts();
+      relit.push(layContacts);
     }
 
     const topLeftId = id('top-left');
@@ -2055,7 +2062,7 @@
      * without a visible cut, however far the elbow bends.
      */
     function closeUpArm(side, { foldWindow, folds, volume }) {
-      const light = side < 0 ? [-KEY_LIGHT[0], KEY_LIGHT[1]] : KEY_LIGHT;
+      let light = side < 0 ? [-key[0], key[1]] : key;
       const mirrored = side < 0;
       const sleeveLight = formLight(defs, id('sleeve-form'), costume.undershirt ? 'under' : 'cloth', [4.6, 3.2], { mirrored });
       // A bare forearm's light meets the hand's at the wrist without a step.
@@ -2106,9 +2113,18 @@
       let frontDetails = null;
       // The forearm and hand's shadow on the torso: its core and its spread.
       const casts = [['spread', CAST, paint.soften], ['core', CAST * 0.35, paint.blurNear]].map(([part, reach, blur]) => ({
-        layer: svg('g', { class: `oc-cast-shadow oc-shadow-${part}`, filter: blur, transform: `translate(${xy(scalePoint(KEY_LIGHT, -reach))})${side < 0 ? ` ${MIRROR}` : ''}` }, castShadows),
-        paths: [],
+        layer: svg('g', { class: `oc-cast-shadow oc-shadow-${part}`, filter: blur }, castShadows),
+        reach, paths: [],
       }));
+      // Turn this arm's light: its form light, and where its shadows fall.
+      const relight = () => {
+        light = side < 0 ? [-key[0], key[1]] : key;
+        sleeveLight.aim(light);
+        forearmLight.aim(light);
+        for (const { layer, reach } of casts) layer.setAttribute('transform', `translate(${xy(scalePoint(key, -reach))})${side < 0 ? ` ${MIRROR}` : ''}`);
+      };
+      relight();
+      relit.push(relight);
       // Fingers can move while the whole arm stays put. Reuse the last
       // wrist frame rather than rebuilding the sleeve to update a shadow.
       let onHand;
@@ -2180,6 +2196,8 @@
           const inHand = rotate(light, fo - wrist);
           handLight[0].aim(inHand);
           handLight[1].aim([-inHand[0], inHand[1]]);
+          // A hand that draws its own relief turns it to the same light.
+          for (const part of parts) part.aim?.(inHand);
           if (cuffForm) {
             const across = rotate(light, fo)[0];
             const [lit, far] = across < 0 ? [CUFF_SIDES[0], CUFF_SIDES[1]] : [CUFF_SIDES[1], CUFF_SIDES[0]];
@@ -2532,8 +2550,17 @@
       return neutralHeadTop ?? 0;
     }
 
+    /** Turns the key light towards `direction` (x to the picture's right, y down), as a close-up's scene lights it. */
+    function light(direction) {
+      key = unitPoint(direction);
+      for (const turn of relit) turn();
+      // The next pose relights both arms, even if nothing else has moved.
+      armPoses.delete(right);
+      armPoses.delete(left);
+    }
+
     rememberHeadTop();
-    return { pose, wear, hold, swing, level, headTop, arms: { right, left } };
+    return { pose, wear, hold, swing, level, headTop, light, arms: { right, left } };
   }
 
   // ------------------------------------------------------------------

@@ -7,7 +7,8 @@ import {findLast} from './reverse-search.mjs';
  * places every cue on the recording's clock.
  */
 
-// The feelings a direction may name, and the face each one puts on. The first feeling named wins.
+// The feelings a direction may name, and the face each one puts on. The first feeling named leads,
+// and a second one colours it: "earnest, warm" is an earnest face with warmth in it.
 const feelings = Object.entries({
   hurt: 'hurt heartbroken raw',
   sad: 'sad guilty homesick lonely deflated',
@@ -35,13 +36,14 @@ const feelingWord = new RegExp('(?:^|[^\\w-])(' + feelings.map(([word]) => word)
 
 // Words that turn a feeling down. The face then shows it at a little over half its strength.
 const softened = /(?:^|[^\w-])(?:a little|a touch|slightly|mildly|faintly)(?![\w-])/;
-const strengthOf = direction => (softened.test(String(direction ?? '')) ? .55 : 1);
+const faint = .55;
 // Small physical directions can accompany a feeling in the same phrase.
 function faceCue(at, direction) {
-  const strength = strengthOf(direction);
   const action = /\bshaking (?:his|her|their) head\b/i.test(direction) ? 'shake'
     : /\bshrugging\b/i.test(direction) ? 'shrug' : /\bwincing\b/i.test(direction) ? 'wince' : null;
-  return { at, face: feelingOf(direction), ...(strength < 1 && { strength }), ...(action && {action}) };
+  const [first, second] = feelingsOf(direction);
+  return { at, face: first?.face, ...(first?.soft && { strength: faint }),
+    ...(second && { also: second.face }), ...(second?.soft && { alsoStrength: faint }), ...(action && {action}) };
 }
 
 // A sound is a tag of its own, written where it happens: its kind, and how big it is.
@@ -60,10 +62,24 @@ const tag = /\[([^\]]*)\]\s*|<(\/?)([a-z]+)>/g;
 
 export const expressionFaces = [...new Set(feelings.map(([, face]) => face))];
 
+/**
+ * The faces a direction names, in order and once each, as `{ face, soft }`: its feelings, or a neutral
+ * face when it names only a manner. A softening word belongs to the feeling it stands with, so
+ * "wry, a little exasperated" is wry in full with a hint of exasperation.
+ */
+function feelingsOf(direction) {
+  const named = [];
+  for (const part of String(direction ?? '').split(/[,;]/)) {
+    const soft = softened.test(part);
+    for (const [, word] of part.matchAll(feelingWord)) named.push({ face: faceOfWord.get(word), soft });
+  }
+  const felt = named.filter(({ face }, index) => face !== 'neutral' && named.findIndex(other => other.face === face) === index);
+  return felt.length ? felt : named.slice(0, 1);
+}
+
 /** The face a direction calls for: its first feeling, or a neutral face when it names only a manner. */
 export function feelingOf(direction) {
-  const named = Array.from(String(direction ?? '').matchAll(feelingWord), match => faceOfWord.get(match[1]));
-  return named.find(face => face !== 'neutral') ?? named[0];
+  return feelingsOf(direction)[0]?.face;
 }
 
 /** What is wrong with a reply's directions, as an author would want to read it. */
@@ -116,11 +132,17 @@ export function expressionCues(text, { emotion = 'neutral', delivery, phrasing, 
     .map(({ order, ...cue }) => cue);
 }
 
-/** The feeling in force at a caption offset, as `{ face, strength }`. */
+/**
+ * A feeling as the portrait takes it: the face and how strongly it shows, and where a second
+ * feeling colours it, that feeling as `also` (with `alsoStrength` when it is only a hint).
+ */
+const feelingOfCue = ({ face, strength = 1, also, alsoStrength } = {}) =>
+  ({ face, strength, ...(also && { also }), ...(alsoStrength && { alsoStrength }) });
+
+/** The feeling in force at a caption offset, as `{ face, strength }`, with `also` when a second feeling colours it. */
 export function feelingAt(cues, offset) {
   const local = findLast(cues, cue => cue.at <= offset && offset < cue.until);
-  const { face, strength = 1 } = local ?? findLast(cues, cue => cue.face && !cue.until && cue.at <= offset) ?? {};
-  return { face, strength };
+  return feelingOfCue(local ?? findLast(cues, cue => cue.face && !cue.until && cue.at <= offset));
 }
 
 /**
@@ -180,6 +202,7 @@ export function expressionTrack(cues, { marks = [], sentences = [], duration, le
       const led = findLast(track.sounds, sound => sound.end === word.start);
       const time = !cue.at ? 0 : !led ? word.start - .12 : led.kind === 'pause' ? led.start + .1 : word.start - .04;
       track.faces.push({ time: Math.max(0, time), face: cue.face, strength: cue.strength ?? 1,
+        ...(cue.also && {also:cue.also}), ...(cue.alsoStrength && {alsoStrength:cue.alsoStrength}),
         ...(cue.action && {action:cue.action}) });
     } else if (cue.accent) {
       const start = timeAt(cue.at);
@@ -213,14 +236,15 @@ function sentenceStarts(sentences) {
 }
 
 /**
- * What the recording asks of the face at `time`: the `feeling` of these words as `{ face, strength }`,
- * the `sound` in progress with its level (0–1), the `face` to show at `strength` (a laugh or a sigh
- * takes it over while strong enough to see), and the pull of a stressed word.
+ * What the recording asks of the face at `time`: the `feeling` of these words as `{ face, strength }`
+ * (with `also` when a second feeling colours it), the `sound` in progress with its level (0–1), the
+ * `face` to show at `strength` (the feeling's own, or a laugh or a sigh while one is strong enough to
+ * see), and the pull of a stressed word.
  */
 export function expressionAt(track, time) {
   const local = track.phrases?.find(cue => time >= cue.start && time <= cue.end);
-  const { face: name, strength: degree = 1 } = local ?? findLast(track.faces, cue => cue.time <= time) ?? track.faces[0] ?? {};
-  const feeling = { face: name, strength: degree };
+  const feeling = feelingOfCue(local ?? findLast(track.faces, cue => cue.time <= time) ?? track.faces[0]);
+  const { face: name, strength: degree } = feeling;
   // Sounds and stresses swell and fade, so the body never jolts into them.
   const heard = track.sounds.find(({ start, end }) => time >= start - .05 && time <= end + .3);
   const sound = heard ? { kind: heard.kind, level: heard.size * ramp(time, heard.start - .05, heard.end + .3, .2, .3) } : null;

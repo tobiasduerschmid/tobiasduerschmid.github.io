@@ -1,4 +1,5 @@
 import {Interview} from './conversation.mjs';
+import {castActors} from './cast.mjs';
 import {createInterviewStage} from './stage.mjs';
 import {bindMusic} from './music.mjs';
 import {createOpening} from './opening.mjs';
@@ -18,7 +19,7 @@ import {element, button} from './controls.mjs';
 import {bindNotebook} from './notebook.mjs';
 import {bindDebrief} from './debrief.mjs';
 
-export function mountInterview(root, {scenario, clips = {}, sentences = {}, words = {}, rhythm = {}}) {
+export function mountInterview(root, {scenario, cast = {}, lighting = {}, clips = {}, sentences = {}, words = {}, rhythm = {}}) {
   const part = key => root.querySelector('[data-' + key + ']');
   // An absent stylesheet matches no faces. A blocked font rejects the request.
   document.fonts?.load('900 1em "Font Awesome 6 Free"').then(faces => {
@@ -34,10 +35,12 @@ export function mountInterview(root, {scenario, clips = {}, sentences = {}, word
   const storage = interviewProgress(scenario.id);
   const saved = storage.read();
   const session = new Interview(scenario, saved);
+  // Who plays each stakeholder: a character sheet or the scenario's own description, in that person's scene.
+  const actors = castActors(scenario, cast, lighting);
   const media = {baseUrl:root.dataset.speechBase, clips, sentences, words, rhythm};
   const stage = createInterviewStage(part('interview-stage'), media, advanceReview, () => {
     if (!workspace.hidden) showScenery(part('interview-stage'));
-  });
+  }, actors);
   const findSeekTarget = createSeekAudio();
   const selectMusic = bindMusic(root, scenario.music);
   const showScenery = bindScenery(part('scenery-toggle'), stage.setAmbientMotion);
@@ -338,13 +341,14 @@ export function mountInterview(root, {scenario, clips = {}, sentences = {}, word
       const item = button('', () => {
         if (review || person.id !== session.speaker || !session.met.has(person.id)) meetPerson(person);
       });
-      if (person.portrait) {
+      const thumbnail = person.portrait ?? actors.get(person).thumbnail;
+      if (thumbnail) {
         const image = document.createElement('img');
         image.className = 'interview-person__portrait';
         image.alt = '';
         image.width = image.height = 128;
         image.decoding = 'async';
-        image.src = root.dataset.siteRoot.replace(/\/$/, '') + person.portrait;
+        image.src = root.dataset.siteRoot.replace(/\/$/, '') + thumbnail;
         item.append(image);
       }
       item.append(element('strong', person.name), element('span', person.role));
