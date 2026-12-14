@@ -144,6 +144,25 @@ for (const file of files) {
     assert.ok(mistakes?.length >= 1, 'at least one mistake');
   });
 
+  test(`${id}: Results judges each workload by the share its scenario asks for`, async () => {
+    const { checkExercise, studio } = await rules;
+    const { workloads, review } = checkExercise(readFile(file), studio).start.design;
+
+    // A scenario on a workload's own deadline, not a milestone's: Results' on-time target for that workload (100% unless
+    // its OnTime says otherwise) has to be the scenario's threshold, or Results and Requirements disagree on the goal.
+    const disagreements = review.scenarios
+      .filter(scenario => scenario.metric === 'on-time' && scenario.milestone === undefined)
+      .flatMap(scenario => {
+        const workload = workloads.find(entry => entry.id === scenario.workload);
+        if ((scenario.deadlineMs ?? workload.deadlineMs) !== workload.deadlineMs) return [];
+        const target = Number(((workload.onTimeTarget ?? 1) * 100).toPrecision(12));
+        return target === scenario.threshold ? []
+          : [`${scenario.id} asks ${scenario.threshold}%, and Results judges ${workload.id} by ${target}%`];
+      });
+
+    assert.deepEqual(disagreements, []);
+  });
+
   test(`${id}: the given design fails the tests it must`, async () => {
     const { given } = await fixturesOf(id);
 

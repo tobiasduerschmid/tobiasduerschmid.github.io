@@ -127,7 +127,7 @@ export function mountStudioExercise(root, host) {
     instructions.replaceChildren(text(`step.${step.key}.instructions`));
     const context = {
       host, step, text, inline, say, root, last: index === lastIndex,
-      onContinue: () => go(index + 1),
+      onContinue: advance,
       onTested: renderChip,
     };
     parts = elementsOf(step).map(element => elementMakers[element](context));
@@ -147,14 +147,24 @@ export function mountStudioExercise(root, host) {
     if (step.solution.design) {
       const show = node('button', 'Show solution as a version');
       show.type = 'button';
+      // What the last press did, on the page as well as to a screen reader.
+      const outcome = node('p', '', 'studio-help');
+      outcome.hidden = true;
       show.addEventListener('click', () => {
+        let sentence;
+        let failed = false;
         try {
-          say(host.addSolution(step.key));
+          sentence = host.addSolution(step.key);
         } catch (error) {
-          say(error instanceof Error ? error.message : 'The solution could not be added.');
+          failed = true;
+          sentence = error instanceof Error ? error.message : 'The solution could not be added.';
         }
+        outcome.textContent = sentence;
+        outcome.className = failed ? 'studio-exercise-reason' : 'studio-help';
+        outcome.hidden = false;
+        say(sentence);
       });
-      element.append(show);
+      element.append(show, outcome);
     }
     return { node: element, refresh() {} };
   }
@@ -175,12 +185,23 @@ export function mountStudioExercise(root, host) {
     say(stepLine.textContent);
   }
 
-  previous.addEventListener('click', () => { if (host.progress().step > 0) go(host.progress().step - 1); });
-  next.addEventListener('click', () => {
+  /**
+   * What Next (Finish on the last step) does, and the knowledge check's own Continue: open the next step, or finish
+   * the exercise. While the step still waits for something, Next takes the focus, and the reason beside it shows.
+   */
+  function advance() {
     const { step } = host.progress();
     const reason = host.lockReason(step);
-    if (reason) return say(reason);
-    if (step < lastIndex) return go(step + 1);
+    if (reason) {
+      next.focus({ preventScroll: true });
+      lock.scrollIntoView({ block: 'nearest' });
+      say(reason);
+      return;
+    }
+    if (step < lastIndex) {
+      go(step + 1);
+      return;
+    }
     if (!host.progress().finished) {
       host.finish();
       say('You finished this exercise.');
@@ -188,7 +209,10 @@ export function mountStudioExercise(root, host) {
       body.scrollTop = 0;
       finished.focus();
     }
-  });
+  }
+
+  previous.addEventListener('click', () => { if (host.progress().step > 0) go(host.progress().step - 1); });
+  next.addEventListener('click', advance);
 
   // Hide exercise panel leaves a chip: the step line, Test my work where the step has tests, and Show exercise panel.
   hide.addEventListener('click', () => {

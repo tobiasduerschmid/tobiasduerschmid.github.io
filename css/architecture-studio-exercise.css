@@ -53,15 +53,13 @@ html.dark-mode .architecture-studio {
   gap: .2em .8em;
 }
 
-/* The step line is a heading for navigation, and the title bar of a floating panel to the eye: it shares its row with
-   the panel's tools, and at a heading's size it would take three lines of a phone's panel. So it keeps the size of the
-   text around it, in bold. */
+/* The step line is the panel's heading (an h2): 1.4 times the text, as the site's second-level headings are. */
 .architecture-studio .studio-exercise-step {
   flex: 1 1 12em;
   margin: 0;
-  font-size: 1em;
+  font-size: 1.4em;
   font-weight: 700;
-  line-height: 1.4;
+  line-height: 1.25;
 }
 
 /* What takes focus without being a control: the step line, and a block that appeared where a button was. */

@@ -3877,6 +3877,9 @@ table (Metric, Python run, Simulator, Verdict, Reason).
   Runtime-only quiz data without this lookup retains the supplied Markdown fallback.
   `css/tutorial-quiz-code.css` owns quiz token colors for light/dark/print and keeps
   block code transparent inside the existing bordered code box.
+  A final check (`isFinalQuiz`) speaks of completing the tutorial; a host that
+  finishes otherwise passes `finalWords` (`gate`, `passed`, `status`), as an
+  Architecture Studio exercise does for its Finish button.
   Optional checks use `allowSkip` and `onSkip`; `onPass` remains reserved for
   passing results. Skip is available while answering and returns on Try Again;
   results replace it with Continue/Finish Review so a passing score cannot be

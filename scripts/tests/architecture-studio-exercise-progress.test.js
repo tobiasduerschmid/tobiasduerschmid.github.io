@@ -132,6 +132,15 @@ test('a locked Next says what the step still waits for, first things first', asy
   assert.equal(lockReason(exercise, startProgress(), steps.close), '');
 });
 
+test('on the last step the reason says what finishing the exercise waits for', async () => {
+  const { lockReason, startProgress, withWritten, withComparison, exercise, steps } = await setting();
+  const compared = withComparison(withWritten(startProgress(), 'repair', 'One grader.'), 'repair');
+
+  assert.equal(exercise.steps.at(-1).key, 'repair', 'the fixture ends with the repair step');
+  assert.equal(lockReason(exercise, startProgress(), steps.repair), 'Compare your answer with the expert\'s to finish the exercise.');
+  assert.equal(lockReason(exercise, compared, steps.repair), 'Pass the tests to finish the exercise.');
+});
+
 test('without require_tests a step does not wait for its tests', async () => {
   const all = await setting(raw => { withClose(raw); raw.require_tests = false; });
   const { unlockedThrough, lockReason, startProgress, withPrediction, withWritten, withComparison, withQuiz, exercise, steps } = all;

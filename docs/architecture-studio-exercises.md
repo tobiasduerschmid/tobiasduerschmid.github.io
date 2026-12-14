@@ -168,7 +168,8 @@ exercise keeps. The canvas carries no mark, so the first step should say what is
 | `solution` | Shown in instructor mode only | |
 
 The next step opens when the step's prediction and written answer are done, its tests with `require_tests`, and its
-knowledge check with `require_quiz`. With both flags `false`, every step is open from the start.
+knowledge check with `require_quiz`. With both flags `false`, every step is open from the start. Without
+`require_quiz` a knowledge check says that passing is optional and offers **Skip Knowledge Check**.
 
 ### Tests
 
@@ -233,6 +234,8 @@ Three rules for further scenarios:
 - **Put the given design back** restores the design and keeps the answers. **Start the exercise over** clears both.
 - **Hide exercise panel** leaves a chip with the step line and, where the step has tests, **Test my work** and one
   line that says how the tests went.
+- The print view lists a step's tests as the panel does: a scenario of the given design by its title, a further
+  scenario by its description, and hidden tests only counted.
 - `?instructor-mode=true` on the page opens every step, lists every test with its measure, shows each step's
   solution with **Show solution as a version**, and saves nothing. On the print page it adds what is given and
   offered, the further workloads, every test with its measure, the expert answers and the solutions.
@@ -253,6 +256,8 @@ export const refused = [{ name, build, reason }];              // no test may ru
 Studio's actions do (`move`, `places`, `replicate`, `capacity`, `edit`). The test checks that:
 
 - the file is valid, its id is its file name, and its steps follow the tutorial conventions;
+- Results judges each workload by the share its scenario asks for: a scenario on a workload's own deadline needs
+  the workload's `OnTime` to be its threshold (100% when left out), or Results and Requirements disagree;
 - the given design fails the tests the fixtures name, and each step's solution passes its step's tests;
 - every repair passes every test below 300,000 events, and every mistake fails exactly the tests it names;
 - every refused design gets its sentence in every row;

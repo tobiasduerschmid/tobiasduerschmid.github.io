@@ -17,11 +17,12 @@
 
 const elements = ['predict', 'written', 'tests', 'quiz'];
 const statuses = ['passed', 'not-yet', 'could-not-run'];
+// What a step still waits for; the sentence ends with what it leads to (`lockReason`).
 const lockReasons = {
-  predict: 'Lock in your prediction to continue.',
-  written: 'Compare your answer with the expert\'s to continue.',
-  tests: 'Pass the tests to continue.',
-  quiz: 'Pass the knowledge check to continue.',
+  predict: 'Lock in your prediction',
+  written: 'Compare your answer with the expert\'s',
+  tests: 'Pass the tests',
+  quiz: 'Pass the knowledge check',
 };
 
 const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -59,10 +60,15 @@ function requiredOf(exercise, step) {
   return elementsOf(step).filter(element => (element === 'tests' ? exercise.requireTests : element === 'quiz' ? exercise.requireQuiz : true));
 }
 
-/** Why the step after `step` is still locked, as the sentence beside Next; empty when it is open. */
+/**
+ * Why the step after `step` is still locked, as the sentence beside Next; empty when it is open. On the last step it
+ * is the exercise's end that waits, beside Finish.
+ */
 export function lockReason(exercise, progress, step) {
   const open = requiredOf(exercise, step).find(element => !elementDone(exercise, progress, step, element));
-  return open ? lockReasons[open] : '';
+  if (!open) return '';
+  const last = exercise.steps.at(-1)?.key === step.key;
+  return `${lockReasons[open]} to ${last ? 'finish the exercise' : 'continue'}.`;
 }
 
 /** The index of the furthest step that may be opened. */

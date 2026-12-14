@@ -199,6 +199,7 @@ start:
           Interval 250 ms;
           Until 120000 ms;
           Deadline 300 ms;
+          OnTime 95%;
         }
         Experiment {
           Horizon 200000 ms;
@@ -265,6 +266,7 @@ workloads:
         Interval 250 ms;
         Until 120000 ms;
         Deadline 300 ms;
+        OnTime 95%;
       }
       Experiment {
         Horizon 310000 ms;
@@ -489,9 +491,9 @@ steps:
           - title: "Who has the lane"
             when: { value: run.instances.portal.rejected, at_least: 1 }
             text: "The portal still turns arrivals away, so requests are still waiting for the web VM's one processing lane. A component keeps the lane until the job it is working on is done. In **Deployment**, see which components run on the web VM, and compare how long one job takes for each of them."
-          - title: "What may run elsewhere"
+          - title: "Work that could run elsewhere"
             when: { value: run.instances.portal.rejected, at_least: 1 }
-            text: "The brief lists what is given and what is yours to change. Of the components that run on the web VM, which may run on another host, and which host has lanes that nothing uses?"
+            text: "The brief lists what is given and what is yours to change. Of the components that share the web VM's lane, which may you move, and which of those would give the portal its lane back?"
       - scenario: receipt
         hints: *web-vm-hints
       # A design that takes the grader out of the system would meet both scenarios above, because nothing would hold
@@ -672,6 +674,7 @@ steps:
               Interval 250 ms;
               Until 120000 ms;
               Deadline 300 ms;
+              OnTime 95%;
             }
             Experiment {
               Horizon 200000 ms;
@@ -911,6 +914,7 @@ steps:
               Interval 250 ms;
               Until 120000 ms;
               Deadline 300 ms;
+              OnTime 95%;
             }
             Experiment {
               Horizon 200000 ms;
@@ -1174,6 +1178,7 @@ steps:
               Interval 250 ms;
               Until 120000 ms;
               Deadline 300 ms;
+              OnTime 95%;
             }
             Experiment {
               Horizon 200000 ms;

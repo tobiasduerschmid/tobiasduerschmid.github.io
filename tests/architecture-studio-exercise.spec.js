@@ -26,6 +26,8 @@ const stepLine = panel => panel.getByRole('heading', { level: 2, name: /^Exercis
 const testRows = panel => panel.getByRole('list', { name: 'Test results' }).getByRole('listitem');
 // The Tests element of a step: its summary line is also said by the panel's status region.
 const testsOf = panel => panel.getByRole('region', { name: 'Tests', exact: true });
+// The panel's body, which the step line names; the status region that screen readers hear is outside it.
+const bodyOf = panel => panel.getByRole('group', { name: /^Exercise · Step / });
 const canvas = studio => studio.getByRole('region', { name: 'Diagram canvas', exact: true });
 const diagnostics = studio => studio.getByRole('alert');
 const saved = page => page.evaluate(key => JSON.parse(localStorage.getItem(key)), exerciseKey);
@@ -73,14 +75,20 @@ async function seedWork(page, entry) {
   }, [exerciseKey, entry]);
 }
 
-/** Answer every question of the knowledge check on screen with its key. */
+/** Letters and digits only: a question as the file writes it and as the page shows it, typography aside. */
+const lettersOf = text => text.toLowerCase().replace(/[^a-z0-9]+/g, '');
+
+/**
+ * Answer every question of the knowledge check on screen with its key in the file. The engine shuffles the questions
+ * and their options; each question is found by its text, and each option carries its place in the file.
+ */
 async function passKnowledgeCheck(panel, quiz) {
-  // Every question of this exercise keeps its key first in the file; the engine shuffles what the student sees and
-  // marks each option with its place in the file.
-  expect(new Set(quiz.questions.map(question => question.correct_index))).toEqual(new Set([0]));
   for (let answered = 0; answered < quiz.questions.length; answered += 1) {
     const card = panel.locator('.quiz-question-card.active');
-    await card.locator('.quiz-option[data-index="0"]').click();
+    const shown = lettersOf(await card.locator('.question-text').innerText());
+    const question = quiz.questions.find(entry => lettersOf(entry.question) === shown);
+    expect(question?.correct_index, `a single-choice question of the file: ${shown}`).toEqual(expect.any(Number));
+    await card.locator(`.quiz-option[data-index="${question.correct_index}"]`).click();
     await card.getByRole('button', { name: /^(Next Question|See Results)$/ }).click();
   }
 }
@@ -111,6 +119,9 @@ test('the page opens the given design with the Exercise panel on its first step'
   await expect(panel.getByRole('heading', { name: 'Why this matters' })).toBeVisible();
   await expect(page).toHaveURL(/#step=brief$/);
   await expect(button(panel, 'Next step')).toBeEnabled();
+  const size = locator => locator.evaluate(element => parseFloat(getComputedStyle(element).fontSize));
+  const text = await size(panel.getByText(/^A system can fail the people who use it/));
+  expect(await size(stepLine(panel)), 'the step line, a heading, is 1.4 times the size of the text').toBeGreaterThanOrEqual(1.4 * text - 0.01);
 });
 
 test('the exercise is saved in an entry of its own and leaves the Studio draft as it was', async ({ page }) => {
@@ -233,6 +244,38 @@ test('Lock in prediction asks for a choice in words on the page, and then moves 
   await expect(asked).toBeHidden();
   await button(prediction, 'Lock in prediction').click();
   await expect(prediction.getByRole('group', { name: 'What the run says' })).toBeFocused();
+});
+
+test('Continue after a knowledge check gives Next the focus while the step still waits for something', async ({ page }) => {
+  const { panel } = await openExercise(page, { step: 'wrong' });
+  await expect(stepLine(panel)).toHaveText('Exercise · Step 2 of 6: What Is Wrong');
+
+  await passKnowledgeCheck(panel, stepOf('wrong').quiz);
+  await panel.getByRole('button', { name: /^Continue to Step 3/ }).click();
+
+  await expect(stepLine(panel), 'the step stays open').toHaveText('Exercise · Step 2 of 6: What Is Wrong');
+  await expect(button(panel, 'Next step')).toBeFocused();
+  await expect(bodyOf(panel).getByText('Lock in your prediction to continue.', { exact: true })).toBeInViewport();
+});
+
+test('a knowledge check the exercise does not require says so, and can be skipped', async ({ page }) => {
+  // The first exercise as its author would write it with require_quiz: false.
+  await page.route(`**${exercisePath}`, async route => {
+    const response = await route.fetch();
+    const body = await response.text();
+    expect(body, 'the page carries the exercise file with require_quiz').toContain('"require_quiz":true');
+    await route.fulfill({ response, body: body.replace('"require_quiz":true', '"require_quiz":false') });
+  });
+  const { panel } = await openExercise(page, { step: 'wrong' });
+  const check = panel.getByRole('region', { name: 'Knowledge check', exact: true });
+
+  await expect(check).toContainText('Your score is for feedback. Passing is optional.');
+  await expect(check).not.toContainText(/Score ≥/);
+  await panel.getByRole('radio').first().check();
+  await button(panel, 'Lock in prediction').click();
+  await expect(button(panel, 'Next step'), 'the step does not wait for the knowledge check').toHaveAttribute('aria-disabled', 'false');
+  await button(check, 'Skip Knowledge Check').click();
+  await expect(stepLine(panel)).toHaveText('Exercise · Step 3 of 6: The Wrong Machine');
 });
 
 test('a link to a locked step opens the furthest step that is open', async ({ page }) => {
@@ -407,6 +450,8 @@ test('Finish says that the exercise is finished where the student is looking', a
   await expect(stepLine(panel)).toHaveText('Exercise · Step 6 of 6: What the Repair Costs');
 
   await passKnowledgeCheck(panel, stepOf('costs').quiz);
+  await expect(panel.getByText('Knowledge check passed. Press Finish to finish the exercise.', { exact: true })).toBeVisible();
+  await expect(panel, 'the exercise does not speak of a tutorial').not.toContainText(/tutorial/i);
   await button(panel, 'Finish').click();
 
   const finished = panel.getByRole('group', { name: 'Exercise finished', exact: true });
@@ -426,6 +471,18 @@ test('an instructor has every step open with measures and solutions, and nothing
   await button(panel, 'Test my work').click();
   await expect(testRows(panel).nth(3)).toHaveText(/^Passed\s*The last minute: every submission that arrives is graded in time.*Target: Requests on time ≥ 100 % within 180000 ms/);
   expect(await page.evaluate(key => localStorage.getItem(key), exerciseKey)).toBeNull();
+});
+
+test('an instructor sees why a solution could not be added as a version', async ({ page }) => {
+  const { panel } = await openExercise(page, { instructor: true, step: 'machine' });
+  const show = button(panel, 'Show solution as a version');
+
+  // A project holds at most 12 versions: the given design and 11 solutions.
+  for (let added = 0; added < 11; added += 1) await show.click();
+  await expect(bodyOf(panel).getByText(/^The solution is open as version /)).toBeVisible();
+  await show.click();
+
+  await expect(bodyOf(panel).getByText('A project holds at most 12 versions. Delete one to make another.', { exact: true })).toBeVisible();
 });
 
 test('a saved design that changes a given part is not opened, and can be downloaded', async ({ page }) => {

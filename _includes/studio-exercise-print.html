@@ -99,20 +99,41 @@
   {% endif %}
 
   {% if step.tests %}
+  {%- comment -%} A student's copy lists what the panel lists, and only counts the hidden tests. {%- endcomment -%}
+  {%- assign listed_tests = step.tests | where_exp: 'test', "test.show != 'hidden'" -%}
+  {%- assign unlisted_count = step.tests.size | minus: listed_tests.size %}
   <div class="exercise-print-block">
     <h3>Tests</h3>
+    {% if listed_tests.size > 0 %}
     <p>In the Studio, <strong>Test my work</strong> runs these scenarios on your design:</p>
     <ul class="exercise-print-choices">
-      {% for test in step.tests %}
-      {% unless test.show == 'hidden' %}
+      {% for test in listed_tests %}
       <li>
         <span class="exercise-print-box" aria-hidden="true"></span>
-        {% if test.scenario %}<span>Scenario <code>{{ test.scenario | escape }}</code> of the given design, as <strong>Requirements</strong> shows it</span>
+        {% if test.scenario %}
+        {%- comment -%} The scenario's title, read from its block in the given design; its id when it has none. {%- endcomment -%}
+        {%- assign scenario_title = test.scenario -%}
+        {%- assign scenario_head = 'Scenario ' | append: test.scenario | append: ' {' -%}
+        {%- assign scenario_parts = exercise.start.design | split: scenario_head -%}
+        {%- if scenario_parts.size > 1 -%}
+          {%- assign scenario_block = scenario_parts[1] | split: '}' | first -%}
+          {%- if scenario_block contains 'Title "' -%}
+            {%- assign scenario_title = scenario_block | split: 'Title "' | last | split: '"' | first -%}
+          {%- endif -%}
+        {%- endif -%}
+        <span>{{ scenario_title | escape }} (a scenario in <strong>Requirements</strong>)</span>
         {% else %}<span>{{ test.description | markdownify | remove: '<p>' | remove: '</p>' | strip }}</span>{% endif %}
       </li>
-      {% endunless %}
       {% endfor %}
     </ul>
+    {% endif %}
+    {% if unlisted_count > 0 %}
+    {% if listed_tests.size > 0 %}
+    <p>{{ unlisted_count }} more {% if unlisted_count == 1 %}scenario is{% else %}scenarios are{% endif %} checked without being listed.</p>
+    {% else %}
+    <p>In the Studio, <strong>Test my work</strong> checks {{ unlisted_count }} {% if unlisted_count == 1 %}scenario{% else %}scenarios{% endif %} on your design without listing {% if unlisted_count == 1 %}it{% else %}them{% endif %}.</p>
+    {% endif %}
+    {% endif %}
     <div class="is-hidden" data-instructor-only>
       <h4>Every test, with its measure</h4>
       <ul>

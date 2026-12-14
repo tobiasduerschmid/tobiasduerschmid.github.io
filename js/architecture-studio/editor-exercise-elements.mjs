@@ -338,7 +338,8 @@ export function testsElement({ host, step, text, inline, say, root, onTested }) 
 
 /**
  * A knowledge check, drawn by the tutorial's quiz engine (`window.SebookQuiz`, js/tutorial-quiz.js). It counts as passed
- * as soon as the last question is answered with the passing score; the engine's own button then leads on.
+ * as soon as the last question is answered with the passing score. The engine's own Continue, and its Skip where the
+ * exercise does not require its knowledge checks, do what Next does (`onContinue`).
  */
 export function quizElement({ host, step, say, last, onContinue }) {
   const element = section('studio-exercise-quiz', 'Knowledge check');
@@ -347,6 +348,14 @@ export function quizElement({ host, step, say, last, onContinue }) {
   const quiz = node('div', null, 'studio-exercise-quiz-host');
   element.append(passed, actions(again), quiz);
   const total = step.quiz.questions.length;
+  // Without require_quiz the engine says that passing is optional, and offers Skip.
+  const optional = host.exercise.requireQuiz === false;
+  // The last check finishes nothing by itself: the panel's Finish does.
+  const finalWords = {
+    gate: `Score ${Math.round(step.quiz.min_score * 100)}% or more to finish the exercise`,
+    passed: 'Knowledge check passed. Press Finish to finish the exercise.',
+    status: '✓ Passed',
+  };
   let mounted = false;
 
   function mount() {
@@ -359,20 +368,20 @@ export function quizElement({ host, step, say, last, onContinue }) {
       say('Knowledge check passed.');
     };
     window.SebookQuiz.mount({
-      hostEl: quiz, stepIndex: step.number - 1, quiz: step.quiz, isFinalQuiz: last,
+      hostEl: quiz, stepIndex: step.number - 1, quiz: step.quiz, isFinalQuiz: last, finalWords,
+      allowSkip: optional,
+      onSkip: () => onContinue(),
       onAnswer({ isCorrect }) {
         answered += 1;
         if (isCorrect) correct += 1;
         credit();
       },
-      // The engine's Continue button (a step that is not the last), or the end of the last step's check.
+      // The engine's Continue button, or the end of a required last check, which only credits it.
       onPass() {
         host.passQuiz(step.key);
-        if (!last) onContinue();
+        if (!last || optional) onContinue();
       },
     });
-    // The engine speaks of a tutorial; on an exercise's last step the gate says what it finishes.
-    if (last) quiz.querySelector('.tvm-quiz-gate-header p')?.replaceChildren(`Score ${Math.round(step.quiz.min_score * 100)}% or more to finish the exercise`);
     // Try Again starts the count over.
     quiz.querySelector('.restart-btn')?.addEventListener('click', () => { answered = 0; correct = 0; });
     refresh();
