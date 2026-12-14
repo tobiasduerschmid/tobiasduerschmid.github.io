@@ -106,7 +106,7 @@ scene:
   shot: {head: 0.25, headroom: 0.085, hands: right}
 ```
 
-- **`lighting`** names a rig in [`_data/stakeholder_lighting.yml`](../_data/stakeholder_lighting.yml), or is a rig itself. A rig's `face` lights tint a painted close-up: each has `at` and `reach` in pupil distances from the midpoint of the eyes (x to the picture's right, y down), a `color` and a `strength`. `rim` gives a drawn figure its edge light: a `color` and an `offset` in pixels toward the picture's right.
+- **`lighting`** names a rig in [`_data/stakeholder_lighting.yml`](../_data/stakeholder_lighting.yml), or is a rig itself. Each `face` light has a `color` and a `strength`. Measure its position (`at`) and size (`reach`) in pupil distances from the midpoint of the eyes, with x increasing to the right and y down. The `rim` light tints the edges of the hands and sleeves. Its direction is one pixel up and `offset` pixels to the right. Use a negative offset for a window on the left. The clothing, hands and shadows follow that direction as the speaker gestures. Without a rim light, the renderer estimates the direction from the painted cheeks.
 - **`shot`** frames the speaker. `head` is the head's height as a share of the picture's height and `headroom` the room above the crown, so every speaker is framed alike whatever their build. `hands` names the side of the picture with room for an open hand when scenery fills the other.
 
 ## The performance
@@ -115,7 +115,9 @@ A turn's directions are described in [Authoring a stakeholder interview](stakeho
 
 A feeling names one of the faces in [`scenario.mjs`](../js/stakeholder-interview/scenario.mjs). Each follows what faces do: joy lifts the cheeks as well as the corners of the mouth, sorrow raises the inner brows, surprise lifts the whole brow and parts the lips and passes quickly, resolve lowers the brows and presses the lips, doubt lifts one brow. The persona decides how far and how fast.
 
-A turn can direct a `chest`, `shrug`, `reassure`, `finger` or `temple` gesture. Otherwise the hands follow the words. A small lift marks a stress, a half-turned palm offers an explanation and a hand drawn in suggests a personal admission. The persona’s `gestures` setting controls how often the hands join in.
+A turn can open with a `chest`, `shrug`, `reassure`, `finger` or `temple` gesture. To time one gesture to a particular thought, [give it a phrase](stakeholder-interviews.md). Otherwise the hands follow the words. A small lift marks a stress, a half-turned palm offers an explanation and a hand drawn in suggests a personal admission. The persona’s `gestures` setting controls how often the hands join in.
+
+In close-up the eyes find the listener first. A gesture takes some of the emphasis off the chin. The [body track](../js/stakeholder-interview/portrait-body.mjs) combines the speaker’s posture, stresses and gestures into a smooth curve on the recording clock. The head and shoulders follow that curve while the lips, blinks and hands keep their own timing.
 
 Define each movement in [`portrait-gestures.mjs`](../js/stakeholder-interview/portrait-gestures.mjs). Use the picture’s right arm as the reference. The cast mirrors it on the left.
 

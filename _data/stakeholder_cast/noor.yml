@@ -23,7 +23,8 @@ persona:
   bias: -1.06
   cheek: 1.08
   tilt: .98
-  gaze: .46
+  gaze: .4
+  gestures: .76
 build:
   heads: 7.5
   neck: {width: .75, length: .28}

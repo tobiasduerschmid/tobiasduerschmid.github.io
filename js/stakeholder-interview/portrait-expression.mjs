@@ -2,7 +2,7 @@ import { interviewEmotions } from './scenario.mjs';
 import { traitsOf } from './persona.mjs';
 import { findLast } from './reverse-search.mjs';
 
-const listening = { smile: .65, happy: .4, brow: .11, browBias: .06 };
+const listening = { smile: .56, happy: .39, brow: .13, browBias: .06, cornerBias: .05 };
 // A lifted sternum opens the shoulders, a small bend at the waist lets
 // the listener lean into a confidence. The actor's style sets the side.
 // Values are rise in figure units, inclination in degrees and eye squeeze.
@@ -76,7 +76,7 @@ export function afterReply(style, feeling) {
   // A knitted brow paired with a smile can be fondness. The same
   // brow over lowered lip corners can be a quiet but firm boundary.
   const concern = Math.max(last.misery, last.frown) + .66 * Math.max(0, neutral.smile - last.smile);
-  const weight = ease((concern - .36) / .27);
+  const weight = ease((concern - .27) / .32);
   if (!weight) return rest;
   for (const key of ['misery', 'frown', 'brow', 'squeeze', 'tilt', 'spine', 'chest']) {
     rest[key] += (last[key] - rest[key]) * .36 * weight;
@@ -179,13 +179,16 @@ function inflect(pose, {start, end, target, pace}, time) {
   const onset = Math.min(.24,start);
   const entry = (age+onset)*pace;
   const rest = time-end;
-  const eyes = ease(entry/.34)*ease(1-rest/.53);
-  const face = ease(entry/.54)*ease(1-rest/.78);
-  const body = ease(entry/.86)*ease(1-rest/1.04);
+  const eyes = ease(entry/.38)*ease(1-rest/.53);
+  const cheeks = ease(entry/.49)*ease(1-rest/.72);
+  const face = ease(entry/.61)*ease(1-rest/.78);
+  // A short aside can lift one cheek without changing the whole stance.
+  const body = (.34 + .52*ease((end-start)/1.55))*ease(entry/.94)*ease(1-rest/1.04);
   const soften = ease((age-.42)/1.18);
   for (const key of channels) {
     const quick = (timing[key] ?? 1) < .75;
-    const amount = posture.has(key) ? body : quick ? eyes : face;
+    const amount = posture.has(key) ? body : quick ? eyes
+      : key === 'happy' || key === 'squeeze' ? cheeks : face;
     const held = quick ? .32 : .12;
     pose[key] += (target[key]-pose[key])*amount*(1-held*soften);
   }

@@ -602,7 +602,8 @@ export function createPortrait(host, audio) {
         // Keep speech readable on the face with the head, eyes and body still.
         pose(cast.REST, 0, opening * .72, 0, width, (lips?.jaw ?? opening) * .72);
       } else if (closeUp) {
-        const idle = idleBody(time, phase, nods, 1, true);
+        // The recording already supplies the nods and changes of thought.
+        const idle = idleBody(time, phase, [], 1, true);
         const {fields,blink} = spokenBodyAt(time,shownMood,sound,idle);
         pose(fields,time,opening,blink,width,lips?.jaw);
       } else {
@@ -705,7 +706,9 @@ export function createPortrait(host, audio) {
   // once without blending from the old recording or restarting animation.
   function seekPaused(question, lastSentence) {
     pause();
-    handover = null;
+    // The opening blend belongs to this take. Rewinding to the first
+    // syllable must recover the same listening pose and closing blink.
+    if (question || !track || !handover?.recorded) handover = null;
     anticipate(question, lastSentence);
     if (question) {
       turnFace(listeningFace, { immediate: true });

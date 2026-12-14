@@ -20,7 +20,9 @@ persona:
   brow: 1.08
   expressiveness: 1.07
   tilt: .95
-  gaze: .62
+  gaze: .52
+  gestures: 1.08
+  pace: 1.06
 build:
   heads: 7.5
   # Measured from the beard's edge, which hangs below the chin, to the pit of the neck.

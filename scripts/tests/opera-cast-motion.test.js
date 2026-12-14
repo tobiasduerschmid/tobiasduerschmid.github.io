@@ -138,6 +138,28 @@ test('a stressed filler, a wince and a subdued factual aside can leave both hand
   assert.deepEqual(await spokenGestures('After <stress>three</stress> tries.', {emotion:'weary'}), []);
 });
 
+test('incidental words and a joke can carry vocal stress without a presenting hand', async () => {
+  for (const line of ['The <emphasis>whole room</emphasis> lit up.', '<emphasis>Nothing</emphasis> arrived.',
+    'I heard from <emphasis>one resident</emphasis>.']) {
+    assert.deepEqual(await spokenGestures(line), [], line);
+  }
+  assert.deepEqual(await spokenGestures('The jokes were <stress>terrible</stress>.', {emotion:'amused'}), []);
+});
+
+test('a gesture can land on a later thought and leave the opening stress to the voice', async () => {
+  const line = 'I waited <stress>two hours</stress> before I saw a place for me.';
+  const gesture = {name:'chest',phrase:'place for me'};
+  const actions = await spokenGestures(line, {gesture});
+  assert.equal(actions.length,1);
+  assert.equal(actions[0].target.touch,'heart');
+  assert.equal(actions[0].word,'place');
+  // A missing word mark can't redirect a gesture to the first number.
+  const {armTrack} = await import('../../js/stakeholder-interview/portrait-arms.mjs');
+  const text = 'Two hours later I saw a place for me.';
+  const marks = [[0,1,1.3],[4,1.3,1.8],[text.indexOf('for'),4,4.2]];
+  assert.deepEqual(armTrack(cast(),[{at:1,accent:true}],{text,marks,gesture,anatomy:await speakerAnatomy()}), []);
+});
+
 test('a stronger point wins over a nearby count and a later contrast uses the other hand when room allows', async () => {
   const line = 'There are <emphasis>two</emphasis> groups of <stress>five</stress> people. ' +
     'The earlier group has plenty of space and can start right away. The <emphasis>last</emphasis> group waits.';
@@ -246,6 +268,37 @@ test('an emphatic explanation opens a hand between hip and shoulder and shifts t
     assert.deepEqual(at(5)[side], C.REST[side]);
     assert.deepEqual(at(2), peak, 'seeking back restores the entire gesture');
   }
+});
+
+test('on a stressed memory the eyes lead a smooth head turn and meet the listener again after a seek', async () => {
+  const {bodyTrack} = await import('../../js/stakeholder-interview/portrait-body.mjs');
+  const {performanceTrack} = await import('../../js/stakeholder-interview/portrait-expression.mjs');
+  const track = {
+    faces:[{time:0, face:'warm', strength:1}], sounds:[], accents:[{time:2, lasts:.45, size:1}],
+    phrases:[{start:2, end:3.6, focus:'recall', face:'wistful', strength:1},
+      {start:3.6, end:5, focus:'connect', face:'earnest', strength:1}],
+  };
+  const moodAt = performanceTrack(track.faces,'gentle',track);
+  const bodyAt = bodyTrack(cast(),track,{duration:5, phase:3, seed:8, style:'gentle', moodAt,
+    words:[[0,.9],[1.2,1.7],[2,2.45],[2.6,3.5],[3.6,4.7]], anatomy:await speakerAnatomy()});
+  const sample = time => {
+    const mood = moodAt(time);
+    const {fields} = bodyAt(time,mood,{}, {rise:0,sway:0,shift:0});
+    return {eyes:fields.down, turn:fields.turn + .4*mood.glance, tilt:fields.tilt + mood.tilt};
+  };
+  const frames = Array.from({length:181},(_,i) => sample(1.5+i/60));
+  const look = frames.findIndex(p => p.eyes > .3);
+  const turn = frames.findIndex(p => p.turn > .1);
+  assert.ok(look >= 0 && turn > look,'the eyes get there first');
+  assert.ok(Math.abs(frames.at(-1).eyes) < .1);
+  // A brief eye movement must not jerk the skull back at the same speed.
+  for (const [i, frame] of frames.entries()) {
+    if (!i) continue;
+    assert.ok(Math.abs(frame.turn - frames[i-1].turn) < .03, 'large turn at frame '+i);
+    assert.ok(Math.abs(frame.tilt - frames[i-1].tilt) < .16, 'large tilt at frame '+i);
+  }
+  assert.deepEqual(sample(2.5),frames[60]);
+  assert.deepEqual(sample(4.5),frames.at(-1));
 });
 
 test('a long answer in one feeling is not one held pose: the head and shoulders re-set between thoughts', async () => {

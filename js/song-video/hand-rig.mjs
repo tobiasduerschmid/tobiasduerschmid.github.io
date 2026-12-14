@@ -143,8 +143,8 @@ function thumbWeb(thumb, tip, index) {
   const gap = tip-index.x;
   const side = Math.sign(gap)*smooth(Math.abs(gap)/5.4);
   const start = thumb(.71,-.93*side);
-  const near = thumb(.36,-1.42*side);
-  const far = index.contour(-.17,1.25*side);
+  const near = thumb(.4,-1.38*side);
+  const far = index.contour(-.18,1.1*side);
   const end = index.contour(.24,1.07*side);
   const saddle = thumb(.21,0);
   const knuckle = index.contour(-.11,0);
@@ -171,14 +171,14 @@ function thumb(pose,t,grip,c,s,count,index) {
   // The folded thumb lies on top of the palm. Its first metacarpal
   // recedes behind the heel, leaving a smooth outside contour.
   const joint = base - 2.1*turn;
-  const arc = (1-turn)*(.68*c+.24*s);
+  const arc = (1-turn)*(.79*c+.24*s);
   const {at,length} = bone(joint,4.71,tip-joint,y-4.71,girth*(1-.28*turn),arc);
-  const cap = 1-1.25*girth/length;
+  const cap = 1-1.31*girth/length;
   // Bury the root in the rounded heel, not a cut end across the wrist.
   const edge = 'M'+at(-.33,0)+'C'+at(-.2,1.43)+at(.07,2.41)+at(.31,1.96)
-    +'C'+at(.48,1.6)+at(.45,1.45)+at(.58,1.53)+'C'+at(.68,1.56)+at(.73,1.22)+at(cap,1.29)
-    +'C'+at(1+.41*(1-cap),1.12)+at(1+.27*(1-cap),-1.16)+at(cap,-1.19)
-    +'C'+at(.73,-1.22)+at(.7,-1.54)+at(.6,-1.43)+'C'+at(.45,-1.34)+at(.39,-2.19)+at(.19,-2.22)
+    +'C'+at(.45,1.69)+at(.46,1.48)+at(.58,1.52)+'C'+at(.68,1.55)+at(.72,1.38)+at(cap,1.32)
+    +'C'+at(1+.36*(1-cap),1.25)+at(1+.31*(1-cap),-1.21)+at(cap,-1.3)
+    +'C'+at(.75,-1.37)+at(.7,-1.54)+at(.6,-1.5)+'C'+at(.45,-1.44)+at(.39,-2.19)+at(.19,-2.22)
     +'C'+at(-.04,-2.26)+at(-.19,-1.51)+at(-.33,0)+'Z';
   return {axis,normal,edge:folded ? edge : edge+thumbWeb(at,tip,index),turn,arc,across:cross};
 }

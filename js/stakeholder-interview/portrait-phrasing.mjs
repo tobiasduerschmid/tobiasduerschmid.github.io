@@ -72,7 +72,10 @@ function thoughtsOf(phrases, seed) {
     thought.lift = 2*hash(seed + k*5.77) - 1;
     // The move begins in the silence and is over a little after the first word.
     thought.from = Math.max(0, thought.start - Math.min(.32, .6*thought.gap));
-    thought.lasts = .5 + .22*hash(seed + k*1.91);
+    // Crossing from one side to the other takes longer than settling
+    // further into the same inclination.
+    const travel = Math.abs(thought.lean - (thoughts[k-1]?.lean ?? 0));
+    thought.lasts = .62 + .16*travel + .12*hash(seed + k*1.91);
   });
   return thoughts;
 }
@@ -122,8 +125,9 @@ export function phrasingTrack(track, words, voice, {seed = 0, duration} = {}) {
     const {at} = candidate;
     const aside = track.phrases?.find(cue => cue.start <= at && at <= cue.end);
     const {face} = aside ?? findLast(track.faces, cue => cue.time <= at) ?? {};
-    // A wince, shake or laugh already gives this thought a visible accent.
-    const occupied = track.faces.some(cue => cue.action && at >= cue.time-.6 && at < cue.time+1.6)
+    // A look into the distance, wince, shake or laugh already gives this thought a visible accent.
+    const occupied = aside?.focus === 'recall'
+      || track.faces.some(cue => cue.action && at >= cue.time-.6 && at < cue.time+1.6)
       || track.sounds?.some(cue => cue.kind !== 'pause' && at >= cue.start-.6 && at < cue.end+.55);
     beats.push({...candidate,face,occupied});
   }
@@ -163,7 +167,7 @@ export function phrasingAt({beats,intakes,phrases,thoughts = [],checkIns = []}, 
     const length = Math.min(.88,span);
     brow += strength*pulse(t+.12,.29,.32+.29*length);
     stress += strength*pulse(t,.24,.45);
-    nod += dip*strength*(pulse(t-.09,.29+.12*length,.45+.31*length) - .3*pulse(t+.21,.3,.29));
+    nod += dip*strength*(pulse(t-.1,.34+.12*length,.53+.31*length) - .18*pulse(t+.21,.33,.32));
     lift += strength*pulse(t+.035,.46+.23*length,.7+.43*length);
   }
   for (const {at,depth,gap} of intakes) {

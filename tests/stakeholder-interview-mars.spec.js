@@ -83,6 +83,49 @@ test('Ari’s face follows what his voice is told to feel, sentence by sentence,
   await expect(await faceAt(track.faces[3].time + .6)).toHaveAttribute('data-expression', 'earnest');
 });
 
+test('rewinding a paused reply restores the head position carried over from the question', async ({page}) => {
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  const url = '/SEBook/interviews/mars-friends/';
+  await enterInterview(page,url);
+  const {scenario,clips} = await (await page.request.get(url+'scenario.json')).json();
+  const turn = scenario.stakeholders[0].turns.find(turn => turn.id === 'ari-breakfast');
+  const recording = clips['ari/ari-breakfast'];
+  const stage = page.getByRole('region',{name:'Stakeholder reply'});
+  const audio = stage.locator('audio');
+  const head = portraitArtwork(stage).getByTestId('song-hero-head');
+  await expect(head).toBeVisible();
+  // Capture the first painted frame in the playback event, before the
+  // media clock has advanced past the transition to speaking.
+  const opening = await audio.evaluateHandle((clip,file) => {
+    const sample = {};
+    clip.addEventListener('playing', function first() {
+      if (!clip.currentSrc.endsWith(file)) return;
+      clip.removeEventListener('playing',first);
+      const picture = clip.closest('[data-interview-stage]').querySelector('[data-stage-portrait] iframe');
+      const {e,f} = picture.contentDocument.querySelector('[data-testid="song-hero-head"]').getScreenCTM();
+      Object.assign(sample,{time:clip.currentTime,x:e,y:f});
+    });
+    return sample;
+  },recording);
+  await hearReply(page,stage,turn.label,recording);
+  await expect(stage).toHaveAttribute('data-speaking','stakeholder');
+  await stage.getByRole('button',{name:'Pause dialogue',exact:true}).click();
+  const {time,x,y} = await opening.jsonValue();
+  expect(time).toBeLessThan(.15);
+  for (const at of [5,time]) {
+    await audio.evaluate((clip,at) => new Promise(resolve => {
+      clip.addEventListener('seeked',() => resolve(),{once:true});
+      clip.currentTime = at;
+    }),at);
+    const distance = await head.evaluate((svg,{x,y}) => {
+      const {e,f} = svg.getScreenCTM();
+      return Math.hypot(e-x,f-y);
+    },{x,y});
+    if (at === time) expect(distance).toBeLessThan(.5);
+    else expect(distance).toBeGreaterThan(1);
+  }
+});
+
 test('Noor softens on the word home and returns to the earlier feeling when the student seeks back', async ({page}) => {
   const url = '/SEBook/interviews/mars-friends/';
   const {scenario, clips, words} = await (await page.request.get(url+'scenario.json')).json();

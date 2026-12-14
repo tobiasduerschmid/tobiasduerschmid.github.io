@@ -78,7 +78,7 @@ test('an extended Mars hand is about four fifths as long as the head is tall', a
   }
 });
 
-test('the hands and fingers share the painted cheeks’ colour and range of light', async ({page}) => {
+test('both hands match the painted cheeks and catch light from the scene’s bright side', async ({page}) => {
   await page.emulateMedia({reducedMotion:'reduce'});
   const first = await marsPortrait(page);
   const frame = page.getByTitle('Stakeholder portrait', {exact: true});
@@ -95,6 +95,12 @@ test('the hands and fingers share the painted cheeks’ colour and range of ligh
     }, 0, 0, 0));
     const png = await frame.screenshot({scale:'css'});
     const {cheeks, hands} = await frame.evaluate(readSkin, png.toString('base64'));
+    // The station window is on the left. The habitat sun and kitchen lamp
+    // are on the right. Mirroring an arm must not mirror the room.
+    const towardLight = speaker === 'Val' ? -1 : 1;
+    for (const side of ['left','right']) {
+      expect(towardLight * hands[side].across, speaker + ' ' + side + ' light direction').toBeGreaterThan(5);
+    }
     for (const [part, skin] of Object.entries(hands)) {
       const label = speaker + ' ' + part;
       // Allow different angles to the light, but reject a flat fill or a
@@ -124,9 +130,10 @@ async function readSkin(iframe, png) {
   };
   function range(pixels) {
     const mean = i => pixels.reduce((sum,p) => sum+p[i], 0) / pixels.length;
-    const values = pixels.map(([r,g,b]) => .2126*r + .7152*g + .0722*b).sort((a,b) => a-b);
+    const values = pixels.map(brightness).sort((a,b) => a-b);
     return {r:mean(0), g:mean(1), b:mean(2), dark:values[Math.floor(.1*values.length)], light:values[Math.floor(.9*values.length)]};
   }
+  function brightness([r,g,b]) { return .2126*r + .7152*g + .0722*b; }
   const doc = iframe.contentDocument;
   const eyes = [...doc.querySelectorAll('[clip-path] > [data-hero-eye-surface]')].map(el => el.getBoundingClientRect()).sort((a,b) => a.x-b.x);
   const span = Math.abs(eyes[1].x - eyes[0].x);
@@ -139,6 +146,11 @@ async function readSkin(iframe, png) {
     // The wrist is the origin. The middle finger lies just off its axis.
     const unit = Math.hypot(m.a, m.b);
     hands[side] = range(patch(m.e, m.f-7*unit, 7.5*unit, 8*unit));
+    const flank = sign => {
+      const pixels = patch(m.e + sign*3.3*unit, m.f-7*unit, 1.5*unit, 4*unit);
+      return pixels.reduce((sum, rgb) => sum + brightness(rgb), 0) / pixels.length;
+    };
+    hands[side].across = flank(1) - flank(-1);
     hands[side+' middle finger'] = range(patch(m.e-m.a, m.f-17.5*unit, 1.6*unit, 6*unit));
   }
   return {cheeks, hands};

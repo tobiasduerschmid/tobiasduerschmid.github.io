@@ -156,6 +156,14 @@ For close-ups, the [phrasing](../js/stakeholder-interview/portrait-phrasing.mjs)
 
 The collar and sleeves follow the costume. Both arms share the [finger joints](../js/song-video/hand-rig.mjs) and [skin detail](../js/song-video/articulated-hands.mjs) and cast contact shadows from those same outlines. The [arms](../js/stakeholder-interview/portrait-arms.mjs) carry each hand to a place named in the [gesture library](../js/stakeholder-interview/portrait-gestures.mjs) and back, and never fold the elbow further than an elbow folds in conversation. The hands are relaxed, with the fingers together and a little curled, and take their light and skin from the painted face. Reserve explicit gestures for specific moments, such as Noor bringing her hand to her chest when she talks about the mug. These gestures take priority over automatic movements until the hand is back at rest.
 
+For one meaningful gesture in a close-up, name the exact words where the hand should arrive. Noor touches her chest when she realizes Ari saved her a place.
+
+```yaml
+gesture: {name: chest, phrase: "set a place for me"}
+```
+
+The phrase must occur once and start on a recorded word. The hand starts moving ahead of that word and settles as the phrase ends. A missing word mark leaves the hand down. This form reserves the hands for that moment, so omit `counts` on the same turn. In addition to the five gestures above, use `quiet` for a small inward movement or `offer` for an open palm.
+
 For a deliberate counting gesture, give a reply a `counts` mapping. Each key must match a phrase exactly once in the reply, including capitalization. Each value specifies one to four raised fingers. The player uses the recording’s word marks to time the reach. Pick words that the speaker would naturally count aloud. In Ari’s answer, he holds the first finger up through “One time” and raises a second for “twice”. The larger number later in the same sentence needs no gesture.
 
 ```yaml
@@ -254,13 +262,13 @@ Use `expressions` on a reply or `introExpressions` on a stakeholder to direct a 
 
 ```yaml
 expressions:
-  "And then,": {face: concerned, strength: 0.92, focus: recall}
-  "nothing.": {face: hurt, also: concerned, strength: 1.07, focus: connect}
+  "And then,": {face: concerned, strength: 0.77}
+  "nothing.": {face: hurt, also: sad, strength: 0.93, focus: connect}
 ```
 
 Each excerpt must occur exactly once in the words. Choose whole words and keep excerpts separate. Use a face from the table and a numeric `strength` from 0.3 to 1.5. Start at 1 for the speaker’s usual expression. Try 0.7 for a hint of a feeling or 1.2 for a stronger reaction. The face has more room to move than the head. Optional `focus: recall` lets the eyes drop briefly and return before the chin follows. Use `focus: connect` for direct eye contact. Omit `focus` to leave the gaze to the speaker.
 
-Use `also` when the speaker feels two things at once. The first feeling leads. For instance, Ari is amused by the burnt toast and a little embarrassed, so the phrase pairs `amused` with `sheepish`. For a change of heart over several words, give each phrase its own direction.
+Use `also` when the speaker feels two things at once. The first feeling leads. Ari looks sheepish about burning the toast, with a trace of amusement. He looks up to share the joke on “normal morning.” For a change of heart over several words, give each phrase its own direction.
 
 These directions use existing recording times. They leave the voice, caption text and speech generation unchanged. The expression builds just ahead of the first word, then fades back into the ongoing delivery after the last one. A laugh or sigh can still pass over it. A silent reader sees the expression for the excerpt in the displayed caption. After a difficult answer, the speaker returns to eye contact with some of the concern still visible.
 

@@ -15,12 +15,16 @@ export function addressAt(phrases, time, duration, side) {
     const t = time-start;
     contact = Math.max(contact,hold(t+.28,end-start+.9,.28,.62));
     if (focus !== 'recall') continue;
-    const span = Math.min(1.18,Math.max(.47,(end-start)*.7));
+    // Save time to meet the listener's eyes again. A fleeting last word
+    // can carry the feeling without a second look away.
+    const room = Number.isFinite(duration) ? duration-start-.32 : Infinity;
+    const span = Math.min(1.18,room,(end-start)*.7);
+    if (span < .42) continue;
     const weight = Math.min(1,.64+.26*strength);
-    look += weight*hold(t+.13,span,.18,.19);
-    dip += weight*hold(t+.015,span+.3,.33,.44);
+    look = Math.max(look,weight*hold(t+.13,span,.18,.19));
+    dip = Math.max(dip,weight*hold(t+.015,span+.3,.42,.51));
   }
-  return {contact, look:side*.56*look, down:.48*look, nod:.84*dip, turn:side*.26*dip};
+  return {contact, look:side*.44*look, down:.45*look, nod:.59*dip, turn:side*.21*dip};
 }
 
 /**

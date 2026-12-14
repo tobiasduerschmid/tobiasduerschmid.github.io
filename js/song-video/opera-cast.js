@@ -1896,6 +1896,15 @@
     const gradient = (kind, name, attrs, stops) => {
       const gid = id(name);
       const node = svg(kind, { id: gid, ...attrs }, defs);
+      // The torso and both sleeves inherit these stops in picture space.
+      // Turn their broad light with the edge highlights and cast shadows.
+      if (closeUp && (name === 'top' || name === 'sleeve')) relit.push(() => {
+        node.setAttribute('x1', key[0] > 0 ? attrs.x2 : attrs.x1);
+        node.setAttribute('x2', key[0] > 0 ? attrs.x1 : attrs.x2);
+      });
+      if (closeUp && name === 'cloth-glow') relit.push(() => {
+        node.setAttribute('cx', key[0] > 0 ? 160 - attrs.cx : attrs.cx);
+      });
       stops.forEach((offset, index) => svg('stop', { offset, class: `oc-${name}-stop-${index}` }, node));
       return `url(#${gid})`;
     };

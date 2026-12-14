@@ -12,9 +12,11 @@ function spokenPoint({at, start = at, span}, text, marks) {
 }
 
 const filler = /^(?:a|an|the|it|its|is|was|by|for|and|but|or|to|on|of|in|when|who|so|just|well|okay|that|this|there|really|do|should|yes|obviously|i|i'm|i'll|he|she|they|we|my|her|his)$/;
-const number = /\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand)\b/;
-const measure = /\b(?:whole|once|twice|single|seconds?|minutes?|hours?|days?|weeks?|months?|years?)\b/;
-const contrast = /\b(?:second|last|next|either|other|after|both|every|more|less|different|separate|instead|rather|never|nothing|nobody|neither|not)\b/;
+// Reserve the palm for a real comparison or quantity. A negative
+// answer or a passing "one" or "whole" often carries no such meaning.
+const number = /\b(?:\d+|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand)\b/;
+const measure = /\b(?:once|twice|seconds?|minutes?|hours?|days?|weeks?|months?|years?)\b/;
+const contrast = /\b(?:second|last|next|either|other|both|more|less|different|separate|instead|rather|neither)\b/;
 const feeling = /\b(?:alone|sorry|afraid|friend|hate|hated|hurt|worse|wrong|worry|bothering|owe|glad|proud|happy|happiest)\b/;
 const personal = /\b(?:mine|myself|my own|(?:for|without) me|i(?:'d| (?:just|really|don't|didn't|would|can))? (?:want|need|hope|wish|feel|felt|care|prefer|regret|love|miss|wait|rather))\b/;
 const subdued = /^(?:hurt|sad|weary|wistful|sheepish|concerned|tender)$/;
@@ -38,7 +40,10 @@ function purpose(beat, text, marks) {
   const privateThought = feeling.test(words) || personal.test(clause) || words === 'me';
   if (subdued.test(face)) return privateThought ? 'admission' : undefined;
   if ((lively.test(face) || face === 'warm') && positive.test(words) && !negative.test(clause)) return 'delight';
-  const quantity = measure.test(words) || number.test(words);
+  // The smile can carry a joke. An emphatic refusal, too, can stand
+  // on its own without turning the palm toward the interviewer.
+  if (face === 'amused' || negative.test(words)) return false;
+  const quantity = measure.test(words) || number.test(words) || (emphatic && words === 'one');
   if (privateThought && !quantity) return 'commitment';
   if (contrast.test(words)) return 'contrast';
   if (quantity || /\b(?:first|before|between|same|only)\b/.test(words)
@@ -47,17 +52,25 @@ function purpose(beat, text, marks) {
   if (emphatic && (face === 'firm' || face === 'confident' || words.includes(' '))) return 'explanation';
 }
 
+/** Locate the actual spoken words. Without a reliable first word, leave
+ * the hands at rest instead of guessing from an unrelated accent. */
+export function gestureSpan(phrase, text, marks) {
+  if (!text || !marks?.length) return;
+  const from = text.indexOf(phrase);
+  if (from < 0 || from !== text.lastIndexOf(phrase)) return;
+  const words = marks.filter(([offset]) => offset >= from && offset < from+phrase.length);
+  if (words[0]?.[0] !== from) return;
+  return {at:words[0][1], until:words.at(-1)[2]};
+}
+
 /** Only an explicit direction raises fingers. Resolve it on the recorded
  * first word, keeping the hand up through the rest of the named phrase. */
 export function countSequences(counts, text, marks) {
   if (!counts || !text || !marks?.length) return [];
   const cues = [];
   for (const [phrase,count] of Object.entries(counts)) {
-    const from = text.indexOf(phrase);
-    if (from < 0 || from !== text.lastIndexOf(phrase) || !Number.isInteger(count) || count < 1 || count > 4) continue;
-    const words = marks.filter(([offset]) => offset >= from && offset < from+phrase.length);
-    if (words[0]?.[0] !== from) continue;
-    cues.push({at:words[0][1], until:words.at(-1)[2], count});
+    const span = gestureSpan(phrase, text, marks);
+    if (span && Number.isInteger(count) && count >= 1 && count <= 4) cues.push({...span, count});
   }
   const sequences = [];
   for (const cue of cues.sort((a,b) => a.at-b.at)) {

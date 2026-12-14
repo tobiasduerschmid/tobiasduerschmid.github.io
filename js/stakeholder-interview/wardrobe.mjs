@@ -75,17 +75,19 @@ function seam(path, paint, strength = 1) {
     transform: 'translate(-.32 -.25)', fill: 'none' }));
 }
 
-function chest(figure, paint) {
+function chest(figure, paint, fromRight) {
   const layer = detailing(figure.querySelector('.oc-top'), paint);
   seam(figure.querySelector('.oc-seam-line'), paint);
   // Follow the costume's own clip, including the different cuts at the waist.
   const contact = figure.querySelector('.oc-contact-shadow');
   layer.setAttribute('clip-path', contact.parentNode.getAttribute('clip-path'));
   lobe(layer, paint.shadow, 81, 82, 19, 12, 5, .84);
-  lobe(layer, paint.shine, 60, 86, 17, 5, -27, .68);
-  lobe(layer, paint.shine, 99, 85, 13, 2.4, 27, .43);
-  lobe(layer, paint.shine, 69, 102, 14, 18, -6, .34);
-  lobe(layer, paint.shadow, 92, 137, 21, 23, 8, .47);
+  // Turn the broad pools of light without mirroring seams or insignia.
+  const light = svg('g', fromRight ? {transform:'translate(160 0) scale(-1 1)'} : {}, layer);
+  lobe(light, paint.shine, 60, 86, 17, 5, -27, .68);
+  lobe(light, paint.shine, 99, 85, 13, 2.4, 27, .43);
+  lobe(light, paint.shine, 69, 102, 14, 18, -6, .34);
+  lobe(light, paint.shadow, 92, 137, 21, 23, 8, .47);
   drape(layer, paint, [
     [64, 104, 12, 2.5, -54, .44], [93, 94, 10, 1.9, 67, .55],
     [61, 112, 14, 2.7, 28, .76], [59, 115, 9, 1.4, 37, .64],
@@ -183,6 +185,8 @@ export function tintHands(figure, colours) {
 
 export function detailWardrobe(figure, actor) {
   tintHands(figure, actor.hands);
+  const rim = actor.lighting?.rim;
+  if (rim) figure.style.setProperty('--oc-scene-light', rim.color);
   if (!figure.classList.contains('oc-art--close-up') || !figure.classList.contains('oc-art--hero')) return;
   const fleece = actor.costume === 'casual-hoodie';
   const crew = actor.costume === 'flight-crew';
@@ -194,7 +198,7 @@ export function detailWardrobe(figure, actor) {
     figure.dataset.castBody = '';
     actor.palette.body.forEach((colour, i) => figure.style.setProperty('--cast-body-' + i, colour));
   }
-  chest(figure, paint);
+  chest(figure, paint, rim?.offset > 0);
   sleeves(figure, paint);
   if (fleece) hood(figure, paint);
   else flightJacket(figure, paint);

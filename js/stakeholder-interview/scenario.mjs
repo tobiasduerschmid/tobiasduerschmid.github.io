@@ -81,6 +81,20 @@ function validateExpressions(expressions, words, owner) {
 
 // Validate once at the author/player boundary. Runtime choices can then trust the graph.
 export const interviewGestures = ['chest', 'shrug', 'reassure', 'finger', 'temple'];
+
+function validateGesture({id, gesture, reply, counts}, character) {
+  if (gesture === undefined || interviewGestures.includes(gesture)) return;
+  // A close-up can reserve the hands for a single thought, wherever
+  // that thought occurs in the recording.
+  const {name, phrase} = gesture ?? {};
+  if (!character || ![...interviewGestures, 'offer', 'quiet'].includes(name)) {
+    throw new Error(id + ': unknown gesture ' + (name ?? gesture));
+  }
+  if (typeof phrase !== 'string' || !phrase.trim() || reply.indexOf(phrase) < 0 || reply.indexOf(phrase) !== reply.lastIndexOf(phrase)) {
+    throw new Error(id + ': gesture phrase must appear exactly once in the reply');
+  }
+  if (counts) throw new Error(id + ': a gesture on a phrase reserves the hands for that gesture');
+}
 export const turnKinds = ['Open', 'Probe', 'React', 'Confirm'];
 // How the briefing camera travels over a painting before resting on its focal point.
 export const openingMoves = ['pan-up', 'pan-down', 'zoom-in', 'zoom-out'];
@@ -174,7 +188,7 @@ export function indexScenario(scenario) {
       requireText(turn, ['label', 'kind', 'reply'], turn.id);
       validateEmotion(turn.emotion, turn.id);
       validateExpressions(turn.expressions, turn.reply, turn.id);
-      if (turn.gesture && !interviewGestures.includes(turn.gesture)) throw new Error(turn.id + ': unknown gesture ' + turn.gesture);
+      validateGesture(turn, person.character);
       if (turn.counts !== undefined) {
         if (!turn.counts || typeof turn.counts !== 'object' || Array.isArray(turn.counts)) {
           throw new Error(turn.id + ': counts must map spoken phrases to finger counts');

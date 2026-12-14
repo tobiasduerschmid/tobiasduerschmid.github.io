@@ -1,5 +1,5 @@
 import { pulse } from './portrait-phrasing.mjs';
-import { countSequences, selectGestures } from './gesture-selection.mjs';
+import { countSequences, gestureSpan, selectGestures } from './gesture-selection.mjs';
 import { armFor, gestureFor, gestureLibrary, placement } from './portrait-gestures.mjs';
 import { traitsOf } from './persona.mjs';
 
@@ -192,14 +192,24 @@ export function armTrack(cast, beats, { duration = Infinity, gesture, persona, l
     return action;
   }
 
-  // An authored gesture has the arm to itself. Without an early stress it opens the reply.
-  if (gesture && gestureLibrary[gesture]) {
-    const accent = beats.find(beat => beat.accent && beat.at < 3.5);
-    const target = gestureLibrary[gesture];
+  const directed = gesture?.name ?? gesture;
+  if (directed && gestureLibrary[directed]) {
+    const target = gestureLibrary[directed];
     const roomy = openSide === 'left' || openSide === 'right' ? openSide : null;
     const sides = target.both ? [roomy ?? lead, other(roomy ?? lead)]
-      : [armFor(gesture, anatomy) ?? (target.shape === 'open' && roomy ? roomy : lead)];
-    act(gesture, Math.max(.55, Math.min(accent?.at ?? .9, duration - 1.6)), { sides });
+      : [armFor(directed, anatomy) ?? (target.shape === 'open' && roomy ? roomy : lead)];
+    if (gesture.phrase) {
+      const span = gestureSpan(gesture.phrase, text, marks);
+      if (span) {
+        // Arrive just inside the thought. Leave the rest of this reply
+        // to the eyes and voice, including the other stressed words.
+        const at = span.at + Math.min(.24, (span.until - span.at) * .35);
+        act(directed, at, {sides, hold:span.until-at});
+      }
+      return actions;
+    }
+    const accent = beats.find(beat => beat.accent && beat.at < 3.5);
+    act(directed, Math.max(.55, Math.min(accent?.at ?? .9, duration - 1.6)), { sides });
   }
   // A count supplies its own accents. Leave the words around it to the eyes and voice.
   const sequences = countSequences(counts, text, marks);
@@ -215,7 +225,10 @@ export function armTrack(cast, beats, { duration = Infinity, gesture, persona, l
   }
   const after = actions.length ? actions[0].end + 1.4 : .7;
   for (const point of selectGestures(beats, { text, marks, duration, pace, gesture, after, rate: traits.gestures })) {
-    const name = gestureFor[point.intent] ?? 'offer';
+    // A quiet explanation can carry a short beat near the waist.
+    // Leave the full open palm for contrasts and stronger invitations.
+    const small = point.intent === 'explanation' && point.strength < 1 && traits.gestures < .8;
+    const name = small ? 'beat' : gestureFor[point.intent] ?? 'offer';
     const target = gestureLibrary[name];
     // A personal gesture stays on the leading hand. The second half of a comparison takes the other side.
     let side = lead;

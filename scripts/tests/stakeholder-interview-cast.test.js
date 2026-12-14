@@ -90,6 +90,23 @@ test('an author is told what is wrong with a character sheet or a casting', asyn
   assert.throws(() => castActors(scenario, sheets, rigs), /ari lighting: face light 1 needs a colour/);
 });
 
+test('a directed gesture needs one unambiguous phrase and cannot compete with a count', async () => {
+  const {Interview} = await import('../../js/stakeholder-interview/conversation.mjs');
+  const scenario = {id:'visit', title:'Visit', brief:'An interview.', stakeholders:[{
+    id:'friend', name:'Lea', role:'Friend', character:'lea', voice:'friend', intro:'Hello.',
+    turns:[{id:'story', label:'What happened?', kind:'Open', reply:'I waited. I came back.'}],
+  }]};
+  const turn = scenario.stakeholders[0].turns[0];
+  for (const phrase of ['I ', 'absent', '']) {
+    turn.gesture = {name:'quiet', phrase};
+    assert.throws(() => new Interview(scenario), /story: gesture phrase/);
+  }
+  turn.gesture = {name:'quiet', phrase:'came back'};
+  assert.doesNotThrow(() => new Interview(scenario));
+  turn.counts = {waited:1};
+  assert.throws(() => new Interview(scenario), /story:.*gesture/);
+});
+
 test('every head is the size its build asks for, and the same shot frames every speaker alike', async () => {
   const { castActors } = await cast;
   const { anatomyOf, shotFrame } = await build;

@@ -61,31 +61,31 @@ function anatomy({ defs, prefix, gradient, halo }) {
   ]);
   const nail = group('cuticle');
   pad(nail, flush, 0, -.42, 1.25, 1.48, .5);
-  pad(nail, shade, -.11, -.17, 1.14, 1.26, .51);
+  pad(nail, shade, -.11, -.17, 1.14, 1.26, .34);
   pad(nail, rim, .79, -.08, .2, .81, .44);
   pad(nail, shade, -.76, -.04, .18, .92, .62);
   svg('path', { d: 'M-.7 -.4C-.65 -1.13 .59 -1.14 .69 -.45Q.78 .02 .63 .65C.54 .94 -.46 1.01 -.63 .63Q-.75 .18 -.7 -.4Z',
-    fill: nailBed, opacity: .88 }, nail);
+    fill: nailBed, opacity: .82 }, nail);
   furrow(nail, 'M-.67 -.21C-.76 -1.21 .65 -1.21 .68 -.32C.54 -1.08 -.57 -1 -.67 -.21Z', .37);
   crease(nail, 'M-.63 .53Q-.79 -.2 -.63 -.53M-.52 -.86Q-.21 -1.07 .15 -.96M.69 -.32Q.77 -.1 .68 .43', .044, .51);
-  svg('path', { d: 'M-.61 .61Q-.08 .88 .62 .63Q.58 .83 .37 .85C.09 .94 -.5 .95 -.61 .61Z', fill: '#fff1db', opacity: .51 }, nail);
+  svg('path', { d: 'M-.61 .61Q-.08 .88 .62 .63Q.58 .83 .37 .85C.09 .94 -.5 .95 -.61 .61Z', fill: '#fff1db', opacity: .39 }, nail);
   crease(nail,'M-.44 -.41L-.42 .44M-.17 -.53L-.12 .59M.14 -.62L.18 .62M.46 -.18L.43 .38',.033,.1);
-  pad(nail, rim, .28, -.21, .22, .58, .55);
+  pad(nail, rim, .28, -.21, .29, .58, .42);
   pad(nail, light, -.07, -.66, .52, .19, .47);
   svg('path', { d:'M-.43 -.72Q-.09 -1.02 .42 -.7Q.03 -.55 -.43 -.72M.27 -.53Q.46 -.36 .35 .18Q.32 -.21 .27 -.53M.31 .27L.39 .22L.34 .38Z',
-    fill:'#fff5ed', opacity:.4 }, nail);
+    fill:'#fff5ed', opacity:.32 }, nail);
   const fold = group('fold');
-  pad(fold, shade, -.15, -.08, 1.4, .48, .47);
+  pad(fold, shade, -.15, -.08, 1.4, .48, .34);
   pad(fold, flush, .11, -.24, 1.22, .86, .34);
   pad(fold, light, .1, .32, .91, .29, .58);
-  furrow(fold, 'M-1.02 -.19Q-.12 .12 .94 -.12Q-.31 .32 -1.02 -.19Z', .38);
+  furrow(fold, 'M-1.02 -.19Q-.12 .12 .94 -.12Q-.31 .32 -1.02 -.19Z', .29);
   crease(fold, 'M-.89 -.38Q-.33 -.16 .28 -.25M-.14 .24Q.31 .28 .67 .14', .065, .29);
   // The back of a joint has a raised head with fine arcs of loose skin.
   // Keep deep flexion folds on the palm side.
   crease(fold,'M-.79 .51Q-.61 .52 -.4 .63 M-.41 -.46Q-.13 -.34 .11 -.39M.31 -.28L.57 -.36M.58 .25L.85 .19',.061,.24);
   const knuckle = group('knuckle');
-  pad(knuckle, shade, -.4, .44, 1.53, .78, .36);
-  pad(knuckle, flush, -.19, -.13, 1.63, 1.42, .46);
+  pad(knuckle, shade, -.4, .44, 1.53, .78, .26);
+  pad(knuckle, flush, -.19, -.13, 1.63, 1.42, .36);
   pad(knuckle, light, .13, -.25, 1.06, .83, .54);
   pad(knuckle, rim, .26, -.24, .47, .22, .26, 8);
   furrow(knuckle, 'M-1.01 .07Q-.41 .46 .08 .26Q-.35 .58 -1.01 .07M-.13 -.52Q.49 -.61 .91 -.17Q.52 -.51 -.13 -.52',.3);
@@ -172,15 +172,15 @@ function backLines(layer,{shade,light,flush,rim}) {
   // The plane of the hand rounds away from the light at the outer edge.
   pad(layer,shade,5.88,7.86,3.22,9.46,.52,-9);
   pad(layer,light,-2.95,8.57,3.16,6.4,.23,14);
-  pad(layer,shade,-2.73,6.81,.56,3.7,.21,18);
-  pad(layer,light,-2.13,6.77,.55,3.68,.36,18);
-  pad(layer,light,1.69,7.41,.52,2.76,.28,39);
+  pad(layer,shade,-2.73,6.81,.76,3.7,.12,18);
+  pad(layer,light,-2.13,6.77,.78,3.68,.2,18);
+  pad(layer,light,1.69,7.41,.71,2.76,.16,39);
   pad(layer,flush,3.81,4.07,1.39,1.82,.34,28);
   pad(layer,shade,-3.11,3.48,1.33,1.28,.29);
   pad(layer,light,-2.81,2.97,1.01,.75,.51);
   // The hollow on the thumb side of the wrist runs between two tendons.
-  pad(layer,shade,-3.05,4.67,1.14,2.17,.38,32);
-  pad(layer,light,-3.81,4.21,.48,3.17,.54,27);
+  pad(layer,shade,-3.05,4.67,1.28,2.17,.24,32);
+  pad(layer,light,-3.81,4.21,.68,3.17,.32,27);
   pad(layer,rim,-2.88,2.9,.57,.35,.3);
   pad(layer,shade,2.84,3.3,1.44,2.54,.27,-16);
   pad(layer,light,2.65,2.7,1.27,.86,.59,-9);
@@ -262,10 +262,10 @@ function digit(layer, art, index, handId) {
   base.setAttribute('transform',`translate(0 ${[-.51,-.89,-.96,-.66][index]}) rotate(${slant})`);
   // One broad change of tone at the joint. Stacking it again on the
   // tendon and the finger root would form a dark ring around each ridge.
-  pad(base,shade,-1.09,.72,1.07,1.89,.55,slant);
-  pad(base,flush,-.12,-.31,1.92,2.36,.49);
-  pad(base,light,.23,-.44,1.31,1.35,.71);
-  pad(base,art.rim,.33,-.49,.48,.61,.39,slant);
+  pad(base,shade,-1.09,.72,1.16,1.89,.39,slant);
+  pad(base,flush,-.12,-.31,2.08,2.46,.42);
+  pad(base,light,.23,-.44,1.52,1.48,.56);
+  pad(base,art.rim,.33,-.49,.62,.68,.24,slant);
   crease(base,[
     'M-.67 .06Q-.44 .36 .09 .27M-.53 .4L-.18 .55',
     'M-.87 -.21Q-.62 -.51 -.16 -.46M-.38 .38Q.17 .69 .73 .12M.51 .01L.68 -.12',
@@ -336,41 +336,48 @@ function thumb(layer,art) {
   pad(mount,rim,3.68,5.62,.94,2.65,.35,27);
   furrow(mount,'M.59 2.86Q.59 5.13 2.83 7.07Q.21 5.14 .59 2.86Z',.36);
   const root = group(layer);
-  pad(root, shade, .4, 6.24, 2.36, 6.31, .57);
-  pad(root, shade, -.9, 8.62, 1.16, 3.68, .63);
-  pad(root, shade, -.3, 9.14, 2.63, 2.67, .69);
+  // Contact darkens the palm only when the thumb actually crosses it.
+  const contact = group(root);
+  pad(contact, shade, .4, 6.24, 2.36, 6.31, .47);
+  pad(contact, shade, -.9, 8.62, 1.16, 3.68, .54);
+  pad(contact, shade, -.3, 9.14, 2.63, 2.67, .56);
   const shaft = group(root);
   svg('path',{d:'M-1.91 2.23C-1.72 3.87 -1.65 5.34 -1.56 6.13Q-1.56 6.68 -1.32 7.4Q-1.16 8.42 -1.2 9.99C-1.03 11.69 1.06 11.66 1.22 10Q1.25 8.69 1.45 7.32Q1.66 6.36 1.57 5.43Q1.61 3.21 2.06 1.49Q-.29 -3.38 -1.91 2.23Z',fill:art.cylinder,mask:art.thumbBlend},shaft);
-  pad(shaft, flush, -.11, 4.1, 2.17, 5.76,.4);
-  pad(shaft, shade, .25, 2.86, 1.73, .81, .37,-18);
+  pad(shaft, flush, -.11, 4.1, 2.17, 5.76,.22);
+  pad(shaft, shade, .25, 2.86, 1.73, .81, .17,-18);
   pad(shaft, light, .03, 1.44, 2.18, 2.13, .61);
   pad(shaft, light, .09, 4.57, 1.48, 2.61,.53);
-  pad(shaft, flush, .07, 7.15, 1.6, 1.21,.45);
-  pad(shaft, flush, .08, 9.01, 1.27, 1.61,.31);
+  pad(shaft, flush, .07, 7.15, 1.6, 1.21,.23);
+  pad(shaft, flush, .08, 9.01, 1.27, 1.61,.24);
   const relief = group(shaft);
-  pad(relief, shade, -1.47, 3.63, 1.18, 4.61,.56,5);
-  pad(relief, shade, -1.04, 8.13, .91, 3.54,.72,-6);
+  pad(relief, shade, -1.47, 3.63, 1.18, 4.61,.38,5);
+  pad(relief, shade, -1.04, 8.13, .91, 3.54,.49,-6);
   pad(relief, light, .48, 5.32, 1.08, 3.05,.7);
   pad(relief, light, .53, 9.34, .81, 1.87,.63);
   pad(relief, rim, .84, 4.47, .28, 1.65,.46,5);
   pad(relief, rim, 1.13, 6.77, .35, 2.08,.66,7);
   pad(relief, rim, .94, 9.6, .29, .96,.5);
-  crease(shaft,'M-1.11 6.09Q-.69 6.62 -.29 6.58M-.9 7.03Q-.39 7.26 .34 7.23',.064,.33);
-  const joint = place(shaft,art.knuckle,0,6.89,-12,1.25,1.13);
-  const fold = place(shaft,art.fold,0,6.88,8,1.17,1.01);
-  const nail = place(root,art.nail,0,9.51);
-  const pulp = place(root,art.pulp,0,9.76,-17,1.19,1.24);
+  const joint = place(shaft,art.knuckle,0,6.51,-6,1.1,.89);
+  const fold = place(shaft,art.fold,0,6.56,6,1.11,.92);
+  const tip = group(root);
+  const nail = place(tip,art.nail,0,0);
+  const pulp = place(tip,art.pulp,0,.19,-8,1.2,1.21);
   function draw({thumb,c,s}) {
     opacity(mount,thumb.turn);
     root.setAttribute('transform',thumb.axis);
     shaft.setAttribute('transform',`translate(${1.37*thumb.arc} 0) skewX(${-6.4*thumb.arc})`);
-    const exposure = Math.min(1, Math.max(0,s-.32)+.97*Math.max(0,-c)+thumb.turn);
-    opacity(joint,exposure);
-    opacity(fold,1-exposure);
-    opacity(pulp,1-exposure);
-    const angle = thumb.turn*(16-6*thumb.across);
-    nail.setAttribute('transform',`translate(${.41*c*(1-thumb.turn)+.43*thumb.arc} 9.48) rotate(${angle}) scale(${.35+exposure*.89} 1.21)`);
-    opacity(nail,exposure);
+    opacity(contact, Math.max(thumb.turn, s*s));
+    // The nail sits on the distal segment, centred over its curved pad.
+    // It narrows to the side before the pad turns into view.
+    const facing = (.62*s-.9*c)*(1-thumb.turn)+thumb.turn;
+    const exposure = Math.max(0,Math.min(1,facing));
+    const angle = 12*thumb.arc + thumb.turn*(10-5*thumb.across);
+    tip.setAttribute('transform',`translate(${.53*thumb.arc} 9.51) rotate(${angle})`);
+    move(nail,-.73*(1-exposure),0,.28+.94*exposure,1.06);
+    opacity(nail,2.6*exposure);
+    opacity(joint,.64*exposure);
+    opacity(fold,-facing);
+    opacity(pulp,-1.4*facing);
   }
   return {draw, relief};
 }
@@ -403,12 +410,13 @@ function renderHand(layer,art) {
   // Lift the palm before painting the digits. The backs of the curled
   // fingers and their nails retain their colour over a much lighter palm.
   const paler = svg('rect',{class:'oc-hand-paler',x:-14,y:-6,width:28,height:34,opacity:0},layer);
+  // Broad, low-contrast highlights keep the tendons under the skin.
   const tendons = [], fingers = [];
   for (let i=0; i<4; i++) {
     const tendon = group(back);
-    pad(tendon,shade,-.87,-3.49,1.11,5.64,.32);
-    pad(tendon,light,.09,-4.06,.87,5.29,.45);
-    pad(tendon,rim,.12,-3.19,.33,2.43,.15);
+    pad(tendon,shade,-.87,-3.49,1.35,5.14,.15);
+    pad(tendon,light,.09,-4.06,1.16,4.96,.23);
+    pad(tendon,rim,.12,-3.19,.47,2.43,.06);
     tendons.push(tendon);
     fingers.push(digit(layer,art,i,handId));
   }
@@ -420,9 +428,9 @@ function renderHand(layer,art) {
   pad(relief,rim,4.87,7.14,.46,3.14,.45,-6);
   // The hand as one form in the key light: a lit side, and a shaded side as deep as a cheek's.
   const ramp = svg('linearGradient',{id:handId+'-form',gradientUnits:'userSpaceOnUse'},art.defs);
-  svg('stop',{offset:0,'stop-color':'var(--oc-hand-rim, var(--hero-skin-highlight))','stop-opacity':.16},ramp);
-  svg('stop',{offset:.4,'stop-color':'var(--oc-hand-shade, var(--hero-skin-shadow))','stop-opacity':0},ramp);
-  svg('stop',{offset:1,'stop-color':'var(--oc-hand-shade, var(--hero-skin-shadow))','stop-opacity':.21},ramp);
+  svg('stop',{offset:0,'stop-color':'var(--oc-lit-skin, var(--oc-hand-rim, var(--hero-skin-highlight)))','stop-opacity':.21},ramp);
+  svg('stop',{offset:.44,'stop-color':'var(--oc-hand-shade, var(--hero-skin-shadow))','stop-opacity':0},ramp);
+  svg('stop',{offset:1,'stop-color':'var(--oc-hand-shade, var(--hero-skin-shadow))','stop-opacity':.32},ramp);
   svg('rect',{x:-14,y:-6,width:28,height:34,fill:'url(#'+ramp.id+')'},layer);
   svg('rect',{x:-14,y:-6,width:28,height:34,fill:'url(#'+art.pores.id+')'},layer);
   // The thumb can point across the hand. Project the stage light on

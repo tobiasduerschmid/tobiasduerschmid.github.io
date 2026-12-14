@@ -353,6 +353,10 @@ function tones(image, actor) {
  * A blocked painting leaves the complete vector portrait in place, at the same size.
  */
 export async function finishPortrait(figure, actor, anatomy, body) {
+  // Cast the hand and cuff shadows away from the scene's edge light,
+  // even while the face loads or if its pixels cannot be sampled.
+  const rim = actor.lighting?.rim;
+  if (rim) body?.light?.([rim.offset, -1]);
   const map = actor.material;
   const assembly = figure.querySelector('[data-hero-head-assembly]');
   if (!anatomy || !assembly) return;
@@ -366,11 +370,11 @@ export async function finishPortrait(figure, actor, anatomy, body) {
   const shadeNeck = fitNeck(figure, map, anatomy);
   const image = await prepareMaterial(actor, 'auto');
   if (!image || !figure.isConnected) return;
-  // The painting's own skin and light dress the hands and turn the body's light to match.
+  // Only infer direction from the cheeks in a scene without an explicit light.
   const skin = tones(image, actor);
   if (skin) {
     tintHands(figure, { ...skin, ...actor.hands });
-    body?.light?.(skin.key);
+    if (!rim) body?.light?.(skin.key);
   }
   const defs = svg('defs', {}, head);
   const scale = 40 / (map.mouth - map.eyes);

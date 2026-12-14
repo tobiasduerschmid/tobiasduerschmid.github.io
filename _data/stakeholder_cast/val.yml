@@ -30,8 +30,10 @@ persona:
   expressiveness: .9
   bias: 1.03
   brow: .96
-  cheek: .89
+  cheek: .98
   tilt: .76
+  gestures: .52
+  reach: .76
 build:
   heads: 7.5
   neck: {width: .76, length: .265}
