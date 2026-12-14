@@ -37,7 +37,7 @@ export function mountInterview(root, {scenario, cast = {}, lighting = {}, clips 
   const session = new Interview(scenario, saved);
   // Who plays each stakeholder: a character sheet or the scenario's own description, in that person's scene.
   const actors = castActors(scenario, cast, lighting);
-  const media = {baseUrl:root.dataset.speechBase, clips, sentences, words, rhythm};
+  const media = {baseUrl:root.dataset.speechBase, dialogueSpeed:scenario.dialogueSpeed, clips, sentences, words, rhythm};
   const stage = createInterviewStage(part('interview-stage'), media, advanceReview, () => {
     if (!workspace.hidden) showScenery(part('interview-stage'));
   }, actors);

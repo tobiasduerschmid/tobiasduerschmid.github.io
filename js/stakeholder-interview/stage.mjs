@@ -81,7 +81,7 @@ export function createInterviewStage(root, media, ended, sceneChanged, actors) {
   const listeners = new AbortController();
   const options = { signal: listeners.signal };
   const captions = createStageCaptions(root, audio, listeners.signal, portrait.read);
-  bindSpeechSpeed(root, audio, listeners.signal);
+  bindSpeechSpeed(root, audio, listeners.signal, media.dialogueSpeed);
   let questionId;
   let questionAt;
   let playbackNotice = '';
