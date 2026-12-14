@@ -65,10 +65,11 @@ function validateExpressions(expressions, words, owner) {
     const end = at + phrase.length;
     if (spans.some(span => at < span.end && end > span.at)) throw new Error(label + ' overlaps another expression');
     spans.push({at,end});
-    if (!cue?.face || Object.keys(cue).some(key => !['face','strength','focus'].includes(key))) {
-      throw new Error(label + ' expects face, strength and optional focus');
+    if (!cue?.face || Object.keys(cue).some(key => !['face','also','strength','focus'].includes(key))) {
+      throw new Error(label + ' expects face, strength and optional also and focus');
     }
     validateEmotion(cue.face, label);
+    if (cue.also !== undefined) validateEmotion(cue.also, label);
     if (!Number.isFinite(cue.strength) || cue.strength < .3 || cue.strength > 1.5) {
       throw new Error(label + ' needs strength between 0.3 and 1.5');
     }

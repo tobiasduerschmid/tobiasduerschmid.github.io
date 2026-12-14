@@ -94,7 +94,7 @@ The styles and the limits of each trait are in [`persona.mjs`](../js/stakeholder
 | `drape` | long hair that rests on the shoulders: the row (`hinge`) below which it hangs free, and its `shade` behind the neck |
 | `glasses` | `wire` to give fitted wire frames the scene's light |
 
-The engine keeps the painting's skin, hair and light. It draws the eyes, lids, brows, lips, jaw and the creases an expression makes, live.
+The engine keeps the painting’s skin, hair and light. The lids follow the pupils during a glance. The lips and cheek folds share the same moving corners, while the heavier jaw follows the sound more slowly. The neck stays in the collar as the head turns and casts a moving shadow. Check these details in a close view during speech and again when the speaker listens.
 
 ## The scene
 
@@ -115,15 +115,14 @@ A turn's directions are described in [Authoring a stakeholder interview](stakeho
 
 A feeling names one of the faces in [`scenario.mjs`](../js/stakeholder-interview/scenario.mjs). Each follows what faces do: joy lifts the cheeks as well as the corners of the mouth, sorrow raises the inner brows, surprise lifts the whole brow and parts the lips and passes quickly, resolve lowers the brows and presses the lips, doubt lifts one brow. The persona decides how far and how fast.
 
-A `gesture` names one of the hand's places in [`portrait-gestures.mjs`](../js/stakeholder-interview/portrait-gestures.mjs): `chest`, `shrug`, `reassure`, `finger` or `temple`. Without one, the hands follow what the words are doing: an open palm for an explanation, a hand turned in for a commitment or an admission, a small beat for a plain stress, as often as the persona's `gestures` allows. To add a gesture, add its entry there: where the wrist goes, how the hand is turned and what it shows. [`portrait-arms.mjs`](../js/stakeholder-interview/portrait-arms.mjs) solves the arm once and carries the hand there and back.
+A turn can direct a `chest`, `shrug`, `reassure`, `finger` or `temple` gesture. Otherwise the hands follow the words. A small lift marks a stress, a half-turned palm offers an explanation and a hand drawn in suggests a personal admission. The persona’s `gestures` setting controls how often the hands join in.
 
-An arm is two bones, and the cast draws it flat to the picture. A hand held close to its own shoulder folds the forearm back along the upper arm, where it reads as a stub with a hand on it. Give every gesture a place a real arm takes:
+Define each movement in [`portrait-gestures.mjs`](../js/stakeholder-interview/portrait-gestures.mjs). Use the picture’s right arm as the reference. The cast mirrors it on the left.
 
-- **Beside the body.** The elbow stays near the ribs and the forearm swings out, as in `offer` and `shrug`.
-- **Raised.** The elbow comes out at the chest and the forearm rises beside the cheek, as in `finger` and `reassure`.
-- **Across the body.** The upper arm comes forward and the forearm crosses the chest, as in `chest`. A point on one side of the body, such as the heart, is reached by the hand from the other side.
+- For a free gesture, set `arm` to the upper arm and forearm angles measured from hanging. Keep the wrist inside the elbow throughout the motion. A small `beat` lifts a cupped hand just above the waist. A `shrug` lifts both hands in front of the chest, one slightly ahead of the other.
+- For a touch, set `touch` to a landmark on the character. [`portrait-arms.mjs`](../js/stakeholder-interview/portrait-arms.mjs) works back from the fingertip or palm to place the wrist and elbow. The opposite hand reaches the heart. A finger approaches the temple from beside the cheek.
 
-Keep `depth` and `lift` small for the first two. A talking hand is never quite straight, so give it some `grip`, and give an open palm a `turn` below 1 to show it from its side. A gesture's `near` entry is its place in a shallow frame such as a phone's, which shows the speaker from the chest up: the hand comes higher and closer, clear of the captions. Where that frame is also cut close beside the speaker, the portrait measures the room and brings the hand up inside it. `crowded` names what the second hand of a two-handed gesture does when only one side has room. A persona's `reach` turns each joint a little more or less, which keeps the arm an arm. A touch always lands where it is aimed.
+As the arm comes forward, perspective shortens the upper arm (`lift`) and forearm (`depth`). The forearm can pass in front of the upper sleeve. Check the whole lift and return, including the fingers as they curl and the palm as it turns. Use `near` to keep the gesture visible above the captions in a shallow frame. The speaker’s `reach` scales free movements while touches stay on their landmarks.
 
 ## Checking a new character
 

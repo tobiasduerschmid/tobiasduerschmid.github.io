@@ -44,7 +44,7 @@ function phrasesOf(spans, beats) {
     for (const beat of points) {
       // Choose a single clear head accent. A second stress in the same
       // breath can carry in the brow and voice without a repeated dip.
-      beat.dip = beat === strongest ? 1 : .36;
+      beat.dip = beat.occupied ? .18 : beat === strongest ? 1 : .31;
       beat.hold = Math.max(0,end-beat.at);
     }
   }
@@ -163,7 +163,7 @@ export function phrasingAt({beats,intakes,phrases,thoughts = [],checkIns = []}, 
     const length = Math.min(.88,span);
     brow += strength*pulse(t+.12,.29,.32+.29*length);
     stress += strength*pulse(t,.24,.45);
-    nod += dip*strength*(pulse(t-.065,.24+.09*length,.36+.28*length) - .36*pulse(t+.21,.26,.28));
+    nod += dip*strength*(pulse(t-.09,.29+.12*length,.45+.31*length) - .3*pulse(t+.21,.3,.29));
     lift += strength*pulse(t+.035,.46+.23*length,.7+.43*length);
   }
   for (const {at,depth,gap} of intakes) {

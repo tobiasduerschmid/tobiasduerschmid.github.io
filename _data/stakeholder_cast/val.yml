@@ -26,9 +26,15 @@ face:
   accessories: [wireframe-glasses]
 persona:
   style: composed
+  # Dry humor shows at one brow and one lip corner behind a steady gaze.
+  expressiveness: .9
+  bias: 1.03
+  brow: .96
+  cheek: .89
+  tilt: .76
 build:
   heads: 7.5
-  neck: {width: .72, length: .31}
+  neck: {width: .76, length: .265}
 # An older hand: more of its lines and veins show.
 hands:
   lines: .38

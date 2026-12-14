@@ -153,7 +153,7 @@ export function faceWhileReading(cues, from, to) {
   const sound = cues.find(cue => soundFaces[cue.sound] && cue.at >= from && cue.at < to);
   if (sound) return { face: soundFaces[sound.sound], strength: 1 };
   const aside = findLast(cues, cue => cue.at < to && cue.until > from);
-  return aside ? {face:aside.face, strength:aside.strength} : feelingAt(cues, to - 1);
+  return aside ? feelingOfCue(aside) : feelingAt(cues, to - 1);
 }
 
 const ramp = (time, start, end, rise, fall) =>
@@ -189,7 +189,7 @@ export function expressionTrack(cues, { marks = [], sentences = [], duration, le
       const last = findLast(marks, ([at]) => at >= cue.at && at < cue.until);
       const start = timeAt(cue.at);
       const end = cue.until === length && Number.isFinite(duration) ? duration : last?.[2] ?? timeAt(cue.until);
-      track.phrases.push({start, end:Math.max(start,end), face:cue.face, strength:cue.strength, focus:cue.focus});
+      track.phrases.push({start, end:Math.max(start,end), ...feelingOfCue(cue), focus:cue.focus});
       continue;
     }
     const word = wordAfter(cue.at);

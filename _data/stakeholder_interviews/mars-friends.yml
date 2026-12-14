@@ -112,10 +112,11 @@ stakeholders:
     introDelivery: warm, bright, a little scattered, glad of the company
     introExpressions:
       "Hey, I'm Ari.": {face: warm, strength: 1.18, focus: connect}
-      "burnt the toast again": {face: amused, strength: 1.21, focus: recall}
+      "burnt the toast again": {face: amused, also: sheepish, strength: 1.16, focus: recall}
+      "normal morning.": {face: wry, also: amused, strength: 0.98, focus: connect}
       "the new messaging thing?": {face: thoughtful, strength: 0.88, focus: connect}
       "I'm so glad": {face: excited, strength: 1.16, focus: connect}
-      "the best part of my week.": {face: tender, strength: 1.26, focus: recall}
+      "the best part of my week.": {face: tender, also: warm, strength: 1.12, focus: recall}
       "Ask me whatever you need to know.": {face: warm, strength: 1.08, focus: connect}
     introPhrasing:
       "and I've burnt the toast again,": "[amused, sheepish] and I've burnt the toast <emphasis>again</emphasis>,"
@@ -134,8 +135,8 @@ stakeholders:
         delivery: warm, fond, smiling as he remembers
         expressions:
           "she left for Mars,": {face: wistful, strength: 0.92, focus: recall}
-          "she was my best friend.": {face: wistful, strength: 1.29, focus: connect}
-          "It was probably me, honestly.": {face: amused, strength: 1.22, focus: connect}
+          "she was my best friend.": {face: wistful, also: tender, strength: 1.17, focus: connect}
+          "It was probably me, honestly.": {face: amused, also: sheepish, strength: 1.12, focus: connect}
           "And look,": {face: earnest, strength: 1.14, focus: connect}
           "Hers and mine.": {face: tender, strength: 1.33, focus: connect}
         phrasing:
@@ -178,7 +179,7 @@ stakeholders:
           "And then,": {face: concerned, strength: 0.92, focus: recall}
           "nothing.": {face: hurt, strength: 1.07, focus: connect}
           "for bothering her.": {face: sheepish, strength: 1.14, focus: recall}
-          "Never sent it.": {face: sad, strength: 0.94, focus: connect}
+          "Never sent it.": {face: sad, also: sheepish, strength: 0.97, focus: connect}
         phrasing:
           "The first one was perfect.": "[warm, proud] The first one was <emphasis>perfect</emphasis>."
           "The second one, hers showed up around lunch,": "[thoughtful, shrugging it off] The second one, hers showed up around lunch,"
@@ -243,10 +244,10 @@ stakeholders:
         delivery: hurt, voice low and unsteady
         expressions:
           "Honestly?": {face: hurt, strength: 0.82, focus: connect}
-          "and hated it.": {face: hurt, strength: 1.15, focus: recall}
+          "and hated it.": {face: hurt, also: concerned, strength: 1.04, focus: recall}
           "just my thing now.": {face: sad, strength: 1.24, focus: connect}
-          "toast jokes.": {face: wistful, strength: 1.08, focus: recall}
-          "Anything.": {face: earnest, strength: 1.28, focus: connect}
+          "toast jokes.": {face: wistful, also: wry, strength: 0.97, focus: recall}
+          "Anything.": {face: earnest, also: hurt, strength: 1.12, focus: connect}
         phrasing:
           "Honestly?": "[shaky breath] Honestly?"
           "That she'd read my ending and hated it.": "[hurt, slow] That she'd read my ending and <stress>hated</stress> it."
@@ -414,6 +415,8 @@ stakeholders:
         delivery: surprised, thrown, working it out aloud
         expressions:
           "just luck?": {face: skeptical, strength: 1.14, focus: connect}
+          "my morning was her bedtime.": {face: concerned, also: thoughtful, strength: 0.92, focus: recall}
+          "Okay, so I'll move.": {face: relieved, also: confident, strength: 1, focus: connect}
           "Fine by me.": {face: warm, strength: 1.13, focus: connect}
         phrasing:
           "So the first week was just luck?": "So the first week was just <stress>luck</stress>?"
@@ -566,7 +569,8 @@ stakeholders:
       "I expect Ari's told you I owe him one.": "[small laugh] [wry, teasing] I expect Ari's told you I <emphasis>owe him one</emphasis>."
     introExpressions:
       "I'm ready for your questions.": {face: warm, strength: 1.12, focus: connect}
-      "I owe him one.": {face: sheepish, strength: 0.84}
+      "good, warm tea,": {face: warm, also: relieved, strength: 0.96, focus: recall}
+      "I owe him one.": {face: sheepish, also: amused, strength: 1.02, focus: connect}
     turns:
       # Two ways to begin
       - id: noor-breakfast
@@ -585,10 +589,10 @@ stakeholders:
           "been and gone without me.": "been and gone <emphasis>without me</emphasis>."
           "I ate my porridge alone, feeling like a rubbish friend.": "[pause] [a little sad, dry] I ate my porridge <emphasis>alone</emphasis>, feeling like a <soft>rubbish friend</soft>."
         expressions:
-          "a picture of my blue mug": {face: wistful, strength: 0.94, focus: recall}
+          "a picture of my blue mug": {face: wistful, also: tender, strength: 0.94, focus: recall}
           "been and gone without me.": {face: hurt, strength: 0.96, focus: connect}
           "alone, feeling like": {face: sad, strength: 1.09, focus: recall}
-          "a rubbish friend.": {face: sad, strength: 0.99, focus: connect}
+          "a rubbish friend.": {face: sad, also: sheepish, strength: 1, focus: connect}
         evidence: I'd said tomorrow, and there was Ari's breakfast, been and gone without me.
       - id: noor-story
         kind: Open
@@ -605,8 +609,8 @@ stakeholders:
           "But out here,": "[pause] [wistful, quieter] But out here,"
           "still feels like home.": "still feels like <slow>home</slow>."
         expressions:
-          "Ari's are dreadful.": {face: amused, strength: 1.22, focus: connect}
-          "still feels like home.": {face: tender, strength: 1.19, focus: recall}
+          "Ari's are dreadful.": {face: amused, also: wry, strength: 1.18, focus: connect}
+          "still feels like home.": {face: tender, also: wistful, strength: 1.22, focus: recall}
         evidence: out here, it's the one hour of my week that still feels like home.
       # The incident from Noor's side
       - id: noor-meant
@@ -652,8 +656,8 @@ stakeholders:
           "You have to understand about the mug.": {face: concerned, strength: 0.97, focus: connect}
           "Back at the apartment": {face: wistful, strength: 0.78, focus: recall}
           "I'll be there.": {face: tender, strength: 1.14, focus: connect}
-          "I just never showed up.": {face: hurt, strength: 1.06, focus: recall}
-          "she hasn't forgotten you.": {face: tender, strength: 1.28, focus: connect}
+          "I just never showed up.": {face: hurt, also: sad, strength: 0.94, focus: recall}
+          "she hasn't forgotten you.": {face: tender, also: earnest, strength: 1.23, focus: connect}
         evidence: as far as Ari could tell, I just never showed up
       - id: noor-sol
         kind: Probe
@@ -827,7 +831,8 @@ stakeholders:
           "Some mornings that's just the little blue mug": "[amused, fond] Some mornings that's just the little <emphasis>blue mug</emphasis>"
         expressions:
           "Oh, Ari.": {face: tender, strength: 1.31}
-          "that's where it stops.": {face: firm, strength: 0.85, focus: connect}
+          "that's where it stops.": {face: firm, also: warm, strength: 1, focus: connect}
+          "looks like I didn't like it.": {face: concerned, strength: 0.87, focus: recall}
         evidence: once he can see that, every hour I don't answer looks like I didn't like it. I need room to read it and say nothing for a while.
       - id: noor-watch
         kind: Confirm
@@ -855,6 +860,7 @@ stakeholders:
         expressions:
           "That wasn't reading.": {face: firm, strength: 0.97, focus: connect}
           "a reply I owe him.": {face: weary, strength: 0.9}
+          "in my own time.": {face: firm, also: earnest, strength: 0.93, focus: connect}
         evidence: The second he can see I've opened it, my quiet read turns into a reply I owe him. I need to read in my own time.
       - id: noor-repair
         kind: Probe
@@ -895,7 +901,9 @@ stakeholders:
           "Honestly, I'd rather we stopped promising a day at all.": "[pause] [a little firm, decided] Honestly, I'd rather we stopped <emphasis>promising</emphasis> a day at all."
           "and then nobody gets stood up.": "[a little sad] and then <emphasis>nobody</emphasis> gets stood up."
         expressions:
-          "we both showed up": {face: relieved, strength: 0.72}
+          "Both mugs.": {face: surprised, also: tender, strength: 0.83, focus: recall}
+          "we both showed up": {face: relieved, also: sad, strength: 0.94, focus: connect}
+          "the same breakfast.": {face: wistful, also: sad, strength: 1.04}
         evidence: So we both showed up, just not to the same breakfast. His morning had slid right into my night.
       - id: noor-convert
         kind: Confirm
@@ -1098,6 +1106,8 @@ stakeholders:
     # A plain speaker still greets the people she is meeting.
     introExpressions:
       "Hi, Val here,": {face: warm, strength: 0.8, focus: connect}
+      "by itself.": {face: wry, strength: 0.76, focus: connect}
+      "Nobody up here reads messages": {face: earnest, also: firm, strength: 0.81, focus: connect}
     turns:
       # Two ways to begin
       - id: val-shift
@@ -1108,6 +1118,10 @@ stakeholders:
         emotion: neutral
         reply: Pretty much only when somebody asks one question. Where's my message? The relay runs itself, so I only hear about personal messages when somebody on Earth gets worried. Then they send me a message ID and I look up its trip by hand. I only ever see the header, who it's from, who it's for, how big it is. But even so, each lookup shows me who writes to whom, and I'd rather not know.
         delivery: wry, weary, matter-of-fact
+        expressions:
+          "Where's my message?": {face: wry, also: weary, strength: 1.08, focus: recall}
+          "somebody on Earth gets worried.": {face: concerned, also: tender, strength: 0.86, focus: connect}
+          "and I'd rather not know.": {face: firm, also: concerned, strength: 0.9, focus: connect}
         phrasing:
           "Where's my message?": "[wry, quoting them] <emphasis>Where's my message?</emphasis>"
           "The relay runs itself,": "[matter-of-fact] The relay runs <emphasis>itself</emphasis>,"
@@ -1155,6 +1169,9 @@ stakeholders:
         emotion: thoughtful
         reply: At the time? Nothing. I don't watch the traffic go by. I only know because Ari wrote to me afterward asking where a message had gone, and gave me the message ID. The log shows it reached the station, waited for a pass, and got marked delivered at the habitat. Then the delivery receipt sat here, waiting its turn on the link back to Earth, behind the operations traffic.
         delivery: matter-of-fact, candid
+        expressions:
+          "At the time? Nothing.": {face: wry, strength: 0.81, focus: connect}
+          "waiting its turn": {face: weary, strength: 0.85, focus: recall}
         phrasing:
           "At the time? Nothing.": "At the time? <emphasis>Nothing.</emphasis>"
           "I only know because Ari wrote to me afterward": "[wry] I only know because Ari <emphasis>wrote to me</emphasis> afterward"
@@ -1172,6 +1189,9 @@ stakeholders:
         emotion: thoughtful
         reply: Honestly, that's three answers, one for each step. The radio crossing, the wait up here for a pass, and the last hop from the habitat's inbox to Noor's tablet. The crossing I can look up. The wait I can't promise. The last hop never leaves the habitat, so that one you could time with a stopwatch.
         delivery: wry, measured
+        expressions:
+          "The wait I can't promise.": {face: earnest, strength: 0.92, focus: connect}
+          "with a stopwatch.": {face: amused, also: wry, strength: 0.96, focus: connect}
         phrasing:
           "that's three answers": "that's <emphasis>three</emphasis> answers"
           "The crossing I can look up.": "[matter-of-fact] The crossing I can <emphasis>look up</emphasis>."
@@ -1187,6 +1207,8 @@ stakeholders:
         emotion: neutral
         reply: Depends where the planets are. When Earth and Mars are on the same side of the Sun, about four minutes. On opposite sides, about twenty-four. Last week it was ten. And news of an arrival has to cross back again, so the soonest Ari could have heard anything was twenty minutes after sending. Whatever Earth knows about Mars is already old. There's no right now between planets.
         delivery: matter-of-fact, unhurried
+        expressions:
+          "There's no right now between planets.": {face: earnest, also: warm, strength: 0.94, focus: connect}
         phrasing:
           "about twenty-four.": "about <emphasis>twenty-four</emphasis>."
           "has to cross back again": "has to cross <emphasis>back</emphasis> again"
@@ -1203,6 +1225,9 @@ stakeholders:
         emotion: skeptical
         reply: Not the whole trip. I couldn't sign off on that. Some months the crossing alone is twenty-four minutes each way, and then there's the wait for a pass, which nobody can promise. There's only one stretch anybody actually runs. Once a message is in the habitat's inbox, the last hop is ours to get right. Noor's the one who lives with that one.
         delivery: kind, clear, drawing a line
+        expressions:
+          "I couldn't sign off on that.": {face: firm, also: earnest, strength: 0.88, focus: connect}
+          "Noor's the one who lives with that one.": {face: tender, also: earnest, strength: 0.91, focus: connect}
         phrasing:
           "Not the whole trip.": "<emphasis>Not</emphasis> the whole trip."
           "which nobody can promise.": "which <emphasis>nobody</emphasis> can promise."
@@ -1220,6 +1245,9 @@ stakeholders:
         emotion: neutral
         reply: Where it was last confirmed, and when. So, “Reached the station at ten past eight. Nothing newer.” That's true, and it stays true. What I won't give is an arrival time I can't know. And I'd never call a message lost just because the next report hasn't crossed back yet. Funny thing is, that one line is all I ever send back, and it's been sitting in the log the whole time.
         delivery: thoughtful, careful, exact
+        expressions:
+          "an arrival time I can't know.": {face: firm, strength: 0.96, focus: connect}
+          "the whole time.": {face: wry, also: amused, strength: 1.04, focus: connect}
         phrasing:
           "Where it was last confirmed, and when.": "Where it was last <emphasis>confirmed</emphasis>, and <emphasis>when</emphasis>."
           "That's true, and it stays true.": "[earnest] That's true, and it <emphasis>stays</emphasis> true."
@@ -1251,6 +1279,9 @@ stakeholders:
         emotion: concerned
         reply: That'd be the Sun. Every couple of years it gets between us and Earth, and for about two weeks nothing reliable crosses. We know the dates years ahead, and people are still surprised every time. If a message is still waiting on Earth, we can say so. If it had already left, all I have is its last confirmed stop and when we heard. I've seen delivery promises that forgot those two weeks. They didn't age well.
         delivery: earnest, serious, sober
+        expressions:
+          "for about two weeks nothing reliable crosses.": {face: concerned, strength: 0.87, focus: connect}
+          "They didn't age well.": {face: wry, strength: 1.15, focus: connect}
         phrasing:
           "for about two weeks nothing reliable crosses.": "for about <emphasis>two weeks</emphasis> <emphasis>nothing</emphasis> reliable crosses."
           "and people are still surprised every time.": "[wry] and people are <emphasis>still</emphasis> surprised <emphasis>every time</emphasis>."
@@ -1268,6 +1299,9 @@ stakeholders:
         emotion: neutral
         reply: They don't, and that's the problem. A day on Mars, a sol, is twenty-four hours and about forty minutes. So each morning here arrives forty minutes later by Seattle's clock. Over a week, that's more than four and a half hours. A breakfast that lines up one Saturday is at lunchtime the next, and in the evening the one after. A time zone is a fixed gap, you can memorize it. This one moves every day. Even our wall clocks stretch their minutes to fit the sol.
         delivery: amused, teacherly, enjoying the oddity
+        expressions:
+          "at lunchtime the next,": {face: amused, strength: 0.85, focus: recall}
+          "This one moves every day.": {face: wry, also: amused, strength: 1.04, focus: connect}
         phrasing:
           "They don't, and that's the problem.": "They <emphasis>don't</emphasis>, and that's the problem."
           "forty minutes later": "<emphasis>forty minutes later</emphasis>"
@@ -1287,6 +1321,9 @@ stakeholders:
         emotion: neutral
         reply: Yeah, I found two messages from Ari, same size, about an hour and a half apart. The first was already marked delivered at the habitat before Ari sent the second. The receipt just hadn't made it back to Seattle yet. On Ari's phone, a message that has arrived and a message that's still crossing looked exactly the same.
         delivery: matter-of-fact, reading the log
+        expressions:
+          "before Ari sent the second.": {face: thoughtful, strength: 0.8, focus: recall}
+          "looked exactly the same.": {face: concerned, also: earnest, strength: 0.92, focus: connect}
         phrasing:
           "The first was already marked delivered at the habitat": "[matter-of-fact] The first was <emphasis>already</emphasis> marked delivered at the habitat"
           "before Ari sent the second.": "<emphasis>before</emphasis> Ari sent the second."
@@ -1304,6 +1341,10 @@ stakeholders:
         emotion: skeptical
         reply: Less than he'd hope, and I'd keep it that way. The receipt says the habitat's inbox has the message. Nothing more. Whether Noor opens it happens on her own tablet, and the relay can't see her tablet. I don't think it should. If she wants Ari to know she's read it, she sends something back herself, and that travels as its own message, with its own crossing.
         delivery: plain, kind, a little protective
+        expressions:
+          "Nothing more.": {face: firm, strength: 0.79, focus: connect}
+          "I don't think it should.": {face: firm, also: warm, strength: 1.05, focus: connect}
+          "she sends something back herself,": {face: warm, also: confident, strength: 0.9, focus: connect}
         phrasing:
           "Less than he'd hope,": "[wry] <emphasis>Less</emphasis> than he'd hope,"
           "Nothing more.": "<emphasis>Nothing more.</emphasis>"
@@ -1322,6 +1363,9 @@ stakeholders:
         emotion: neutral
         reply: I can see why he'd think so. That's how it works on Earth. It isn't how it works here. “Sent” means it left his phone, and that's all it means. Last Saturday it took ten minutes just to reach me. Then it waited for a pass. It was most of an hour before the habitat had it, and her tablet is another hop again. So at five past eight it wasn't in front of anybody.
         delivery: warm, kind, understanding
+        expressions:
+          "I can see why he'd think so.": {face: warm, also: tender, strength: 0.98, focus: connect}
+          "it wasn't in front of anybody.": {face: earnest, also: concerned, strength: 0.85, focus: connect}
         phrasing:
           "It isn't how it works here.": "[kind, clear] It <emphasis>isn't</emphasis> how it works <emphasis>here</emphasis>."
           "and that's all it means.": "and that's <emphasis>all</emphasis> it means."
@@ -1338,6 +1382,9 @@ stakeholders:
         emotion: neutral
         reply: Nothing useful, and hardly anybody on Earth knows that. Nothing was stuck. The first one was already on its way at the speed of light, and you can't hurry that. A second copy just joins the queue behind the first and takes up room on a pass. It can't overtake it and it can't nudge it. All it does is arrive twice.
         delivery: wry, kind, frank
+        expressions:
+          "you can't hurry that.": {face: wry, strength: 0.79, focus: connect}
+          "All it does is arrive twice.": {face: wry, also: warm, strength: 1.02, focus: connect}
         phrasing:
           "Nothing useful,": "<emphasis>Nothing useful</emphasis>,"
           "Nothing was stuck.": "[matter-of-fact] <emphasis>Nothing</emphasis> was stuck."
@@ -1373,6 +1420,10 @@ stakeholders:
         emotion: concerned
         reply: Honestly? A quiet month would do. Last month thirty people asked me where a message was, and every answer was already sitting in the log, where they can't see it. Meanwhile personal traffic steps aside for work orders all by itself, and nobody has ever had to ask me about that. The only notes worth my time were two messages that really were stuck. Nobody's ever said how long stuck is. My day job is antennas. One of them has a bearing that squeaks, which is its own saga.
         delivery: weary, wry, honest
+        expressions:
+          "A quiet month would do.": {face: weary, also: wry, strength: 1.04, focus: recall}
+          "Nobody's ever said how long stuck is.": {face: concerned, also: thoughtful, strength: 0.89, focus: connect}
+          "a bearing that squeaks,": {face: amused, also: wry, strength: 1.02, focus: connect}
         phrasing:
           "Honestly?": "[sighs] Honestly?"
           "A quiet month would do.": "[wistful] A <emphasis>quiet</emphasis> month would do."
@@ -1422,6 +1473,9 @@ stakeholders:
         emotion: neutral
         reply: About five hours. Thirty lookups, and each one's maybe ten minutes, find the message, read the log, write back. A fair few come from one resident, Elon, who has been up here longer than anyone and still thinks his messages should jump the queue. And my answer rides the same link as everything else, so it's a day before they hear from me. By then the message has usually arrived anyway. So that's five hours a month of me telling people things that are already out of date.
         delivery: matter-of-fact, weary
+        expressions:
+          "jump the queue.": {face: exasperated, also: wry, strength: 0.86, focus: recall}
+          "already out of date.": {face: weary, also: wry, strength: 1.08, focus: connect}
         phrasing:
           "About five hours.": "About <emphasis>five hours</emphasis>."
           "A fair few come from one resident, Elon,": "[sighs] [exasperated, long-suffering, dry] A fair few come from <emphasis>one</emphasis> resident, <stress>Elon</stress>,"
@@ -1440,6 +1494,9 @@ stakeholders:
         emotion: neutral
         reply: Get in the way of operations traffic. That's the one rule. A pass only carries so much, and work orders go first. One photo of a mug is fine. Somebody's hundred holiday photos will sit here for days, and they'll think it's lost. Nobody told them it was big before they hit send. The first they hear about passes is from me, three days later, which is nobody's idea of good news.
         delivery: clear, plain
+        expressions:
+          "That's the one rule.": {face: firm, strength: 0.82, focus: connect}
+          "nobody's idea of good news.": {face: wry, also: concerned, strength: 0.96, focus: connect}
         phrasing:
           "That's the one rule.": "That's the <emphasis>one</emphasis> rule."
           "One photo of a mug is fine.": "[warm] <emphasis>One</emphasis> photo of a mug is fine."
@@ -1458,6 +1515,8 @@ stakeholders:
         emotion: neutral
         reply: Start at the wake time she set. Not when the message left Seattle, and not when it reached the habitat. Stop when her tablet shows the sealed message. And write sixty Earth seconds, please, because a minute on our wall clocks runs a little long. The tablet's own log records both moments, so nobody has to sit there and watch her sleep.
         delivery: exact, methodical, dictating a test
+        expressions:
+          "sixty Earth seconds, please,": {face: wry, also: earnest, strength: 0.93, focus: connect}
         phrasing:
           "Start at the wake time she set.": "<emphasis>Start</emphasis> at the wake time <emphasis>she</emphasis> set."
           "Not when the message left Seattle,": "<emphasis>Not</emphasis> when the message left Seattle,"
@@ -1475,6 +1534,9 @@ stakeholders:
         emotion: neutral
         reply: Only count mornings when a message was already in the habitat's inbox and her tablet was online. Collect twenty of those. A morning is good if the tablet stayed dark and silent until her wake time and showed the sealed message within the minute. Of those twenty mornings, nineteen have to be on time. And if the tablet buzzes or lights up early even once, that's a separate failure. The logs can add it up without anyone reading a message.
         delivery: matter-of-fact, methodical
+        expressions:
+          "even once,": {face: firm, strength: 0.9, focus: connect}
+          "without anyone reading a message.": {face: warm, also: confident, strength: 0.94, focus: connect}
         phrasing:
           "Only count mornings": "<emphasis>Only</emphasis> count mornings"
           "nineteen have to be on time.": "<emphasis>nineteen</emphasis> have to be on time."
@@ -1509,6 +1571,11 @@ stakeholders:
         emotion: thoughtful
         reply: Say it's the first Saturday of the pilot, and Ari writes to me again asking where a message is. What will I be able to tell him? What will his phone already have told him by then? And what was Noor's tablet doing while she slept? Answer those for one real morning and the cooperative will listen. With luck, nobody needs to write to me at all. I'd miss them a little.
         delivery: thoughtful, earnest, posing questions
+        expressions:
+          "What will I be able to tell him?": {face: earnest, strength: 1, focus: connect}
+          "while she slept?": {face: thoughtful, also: concerned, strength: 0.86, focus: recall}
+          "the cooperative will listen.": {face: confident, also: warm, strength: 0.91, focus: connect}
+          "I'd miss them a little.": {face: wistful, also: tender, strength: 1.28, focus: connect}
         phrasing:
           "What will I be able to tell him?": "What will <emphasis>I</emphasis> be able to tell him?"
           "And what was Noor's tablet doing while she slept?": "[earnest] And what was Noor's tablet <emphasis>doing</emphasis> while she slept?"

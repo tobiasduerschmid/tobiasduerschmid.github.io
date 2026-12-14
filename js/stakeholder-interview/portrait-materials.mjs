@@ -2,6 +2,7 @@ import { fitBrows } from './portrait-brows.mjs';
 import { fitFeatures } from './portrait-features.mjs';
 import { fitDrape, fitGlasses } from './portrait-hair.mjs';
 import { fitLines } from './portrait-lines.mjs';
+import { lipPose } from './portrait-mouth.mjs';
 import { loadSceneImage } from './scene-image.mjs';
 import { skinTones } from './portrait-skin.mjs';
 import { tintHands } from './wardrobe.mjs';
@@ -91,7 +92,7 @@ function sceneLight(texture, map, scale, prefix, lights) {
   return atlas;
 }
 
-function fitMaterials(head, map, texture, defs, lights) {
+function fitMaterials(head, map, texture, defs, lights, shadeNeck) {
   const scale = 40 / (map.mouth - map.eyes);
   const x = 400 - map.x * scale;
   const y = 185 - map.eyes * scale;
@@ -156,7 +157,7 @@ function fitMaterials(head, map, texture, defs, lights) {
   for (const [offset,opacity] of [[0,.89],[.39,.73],[.66,.32],[1,0]]) {
     svg('stop',{offset,'stop-color':'#210d09','stop-opacity':opacity},shadow);
   }
-  const contact = svg('ellipse',{cx:400,cy:y + map.chin*scale - 4,rx:31,ry:14,
+  const contact = svg('ellipse',{cx:400,cy:y + map.chin*scale - 4,rx:29,ry:12,
     fill:'url(#'+shadow.id+')'},cheek);
   const skin = surface(cheek, outline);
   // Sample inside the temples. Noor's fringe covers the whole forehead,
@@ -227,13 +228,15 @@ function fitMaterials(head, map, texture, defs, lights) {
   let previous;
   return (amount, speech, width = 1, pose, chin = speech) => {
     settleHair?.(pose);
-    crease(pose);
+    const lips = lipPose(pose, speech, width);
+    crease(pose, lips);
     express?.(pose);
     blink?.(amount, pose);
-    speak?.(pose,speech,width);
+    speak?.(lips);
+    shadeNeck?.(pose, chin);
     if (previous === chin) return;
     previous = chin;
-    const drop = 'translate(0 ' + (chin * 2.9).toFixed(2) + ')';
+    const drop = 'translate(0 ' + (chin * 4.6).toFixed(2) + ')';
     jaw.setAttribute('transform', drop);
     contact.setAttribute('transform', drop);
   };
@@ -247,26 +250,26 @@ function fitMaterials(head, map, texture, defs, lights) {
 function fitNeck(figure, map, {neck:{top, chin, base, halfWidth:w}}) {
   const neck = figure.querySelector('[data-hero-neck-base]');
   if (!neck) return;
+  // The fitted neck replaces the narrow column from the stage costume.
+  neck.replaceChildren();
   const defs = svg('defs', {}, neck);
   const id = neck.ownerSVGElement.dataset.heroStyleScope;
   const length = base - chin;
   const dip = base + .1 * length;
   const at = (side, across, down) => (400 + side * across * w).toFixed(2) + ' ' + (chin + down * length).toFixed(2);
-  const edge = side => `C${at(side,1.03,.92)} ${at(side,1,.7)} ${at(side,.98,.45)}C${at(side,.96,.2)} ${at(side,1,0)} ${(400+side*1.05*w).toFixed(2)} ${top.toFixed(2)}`;
+  const edge = side => `C${at(side,1.02,.89)} ${at(side,.97,.7)} ${at(side,.96,.45)}C${at(side,.95,.2)} ${at(side,1,0)} ${(400+side*1.05*w).toFixed(2)} ${top.toFixed(2)}`;
   // The collar covers the widening into the shoulders, so the column ends just inside it.
-  const d = `M${(400-1.05*w).toFixed(2)} ${top.toFixed(2)}C${at(-1,1,0)} ${at(-1,.96,.2)} ${at(-1,.98,.45)}C${at(-1,1,.7)} ${at(-1,1.03,.92)} ${at(-1,1.08,1)}`
-    + `Q400 ${dip.toFixed(2)} ${at(1,1.08,1)}${edge(1)}Z`;
+  const d = `M${(400-1.05*w).toFixed(2)} ${top.toFixed(2)}C${at(-1,1,0)} ${at(-1,.95,.2)} ${at(-1,.96,.45)}C${at(-1,.97,.7)} ${at(-1,1.02,.89)} ${at(-1,1.14,1)}`
+    + `Q400 ${dip.toFixed(2)} ${at(1,1.14,1)}${edge(1)}Z`;
   // The column turns away from the light at both sides, a little more on the far one.
   const form = svg('linearGradient', {id:id + '-neck-form'}, defs);
-  for (const [offset, color, opacity] of [[0,'#341907',.8],[.16,map.complexion,.96],[.36,map.complexion,1],[.52,'#532616',.2],
-    [.7,map.complexion,1],[.88,map.complexion,.97],[1,'#4a2416',.86]]) {
-    svg('stop', {offset, 'stop-color':color, 'stop-opacity':opacity}, form);
+  for (const [offset, color] of [[0,'#401b0e'],[.21,map.complexion],[.82,map.complexion],[1,'#592818']]) {
+    svg('stop', {offset, 'stop-color':color}, form);
   }
   // The jaw's shadow is deepest right under the chin and tapers off before the collar.
-  const under = chin + .02 * length;
   const shadow = svg('radialGradient', {id:id + '-neck-light', gradientUnits:'userSpaceOnUse',
-    cx:400, cy:under, r:1.7*w, gradientTransform:`translate(0 ${under.toFixed(2)}) scale(1 ${(.8*length/(1.7*w)).toFixed(3)}) translate(0 ${(-under).toFixed(2)})`}, defs);
-  for (const [offset, opacity] of [[0,.74],[.3,.56],[.62,.25],[.85,.07],[1,0]]) {
+    cx:0, cy:0, r:1}, defs);
+  for (const [offset, opacity] of [[0,.68],[.38,.46],[.65,.16],[.87,.04],[1,0]]) {
     svg('stop', {offset, 'stop-color':'#2d130b', 'stop-opacity':opacity}, shadow);
   }
   // The pit of the throat between the two muscles.
@@ -282,11 +285,24 @@ function fitNeck(figure, map, {neck:{top, chin, base, halfWidth:w}}) {
     svg('rect', {x:400 - 2.1*w, y:top, width:4.2*w, height:base - top, fill:'url(#' + behind.id + ')'}, neck);
   }
   svg('path', {d, fill:'url(#' + form.id + ')'}, neck);
-  svg('path', {d, fill:'none', 'data-mars-neck':'', opacity:.49}, neck);
-  const band = side => `M${at(side,.9,.02)}Q${at(side,.78,.55)} ${at(side,.2,1.02)}Q${at(side,.56,.6)} ${at(side,.64,.02)}Z`;
-  svg('path', {d:band(-1) + band(1), fill:map.complexion, opacity:.22}, neck);
+  svg('path', {d, fill:'none', 'data-mars-neck':'', opacity:.28}, neck);
+  // Paired sternomastoid muscles taper toward the hollow between the clavicles.
+  const ridge = svg('radialGradient', {id:id+'-neck-ridge'}, defs);
+  for (const [offset, opacity] of [[0,.19],[.55,.08],[1,0]]) {
+    svg('stop', {offset, 'stop-color':'#ffdbb4', 'stop-opacity':opacity}, ridge);
+  }
+  for (const side of [-1,1]) {
+    svg('ellipse', {cx:0, cy:0, rx:.19*w, ry:.67*length, fill:'url(#'+ridge.id+')',
+      transform:`translate(${at(side,.59,.34)}) rotate(${side*24})`}, neck);
+  }
   svg('ellipse', {cx:400, cy:chin + .96*length, rx:.3*w, ry:.2*length, fill:'url(#' + hollow.id + ')'}, neck);
   svg('path', {d, fill:'url(#' + shadow.id + ')'}, neck);
+  function shade({yaw = 0, nod = 0, tilt = 0}, jaw) {
+    const x = 400 + 4.8*yaw, y = chin + 4.1*nod + 3.8*jaw;
+    shadow.setAttribute('gradientTransform', `translate(${x.toFixed(2)} ${y.toFixed(2)}) rotate(${tilt.toFixed(2)}) scale(${1.42*w} ${.91*length})`);
+  }
+  shade({}, 0);
+  return shade;
 }
 
 // Keep image events in the player. WebKit suppresses handlers inside the
@@ -336,7 +352,7 @@ export async function finishPortrait(figure, actor, anatomy, body) {
   assembly.before(fit);
   fit.append(assembly);
   if (!map) return;
-  fitNeck(figure, map, anatomy);
+  const shadeNeck = fitNeck(figure, map, anatomy);
   const image = await prepareMaterial(actor, 'auto');
   if (!image || !figure.isConnected) return;
   // The painting's own skin and light dress the hands and turn the body's light to match.
@@ -348,5 +364,5 @@ export async function finishPortrait(figure, actor, anatomy, body) {
   const defs = svg('defs', {}, head);
   const scale = 40 / (map.mouth - map.eyes);
   const texture = svg('image', {href:image.src, x:2, y:2, width:map.width * scale, height:map.height * scale}, defs);
-  return fitMaterials(head, map, texture, defs, actor.lighting?.face ?? []);
+  return fitMaterials(head, map, texture, defs, actor.lighting?.face ?? [], shadeNeck);
 }

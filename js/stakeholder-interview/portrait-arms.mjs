@@ -2,18 +2,14 @@ import { pulse } from './portrait-phrasing.mjs';
 import { countSequences, selectGestures } from './gesture-selection.mjs';
 import { armFor, gestureFor, gestureLibrary, placement } from './portrait-gestures.mjs';
 import { traitsOf } from './persona.mjs';
-import { indexTip } from '../song-video/hand-rig.mjs';
 
 /**
  * A speaker's arms on the recording's clock.
  *
  * The plan is a list of actions: a gesture (portrait-gestures.mjs), when its stroke lands and how
- * long the hand stays up. Each gesture names a place for the wrist. Planning solves the cast's
- * two-bone arm for that place once, with the elbow low and no further bent than an elbow bends
- * in conversation. Playing an action then turns the shoulder and the elbow smoothly toward that
- * solution while the forearm comes forward at the listener, so the hand rises in front of the
- * body, and there is always exactly one arm for every moment. Everything is a function of time
- * alone: a pause, a seek or a replay gives the same arm.
+ * long the hand stays up. Free gestures follow a bend of the elbow. Contacts use the actor's
+ * own proportions to find that bend. The wrist travels up the front of the body, coming toward
+ * the listener as the elbow folds. A pause, seek or replay gives the same arm at the same time.
  */
 
 // A song's stage figure plays the cast's own broad gestures. Strip their face and head cues.
@@ -46,8 +42,7 @@ export function armGesture(cast, name) {
 // The cast's own measures: how much shorter a raised upper arm looks, and how far a wrist turns.
 const LIFT = .32;
 const WRIST_RANGE = [-55, 65];
-// The furthest the cast folds an elbow, and the furthest a talking arm folds its own: past
-// this the forearm lies back along the upper arm and no longer reads as a forearm.
+// Keep the two possible solutions for a contact distinct, even close to the shoulder.
 const FOLDED = 150;
 export const COMFORTABLE_BEND = 126;
 const clamp = (n, least, most) => Math.min(most, Math.max(least, n));
@@ -119,56 +114,32 @@ export function solve(cast, { x, y, depth, lift, dir, elbow }) {
     .sort((a, b) => cost(a) - cost(b))[0];
   const heading = (toX, toY) => Math.atan2(toY, toX) * 180 / Math.PI;
   const up = cast.raise(heading(ex - sx, ey - sy), heading(elbowX - sx, elbowY - sy));
-  const bent = cast.raise(heading(wx - ex, wy - ey), heading(sx + d * ux - elbowX, sy + d * uy - elbowY));
-  // Keep the elbow's bend within half a turn, so the forearm never takes the long way round.
-  const forearm = up - ((((up - bent) % 360) + 540) % 360 - 180);
+  // Keep the negative turn so the hand travels up the front of the body.
+  const forearm = cast.raise(heading(wx - ex, wy - ey), heading(sx + d * ux - elbowX, sy + d * uy - elbowY));
   const shown = Math.acos(clamp((upper ** 2 + fore ** 2 - d ** 2) / (2 * upper * fore), -1, 1)) * 180 / Math.PI;
   return { up, fore: forearm, hand: clamp(cast.aroundZero(dir - 90 + forearm), ...WRIST_RANGE), wrist: [sx + d * ux, sy + d * uy],
     elbow: [elbowX, elbowY], bend: bend(180 - shown, lift, depth), short: Math.abs(far - d) };
 }
 
-/**
- * A smaller talker's arm travels less far from where it hangs: the same gesture with each
- * joint turned a little less, which keeps the arm an arm. The fingers still point where they did.
- */
-function reaching(cast, home, placed, solved, amount) {
-  if (amount === 1) return solved;
-  const up = home.up + (solved.up - home.up) * amount;
-  const fore = home.fore + (solved.fore - home.fore) * amount;
-  return { ...solved, up, fore, hand: clamp(cast.aroundZero(placed.dir - 90 + fore), ...WRIST_RANGE),
-    wrist: wristAt(cast, up, fore, placed.lift, placed.depth) };
-}
-
 const other = side => (side === 'left' ? 'right' : 'left');
 
-// The elbow bends before the shoulder lifts, and the shoulder comes down before the elbow
-// opens: `lead` (0 to 1) is by how much. Returns the weights of the elbow and the shoulder for
-// how far the reach has come `up` and gone `down`.
-function sequence(up, down, lead) {
-  const ahead = 1 + .3 * lead, behind = .23 * lead;
-  return [glide(Math.min(1, up * ahead)) * (1 - glide(Math.max(0, (down - behind) / (1 - behind)))),
-    glide(Math.max(0, (up - behind) / (1 - behind))) * (1 - glide(Math.min(1, down * ahead)))];
-}
-
-/**
- * How far a reach lets its elbow lead: the further the forearm has to turn, the more, so the
- * hand stays near the body on its way to the head and back. Never so far that the forearm
- * folds past what the cast can draw on the way.
- */
-function leadOf(cast, home, target) {
-  const [sx, sy] = cast.SHOULDER, [ex, ey] = cast.ELBOW, [wx, wy] = cast.WRIST;
-  const straight = (Math.atan2(wy - ey, wx - ex) - Math.atan2(ey - sy, ex - sx)) * 180 / Math.PI;
-  const folds = lead => {
-    let most = 0;
-    for (let up = 0; up <= 1; up += .05) {
-      const [elbow, shoulder] = sequence(up, 0, lead);
-      most = Math.max(most, Math.abs(home.up + (target.up - home.up) * shoulder - home.fore - (target.fore - home.fore) * elbow + straight));
+// Short, lightly stressed phrases get a smaller lift. Keep the wrist loose, even for a speaker
+// who gestures broadly. A tight crop brings the elbow in instead of bending the wrist sideways.
+function freeReach(cast, home, placed, size, room) {
+  const [upper, lower] = placed.arm;
+  let up = home.up + (upper - home.up) * size;
+  const fore = home.fore + (lower - home.fore) * size;
+  const { lift, depth } = placed;
+  let wrist = wristAt(cast, up, fore, lift, depth);
+  if (Number.isFinite(room)) {
+    const over = wrist[0] - (80 + room - 10);
+    if (over > 0) {
+      up -= Math.min(12, 2 * over);
+      wrist = wristAt(cast, up, fore, lift, depth);
     }
-    return most;
-  };
-  let lead = Math.min(1, Math.abs(target.fore - home.fore) / 150);
-  while (lead > 0 && folds(lead) > FOLDED - 3) lead = Math.max(0, lead - .1);
-  return lead;
+  }
+  const hand = clamp(cast.aroundZero(placed.dir - 90 + fore), -24, 26);
+  return { up, fore, hand, wrist };
 }
 
 /**
@@ -188,32 +159,35 @@ export function armTrack(cast, beats, { duration = Infinity, gesture, persona, l
   const actions = [];
 
   // The arm that takes one side's hand to a gesture's place.
-  const aim = (name, side) => {
-    const placed = placement(name, anatomy, { side, compact, room: room?.[side], indexTip });
-    return { ...placed, ...reaching(cast, home, placed, solve(cast, placed), placed.touch ? 1 : amount) };
-  };
-
-  function act(name, at, { sides, hold, strength = 1, counts: cues, others }) {
-    const target = aim(name, sides[0]);
+  function act(name, at, { sides, hold, strength = 1, counts: cues }) {
+    const restraint = hold === undefined ? 0 : .08 * (1 - Math.min(1, strength)) + .055 * (1 - Math.min(1, hold / 1.5));
+    const aim = side => {
+      const placed = placement(name, anatomy, { side, compact });
+      if (placed.touch) return { ...placed, ...solve(cast, placed) };
+      return { ...placed, ...freeReach(cast, home, placed, amount * (1 - restraint), room?.[side]) };
+    };
+    const target = aim(sides[0]);
     const travel = Math.hypot(target.wrist[0] - home.x, target.wrist[1] - home.y);
     // How far the joints turn: a hand going to the head takes the forearm most of the way round.
     const sweep = Math.max(Math.abs(target.up - home.up), Math.abs(target.fore - home.fore));
     // A longer reach takes longer, and still lands on its word.
-    const attack = Math.max(clamp(.3 + travel / 150, .46, 1.12), sweep / 185) / pace;
+    const attack = Math.max(.36 + travel / 145, sweep / 178) / pace;
+    // If the first syllable comes too early, finish lifting while the speaker talks.
+    // The fingers still follow the original number cues during the lift.
+    at = Math.max(at, attack);
     let stays = Math.max(.2, Math.min(hold ?? target.hold, target.hold, duration - at - .95));
     let release = Math.min(attack * 1.18 + .12, Math.max(.6, duration - at - stays));
     if (cues) {
       // A count stays up through its numbers. A last word may have only a short tail of silence:
       // keep the number legible on the word and let the listening pose finish the return.
       const last = cues.at(-1);
-      const lower = Math.max(last.at + .32, Math.min(last.until + .18, duration - .9));
+      const lower = Math.max(at + .32, last.at + .32, Math.min(last.until + .18, duration - .9));
       stays = lower - at;
-      release = Math.min(1.25, Math.max(.9, duration - lower));
+      release = Math.min(1.25, Math.max(.8, duration - lower));
     }
     const action = { name, at, start: at - attack, end: at + stays + release, release, sides, target, strength,
-      shoulders: target.shoulders ?? 0, counts: cues, beats: [], lead: leadOf(cast, home, target) };
-    // A hand without room of its own does something else beside the one that has.
-    if (others) action.targets = Object.fromEntries(Object.entries(others).map(([side, other]) => [side, aim(other, side)]));
+      shoulders: target.shoulders ?? 0, counts: cues, beats: [] };
+    if (sides.length > 1) action.second = aim(sides[1]);
     actions.push(action);
     return action;
   }
@@ -225,9 +199,7 @@ export function armTrack(cast, beats, { duration = Infinity, gesture, persona, l
     const roomy = openSide === 'left' || openSide === 'right' ? openSide : null;
     const sides = target.both ? [roomy ?? lead, other(roomy ?? lead)]
       : [armFor(gesture, anatomy) ?? (target.shape === 'open' && roomy ? roomy : lead)];
-    // In a shallow frame with room on one side, only that hand makes a two-handed gesture.
-    const others = target.both && target.crowded && compact && roomy ? { [other(roomy)]: target.crowded } : undefined;
-    act(gesture, Math.max(.55, Math.min(accent?.at ?? .9, duration - 1.6)), { sides, others });
+    act(gesture, Math.max(.55, Math.min(accent?.at ?? .9, duration - 1.6)), { sides });
   }
   // A count supplies its own accents. Leave the words around it to the eyes and voice.
   const sequences = countSequences(counts, text, marks);
@@ -282,6 +254,27 @@ function countAt(cues, time) {
   return count;
 }
 
+function moveArm(cast, arm, target, up, down, w, dip) {
+  // The upper arm comes forward first. Let the wrist trail on the lift and soften on
+  // the return. Peak foreshortening belongs to the horizontal part of the forearm's arc.
+  const shoulder = glide(up * 1.12) * (1 - glide(down * 1.05));
+  const flight = 4 * w * (1 - w);
+  const sweep = Math.min(1, Math.abs(target.fore - arm.fore) / 150);
+  // Give raised fingers clearance beside the cheek. For a temple touch, bring
+  // the elbow forward late so the fingertip approaches from outside the face.
+  const high = glide((cast.SHOULDER[1] + 10 - target.wrist[1]) / 10);
+  const lead = target.tip ? 30 : 16 * high;
+  // Both hands need their own space as they pass the waist in a shrug.
+  const clearance = target.both ? 14 : target.tip ? 0 : 8 * high;
+  const depth = target.both ? .33 : (.38 - .5 * target.depth) * sweep;
+  const lift = target.tip ? w ** 3 : target.both ? w * w : shoulder;
+  arm.up += (target.up - arm.up) * shoulder + clearance * flight;
+  arm.fore += (target.fore - arm.fore + dip) * w;
+  arm.hand += (target.hand - arm.hand - .5 * dip) * w + ((down > 0 ? 5 : -8) + lead) * flight;
+  arm.depth += (target.depth - arm.depth) * w + depth * flight;
+  arm.lift += (target.lift - arm.lift) * lift;
+}
+
 /**
  * Both arms at `time`. `relaxed` is the resting curl of the fingers and `drift` its slow change.
  * Also reports how far each hand is raised (0 to 1) and how much the shoulders shrug.
@@ -299,26 +292,16 @@ export function armsAt(cast, actions, time, { relaxed, drift = 0, accent = 0 }) 
       const lag = .075 * order;
       if (time <= action.start + lag || time >= action.end + lag) continue;
       const { at, end, release } = action;
-      const target = action.targets?.[side] ?? action.target;
+      const target = order ? action.second : action.target;
       const up = (time - action.start - lag) / (at - action.start);
       const down = (time - (end - release) - lag) / release;
       const w = glide(up) * (1 - glide(down));
-      // Mid-flight the forearm comes toward the listener, the more the further it has to
-      // turn: a hand on its way to the head folds in past the shoulder instead of sweeping
-      // wide of it. A short turn keeps the forearm at nearly its full length.
-      const flight = 4 * w * (1 - w);
-      const sweep = Math.min(1, Math.abs(target.fore - home.fore) / 150);
       // Small beats of the raised hand on the stresses that follow, each a quick dip and a slower lift.
       let beat = 0;
       for (const { at: stress, size } of action.beats) beat += size * pulse(time - stress + .04, .13, .36);
       if (action.counts) for (const cue of action.counts) beat += .7 * pulse(time - cue.at - .03, .12, .3);
-      const lowering = Math.sign(target.fore - home.fore) || 1;
-      const [elbow, shoulder] = sequence(up, down, action.lead);
-      arm.up += (target.up - arm.up) * shoulder;
-      arm.fore += (target.fore - arm.fore) * elbow - lowering * 5 * beat * w;
-      arm.hand += (target.hand - arm.hand) * elbow + 6 * beat * w;
-      arm.depth += (target.depth - arm.depth) * w + (.04 + .4 * sweep * sweep) * flight;
-      arm.lift += (target.lift - arm.lift) * w + .05 * flight;
+      const settle = target.touch ? 0 : glide((time - at - lag) / 1.2);
+      moveArm(cast, arm, target, up, down, w, 4 * beat + 3 * settle);
       // The fingers open as the hand arrives and close again on the way down, before they relax:
       // loosely for a hand drawn in to the body, more for one that made a point.
       const curl = pulse(down - .69, .49, .31);

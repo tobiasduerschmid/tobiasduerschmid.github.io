@@ -81,24 +81,29 @@ test('an extended Mars hand is about four fifths as long as the head is tall', a
 test('reaching forward shortens each sleeve to the wrist without shrinking the hand', async ({ page }) => {
   const portrait = await marsPortrait(page);
   const depth = .35;
-  const samples = await portrait.evaluate(measureForearms, depth);
-  for (const {side, frames} of samples) {
-    const [flat, forward, reset] = frames;
-    expect(forward.length, side + ' projected elbow to wrist').toBeCloseTo(flat.length * (1-depth), 1);
-    expect(forward.width, side + ' hand width').toBeCloseTo(flat.width, 1);
-    expect(forward.height, side + ' hand height').toBeCloseTo(flat.height, 1);
-    expect(forward.joined, side + ' sleeve ends under the cuff').toBe(true);
-    expect(reset, side + ' after seeking back').toEqual(flat);
+  // The forearm passes in front of the upper sleeve on the way to a raised finger.
+  // The cloth at that bend must never push the wrist off its projected path.
+  for (const angle of [90, -145, -170]) {
+    const samples = await portrait.evaluate(measureForearms, { depth, angle });
+    for (const {side, frames} of samples) {
+      const [flat, forward, reset] = frames;
+      const label = side + ' at ' + angle + '°';
+      expect(forward.length, label + ' projected elbow to wrist').toBeCloseTo(flat.length * (1-depth), 1);
+      expect(forward.width, label + ' hand width').toBeCloseTo(flat.width, 1);
+      expect(forward.height, label + ' hand height').toBeCloseTo(flat.height, 1);
+      expect(forward.joined, label + ' sleeve ends under the cuff').toBe(true);
+      expect(reset, label + ' after seeking back').toEqual(flat);
+    }
   }
 });
 
-function measureForearms({actor}, depth) {
+function measureForearms({actor}, {depth, angle}) {
   const {REST, ELBOW} = window.OperaCast;
   return ['left','right'].map(side => {
     const {hand, limbFill} = actor.arms[side];
     // A hanging upper arm fixes the elbow. A straight wrist keeps the
     // hand's local y-axis aligned with the forearm through the cuff.
-    const pose = {...REST, [side]:[0,90], [side+'Hand']:0, [side+'Shape']:'open'};
+    const pose = {...REST, [side]:[0,angle], [side+'Hand']:0, [side+'Shape']:'open'};
     const frames = [0,depth,0].map(amount => {
       actor.pose({...pose, [side+'Depth']:amount}, 0, 0, 0);
       const local = DOMMatrix.fromMatrix(limbFill.getScreenCTM()).inverse().multiply(hand.getScreenCTM());

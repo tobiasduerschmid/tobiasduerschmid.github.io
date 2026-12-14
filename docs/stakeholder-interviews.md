@@ -255,11 +255,13 @@ Use `expressions` on a reply or `introExpressions` on a stakeholder to direct a 
 ```yaml
 expressions:
   "And then,": {face: concerned, strength: 0.92, focus: recall}
-  "nothing.": {face: hurt, strength: 1.07, focus: connect}
+  "nothing.": {face: hurt, also: concerned, strength: 1.07, focus: connect}
 ```
 
 Each excerpt must occur exactly once in the words. Choose whole words and keep excerpts separate. Use a face from the table and a numeric `strength` from 0.3 to 1.5. Start at 1 for the speaker’s usual expression. Try 0.7 for a hint of a feeling or 1.2 for a stronger reaction. The face has more room to move than the head. Optional `focus: recall` lets the eyes drop briefly and return before the chin follows. Use `focus: connect` for direct eye contact. Omit `focus` to leave the gaze to the speaker.
 
-These directions use existing recording times. They leave the voice, caption text and speech generation unchanged. The expression builds just ahead of the first word, then fades back into the ongoing delivery after the last one. A laugh or sigh can still pass over it. A silent reader sees the expression for the excerpt in the displayed caption.
+Use `also` when the speaker feels two things at once. The first feeling leads. For instance, Ari is amused by the burnt toast and a little embarrassed, so the phrase pairs `amused` with `sheepish`. For a change of heart over several words, give each phrase its own direction.
+
+These directions use existing recording times. They leave the voice, caption text and speech generation unchanged. The expression builds just ahead of the first word, then fades back into the ongoing delivery after the last one. A laugh or sigh can still pass over it. A silent reader sees the expression for the excerpt in the displayed caption. After a difficult answer, the speaker returns to eye contact with some of the concern still visible.
 
 The stakeholder acknowledges the lead-in to a recorded question when the selected voice has sentence timings. As the question ends, the eyes and mouth begin to reflect the answer. The speaker starts from that expression. After a reply the last feeling lingers before the [portrait](../js/stakeholder-interview/portrait.mjs) settles back into listening. Reduced motion holds the head, gaze and body still while the lips follow the voice gently.

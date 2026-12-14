@@ -105,7 +105,7 @@ export function bodyTrack(cast, track, {words, text, marks, counts, duration, vo
     const {focus, address, contact} = gazeAt(time,beat,mood);
     const eye = eyes(time);
     const {misery, happy, wide, frown} = mood;
-    const energy = delivery.tilt * (1 + .22*happy + .18*wide - .46*misery);
+    const energy = delivery.tilt * (1 + .16*happy + .12*wide - .46*misery);
     const accent = Math.min(1,beat.stress);
     const pause = sound.kind === 'pause' ? sound.level : 0;
     const relaxed = cast.REST.rightGrip + .09*misery + .06*frown - .05*happy - .12*idle.rise - .065*beat.inhale + .045*pause;
@@ -122,15 +122,18 @@ export function bodyTrack(cast, track, {words, text, marks, counts, duration, vo
     const brows = delivery.brow*Math.max(.1,1 - .76*frown - .49*wide - .35*misery);
     const {raised:{right, left}, shrug, ...arms} = armsAt(cast,actions,time,{relaxed, drift, accent});
     const counter = left-right;
+    // The eyes can return on a stress while the heavier head is still
+    // finishing the turn. Avoid tugging it back on each accented word.
+    const follow = .6 + .4*contact;
     const fields = {
       ...arms,
       // The eyes' whole direction, feeling included: they leap between fixations (portrait-eyes.mjs).
       eyes:true, look:eye.look, down:eye.down,
       // Each thought has its own attitude of the head, under the beats of its words.
-      turn:focus.turn*contact + sign*(.095*phrase - .065*lean + .1*poise*beat.lean),
-      nod:1.5*beat.nod*energy*(.5+.5*vigor) + .33*idle.nod - .25*beat.inhale + .41*misery*soften - .23*lean
+      turn:focus.turn*follow + sign*(.086*phrase - .055*lean + .1*poise*beat.lean),
+      nod:1.22*beat.nod*energy*(.5+.5*vigor) + .33*idle.nod - .25*beat.inhale + .41*misery*soften - .23*lean
         + .22*poise*beat.chin + .16*beat.engage,
-      tilt:focus.tilt*contact + sign*(.65*phrase-.42*lift + .51*lean + 2.5*poise*beat.lean) + .46*idle.tilt,
+      tilt:focus.tilt*follow + sign*(.52*phrase-.36*lift + .42*lean + 1.98*poise*beat.lean) + .46*idle.tilt,
       browLift:(.3*beat.brow + .085*phrase + .074*lean + .1*beat.engage)*brows,
       asymmetry:sign*(.09*phrase - .065*accent + .054*lean),
       inflection:.13*accent + .1*phrase + .16*beat.carry - .12*soften - .075,
@@ -138,7 +141,8 @@ export function bodyTrack(cast, track, {words, text, marks, counts, duration, vo
       // A stressed word opens the eyes a little, and a check-in lifts the corners of the mouth.
       widen:.26*accent*brows, corners:.11*social*beat.engage,
       squint:.07*soften + .076*warmth*beat.lift,
-      rise:idle.rise + .44*beat.inhale + .34*lift + .24*(right+left) + .31*lean + 1.25*shrug,
+      breath:.48*(idle.breath || 0) + .83*beat.inhale,
+      rise:.7*idle.rise + .31*beat.inhale + .26*lift + .24*(right+left) + .26*lean + 1.25*shrug,
       incline:.52*counter + sign*(.19*vigor*phrase - .23*lift + .32*lean + .55*shrug + .3*poise*beat.lean),
       sway:vigor*idle.sway, shift:vigor*idle.shift + .36*counter - sign*.24*lean,
     };
@@ -150,18 +154,22 @@ export function bodyTrack(cast, track, {words, text, marks, counts, duration, vo
       if (cue.kind === 'laugh') {
         const burst = voice ? .5*voice(time-.07) + .25*(voice(time-.16)+voice(time+.02))
           : .5-.5*Math.cos(8*Math.PI*time);
-        fields.rise += weight*(.27 + .42*burst);
+        fields.rise += weight*(.24 + .26*burst);
+        fields.breath -= .37*weight*burst;
         fields.nod += weight*(.32*burst - .29);
         fields.inflection += .09*weight;
         fields.squint += .17*cue.size*pulse(time-cue.end-.19,.24,.5);
-      } else if (cue.kind === 'breath') fields.rise += .76*weight;
-      else if (cue.kind === 'sigh') {
-        fields.rise -= .72*weight;
+      } else if (cue.kind === 'breath') {
+        fields.breath += .74*weight;
+        fields.rise += .52*weight;
+      } else if (cue.kind === 'sigh') {
+        fields.breath -= .61*weight;
+        fields.rise -= .58*weight;
         fields.nod += .46*weight;
       }
     }
     // The head turns back to the listener with the eyes, and dips into a memory after them.
-    fields.turn += address.turn - address.contact*(.4*mood.glance + .78*focus.turn*contact);
+    fields.turn += address.turn - address.contact*(.4*mood.glance + .78*focus.turn*follow);
     fields.nod += address.nod;
     return {fields, blink:eye.blink};
   };

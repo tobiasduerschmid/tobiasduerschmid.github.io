@@ -38,6 +38,9 @@ export function expressionPose(style, name, strength = 1) {
   // The inner brow is already near the hairline on a hurt expression.
   // Extra intensity can still move the lids, cheeks and mouth.
   if (pose.misery > .72) pose.misery = .72 + .28*Math.tanh((pose.misery-.72)/.28);
+  // Let the cheeks relax on a hard line. A deliberately mixed smile
+  // (relief, tenderness) still lifts them.
+  if (mood.happy === undefined) pose.happy *= 1 - Math.min(1, pose.misery + pose.frown);
   pose.brow *= brow;
   pose.browBias *= bias;
   pose.cornerBias *= bias;
@@ -64,6 +67,25 @@ export function feelingPose(style, {face, strength = 1, also, alsoStrength = 1})
   return pose;
 }
 
+// A difficult answer leaves a trace even after the speaker looks back up.
+// Let the mouth relax and keep a little of the thought around the eyes,
+// without holding a grimace, a sidelong glance or an open speaking mouth.
+export function afterReply(style, feeling) {
+  const rest = expressionPose(style, 'listening');
+  const last = feelingPose(style, feeling);
+  // A knitted brow paired with a smile can be fondness. The same
+  // brow over lowered lip corners can be a quiet but firm boundary.
+  const concern = Math.max(last.misery, last.frown) + .66 * Math.max(0, neutral.smile - last.smile);
+  const weight = ease((concern - .36) / .27);
+  if (!weight) return rest;
+  for (const key of ['misery', 'frown', 'brow', 'squeeze', 'tilt', 'spine', 'chest']) {
+    rest[key] += (last[key] - rest[key]) * .36 * weight;
+  }
+  rest.smile += (.24 * last.smile - rest.smile) * weight;
+  rest.happy += (.45 * last.happy - rest.happy) * weight;
+  return rest;
+}
+
 // Stay engaged while the question lands, without mouthing the answer
 // or assuming its full expression before it has been spoken.
 export function listeningPose(current, reply, anticipation) {
@@ -72,7 +94,7 @@ export function listeningPose(current, reply, anticipation) {
   const concern = Math.min(1, Math.max(reply.misery,reply.frown));
   for (const key of ['brow','browBias','wide','misery','frown','squeeze','happy','smile','cornerBias']) {
     const lips = key === 'smile' || key === 'cornerBias';
-    const weight = lips ? .28 + .26*concern : .4;
+    const weight = lips ? .28 + .38*concern : .4;
     pose[key] += (reply[key]-pose[key]) * weight * (lips ? anticipation*anticipation : anticipation);
   }
   return pose;
@@ -187,7 +209,11 @@ export function performanceTrack(faces, style, {opening, sounds = [], phrases = 
     const to = feelingPose(style, cue);
     // A listener's smile does not drop the moment they begin a plain answer. It fades over the first words.
     const plain = !previous && opening && to.misery + to.frown < .15 && to.smile < from.smile;
-    turns.push({start, face, from, to, calm, span:(durations[face] ?? .52) / pace, ...(plain && {linger})});
+    // Crossing from distress to delight takes more time than lifting
+    // an eyebrow. Allow the old expression to pass through rest.
+    const reversal = Math.max(0, Math.abs(to.smile - from.smile) - 1);
+    const span = ((durations[face] ?? .52) + .19 * reversal) / pace;
+    turns.push({start, face, from, to, calm, span, ...(plain && {linger})});
   }
   const reactions = {laugh:expressionPose(style, 'laughing'), sigh:expressionPose(style, 'sighing')};
   const asides = phrases.map(cue => ({...cue, pace, target:feelingPose(style, cue)}));

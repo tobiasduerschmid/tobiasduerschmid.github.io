@@ -11,7 +11,7 @@ import { fitCollar } from './collars.mjs';
 import { finishPortrait, prepareMaterial } from './portrait-materials.mjs';
 import { anatomyOf, shotFrame } from './portrait-build.mjs';
 import { lipTrack, lipsAt, recordedLips, voiceTrack } from './portrait-speech.mjs';
-import { expressionPose, feelingPose, listeningPose, performanceTrack } from './portrait-expression.mjs';
+import { afterReply, expressionPose, feelingPose, listeningPose, performanceTrack } from './portrait-expression.mjs';
 import { armGesture, bodyTrack, listeningAt } from './portrait-body.mjs';
 import { eyeTrack } from './portrait-eyes.mjs';
 import { expressionAt, expressionTrack, faceWhileReading, feelingAt } from './expression-cues.mjs';
@@ -80,7 +80,9 @@ const wander = (t, period, phase) => (Math.sin(2 * Math.PI * t / period + phase)
  * drift, so it yields to an authored gesture.
  */
 function idleBody(t, phase, nods, arms = 1, closeUp = false) {
-  const breath = Math.sin(2 * Math.PI * .2 * t + .6 * Math.sin(2 * Math.PI * t / 23 + phase) + phase);
+  const cycle = 2 * Math.PI * .2 * t + .6 * Math.sin(2 * Math.PI * t / 23 + phase) + phase;
+  // A quicker intake followed by a longer release.
+  const breath = Math.sin(cycle + (closeUp ? .19 * Math.sin(cycle) : 0));
   let nod = 0, tilt = 0;
   for (const [at, side, nodding] of nods) {
     if (at > t) break;
@@ -94,7 +96,7 @@ function idleBody(t, phase, nods, arms = 1, closeUp = false) {
   // The camera sees the torso move with each breath. Keep the elbows at
   // rest between accents so both sleeves can reuse their posed geometry.
   if (closeUp) return {
-    rise: .29 * breath, sway: .15 * sway, shift: .4 * wave(1.41,.6),
+    breath, rise: .22 * breath, sway: .15 * sway, shift: .4 * wave(1.41,.6),
     lift: 0, nod, tilt, right: cast.REST.right, left: cast.REST.left,
     rightHand: cast.REST.rightHand, leftHand: cast.REST.leftHand,
   };
@@ -288,7 +290,7 @@ export function createPortrait(host, audio) {
     const pitch = (fields.nod || 0) + posture * nod + .29 * rise;
     const roll = (fields.tilt || 0) + posture * tilt - .67 * incline;
     const yaw = (fields.turn || 0) + posture * glance * .4;
-    const neck = closeUp ? followGaze(pitch * .43, roll * .76, yaw, performance.now()) : {nod:pitch, tilt:roll};
+    const neck = closeUp ? followGaze(pitch * .39, roll * .76, yaw, performance.now()) : {nod:pitch, tilt:roll};
     // Planned eyes already hold their whole direction, the feeling's share included.
     const pose = {
       ...fields, ...face, brow: face.brow + (fields.browLift || 0),
@@ -369,10 +371,10 @@ export function createPortrait(host, audio) {
     const name = feeling.face;
     // A face already turning this way carries on, unless it was still waiting and is now wanted at once.
     const waiting = queued && queued.at > performance.now();
-    const same = target && ['face', 'strength', 'also', 'alsoStrength'].every(part => feeling[part] === target[part]);
+    const same = target && ['face', 'strength', 'also', 'alsoStrength', 'after'].every(part => feeling[part] === target[part]);
     if (!figure || (same && !immediate && !(waiting && !wait))) return;
     target = feeling;
-    const goal = feelingPose(expressionStyle, feeling);
+    const goal = feeling.after ? afterReply(expressionStyle, feeling.after) : feelingPose(expressionStyle, feeling);
     if (immediate || reduced || document.hidden) {
       cancelAnimationFrame(moodFrame);
       moodFrame = 0;
@@ -428,7 +430,11 @@ export function createPortrait(host, audio) {
     // A playing reply already has the face following the recording, and a paused one holds its picture.
     if (enabled && mode === 'listening') turnFace(feeling);
     else if (!enabled) {
-      turnFace(listeningFace, settle ? turns.settling : turns.attentive);
+      // Keep the last thought with the destination, even if a hidden
+      // tab or a motion preference change finishes the transition.
+      const listener = settle && closeUp
+        ? {...listeningFace, after:feelingAt(expression.cues, text.length - 1)} : listeningFace;
+      turnFace(listener, settle ? turns.settling : turns.attentive);
       // A reply heard again starts from the feeling it opens on.
       feeling = feelingAt(expression.cues, 0);
     }
@@ -507,7 +513,7 @@ export function createPortrait(host, audio) {
 
   function listen(now) {
     frame = 0;
-    if (frameDue(now, anticipatedReply && articulate ? speakingInterval : idleInterval)) {
+    if (frameDue(now, articulate ? speakingInterval : idleInterval)) {
       // Accumulate visible time only. A hidden tab or a pause cannot skip a blink.
       if (idlePaint !== null) idleTime += Math.min(now - idlePaint, 100) / 1000;
       idlePaint = now;
@@ -539,6 +545,7 @@ export function createPortrait(host, audio) {
         for (const [key,value] of Object.entries(reaction)) listening[key] = (listening[key] || 0) + value;
       }
       if (closeUp) {
+        listening.breath = .78 * idle.breath * easeIn;
         // A small response to the question passes through the eyes and
         // cheeks. Relax the smile between acknowledgements.
         listening.inflection = (listening.inflection || 0) + (.39 * idle.nod - .13) * easeIn;

@@ -63,6 +63,18 @@ test('both eyelids ease into full closure and reopen completely despite squintin
   }
 });
 
+test('the lids travel with a downward glance, with more movement in the upper lid', async () => {
+  const {lidPose} = await import('../../js/stakeholder-interview/portrait-features.mjs');
+  const {interviewEmotions} = await model;
+  for (const face of ['neutral','wistful','amused']) for (const side of [-1,1]) {
+    const mood = castMood(interviewEmotions,face);
+    const ahead = lidPose(0,{...mood,down:0},side);
+    const below = lidPose(0,{...mood,down:.5},side);
+    const lower = ahead.lift - below.lift;
+    assert.ok(lower > 0 && ahead.outer - below.outer > lower && ahead.inner - below.inner > lower,face);
+  }
+});
+
 test('close-up speech rounds, spreads and closes lips on the recording clock, including after seeking', async () => {
   const {lipTrack, lipsAt} = await speech;
   const track = lipTrack('oo ee M', [[0, .2, .6], [3, 1, 1.4], [6, 2, 2.4]]);
@@ -247,6 +259,36 @@ test('the listener registers the setup on the selected voice and carries the rea
   const at = performanceTrack([{time:0,face:'hurt'}],'animated',{opening});
   assert.deepEqual(at(0),opening);
   assert.ok(at(.42).misery > opening.misery);
+});
+
+test('a painful answer settles into attentive eye contact without a grin or a lingering grimace', async () => {
+  const {afterReply, feelingPose} = await expressions;
+  for (const style of ['animated','gentle','composed']) {
+    const easy = afterReply(style,{face:'amused'});
+    const last = {face:'sad',also:'sheepish'};
+    const spoken = feelingPose(style,last);
+    const waiting = afterReply(style,last);
+    assert.ok(easy.smile > 0 && waiting.smile <= 0 && waiting.smile > spoken.smile,style);
+    assert.ok(waiting.misery > easy.misery && waiting.misery < spoken.misery,style);
+    assert.equal(waiting.gaze,0);
+    assert.equal(waiting.glance,0);
+    assert.equal(waiting.open,0);
+  }
+});
+
+test('a second feeling colours the same phrase in a caption and on the recording clock', async () => {
+  const {expressionCues,expressionTrack,expressionAt,faceWhileReading} = await cues;
+  const {performanceTrack} = await expressions;
+  const text = 'I still miss it.';
+  const last = {face:'tender',also:'wistful',strength:1.1};
+  const score = expressionCues(text,{expressions:{[text]:last}});
+  const track = expressionTrack(score,{marks:[[0,0,.3],[2,.3,.8],[8,.8,1.1],[13,1.1,1.4]],duration:1.6,length:text.length});
+  assert.deepEqual(faceWhileReading(score,0,text.length),last);
+  assert.deepEqual(expressionAt(track,1).feeling,last);
+  const at = performanceTrack(track.faces,'gentle',track);
+  const tender = performanceTrack(track.faces,'gentle',{phrases:track.phrases.map(cue=>({...cue,also:undefined}))});
+  assert.ok(at(1).smile < tender(1).smile && at(1).misery > tender(1).misery);
+  assert.deepEqual(at(3),tender(3));
 });
 
 test('a local feeling follows its recorded words, then releases to the continuing delivery even in a pause', async () => {

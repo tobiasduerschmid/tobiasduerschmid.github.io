@@ -16,6 +16,11 @@ face:
     facialHair: trimmed-beard
 persona:
   style: animated
+  # Quick, expressive eyes. His shoulders take longer to catch up.
+  brow: 1.08
+  expressiveness: 1.07
+  tilt: .95
+  gaze: .62
 build:
   heads: 7.5
   # Measured from the beard's edge, which hangs below the chin, to the pit of the neck.

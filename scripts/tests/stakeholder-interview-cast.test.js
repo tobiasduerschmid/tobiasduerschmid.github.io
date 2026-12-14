@@ -2,6 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { existsSync, readFileSync, readdirSync } = require('node:fs');
 const path = require('node:path');
+const { armOf } = require('./helpers/portrait-arm');
 const yaml = require('js-yaml');
 
 const read = file => yaml.load(readFileSync(file, 'utf8'));
@@ -120,28 +121,6 @@ test('every head is the size its build asks for, and the same shot frames every 
   assert.ok(head(short) > head(sheets.noor) && head(sheets.noor) > head(tall));
 });
 
-// The arm the picture shows for a pose: its joints, and how far the elbow is really bent. A bone
-// that points at the listener looks shorter than it is, so the part of each bone that leaves the
-// picture counts toward the angle between them (opera-cast.js shortens an upper arm by .32 per lift).
-function armOf(pose, side) {
-  const turn = ([x, y], degrees) => { const r = degrees * Math.PI / 180; return [x * Math.cos(r) - y * Math.sin(r), x * Math.sin(r) + y * Math.cos(r)]; };
-  const [up, fore] = pose[side];
-  const shownUpper = 1 - .32 * pose[side + 'Lift'], shownFore = 1 - pose[side + 'Depth'];
-  const upper = turn([rig.ELBOW[0] - rig.SHOULDER[0], rig.ELBOW[1] - rig.SHOULDER[1]], -up);
-  const forearm = turn([rig.WRIST[0] - rig.ELBOW[0], rig.WRIST[1] - rig.ELBOW[1]], -fore);
-  const elbow = [rig.SHOULDER[0] + upper[0] * shownUpper, rig.SHOULDER[1] + upper[1] * shownUpper];
-  const wrist = [elbow[0] + forearm[0] * shownFore, elbow[1] + forearm[1] * shownFore];
-  const along = (upper[0] * forearm[0] + upper[1] * forearm[1]) / (Math.hypot(...upper) * Math.hypot(...forearm));
-  const forward = Math.sqrt(1 - shownUpper ** 2) * Math.sqrt(1 - shownFore ** 2);
-  const bend = Math.acos(Math.min(1, Math.max(-1, shownUpper * shownFore * along + forward))) * 180 / Math.PI;
-  // A point of the hand (across it, then out along the fingers) in the arm's own frame. A hanging
-  // hand points down the picture, and the wrist turns the whole hand from there.
-  const onHand = point => { const [x, y] = turn(point, pose[side + 'Hand'] - fore); return [wrist[0] + x, wrist[1] + y]; };
-  // The left arm mirrors the right about the body's midline.
-  const inPicture = ([x, y]) => (side === 'left' ? [160 - x, y] : [x, y]);
-  return { elbow, wrist, bend, shownFore, onHand, inPicture };
-}
-
 test('every gesture is one an arm can make: the elbow bends within comfort, the forearm keeps its length and the hand arrives', async () => {
   const { castActors } = await cast;
   const { anatomyOf } = await build;
@@ -165,19 +144,31 @@ test('every gesture is one an arm can make: the elbow bends within comfort, the 
         assert.equal(frame(end + .2)[arm + 'Shape'], 'rest');
       }
       let previous = frame(start);
-      for (let time = start; time <= end; time += 1 / 240) {
+      for (let time = start; time <= end + .2; time += 1 / 240) {
         const pose = frame(time);
-        // A quick forearm turns about 400 degrees a second. Anything near a thousand is a jump or a flipped elbow.
-        for (const joint of [0, 1]) assert.ok(Math.abs(pose[side][joint] - previous[side][joint]) < 4, label + ' at ' + time.toFixed(3));
-        assert.ok(pose[side + 'Depth'] >= 0 && pose[side + 'Depth'] <= .42 && pose[side + 'Roll'] >= 0 && pose[side + 'Roll'] <= 1, label);
-        // Folded further than an elbow folds, the forearm lies back along the upper arm and reads as a stub.
-        assert.ok(armOf(pose, side).bend <= COMFORTABLE_BEND + 6, label + ' bends the elbow ' + armOf(pose, side).bend.toFixed(0) + ' degrees at ' + time.toFixed(2));
+        for (const moving of sides) {
+          const when = label + ' ' + moving + ' at ' + time.toFixed(3);
+          const arm = armOf(rig, pose, moving);
+          // Both arms are measured in the same local frame. On either side the
+          // forearm must fold toward the midline throughout the lift and return.
+          assert.ok(arm.wrist[0] <= arm.elbow[0], when + ' swings the forearm outward');
+          assert.ok(arm.bend <= COMFORTABLE_BEND, when + ' bends the elbow ' + arm.bend.toFixed(1) + ' degrees');
+          for (const joint of [0, 1]) assert.ok(Math.abs(pose[moving][joint] - previous[moving][joint]) < 4, when);
+          assert.ok(pose[moving + 'Depth'] >= 0 && pose[moving + 'Depth'] <= .42 && pose[moving + 'Roll'] >= 0 && pose[moving + 'Roll'] <= 1, when);
+          if (gesture.tip) {
+            const [x, y] = arm.onHand(indexTip);
+            if (y < anatomy.chin) assert.ok(x >= anatomy.touch.cheek[0] - 1, when + ' sweeps through the face');
+          }
+        }
         previous = pose;
       }
       const held = frame(at + .1);
-      const arm = armOf(held, side);
+      const arm = armOf(rig, held, side);
       assert.equal(held[side + 'Shape'], gesture.shape, label);
       assert.ok(held.raised[side] > .2, label + ' lifts the hand');
+      if (['beat', 'offer', 'bright'].includes(name)) {
+        assert.ok(arm.wrist[0] < rig.SHOULDER[0] && arm.wrist[1] < arm.elbow[1], label + ' brings the hand up in front of the torso');
+      }
       assert.ok(arm.bend <= COMFORTABLE_BEND + .5, label + ' holds the elbow bent ' + arm.bend.toFixed(0) + ' degrees');
       // Only a shallow frame, which hides the elbow, brings the forearm at the listener.
       assert.ok(held[side + 'Depth'] <= (compact && gesture.near ? .32 : .16), label + ' holds the forearm at nearly its full length');
@@ -202,6 +193,22 @@ test('every gesture is one an arm can make: the elbow bends within comfort, the 
   }
 });
 
+test('a gesture on an opening syllable lifts from rest without jumping into the middle of the reach', async () => {
+  const { castActors } = await cast;
+  const { anatomyOf } = await build;
+  const { armTrack, armsAt } = await arms;
+  for (const actor of castActors(mars, sheets, rigs).values()) {
+    for (const gesture of ['finger', 'temple']) {
+      const actions = armTrack(rig, [{ at: .1, accent: true, strength: 1 }],
+        { duration: 6, gesture, persona: actor.persona, anatomy: anatomyOf(actor) });
+      const at = time => armsAt(rig, actions, time, { relaxed: .57 });
+      assert.deepEqual(at(0).right, rig.REST.right);
+      assert.ok(Math.abs(at(1 / 30).right[1] - rig.REST.right[1]) < 1);
+      assert.ok(at(1.5).raised.right > .8, gesture + ' completes the reach');
+    }
+  }
+});
+
 test('a shallow frame cut close beside the speaker keeps a raised or offered hand inside it', async () => {
   const { castActors } = await cast;
   const { anatomyOf } = await build;
@@ -217,7 +224,7 @@ test('a shallow frame cut close beside the speaker keeps a raised or offered han
       const actions = armTrack(rig, [{ at: 2, strength: 1, accent: true, hold: 1.2 }], { duration: 9, gesture: name === 'count' ? undefined : name,
         persona: { ...actor.persona, gestures: 0 }, lead: side, openSide: side, compact: true, ...frame, text: 'three', marks: [[0, 2, 2.4]],
         counts: name === 'count' ? { three: 3 } : undefined, anatomy });
-      return armOf(armsAt(rig, actions, actions[0].at + .1, { relaxed: .57 }), side);
+      return armOf(rig, armsAt(rig, actions, actions[0].at + .1, { relaxed: .57 }), side);
     };
     const tight = plan('right', { room }), roomy = plan('left', { room }), unmeasured = plan('left', {});
     // Half a hand's width beside the wrist is still in the picture.

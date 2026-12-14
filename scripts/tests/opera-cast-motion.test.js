@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { armOf } = require('./helpers/portrait-arm');
 
 function cast() {
   const context = vm.createContext({ window: { SongKit: {}, matchMedia: () => ({ matches: false }) } });
@@ -12,12 +13,7 @@ function cast() {
   return context.window.OperaCast;
 }
 
-function wrist(C, pose, side) {
-  const [up, fore] = pose[side];
-  const upper = C.rotate(C.ELBOW.map((v, i) => (v - C.SHOULDER[i]) * (1 - 0.32 * pose[`${side}Lift`])), -up);
-  const lower = C.rotate(C.WRIST.map((v, i) => (v - C.ELBOW[i]) * (1 - pose[`${side}Depth`])), -fore);
-  return C.SHOULDER.map((v, i) => v + upper[i] + lower[i]);
-}
+const wrist = (cast, pose, side) => armOf(cast, pose, side).wrist;
 
 for (const side of ['left', 'right']) {
   test(`temple taps keep the ${side} hand beside the temple instead of circling the elbow`, () => {
@@ -201,7 +197,7 @@ test('a single raised hand adds a finger on the second spoken number, even after
     assert.equal(pose.rightShape, 'rest');
     const [x,y] = wrist(C,pose,'left');
     assert.ok(x > C.SHOULDER[0] && y < C.SHOULDER[1], 'beside the cheek and above the shoulder');
-    assert.ok(Math.abs(180-pose.left[1]+pose.leftHand) < 15, 'fingers point up');
+    assert.ok(Math.abs(C.aroundZero(180 - pose.left[1] + pose.leftHand)) < 15, 'fingers point up');
     checkCountingWrist(C, pose, 'left');
   }
   assert.deepEqual(at(5.88), second);
@@ -300,12 +296,13 @@ for (const face of ['excited', 'confident']) {
       const peak = at(2);
       const [x] = wrist(C, peak, side);
       assert.equal(peak[side+'Shape'], 'open');
-      assert.ok(x > C.SHOULDER[0], 'hand offered beside the speaker');
-      const bend = elbowFlexion(C, peak[side]);
+      assert.ok(x > 80 && x < C.SHOULDER[0], 'hand offered in front of the chest');
+      const { bend } = armOf(C, peak, side);
       assert.ok(bend > 75 && bend < 127, `${style} ${side} arm should stay comfortably bent, got ${bend.toFixed(1)}°`);
+      const [rest] = wrist(C, C.REST, side);
       for (let frame = 60; frame <= 240; frame++) {
         const [reach] = wrist(C, at(frame/60), side);
-        assert.ok(reach < x + C.HEAD.width/6, `${style} ${side} wrist swings wide at frame ${frame}`);
+        assert.ok(reach <= rest, `${style} ${side} wrist swings wide at frame ${frame}`);
       }
     }
   });
@@ -315,14 +312,14 @@ for (const face of ['excited', 'confident']) {
     const at = await interviewPose(C, {phase:3, face});
     const turn = t => at(t).rightRoll ?? 0;
     assert.ok(turn(1.75) > 0 && turn(1.75) < turn(2), 'turns on the way up');
-    assert.ok(turn(2) > .78 && turn(2) < turn(2.1), 'finishes the offer through the vowel');
-    assert.ok(turn(2.1) < .95, 'palm stays oblique to the listener');
+    assert.ok(turn(2) > .35 && turn(2) < turn(2.1), 'finishes the offer through the vowel');
+    assert.ok(turn(2.1) < .7, 'palm stays oblique to the listener');
     assert.ok(turn(2.8) > 0 && turn(2.8) < turn(2.1), 'untwists on the way down');
     assert.equal(turn(4), 0, 'returns to rest');
   });
 }
 
-test('a phone shrug keeps both wrists in view and opens only the palms with room beside the speaker', async () => {
+test('a phone shrug brings both palms up in front of the torso, clear of the scenery and captions', async () => {
   const C = cast();
   const take = {phase:1, gesture:'shrug'};
   const wide = (await interviewPose(C,take))(2);
@@ -330,13 +327,27 @@ test('a phone shrug keeps both wrists in view and opens only the palms with room
     const peak = (await interviewPose(C,{...take,openSide}))(2);
     for (const side of ['left','right']) {
       const [x,y] = wrist(C,peak,side);
-      const [wideX,wideY] = wrist(C,wide,side);
-      assert.ok(x < wideX && y < wideY, 'clear of the edge and the captions');
-      if (openSide === 'auto' || side === openSide) {
-        assert.equal(peak[side+'Shape'],'open');
-        assert.ok(x > C.SHOULDER[0], 'offered beside the shoulder');
-      } else {
-        assert.ok(x < C.SHOULDER[0], 'tucked in on the side reserved for the diagram');
+      assert.equal(peak[side+'Shape'],'open');
+      assert.ok(x > 80 && x < C.SHOULDER[0], 'on its own side of the chest');
+      assert.ok(y < wrist(C,wide,side)[1], 'raised to clear the captions');
+    }
+  }
+});
+
+test('the two hands of a shrug stay apart as they rise and settle', async () => {
+  const C = cast();
+  const { handFrame, handScale } = await import('../../js/song-video/hand-rig.mjs');
+  for (const openSide of [undefined, 'left', 'right']) {
+    const at = await interviewPose(C, {phase:1, style:'composed', gesture:'shrug', openSide});
+    for (let frame = 30; frame < 150; frame++) {
+      const pose = at(frame / 30);
+      for (const side of ['left', 'right']) {
+        const { onHand } = armOf(C, pose, side);
+        const hand = handFrame(pose[side+'Shape'], pose[side+'Grip'], pose[side+'Roll']);
+        for (const { tip } of hand.fingers) {
+          const [x] = onHand(tip.map(n => n * handScale));
+          assert.ok(x > 80, `${side} fingertips cross the midline at frame ${frame}`);
+        }
       }
     }
   }
@@ -351,7 +362,7 @@ test('a composed explanation in a tight crop keeps the open palm high and close 
   assert.equal(narrow.rightShape, 'open');
   const [x, y] = wrist(C, wide, 'left');
   const [compactX, compactY] = wrist(C, narrow, 'right');
-  assert.ok(compactX > C.SHOULDER[0] && compactX < x, 'wrist comes closer to the shoulder');
+  assert.ok(compactX > x && compactX < C.SHOULDER[0], 'wrist comes closer to the shoulder from inside');
   assert.ok(compactY > C.SHOULDER[1] && compactY < y, 'wrist rises clear of the caption area');
 });
 
@@ -439,7 +450,7 @@ test('interview reaches and releases stay within the elbow and wrist limits with
       for (const side of ['left', 'right']) {
         const hand = pose[side+'Hand'];
         const label = (gesture ?? 'explanation') + ' ' + side + ' at frame ' + frame;
-        assert.ok(elbowFlexion(C, pose[side]) <= 150.01, label);
+        assert.ok(armOf(C, pose, side).bend <= 126, label);
         assert.ok(hand >= -55 && hand <= 65, label);
         assert.ok(Math.abs(pose[side][1] - last[side][1]) < 4.5, label);
         assert.ok(Math.abs(hand - last[side+'Hand']) < 2, label);

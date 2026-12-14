@@ -69,7 +69,7 @@
   const WRIST = [110.6, 172.4];
   const UPPER = Math.hypot(ELBOW[0] - SHOULDER[0], ELBOW[1] - SHOULDER[1]);
   const FORE = Math.hypot(WRIST[0] - ELBOW[0], WRIST[1] - ELBOW[1]);
-  // How short the upper arm looks when it comes fully forward, at the viewer.
+  // Fraction of upper arm length lost to perspective per unit of forward lift.
   const LIFT = 0.32;
   const degrees = (r) => r * 180 / Math.PI;
   const radians = (a) => a * Math.PI / 180;
@@ -239,7 +239,7 @@
    *   right, left   [upper, forearm] raise in degrees (0 hangs, 180 is up),
    *                 the picture's right and left arms (the left mirrored)
    *   rightLift,
-   *   leftLift      0–1, how far the upper arm comes forward at the viewer
+   *   leftLift      forward reach in units of a standard lift (1 shortens the upper arm by 32%)
    *   rightDepth,
    *   leftDepth     fraction of forearm length lost to foreshortening
    *   rightHand,
@@ -1590,7 +1590,8 @@
    * silhouette's blurred alpha, moved towards (or away from) the light,
    * uncovers the far (or near) edges of the copy.
    *   bands(parent)     a part's band groups; set(...d) gives each the
-   *                     silhouette's paths, run on past any cut
+   *                     silhouette's paths, run on past any cut. A [path,
+   *                     opacity] pair fades a surface as another covers it.
    *   aim(direction)    turns the light, a unit vector in the part's frame
    * A `mirrored` part (the picture's left arm, a hand seen from the other
    * side) is never filtered in its mirrored frame: browsers disagree, even
@@ -1619,7 +1620,11 @@
           set(...ds) {
             groups.forEach((group, g) => ds.forEach((d, i) => {
               paths[g] ??= [];
-              (paths[g][i] ??= svg('path', {}, group)).setAttribute('d', d);
+              const path = paths[g][i] ??= svg('path', {}, group);
+              if (Array.isArray(d)) {
+                path.setAttribute('d', d[0]);
+                path.setAttribute('opacity', d[1].toFixed(3));
+              } else path.setAttribute('d', d);
             }));
           },
         };
@@ -1672,19 +1677,24 @@
   }
 
   /** One skeletal frame drives both sides of each limb and its lighting. */
-  function armFrame(up, fore, length, hand, depth = 0) {
+  function armFrame(up, fore, length, hand, depth = 0, cuffed = false) {
     const upper = rotate([ELBOW[0] - SHOULDER[0], ELBOW[1] - SHOULDER[1]], -up);
     const elbow = addPoint(SHOULDER, scalePoint(upper, length));
     const lower = rotate([WRIST[0] - ELBOW[0], WRIST[1] - ELBOW[1]], -fore);
-    // Project a forward reach along the forearm's own axis. Leave
-    // enough cloth between the inside of a deep bend and the cuff.
-    const flexion = radians(clamp(Math.abs(up-fore + FOREARM_REST-UPPER_REST),0,ELBOW_FLEXION));
-    const minimum = 4 + 8.4 * Math.tan(flexion/2);
+    // The inside crease takes up radius * tan(turn / 2) of the sleeve. In a
+    // close-up the forearm rolls in front of the upper sleeve as that crease
+    // approaches the cuff. Start the overlap earlier on a foreshortened arm.
+    const turn = up - fore + FOREARM_REST - UPPER_REST;
+    const cuffLength = 4, radius = 8.4;
+    const limit = cuffed ? 2 * degrees(Math.atan((FORE * (1 - depth) - cuffLength) / radius)) : 0;
+    const overlap = cuffed ? smoothStep(limit - 9, limit + 15, turn) : 0;
+    const flexion = radians(Math.min(Math.abs(turn), ELBOW_FLEXION));
+    const minimum = cuffLength + radius * Math.tan(flexion/2) * (1 - overlap);
     const projection = clamp(1-depth, Math.max(.52,minimum/FORE), 1);
     const wrist = addPoint(elbow, scalePoint(lower,projection));
     const u = unitPoint(upper), v = unitPoint(lower);
     const normal = ([x, y]) => [y, -x];
-    return { elbow, wrist, u, v, projection, nu: normal(u), nv: normal(v),
+    return { elbow, wrist, u, v, projection, overlap, nu: normal(u), nv: normal(v),
       hand: rotate([0, 1], hand - fore), handNormal: rotate([1, 0], hand - fore),
       foreDown: rotate([0, 1], -fore), foreAcross: rotate([1, 0], -fore),
       point: (along, across) => addPoint(SHOULDER, addPoint(scalePoint(u, along * length), scalePoint(normal(u), across))),
@@ -1701,7 +1711,7 @@
     // Rolled cloth belongs to the upper arm, above the elbow. The bare
     // elbow articulates below it; the roll is not a rotating joint cap.
     const endpoint = (side) => style === 'pushed' ? surface[side > 0 ? 'outside' : 'inside'].start
-      : style === 'long' ? elbowContour(frame, side, width).start : point(end, side * width);
+      : style === 'long' ? surface[side > 0 ? 'outside' : 'inside'].upper : point(end, side * width);
     // Flexing gathers the sleeve over the biceps. Pull the control
     // points towards the shoulder as the crook takes up the spare cloth.
     const flex = surface.cuffed ? .5*(1-u[0]*frame.v[0]-u[1]*frame.v[1]) : 0;
@@ -1721,8 +1731,13 @@
     const close = ' C101 103 97 88 91 80.2 Z';
     // A long sleeve is one continuous surface through the elbow. The
     // foreground forearm pass overlaps it only to cover the torso.
-    const full = outside + traceContour(surface.outside).replace(/^M[^C]+/, '')
-      + traceContour(surface.inside, true).replace(/^M/, 'L') + tail;
+    const join = side => xy(addPoint(endpoint(side), scalePoint(u, frame.overlap * width * .5)));
+    const toFore = frame.overlap ? `Q${join(1)} ${xy(surface.outside.start)}` : '';
+    const fromFore = frame.overlap ? `Q${join(-1)} ${xy(endpoint(-1))}` : '';
+    const full = outside + toFore
+      + traceContour(surface.outside).replace(/^M[^C]+/, '')
+      + traceContour(surface.inside, true).replace(/^M/, 'L')
+      + fromFore + tail;
     const roll = (depth) => {
       const a = addPoint(endpoint(1), scalePoint(u, -depth));
       const b = addPoint(endpoint(-1), scalePoint(u, -depth));
@@ -1730,25 +1745,34 @@
     };
     return { edge: style === 'long' ? full : outside + hem + tail,
       fill: (style === 'long' ? full : outside + hem + tail) + close,
-      upper: outside + hem + tail + close,
+      upper: outside + (frame.overlap ? toFore + `L${xy(surface.inside.start)}` + fromFore : hem) + tail + close,
       roll: style === 'pushed' ? roll(6) : '' };
   }
 
   /** Offset the elbow differently on its two sides. The outside rounds
    * around the joint; the inside cuts back to the crease. A symmetric
    * swollen cap on both sides is neither an elbow nor a cloth fold. */
-  function elbowContour({ elbow, u, v, nu, nv }, side, radius) {
+  function elbowContour({ elbow, u, v, nu, nv, overlap }, side, radius) {
     const angle = Math.acos(clamp(u[0] * v[0] + u[1] * v[1], -1, 1));
     const inner = side * (u[0] * v[1] - u[1] * v[0]) < 0;
     const halfTangent = Math.tan(angle / 2);
-    const inset = inner ? Math.min(29, (radius + 1.2) * halfTangent) : 0;
-    const start = addPoint(elbow, addPoint(scalePoint(u, -inset), scalePoint(nu, side * radius)));
+    const inset = inner ? (1 - overlap) * Math.min(29, (radius + 1.2) * halfTangent) : 0;
+    const upper = addPoint(elbow, addPoint(scalePoint(u, -inset - overlap * 2), scalePoint(nu, side * radius)));
     const end = addPoint(elbow, addPoint(scalePoint(v, inset), scalePoint(nv, side * radius)));
     // Offset-line intersection plus a small tangent fillet. An arbitrary
     // inset/control length reverses the inner contour at deep flexion.
     const fillet = inner ? Math.max(0, halfTangent > 1e-5 ? inset / halfTangent - radius : 0) : radius;
     const tangent = 4 / 3 * Math.tan(angle / 4) * fillet;
-    return { inner, inset, start, end, curve: [addPoint(start, scalePoint(u, tangent)), addPoint(end, scalePoint(v, -tangent)), end] };
+    if (!overlap) return { inner, inset, upper, start: upper, end,
+      curve: [addPoint(upper, scalePoint(u, tangent)), addPoint(end, scalePoint(v, -tangent)), end] };
+    // As the crook disappears behind the forearm its two edges meet at the back of
+    // the elbow. Two tangent quarter circles keep that edge round through the turn.
+    const back = addPoint(elbow, scalePoint(v, -radius));
+    const round = .5523 * radius;
+    const start = mixPoint(upper, back, overlap);
+    const first = mixPoint(addPoint(upper, scalePoint(u, tangent)), addPoint(back, scalePoint(nv, side * round)), overlap);
+    const last = addPoint(end, scalePoint(v, -tangent - overlap * (round - tangent)));
+    return { inner, inset, upper, start, end, curve: [first, last, end] };
   }
 
   /**
@@ -1779,7 +1803,7 @@
       return arc(1.2,radius*(1+.52*gather),1.75) + arc(5.4-1.2*gather,radius*.97,.85);
     });
     return {
-      strength: gather,
+      strength: gather * (1 - frame.overlap),
       upper: folds(start, scalePoint(u, -1), scalePoint(nu, -side)),
       fore: folds(end, v, scalePoint(nv, -side)),
     };
@@ -1829,7 +1853,7 @@
       const start = bare && joint.inset < UPPER - exposed ? opening : joint.start;
       const curves = bare ? [[mixPoint(start, joint.start, 0.35), mixPoint(start, joint.start, 0.7), joint.start]] : [];
       curves.push(joint.curve, distal);
-      return { start, curves };
+      return { start, curves, upper: joint.upper };
     };
     const outside = contour(1), inside = contour(-1);
     const join = (a, b) => traceContour(a) + traceContour(b, true).replace(/^M/, 'L') + ' Z';
@@ -1860,6 +1884,7 @@
     // modelled for close viewing (form light on the arms and hands, contact
     // shadows, finer edges); a song's stage of small figures is not.
     const closeUp = Boolean(fig.closest('[data-stage-portrait]'));
+    const fittedPortrait = closeUp && Boolean(fig.dataset?.portraitMaterial);
     fig.classList.toggle('oc-art--close-up', closeUp);
     // Towards this figure's key light. A close-up can turn it to its scene's
     // (light()), and everything lit from it follows.
@@ -2183,6 +2208,7 @@
             }
           }
           if (upperInFront) {
+            upperInFront.setAttribute('opacity', (1 - frame.overlap).toFixed(3));
             // The half plane behind the elbow along the arm's mean direction there.
             const along = unitPoint(addPoint(frame.u, frame.v));
             const across = [-along[1], along[0]];
@@ -2191,7 +2217,7 @@
             upperInFrontSide.setAttribute('d', `M${xy(a)} L${xy(b)} L${xy(addPoint(b, back))} L${xy(addPoint(a, back))} Z`);
             frontDetails?.setAttribute('transform', folds.getAttribute('transform'));
           }
-          forearm.set(long ? sleeve.fill : surface.fill, long ? '' : alongUpperArm(1, -8),
+          forearm.set(surface.fill, long ? [sleeve.fill, 1 - frame.overlap] : alongUpperArm(1, -8),
             `M${xy(onHand(-5, -1))} L${xy(onHand(5, -1))} L${xy(onHand(5, 10))} L${xy(onHand(-5, 10))} Z`);
           const inHand = rotate(light, fo - wrist);
           handLight[0].aim(inHand);
@@ -2372,14 +2398,18 @@
       const f = 1 - LIFT * lift;
       const upperTransform = `${turn(-up, SHOULDER)} ${shorten(f)}`;
       a.folds.setAttribute('transform', upperTransform);
-      const frame = armFrame(up, fo, f, wrist, depth);
+      const cuffed = closeUp && costume.sleeve === 'long';
+      const frame = armFrame(up, fo, f, wrist, depth, cuffed);
       const fadeStart = addPoint(frame.wrist, scalePoint(frame.hand, -12));
       for (const [key, value] of Object.entries({ x1: fadeStart[0], y1: fadeStart[1], x2: frame.wrist[0], y2: frame.wrist[1] })) a.wristFade.setAttribute(key, value);
-      const surface = limbSurface(frame, costume.sleeve, closeUp && costume.sleeve === 'long');
+      const surface = limbSurface(frame, costume.sleeve, cuffed);
       const sleeve = attachedSleeve(frame, costume.sleeve, surface);
       a.limbInk.setAttribute('d', surface.edge);
       a.limbFill.setAttribute('d', surface.fill);
-      a.limbBoundary.setAttribute('d', surface.fill);
+      // On a seek from the hip to the head, WebKit can cull the sleeve details
+      // against the previous frame's clip bounds. Two zero-area lines keep the
+      // bounds stable without adding any visible area to the clip.
+      a.limbBoundary.setAttribute('d', cuffed ? surface.fill + ' M0 0H160 M0 200H160' : surface.fill);
       a.sleeveInk.setAttribute('d', sleeve.edge);
       a.sleeveFill.setAttribute('d', sleeve.fill);
       a.sleeveBoundary.setAttribute('d', sleeve.fill);
@@ -2432,6 +2462,14 @@
       // frame. A small inclination can move the shoulders over a planted hip.
       const incline = p.spine ? ` rotate(${p.spine.toFixed(3)} 80 ${WAIST})` : '';
       trunk.setAttribute('transform', `translate(0 ${drop.toFixed(2)})` + incline);
+      // The shirt follows the expanding rib cage. Keep the hem planted,
+      // the collar seated and the arms free to turn at the shoulders.
+      if (fittedPortrait) {
+        const breath = p.breath || 0;
+        const expand = `translate(80 ${WAIST}) scale(${(1+.009*breath).toFixed(4)} ${(1+.004*breath).toFixed(4)}) translate(-80 ${-WAIST})`;
+        topLayer.setAttribute('transform', expand);
+        paint.garmentOutline.setAttribute('transform', expand);
+      }
       let relative = null;
       // A geometry read can force layout. Only upright props need it, and
       // both matrices must include the same viewport scale for the cane.
@@ -2467,10 +2505,14 @@
       if (arms.lastChild !== front.root) arms.appendChild(front.root);
       // A close-up nod pivots at the neck. Share the motion between a
       // small displacement of the skull and the depth of the features.
-      const pitch = closeUp ? .34 * p.nod : 0;
-      const tilt = `translate(0 ${(1.8 * p.nod - 1.3 * pitch).toFixed(2)}) rotate(${p.tilt.toFixed(2)} ${HEAD.x} ${HEAD.chin})`;
+      const nod = fittedPortrait ? Math.tanh(p.nod) : p.nod;
+      const pitch = closeUp ? (fittedPortrait ? .36 : .34) * nod : 0;
+      const dip = fittedPortrait ? 1.1 * nod : 1.8 * nod - 1.3 * pitch;
+      const tilt = `translate(0 ${dip.toFixed(2)}) rotate(${p.tilt.toFixed(2)} ${HEAD.x} ${HEAD.chin})`;
       headGroup.setAttribute('transform', tilt);
-      wornUnder.setAttribute('transform', tilt);
+      // A fitted neck ends inside a fixed collar. Nodding moves the
+      // skull above it and changes the shadow cast by the chin.
+      if (!fittedPortrait) wornUnder.setAttribute('transform', tilt);
       chinShade?.setAttribute('transform', tilt);
       if (worn) worn(time, { turn: p.turn, pitch, look: p.look, down: p.down, brow: p.brow, browBias: p.browBias, frown: p.frown,
         smile: p.smile, misery: p.misery, wide: p.wide, happy: p.happy, round: p.round, sing: open }, reducedMotion.matches);

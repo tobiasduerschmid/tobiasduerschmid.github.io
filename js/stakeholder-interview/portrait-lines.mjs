@@ -36,12 +36,32 @@ export function fitLines({ skin, map, scale }) {
   // leans in from each toward the middle of the forehead.
   const ache = creases(layer, [-1, 1].map(side =>
     `M${point(400 + side * 4.6, brow - .4)}Q${point(400 + side * 3.2, brow - 3.4)} ${point(400 + side * 1.1, brow - 5.2)}`).join(''), .44);
-  // Lifting the whole brow folds it from temple to temple.
-  const lift = creases(layer, [6.4, 10.4, 14.2].map((up, i) =>
-    `M${point(eye(0) - 7 + 2 * i, brow - up + 1.2)}Q${point(400, brow - up - 1.9)} ${point(eye(1) + 7 - 2 * i, brow - up + 1.2)}`).join(''), .46);
-  // A smile's cheeks push a fold from each wing of the nose around the corner of the mouth.
-  const cheek = creases(layer, [-1, 1].map(side =>
-    `M${point(400 + side * .29 * span, 205.5)}Q${point(400 + side * .5 * span, 213)} ${point(mouthX + side * (halfWidth + 2.6), mouthY - .6)}`).join(''), .56);
+  // The forehead gathers in short, uneven folds above the raised brows.
+  const lift = creases(layer, [6.4, 10.2, 13.1].map((up, i) => {
+    const y = brow - up;
+    return `M${point(eye(0) - 4 + 6*i, y + 1.2)}C${point(392, y - 1.3)} ${point(405, y + .6)} ${point(eye(1) + 6 - 5*i, y + .35)}`;
+  }).join(''), .39);
+  // The folds stay anchored at the nose. On a lopsided smile the more
+  // active cheek bunches higher and catches more light at its outer edge.
+  const cheeks = [-1, 1].map(side => {
+    const wing = 400 + side * .29 * span;
+    const d = `M${point(wing,206)}C${point(wing+side*6,209)} ${point(mouthX+side*(halfWidth+3.2),217)} ${point(mouthX+side*(halfWidth+2.5),mouthY)}`;
+    const fold = creases(layer, d, .58);
+    svg('path', {d, stroke:'#ffd0ac', 'stroke-width':.82, transform:`translate(${side * .94} 0)`, opacity:.22}, fold);
+    let previous;
+    return (lips, smile) => {
+      const corner = side < 0 ? lips.left : lips.right;
+      const lift = clamp(lips.upper - corner);
+      const pull = clamp(.54*lips.joy + 1.55*lift + .2*Math.max(0,-smile) - .14) * (1-.8*lips.purse);
+      const opacity = (.51 * map.lines * pull).toFixed(2);
+      const scaleY = (1 - .55*lift).toFixed(2);
+      const state = opacity + ',' + scaleY;
+      if (state === previous) return;
+      previous = state;
+      fold.setAttribute('opacity', opacity);
+      if (pull) fold.setAttribute('transform', `translate(0 206) scale(1 ${scaleY}) translate(0 -206)`);
+    };
+  });
   // And crinkle the outer corners of the eyes.
   const crinkle = creases(layer, [0, 1].map(i => {
     const side = i ? 1 : -1;
@@ -51,14 +71,13 @@ export function fitLines({ skin, map, scale }) {
 
   const readiness = map.lines;
   let shown;
-  return mood => {
+  return (mood, lips) => {
     const { brow: raised, misery, frown, wide, happy, smile, squeeze = 0 } = mood;
-    const joy = clamp(smile / 1.65);
+    for (const cheek of cheeks) cheek(lips, smile);
     const amounts = [
-      [knit, 1.25 * frown + .2 * misery - .08],
-      [ache, 1.05 * misery - .22 * frown - .12],
-      [lift, .85 * Math.max(0, raised) + .25 * wide - .26],
-      [cheek, .9 * joy + .3 * Math.max(0, -smile) - .2],
+      [knit, .91 * frown + .12 * misery - .08],
+      [ache, .75 * misery - .22 * frown - .14],
+      [lift, .61 * Math.max(0, raised) + .17 * wide - .22],
       [crinkle, 1.6 * (happy - .55) + .6 * squeeze],
     ].map(([group, amount]) => [group, +(.5 * readiness * clamp(amount)).toFixed(3)]);
     const state = amounts.map(([, amount]) => amount).join() + '|' + raised.toFixed(2);

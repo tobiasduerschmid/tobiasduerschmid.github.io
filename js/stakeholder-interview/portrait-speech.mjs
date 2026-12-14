@@ -140,7 +140,7 @@ function travel(offset, duration) {
 // between each pair of targets, keeping its midpoint on the sound.
 // Contacts still close the lips briefly even if the next vowel has begun.
 function articulation(keys, time) {
-  const reach = .1, hold = .012;
+  const reach = .11, hold = .012;
   if (!keys.length) return {open:0, width:1, seal:0};
   const first = firstKey(keys, time-reach);
   let [, open, width] = keys[first];
@@ -155,7 +155,7 @@ function articulation(keys, time) {
     if (i === first) continue;
     const [start, a, x] = keys[i-1];
     const offset = time - (at+start)*.5;
-    open += (mouth-a) * travel(offset, Math.max(.16, at-start));
+    open += (mouth-a) * travel(offset, Math.max(.18, at-start));
     width += (span-x) * travel(offset, Math.max(2*reach, at-start));
     if (at >= time+reach) break;
   }
@@ -193,22 +193,22 @@ export function voiceTrack(encoded) {
  * continue moving through a voiced M while the lips briefly meet. */
 export function recordedLips(keys, voice, time, laugh = 0) {
   if (time <= 0) return {open:0, width:1, jaw:0};
-  const level = Math.max(0, voice(time) - .001);
+  const level = voice(time);
   const before = voice(time-.044), after = voice(time+.044);
   const {open, width, seal} = articulation(keys, time);
-  // Ease through short dips in energy. A silent frame stays
-  // closed and the symmetric samples add no lag, including after a seek.
-  const energy = Math.sqrt(level * (.5*level + .25*(before+after)));
+  // Bridge a brief dip between syllables. The lip seal below still
+  // closes the mouth for a consonant, even over a sustained note.
+  const energy = Math.max(0, .52*level + .24*(before+after) - .001);
   // A voiced laugh between words has no vowel mark. Give it the open
   // jaw of an "ah", still driven by the recording, including its rests.
   const vowel = .49 + .35*open + laugh*(.41 - .35*open);
   const gap = ease(Math.min(1, time/.085)) * energy * vowel * (1-seal);
-  // Give adjacent samples more weight on the heavier mandible. Fade the
-  // support to zero in silence so neither side of a pause pulls it open.
-  const support = (.25*level + .375*(before+after)) * level / (level + .015);
+  // The mandible lags the lips a little. Spread its load over a wider
+  // window biased toward the preceding sound. A seek needs no history.
+  const support = Math.max(0, .16*voice(time-.088) + .26*before + .31*level + .19*after + .08*voice(time+.088) - .001);
   const settle = ease(Math.min(1, time/.12));
-  const jaw = settle * support * vowel * (1-.35*seal);
+  const jaw = settle * support * (.26 + .6*vowel) * (1-.17*seal);
   // Round into the vowel and out of it without clipping at stressed peaks.
-  const round = 1 - (1-before)*(1-level)*(1-after);
+  const round = 1 - (1-energy)**3;
   return {open:gap, width:1 + settle * round * (width-1), jaw};
 }

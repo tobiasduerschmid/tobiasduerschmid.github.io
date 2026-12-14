@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { enterInterview, muteTestSpeakers } = require('./helpers/stakeholder-interview');
+const { enterInterview, muteTestSpeakers, portraitArtwork } = require('./helpers/stakeholder-interview');
 
 test('two accounts of “tomorrow” unlock a follow-up and accompany the learner into the Mars design exercise', async ({ page }) => {
   await enterInterview(page, '/SEBook/interviews/mars-friends/');
@@ -104,6 +104,27 @@ test('Noor softens on the word home and returns to the earlier feeling when the 
     await expect(portrait).toHaveAttribute('data-expression',feeling);
     await expect(audio).toHaveJSProperty('paused',true);
   }
+});
+
+test('Noor listens without smiling after describing breakfast alone', async ({page}) => {
+  await page.emulateMedia({reducedMotion:'reduce'});
+  const url = '/SEBook/interviews/mars-friends/';
+  const {clips} = await (await page.request.get(url+'scenario.json')).json();
+  await enterInterview(page,url);
+  await page.getByRole('button',{name:/^Noor\b/}).click();
+  const stage = page.getByRole('region',{name:'Stakeholder reply'});
+  await hearReply(page,stage,/your last breakfast with Ari second-hand/,clips['noor/noor-breakfast']);
+  await stage.locator('audio').evaluate(el=>{ el.currentTime = el.duration-.12; });
+  await expect(stage.getByRole('button',{name:'Play dialogue',exact:true})).toBeVisible();
+  await expect(stage.locator('[data-stage-portrait]')).toHaveAttribute('data-expression','listening');
+  const head = portraitArtwork(stage).getByTestId('song-hero-head');
+  await expect(head.locator('.song-hero-singing-mouth')).toBeHidden();
+  // Sample the visible lip line from corner to corner. Positive y is down.
+  const smile = await head.locator('.song-hero-expression-seam').evaluate(path=>{
+    const at = fraction => path.getPointAtLength(path.getTotalLength()*fraction).y;
+    return at(.25) - (at(0)+at(.5))/2;
+  });
+  expect(smile).toBeLessThanOrEqual(0);
 });
 
 test('the feeling a reply ends on lingers after the last word, then Ari settles back to listening', async ({ page }) => {
