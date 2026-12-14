@@ -84,14 +84,20 @@ export const interviewGestures = ['chest', 'shrug', 'reassure', 'finger', 'templ
 
 function validateGesture({id, gesture, reply, counts}, character) {
   if (gesture === undefined || interviewGestures.includes(gesture)) return;
-  // A close-up can reserve the hands for a single thought, wherever
-  // that thought occurs in the recording.
-  const {name, phrase} = gesture ?? {};
-  if (!character || ![...interviewGestures, 'offer', 'quiet'].includes(name)) {
-    throw new Error(id + ': unknown gesture ' + (name ?? gesture));
-  }
-  if (typeof phrase !== 'string' || !phrase.trim() || reply.indexOf(phrase) < 0 || reply.indexOf(phrase) !== reply.lastIndexOf(phrase)) {
-    throw new Error(id + ': gesture phrase must appear exactly once in the reply');
+  const cues = Array.isArray(gesture) ? gesture : [gesture];
+  if (!cues.length) throw new Error(id + ': empty gesture list');
+  let end = 0;
+  for (const cue of cues) {
+    const {name, phrase} = cue ?? {};
+    if (!character || ![...interviewGestures, 'offer', 'bright', 'quiet'].includes(name)) {
+      throw new Error(id + ': unknown gesture ' + (name ?? cue));
+    }
+    const start = typeof phrase === 'string' && phrase.trim() ? reply.indexOf(phrase) : -1;
+    if (start < 0 || start !== reply.lastIndexOf(phrase)) {
+      throw new Error(id + ': gesture phrase must appear exactly once in the reply');
+    }
+    if (start < end) throw new Error(id + ': gesture phrases must be separate and in spoken order');
+    end = start + phrase.length;
   }
   if (counts) throw new Error(id + ': a gesture on a phrase reserves the hands for that gesture');
 }
@@ -179,6 +185,7 @@ export function indexScenario(scenario) {
     requireText(person, ['name', 'role', 'voice', 'intro'], person.id);
     validateEmotion(person.introEmotion, person.id);
     validateExpressions(person.introExpressions, person.intro, person.id);
+    validateGesture({id:person.id, gesture:person.introGesture, reply:person.intro}, person.character);
     for (const problem of directionProblems({delivery:person.introDelivery, phrasing:person.introPhrasing}, person.intro)) {
       throw new Error(person.id + ': ' + problem);
     }

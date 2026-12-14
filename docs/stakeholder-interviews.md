@@ -162,7 +162,15 @@ For one meaningful gesture in a close-up, name the exact words where the hand sh
 gesture: {name: chest, phrase: "set a place for me"}
 ```
 
-The phrase must occur once and start on a recorded word. The hand starts moving ahead of that word and settles as the phrase ends. A missing word mark leaves the hand down. This form reserves the hands for that moment, so omit `counts` on the same turn. In addition to the five gestures above, use `quiet` for a small inward movement or `offer` for an open palm.
+The phrase must occur once and start on a recorded word. The hand starts moving ahead of that word and settles as the phrase ends. A missing word mark leaves the hand down. This form reserves the hands for the directed phrases, so omit `counts` on the same turn. In addition to the five gestures above, use `quiet` for a small inward movement, `offer` for an open palm or `bright` for a higher, more animated one.
+
+Use `introGesture` for a greeting and `gesture` for a reply. Either accepts a single gesture or a list of phrase cues in spoken order. Leave enough time between cues for the hand to come back down. If the next reach would interrupt that return, the player skips it. Ari has time to greet the listener and then put his hand over his heart.
+
+```yaml
+introGesture:
+  - {name: bright, phrase: "so glad that you'll help"}
+  - {name: chest, phrase: "best part of my week."}
+```
 
 For a deliberate counting gesture, give a reply a `counts` mapping. Each key must match a phrase exactly once in the reply, including capitalization. Each value specifies one to four raised fingers. The player uses the recording’s word marks to time the reach. Pick words that the speaker would naturally count aloud. In Ari’s answer, he holds the first finger up through “One time” and raises a second for “twice”. The larger number later in the same sentence needs no gesture.
 

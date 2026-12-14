@@ -110,13 +110,18 @@ stakeholders:
     introEmotion: warm
     intro: Hey, I'm Ari. You've caught me in my kitchen in Seattle. I've got coffee, and I've burnt the toast again, so, normal morning. Noor says you're the people building the new messaging thing? I'm so glad that you'll help me keep our breakfasts. Breakfasts with Noor are the best part of my week. Ask me whatever you need to know.
     introDelivery: warm, bright, a little scattered, glad of the company
+    introGesture:
+      - {name: bright, phrase: "so glad that you'll help"}
+      - {name: chest, phrase: "best part of my week."}
     introExpressions:
       "Hey, I'm Ari.": {face: warm, strength: 1.02, focus: connect}
       "burnt the toast again": {face: sheepish, also: amused, strength: 0.86, focus: recall}
       "normal morning.": {face: amused, also: wry, strength: 0.97, focus: connect}
       "the new messaging thing?": {face: earnest, also: warm, strength: 0.85, focus: connect}
-      "I'm so glad": {face: warm, also: excited, strength: 1.06, focus: connect}
-      "the best part of my week.": {face: tender, also: warm, strength: 1.07, focus: connect}
+      "I'm so glad": {face: excited, also: warm, strength: 1.13, focus: connect}
+      "that you'll help me keep our breakfasts.": {face: relieved, also: warm, strength: 1.14, focus: connect}
+      "Breakfasts with Noor": {face: tender, also: warm, strength: 1.12, focus: recall}
+      "are the best part of my week.": {face: warm, also: tender, strength: 1.18, focus: connect}
       "Ask me whatever you need to know.": {face: warm, strength: 0.98, focus: connect}
     introPhrasing:
       "and I've burnt the toast again,": "[amused, sheepish] and I've burnt the toast <emphasis>again</emphasis>,"
@@ -323,6 +328,7 @@ stakeholders:
         keywords: [do anything, what do you mean, clarify, options, decide]
         emotion: neutral
         reply: Send it again, basically. Or wait. Or write to the relay people. Those were my three options, and I had no way to pick. Sending again felt free, so that's what I did. Turns out it isn't free, it takes up room somebody else could've used, but nobody told me that either. So yeah. Do anything means, which of those three, and I was choosing blind.
+        counts: {"again, basically.": 1, "wait.": 2, "write to the relay people. Those were my three options,": 3}
         delivery: matter-of-fact, counting on his fingers
         expressions:
           "I had no way to pick.": {face: concerned, strength: 0.77, focus: connect}
@@ -738,6 +744,7 @@ stakeholders:
         keywords: [night, asleep, buzz, alert, woke, tablet, twice]
         emotion: concerned
         reply: Oh yes. The tablet buzzed on the shelf and lit up the whole curtain. Twice, a good while apart, and it looked like the same message both times. Tess sleeps on the other side of that curtain. She had an early start, and she let me know about it. The second time I just grabbed it in the dark to shut it up.
+        counts: {"Twice": 2}
         delivery: wry, vivid, a little exasperated
         phrasing:
           "Oh yes.": "[wry, groaning] Oh <emphasis>yes</emphasis>."
@@ -822,6 +829,7 @@ stakeholders:
         keywords: [who decides, quiet hours, window, wake time, timetable, set]
         emotion: neutral
         reply: It should be me. It has to be me, really, because my days aren't all the same. Some sols I'm up early for the greenhouse, some I'm not. And there's no single bedtime here, there are four of us on four timetables. So before I lie down, I set the time I mean to get up. Messages should go by that, not by some rule somebody wrote down once.
+        counts: {"four of us on four timetables": 4}
         delivery: practical, easygoing, sure of it
         expressions:
           "It should be me.": {face: earnest, also: warm, strength: 0.91, focus: connect}
@@ -1159,6 +1167,7 @@ stakeholders:
         keywords: [success, goes right, how would you know, better, next breakfast, look like]
         emotion: warm
         reply: I get up when I meant to, and nobody's been woken. Mine goes in first. Then I open Ari's, and it's still a surprise, and I laugh into my tea. And Ari knows I turned up because my ending arrives, not because I filed a report. If I get that three weeks out of four, I'd call it working. The fourth is a tin week.
+        counts: {"three weeks": 3, "four,": 4}
         delivery: warm, content, smiling
         phrasing:
           "and nobody's been woken.": "and <emphasis>nobody's</emphasis> been woken."
@@ -1278,6 +1287,7 @@ stakeholders:
         keywords: [trip, journey, route, how it works, process, path, relay]
         emotion: neutral
         reply: Sure. It's three steps. First it crosses from Earth to the station by radio. That takes minutes, because radio only goes at the speed of light and Mars is a long way off. Then it waits here until the habitat comes around underneath us. We call that a pass, and on it the message lands in the habitat's inbox, which marks it delivered. The last hop is from that inbox to Noor's tablet.
+        counts: {"three steps": 3}
         delivery: matter-of-fact, patient, teacherly
         expressions:
           "Sure. It's three steps.": {face: warm, strength: 0.82, focus: connect}
@@ -1338,6 +1348,7 @@ stakeholders:
         keywords: [how long, time, duration, delay, speed, take]
         emotion: thoughtful
         reply: Honestly, that's three answers, one for each step. The radio crossing, the wait up here for a pass, and the last hop from the habitat's inbox to Noor's tablet. The crossing I can look up. The wait I can't promise. The last hop never leaves the habitat, so that one you could time with a stopwatch.
+        counts: {"three answers": 3}
         delivery: wry, measured
         expressions:
           "Honestly, that's three answers,": {face: wry, also: warm, strength: 0.84, focus: connect}
@@ -1485,6 +1496,7 @@ stakeholders:
         keywords: [twice, two messages, duplicate, second, log, same message]
         emotion: neutral
         reply: Yeah, I found two messages from Ari, same size, about an hour and a half apart. The first was already marked delivered at the habitat before Ari sent the second. The receipt just hadn't made it back to Seattle yet. On Ari's phone, a message that has arrived and a message that's still crossing looked exactly the same.
+        counts: {"two messages": 2}
         delivery: matter-of-fact, reading the log
         expressions:
           "before Ari sent the second.": {face: thoughtful, strength: 0.82, focus: recall}

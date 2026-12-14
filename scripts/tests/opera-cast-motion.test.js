@@ -160,6 +160,21 @@ test('a gesture can land on a later thought and leave the opening stress to the 
   assert.deepEqual(armTrack(cast(),[{at:1,accent:true}],{text,marks,gesture,anatomy:await speakerAnatomy()}), []);
 });
 
+test('two directed thoughts have room for the hand to settle, even with a cue too close between them', async () => {
+  const line = 'Welcome back. Thank you for coming. This means a lot to me.';
+  const gesture = [
+    {name:'bright', phrase:'Welcome'},
+    {name:'offer', phrase:'back.'},
+    {name:'chest', phrase:'means a lot to me.'},
+  ];
+  const actions = await spokenGestures(line, {gesture});
+  assert.deepEqual(actions.map(action => action.word), ['Welcome', 'means']);
+  const [greeting, thanks] = actions;
+  assert.equal(greeting.target.shape, 'open');
+  assert.ok(greeting.end < thanks.start);
+  assert.equal(thanks.target.touch, 'heart');
+});
+
 test('a stronger point wins over a nearby count and a later contrast uses the other hand when room allows', async () => {
   const line = 'There are <emphasis>two</emphasis> groups of <stress>five</stress> people. ' +
     'The earlier group has plenty of space and can start right away. The <emphasis>last</emphasis> group waits.';
@@ -224,6 +239,48 @@ test('a single raised hand adds a finger on the second spoken number, even after
   }
   assert.deepEqual(at(5.88), second);
   assert.equal(at(8).leftShape, 'rest');
+});
+
+test('the little finger starts lower and ends near the last joint of the ring finger', async () => {
+  const {handFrame} = await import('../../js/song-video/hand-rig.mjs');
+  for (const shape of ['flat', 'open', 'point']) {
+    const [little, ring, middle, index] = handFrame(shape, .06, 1, 4).fingers;
+    assert.ok(little.height < ring.height && little.length < ring.length, shape);
+    assert.ok(middle.tip[1] > Math.max(ring.tip[1], index.tip[1]), shape);
+    // The last segment occupies roughly the last third of the visible finger.
+    const gap = (ring.tip[1] - little.tip[1]) / ring.length;
+    assert.ok(gap > .2 && gap < .42, shape + ' little fingertip relative to the ring finger');
+  }
+});
+
+test('counting up unfolds one finger at a time without shortening the others or snapping open', async () => {
+  const {handFrame} = await import('../../js/song-video/hand-rig.mjs');
+  const text = 'One two three four';
+  const words = text.split(' ');
+  const at = await interviewPose(cast(), {phase:1, text, duration:8,
+    counts:Object.fromEntries(words.map((word,i) => [word,i+1])),
+    marks:words.map((word,i) => [text.indexOf(word),2+i,2.3+i])});
+  const fingers = time => {
+    const p = at(time);
+    return handFrame(p.leftShape, p.leftGrip, p.leftRoll, p.leftCount).fingers;
+  };
+  for (let number = 2; number <= 4; number++) {
+    const opening = 4-number;
+    const before = fingers(number), after = fingers(number+1);
+    const height = hand => hand[opening].tip[1];
+    const travel = height(after)-height(before);
+    assert.ok(travel > .5 * after[opening].length, 'one more finger is extended on ' + number);
+    let last = height(before);
+    for (let frame = 1; frame <= 60; frame++) {
+      const hand = fingers(number+frame/60);
+      const rise = height(hand)-last;
+      assert.ok(rise >= -.01 && rise < travel/6, 'smooth extension on ' + number);
+      for (let i = opening+1; i < hand.length; i++) {
+        assert.ok(Math.abs(hand[i].length-before[i].length) < .03*before[i].length, 'raised fingers keep their length');
+      }
+      last = height(hand);
+    }
+  }
 });
 
 test('distant counts settle between words and the last number stays legible on a short tail', async () => {

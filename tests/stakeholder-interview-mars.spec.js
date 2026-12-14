@@ -50,8 +50,12 @@ async function hearReply(page, stage, question, recording) {
   const audio = stage.locator('audio');
   await page.getByRole('group', {name:'Your next turn'}).getByRole('button', {name:question}).click();
   await expect(stage).toHaveAttribute('data-speaking', 'student');
+  // A new clip can already be playing while its duration is still NaN.
+  // Wait for the media clock before seeking either half of the exchange.
+  await expect.poll(() => audio.evaluate(clip => Number.isFinite(clip.duration))).toBe(true);
   await audio.evaluate(clip => { clip.currentTime = Math.max(0, clip.duration - .12); });
-  await expect.poll(() => audio.evaluate(clip => !clip.paused && clip.currentSrc.split('/').pop())).toBe(recording);
+  await expect.poll(() => audio.evaluate(clip =>
+    !clip.paused && Number.isFinite(clip.duration) && clip.currentSrc.split('/').pop())).toBe(recording);
 }
 
 test('Ari’s face follows what his voice is told to feel, sentence by sentence, and he laughs where the recording does', async ({ page }) => {

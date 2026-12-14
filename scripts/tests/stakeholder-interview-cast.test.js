@@ -90,12 +90,16 @@ test('an author is told what is wrong with a character sheet or a casting', asyn
   assert.throws(() => castActors(scenario, sheets, rigs), /ari lighting: face light 1 needs a colour/);
 });
 
-test('a directed gesture needs one unambiguous phrase and cannot compete with a count', async () => {
-  const {Interview} = await import('../../js/stakeholder-interview/conversation.mjs');
-  const scenario = {id:'visit', title:'Visit', brief:'An interview.', stakeholders:[{
-    id:'friend', name:'Lea', role:'Friend', character:'lea', voice:'friend', intro:'Hello.',
+function gestureScenario() {
+  return {id:'visit', title:'Visit', brief:'An interview.', stakeholders:[{
+    id:'friend', name:'Lea', role:'Friend', character:'lea', voice:'friend', intro:'Welcome to my kitchen. Your visit means a lot.',
     turns:[{id:'story', label:'What happened?', kind:'Open', reply:'I waited. I came back.'}],
   }]};
+}
+
+test('a directed gesture needs one unambiguous phrase and cannot compete with a count', async () => {
+  const {Interview} = await import('../../js/stakeholder-interview/conversation.mjs');
+  const scenario = gestureScenario();
   const turn = scenario.stakeholders[0].turns[0];
   for (const phrase of ['I ', 'absent', '']) {
     turn.gesture = {name:'quiet', phrase};
@@ -105,6 +109,20 @@ test('a directed gesture needs one unambiguous phrase and cannot compete with a 
   assert.doesNotThrow(() => new Interview(scenario));
   turn.counts = {waited:1};
   assert.throws(() => new Interview(scenario), /story:.*gesture/);
+});
+
+test('a greeting can direct separate gestures in the order the speaker says the words', async () => {
+  const {Interview} = await import('../../js/stakeholder-interview/conversation.mjs');
+  const scenario = gestureScenario();
+  const person = scenario.stakeholders[0];
+  const first = {name:'bright', phrase:'Welcome'};
+  const last = {name:'chest', phrase:'means a lot'};
+  person.introGesture = [first, last];
+  assert.doesNotThrow(() => new Interview(scenario));
+  for (const cues of [[], [last, first], [first, first], [first, {...last, phrase:'missing'}]]) {
+    person.introGesture = cues;
+    assert.throws(() => new Interview(scenario), /gesture/);
+  }
 });
 
 test('every head is the size its build asks for, and the same shot frames every speaker alike', async () => {

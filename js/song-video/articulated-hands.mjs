@@ -61,14 +61,14 @@ function anatomy({ defs, prefix, gradient, halo }) {
   ]);
   const nail = group('cuticle');
   pad(nail, flush, 0, -.42, 1.25, 1.48, .5);
-  pad(nail, shade, -.11, -.17, 1.14, 1.26, .34);
+  pad(nail, shade, -.08, -.17, 1.14, 1.26, .28);
   pad(nail, rim, .79, -.08, .2, .81, .44);
   pad(nail, shade, -.76, -.04, .18, .92, .62);
-  svg('path', { d: 'M-.7 -.4C-.65 -1.13 .59 -1.14 .69 -.45Q.78 .02 .63 .65C.54 .94 -.46 1.01 -.63 .63Q-.75 .18 -.7 -.4Z',
-    fill: nailBed, opacity: .82 }, nail);
-  furrow(nail, 'M-.67 -.21C-.76 -1.21 .65 -1.21 .68 -.32C.54 -1.08 -.57 -1 -.67 -.21Z', .37);
-  crease(nail, 'M-.63 .53Q-.79 -.2 -.63 -.53M-.52 -.86Q-.21 -1.07 .15 -.96M.69 -.32Q.77 -.1 .68 .43', .044, .51);
-  svg('path', { d: 'M-.61 .61Q-.08 .88 .62 .63Q.58 .83 .37 .85C.09 .94 -.5 .95 -.61 .61Z', fill: '#fff1db', opacity: .39 }, nail);
+  svg('path', { d: 'M-.68 -.34C-.64 -1.14 .61 -1.19 .68 -.35Q.74 .09 .6 .57C.45 1 -.42 1.02 -.61 .57Q-.75 .18 -.68 -.34Z',
+    fill: nailBed, opacity: .76 }, nail);
+  furrow(nail, 'M-.68 -.23C-.74 -1.21 .64 -1.24 .68 -.32C.53 -1.08 -.57 -1 -.68 -.23Z', .32);
+  crease(nail, 'M-.62 .49Q-.76 -.17 -.63 -.51M-.5 -.76Q-.22 -1 .15 -.94M.66 -.32Q.75 -.1 .64 .43', .041, .4);
+  svg('path', { d: 'M-.61 .56Q-.04 .89 .6 .56C.46 .98 -.42 1.02 -.61 .56Z', fill: '#fff1db', opacity: .33 }, nail);
   crease(nail,'M-.44 -.41L-.42 .44M-.17 -.53L-.12 .59M.14 -.62L.18 .62M.46 -.18L.43 .38',.033,.1);
   pad(nail, rim, .28, -.21, .29, .58, .42);
   pad(nail, light, -.07, -.66, .52, .19, .47);
@@ -281,14 +281,14 @@ function digit(layer, art, index, handId) {
   let foldedNail;
   if (folded) {
     // A curled finger shows the back of its tip against the palm.
-    pad(folded,shade,-.34,-.58,2.01,2.44,.88);
-    pad(folded,shade,-.09,-1.18,1.66,.72,.89);
+    pad(folded,shade,-.34,-.58,1.94,2.35,.74);
+    pad(folded,shade,-.09,-1.18,1.66,.72,.78);
     svg('path',{d:'M-1.21 .08C-1.19 -2.09 1.1 -2.15 1.22 .09Q1.49 2.51 .77 3.01Q-.04 3.62 -1.17 2.49Z',fill:art.cylinder},folded);
     pad(folded,flush,.13,.21,1.67,1.91,.41);
     pad(folded,shade,.12,1.09,1.42,.41,.72);
     pad(folded,art.rim,.19,2.48,.87,.42,.52);
     crease(folded,'M-.84 1.07Q-.39 .85 .07 .97M-.38 1.13Q.28 1.31 .72 1.05M-.72 1.88L-.38 2.02',.086,.43);
-    foldedNail = place(folded,art.nail,0,.03,180,1.03,.98);
+    foldedNail = place(folded,art.nail,0,.06,180+slant,.96,.93);
     place(folded,art.knuckle,0,2.02,-4,1.11,.94);
     pad(folded,shade,-1.28,1,.69,3.66,.88);
   }
@@ -314,7 +314,11 @@ function digit(layer, art, index, handId) {
       // the finger straightens. Its nail travels with the pad and
       // foreshortens until the palmar surface comes into view.
       const {tuck,exposure,nail,length} = frame;
-      move(folded,-.21*Math.sin(Math.PI*tuck),nail,1,11.25/length*(.32+.57*exposure));
+      // The folded tips converge toward the base of the thumb. Pivot
+      // near the middle joint so the little finger stays on the palm.
+      const inward = [14,5,-2][index]*exposure;
+      const lengthScale = 11.25/length*(.32+.57*exposure);
+      folded.setAttribute('transform',`translate(${-.21*Math.sin(Math.PI*tuck)} ${nail}) scale(1 ${lengthScale}) translate(0 2.8) rotate(${inward}) translate(0 -2.8)`);
       opacity(folded,(tuck-.43)/.33);
       opacity(foldedNail,exposure);
     }
@@ -369,11 +373,11 @@ function thumb(layer,art) {
     opacity(contact, Math.max(thumb.turn, s*s));
     // The nail sits on the distal segment, centred over its curved pad.
     // It narrows to the side before the pad turns into view.
-    const facing = (.62*s-.9*c)*(1-thumb.turn)+thumb.turn;
+    const facing = (.62*s-.9*c)*(1-thumb.turn)+.85*thumb.turn;
     const exposure = Math.max(0,Math.min(1,facing));
-    const angle = 12*thumb.arc + thumb.turn*(10-5*thumb.across);
+    const angle = 12*thumb.arc + thumb.turn*(7-5*thumb.across);
     tip.setAttribute('transform',`translate(${.53*thumb.arc} 9.51) rotate(${angle})`);
-    move(nail,-.73*(1-exposure),0,.28+.94*exposure,1.06);
+    move(nail,-.55*(1-exposure),0,.28+.92*exposure,1.04-.09*thumb.turn);
     opacity(nail,2.6*exposure);
     opacity(joint,.64*exposure);
     opacity(fold,-facing);

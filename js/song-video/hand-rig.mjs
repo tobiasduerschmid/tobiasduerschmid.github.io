@@ -9,21 +9,25 @@ export const handScale = 1.145;
 const wrist = 4.4 / handScale;
 // Base across the knuckle arch, distance from wrist, spread in degrees,
 // thickness and length. The middle and ring travel as a loose pair.
-const rest = [[-4.22,11.18,-3.5,.87,.69], [-1.86,12.04,-1.8,1,.92], [.67,12.69,-.5,1.08,.99], [3.34,12.32,-4.6,1.03,.89]];
+const rest = [[-4.06,11.1,-3.5,.84,.72], [-1.78,12.04,-1.8,.96,.92], [.65,12.69,-.5,1.02,.99], [3.23,12.32,-4.6,.985,.89]];
 // A talking hand is relaxed: its fingers lie together and converge a little
 // toward the middle one. Spread and straight, the same hand waves, and the
 // gaps between its fingers make each finger look thin.
-const flat = [[-4.3,11.36,2.9,.96,.78], [-1.86,12.2,.8,1.1,.957], [.98,12.82,-.3,1.15,1.058], [3.74,12.42,-3.3,1.13,.921]];
-const open = [[-4.33,11.3,3.1,.97,.795], [-1.82,12.36,.9,1.1,.958], [.95,12.94,-.4,1.16,1.045], [3.78,12.56,-3.8,1.13,.94]];
-const point = [[-4.42,11.25,4,.91,.71], [-1.94,11.91,3,1.04,.895], [.95,12.32,0,1.11,1], [4.12,13.03,1.4,1.16,.99]];
-// Show numbers with the palm forward, straight fingers rising in a
-// shallow fan. Count from the index, leaving the thumb across the palm.
-const counting = [[-4.82,12.03,9.5,.99,.63],[-2.07,12.55,4.2,1.11,.83],[1.04,12.91,-.4,1.19,.95],[4.14,12.7,-8,1.15,.88]];
+// Keep the same bone lengths and pad widths as the palm turns. The
+// little finger reaches about as far as the last joint of the ring.
+const flat = [[-4.13,11.34,2.5,.887,.766], [-1.77,12.26,.7,1.035,.967], [.92,12.87,-.45,1.09,1.045], [3.61,12.6,-3.5,1.055,.945]];
+const spread = angles => flat.map(([x,y,,width,length],i) => [x,y,angles[i],width,length]);
+const open = spread([4.6,1.9,-.7,-5.2]);
+const point = spread([4,3,0,1.4]);
+const counting = spread([10.5,5.3,-.5,-8]);
 const poses = {rest, flat, open, point};
 
 const mix = (a,b,t) => a+(b-a)*t;
 const unit = t => Math.max(0,Math.min(t,1));
 const smooth = t => unit(t)**2 * (3 - 2*unit(t));
+// A rounded pad passes over the preceding joint as the finger unfolds.
+// Blend the two outlines where they meet to avoid a sudden change in speed.
+const envelope = (a,b) => Math.max(a,b) + .25 * Math.max(0,1-Math.abs(a-b))**2;
 const xy = (x,y) => Math.round(x*1000)/1000+' '+Math.round(y*1000)/1000+' ';
 
 // Each digit has its own frame. Transform the solid, the surface details
@@ -58,11 +62,11 @@ function finger(pose, i, t, grip, c, s, count) {
   // The middle and distal bones travel back over the palm when making
   // a fist. The outermost joint, rather than the returning fingertip,
   // then determines the silhouette. Skin folds follow the actual joints.
-  const proximal = scale*4.6*Math.cos(mix(.4*bend,.91,tuck));
+  const proximal = scale*4.6*Math.cos(mix(.4*bend,.96,tuck));
   const middle = proximal + scale*3.4*Math.cos(mix(bend,2.38,tuck));
   const tipAngle = mix(1.31*bend,2.97,tuck);
   const distal = middle + scale*2.22*Math.cos(tipAngle);
-  const reach = Math.max(distal+scale*1.03, middle+1.18*width, proximal+1.33*width);
+  const reach = envelope(distal+scale*1.03, envelope(middle+1.18*width, proximal+1.28*width));
   const spread = angle*Math.PI/180;
   const fan = pose === open ? 1 : pose === flat ? .52 : .08;
   const delta = [.58,.19,-.13,-.73][i]*mix(.08,fan,t)*curl;
@@ -73,10 +77,10 @@ function finger(pose, i, t, grip, c, s, count) {
   // The outside fingers bow away from the middle ray, then converge
   // through the tips. In profile a flexed finger curves palmward.
   const arc = (1-tuck)*(c*[-.29,-.11,.067,.25][i]*(.67+.33*t) + s*1.21*bend);
-  const run = mix(dx,[.35,.11,-.12,0][i]*c,tuck);
+  const run = mix(dx,[.52,.15,-.12,0][i]*c,tuck);
   const {axis,at:contour,length,normal} = bone(x,height,run,dy,width,arc);
   // The outer surface rolls over the middle joint when pointing.
-  const radius = mix([.87,.93,.96,.95][i],1.33,tuck);
+  const radius = mix([.91,.94,.96,.95][i],1.28,tuck);
   const cap = 1 - radius*width/length;
   // Slightly asymmetric contours around the proximal and distal joints.
   // A bent fingertip foreshortens the last segment first.
@@ -85,7 +89,7 @@ function finger(pose, i, t, grip, c, s, count) {
   // In a tight curl there is a single rounded knuckle above the web.
   // Compress the whole contour to its cap, keeping controls in order.
   const at = (u,r) => {
-    if (u <= 0 || u >= .8) return contour(u,r);
+    if (u <= 0) return contour(u,r);
     return contour(u*Math.min(1,cap/.82),mix(r,Math.sign(r)*radius,round));
   };
   // A soft pad past each joint, with a narrower waist between the two.
@@ -93,12 +97,12 @@ function finger(pose, i, t, grip, c, s, count) {
   // the square end of its first bone along the edge of the hand.
   const edge = 'M'+at(-.24,0)
     +'C'+at(-.18,1.24)+at(-.04,1.52)+at(.16,1.36)
-    +'C'+at(.28,1.27)+at(.32,1.15)+at(.39,1.24)
-    +'C'+at(.46,1.29)+at(.49,1.03)+at(.58,1.02)
-    +'Q'+at(dip-.04,1.01)+at(dip,1.08)+'Q'+at(.78,.99)+contour(cap,radius)
-    +'C'+at(1+.29*(1-cap),radius*.96)+at(1+.37*(1-cap),-radius*.9)+contour(cap,-radius)
-    +'Q'+at(.8,-1.02)+at(dip,-1.055)+'Q'+at(dip-.065,-.98)+at(.52,-1.06)
-    +'C'+at(.44,-1.14)+at(.41,-1.32)+at(.35,-1.24)
+    +'C'+at(.28,1.26)+at(.32,1.18)+at(.39,1.22)
+    +'C'+at(.46,1.25)+at(.49,1.085)+at(.58,1.06)
+    +'Q'+at(dip-.04,1.035)+at(dip,1.07)+'Q'+at(.78,1.02)+contour(cap,radius)
+    +'C'+contour(1+.29*(1-cap),radius*.96)+contour(1+.37*(1-cap),-radius*.9)+contour(cap,-radius)
+    +'Q'+at(.8,-1.02)+at(dip,-1.065)+'Q'+at(dip-.065,-1.03)+at(.52,-1.085)
+    +'C'+at(.44,-1.14)+at(.41,-1.28)+at(.35,-1.23)
     +'C'+at(.21,-1.17)+at(.13,-1.45)+at(0,-1.355)
     +'Q'+at(-.2,-1.31)+at(-.24,0)+'Z';
   const along = 11.25/reach;
@@ -120,16 +124,13 @@ function web(a,b) {
     +'C'+fold(right,-1)+fold(left,1)+lip(left,1)+'L'+left.contour(-.12,0)+'Z';
 }
 
-// The outside edge of the palm flows into the little finger. Follow
-// the actual root as the hand cups, tapering the join away in profile.
-function outerEdge(c, finger) {
-  // Inside the palm's depth this edge is fully occluded.
-  if (Math.abs(c) < .4) return '';
-  const edge = -Math.sign(c)*smooth(Math.abs(c));
-  const heel = xy(4.34*edge,4.83);
-  const side = xy(5.64*edge,7.24);
-  const base = finger.contour(-.28,1.45*edge);
-  const end = finger.contour(.23,1.19*edge);
+// Carry the sides of the palm into the knuckles, including the side
+// revealed by an opposing thumb. In profile these joins turn inward.
+function outerEdge(edge, finger, palm) {
+  const heel = xy(.76*palm*edge,4.83);
+  const side = xy(palm*edge,7.24);
+  const base = finger.contour(-.23,1.44*edge);
+  const end = finger.contour(.21,1.19*edge);
   const inner = finger.contour(.08,0);
   return edge>0 ? 'M'+heel+'C'+side+base+end+'L'+inner+'Z'
     : 'M'+inner+'L'+end+'C'+base+side+heel+'Z';
@@ -153,34 +154,41 @@ function thumbWeb(thumb, tip, index) {
 }
 
 // A thumb is broader than any finger.
-const girth = 1.12;
+const girth = 1.065;
 
 function thumb(pose,t,grip,c,s,count,index) {
   const folded = pose === point;
   const flat = pose === poses.flat;
-  const turn = folded ? smooth((t-.49)/.49) : 0;
-  const span = flat ? 10.27-1.24*grip : 10.7-1.3*grip;
-  const base = (3.47+1.23*turn)*c - 1.65*s;
-  const cross = smooth((count-1)/3);
-  // Oppose the thumb in depth during the turn, then uncurl it toward
-  // the listener. Its pad clears the index in a three-quarter view.
-  const opposition = pose === open ? 5.15-3.12*smooth(c) : 5.15;
-  const tip = mix(c*mix(6.66-.21*grip,folded?6.3:span,t)-s*opposition,-1.69+.3*grip-1.55*cross,turn);
-  const y = mix(14.51,folded?12.28-1.32*cross:flat?14.52+.42*grip:14.2+.5*grip,t);
+  const turn = folded ? smooth((t-.39)/.6) : 0;
+  const span = flat ? 9.83-1.24*grip : 10.22-1.3*grip;
+  const base = (3.34+1.15*turn)*c - 1.57*s;
+  // The pad slides across the folded digits to free the next one.
+  // On three it holds the little finger down. On four it comes back
+  // to the palm, leaving daylight around the little finger.
+  const release = n => smooth((count-n)/.82);
+  const middle = release(1), ring = release(2), little = release(3);
+  const across = -1.53 - 1.24*middle - 1.76*ring + 1.24*little;
+  const height = 12.93 - .22*middle - .96*ring - 1.42*little;
+  const opposition = folded ? 5.15-1.55*smooth(t/.55) : 5.15-3.12*smooth(c);
+  const tip = mix(c*mix(6.66-.21*grip,folded?6.3:span,t)-s*opposition,across,turn);
+  const y = mix(14.51,folded?height:flat?14.65+.42*grip:14.4+.5*grip,t);
   const {axis,normal} = bone(base,4.71,tip-base,y-4.71,girth);
   // The folded thumb lies on top of the palm. Its first metacarpal
   // recedes behind the heel, leaving a smooth outside contour.
   const joint = base - 2.1*turn;
-  const arc = (1-turn)*(.79*c+.24*s);
+  const arc = mix(.74*c+.24*s,.31,turn);
   const {at,length} = bone(joint,4.71,tip-joint,y-4.71,girth*(1-.28*turn),arc);
   const cap = 1-1.31*girth/length;
   // Bury the root in the rounded heel, not a cut end across the wrist.
-  const edge = 'M'+at(-.33,0)+'C'+at(-.2,1.43)+at(.07,2.41)+at(.31,1.96)
+  const root = at(-.33*(1-turn),0);
+  const edge = 'M'+root+'C'+at(-.2*(1-turn),1.43)+at(.07,2.41)+at(.31,1.96)
     +'C'+at(.45,1.69)+at(.46,1.48)+at(.58,1.52)+'C'+at(.68,1.55)+at(.72,1.38)+at(cap,1.32)
     +'C'+at(1+.36*(1-cap),1.25)+at(1+.31*(1-cap),-1.21)+at(cap,-1.3)
     +'C'+at(.75,-1.37)+at(.7,-1.54)+at(.6,-1.5)+'C'+at(.45,-1.44)+at(.39,-2.19)+at(.19,-2.22)
-    +'C'+at(-.04,-2.26)+at(-.19,-1.51)+at(-.33,0)+'Z';
-  return {axis,normal,edge:folded ? edge : edge+thumbWeb(at,tip,index),turn,arc,across:cross};
+    +'C'+at(-.04,-2.26)+at(-.19*(1-turn),-1.51)+root+'Z';
+  // Keep the saddle until the thumb is safely inside the palm.
+  const web = turn < .5 ? thumbWeb(at,tip,index) : '';
+  return {axis,normal,edge:edge+web,turn,arc,across:smooth((count-1)/3)};
 }
 
 export function handFrame(shape, grip, roll, count=1) {
@@ -190,8 +198,8 @@ export function handFrame(shape, grip, roll, count=1) {
   // At half turn the thumb edge is nearest the camera. The palm
   // faces inward, so palmward depth projects onto -X, not +X.
   const c = -Math.cos(angle), s = Math.sin(angle);
-  const palm = Math.hypot(mix(5.45,5.71,t)*c,2.66*s);
-  const heel = Math.hypot(4.98*c,3.36*s);
+  const palm = Math.hypot(mix(5.22,5.42,t)*c,2.54*s);
+  const heel = Math.hypot(4.71*c,3.19*s);
   const fingers = pose.map((_,i)=>finger(pose,i,t,grip,c,s,count));
   const thumbFrame = thumb(pose,t,grip,c,s,count,fingers[3]);
   // All sections have the same winding. Their union also clips the
@@ -207,7 +215,11 @@ export function handFrame(shape, grip, roll, count=1) {
     +'C'+xy(-palm+.55,arch-.8+.32*c)+xy(-palm-.16,10.74)+xy(-palm+.22,7.41)
     +'C'+xy(-pads[1],2.9)+xy(-wrist,1.9)+xy(-wrist,0)
     +'C'+xy(-wrist,-4.8)+xy(wrist,-4.8)+xy(wrist,0)+'Z';
-  const fill = surface+outerEdge(c,fingers[0])
+  // The nearest and farthest roots trade places as the hand rolls.
+  // Keep the two joins wound with the palm even in an edge-on view.
+  const left = fingers.reduce((a,b) => a.x < b.x ? a : b);
+  const right = fingers.reduce((a,b) => a.x > b.x ? a : b);
+  const fill = surface+outerEdge(-1,left,palm)+outerEdge(1,right,palm)
     +fingers.map((f,i)=>f.edge+(i ? web(fingers[i-1],f) : '')).join('')+thumbFrame.edge;
   return {fill, fingers, thumb:thumbFrame, c, s, palm, t};
 }

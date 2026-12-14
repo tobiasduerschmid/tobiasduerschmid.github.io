@@ -136,7 +136,9 @@ export function mountInterview(root, {scenario, cast = {}, lighting = {}, clips 
     const {person, turn} = exchange;
     displayed = exchange;
     current = turn;
-    const loading = stage.show(person, turn?.id ?? 'intro', turn?.reply ?? person.intro, {play, student:studentPrompt(exchange), gesture:turn?.gesture, counts:turn?.counts, emotion:turn ? turn.emotion : person.introEmotion,
+    const loading = stage.show(person, turn?.id ?? 'intro', turn?.reply ?? person.intro, {
+      play, student:studentPrompt(exchange), gesture:turn ? turn.gesture : person.introGesture,
+      counts:turn?.counts, emotion:turn ? turn.emotion : person.introEmotion,
       delivery:turn ? turn.delivery : person.introDelivery, phrasing:turn ? turn.phrasing : person.introPhrasing,
       expressions:turn ? turn.expressions : person.introExpressions});
     updateReplyControls();

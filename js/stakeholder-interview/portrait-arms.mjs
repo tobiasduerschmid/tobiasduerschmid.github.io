@@ -42,6 +42,7 @@ export function armGesture(cast, name) {
 // The cast's own measures: how much shorter a raised upper arm looks, and how far a wrist turns.
 const LIFT = .32;
 const WRIST_RANGE = [-55, 65];
+const SECOND_HAND_LAG = .075;
 // Keep the two possible solutions for a contact distinct, even close to the shoulder.
 const FOLDED = 150;
 export const COMFORTABLE_BEND = 126;
@@ -144,7 +145,7 @@ function freeReach(cast, home, placed, size, room) {
 
 /**
  * Plan a reply's gestures. `beats` are the stresses and phrases of the recording
- * (portrait-phrasing.mjs). `gesture` names one the author directed. `counts` raise fingers on
+ * (portrait-phrasing.mjs). `gesture` names a move or a sequence of phrase cues. `counts` raise fingers on
  * their words. The rest follow what the words are doing, as often as the persona's hands talk.
  * `openSide` is the side of the picture with room for an open hand, and `compact` a shallow
  * frame that keeps every hand high and close. `room` is how far such a frame shows beside the
@@ -159,7 +160,7 @@ export function armTrack(cast, beats, { duration = Infinity, gesture, persona, l
   const actions = [];
 
   // The arm that takes one side's hand to a gesture's place.
-  function act(name, at, { sides, hold, strength = 1, counts: cues }) {
+  function plan(name, at, { sides, hold, strength = 1, counts: cues }) {
     const restraint = hold === undefined ? 0 : .08 * (1 - Math.min(1, strength)) + .055 * (1 - Math.min(1, hold / 1.5));
     const aim = side => {
       const placed = placement(name, anatomy, { side, compact });
@@ -188,28 +189,32 @@ export function armTrack(cast, beats, { duration = Infinity, gesture, persona, l
     const action = { name, at, start: at - attack, end: at + stays + release, release, sides, target, strength,
       shoulders: target.shoulders ?? 0, counts: cues, beats: [] };
     if (sides.length > 1) action.second = aim(sides[1]);
-    actions.push(action);
     return action;
   }
 
-  const directed = gesture?.name ?? gesture;
-  if (directed && gestureLibrary[directed]) {
-    const target = gestureLibrary[directed];
+  function sidesFor(name) {
+    const target = gestureLibrary[name];
     const roomy = openSide === 'left' || openSide === 'right' ? openSide : null;
-    const sides = target.both ? [roomy ?? lead, other(roomy ?? lead)]
-      : [armFor(directed, anatomy) ?? (target.shape === 'open' && roomy ? roomy : lead)];
-    if (gesture.phrase) {
-      const span = gestureSpan(gesture.phrase, text, marks);
-      if (span) {
-        // Arrive just inside the thought. Leave the rest of this reply
-        // to the eyes and voice, including the other stressed words.
-        const at = span.at + Math.min(.24, (span.until - span.at) * .35);
-        act(directed, at, {sides, hold:span.until-at});
-      }
-      return actions;
+    return target.both ? [roomy ?? lead, other(roomy ?? lead)]
+      : [armFor(name, anatomy) ?? (target.shape === 'open' && roomy ? roomy : lead)];
+  }
+  if (Array.isArray(gesture) || gesture?.phrase) {
+    for (const {name, phrase} of Array.isArray(gesture) ? gesture : [gesture]) {
+      const span = gestureSpan(phrase, text, marks);
+      if (!span) continue;
+      // Arrive just inside the thought. If the next reach would interrupt
+      // the return, let the eyes and voice carry that thought instead.
+      const at = span.at + Math.min(.24, (span.until - span.at) * .35);
+      const previous = actions.at(-1);
+      const next = plan(name, at, {sides:sidesFor(name), hold:span.until-at});
+      if (!previous || next.start >= previous.end + (previous.second ? SECOND_HAND_LAG : 0)) actions.push(next);
     }
+    return actions;
+  }
+  if (gesture && gestureLibrary[gesture]) {
     const accent = beats.find(beat => beat.accent && beat.at < 3.5);
-    act(directed, Math.max(.55, Math.min(accent?.at ?? .9, duration - 1.6)), { sides });
+    const at = Math.max(.55, Math.min(accent?.at ?? .9, duration - 1.6));
+    actions.push(plan(gesture, at, { sides:sidesFor(gesture) }));
   }
   // A count supplies its own accents. Leave the words around it to the eyes and voice.
   const sequences = countSequences(counts, text, marks);
@@ -219,7 +224,7 @@ export function armTrack(cast, beats, { duration = Infinity, gesture, persona, l
       const free = actions.length ? actions.at(-1).end - .35 : 0;
       const spoken = cues.filter(cue => cue.at >= free && cue.at < duration);
       if (!spoken.length) continue;
-      act('count', spoken[0].at, { sides: [side], counts: spoken });
+      actions.push(plan('count', spoken[0].at, { sides: [side], counts: spoken }));
     }
     return finish(actions, beats);
   }
@@ -236,7 +241,7 @@ export function armTrack(cast, beats, { duration = Infinity, gesture, persona, l
       if (openSide === 'left' || openSide === 'right') side = openSide;
       else if (point.intent === 'contrast') side = other(lead);
     }
-    act(name, point.at, { sides: [side], hold: Math.max(.3, point.hold ?? .5), strength: point.strength });
+    actions.push(plan(name, point.at, { sides: [side], hold: Math.max(.3, point.hold ?? .5), strength: point.strength }));
   }
   return finish(actions, beats);
 }
@@ -257,9 +262,11 @@ function countAt(cues, time) {
   let count = cues[0].count;
   for (let i = 1; i < cues.length; i++) {
     const change = cues[i].at;
-    const lead = Math.min(.36, change - cues[i-1].at);
+    // The hand rig eases the curl of each phalanx. Give it a uniform
+    // clock here so those movements can use the whole transition.
+    const lead = Math.min(.4, change - cues[i-1].at);
     if (time < change) {
-      if (time > change - lead) count += (cues[i].count - count) * glide(1 + (time - change) / lead);
+      if (time > change - lead) count += (cues[i].count - count) * (1 + (time - change) / lead);
       break;
     }
     count = cues[i].count;
@@ -302,7 +309,7 @@ export function armsAt(cast, actions, time, { relaxed, drift = 0, accent = 0 }) 
       const order = action.sides.indexOf(side);
       if (order < 0) continue;
       // The second hand of a pair trails the first by a moment.
-      const lag = .075 * order;
+      const lag = SECOND_HAND_LAG * order;
       if (time <= action.start + lag || time >= action.end + lag) continue;
       const { at, end, release } = action;
       const target = order ? action.second : action.target;
@@ -325,8 +332,14 @@ export function armsAt(cast, actions, time, { relaxed, drift = 0, accent = 0 }) 
         shown = target;
         // In conversation the forearm lands on the stress and an offered palm finishes
         // turning just after it. A count or a touch needs its whole pose right on the mark.
-        roll = target.turn === undefined ? glide((up - .19) / .8) * (1 - glide((down - .08) / .78))
-          : target.turn * glide((up - .17) / .96) * (1 - glide((down - .06) / .89));
+        if (target.shape === 'point') {
+          // Rotate the forearm over the full reach. Gather the fingers
+          // again while the hand is still in view on its way down.
+          roll = glide(up) * (1 - glide(down));
+        } else {
+          roll = target.turn === undefined ? glide((up - .19) / .8) * (1 - glide((down - .08) / .78))
+            : target.turn * glide((up - .17) / .96) * (1 - glide((down - .06) / .89));
+        }
       } else roll *= 1 - w;
       if (action.counts) count = countAt(action.counts, time);
       pose.shrug = Math.max(pose.shrug, action.shoulders * w);
