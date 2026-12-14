@@ -94,7 +94,7 @@ html.dark-mode .interview { --interview-lead-gold: var(--sebook-gold); }
 html.dark-mode:not(.print-light-mode) body.interview-page .interview .interview-header h1 { color: white !important; }
 .interview h2 { font-size: 1.65em; }
 .interview h3 { font-size: 1.2em; }
-.interview a { color: var(--sebook-blue-dark); font-weight: 600; text-decoration: underline; text-underline-offset: .15em; }
+.interview a, .interview a:visited { color: var(--sebook-blue-dark); font-weight: 600; text-decoration: underline; text-underline-offset: .15em; }
 .interview button, .interview :is(input[type=search],textarea,select,.interview-draft) {
   border: 2px solid var(--sebook-button-border);
   border-radius: var(--radius-md);

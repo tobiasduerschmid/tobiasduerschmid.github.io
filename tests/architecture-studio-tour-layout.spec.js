@@ -84,7 +84,9 @@ for (const size of sizes) {
       await page.setViewportSize(size);
       const { studio, tour } = await playStep(page, 'deployment', full);
       await playUntil(page, () => yourTurn(tour).isVisible());
-      await button(studio.getByRole('region', { name: 'Diagram canvas', exact: true }), 'mailer').click();
+      // Selected with the keyboard: in the short window the tour panel covers most of the canvas, and whether mailer
+      // shows beside it or under it depends on where the canvas sits; what is checked here is where Properties goes.
+      await button(studio.getByRole('region', { name: 'Diagram canvas', exact: true }), 'mailer').press('Enter');
       const properties = studio.locator('.studio-diagram-properties');
       await expect(properties).toBeVisible();
       const card = await box(properties);

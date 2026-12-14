@@ -221,7 +221,10 @@ export function committer(list, host) {
       document.removeEventListener('pointerup', released, true);
       document.removeEventListener('pointercancel', released, true);
       pointerDown = false;
-      setTimeout(flush);
+      // Only a field left during the press waits for its release. Text typed after the release (into a field the press
+      // opened, such as a new responsibility) commits on its own terms, not when this release's turn comes.
+      const left = pending;
+      if (left) setTimeout(() => { if (pending === left) flush(); });
     };
     document.addEventListener('pointerup', released, true);
     document.addEventListener('pointercancel', released, true);

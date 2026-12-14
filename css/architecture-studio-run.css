@@ -167,12 +167,14 @@ html.dark-mode .studio-run-notice {
   margin: 0;
 }
 
-.studio-run-notice a {
+.studio-run-notice a,
+.studio-run-notice a:visited {
   color: #005587;
   text-decoration: underline;
 }
 
-html.dark-mode .studio-run-notice a {
+html.dark-mode .studio-run-notice a,
+html.dark-mode .studio-run-notice a:visited {
   color: #8cc8ff;
 }
 
@@ -318,7 +320,8 @@ html.dark-mode .studio-run-comparison td {
     border-bottom-color: #555555;
   }
 
-  .studio-run-notice a {
+  .studio-run-notice a,
+  .studio-run-notice a:visited {
     color: #00466e;
   }
 
