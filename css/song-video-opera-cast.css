@@ -919,7 +919,7 @@
   .oc-figure[data-articulated-hands] {
     --oc-hand-mid: color-mix(in srgb, var(--oc-hand-tone) 72%, var(--hero-skin-mid));
     --oc-hand-flush: color-mix(in srgb, var(--hero-cheek) 66%, #c55341);
-    --oc-nail-bed: color-mix(in srgb, var(--hero-lip-fill) 58%, #ffcac1);
+    --oc-nail-bed: color-mix(in srgb, var(--hero-lip-fill) 60%, var(--oc-hand-rim, #ffcac1));
   }
 }
 .oc-figure[data-interview-costume="casual-hoodie"] {
@@ -949,10 +949,9 @@
      the directional edge light, since its shadow can span an entire finger. */
   & .oc-form-light--skin { fill: var(--oc-hand-rim, var(--hero-skin-highlight)); opacity: .19; }
   & .oc-form-shadow--skin { fill: var(--oc-hand-shade, var(--hero-skin-shadow)); opacity: .24; }
-  /* Beside a painted face the hand is modelled by the same light: a lit side,
-     a deeper shaded side and no drawn outline. */
-  .oc-figure[data-portrait-material] & .oc-form-light--skin { opacity: .34; }
-  .oc-figure[data-portrait-material] & .oc-form-shadow--skin { opacity: .46; }
+  /* A fine rim like the one on the painted cheek and chin, in either theme. */
+  .oc-figure[data-portrait-material] & .oc-form-light--skin { opacity: .58; }
+  .oc-figure[data-portrait-material] & .oc-form-shadow--skin { opacity: .47; }
   & .oc-cuff-shade { display: none; }
   /* How much paler the palm is than the back of the hand: each channel of the skin under
      it is brightened in proportion, so black changes nothing. */

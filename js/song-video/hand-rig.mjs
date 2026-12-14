@@ -37,7 +37,7 @@ function bone(x,y,dx,dy,width,arc=0) {
     return xy(x+dx*along+nx*offset, y+dy*along+ny*offset);
   };
   const axis = 'matrix('+xy(nx*width,ny*width)+xy(dx/11.25,dy/11.25)+xy(x,y)+')';
-  return {at, axis, length};
+  return {at, axis, length, normal:[nx,ny]};
 }
 
 function finger(pose, i, t, grip, c, s, count) {
@@ -74,7 +74,7 @@ function finger(pose, i, t, grip, c, s, count) {
   // through the tips. In profile a flexed finger curves palmward.
   const arc = (1-tuck)*(c*[-.29,-.11,.067,.25][i]*(.67+.33*t) + s*1.21*bend);
   const run = mix(dx,[.35,.11,-.12,0][i]*c,tuck);
-  const {axis,at:contour,length} = bone(x,height,run,dy,width,arc);
+  const {axis,at:contour,length,normal} = bone(x,height,run,dy,width,arc);
   // The outer surface rolls over the middle joint when pointing.
   const radius = mix([.87,.93,.96,.95][i],1.33,tuck);
   const cap = 1 - radius*width/length;
@@ -102,7 +102,7 @@ function finger(pose, i, t, grip, c, s, count) {
     +'C'+at(.21,-1.17)+at(.13,-1.45)+at(0,-1.355)
     +'Q'+at(-.2,-1.31)+at(-.24,0)+'Z';
   const along = 11.25/reach;
-  return {axis,edge,tuck,length,arc, contour, proximal:proximal*along, distal:middle*along,
+  return {axis,edge,tuck,length,arc,normal,contour, proximal:proximal*along, distal:middle*along,
     pad:(reach-middle)*along/3.25, nail:(distal-.23*scale*Math.cos(tipAngle))*along,
     exposure:Math.max(0,-Math.cos(tipAngle)), x, height, tip:[x+run,height+dy]};
 }
@@ -167,7 +167,7 @@ function thumb(pose,t,grip,c,s,count,index) {
   const opposition = pose === open ? 5.15-3.12*smooth(c) : 5.15;
   const tip = mix(c*mix(6.66-.21*grip,folded?6.3:span,t)-s*opposition,-1.69+.3*grip-1.55*cross,turn);
   const y = mix(14.51,folded?12.28-1.32*cross:flat?14.52+.42*grip:14.2+.5*grip,t);
-  const {axis} = bone(base,4.71,tip-base,y-4.71,girth);
+  const {axis,normal} = bone(base,4.71,tip-base,y-4.71,girth);
   // The folded thumb lies on top of the palm. Its first metacarpal
   // recedes behind the heel, leaving a smooth outside contour.
   const joint = base - 2.1*turn;
@@ -180,7 +180,7 @@ function thumb(pose,t,grip,c,s,count,index) {
     +'C'+at(1+.41*(1-cap),1.12)+at(1+.27*(1-cap),-1.16)+at(cap,-1.19)
     +'C'+at(.73,-1.22)+at(.7,-1.54)+at(.6,-1.43)+'C'+at(.45,-1.34)+at(.39,-2.19)+at(.19,-2.22)
     +'C'+at(-.04,-2.26)+at(-.19,-1.51)+at(-.33,0)+'Z';
-  return {axis,edge:folded ? edge : edge+thumbWeb(at,tip,index),turn,arc,across:cross};
+  return {axis,normal,edge:folded ? edge : edge+thumbWeb(at,tip,index),turn,arc,across:cross};
 }
 
 export function handFrame(shape, grip, roll, count=1) {

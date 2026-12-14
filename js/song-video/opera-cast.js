@@ -2100,9 +2100,20 @@
         cuffLight = svg('linearGradient', { id: id('cuff-light'), gradientUnits: 'userSpaceOnUse', y1: 170, y2: 170 }, defs);
         for (const [i, offset] of ['0', '0.45', '1'].entries()) svg('stop', { offset, class: `oc-cuff-light-stop-${i}` }, cuffLight);
       }
-      // Back views draw a hand's silhouette mirrored in its own frame.
+      // A hand with individually lit fingers needs just a thin rim. A
+      // broader band would wash over the nail and shadow the whole tip.
       // A back view's parts are mirrored once more within the hand.
-      const handLight = [false, true].map((back) => formLight(defs, id('hand-form'), 'skin', [2.1, 1.4], { mirrored: mirrored !== back }));
+      const handLights = new Map();
+      function lightForHand(part) {
+        const back = Boolean(part.transform);
+        const view = part.detail ? 'detailed' : back ? 'back' : 'front';
+        if (!handLights.has(view)) {
+          const depths = part.detail ? [.83, .32] : [2.1, 1.4];
+          const light = formLight(defs, id('hand-form'), 'skin', depths, { mirrored: mirrored !== back });
+          handLights.set(view, {light, back});
+        }
+        return handLights.get(view).light;
+      }
       sleeveLight.aim(light);
       forearmLight.aim(light);
       // The sleeve shows only beside the torso: where its root lies on the
@@ -2174,7 +2185,7 @@
           const clip = handSurface(part);
           const surface = svg('g', { 'clip-path': clip.url }, layer);
           part.detail?.(surface);
-          const light = handLight[part.transform ? 1 : 0].bands(surface);
+          const light = lightForHand(part).bands(surface);
           light.set(part.fill, WRIST_STUB);
           if (part.flex) part.update = (grip, roll, shape, count) => {
             const d = part.flex(grip, roll, shape, count);
@@ -2220,8 +2231,7 @@
           forearm.set(surface.fill, long ? [sleeve.fill, 1 - frame.overlap] : alongUpperArm(1, -8),
             `M${xy(onHand(-5, -1))} L${xy(onHand(5, -1))} L${xy(onHand(5, 10))} L${xy(onHand(-5, 10))} Z`);
           const inHand = rotate(light, fo - wrist);
-          handLight[0].aim(inHand);
-          handLight[1].aim([-inHand[0], inHand[1]]);
+          for (const {light, back} of handLights.values()) light.aim(back ? [-inHand[0], inHand[1]] : inHand);
           // A hand that draws its own relief turns it to the same light.
           for (const part of parts) part.aim?.(inHand);
           if (cuffForm) {

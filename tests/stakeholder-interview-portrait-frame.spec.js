@@ -78,6 +78,72 @@ test('an extended Mars hand is about four fifths as long as the head is tall', a
   }
 });
 
+test('the hands and fingers share the painted cheeks’ colour and range of light', async ({page}) => {
+  await page.emulateMedia({reducedMotion:'reduce'});
+  const first = await marsPortrait(page);
+  const frame = page.getByTitle('Stakeholder portrait', {exact: true});
+  for (const speaker of ['Noor', 'Val', 'Ari']) {
+    const portrait = speaker === 'Noor' ? first : await selectMarsPortrait(page, speaker);
+    const head = portraitArtwork(page).getByTestId('song-hero-head');
+    await expect(head.locator('[clip-path] > [data-hero-eye-surface]')).toHaveCount(2);
+    await expect(head.locator('[data-portrait-lines]')).toBeAttached();
+    // Hold both hands upright. Compare the backs to the cheeks, leaving
+    // the naturally paler palms, the nail plates and the cuffs out of it.
+    await portrait.evaluate(({actor}) => actor.pose({...window.OperaCast.REST,
+      left:[28,-169], right:[28,-169], leftHand:11, rightHand:11, leftLift:.94, rightLift:.94,
+      leftGrip:.15, rightGrip:.15, leftRoll:1, rightRoll:1, leftShape:'flat', rightShape:'flat',
+    }, 0, 0, 0));
+    const png = await frame.screenshot({scale:'css'});
+    const {cheeks, hands} = await frame.evaluate(readSkin, png.toString('base64'));
+    for (const [part, skin] of Object.entries(hands)) {
+      const label = speaker + ' ' + part;
+      // Allow different angles to the light, but reject a flat fill or a
+      // hand whose highlights barely reach the face's midtones.
+      for (const channel of ['r','g','b']) {
+        expect(Math.abs(skin[channel] - cheeks[channel]), label + ' ' + channel).toBeLessThan(25);
+      }
+      expect(skin.light, label + ' highlights').toBeGreaterThan(cheeks.light - 19);
+      expect(skin.light - skin.dark, label + ' contrast').toBeGreaterThan(.5 * (cheeks.light - cheeks.dark));
+    }
+  }
+});
+
+async function readSkin(iframe, png) {
+  const image = new Image();
+  image.src = 'data:image/png;base64,' + png;
+  await image.decode();
+  // The scene can zoom its portrait. Sample in the iframe's own coordinates.
+  const canvas = Object.assign(document.createElement('canvas'), {width:iframe.clientWidth, height:iframe.clientHeight});
+  const context = canvas.getContext('2d');
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  const patch = (x,y,w,h) => {
+    const {data} = context.getImageData(Math.round(x-w/2), Math.round(y-h/2), Math.round(w), Math.round(h));
+    const pixels = [];
+    for (let i=0; i<data.length; i+=4) pixels.push([data[i], data[i+1], data[i+2]]);
+    return pixels;
+  };
+  function range(pixels) {
+    const mean = i => pixels.reduce((sum,p) => sum+p[i], 0) / pixels.length;
+    const values = pixels.map(([r,g,b]) => .2126*r + .7152*g + .0722*b).sort((a,b) => a-b);
+    return {r:mean(0), g:mean(1), b:mean(2), dark:values[Math.floor(.1*values.length)], light:values[Math.floor(.9*values.length)]};
+  }
+  const doc = iframe.contentDocument;
+  const eyes = [...doc.querySelectorAll('[clip-path] > [data-hero-eye-surface]')].map(el => el.getBoundingClientRect()).sort((a,b) => a.x-b.x);
+  const span = Math.abs(eyes[1].x - eyes[0].x);
+  const cheeks = range(eyes.flatMap((eye,i) => patch(eye.x + eye.width/2 + (i ? .1 : -.1)*span,
+    eye.y + eye.height/2 + .52*span, .48*span, .45*span)));
+  const hands = {};
+  for (const side of ['left', 'right']) {
+    const hand = doc.querySelector(`[data-testid="oc-arm-${side}"] [data-testid="oc-hand"]`);
+    const m = hand.getScreenCTM();
+    // The wrist is the origin. The middle finger lies just off its axis.
+    const unit = Math.hypot(m.a, m.b);
+    hands[side] = range(patch(m.e, m.f-7*unit, 7.5*unit, 8*unit));
+    hands[side+' middle finger'] = range(patch(m.e-m.a, m.f-17.5*unit, 1.6*unit, 6*unit));
+  }
+  return {cheeks, hands};
+}
+
 test('reaching forward shortens each sleeve to the wrist without shrinking the hand', async ({ page }) => {
   const portrait = await marsPortrait(page);
   const depth = .35;

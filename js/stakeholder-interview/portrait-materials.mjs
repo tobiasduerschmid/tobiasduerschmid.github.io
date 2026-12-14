@@ -19,6 +19,23 @@ const svg = (type, attrs, parent) => window.SongKit.svg(type, attrs, parent);
 // and its cached image share the same sources and falloff.
 const lightStops = [[0,1], [.54,.55], [1,0]];
 
+// Work in the painting's registered coordinates for both the full face and
+// the small sampling window that supplies the hands with their colours.
+function paintLights(ctx, map, lights) {
+  const span = map.pupils[1] - map.pupils[0];
+  for (const {cx,cy,rx,ry,color,strength} of lights) {
+    ctx.save();
+    ctx.transform(rx*span, 0, 0, ry*span, map.x+cx*span, map.eyes+cy*span);
+    const ramp = ctx.createRadialGradient(0,0,0,0,0,1);
+    for (const [offset,amount] of lightStops) {
+      ramp.addColorStop(offset, color + Math.round(255*strength*amount).toString(16).padStart(2,'0'));
+    }
+    ctx.fillStyle = ramp;
+    ctx.fillRect(-1,-1,2,2);
+    ctx.restore();
+  }
+}
+
 // Each brow, eye, lip and cheek samples the same pattern. Composite the
 // static light at the image's native resolution once per material, so
 // moving these samples doesn't have to re-rasterize the mask and gradients.
@@ -32,17 +49,8 @@ async function bakeLight(image, map, lights) {
     canvas.height = image.naturalHeight;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    const sx = canvas.width / map.width, sy = canvas.height / map.height;
-    const span = map.pupils[1] - map.pupils[0];
-    for (const {cx,cy,rx,ry,color,strength} of lights) {
-      ctx.setTransform(rx*span*sx, 0, 0, ry*span*sy, (map.x+cx*span)*sx, (map.eyes+cy*span)*sy);
-      const ramp = ctx.createRadialGradient(0,0,0,0,0,1);
-      for (const [offset,amount] of lightStops) {
-        ramp.addColorStop(offset, color + Math.round(255*strength*amount).toString(16).padStart(2,'0'));
-      }
-      ctx.fillStyle = ramp;
-      ctx.fillRect(-1,-1,2,2);
-    }
+    ctx.scale(canvas.width / map.width, canvas.height / map.height);
+    paintLights(ctx, map, lights);
     // Mask all the lights together before placing the hair and face behind
     // them. This preserves the original translucent fringe, strand by strand.
     ctx.setTransform(1,0,0,1,0,0);
@@ -330,11 +338,14 @@ export function prepareMaterial(actor, priority) {
   return images.get(map);
 }
 
-// One reading of each painting's skin for this document's lifetime.
+// A single character can appear under different lights in two scenes.
 const skins = new WeakMap();
-function tones(image, map) {
-  if (!skins.has(map)) skins.set(map, skinTones(image, map));
-  return skins.get(map);
+function tones(image, actor) {
+  if (!skins.has(actor)) {
+    const {material, lighting} = actor;
+    skins.set(actor, skinTones(image, material, ctx => paintLights(ctx, material, lighting?.face ?? [])));
+  }
+  return skins.get(actor);
 }
 
 /**
@@ -356,7 +367,7 @@ export async function finishPortrait(figure, actor, anatomy, body) {
   const image = await prepareMaterial(actor, 'auto');
   if (!image || !figure.isConnected) return;
   // The painting's own skin and light dress the hands and turn the body's light to match.
-  const skin = tones(image, map);
+  const skin = tones(image, actor);
   if (skin) {
     tintHands(figure, { ...skin, ...actor.hands });
     body?.light?.(skin.key);

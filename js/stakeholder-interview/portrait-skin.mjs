@@ -8,11 +8,14 @@ const hex = ([r, g, b]) => '#' + [r, g, b].map(v => Math.round(Math.min(255, Mat
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 const luminance = ([r, g, b]) => .2126 * r + .7152 * g + .0722 * b;
 
-/** The mean colour of a small square of the painting, in its registered pixels. */
-function patch(context, image, map, x, y, side) {
-  const scale = image.naturalWidth / map.width;
+/** Average a patch large enough that a freckle cannot tint the whole hand. */
+function patch(context, image, map, x, y, side, illuminate) {
+  const scale = 8 / side;
+  context.resetTransform();
   context.clearRect(0, 0, 8, 8);
-  context.drawImage(image, (x - side / 2) * scale, (y - side / 2) * scale, side * scale, side * scale, 0, 0, 8, 8);
+  context.setTransform(scale, 0, 0, scale, 4 - x * scale, 4 - y * scale);
+  context.drawImage(image, 0, 0, map.width, map.height);
+  illuminate(context);
   const { data } = context.getImageData(0, 0, 8, 8);
   const sum = [0, 0, 0];
   let seen = 0;
@@ -29,8 +32,8 @@ function patch(context, image, map, x, y, side) {
  * brown. The colour is how much the palm brightens each channel of the skin under it (the cast
  * lays it over the palm as a colour dodge, so black leaves the skin as it is).
  */
-function palmLift(lit) {
-  const paler = Math.min(.44, Math.max(.06, (160 - luminance(lit)) / 130));
+function palmLift(tone) {
+  const paler = Math.min(.4, Math.max(.07, (163 - luminance(tone)) / 190));
   return [.62, .78, .95].map(channel => 255 * (1 - 1 / (1 + channel * paler)));
 }
 
@@ -38,16 +41,19 @@ function palmLift(lit) {
  * The skin of a painted face: tones for the hands, and where its light comes from as a
  * direction in the picture (x to the right, y down). Null when the painting cannot be read.
  */
-export function skinTones(image, map) {
+export function skinTones(image, map, illuminate = () => {}) {
   try {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 8;
     const context = canvas.getContext('2d', { willReadFrequently: true });
     if (!context) return null;
-    // The flat of each cheek, under the eye and above the corner of the mouth.
-    const down = map.eyes + .62 * (map.mouth - map.eyes);
-    const side = .2 * (map.mouth - map.eyes);
-    const cheeks = map.pupils.map(x => patch(context, image, map, x, down, side));
+    // A cheekbone catches much more light than the flat below it. The turn
+    // towards the ear gives us the colour of skin facing away from the key.
+    const span = map.mouth - map.eyes;
+    const read = (x, down) => patch(context, image, map, x, map.eyes + down * span, .16 * span, illuminate);
+    const cheeks = map.pupils.map(x => read(x, .61));
+    const high = map.pupils.map(x => read(x, .41));
+    const low = map.pupils.map((x, i) => read(x + .63 * (map.cheeks[i] - x), .48));
     canvas.width = 0;
     if (cheeks.some(cheek => !cheek)) return null;
     const [left, right] = cheeks;
@@ -55,20 +61,20 @@ export function skinTones(image, map) {
     const [lit, shaded] = fromRight ? [right, left] : [left, right];
     // How much more light one cheek has than the other says how far round the light is.
     const contrast = Math.min(1, 3.5 * (luminance(lit) - luminance(shaded)) / Math.max(1, luminance(lit)));
-    const tone = mix(lit, shaded, .55);
+    const peak = high.reduce((a, b) => b && luminance(b) > luminance(a) ? b : a, lit);
+    const side = low[fromRight ? 0 : 1] ?? shaded;
+    const tone = mix(mix(lit, shaded, .37), peak, .22);
     return {
       tone: hex(tone),
-      // The fleshy pads and the lit side take the lit cheek's own colour, never a paler one:
-      // a washed-out hand beside a warm face is the first thing that gives it away.
-      pad: hex(lit),
-      light: hex(mix(lit, [255, 206, 160], .22)),
-      rim: hex(mix(lit, [255, 228, 196], .45)),
-      mid: hex(mix(tone, shaded, .7).map(v => v * .9)),
+      pad: hex(mix(peak, tone, .32)),
+      light: hex(mix(peak, [255, 212, 162], .31)),
+      rim: hex(mix(peak, [255, 238, 208], .69)),
+      mid: hex(mix(shaded, side, .62)),
       // Blood shows through at the knuckles, the fingertips and the heel of the palm.
-      flush: hex([tone[0] * 1.03, tone[1] * .72, tone[2] * .64]),
-      // A hand's own shadows are deeper than a cheek's: darken the shaded side, keeping its hue.
-      shade: hex(shaded.map(v => v * .34)),
-      palm: hex(palmLift(lit)),
+      flush: hex([tone[0] * 1.06, tone[1] * .7, tone[2] * .45]),
+      // Keep the deep occlusion between fingers warm, like the folds of the face.
+      shade: hex([shaded[0] * .32, shaded[1] * .2, shaded[2] * .12]),
+      palm: hex(palmLift(tone)),
       key: [(fromRight ? 1 : -1) * (.35 + .75 * contrast), -.72],
     };
   } catch {
