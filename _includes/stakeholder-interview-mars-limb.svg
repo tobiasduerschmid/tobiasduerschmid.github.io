@@ -1,0 +1,45 @@
+<!-- The topography is a shaded orthographic projection of MGS MOLA elevation
+     samples (scripts/render-mars-relief.mjs). Rotate about the centre of the
+     apparent disc. Keep the bright limb and twilight in the sun's frame. -->
+<defs>
+  <clipPath id="mars-disc"><circle cx="442" cy="1074" r="971"/></clipPath>
+  <radialGradient id="atmosphere" gradientUnits="userSpaceOnUse" cx="442" cy="1074" r="984">
+    <stop offset=".932" stop-color="#ff9055" stop-opacity="0"/>
+    <stop offset=".968" stop-color="#ff995e" stop-opacity=".18"/>
+    <stop offset=".982" stop-color="#ffbe83" stop-opacity=".48"/>
+    <stop offset=".986" stop-color="#ffcd97" stop-opacity=".93"/>
+    <stop offset=".988" stop-color="#ffbe9a" stop-opacity=".36"/>
+    <stop offset="1" stop-color="#ffb89c" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="terminator" gradientUnits="userSpaceOnUse" x1="236" y1="139" x2="628" y2="404">
+    <animateTransform attributeName="gradientTransform" type="translate" values="0 0;120 45;0 0;-182 -65;0 0"
+      keyTimes="0;.25;.5;.75;1" dur="1800s" repeatCount="indefinite" calcMode="spline" keySplines=".4 0 .6 1;.4 0 .6 1;.4 0 .6 1;.4 0 .6 1"/>
+    <stop stop-color="#ffaf5f" stop-opacity=".18"/>
+    <stop offset=".27" stop-color="#912b21" stop-opacity=".07"/>
+    <stop offset=".52" stop-color="#371d30" stop-opacity=".53"/>
+    <stop offset=".83" stop-color="#1d172a" stop-opacity=".86"/>
+    <stop offset="1" stop-color="#101125" stop-opacity=".96"/>
+  </linearGradient>
+  <linearGradient id="dusk-limb" gradientUnits="userSpaceOnUse" x1="259" y1="120" x2="1070" y2="305">
+    <stop stop-color="white"/><stop offset=".52" stop-color="#b4b4b4"/>
+    <stop offset=".88" stop-color="#343434"/><stop offset="1" stop-color="#101010"/>
+  </linearGradient>
+  <!-- Keep the glow and its mask within the window. -->
+  <mask id="sunlit-limb" maskUnits="userSpaceOnUse" x="55" y="70" width="1070" height="370">
+    <path d="M55 70H1125V440H55Z" fill="url(#dusk-limb)"/>
+  </mask>
+</defs>
+<g clip-path="url(#mars-disc)">
+  <g id="ground-track">
+    <animateTransform attributeName="transform" type="rotate" from="0 442 1074" to="-360 442 1074" dur="1800s" repeatCount="indefinite"/>
+    <image href="../underlays/mars-relief.webp" x="-529" y="103" width="1942" height="1942"/>
+    {% include stakeholder-interview-ground-stations.svg %}
+  </g>
+  <path d="M50 85H1130V480H50Z" fill="url(#terminator)"/>
+</g>
+<g class="orbital-limb" mask="url(#sunlit-limb)">
+  <path d="M55 70H1125V440H55Z" fill="url(#atmosphere)"/>
+  <!-- Just the arc of mars-disc from x=48 to 1132, slightly past both ends
+       of the mask. A full circle reserves a surface several windows tall. -->
+  <path d="M48 186.529A971 971 0 0 1 1132 390.816" fill="none" stroke="#ffdcaa" stroke-width="1.2" opacity=".76"/>
+</g>

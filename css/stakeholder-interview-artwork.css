@@ -15,6 +15,9 @@ html, .interview-portrait { height: 100%; margin: 0; overflow: hidden; backgroun
    motion on the scenery clock, including when the player samples dialogue. */
 .vine-leaf, .vine-shoot, .cloud-bank, .fir-tip, .dust-lift, .dust-skirt { display: none; }
 @media screen and (prefers-reduced-motion: no-preference) {
+  /* Keep Val's fixed atmospheric glow separate from the rotating terrain,
+     and the moving scan lights separate from the detailed instrument panel. */
+  .orbital-limb, .projector-scan { will-change: transform; }
   .vine-shoot {
     display: inline;
     transform-origin: 0 0;

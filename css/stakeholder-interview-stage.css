@@ -84,6 +84,13 @@
    (stage.mjs). A painted close-up already carries rim lighting in its hair
    and fabric: skip the full-frame blur pass every time it blinks or moves. */
 .interview-stage__picture[data-painted] { filter: none; }
+/* Cache the stationary edge shading between the orbital view and Val.
+   Giving the portrait itself a layer can resample it at fractional positions. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  .interview-stage.is-moving .interview-stage__scene:has(.interview-stage__set[data-stage-src$="/mars-orbital-station.svg"])::after {
+    will-change: opacity;
+  }
+}
 /* Keep the split peak above Noor’s shoulder even in a shallow widescreen frame. */
 .interview-stage__scene:has(.interview-stage__set[src*="/scenes/mars-friends.svg"]) :is(.interview-stage__underlay, .interview-stage__set, .interview-scene-motion) {
   --scenery-y: 40%; object-position: center var(--scenery-y);
@@ -262,6 +269,15 @@
     --portrait-center: 69%;
     --open-palm-side: left;
     height: min(var(--scene-height) * 1.16, var(--scene-height) * 2.5 - 14em);
+  }
+  /* Leave the upper right pane clear for the relay. Give both labels equal
+     room, allowing the gap to close first on small screens or at large zoom. */
+  .interview-stage__scene:has(.interview-stage__set[data-stage-src$="/mars-friends.svg"]) {
+    & :is(.interview-stage__setting, .interview-stage__byline) {
+      --relay-clearance: clamp(0px, 100% - 19em, 22%);
+      max-inline-size: calc((100% - var(--relay-clearance) - 3 * var(--stage-badge-inset)) / 2);
+    }
+    & .interview-stage__byline { inset-inline-end: calc(var(--relay-clearance) + var(--stage-badge-inset)); }
   }
   /* Ari stands between the kettle and the two breakfast mugs on a phone. */
   .interview-stage__scene:has(.interview-stage__set[data-stage-src$="/earth-kitchen.svg"]) {

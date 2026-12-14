@@ -43,7 +43,7 @@ export function mountMotionLayer(template, loaded) {
   let mode;
   let suspended;
   let stopSampling;
-  frame.onload = () => {
+  frame.onload = async () => {
     const root = frame.contentDocument?.documentElement;
     // Use the complete still if the browser cannot align the overlay or freeze both clocks.
     if (root?.localName !== 'svg' || !root.viewBox?.baseVal.height || !root.viewBox.baseVal.width
@@ -52,6 +52,15 @@ export function mountMotionLayer(template, loaded) {
       loaded(false);
       return;
     }
+    // A loaded SVG can still have a failed image. Keep the intact still if
+    // the terrain that should cover the far side of an orbit is missing.
+    try {
+      for (const image of root.querySelectorAll('image')) await image.decode();
+    } catch {
+      loaded(false);
+      return;
+    }
+    if (!layer.isConnected) return;
     svg = root;
     const {width, height} = svg.viewBox.baseVal;
     layer.style.setProperty('--scenery-aspect', width / height);

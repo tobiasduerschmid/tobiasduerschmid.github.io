@@ -1,0 +1,65 @@
+<!-- One 3½ minute pass. The antenna and the near end of the link follow the
+     same samples, spaced 14 s apart. The far end is the mast beside the dome. -->
+{% assign relay_track = "1172,193 1149,167 1122,145 1093,126 1061,109 1026,95 989,84 949,77 908,74 866,76 825,82 785,94 749,111 717,133 689,157 665,185" | split: " " %}
+<defs>
+  <clipPath id="relay-glass">
+    <path d="M645 43H964V345H645Z M976 43H1200V345H976Z"/>
+  </clipPath>
+  <clipPath id="relay-sky">
+    <path d="M645 43H1200V185L1090 181 1010 182 940 181 860 184 776 179 717 181 680 174 645 173Z"/>
+  </clipPath>
+  <linearGradient id="relay-cells" x2=".32" y2="1">
+    <stop stop-color="#6997c1"/><stop offset=".36" stop-color="#273b63"/>
+    <stop offset=".85" stop-color="#151f38"/><stop offset="1" stop-color="#ce7956"/>
+  </linearGradient>
+  <linearGradient id="relay-hull" x2=".2" y2="1">
+    <stop stop-color="#fff4cc"/><stop offset=".3" stop-color="#dea35f"/>
+    <stop offset=".67" stop-color="#533937"/><stop offset=".9" stop-color="#272739"/><stop offset="1" stop-color="#ffbc82"/>
+  </linearGradient>
+  <radialGradient id="link-light">
+    <stop stop-color="#f1ffff"/><stop offset=".24" stop-color="#9ceaff" stop-opacity=".87"/>
+    <stop offset="1" stop-color="#48d9ff" stop-opacity="0"/>
+  </radialGradient>
+  <g id="relay-wing">
+    <rect x="6" y="-3.5" width="20" height="6.7" fill="url(#relay-cells)" stroke="#e5bf90" stroke-width=".55"/>
+    <path d="M11-3.5V3M21-3.5V3M6-.5H26" stroke="#aac1cf" stroke-width=".42"/>
+    <path d="M16-3.5V3" stroke="#f4d5ac" stroke-width=".8"/>
+  </g>
+</defs>
+<g clip-path="url(#relay-glass)">
+  <g id="habitat-contact" opacity="0">
+    <animate attributeName="opacity" values="0;0;.94;.78;.93;0;0" keyTimes="0;.21;.24;.36;.53;.56;1" begin="60s" dur="210s"/>
+    <line id="habitat-link" x1="1044" y1="315" stroke="#bbf4ff" stroke-linecap="round" stroke-width="1.35" stroke-dasharray="2.5 5">
+      <animate attributeName="x2" values="{% for point in relay_track %}{{ point | split: ',' | first }}{% unless forloop.last %};{% endunless %}{% endfor %}" begin="60s" dur="210s"/>
+      <animate attributeName="y2" values="{% for point in relay_track %}{{ point | split: ',' | last }}{% unless forloop.last %};{% endunless %}{% endfor %}" begin="60s" dur="210s"/>
+      <animate attributeName="stroke-dashoffset" from="0" to="60" begin="104s" dur="4s" repeatCount="19"/>
+    </line>
+    <g transform="translate(1044 315)">
+      <circle r="9" fill="url(#link-light)">
+        <animate attributeName="opacity" values=".32;1;.32" begin="104s" dur="4s" repeatCount="19"/>
+      </circle>
+      <circle r="1.65" fill="#f5ffff"/>
+    </g>
+  </g>
+  <g clip-path="url(#relay-sky)">
+    <g id="relay-pass" display="none">
+      <set attributeName="display" to="inline" begin="60s" dur="210s"/>
+      <animateTransform attributeName="transform" type="translate" values="{{ relay_track | join: ';' }}" dur="210s" begin="60s"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" values="33;18;2;-14;-34" dur="210s" begin="60s"/>
+        <g>
+          <animateTransform attributeName="transform" type="scale" values=".46;.74;1;.8;.46" begin="60s" dur="210s"/>
+          <path d="M-24 0H24" stroke="#e1be95" stroke-width="1.65"/>
+          <use href="#relay-wing"/><use href="#relay-wing" transform="scale(-1 1)"/>
+          <path d="M-4-3.8H2L4-2V3L1 4H-3L-4 2Z" fill="url(#relay-hull)" stroke="#453338" stroke-width=".55"/>
+          <path d="M-1-3-3-7M2 3 3 6" stroke="#f8dec1" stroke-width="1"/>
+          <path d="M-7-6Q-2-3 .5-9.5Q-3-10-7-6Z" fill="#f5ecda" stroke="#917776" stroke-width=".55"/>
+          <g transform="translate(16 -2)" opacity="0">
+            <animate attributeName="opacity" values="0;1;0" begin="137s" dur="4.8s"/>
+            <circle r="7" fill="url(#link-light)"/><path d="M-6 0H6M0-4V4" stroke="#fff9e9" stroke-width=".8"/>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+</g>
