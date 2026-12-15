@@ -24,15 +24,15 @@
   .interview-stage__underlay[src$="/mars-friends.webp"] {
     filter: saturate(.88) contrast(.91) brightness(1.02);
   }
-  .interview-opening__scene img[src$="/habitat-breakfast/3840.webp"] {
+  .interview-opening__scene img[src*="/habitat-breakfast/"][src$=".webp"] {
     filter: saturate(.84) contrast(.91) brightness(1.02);
   }
   .interview-stage__underlay[src$="/earth-kitchen.webp"],
-  .interview-opening__scene img[src$="/seattle-breakfast/3840.webp"] {
+  .interview-opening__scene img[src*="/seattle-breakfast/"][src$=".webp"] {
     filter: saturate(.9) contrast(.95);
   }
-  .interview-opening__scene img[src$="/residents-cooperative/3840.webp"],
-  .interview-opening__scene img[src$="/interview-desk/3840.webp"] {
+  .interview-opening__scene img[src*="/residents-cooperative/"][src$=".webp"],
+  .interview-opening__scene img[src*="/interview-desk/"][src$=".webp"] {
     filter: saturate(1.04);
   }
 }

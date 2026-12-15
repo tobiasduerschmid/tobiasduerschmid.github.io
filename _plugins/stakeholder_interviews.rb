@@ -163,6 +163,7 @@ module StakeholderInterviews
         still = File.file?(site.in_source_dir(url, '3840.webp')) ? '3840.webp' : 'vector.svg'
         shot = { 'directory' => url, 'still' => "#{url}/#{still}" }
         validate_image(site, "#{id}/#{beat['id']}", 'opening artwork', shot['still'])
+        shot['large'] = "#{url}/6400.webp" if still == '3840.webp' && File.file?(site.in_source_dir(url, '6400.webp'))
         shot['fallback'] = "#{url}/vector.svg" if still != 'vector.svg' && File.file?(site.in_source_dir(url, 'vector.svg'))
         shot['motion'] = "#{url}/motion.svg" if File.file?(site.in_source_dir(url, 'motion.svg'))
         shots[beat.fetch('id')] = shot

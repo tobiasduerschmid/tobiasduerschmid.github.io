@@ -10,33 +10,39 @@ test.beforeEach(async ({page}) => {
   await page.addInitScript(() => Object.defineProperty(document, 'fullscreenEnabled', {value:false}));
 });
 
-for (const viewport of [{width:3840, height:2160}, {width:390, height:844}]) {
-  test(`the Mars briefing loads each 4K painting once, ahead of its scene, and fills the stage at ${viewport.width}px`, async ({page}) => {
-    const url = '/SEBook/interviews/mars-friends/';
-    const requested = [];
-    page.on('request', request => {
-      const path = new URL(request.url()).pathname;
-      if (path.includes('/scenes/opening/')) requested.push(path);
+for (const {viewport, deviceScaleFactor, source} of [
+  {viewport:{width:3840, height:2160}, deviceScaleFactor:1, source:3840},
+  {viewport:{width:390, height:844}, deviceScaleFactor:1, source:3840},
+  {viewport:{width:4096, height:2304}, deviceScaleFactor:1.5, source:6400},
+]) {
+  test.describe(`${deviceScaleFactor}x at ${viewport.width}px`, () => {
+    test.use({viewport, deviceScaleFactor});
+    test(`the Mars briefing loads each ${source === 6400 ? 6 : 4}K painting once, ahead of its scene, and fills the stage at ${viewport.width}px`, async ({page}) => {
+      const url = '/SEBook/interviews/mars-friends/';
+      const requested = [];
+      page.on('request', request => {
+        const path = new URL(request.url()).pathname;
+        if (path.includes('/scenes/opening/')) requested.push(path);
+      });
+      await page.goto(url);
+      const opening = page.getByRole('region', {name:'Opening briefing'});
+      const scene = opening.locator('[data-opening-scene]');
+      const frame = scene.locator('img.interview-opening__set');
+      const {scenario} = await (await page.request.get(url + 'scenario.json')).json();
+      for (const [index, beat] of scenario.opening.beats.entries()) {
+        await expect(opening.getByRole('heading', {name:beat.title})).toBeVisible();
+        await expect.poll(() => frame.evaluate(img => img.complete && img.naturalWidth > 0 &&
+          new URL(img.currentSrc).pathname)).toBe(beat.artwork + `/${source}.webp`);
+        await expect(frame).toHaveCSS('object-fit', 'cover');
+        const area = await scene.boundingBox();
+        expect(area.width).toBeGreaterThanOrEqual(viewport.width - 4);
+        expect(await frame.evaluate(img => [img.naturalWidth, img.naturalHeight])).toEqual([source, source * 9 / 16]);
+        if (index < scenario.opening.beats.length - 1) await opening.getByRole('button', {name:'Next scene'}).click();
+      }
+      expect(requested.filter(path => path.endsWith('.webp')).sort())
+        .toEqual(scenario.opening.beats.map(beat => beat.artwork + `/${source}.webp`).sort());
+      expect(requested.filter(url => url.endsWith('/vector.svg'))).toEqual([]);
     });
-    await page.setViewportSize(viewport);
-    await page.goto(url);
-    const opening = page.getByRole('region', {name:'Opening briefing'});
-    const scene = opening.locator('[data-opening-scene]');
-    const frame = scene.locator('img.interview-opening__set');
-    const {scenario} = await (await page.request.get(url + 'scenario.json')).json();
-    for (const [index, beat] of scenario.opening.beats.entries()) {
-      await expect(opening.getByRole('heading', {name:beat.title})).toBeVisible();
-      await expect.poll(() => frame.evaluate(img => img.complete && img.naturalWidth > 0 &&
-        new URL(img.currentSrc).pathname)).toBe(beat.artwork + '/3840.webp');
-      await expect(frame).toHaveCSS('object-fit', 'cover');
-      const area = await scene.boundingBox();
-      expect(area.width).toBeGreaterThanOrEqual(viewport.width - 4);
-      expect(await frame.evaluate(img => [img.naturalWidth, img.naturalHeight])).toEqual([3840, 2160]);
-      if (index < scenario.opening.beats.length - 1) await opening.getByRole('button', {name:'Next scene'}).click();
-    }
-    expect(requested.filter(path => path.endsWith('/3840.webp')).sort())
-      .toEqual(scenario.opening.beats.map(beat => beat.artwork + '/3840.webp').sort());
-    expect(requested.filter(url => url.endsWith('/vector.svg'))).toEqual([]);
   });
 }
 
@@ -48,7 +54,7 @@ function watchPaintings(page) {
   const paintings = [];
   page.on('request', request => {
     const path = new URL(request.url()).pathname;
-    if (path.endsWith('/3840.webp')) paintings.push(path);
+    if (path.includes('/scenes/opening/') && path.endsWith('.webp')) paintings.push(path);
   });
   return paintings;
 }
@@ -65,7 +71,29 @@ test('skipping the Mars briefing on scene one requests only the first two painti
   expect(paintings).toEqual([first, second]);
 });
 
+test('the 6K painting replaces a window-sized shot when the stage grows', async ({page}) => {
+  await page.setViewportSize({width:1440, height:900});
+  await page.goto(mars);
+  const frame = page.locator('[data-opening-scene] img.interview-opening__set');
+  await expect(frame).toHaveJSProperty('naturalWidth', 3840);
+  await page.setViewportSize({width:5120, height:2880});
+  await expect(frame).toHaveJSProperty('naturalWidth', 6400);
+  await page.getByRole('button', {name:'Next scene'}).click();
+  await expect(frame).toHaveAttribute('src', /habitat-breakfast\/6400\.webp$/);
+});
+
+test('a failed 6K painting retries at 4K before using the vector fallback', async ({page}) => {
+  await page.setViewportSize({width:5120, height:2880});
+  const paintings = watchPaintings(page);
+  await page.route('**/6400.webp', route => route.abort());
+  await page.goto(mars);
+  const frame = page.locator('[data-opening-scene] img.interview-opening__set');
+  await expect(frame).toHaveJSProperty('naturalWidth', 3840);
+  expect(paintings.slice(0, 2)).toEqual([expect.stringMatching(/\/6400\.webp$/), paintings[0].replace('6400.webp', '3840.webp')]);
+});
+
 test('data saver downloads only the 4K scenes the learner visits', async ({page}) => {
+  await page.setViewportSize({width:5120, height:2880});
   const {scenario} = await (await page.request.get(mars + 'scenario.json')).json();
   const [first, second] = scenario.opening.beats;
   await page.addInitScript(() => Object.defineProperty(navigator, 'connection', {value:{saveData:true}}));
