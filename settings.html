@@ -307,7 +307,7 @@ info_nav_title: "My Settings"
             </p>
           </div>
           <div class="setting-control">
-            <select id="setting-narration-speed" data-setting="narrationSpeed" aria-describedby="setting-narration-speed-help">{% include narration-playback-speeds.html %}</select>
+            <select id="setting-narration-speed" data-setting="narrationSpeed" aria-describedby="setting-narration-speed-help"><option value="">Default</option>{% include narration-playback-speeds.html %}</select>
           </div>
         </div>
         <div class="setting-row">
@@ -1383,7 +1383,8 @@ info_nav_title: "My Settings"
     } else if (setting.startsWith('narration')) {
       var narrationChanges = {
         narrationCaptions: { captions: target.checked },
-        narrationSpeed: { speed: Number(target.value) },
+        // Default clears the choice, so each player returns to its own default speed.
+        narrationSpeed: { speed: target.value === '' ? undefined : Number(target.value) },
         narrationFinalCheck: { finalCheckOnly: target.checked },
         narrationCaptionSize: { captionSize: Number(target.value) },
         narrationLandscape: { landscape: target.checked },
@@ -1432,12 +1433,12 @@ info_nav_title: "My Settings"
     setCheckbox('setting-narration-muted', preferences.muted);
     setCheckbox('setting-narration-landscape', preferences.landscape);
     setCheckbox('setting-narration-predictions', preferences.predictions);
-    document.getElementById('setting-narration-speed').value = String(preferences.speed);
+    document.getElementById('setting-narration-speed').value = preferences.speed === null ? '' : String(preferences.speed);
     document.getElementById('setting-narration-caption-size').value = String(preferences.captionSize);
     document.getElementById('setting-narration-motion').value = preferences.motion === null ? 'system' : preferences.motion ? 'animate' : 'still';
     document.getElementById('setting-narration-volume').value = String(Math.round(preferences.volume * 100));
     document.getElementById('setting-narration-volume-value').textContent = Math.round(preferences.volume * 100) + '%';
-  });
+  }, { defaultSpeed: null });
   if (form) {
     form.addEventListener('change', handleChange);
     form.addEventListener('input', function (event) {

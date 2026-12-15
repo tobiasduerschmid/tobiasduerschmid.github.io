@@ -97,7 +97,8 @@ test('Settings edits and Browser storage deletion are reflected in narration pla
   const predictions = page.getByRole('checkbox', { name: 'Narration pause and predict', exact: true });
   const motion = page.getByRole('combobox', { name: 'Narration animation', exact: true });
   await expect(captions).toBeChecked();
-  await expect(speed).toHaveValue('1');
+  // No speed is chosen yet, so each player keeps its own default.
+  await expect(speed).toHaveValue('');
   await captions.press('Space');
   await expect(captions).not.toBeChecked();
   await expect(finalCheck).not.toBeChecked();

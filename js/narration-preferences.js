@@ -7,12 +7,16 @@
   const speeds = [0.5, 0.75, 1, 1.25, 1.5, 2];
   const captionSizes = [1, 1.25, 1.5, 2];
   const listeners = new Set();
+  // Cookies from before a speed could stay unset always held one, so a 1 in
+  // them was that default rather than a choice. Newer cookies carry a format.
+  const format = 2;
 
   function normalize(value) {
+    const legacy = value?.format !== format;
     return {
       captions: typeof value?.captions === 'boolean' ? value.captions : true,
       // Leave speed unset until chosen, even when saving another preference.
-      speed: speeds.includes(value?.speed) ? value.speed : undefined,
+      speed: speeds.includes(value?.speed) && !(legacy && value.speed === 1) ? value.speed : undefined,
       finalCheckOnly: value?.finalCheckOnly === true,
       captionSize: captionSizes.includes(value?.captionSize) ? value.captionSize : 1,
       landscape: typeof value?.landscape === 'boolean' ? value.landscape : true,
@@ -57,8 +61,8 @@
 
   function set(changes) {
     refresh();
-    const next = normalize({ ...current, ...changes });
-    const value = encodeURIComponent(JSON.stringify(next));
+    const next = normalize({ ...current, ...changes, format });
+    const value = encodeURIComponent(JSON.stringify({ format, ...next }));
     try {
       document.cookie = `${key}=${value}; Max-Age=31536000; Path=/; SameSite=Lax`
         + (location.protocol === 'https:' ? '; Secure' : '');
@@ -68,9 +72,13 @@
     return lastCookie === value;
   }
 
+  /**
+   * Hear the preferences now and on every change. Until a speed is chosen, a player hears its
+   * own `defaultSpeed` (1 if it names none); a `defaultSpeed` of null hears that none is chosen.
+   */
   function subscribe(listener, {defaultSpeed} = {}) {
     refresh();
-    const fallback = speeds.includes(defaultSpeed) ? defaultSpeed : 1;
+    const fallback = defaultSpeed === null ? null : speeds.includes(defaultSpeed) ? defaultSpeed : 1;
     const notify = preferences => listener({ ...preferences, speed: preferences.speed ?? fallback });
     listeners.add(notify);
     notify(current);

@@ -173,8 +173,14 @@ function checkCasting(person) {
   }
 }
 
+// The speeds every narration player offers (_includes/narration-playback-speeds.html).
+export const playbackSpeeds = Object.freeze([0.5, 0.75, 1, 1.25, 1.5, 2]);
+
 export function indexScenario(scenario) {
   requireText(scenario, ['id', 'title', 'brief'], 'Scenario');
+  if (scenario.dialogueSpeed !== undefined && !playbackSpeeds.includes(scenario.dialogueSpeed)) {
+    throw new Error('Scenario dialogueSpeed must be one of ' + playbackSpeeds.join(', '));
+  }
   if (!scenario.stakeholders?.length) throw new Error('Add at least one stakeholder');
   const people = new Set();
   const ids = new Set(['intro','repeat']);

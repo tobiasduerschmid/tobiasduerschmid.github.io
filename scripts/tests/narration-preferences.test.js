@@ -81,6 +81,36 @@ test('saving captions leaves each player’s speed default intact until a speed 
   assert.equal(dialogue, 1);
 });
 
+test('a 1x speed from a cookie saved before speeds could stay unset is that old default, not a choice', () => {
+  // Every save used to write the speed, chosen or not.
+  const old = { captions: false, speed: 1, finalCheckOnly: false, volume: 1, muted: true };
+  const dialogueSpeed = cookie => {
+    let speed;
+    preferencePage(cookie).preferences.subscribe(value => { speed = value.speed; }, { defaultSpeed: 1.25 });
+    return speed;
+  };
+  assert.equal(dialogueSpeed(encode(old)), 1.25);
+  assert.equal(dialogueSpeed(encode({ ...old, speed: 1.5 })), 1.5, 'any other old speed was chosen');
+  const page = preferencePage(encode(old));
+  assert.deepEqual(page.current, { ...expected(false, 1), muted: true }, 'the rest of the old cookie still applies');
+  page.preferences.set({ speed: 1 });
+  assert.equal(dialogueSpeed(page.stored), 1, 'a 1x chosen now is kept');
+  page.preferences.set({ captions: true });
+  assert.equal(dialogueSpeed(page.stored), 1, 'and survives saving another preference');
+});
+
+test('a settings page can show that no speed is chosen, and clearing a choice restores each default', () => {
+  const page = preferencePage();
+  const chosen = [];
+  page.preferences.subscribe(value => chosen.push(value.speed), { defaultSpeed: null });
+  assert.deepEqual(chosen, [null]);
+  page.preferences.set({ speed: 1 });
+  page.preferences.set({ speed: undefined });
+  assert.deepEqual(chosen, [null, 1, null]);
+  assert.equal(JSON.parse(decodeURIComponent(page.stored)).speed, undefined, 'the saved cookie holds no speed');
+  assert.equal(page.current.speed, 1, 'a player without a default of its own plays at 1x');
+});
+
 test('subscribers share changes, including when the script is included by multiple players', () => {
   const page = preferencePage();
   const second = [];

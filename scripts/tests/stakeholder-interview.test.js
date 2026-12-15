@@ -286,6 +286,19 @@ test('every authored face can be built with the current SE Gym catalog', () => {
   }
 });
 
+test('a scenario may name a dialogue speed that every narration player offers', async () => {
+  const {Interview} = await model;
+  const scenario = clinic();
+  for (const speed of [0.5, 1, 1.25, 2]) {
+    scenario.dialogueSpeed = speed;
+    assert.doesNotThrow(() => new Interview(scenario));
+  }
+  for (const speed of [1.2, '1.25', 3, 0]) {
+    scenario.dialogueSpeed = speed;
+    assert.throws(() => new Interview(scenario), /dialogueSpeed/, String(speed));
+  }
+});
+
 test('an optional actor direction is checked for introductions and individual replies', async () => {
   const {Interview} = await model;
   for (const field of ['introEmotion', 'emotion']) {

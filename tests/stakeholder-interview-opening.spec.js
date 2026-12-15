@@ -350,6 +350,34 @@ test('Mars Friends defaults to a 1× briefing and 1.25× dialogue until the stud
   await expect(speed).toHaveValue('1');
 });
 
+test('a learner whose saved preferences predate the dialogue default still hears Mars dialogue at 1.25×', async ({page, context, baseURL}) => {
+  // Saving any narration preference used to store 1× along with it.
+  const saved = {captions:true, speed:1, finalCheckOnly:false, captionSize:1, landscape:true, predictions:true, motion:null, volume:1, muted:false};
+  await context.addCookies([{name:'sebook-narration-preferences', value:encodeURIComponent(JSON.stringify(saved)), url:baseURL}]);
+  const {opening} = await firstVisit(page, mars);
+  await expect(opening.getByLabel('Playback speed')).toHaveValue('1');
+  await opening.getByRole('button', {name:'Skip to interviews'}).click();
+  const stage = page.getByRole('region', {name:'Stakeholder reply'});
+  await expect(stage.getByLabel('Playback speed')).toHaveValue('1.25');
+  await expect(stage.locator('audio')).toHaveJSProperty('playbackRate', 1.25);
+});
+
+test('choosing 1× in My Settings plays Mars dialogue at 1×, and Default returns it to 1.25×', async ({page}) => {
+  await page.goto('/settings/');
+  const setting = page.getByRole('combobox', {name:'Narration playback speed', exact:true});
+  await expect(setting).toHaveValue('');
+  await setting.selectOption('1');
+  const {opening} = await firstVisit(page, mars);
+  await opening.getByRole('button', {name:'Skip to interviews'}).click();
+  const stage = page.getByRole('region', {name:'Stakeholder reply'});
+  await expect(stage.getByLabel('Playback speed')).toHaveValue('1');
+  await page.goto('/settings/');
+  await expect(setting).toHaveValue('1');
+  await setting.selectOption('');
+  await page.goto(mars);
+  await expect(page.getByRole('region', {name:'Stakeholder reply'}).getByLabel('Playback speed')).toHaveValue('1.25');
+});
+
 test('the opening is user-started, captioned against each recording, and hands off to the first greeting', async ({ page }) => {
   const { opening, audio, beats, clips, requests } = await firstVisit(page);
   await expect(cast(page)).toBeHidden();
