@@ -172,6 +172,8 @@ test('every gesture is one an arm can make: the elbow bends within comfort, the 
       const [{ start, at, end, sides }] = actions;
       const [side] = sides;
       const label = [actor.id, name, lead, compact ? 'in a shallow frame' : ''].join(' ').trim();
+      // A shrug in a wide frame opens the forearms to the sides. Everything else folds them in.
+      const opens = { ...gesture, ...(compact && gesture.near) }.arm?.[1] > 0;
       const frame = time => armsAt(rig, actions, time, { relaxed: .57 });
       for (const arm of ['right', 'left']) {
         assert.deepEqual(frame(start - .01)[arm], rig.REST[arm], label + ' starts from rest');
@@ -186,7 +188,7 @@ test('every gesture is one an arm can make: the elbow bends within comfort, the 
           const arm = armOf(rig, pose, moving);
           // Both arms are measured in the same local frame. On either side the
           // forearm must fold toward the midline throughout the lift and return.
-          assert.ok(arm.wrist[0] <= arm.elbow[0], when + ' swings the forearm outward');
+          if (!opens) assert.ok(arm.wrist[0] <= arm.elbow[0], when + ' swings the forearm outward');
           assert.ok(arm.bend <= COMFORTABLE_BEND, when + ' bends the elbow ' + arm.bend.toFixed(1) + ' degrees');
           for (const joint of [0, 1]) assert.ok(Math.abs(pose[moving][joint] - previous[moving][joint]) < 4, when);
           assert.ok(pose[moving + 'Depth'] >= 0 && pose[moving + 'Depth'] <= .42 && pose[moving + 'Roll'] >= 0 && pose[moving + 'Roll'] <= 1, when);

@@ -6,7 +6,8 @@ import { indexTip } from '../song-video/hand-rig.mjs';
  * For a contact, solve for the person's own landmark instead (portrait-arms.mjs).
  *
  *   arm     shoulder and forearm turns from hanging, in degrees. The elbow comes away from
- *           the ribs a little as the forearm folds inward, so the second turn stays negative.
+ *           the ribs a little as the forearm folds inward, so the second turn is negative.
+ *           Only a shrug opens the forearm to the side, with a positive second turn.
  *   touch   a point the fingertips or palm come to (portrait-build.mjs)
  *   depth   how much of the forearm's length is lost to perspective
  *   lift    upper arm foreshortening in units of the cast's standard forward lift
@@ -38,9 +39,11 @@ export const gestureLibrary = Object.freeze({
     near: { arm: [27, -168], lift: 1 } },
   reassure: { arm: [29, -159], depth: .1, lift: 1, dir: -102, shape: 'open', turn: .9, grip: .29, hold: 1.4,
     near: { arm: [24, -161] } },
-  // Leave a little daylight between the hands even when both come up together.
-  shrug:  { arm: [25, -132], depth: .16, lift: .36, dir: -122, shape: 'open', turn: .7, grip: .42, hold: .85, both: true, shoulders: 1,
-    near: { arm: [22, -140], lift: .78, depth: .2, dir: -119 } },
+  // Both palms open up and out to the sides, the elbows near the waist and the shoulders up.
+  // A shallow frame has no room beside the speaker: the palms come up in front of the chest,
+  // turned up and leaving daylight between the hands.
+  shrug:  { arm: [2, 122], depth: .16, lift: .12, dir: -24, shape: 'open', turn: .78, grip: .3, hold: .85, both: true, shoulders: 1,
+    near: { arm: [22, -140], lift: .78, depth: .2, dir: -120, turn: .62, grip: .42 } },
   chest:  { touch: 'heart', palm: 11, depth: .1, lift: .6, dir: -150, shape: 'flat', grip: .06, hold: 1.8 },
   temple: { touch: 'temple', tip: true, depth: .045, lift: 1.65, dir: -119, shape: 'point', grip: 0, hold: 1.2, elbow: 'out' },
 });

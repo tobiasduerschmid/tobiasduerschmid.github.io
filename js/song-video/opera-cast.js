@@ -2259,11 +2259,13 @@
     // then at the elbow; the hand at the wrist, holding what it holds
     // between its parts behind and in front (or behind them all).
     const arm = (side) => {
-      const root = svg('g', { transform: side < 0 ? MIRROR : '', 'data-testid': `oc-arm-${side < 0 ? 'left' : 'right'}` }, arms);
+      // Each arm's groups name the picture's side they hang on, wherever a pose moves them.
+      const pictureSide = side < 0 ? 'left' : 'right';
+      const root = svg('g', { transform: side < 0 ? MIRROR : '', 'data-side': pictureSide, 'data-testid': `oc-arm-${pictureSide}` }, arms);
       // Like the sheriff in Design It In: upper sleeves emerge beneath
       // the garment; forearms and hands remain in front. The shoulder and
       // axilla stay attached while the sleeve's distal end follows the bone.
-      const shoulder = svg('g', { transform: side < 0 ? MIRROR : '' }, upperArms);
+      const shoulder = svg('g', { transform: side < 0 ? MIRROR : '', 'data-side': pictureSide }, upperArms);
       const fabric = costume.undershirt ? paint.sleeve : paint.top;
       const sleevePaintId = id('upper-fabric');
       svg('linearGradient', { id: sleevePaintId, href: fabric.slice(4, -1), gradientTransform: side < 0 ? MIRROR : '' }, defs);

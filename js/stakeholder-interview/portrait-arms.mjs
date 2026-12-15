@@ -321,7 +321,8 @@ export function armsAt(cast, actions, time, { relaxed, drift = 0, accent = 0 }) 
       for (const { at: stress, size } of action.beats) beat += size * pulse(time - stress + .04, .13, .36);
       if (action.counts) for (const cue of action.counts) beat += .7 * pulse(time - cue.at - .03, .12, .3);
       const settle = target.touch ? 0 : glide((time - at - lag) / 1.2);
-      moveArm(cast, arm, target, up, down, w, 4 * beat + 3 * settle);
+      // A beat or a settle lowers the forearm, which turns it back toward hanging from either side.
+      moveArm(cast, arm, target, up, down, w, (target.fore > 0 ? -1 : 1) * (4 * beat + 3 * settle));
       // The fingers open as the hand arrives and close again on the way down, before they relax:
       // loosely for a hand drawn in to the body, more for one that made a point.
       const curl = pulse(down - .69, .49, .31);

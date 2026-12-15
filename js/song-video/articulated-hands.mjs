@@ -26,15 +26,15 @@ function furrow(layer, d, opacity) {
   svg('path', { d, fill:'var(--oc-hand-shade, #56241b)', opacity }, layer);
 }
 
-function anatomy({ defs, prefix, gradient, halo }) {
-  const group = name => svg('g', { id: prefix + name }, defs);
+function anatomy({ defs, prefix, id, gradient, halo }) {
+  const group = name => svg('g', { id: id(name) }, defs);
   const shade = halo('hand-shade', 'var(--oc-hand-shade, var(--hero-face-edge-ink))');
   const light = halo('hand-light', 'var(--oc-hand-light, var(--hero-skin-highlight))');
   const flush = halo('hand-flush', 'var(--oc-hand-flush)');
   const rim = halo('hand-rim', 'var(--oc-hand-rim, var(--hero-skin-highlight))');
   // Break up the colour at two scales. The pattern is stable in hand
   // coordinates, so it doesn't sparkle when a recording is paused or scrubbed.
-  const pores = svg('pattern', { id: prefix + 'pores', patternUnits: 'userSpaceOnUse', width: 7, height: 7 }, defs);
+  const pores = svg('pattern', { id: id('pores'), patternUnits: 'userSpaceOnUse', width: 7, height: 7 }, defs);
   for (const [seed, color, size, density, opacity] of [
     [11, 'var(--oc-hand-flush)', .48, 48, .068], [97, 'var(--oc-hand-light, #fff4cd)', .37, 76, .064],
     [43, 'var(--oc-hand-rim, #fce3b8)', .095, 456, .079], [127, 'var(--oc-hand-shade, #401c11)', .1, 438, .061],
@@ -115,7 +115,7 @@ function anatomy({ defs, prefix, gradient, halo }) {
       [start,'white',0], [start+.26*(end-start),'white',.09],
       [start+.74*(end-start),'white',.89], [end,'white',1],
     ]);
-    const mask = svg('mask',{id:prefix+name,maskContentUnits:'objectBoundingBox'},defs);
+    const mask = svg('mask',{id:id(name),maskContentUnits:'objectBoundingBox'},defs);
     svg('rect',{width:1,height:1,fill},mask);
     return 'url(#'+mask.id+')';
   }

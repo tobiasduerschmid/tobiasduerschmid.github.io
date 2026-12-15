@@ -65,6 +65,8 @@ function mixPose(from, to, u, opening = false) {
 const gestures = new Map(interviewGestures.map(name => [name, armGesture(cast,name)]));
 
 const smooth = u => (u <= 0 || u >= 1 ? 0 : Math.sin(Math.PI * u) ** 2);
+// Two feelings the face would show alike. A settle carries a fresh copy of the feeling it leaves.
+const sameFeeling = (a, b) => ['face', 'strength', 'also', 'alsoStrength'].every(part => a?.[part] === b?.[part]);
 const hash = n => { const x = Math.sin(n * 12.9898) * 43758.5453; return x - Math.floor(x); };
 /** A slow wander between -1 and 1 around `period` seconds, from three unrelated periods so it never visibly repeats. */
 const wander = (t, period, phase) => (Math.sin(2 * Math.PI * t / period + phase)
@@ -371,7 +373,7 @@ export function createPortrait(host, audio) {
     const name = feeling.face;
     // A face already turning this way carries on, unless it was still waiting and is now wanted at once.
     const waiting = queued && queued.at > performance.now();
-    const same = target && ['face', 'strength', 'also', 'alsoStrength', 'after'].every(part => feeling[part] === target[part]);
+    const same = target && sameFeeling(feeling, target) && sameFeeling(feeling.after, target.after);
     if (!figure || (same && !immediate && !(waiting && !wait))) return;
     target = feeling;
     const goal = feeling.after ? afterReply(expressionStyle, feeling.after) : feelingPose(expressionStyle, feeling);
@@ -745,11 +747,13 @@ export function createPortrait(host, audio) {
       // The feeling on the face takes the eyes with it: down on a hard line, aside on a doubt.
       watching = eyeTrack(() => ({ look: shownMood.glance, down: shownMood.gaze }),
         { seed: phase, listening: true, blink: traitsOf(expressionStyle).blink, gaze: traitsOf(expressionStyle).gaze });
+      // The figure reads this mark as it is built: a painted portrait's body
+      // breathes under the shirt and keeps its neck seated in the collar.
+      if (actor.material) svg.dataset.portraitMaterial = actor.id;
       figure = cast.buildFigure(svg, body, role, typeof actor.face === 'string' ? actor.face : undefined);
       faces.dress(figure, appearance);
       detailWardrobe(svg, actor);
       fitCollar(svg);
-      if (actor.material) svg.dataset.portraitMaterial = actor.id;
       headPose = null;
       articulate = null;
       finishPortrait(svg, actor, anatomy, figure).then(animate => {
@@ -773,7 +777,9 @@ export function createPortrait(host, audio) {
     else if (!handover || handover.recorded) handOver(ambient);
     pose(cast.REST, 0, 0, 0);
     text = reply;
-    gesture = closeUp ? move : gestures.get(move ?? 'chest');
+    // A song's stage figure plays one of its own gestures: the first one named, or else its chest.
+    const named = [move].flat().map(cue => cue?.name ?? cue).find(name => gestures.has(name));
+    gesture = closeUp ? move : gestures.get(named ?? 'chest');
     duration = undefined;
     words = [];
     voice = voiceTrack(expression.rhythm);

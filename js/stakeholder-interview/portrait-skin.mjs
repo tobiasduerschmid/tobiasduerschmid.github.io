@@ -7,6 +7,14 @@
 const hex = ([r, g, b]) => '#' + [r, g, b].map(v => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, '0')).join('');
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 const luminance = ([r, g, b]) => .2126 * r + .7152 * g + .0722 * b;
+const channel = v => { const u = Math.max(0, v) / 255; return u <= .04045 ? u / 12.92 : ((u + .055) / 1.055) ** 2.4; };
+/** The share of light a colour reflects, 0 to 1. */
+const linear = ([r, g, b]) => .2126 * channel(r) + .7152 * channel(g) + .0722 * channel(b);
+// How much lighter a hand is drawn than the face's mid-tone: its back faces the lamp more
+// squarely than a cheek does.
+const TONE_GAIN = 1.1;
+// The reflectance at which a highlight takes its full warm colour.
+const REFLECT_FULL = .3;
 
 /** Average a patch large enough that a freckle cannot tint the whole hand. */
 function patch(context, image, map, x, y, side, illuminate) {
@@ -54,8 +62,14 @@ export function skinTones(image, map, illuminate = () => {}) {
     const cheeks = map.pupils.map(x => read(x, .61));
     const high = map.pupils.map(x => read(x, .41));
     const low = map.pupils.map((x, i) => read(x + .63 * (map.cheeks[i] - x), .48));
+    // The face's own mid-tone: the middle half of many patches across both cheeks below the
+    // cheekbones, so neither a cheekbone's sheen nor the shadow under it decides this skin's colour.
+    const spread = map.pupils.flatMap((x, i) => [0, .3, .6].flatMap(across => [.56, .66, .76]
+      .map(down => read(x + across * (map.cheeks[i] - x), down)))).filter(Boolean)
+      .sort((a, b) => luminance(a) - luminance(b));
+    const middle = spread.slice(Math.floor(spread.length / 4), Math.ceil(3 * spread.length / 4));
     canvas.width = 0;
-    if (cheeks.some(cheek => !cheek)) return null;
+    if (cheeks.some(cheek => !cheek) || !middle.length) return null;
     const [left, right] = cheeks;
     const fromRight = luminance(right) >= luminance(left);
     const [lit, shaded] = fromRight ? [right, left] : [left, right];
@@ -63,12 +77,18 @@ export function skinTones(image, map, illuminate = () => {}) {
     const contrast = Math.min(1, 3.5 * (luminance(lit) - luminance(shaded)) / Math.max(1, luminance(lit)));
     const peak = high.reduce((a, b) => b && luminance(b) > luminance(a) ? b : a, lit);
     const side = low[fromRight ? 0 : 1] ?? shaded;
-    const tone = mix(mix(lit, shaded, .37), peak, .22);
+    const skin = middle.reduce((sum, colour) => sum.map((v, c) => v + colour[c] / middle.length), [0, 0, 0]);
+    // A hand's lit side catches more light than a cheek turned from the lamp.
+    const tone = skin.map(v => v * TONE_GAIN);
+    // Light adds to skin in proportion to what the skin reflects: the same lamp leaves a darker
+    // highlight on darker skin. Scale the highlights' colour by that, so no hand outshines its face.
+    const reflect = Math.min(1, Math.max(.35, linear(tone) / REFLECT_FULL));
     return {
       tone: hex(tone),
+      // The pads and lights carry the face's own sheen, as bright as it shows on the cheekbone.
       pad: hex(mix(peak, tone, .32)),
-      light: hex(mix(peak, [255, 212, 162], .31)),
-      rim: hex(mix(peak, [255, 238, 208], .69)),
+      light: hex(mix(peak, [255, 212, 162], .31 * reflect)),
+      rim: hex(mix(peak, [255, 238, 208], .69 * reflect)),
       mid: hex(mix(shaded, side, .62)),
       // Blood shows through at the knuckles, the fingertips and the heel of the palm.
       flush: hex([tone[0] * 1.06, tone[1] * .7, tone[2] * .45]),

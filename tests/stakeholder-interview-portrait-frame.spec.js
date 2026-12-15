@@ -78,6 +78,34 @@ test('an extended Mars hand is about four fifths as long as the head is tall', a
   }
 });
 
+test('each painted speaker keeps the neck seated in the collar as the head nods and tilts, and breathes under the shirt', async ({page}) => {
+  const first = await marsPortrait(page);
+  for (const speaker of ['Noor','Val','Ari']) {
+    const portrait = speaker === 'Noor' ? first : await selectMarsPortrait(page, speaker);
+    await expect(portraitArtwork(page).locator('[data-portrait-neck]')).toBeAttached();
+    const poses = await portrait.evaluate(({actor}) => {
+      const {REST} = window.OperaCast;
+      const art = actor.arms.left.hand.ownerDocument;
+      const box = selector => {
+        const {left, top, width, height} = art.querySelector(selector).getBoundingClientRect();
+        return {left, top, width, height};
+      };
+      return [{}, {nod:1.6, tilt:3}, {nod:-1.2, tilt:-3}, {breath:-1}, {breath:1}].map(change => {
+        actor.pose({...REST, ...change}, 0, 0, 0);
+        return {neck:box('[data-portrait-neck]'), eyes:box('[data-hero-slot="eye-shape"]'), shirt:box('.oc-top-layer')};
+      });
+    });
+    const [rest, down, up, exhaled, inhaled] = poses;
+    for (const [label, pose] of [['nodding down', down], ['lifting the chin', up]]) {
+      expect(Math.abs(pose.eyes.top - rest.eyes.top), speaker + ' moves the head ' + label).toBeGreaterThan(1);
+      for (const side of ['left', 'top', 'width', 'height']) {
+        expect(pose.neck[side], speaker + ' keeps the neck ' + side + ' ' + label).toBeCloseTo(rest.neck[side], 1);
+      }
+    }
+    expect(inhaled.shirt.width, speaker + ' fills the shirt on a breath in').toBeGreaterThan(exhaled.shirt.width + .5);
+  }
+});
+
 test('both hands match the painted cheeks and catch light from the scene’s bright side', async ({page}) => {
   await page.emulateMedia({reducedMotion:'reduce'});
   const first = await marsPortrait(page);
@@ -108,11 +136,143 @@ test('both hands match the painted cheeks and catch light from the scene’s bri
       for (const channel of ['r','g','b']) {
         expect(Math.abs(skin[channel] - cheeks[channel]), label + ' ' + channel).toBeLessThan(25);
       }
+      // Seen as the eye sees lightness, a hand is the same skin as its face, on dark skin too.
+      expect(Math.abs(lightness(skin) / lightness(cheeks) - 1), label + ' lightness').toBeLessThan(.1);
       expect(skin.light, label + ' highlights').toBeGreaterThan(cheeks.light - 19);
       expect(skin.light - skin.dark, label + ' contrast').toBeGreaterThan(.5 * (cheeks.light - cheeks.dark));
     }
   }
 });
+
+test('each speaker’s clothing catches the scene’s light on the side it comes from', async ({page}) => {
+  await page.emulateMedia({reducedMotion:'reduce'});
+  const first = await marsPortrait(page);
+  const frame = page.getByTitle('Stakeholder portrait', {exact: true});
+  for (const speaker of ['Noor', 'Val', 'Ari']) {
+    const portrait = speaker === 'Noor' ? first : await selectMarsPortrait(page, speaker);
+    await expect(portraitArtwork(page).getByTestId('song-hero-head').locator('[data-portrait-lines]')).toBeAttached();
+    // Both arms hang at rest, mirror images of each other: only the light falls on them differently.
+    await portrait.evaluate(({actor}) => actor.pose(window.OperaCast.REST, 0, 0, 0));
+    const png = await frame.screenshot({scale:'css'});
+    const sleeves = await frame.evaluate(readSleeves, png.toString('base64'));
+    // As for the hands: the station window is on the left, the habitat sun and kitchen lamp on the right.
+    const [lit, far] = speaker === 'Val' ? ['left', 'right'] : ['right', 'left'];
+    expect(sleeves[lit] - sleeves[far], speaker + ' sleeve edge towards the light').toBeGreaterThan(SLEEVE_EDGE_CONTRAST);
+  }
+});
+
+// Light every rig with a colour no cloth, skin or scenery here has, from one side and then the other.
+for (const [lit, far, offset] of [['right', 'left', 1.4], ['left', 'right', -1.4]]) {
+  test(`a flight jacket’s shoulder takes the colour of a light from the ${lit}`, async ({page}) => {
+    await page.route('**/SEBook/interviews/mars-friends/scenario.json', async route => {
+      const response = await route.fetch();
+      const built = await response.json();
+      for (const rig of Object.values(built.lighting)) if (rig.rim) rig.rim = {...rig.rim, color:'#00ff00', offset};
+      await route.fulfill({response, json:built});
+    });
+    const portrait = await marsPortrait(page);
+    await expect(portraitArtwork(page).getByTestId('song-hero-head').locator('[data-portrait-lines]')).toBeAttached();
+    await portrait.evaluate(({actor}) => actor.pose(window.OperaCast.REST, 0, 0, 0));
+    const frame = page.getByTitle('Stakeholder portrait', {exact: true});
+    const png = await frame.screenshot({scale:'css'});
+    const green = await frame.evaluate(readShoulders, png.toString('base64'));
+    expect(green[lit] - green[far], 'Noor’s ' + lit + ' shoulder').toBeGreaterThan(SHOULDER_TINT);
+  });
+}
+
+test('a hand takes the face’s middle tone, not the sheen on a cheekbone, and darker skin gets darker highlights', async ({page}) => {
+  await page.goto('/SEBook/interviews/mars-friends/');
+  const read = await page.evaluate(async () => {
+    const {skinTones} = await import('/js/stakeholder-interview/portrait-skin.mjs');
+    // A plain painted face: skin of one colour, with or without a bright sheen across the
+    // cheekbones, from a third to half of the way from the eyes down to the mouth.
+    const map = {width:200, height:200, eyes:70, mouth:130, pupils:[70, 130], cheeks:[45, 155]};
+    const face = (skin, sheen) => {
+      const canvas = Object.assign(document.createElement('canvas'), {width:200, height:200});
+      const context = canvas.getContext('2d');
+      context.fillStyle = skin;
+      context.fillRect(0, 0, 200, 200);
+      if (sheen) {
+        context.fillStyle = sheen;
+        for (const x of map.pupils) context.fillRect(x - 14, 88, 28, 12);
+      }
+      return skinTones(canvas, map);
+    };
+    return {plain:face('#7a4a32'), sheen:face('#7a4a32', '#d8a888'), light:face('#d8a07f')};
+  });
+  const lightnessOf = hex => lightness({r:parseInt(hex.slice(1, 3), 16), g:parseInt(hex.slice(3, 5), 16), b:parseInt(hex.slice(5, 7), 16)});
+  expect(Math.abs(lightnessOf(read.sheen.tone) - lightnessOf(read.plain.tone)), 'the sheen leaves the skin colour alone').toBeLessThan(1);
+  expect(lightnessOf(read.sheen.light), 'and shows in the highlights').toBeGreaterThan(lightnessOf(read.plain.light) + 5);
+  // The same light on darker skin: the rim stays relatively darker, not the same near-white.
+  expect(lightnessOf(read.plain.rim) / lightnessOf(read.light.rim), 'a darker rim on darker skin').toBeLessThan(.9);
+});
+
+/** CIE lightness (0 to 100) of a mean sRGB colour. */
+function lightness({r, g, b}) {
+  const linear = v => { const u = v / 255; return u <= .04045 ? u / 12.92 : ((u + .055) / 1.055) ** 2.4; };
+  const y = .2126 * linear(r) + .7152 * linear(g) + .0722 * linear(b);
+  return y > .008856 ? 116 * Math.cbrt(y) - 16 : 903.3 * y;
+}
+
+// How much brighter, in 0–255 lightness, the outer edge of the sleeve facing the light is than
+// the same place on the other sleeve: plainly visible, not a rounding difference.
+const SLEEVE_EDGE_CONTRAST = 15;
+
+/** The mean brightness of each upper sleeve's outer edge at rest, at mirrored places, from a picture of the frame. */
+async function readSleeves(iframe, png) {
+  const image = new Image();
+  image.src = 'data:image/png;base64,' + png;
+  await image.decode();
+  const canvas = Object.assign(document.createElement('canvas'), {width:iframe.clientWidth, height:iframe.clientHeight});
+  const context = canvas.getContext('2d');
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  const doc = iframe.contentDocument;
+  const sleeves = {};
+  for (const side of ['left', 'right']) {
+    // Each arm is drawn as the picture's right arm and mirrored onto the left, so one
+    // point in the arm's own frame falls at mirrored places on the two sleeves: here just
+    // inside the outer edge, between the shoulder and the elbow.
+    const m = doc.querySelector(`[data-testid="oc-arm-${side}"]`).getScreenCTM();
+    const unit = Math.hypot(m.a, m.b);
+    const at = new DOMPoint(114.6, 124).matrixTransform(m);
+    const [w, h] = [Math.max(1, Math.round(1.2 * unit)), Math.round(8 * unit)];
+    const {data} = context.getImageData(Math.round(at.x - w / 2), Math.round(at.y - h / 2), w, h);
+    let sum = 0;
+    for (let i = 0; i < data.length; i += 4) sum += .2126 * data[i] + .7152 * data[i + 1] + .0722 * data[i + 2];
+    sleeves[side] = sum / (data.length / 4);
+  }
+  return sleeves;
+}
+
+// How much more green, over the mean of red and blue, a vivid green light leaves on the top of
+// the shoulder facing it than on the other.
+const SHOULDER_TINT = 10;
+
+/** The strongest green over the mean of red and blue along each shoulder's top edge, at mirrored places. */
+async function readShoulders(iframe, png) {
+  const image = new Image();
+  image.src = 'data:image/png;base64,' + png;
+  await image.decode();
+  const canvas = Object.assign(document.createElement('canvas'), {width:iframe.clientWidth, height:iframe.clientHeight});
+  const context = canvas.getContext('2d');
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  // The body's own frame, in which the two shoulders are mirror images about x 80.
+  const m = iframe.contentDocument.querySelector('.oc-top-layer').getScreenCTM();
+  const green = {};
+  for (const [side, x] of [['left', 64], ['right', 96]]) {
+    let strongest = -Infinity;
+    // Down across the edge, from the room above the shoulder into the cloth.
+    for (let y = 78; y <= 88; y += .25) {
+      const at = new DOMPoint(x, y).matrixTransform(m);
+      const {data} = context.getImageData(Math.round(at.x) - 2, Math.round(at.y), 5, 1);
+      let sum = 0;
+      for (let i = 0; i < data.length; i += 4) sum += data[i + 1] - (data[i] + data[i + 2]) / 2;
+      strongest = Math.max(strongest, sum / 5);
+    }
+    green[side] = strongest;
+  }
+  return green;
+}
 
 async function readSkin(iframe, png) {
   const image = new Image();

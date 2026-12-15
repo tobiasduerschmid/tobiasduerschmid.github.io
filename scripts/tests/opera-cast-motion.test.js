@@ -429,6 +429,24 @@ for (const face of ['excited', 'confident']) {
   });
 }
 
+test('a shrug opens both palms up and out to the sides, with the elbows by the waist', async () => {
+  const C = cast();
+  const at = await interviewPose(C, {phase:1, gesture:'shrug'});
+  const peak = at(2);
+  assert.ok(peak.rise > at(5).rise, 'the shoulders come up');
+  for (const side of ['left','right']) {
+    const {wrist: [x, y], elbow} = armOf(C, peak, side);
+    assert.equal(peak[side+'Shape'], 'open', side);
+    assert.ok(x > elbow[0] + 15, side + ' forearm opens to the side: wrist ' + x.toFixed(1) + ', elbow ' + elbow[0].toFixed(1));
+    assert.ok(elbow[1] > C.ELBOW[1] - 6, side + ' elbow stays by the waist');
+    assert.ok(y < elbow[1], side + ' hand rises a little above the elbow');
+    assert.ok(peak[side+'Roll'] > .5 && peak[side+'Roll'] < .95, side + ' palm turns up, seen from above');
+  }
+  // Each beat or settle lowers the hands a little, never lifts them.
+  const settled = armOf(C, at(2.9), 'right').wrist[1];
+  assert.ok(settled >= armOf(C, at(2.3), 'right').wrist[1] - .3, 'the open hand settles down, not up');
+});
+
 test('a phone shrug brings both palms up in front of the torso, clear of the scenery and captions', async () => {
   const C = cast();
   const take = {phase:1, gesture:'shrug'};

@@ -942,11 +942,11 @@
   --oc-occlusion: #061123;
 }
 /* A character sheet can give any costume its own cloth: the three body
-   colours from lit to shaded, set on the figure by wardrobe.mjs. */
-.oc-figure[data-cast-body] .oc-top-stop-0 { stop-color: var(--cast-body-0); }
-.oc-figure[data-cast-body] .oc-top-stop-1 { stop-color: var(--cast-body-1); }
-.oc-figure[data-cast-body] .oc-top-stop-2 { stop-color: var(--cast-body-2); }
-
+   colours from lit to shaded, set on the figure by wardrobe.mjs. The sleeves
+   are the same cloth as the body. */
+.oc-figure[data-cast-body] :is(.oc-top-stop-0, .oc-sleeve-stop-0) { stop-color: var(--cast-body-0); }
+.oc-figure[data-cast-body] :is(.oc-top-stop-1, .oc-sleeve-stop-1) { stop-color: var(--cast-body-1); }
+.oc-figure[data-cast-body] :is(.oc-top-stop-2, .oc-sleeve-stop-2) { stop-color: var(--cast-body-2); }
 .oc-figure[data-interview-costume] .oc-ink--cool { stroke-width: .54; stroke-opacity: .5; }
 .oc-figure[data-portrait-material] .oc-hand-outline { stroke-width: .3; stroke-opacity: .34; }
 /* Hands share the actor's palette and the direction of the stage light. */
@@ -978,3 +978,43 @@
 .oc-figure[data-interview-costume] .oc-rib { stroke-width: .32; opacity: .57; }
 .oc-figure[data-interview-costume] .oc-drawstring { stroke: #dfd0b7; }
 .oc-figure[data-interview-costume] .oc-drawstring-shade { stroke: #8d7567; }
+/* Cotton fleece beside a painted face: matte, in the person's own colours, with edges given
+   by light and shade rather than drawn. Stitching is in the cloth's own colour, and the rib
+   knit of the cuffs and hem is the same yarn with a fine rib (wardrobe.mjs) instead of ruled lines. */
+.oc-figure[data-interview-costume="casual-hoodie"] {
+  & .oc-ink--cool { stroke-opacity: 0; }
+  /* The pouch and the hem are the body's own cloth, in its light (wardrobe.mjs). */
+  & :is(.oc-pocket-patch, .oc-rib-band) { fill: var(--oc-garment, var(--oc-cloth)); }
+  & .oc-cuff { fill: var(--oc-cloth); }
+  & .oc-rib { display: none; }
+  /* The sleeve's bunching above the cuff is painted (wardrobe.mjs); only the elbow's bend keeps drawn folds. */
+  & :not(.oc-crook-folds) > :is(.oc-fold, .oc-fold-light) { display: none; }
+  & .oc-topstitch { stroke: var(--oc-cloth-light); opacity: .24; }
+  & .oc-seam-line { opacity: .26; }
+  & .oc-hood-inside { stroke: var(--oc-occlusion); }
+  & .oc-drawstring { stroke: #d3c2a9; }
+  & .oc-drawstring-shade { stroke: #8a7461; }
+  & .oc-eyelet { stroke: #3d2c22; }
+  /* The tips' own ramp carries their light, on the side the scene's light comes from. */
+  & .oc-aglet { fill: var(--oc-aglet, var(--mars-metal)); }
+  & .oc-aglet-shine { display: none; }
+  /* Knit catches little light: a matte cuff, not a satin band. */
+  & .oc-cuff-light-stop-0 { stop-opacity: .16; }
+  & .oc-cuff-light-stop-2 { stop-opacity: .3; }
+}
+/* Nylon twill beside a painted face: matte with a soft sheen, its edges given by light and
+   shade rather than drawn. Stitching, piping, welts and the pen pocket are in the cloth's own
+   colours; the zip's teeth take the light on the scene's bright side (wardrobe-flight-jacket.mjs). */
+.oc-figure[data-interview-costume="flight-crew"] {
+  & .oc-ink--cool { stroke-opacity: 0; }
+  & .oc-topstitch { stroke: var(--oc-cloth-light); opacity: .3; }
+  & .oc-seam-line { opacity: .5; }
+  & .oc-flight-piping { stroke: var(--oc-cloth-light); opacity: .42; }
+  & .oc-piping-shadow { opacity: .3; }
+  & .oc-zip-tape { fill: var(--oc-cloth-shade); opacity: .75; }
+  & .oc-zip-teeth { stroke: var(--oc-zip-teeth, #8c9ba5); stroke-width: .62; }
+  & .oc-zip-teeth--small { stroke: #7d8c96; stroke-width: .5; opacity: .3; }
+  & .oc-welt-band { fill: var(--oc-occlusion); stroke: none; opacity: .62; }
+  & .oc-sleeve-pocket { fill: var(--oc-cloth-light); fill-opacity: .1; stroke: none; }
+  & .oc-sleeve-pocket-flap { fill: var(--oc-cloth-light); fill-opacity: .14; stroke: none; }
+}

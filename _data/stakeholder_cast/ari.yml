@@ -2,6 +2,14 @@
 # A scenario casts him with `character: ari`. The format is described in docs/stakeholder-cast.md.
 thumbnail: /assets/stakeholder-interviews/cast/ari.webp
 costume: casual-hoodie
+# Rust cotton fleece, as the warm evening light in a kitchen shows it: muted, never the stage's orange.
+palette:
+  cloth: '#94492a'
+  light: '#c97a4c'
+  shade: '#5a2816'
+  occlusion: '#2a120a'
+  glint: '#f2b48a'
+  body: ['#b05c33', '#904628', '#62301a']
 face:
   appearance:
     skin: '#d4a183'

@@ -228,7 +228,7 @@ function fitMaterials(head, map, texture, defs, lights, shadeNeck) {
     svg('use', {href:'#' + atlas.id}, tile);
     return 'url(#' + tile.id + ')';
   }
-  const neck = head.closest('.oc-figure').querySelector('[data-mars-neck]');
+  const neck = head.closest('.oc-figure').querySelector('[data-portrait-neck]');
   if (neck) neck.setAttribute('fill', sample('neck', ...map.neck));
   const {blink,speak} = fitFeatures({head, defs, map, prefix, sample, scale, paint, edge});
   // Only retire the stage face when all of its replacements are mounted.
@@ -293,7 +293,7 @@ function fitNeck(figure, map, {neck:{top, chin, base, halfWidth:w}}) {
     svg('rect', {x:400 - 2.1*w, y:top, width:4.2*w, height:base - top, fill:'url(#' + behind.id + ')'}, neck);
   }
   svg('path', {d, fill:'url(#' + form.id + ')'}, neck);
-  svg('path', {d, fill:'none', 'data-mars-neck':'', opacity:.28}, neck);
+  svg('path', {d, fill:'none', 'data-portrait-neck':'', opacity:.28}, neck);
   // Paired sternomastoid muscles taper toward the hollow between the clavicles.
   const ridge = svg('radialGradient', {id:id+'-neck-ridge'}, defs);
   for (const [offset, opacity] of [[0,.19],[.55,.08],[1,0]]) {

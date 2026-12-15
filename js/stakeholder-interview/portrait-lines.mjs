@@ -32,10 +32,10 @@ export function fitLines({ skin, map, scale }) {
   // The two short furrows a frown draws between the brows.
   const knit = creases(layer, [-1, 1].map(side =>
     `M${point(400 + side * 1.7, brow - 3.4)}Q${point(400 + side * 2.7, brow - .6)} ${point(400 + side * 2.1, brow + 2.3)}`).join(''));
-  // Sorrow and worry pull the inner ends of the brows up and together: a short fold
-  // leans in from each toward the middle of the forehead.
-  const ache = creases(layer, [-1, 1].map(side =>
-    `M${point(400 + side * 4.6, brow - .4)}Q${point(400 + side * 3.2, brow - 3.4)} ${point(400 + side * 1.1, brow - 5.2)}`).join(''), .44);
+  // Sorrow and worry lift only the inner ends of the brows. The middle of the forehead gathers
+  // above them in two short folds, arched and rounded at the top, never meeting in a point.
+  const ache = creases(layer, [[6.5, 2.2, 6.4], [4.5, 5.4, 8.4]].map(([half, ends, rise]) =>
+    `M${point(400 - half, brow - ends)}Q${point(400, brow - rise)} ${point(400 + half, brow - ends)}`).join(''), .44);
   // The forehead gathers in short, uneven folds above the raised brows.
   const lift = creases(layer, [6.4, 10.2, 13.1].map((up, i) => {
     const y = brow - up;
