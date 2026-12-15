@@ -261,11 +261,17 @@ export function mountInterview(root, {scenario, cast = {}, lighting = {}, clips 
     const choices = session.choices(session.speaker, {phrase, kind});
     const openLeadIds = new Set(session.leads().map(({turn}) => turn.id));
     const previousScroll = choiceList.scrollTop;
+    // The conversation lists the question it suggests next first. A search lists the closest match instead.
+    const suggested = phrase ? undefined : choices.find(turn => !session.heard.has(turn.id));
     choiceList.replaceChildren(...choices.map((turn, index) => {
       const choice = button(turn.label, () => ask(turn, index));
       choice.dataset.turn = turn.id;
       if (session.heard.has(turn.id)) choice.append(element('small', 'Asked'));
-      else if (openLeadIds.has(turn.id)) choice.setAttribute('aria-describedby', 'interview-open-lead');
+      else if (openLeadIds.has(turn.id)) toggleControlDescription(choice, 'interview-open-lead', true);
+      if (turn === suggested) {
+        choice.dataset.suggested = '';
+        toggleControlDescription(choice, 'interview-next-question', true);
+      }
       return choice;
     }));
     choiceList.scrollTop = previousScroll;

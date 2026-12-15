@@ -178,3 +178,21 @@ test('reset clears asked questions and dependent leads across reloads while keep
     await expect(notes).toHaveText('Ask about rehearsals.');
   }
 });
+
+test('the question the conversation lists first is announced as the suggested next one, and a search suggests nothing', async ({page}) => {
+  const {choices, search, transcript, byId} = await openConcert(page);
+  const suggested = /Suggested next question\./;
+  const buttons = choices.getByRole('button');
+  await expect(buttons.first()).toHaveAccessibleDescription(suggested);
+  await expect(buttons.nth(1)).not.toHaveAccessibleDescription(suggested);
+  // Asking it moves the suggestion to the question the reply opens up next.
+  const first = await buttons.first().textContent();
+  await buttons.first().click();
+  await expect(transcript).not.toBeEmpty();
+  await expect(buttons.first()).not.toHaveText(first);
+  await expect(buttons.first()).toHaveAccessibleDescription(suggested);
+  await expect(choices.getByRole('button', {name: first})).not.toHaveAccessibleDescription(suggested);
+  // A search orders the list by how well each line matches, which is no suggestion.
+  await search.fill([...byId.values()][0].label);
+  await expect(buttons.first()).not.toHaveAccessibleDescription(suggested);
+});

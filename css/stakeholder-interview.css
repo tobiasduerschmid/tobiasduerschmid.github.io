@@ -214,7 +214,9 @@ html body.interview-page .interview a.interview-exit:is(:hover,:focus-visible) {
 .interview-choices {
   display: grid; align-content: start; grid-auto-rows: max-content; gap: .32em;
   height: 15.75em; overflow: auto; overflow-wrap: anywhere;
-  padding: .18em; margin: .32em -.18em 0; scrollbar-gutter: stable;
+  /* Room inside the scroller for the suggested question's glow, which a question scrolled
+     to an edge of the list keeps too. */
+  padding: .5em; margin: 0 -.5em .32em; scroll-padding-block: .5em; scrollbar-gutter: stable;
   scrollbar-color: var(--sebook-button-border) var(--sebook-surface-band);
 }
 .interview-choices:focus-visible { outline-offset: -2px; }
@@ -235,6 +237,21 @@ html body.interview-page .interview a.interview-exit:is(:hover,:focus-visible) {
   .interview-choices button[aria-describedby~="interview-open-lead"]::before {
     forced-color-adjust: none; border-color: ButtonText; background-color: ButtonText;
   }
+}
+/* The question the conversation suggests next glows in UCLA gold: a soft halo outside the
+   button, apart from the crisp inset focus ring, around an edge that holds 3:1 on either theme. */
+.interview-choices button[data-suggested] {
+  border-color: var(--sebook-gold-dark);
+  box-shadow: 0 0 0 1.5px var(--sebook-gold-dark), 0 0 .2em .14em var(--sebook-gold),
+    0 0 .45em .22em color-mix(in srgb, var(--sebook-gold) 70%, transparent);
+}
+html.dark-mode .interview-choices button[data-suggested] {
+  border-color: var(--sebook-gold);
+  box-shadow: 0 0 0 1.5px var(--sebook-gold), 0 0 .25em .14em color-mix(in srgb, var(--sebook-gold) 85%, transparent),
+    0 0 .45em .22em color-mix(in srgb, var(--sebook-gold) 50%, transparent);
+}
+@media (forced-colors: active) {
+  .interview-choices button[data-suggested] { border: 2px solid Highlight; }
 }
 .interview-choices small { display: inline-block; margin-inline-start: .45em; color: var(--color-text-muted); font-size: .92em; }
 .interview .interview-repeat {
@@ -405,7 +422,7 @@ html:has(body.interview-page) { scroll-padding-bottom: calc(8 * var(--font-size-
   .interview .interview-roster { padding-bottom: .4em; }
   .interview-prompts h2 { font-size: 1.4em; }
   .interview-prompts h2::after { margin-top: .1em; }
-  .interview-choices { margin-top: .15em; }
+  .interview-choices { margin-top: -.17em; }
   .interview-choices button { min-height: max(44px, 2.45em); }
   .interview-notebook-columns, .interview-debrief-columns { grid-template-columns: 1fr; }
   /* On a phone the evidence stays as a short pane above the questions. */
