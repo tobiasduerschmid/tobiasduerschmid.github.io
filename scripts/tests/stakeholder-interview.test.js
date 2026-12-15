@@ -95,6 +95,21 @@ test('search puts fresh matching lines ahead of stronger matches already asked',
   assert.deepEqual(session.choices('nurse', {phrase:'walk yesterday'}).map(t=>t.id), ['sample','incident']);
   assert.deepEqual(session.choices('nurse').map(t=>t.id), ['sample','incident']);
 });
+test('the suggested next question is the first one not yet asked, and a search suggests none', async () => {
+  const {Interview} = await model;
+  const scenario = clinic();
+  scenario.stakeholders[0].turns.push(answer('ward-log', 'Who signed for that sample?', {kind:'Probe', requires:['incident']}));
+  const session = new Interview(scenario);
+  assert.equal(session.suggestion('nurse').id, 'incident');
+  session.ask('nurse', 'incident');
+  // The follow-up to the account just given comes first, ahead of the other opening question.
+  assert.equal(session.suggestion('nurse').id, 'ward-log');
+  assert.equal(session.suggestion('nurse', {kind:'Open'}).id, 'sample');
+  assert.equal(session.suggestion('nurse', {phrase:'sample'}), null);
+  session.ask('nurse', 'ward-log');
+  session.ask('nurse', 'sample');
+  assert.equal(session.suggestion('nurse'), null, 'nothing is left to suggest');
+});
 test('returning to someone surfaces the follow-up to the account they just gave', async () => {
   const {Interview} = await model;
   const scenario = clinic();

@@ -179,6 +179,21 @@ test('reset clears asked questions and dependent leads across reloads while keep
   }
 });
 
+// Every interview the site builds suggests its next question in the same way.
+const interviewIds = require('fs').readdirSync('_data/stakeholder_interviews')
+  .filter(file => file.endsWith('.yml')).map(file => file.slice(0, -'.yml'.length));
+for (const id of interviewIds) {
+  test(`${id}: the first question listed glows as the suggested next one`, async ({page}) => {
+    await enterInterview(page, '/SEBook/interviews/' + id + '/');
+    const buttons = page.getByRole('group', {name: 'Your next turn'}).getByRole('button');
+    await expect(buttons.first()).toHaveAccessibleDescription(/Suggested next question\./);
+    await expect(buttons.nth(1)).not.toHaveAccessibleDescription(/Suggested next question\./);
+    // Only the suggested question carries the glow around its edge.
+    const shadow = button => button.evaluate(node => getComputedStyle(node).boxShadow);
+    expect(await shadow(buttons.first())).not.toBe(await shadow(buttons.nth(1)));
+  });
+}
+
 test('the question the conversation lists first is announced as the suggested next one, and a search suggests nothing', async ({page}) => {
   const {choices, search, transcript, byId} = await openConcert(page);
   const suggested = /Suggested next question\./;

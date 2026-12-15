@@ -422,6 +422,7 @@ html:has(body.interview-page) { scroll-padding-bottom: calc(8 * var(--font-size-
   .interview .interview-roster { padding-bottom: .4em; }
   .interview-prompts h2 { font-size: 1.4em; }
   .interview-prompts h2::after { margin-top: .1em; }
+  /* Up by the extra padding that makes room for the suggested question's glow. */
   .interview-choices { margin-top: -.17em; }
   .interview-choices button { min-height: max(44px, 2.45em); }
   .interview-notebook-columns, .interview-debrief-columns { grid-template-columns: 1fr; }

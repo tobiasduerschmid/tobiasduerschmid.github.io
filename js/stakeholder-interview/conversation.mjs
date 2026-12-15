@@ -140,6 +140,14 @@ export class Interview {
     }
     return [...new Set([...first, ...fresh]), ...asked];
   }
+  /**
+   * The question to suggest asking next: the first unasked one in the order `choices` gives, or
+   * null. A search orders lines by how well they match, so a search suggests nothing.
+   */
+  suggestion(speaker, {phrase = '', kind = ''} = {}) {
+    if (phrase) return null;
+    return this.choices(speaker, {kind}).find(turn => !this.heard.has(turn.id)) ?? null;
+  }
   lastReply(speaker) {
     const id = findLast(this.history, id => this.entries.get(id).person.id === speaker);
     return this.entries.get(id)?.turn ?? null;
