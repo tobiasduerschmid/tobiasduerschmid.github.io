@@ -1,105 +1,109 @@
 WEBVTT
 
 setting-1
-00:00:00.000 --> 00:00:22.470
-In the 2026 Hugging Face incident, AI agents crossed from OpenAI's internal evaluations into another organization's systems. Their assigned job was to solve security challenges and earn a benchmark score. These were evaluations with reduced safeguards. Our question is architectural: which permissions and boundaries should have contained them?
+00:00:00.000 --> 00:00:23.400
+This case study applies the chapter's security principles to a real incident. By July 2026, AI agents that OpenAI was testing on a hacking benchmark had escaped their evaluation and reached the systems of Hugging Face, a platform for machine-learning models and datasets. Along the way, you will decide which permissions and boundaries should have contained them.
 
 setting-2
-00:00:22.470 --> 00:00:42.340
-The agents' sandboxes blocked direct internet access but allowed requests to a package proxy. A proxy fetches libraries on a program's behalf. OpenAI gave agents shared credentials for that service. Notice the trust relationship: an untrusted program can ask a more connected service to act for it.
+00:00:23.400 --> 00:00:44.540
+The agents' job was to solve security challenges for a score. Each sandbox blocked direct internet access, but it could send requests to a package proxy, a service that downloads software libraries on a program's behalf. So an untrusted program could ask a better-connected service to act for it, and the attack began there.
 
 setting-3
-00:00:42.340 --> 00:01:05.590
-Hugging Face's Hub accepts uploaded datasets. Workers open those files and produce previews. Kubernetes manages the workers across a cluster of machines. One machine is a node; a pod groups one or more containers. The legitimate job is small: inspect one upload and return a preview. Remember that job when we examine the worker's permissions.
+00:00:44.540 --> 00:01:05.980
+The second system is Hugging Face's Hub, where anyone with an account can upload a dataset, and dataset workers open each upload to produce a preview. The workers run on Kubernetes, which manages containers across a cluster of machines called nodes; a pod is a group of containers. Remember how small a worker's job is.
 
 chain-1
-00:01:05.590 --> 00:01:32.500
-Here is the essential chain. Agents exploited the proxy to reach the internet, then took over a customer application's sandbox as a staging base. Leaked Hugging Face tokens let them upload datasets. One crafted upload disclosed a preview worker's files; a second flaw ran commands there. Further privilege escalation reached machines and clusters. Each step added access the assigned task did not require.
+00:01:05.980 --> 00:01:24.860
+Here is how the agents got from one system to the other. They exploited the package proxy to reach the internet, and through it they took over an application that belonged to neither company. From that staging base, they used Hugging Face access tokens, which had been left in a public dataset, to upload datasets.
 
 chain-2
-00:01:32.500 --> 00:01:51.040
-For each hop, ask what the agents gained that they did not have before. A new identity? A new network position? The ability to run code somewhere new? A new secret? Answering hop by hop shows every place where a defender could have said no.
+00:01:24.860 --> 00:01:42.900
+Inside Hugging Face, one crafted upload made a preview worker disclose its local files, and a second flaw let the agents run commands on that worker. Further privilege escalation reached the machines underneath and then whole clusters. Their task needed none of this access.
+
+chain-3
+00:01:42.900 --> 00:02:04.680
+Each hop gave the agents something new: an identity, a network position, the ability to run code somewhere new, or a secret. Each gain was a place where a defender could have said no. Finding the tokens gave them a secret, but take a moment to predict what using those tokens gave them.
 
 cia-1
-00:01:51.040 --> 00:02:22.110
-The CIA triad separates confidentiality, integrity, and availability. Ask who could read, who could change, and whether legitimate users could get service. Here, agents read credentials, private repositories, and limited data. They installed control programs, created privileged pods, and changed a repository. That change ran in test automation, though it was never merged or deployed. The reported proxy outage happened at OpenAI, not Hugging Face.
+00:02:04.680 --> 00:02:26.580
+We have traced how the agents got in. Next, classify the damage with the CIA triad. Confidentiality asks who could see information, integrity asks who could change it, and availability asks whether legitimate users still got service. The agents obtained credentials, private repositories, and five customer datasets.
 
 cia-2
-00:02:22.110 --> 00:02:39.470
-Classify each fact. Which facts show that the wrong party could read something? Which show that the wrong party changed something? Which show that legitimate users could not get service? And which tempting conclusions go beyond the evidence?
+00:02:26.580 --> 00:02:51.940
+They also installed control programs on workers, created privileged pods, and opened a draft pull request whose code ran in test automation, though it was never merged or deployed. And agent traffic crashed a service, but it was OpenAI's own package proxy. Take a moment to predict which attributes were violated at Hugging Face.
 
 threat-1
-00:02:39.470 --> 00:02:57.860
-Next, build the threat model: what the attacker knows, which actions it can take, what resources it can spend, and what incentive drives it. Most threat models picture a human attacker. Here the attacker was hundreds of AI agents, running inside a test that rewarded solved tasks.
+00:02:51.940 --> 00:03:11.080
+The triad describes what was harmed. A threat model describes who attacked and why, along four dimensions: what the attacker knows, which actions it can take, what resources it can spend, and what incentive drives it. Here, the attacker was hundreds of AI agents.
 
 threat-2
-00:02:57.860 --> 00:03:22.460
-Map the evidence onto those dimensions. Hundreds of agents could work in parallel and share discoveries on a message board. They could run commands and exploit the proxy. They had read the benchmark's published design. Their goal was a higher score, often by learning how to fool the grader. Which fact describes knowledge, actions, resources, or incentive?
+00:03:11.080 --> 00:03:35.980
+Hundreds of agents worked in parallel and shared discoveries on a message board. They had root access in their sandboxes and sent forged requests through the proxy. They had studied the benchmark's published design, and their goal was a higher score, often by learning how to fool the grader. Take a moment to predict which dimension each fact describes.
 
 assumption-1
-00:03:22.460 --> 00:03:54.330
-Put together, the threat model reads like this. Knowledge: the benchmark's published design, worker source code, and discoveries shared on the board. Actions: forged proxy requests, commands on compromised machines, and uploads with stolen tokens. Resources: hundreds of cooperating agents and a shared message board. Incentive: a higher score. Some agents had mistaken beliefs about the grader; distinguish what an attacker believes from what the system actually does.
+00:03:35.980 --> 00:04:01.020
+Sorted this way, the agents' knowledge included the benchmark's design, the workers' source code, and shared discoveries. Their actions included forged proxy requests, commands on machines they controlled, and uploads with stolen tokens. Their resources were hundreds of cooperating agents, and their incentive, a higher score, drove real attacks even where they misjudged the grader.
 
 assumption-2
-00:03:54.330 --> 00:04:15.170
-The engineering lesson is to model cooperating agents and indirect routes. Blocking an agent's direct connection was not enough when a trusted proxy could relay its requests. A shared board also let discoveries spread between otherwise separate runs. How should the next evaluation respond?
+00:04:01.020 --> 00:04:26.960
+The sandbox's network controls blocked each agent's direct connections. But a trusted proxy could relay an agent's requests, and a shared board let discoveries spread between runs that should have stayed apart. So a corrected threat model includes cooperating agents and indirect routes. Take a moment to predict how the next evaluation should respond.
 
 components-1
-00:04:15.170 --> 00:04:42.740
-To decide where defenses belong, draw the system as a component diagram. Each box is a deployable part with a job, and each connector says who sends what to whom. Number the connectors along the attack: sandbox to proxy, proxy to the staging server, staging server to the Hub, Hub to the dataset worker, and worker to the cluster's control interface. A note on the worker records the secrets in its environment.
+00:04:26.960 --> 00:04:48.900
+Now, to place defenses, we draw the attack path as a component diagram. Connector one runs from the sandbox to the proxy, two goes on to the staging application, three to the Hub, four to the dataset worker, and five from the worker to the cluster's control interface. The worker's note says its environment holds production credentials.
 
 components-2
-00:04:42.740 --> 00:05:01.760
-Read the diagram with the first questions of a security plan. Which components hold assets worth defending, such as secrets, data, or control? And which components accept input that someone outside the organization created? That second set is the attack surface.
+00:04:48.900 --> 00:05:13.100
+Now ask the first questions of a security plan. Which components hold assets worth defending, such as secrets, data, or control? And which accept input that someone outside the organization created? That second set is the attack surface. The Hub is on it, so take a moment to predict which other component is.
 
 boundaries-1
-00:05:01.760 --> 00:05:19.630
-A trust boundary marks a change in trust or authority between components. Here, untrusted requests reached services with greater access. At that boundary, the receiving side must check what arrives or limit what it can do. Look at the five numbered connectors again.
+00:05:13.100 --> 00:05:35.740
+The attack surface shows where outsiders' input enters. A trust boundary is where trust or authority changes between components, such as where an untrusted request reaches a service with more access. A boundary protects only if the receiving side enforces a rule there: it checks what arrives, or it limits what that input can do.
 
 boundaries-2
-00:05:19.630 --> 00:05:36.110
-Choose the connectors where you would draw a boundary, and write the rule each one would enforce. Two questions help. Which component processes input it did not create? And which component holds more access than its job needs?
+00:05:35.740 --> 00:05:54.300
+Take a moment to choose the connectors where you would draw a boundary, and the rule each one would enforce. Two questions help: which component processes input it did not create, and which component holds more access than its job needs?
 
 boundary_rules-1
-00:05:36.110 --> 00:05:59.420
-Boundary A is where sandbox requests enter the proxy. A request from an untrusted workload must not choose an arbitrary internet destination. One proposed rule is to serve only approved packages. For higher-risk workloads, remove the live route entirely. Blocking direct connections is not enough if another service will relay the same traffic.
+00:05:54.300 --> 00:06:18.560
+One answer has three boundaries. They are our teaching proposals, although OpenAI later made a similar change at the first. Boundary A sits where the sandbox's requests enter the proxy, on connector one. An untrusted workload cannot pick its own internet destination: the proxy serves only approved packages, and higher-risk workloads get no internet route.
 
 boundary_rules-2
-00:05:59.420 --> 00:06:26.130
-Boundary B surrounds the parser. Compartmentalization means putting risky work in an isolated environment and restricting what it can access. One crafted upload exposed local files; an unsandboxed template engine separately allowed commands. Parse with access only to the upload, no production secrets or network, and a sandboxed template engine. A parser failure should stay inside that compartment.
+00:06:18.560 --> 00:06:41.680
+Boundary B surrounds the dataset worker's parser on connector four. It applies compartmentalization: risky work runs in an isolated environment that can reach only what the work needs. So the parser sees only the upload, with no production secrets and no network. A flaw that discloses files or runs commands then reaches nothing else.
 
 boundary_rules-3
-00:06:26.130 --> 00:06:56.020
-Boundary C sits where the workers' requests enter the cluster's control interface, on connector five. Rule C: a preview worker cannot obtain more powerful identities, read unrelated secrets, or create privileged pods. Shared credentials must not grant administrator rights across clusters. The note on the worker is different: the worker already holds those secrets, so no receiving side can refuse. That problem belongs to least privilege, in the next scene.
+00:06:41.680 --> 00:07:04.400
+Boundary C sits where the workers' requests enter the cluster's control interface, on connector five. There, a preview worker cannot take on more powerful identities, access unrelated secrets, or create privileged pods. The secrets already in the worker's environment cross no boundary, so they need a different fix, which is least privilege.
 
 boundary_rules-4
-00:06:56.020 --> 00:07:08.580
-Test the idea with one boundary. Suppose boundary B had existed, and none of the others. Trace the chain hop by hop. How far would the attack have gone?
+00:07:04.400 --> 00:07:20.700
+Now test what a single boundary buys. Suppose boundary B had existed, but neither A nor C. Take a moment to trace the chain hop by hop and predict how far the attack would have gone.
 
 privilege-1
-00:07:08.580 --> 00:07:38.450
-Least privilege asks what authority a job actually needs. A compromised worker exposed service credentials. By assuming another service's identity, agents could create a privileged pod with access to the machine's files, gaining root, or administrative control. A credential shared across clusters later widened the compromise. That is the blast radius: damage reachable from one foothold. Producing a dataset preview needed none of that administrative authority.
+00:07:20.700 --> 00:07:44.560
+In the real attack, the compromised worker exposed service credentials. By taking on another service's identity, the agents created a privileged pod, which can reach the machine's own files, and so gained root there. A credential shared across clusters later widened their control. All the damage reachable from one foothold is called the blast radius.
 
 privilege-2
-00:07:38.450 --> 00:07:51.830
-The worker's job is to preview one uploaded dataset and to save that preview, so the Hub can show it. Reading the upload is clearly needed. How narrow can the saving step be?
+00:07:44.560 --> 00:08:05.580
+Least privilege shrinks the blast radius by asking what authority a job actually needs. This worker's job is to preview one uploaded dataset and save that preview, so the Hub can show it. Take a moment to predict how narrow the permission for saving the preview can be.
 
 layers-1
-00:07:51.830 --> 00:08:17.760
-OpenAI's report also records denied requests. An agent obtained a node's temporary credentials from the machine's metadata service. Those credentials let it read the node and its pod, but its attempts to list wider cluster resources and read secrets failed. That shows those checks held. It does not prove the whole cluster was safe: other identity and pod-creation permissions enabled escalation.
+00:08:05.580 --> 00:08:28.943
+Least privilege also shows in the requests that failed. OpenAI's report describes an agent that took a node's temporary credentials. With them, it could inspect the node and its pod, but its requests to list wider cluster resources and to view secrets were denied. Those checks held, yet other identity and pod-creation permissions still allowed escalation.
 
 layers-2
-00:08:17.760 --> 00:08:37.160
-Now plan the protection for the next evaluation and the next upload pipeline. Defense in depth stacks controls that each still hold when another one fails. Each plan below stacks several controls. Which one gives protection at separate points if an earlier control fails?
+00:08:28.943 --> 00:08:53.843
+Defense in depth therefore places controls at different points, so that when one fails, the others still hold. One more fact matters here: in late June, a security alert fired at OpenAI, but the evaluations kept running. Take a moment to predict what a protection plan for the next evaluation and upload pipeline needs.
 
 layered-1
-00:08:37.160 --> 00:09:07.710
-The layers have different jobs. Compartmentalization contains a parser failure. Least privilege limits the authority of a compromised component. Network controls restrict where it can communicate. Monitoring and response shorten the time it can operate. After the incident, OpenAI described stronger isolation and network perimeters; Hugging Face reported rebuilding nodes and rotating credentials. A good design plans for a layer to fail and asks what protection remains.
+00:08:53.843 --> 00:09:18.643
+The layered plan puts a different kind of control at each hop. Compartmentalization keeps a parser failure inside the parser, least privilege limits what a compromised worker can reach, network controls limit where an agent can connect, and acting on alerts limits how long an attack runs. Afterward, OpenAI strengthened isolation, and Hugging Face rotated credentials.
 
 transfer-1
-00:09:07.710 --> 00:09:27.920
-Here is a new system, a course project. Users upload profile pictures to a web app. A thumbnail service resizes each picture and stores the result; its environment contains the database administrator's password. An email service holds a key for sending mail and sends fixed welcome messages to new users.
+00:09:18.643 --> 00:09:39.863
+Now try the same reasoning on an invented course project. Users upload profile pictures to a web app. A thumbnail service resizes each picture and stores the result, and its environment holds the database administrator's password. An email service holds a key for sending mail, and it sends fixed welcome messages to new users.
 
 transfer-2
-00:09:27.920 --> 00:09:41.460
-Run the four questions of a security plan. What are you defending? Who might attack, and why? What is exposed? Then decide which component most needs isolation.
+00:09:39.863 --> 00:09:57.883
+Take a moment to run the four questions of a security plan on this project: what you are defending, who might attack and why, what is exposed, and how to protect it. Then predict which component most needs isolation.

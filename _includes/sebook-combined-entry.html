@@ -15,7 +15,15 @@
   {% if combined_page.uml_code_labs %}{% assign combined_has_uml_code_labs = true %}{% endif %}
   {% if combined_page.c4 %}{% assign combined_has_c4 = true %}{% endif %}
   {% if combined_page.c4_editor %}{% assign combined_has_c4_editor = true %}{% endif %}
-  {% if combined_page.layout == 'tutorial' and combined_page.tutorial %}
+  {% if combined_page.architecture_studio %}
+    {% comment %}
+      An Architecture Studio page is an application that owns its window: it fills the viewport below the site bar,
+      takes the page's footer into its Menu, and loads its stylesheets only with its own page (_includes/head.html).
+      Inlined here it would run unstyled and take over the combined book, so the book links to it instead.
+    {% endcomment %}
+    {% if combined_page.description %}<p>{{ combined_page.description }}</p>{% endif %}
+    <p><a href="{{ combined_page.url | relative_url }}">Open {{ combined_page.title }}</a></p>
+  {% elsif combined_page.layout == 'tutorial' and combined_page.tutorial %}
     {% assign combined_challenge_steps = site.data.tutorials[combined_page.tutorial].steps | where_exp: "step", "step.diagram_challenge" %}
     {% if combined_challenge_steps.size > 0 %}{% assign combined_has_diagram_challenges = true %}{% endif %}
     {% assign combined_review_steps = site.data.tutorials[combined_page.tutorial].steps | where_exp: "step", "step.design_review" %}

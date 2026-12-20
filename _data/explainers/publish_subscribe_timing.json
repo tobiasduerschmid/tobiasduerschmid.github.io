@@ -1,8 +1,8 @@
 {
-  "duration": 835.71,
+  "duration": 867.56,
   "voice": "drama3-female6",
   "speed": 1,
-  "speech_sha256": "d0e11a75c6f0029c0c9135eb29204c10980c2727705996f56043f4c6214909b3",
+  "speech_sha256": "803e77f8f570902202299c15768379bca9b8e9d0262b555d4ff2752b7a00b0d6",
   "scenes": [
     {
       "id": "intro",
@@ -11,315 +11,321 @@
         {
           "id": "lunch",
           "start": 0.0,
-          "end": 16.61,
-          "speech_end": 16.06
+          "end": 17.12,
+          "speech_end": 16.42
+        },
+        {
+          "id": "goal",
+          "start": 17.12,
+          "end": 38.22,
+          "speech_end": 37.52
         },
         {
           "id": "inside",
-          "start": 16.61,
-          "end": 35.68,
-          "speech_end": 35.13
+          "start": 38.22,
+          "end": 56.84,
+          "speech_end": 56.14
         },
         {
           "id": "ticket",
-          "start": 35.68,
-          "end": 55.72,
-          "speech_end": 53.22
+          "start": 56.84,
+          "end": 76.28,
+          "speech_end": 73.78
         }
       ],
-      "end": 55.72
+      "end": 76.28
     },
     {
       "id": "direct_calls",
-      "start": 55.72,
+      "start": 76.28,
       "cues": [
         {
           "id": "calls",
-          "start": 55.72,
-          "end": 72.15,
-          "speech_end": 71.6
+          "start": 76.28,
+          "end": 96.86,
+          "speech_end": 96.16
         },
         {
           "id": "edit_camera",
-          "start": 72.15,
-          "end": 89.38,
-          "speech_end": 88.83
+          "start": 96.86,
+          "end": 115.56,
+          "speech_end": 114.86
         },
         {
           "id": "freeze",
-          "start": 89.38,
-          "end": 108.17,
-          "speech_end": 107.62
+          "start": 115.56,
+          "end": 135.08,
+          "speech_end": 134.38
         },
         {
           "id": "need",
-          "start": 108.17,
-          "end": 126.59,
-          "speech_end": 124.09
+          "start": 135.08,
+          "end": 153.38,
+          "speech_end": 150.88
         }
       ],
-      "end": 126.59
+      "end": 153.38
     },
     {
       "id": "topic",
-      "start": 126.59,
+      "start": 153.38,
       "cues": [
         {
           "id": "publisher",
-          "start": 126.59,
-          "end": 148.24,
-          "speech_end": 147.69
+          "start": 153.38,
+          "end": 175.68,
+          "speech_end": 174.98
         },
         {
           "id": "subscribers",
-          "start": 148.24,
-          "end": 167.37,
-          "speech_end": 166.82
+          "start": 175.68,
+          "end": 195.64,
+          "speech_end": 194.94
         },
         {
           "id": "counter_joins",
-          "start": 167.37,
-          "end": 182.84,
-          "speech_end": 182.29
+          "start": 195.64,
+          "end": 211.52,
+          "speech_end": 210.82
         },
         {
           "id": "both_roles",
-          "start": 182.84,
-          "end": 203.6,
-          "speech_end": 201.1
+          "start": 211.52,
+          "end": 233.78,
+          "speech_end": 231.28
         }
       ],
-      "end": 203.6
+      "end": 233.78
     },
     {
       "id": "ignorance",
-      "start": 203.6,
+      "start": 233.78,
       "cues": [
         {
           "id": "publisher_rule",
-          "start": 203.6,
-          "end": 225.95,
-          "speech_end": 225.4
+          "start": 233.78,
+          "end": 254.82,
+          "speech_end": 254.12
         },
         {
           "id": "subscriber_rule",
-          "start": 225.95,
-          "end": 247.42,
-          "speech_end": 246.87
+          "start": 254.82,
+          "end": 277.26,
+          "speech_end": 276.56
         },
         {
           "id": "observer",
-          "start": 247.42,
-          "end": 271.88,
-          "speech_end": 269.38
+          "start": 277.26,
+          "end": 299.5,
+          "speech_end": 297.0
         }
       ],
-      "end": 271.88
+      "end": 299.5
     },
     {
       "id": "one_way",
-      "start": 271.88,
+      "start": 299.5,
       "cues": [
         {
           "id": "no_return",
-          "start": 271.88,
-          "end": 294.89,
-          "speech_end": 294.34
+          "start": 299.5,
+          "end": 321.72,
+          "speech_end": 321.02
         },
         {
           "id": "async",
-          "start": 294.89,
-          "end": 315.94,
-          "speech_end": 315.39
+          "start": 321.72,
+          "end": 341.12,
+          "speech_end": 340.42
         },
         {
           "id": "predict_hang",
-          "start": 315.94,
-          "end": 332.26,
-          "speech_end": 328.26
+          "start": 341.12,
+          "end": 358.26,
+          "speech_end": 354.26
         },
         {
           "id": "hurts_itself",
-          "start": 332.26,
-          "end": 354.16,
-          "speech_end": 351.66
+          "start": 358.26,
+          "end": 380.44,
+          "speech_end": 377.94
         }
       ],
-      "end": 354.16
+      "end": 380.44
     },
     {
       "id": "buys",
-      "start": 354.16,
+      "start": 380.44,
       "cues": [
         {
           "id": "extensibility",
-          "start": 354.16,
-          "end": 372.21,
-          "speech_end": 371.66
+          "start": 380.44,
+          "end": 402.08,
+          "speech_end": 401.38
         },
         {
           "id": "late_binding",
-          "start": 372.21,
-          "end": 393.74,
-          "speech_end": 393.19
+          "start": 402.08,
+          "end": 425.1,
+          "speech_end": 424.4
         },
         {
           "id": "swap",
-          "start": 393.74,
-          "end": 418.64,
-          "speech_end": 416.14
+          "start": 425.1,
+          "end": 449.64,
+          "speech_end": 447.14
         }
       ],
-      "end": 418.64
+      "end": 449.64
     },
     {
       "id": "nobody_listens",
-      "start": 418.64,
+      "start": 449.64,
       "cues": [
         {
           "id": "rename",
-          "start": 418.64,
-          "end": 438.73,
-          "speech_end": 438.18
+          "start": 449.64,
+          "end": 470.96,
+          "speech_end": 470.26
         },
         {
           "id": "predict_rename",
-          "start": 438.73,
-          "end": 455.19,
-          "speech_end": 451.19
+          "start": 470.96,
+          "end": 488.04,
+          "speech_end": 484.04
         },
         {
           "id": "silent",
-          "start": 455.19,
-          "end": 476.92,
-          "speech_end": 476.37
+          "start": 488.04,
+          "end": 510.28,
+          "speech_end": 509.58
         },
         {
           "id": "robustness",
-          "start": 476.92,
-          "end": 500.66,
-          "speech_end": 498.16
+          "start": 510.28,
+          "end": 535.06,
+          "speech_end": 532.56
         }
       ],
-      "end": 500.66
+      "end": 535.06
     },
     {
       "id": "who_talks",
-      "start": 500.66,
+      "start": 535.06,
       "cues": [
         {
           "id": "scattered",
-          "start": 500.66,
-          "end": 522.49,
-          "speech_end": 521.94
+          "start": 535.06,
+          "end": 557.8,
+          "speech_end": 557.1
         },
         {
           "id": "order",
-          "start": 522.49,
-          "end": 541.88,
-          "speech_end": 541.33
+          "start": 557.8,
+          "end": 578.34,
+          "speech_end": 577.64
         },
         {
           "id": "visible",
-          "start": 541.88,
-          "end": 559.95,
-          "speech_end": 559.4
+          "start": 578.34,
+          "end": 598.94,
+          "speech_end": 598.24
         },
         {
           "id": "latency",
-          "start": 559.95,
-          "end": 583.63,
-          "speech_end": 581.13
+          "start": 598.94,
+          "end": 624.26,
+          "speech_end": 621.76
         }
       ],
-      "end": 583.63
+      "end": 624.26
     },
     {
       "id": "when",
-      "start": 583.63,
+      "start": 624.26,
       "cues": [
         {
           "id": "brake",
-          "start": 583.63,
-          "end": 605.68,
-          "speech_end": 605.13
+          "start": 624.26,
+          "end": 644.16,
+          "speech_end": 643.46
         },
         {
           "id": "rule_of_thumb",
-          "start": 605.68,
-          "end": 626.49,
-          "speech_end": 625.94
+          "start": 644.16,
+          "end": 664.5,
+          "speech_end": 663.8
         },
         {
           "id": "frameworks",
-          "start": 626.49,
-          "end": 654.83,
-          "speech_end": 652.33
+          "start": 664.5,
+          "end": 683.08,
+          "speech_end": 680.58
         }
       ],
-      "end": 654.83
+      "end": 683.08
     },
     {
       "id": "in_practice",
-      "start": 654.83,
+      "start": 683.08,
       "cues": [
         {
           "id": "phone_chat",
-          "start": 654.83,
-          "end": 674.66,
-          "speech_end": 674.11
+          "start": 683.08,
+          "end": 704.34,
+          "speech_end": 703.64
         },
         {
           "id": "games_feeds",
-          "start": 674.66,
-          "end": 695.63,
-          "speech_end": 695.08
+          "start": 704.34,
+          "end": 725.64,
+          "speech_end": 724.94
         },
         {
           "id": "home_grid",
-          "start": 695.63,
-          "end": 718.78,
-          "speech_end": 718.23
+          "start": 725.64,
+          "end": 750.4,
+          "speech_end": 749.7
         },
         {
           "id": "common_thread",
-          "start": 718.78,
-          "end": 743.26,
-          "speech_end": 740.76
+          "start": 750.4,
+          "end": 776.14,
+          "speech_end": 773.64
         }
       ],
-      "end": 743.26
+      "end": 776.14
     },
     {
       "id": "summary",
-      "start": 743.26,
+      "start": 776.14,
       "cues": [
         {
           "id": "recap_problem",
-          "start": 743.26,
-          "end": 763.63,
-          "speech_end": 763.08
+          "start": 776.14,
+          "end": 798.24,
+          "speech_end": 797.54
         },
         {
           "id": "recap_rules",
-          "start": 763.63,
-          "end": 794.92,
-          "speech_end": 794.37
+          "start": 798.24,
+          "end": 822.4,
+          "speech_end": 821.7
         },
         {
           "id": "recap_costs",
-          "start": 794.92,
-          "end": 820.97,
-          "speech_end": 820.42
+          "start": 822.4,
+          "end": 848.44,
+          "speech_end": 847.74
         },
         {
           "id": "recap_choice",
-          "start": 820.97,
-          "end": 835.71,
-          "speech_end": 833.21
+          "start": 848.44,
+          "end": 867.56,
+          "speech_end": 865.06
         }
       ],
-      "end": 835.71
+      "end": 867.56
     }
   ]
 }

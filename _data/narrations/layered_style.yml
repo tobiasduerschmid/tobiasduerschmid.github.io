@@ -1,5 +1,7 @@
 # Edit speech and teaching text here. Visual state lives in ../narration_visuals/layered_style.json.
 # Sources for every claim: docs/layered-style-narration.md.
+# `delivery` and `phrasing` direct the voice only (docs/narration-format.md, "Directing the voice");
+# captions, the reading view, and the notes show `say` as written.
 version: 1
 id: layered_style
 kind: video
@@ -40,7 +42,9 @@ scenes:
     outline: Pearl Dash
     label: "Motivation: the game jam win"
     title: Sunday, 3 a.m., game jam
-    purpose: Meet the game this lesson takes apart, and the request that tests its design.
+    purpose: >-
+      Meet the game this lesson takes apart, learn what the lesson is about, and see the requests
+      that test the game's design.
     takeaway: >-
       Pearl Dash has to move to a different device, its technology should carry a second game, and
       its team keeps colliding in the same files.
@@ -49,7 +53,12 @@ scenes:
         say: >-
           It's three a.m. on the last night of a campus game jam. Your team's game, Pearl Dash, is
           finally fun: a squirrel sprints across rooftops, double-jumps over gaps, and grabs runaway
-          boba pearls before sunrise. You submit it, and it wins Best Game.
+          boba pearls. You submit it, and it wins Best Game.
+        delivery: conversational, warm
+        phrasing:
+          "finally fun": "<emphasis>finally</emphasis> fun"
+          "Best Game": "<stress>Best Game</stress>"
+        pause_after: 0.7
         step: A game jam win
         note: Pearl Dash, a rooftop platformer, was built in one weekend on laptops.
         visual: >-
@@ -59,30 +68,40 @@ scenes:
           boba pearls; and Best Game, campus game jam.
       - id: console
         say: >-
-          Monday, an email: a game publisher wants Pearl Dash on its handheld console by spring.
-          Different graphics chip, buttons instead of a keyboard, a different sound system. And the
-          publisher's next question: could your team build a second game on the same tech by
-          summer?
-        step: A new device, a second game
-        note: The game must run on new hardware, and its technology should carry a second game.
+          On Monday, a publisher emails: it wants Pearl Dash on its handheld console, with a
+          different graphics chip, buttons instead of a keyboard, and a different sound system.
+          This lesson is about layers, a way to structure code so that a port like this stays
+          small. You'll learn to design them and weigh their costs.
+        delivery: warm, welcoming
+        phrasing:
+          "about layers": "about <stress>layers</stress>"
+          "stays small": "<emphasis>stays small</emphasis>"
+        pause_after: 0.7
+        step: A new device, and this lesson's goal
+        note: >-
+          The game must run on new hardware; this lesson teaches layers, which keep such a port
+          small.
         visual: >-
-          A card reads Email: a game publisher. Pearl Dash on our handheld console? By spring. A
-          handheld console shows the game, with labels Different graphics chip, Buttons, not a
-          keyboard, and Different sound system. A second card reads Next question: a second game on
-          the same tech, by summer?
+          A card reads Email: a game publisher. Pearl Dash on our handheld console? A handheld
+          console shows the game, with labels Different graphics chip, Buttons, not a keyboard, and
+          Different sound system. A banner reads This lesson: layers. Keep a port like this small;
+          design layers and weigh their costs.
       - id: team
         say: >-
-          There's also the team. Four of you edit the same files: the artist swaps in animations,
-          the gameplay programmer tunes jumps, someone fixes a sound glitch, and every night,
-          somebody's change breaks somebody else's. You open the code to see what porting the game
-          to the new platform will take.
+          The publisher also asks for a second game on the same technology by summer. Meanwhile, four of you edit the same files: the artist swaps in
+          animations, the gameplay programmer tunes jumps, and someone fixes a sound glitch. Every
+          night, somebody's change breaks somebody else's.
+        delivery: conversational, warm
+        phrasing:
+          "same files": "<stress>same</stress> files"
         pause_after: 2.5
-        step: Four people, one tangle
-        note: Everyone edits the same files, so changes collide.
+        step: A second game, and one crowded file
+        note: The publisher also wants a second game, and everyone edits the same files, so changes collide.
         visual: >-
-          Four team badges, Artist, Gameplay, Sound, and You, with arrows all pointing into one
-          card, game.py, everything in one file, which turns pink. Red stickers read Broke the jump
-          and Broke the sound.
+          A tag reads Next: a second game on the same tech, by summer. Below it, four team badges,
+          Artist, Gameplay, Sound, and You, with arrows all pointing into one card, game.py,
+          everything in one file, which turns pink. Red stickers read Broke the jump and Broke the
+          sound.
   - id: tangle
     part: Motivation
     outline: The tangle
@@ -95,10 +114,14 @@ scenes:
     cues:
       - id: update
         say: >-
-          Here's how the squirrel jumps. In one function, the code reads the laptop's space bar,
-          sets the jump speed, plays a sound through the laptop's audio driver, moves the squirrel by
-          its speed, and draws it with the laptop's graphics library. Game rules and device calls,
-          line by line.
+          To see what the port takes, look at the jump function. It reads the laptop's space bar,
+          sets the jump speed, plays a sound through the laptop's audio driver, moves the squirrel
+          by its speed, and draws it with the laptop's graphics library. Game rules and device calls
+          are mixed, line by line.
+        delivery: calm, explaining
+        phrasing:
+          "are mixed": "are <stress>mixed</stress>"
+        pause_after: 0.7
         step: Read the jump
         note: One function mixes game rules, physics, and device calls.
         visual: >-
@@ -111,12 +134,16 @@ scenes:
           rules and device calls, line by line, and a red stamp reads Tangled code.
       - id: ripple
         say: >-
-          Every one of the game's forty files looks like this, so porting the game to the new
-          platform changes nearly all of them. A search for the graphics library finds three hundred
-          and twelve calls in thirty-eight files. Porting means rewriting the game, and the second
-          game would start from zero.
+          The jump is not alone. A search for the graphics library finds three hundred and twelve
+          calls in thirty-eight of the forty files, so porting to the console touches nearly every
+          file. That means rewriting the game, and the second game would start from zero, since no
+          part can be lifted out on its own.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "nearly every file": "<stress>nearly every</stress> file"
+        pause_after: 0.7
         step: The port ripples
-        note: Device calls everywhere mean a device change touches nearly every file.
+        note: Device calls in 38 of 40 files mean a device change touches nearly every file.
         visual: >-
           A grid of forty file tiles beside a card: 40 files, player.py, pearls.py, levels.py,
           menu.py, and more. Thirty-eight of the tiles turn red. A search panel for gl. reports 312
@@ -125,8 +152,13 @@ scenes:
       - id: mud
         say: >-
           Architects call this shape a big ball of mud: everything uses everything, and nobody can
-          say what depends on what. It's what you get by default, under a deadline. The fix is a
-          structure with one strict rule about who may use whom. Let's build it.
+          say what depends on what. It's what code turns into by default, especially under a
+          deadline. The fix is a structure with strict rules about which code may use which, so
+          let's build one.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "big ball of mud": "big <slow>ball of mud</slow>"
+          "strict rules": "<emphasis>strict</emphasis> rules"
         pause_after: 2.5
         step: A big ball of mud
         note: In a big ball of mud, everything uses everything.
@@ -136,7 +168,7 @@ scenes:
         visual: >-
           Modules scattered in a tangled ball, with dependency lines running every way. A pink card
           reads Big ball of mud: everything uses everything; nobody can say what depends on what. A
-          banner reads The fix: one strict rule about who may use whom.
+          banner reads The fix: strict rules about which code may use which.
   - id: stack
     part: Rules
     outline: Layers
@@ -149,23 +181,33 @@ scenes:
     cues:
       - id: levels
         say: >-
-          Consider the jump again: its lines belong to different levels of abstraction. Jump is a
-          game idea. Move a body by its speed is physics. Draw this image at this spot is graphics.
-          Send these bytes to the chip is the device.
+          Let's untangle the jump. Its lines work at different levels of abstraction. At the top, a
+          jump is a game idea. Underneath, it means moving a body by its speed, which is physics,
+          then drawing an image at a position, which is graphics, and sending bytes to the graphics
+          chip, which is the device.
+        delivery: calm, explaining
+        phrasing:
+          "levels of abstraction": "<slow>levels of abstraction</slow>"
+        pause_after: 0.7
         step: Levels of abstraction
         note: The same feature exists at several levels of abstraction.
         visual: >-
           Four cards stack from top to bottom: Jump, a game idea; Move a body by its speed, physics;
-          Draw this image here, graphics; and Send bytes to the graphics chip, the device. An arrow
-          up the left side is labeled More abstract.
+          Draw an image at a position, graphics; and Send bytes to the graphics chip, the device. An
+          arrow up the left side is labeled More abstract.
       - id: abstraction
         say: >-
-          What makes a lower level simpler? Each level offers an abstraction: it says what to do and
-          hides how. Physics knows bodies and speeds, not squirrels; graphics knows images and
-          positions, not physics; the device knows only bytes. The lower the level, the less it
-          knows of the game, and the more programs it serves.
+          Each level offers an abstraction, which says what the level does and hides how. Physics
+          knows bodies and speeds, not squirrels. Graphics knows images and positions, not physics,
+          and the device knows only bytes. So the lower a level, the less it knows about the game,
+          and the more programs can use it.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "what the level does": "<stress>what</stress> the level does"
+          "hides how": "hides <emphasis>how</emphasis>"
+        pause_after: 0.7
         step: Abstraction
-        note: Each level hides how; lower levels know less about the game.
+        note: An abstraction says what a level does and hides how; lower levels know less of the game.
         source: >-
           Clements et al. 2010, section 2.4 (each layer offers a cohesive set of services to the
           layer above and hides the details below it); Bass, Clements, and Kazman 2013, section
@@ -174,16 +216,21 @@ scenes:
           level of abstraction).
         visual: >-
           The four cards stay, and each gains what its level knows: Jump, game idea: squirrels,
-          pearls, jumps; Move a body by its speed, physics: bodies and speeds, no squirrels; Draw
-          this image here, graphics: images and positions, no physics; Send bytes to the graphics
-          chip, device: bytes only. A label on the right reads Knows less below, and a banner reads
-          Abstraction: says what to do, hides how.
+          pearls, jumps; Move a body by its speed, physics: bodies and speeds, no squirrels; Draw an
+          image at a position, graphics: images and positions, no physics; Send bytes to the
+          graphics chip, device: bytes only. A label on the right reads Knows less below, and a
+          banner reads Abstraction: says what it does, and hides how.
       - id: layers
         say: >-
-          Grouping code by level yields layers. A layer is a cohesive set of modules at one level
-          of abstraction that offers services to the layer above. Layers belong to the module view,
-          so each is drawn as a package in UML, the Unified Modeling Language. Pearl Dash has four:
-          game rules, engine, platform, and drivers.
+          Grouping code by level gives us layers. A layer is a cohesive set of modules at one level
+          of abstraction that offers services to the layer above. Pearl Dash has four: game rules,
+          an engine for physics, a platform for graphics, sound, and input, and the drivers. In UML,
+          each layer is a package.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "A layer is a cohesive": "A <slow>layer</slow> is a cohesive"
+          "one level of abstraction": "<emphasis>one level</emphasis> of abstraction"
+        pause_after: 0.7
         step: Four layers
         note: A layer groups modules at one level of abstraction, serving the layer above.
         source: >-
@@ -199,13 +246,17 @@ scenes:
           services to the layer above.
       - id: translate
         say: >-
-          Each layer translates one request from above into several simpler requests below. Jump
-          becomes apply an upward push. The engine turns that push into new positions and a draw
-          call, and the platform turns the draw call into commands for the graphics chip. Each layer
-          thus acts as a virtual machine for the layer above.
+          Each layer translates a request from above into simpler requests below. A jump becomes an
+          upward push. The engine turns that push into new positions and a draw call, the platform
+          turns that into driver calls, and the drivers command the chip. To the layer above, each
+          layer works like a simpler virtual machine.
+        delivery: calm, explaining
+        phrasing:
+          "simpler requests": "<emphasis>simpler</emphasis> requests"
+          "virtual machine": "<slow>virtual machine</slow>"
         pause_after: 2.5
         step: Each layer is a machine for the one above
-        note: Each layer turns one request into several simpler requests to the layer below.
+        note: Each layer turns one request into one or more simpler requests to the layer below.
         source: >-
           Buschmann et al. 1996, Layers, Dynamics, Scenario I (Layer J translates a single request
           into several requests to Layer J-1); Fairbanks 2010, section 14.6 (each layer acts as a
@@ -214,7 +265,7 @@ scenes:
           Pearl Dash's four layers in their module view. In a column beside the frame, each layer's
           request appears level with it, joined to the next request by an arrow down and to its
           layer by a dotted line: jump() at Game rules, push(squirrel, up) at Engine, draw(sprite,
-          x, y) at Platform, and 3 chip commands at Drivers. A banner reads Each layer: a virtual
+          x, y) at Platform, and driver calls at Drivers. A banner reads Each layer: a virtual
           machine for the layer above.
   - id: allowed
     part: Rules
@@ -229,10 +280,15 @@ scenes:
     cues:
       - id: uses
         say: >-
-          The style's rules are stated as an allowed-to-use relation, a dependency drawn as a dashed
-          arrow between layers. A module uses another if its own correctness depends on the presence
-          and correctness of the other. The relation fixes, before anyone writes an import, which
-          layers may depend on which.
+          Pearl Dash now has four layers, but nothing yet says who may use whom. A module
+          uses another if its own correctness depends on the other being present and correct. The
+          allowed-to-use relation decides, before anyone writes an import, which layers may use
+          which, and it is drawn as a dashed dependency arrow.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "uses another": "<slow>uses</slow> another"
+          "before anyone writes": "<emphasis>before</emphasis> anyone writes"
+        pause_after: 0.7
         step: Allowed to use
         note: A uses B when A is correct only if B is present and correct.
         source: >-
@@ -240,16 +296,21 @@ scenes:
           being correct and present); CS 130 lecture 17, slide 13.
         visual: >-
           The four layer packages in a module view frame whose key reads layer, may use, and may not
-          use. Dashed dependency arrows with open heads run down from each layer to the one below,
-          and one is labeled «allowed to use». A card reads A uses B: A is correct only if B is
-          present and correct, and a second card, Allowed to use, reads Which layers may use which:
-          each dashed arrow.
+          use. A card reads A uses B: A is correct only if B is present and correct, and a second
+          card, Allowed to use, reads Which layers may use which: each dashed arrow. Dashed
+          dependency arrows with open heads run down from each layer to the one below, and one is
+          labeled «allowed to use».
       - id: rules
         say: >-
-          Three rules define the style. Rule one, exactly one layer: every module belongs to a
-          single layer. Rule two has two parts. Never up, the golden rule: no layer may use a layer
-          above it. Next lower layer: a layer uses only its own layer or the one below. Rule three:
-          at least two layers.
+          Three rules define the style. Rule one says that every module belongs to exactly one
+          layer. Rule two has two parts: never up, the golden rule, forbids using any layer above,
+          and the next-lower-layer rule lets a module use only its own layer or the one below. Rule
+          three asks for at least two layers.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "exactly one layer": "<emphasis>exactly one</emphasis> layer"
+          "never up, the golden rule": "<stress>never up</stress>, the golden rule"
+        pause_after: 0.7
         step: Three rules, and never up
         note: One layer per module; never up; use only your own layer or the one below; two or more layers.
         source: >-
@@ -269,12 +330,17 @@ scenes:
           layers.
       - id: why_rules
         say: >-
-          Why these rules? Exactly one layer: the tangled jump function sat on all four levels, so
-          no usage rule could apply to it. Never up: lower layers depend on nothing above them, so
-          other programs can reuse them. Next lower layer: a layer depends only on the interface
-          below, so changes behind it stay hidden.
+          Why these rules? Exactly one layer matters because a module's layer decides what it may
+          use; the tangled jump, spread over four levels, matched no rule. Never up means lower
+          layers depend on nothing above, so other programs can reuse them. And the next-lower-layer
+          rule hides every change further down behind one interface.
+        delivery: calm, explaining
+        phrasing:
+          "can reuse them": "can <emphasis>reuse</emphasis> them"
+          "behind one interface": "behind <stress>one</stress> interface"
+        pause_after: 0.7
         step: Why the rules
-        note: One level per module lets the rules apply; never up enables reuse; interfaces hide changes.
+        note: A module's one layer decides what it may use; never up enables reuse; interfaces hide changes.
         source: >-
           Clements et al. 2010, section 2.4.2 (every piece of software is allocated to exactly one
           layer, so the layer's usage rules govern it), section 2.4.3, pp. 90-91 (a layer applies
@@ -285,13 +351,18 @@ scenes:
         visual: >-
           The three rule cards stay up and light in turn as the narrator gives each reason: Exactly
           one layer, then Never up, then Next lower layer. A card titled Why these rules? gains a
-          line for each: A module on four levels fits no rule; Lower layers serve any program; and
-          Changes hide behind the interface.
+          line for each: A module's layer sets its uses; Lower layers serve any program; and Changes
+          hide behind the interface.
       - id: predict_upward
         say: >-
-          Test the rules. The engine detects that the squirrel touched a pearl, and the score should
-          increase. A teammate proposes that the engine import the game's score module and add a
-          point. Predict: does this violate a rule? And what would it cost?
+          Let's test the rules. When the squirrel touches a pearl, the engine detects the
+          collision, and the score should go up. A teammate proposes that the engine simply import
+          the game's score module and add a point. Take a moment to predict: does this break a
+          rule, and what would it cost?
+        delivery: conversational, curious
+        phrasing:
+          "simply import": "simply <emphasis>import</emphasis>"
+          "break a rule": "<stress>break</stress> a rule"
         prediction: true
         pause_after: 4
         step: Predict the import
@@ -302,9 +373,14 @@ scenes:
           a dashed box asks: Allowed?
       - id: upward_cost
         say: >-
-          Yes, it violates the never-up rule. The engine would depend on Pearl Dash's scoring, so the
-          second game could not reuse it. Worse, the two layers would depend on each other: a cycle,
-          in which a change to either may break the other. The layering would be lost.
+          Yes, it breaks never up. The engine would depend on Pearl Dash's scoring, so the
+          second game could not reuse the engine. Worse, the game rules already depend on the
+          engine, so the two layers would depend on each other. That is a cycle, in which a change
+          to either can break the other.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "breaks never up": "breaks <stress>never up</stress>"
+          "That is a cycle": "That is a <slow>cycle</slow>"
         pause_after: 2.5
         step: Upward use makes a cycle
         note: An upward use ties the lower layer to one game and creates a cycle.
@@ -313,8 +389,8 @@ scenes:
           desirable properties that layering brings).
         visual: >-
           The Never up part of the rule cards lights up, and a red cross strikes the upward arrow. A
-          sticker reads A cycle, with the label Each depends on the other, and a label reads Second
-          game: can't reuse it.
+          label reads Second game: can't reuse it, and a sticker reads A cycle, with the label Each
+          depends on the other.
   - id: callbacks
     part: Rules
     outline: News goes up
@@ -327,10 +403,15 @@ scenes:
     cues:
       - id: callback
         say: >-
-          Yet the score must still increase. The standard solution is a callback. The engine defines
-          an interface for what it can report, a collision listener, and the game registers an
-          implementation at startup. When the squirrel touches a pearl, the engine invokes whatever
-          was registered, without knowing that it belongs to Pearl Dash.
+          The engine may not import the score module. How, then, does the score go up? The answer is
+          a callback. The engine defines an interface for what it reports, a collision listener, and
+          the game registers an implementation at startup. On a collision, the engine calls whatever
+          was registered, without knowing about Pearl Dash.
+        delivery: calm, explaining
+        phrasing:
+          "a callback": "a <stress>callback</stress>"
+          "The engine defines": "The engine <emphasis>defines</emphasis>"
+        pause_after: 0.7
         step: A callback the engine defines
         note: The engine defines a listener interface; the game registers one at startup.
         source: >-
@@ -348,10 +429,14 @@ scenes:
           PearlHandler as a token climbs it, and a readout changes from Score 1,240 to Score 1,250.
       - id: not_uses
         say: >-
-          Is this an upward use? No. Control flows upward, but the engine's correctness does not
-          depend on what the handler does; its responsibility ends when it reports the collision.
-          The dependency still points down: the game depends on the engine's listener interface,
-          never the reverse. Control flow and dependency are different relations.
+          A callback looks like an upward use, because the engine calls into the game. But the
+          engine's correctness does not depend on what the handler does, since its job ends when it
+          reports the collision. The dependency still points down, from the game to the engine's
+          interface. So control flow and dependency are different relations.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "still points down": "still points <emphasis>down</emphasis>"
+          "different relations": "<stress>different</stress> relations"
         pause_after: 2.5
         step: Calls go up, uses stay down
         note: A callback sends control upward, but the dependency still points down.
@@ -414,10 +499,15 @@ scenes:
     cues:
       - id: strictness
         say: >-
-          Strictness varies. In strict layering, a layer may use only the layer directly below; in
-          relaxed layering, it may use any lower layer. A strict design may still permit a few
-          skips, such as game rules calling the platform directly. Such layer bridging must be
-          documented as an exception, because each bridge weakens portability.
+          The next-lower-layer rule comes in two strengths: strict layering allows only the layer
+          directly below, and relaxed layering allows any lower layer. A strict design may still
+          allow a skip, called a layer bridge, such as game rules calling the platform. It must be
+          documented, because platform changes now reach the game rules directly.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "directly below": "<stress>directly</stress> below"
+          "any lower layer": "<stress>any</stress> lower layer"
+        pause_after: 0.7
         step: Strict or relaxed
         note: Strict allows only the layer below, relaxed any lower layer; a skip in a strict design is a bridge.
         source: >-
@@ -436,10 +526,15 @@ scenes:
           note reads Layer bridging: each skip is a documented exception.
       - id: tiers
         say: >-
-          Layers must also be distinguished from tiers. Layers group code in the module view, and
-          all four layers of Pearl Dash run together on one console. A tier groups running
-          components, usually by the machine they run on, and a component may talk only within its
-          tier or to an adjacent tier.
+          Don't confuse layers with tiers, although both look like stacks. Layers group code in the
+          module view, and all four of Pearl Dash's layers run together on one console. A tier
+          groups running components, usually by the machine they run on, and a component talks only
+          within its tier or to the next one.
+        delivery: calm, explaining
+        phrasing:
+          "group code": "group <stress>code</stress>"
+          "running components": "<stress>running</stress> components"
+        pause_after: 0.7
         step: Layers are not tiers
         note: Layers group code; tiers group running components, usually by machine.
         source: >-
@@ -462,10 +557,13 @@ scenes:
           tier or to the next.
       - id: three_tiers
         say: >-
-          Pearl Dash's online leaderboard has three tiers. The game on the console is the
+          Pearl Dash's leaderboard has three tiers. The game on the console is the
           presentation tier. It calls a leaderboard service on a cloud server, the logic tier, and
-          only that service reads and writes scores in a database, the data tier. Each tier can then
+          only that service reads and writes scores in a database, the data tier. So each tier can
           be secured, scaled, and changed on its own.
+        delivery: conversational, warm
+        phrasing:
+          "only that service": "<stress>only</stress> that service"
         pause_after: 2.5
         step: Three tiers
         note: Presentation, logic, and data tiers; each talks only to its neighbor.
@@ -497,25 +595,35 @@ scenes:
     cues:
       - id: predict_console
         say: >-
-          Return to the publisher's request, now with the layered game. The console has a different
-          graphics chip, buttons, and a different sound system. Predict: which of the four layers
-          must change for the console, and which remain exactly as they are?
+          Now return to the publisher's request, this time with the layered game. The console has a
+          different graphics chip, buttons instead of a keyboard, and a different sound system. Take
+          a moment to predict: which of the four layers must change for the console, and which stay
+          exactly as they are?
+        delivery: conversational, curious
+        phrasing:
+          "must change": "must <emphasis>change</emphasis>"
+          "which stay exactly": "which <stress>stay</stress> exactly"
         prediction: true
         pause_after: 4
         step: Predict the port again
         note: Which layers change for the console, and which stay the same?
         visual: >-
           The heading reads Example: back to the console request. A card, The publisher's request,
-          reads Pearl Dash on our handheld console, by spring, and lists Different graphics chip,
-          Buttons, not a keyboard, and Different sound system, above a handheld console showing the
-          game. Pearl Dash's four layers stand in their module view, with a dashed box holding a
-          question mark beside each layer.
+          reads Pearl Dash on our handheld console, and lists Different graphics chip, Buttons, not
+          a keyboard, and Different sound system, above a handheld console showing the game. Pearl
+          Dash's four layers stand in their module view, with a dashed box holding a question mark
+          beside each layer.
       - id: portability
         say: >-
-          Only the bottom two. The drivers come with the console, and the team writes a new platform
-          layer on top of them that offers the same interface. Under the next-lower-layer rule, the
-          engine depends only on that interface, so it is unaffected, and the game rules do not
-          change at all. This quality is portability.
+          Only the bottom two layers change. The console comes with its own drivers, and the team
+          writes a new platform layer on top of them with the same interface. Under the
+          next-lower-layer rule, the engine depends only on that interface, so it is unaffected, and
+          so are the game rules. This quality is called portability.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "bottom two layers": "<stress>bottom two</stress> layers"
+          "called portability": "called <slow>portability</slow>"
+        pause_after: 0.7
         step: Portability
         note: Device details live in the lowest layers, so a port replaces only those.
         source: >-
@@ -534,6 +642,11 @@ scenes:
           a faster implementation of the same interface changes only the engine. And the never-up
           rule promotes reusability: the engine and platform know nothing about Pearl Dash, so the
           team's second game, a skateboard racer, can build on them unchanged.
+        delivery: calm, explaining
+        phrasing:
+          "promotes modifiability": "promotes <emphasis>modifiability</emphasis>"
+          "promotes reusability": "promotes <emphasis>reusability</emphasis>"
+        pause_after: 0.7
         step: Modifiability and reuse
         note: A layer can change inside, or be reused, without touching the layers above.
         source: >-
@@ -548,10 +661,15 @@ scenes:
           promoted. A note reads The lower the layer, the more programs share it.
       - id: everyday
         say: >-
-          The same structure underlies everyday networking. A chat message descends a layered
-          protocol stack: the application protocol, the transport layer, the internet layer, and the
-          link layer. The chat application works over Wi-Fi, cable, or cellular data, because only
-          the bottom layer differs and every layer above depends only on its interface.
+          You already use this structure every day. When you send a chat message, it travels down a
+          protocol stack of four layers: application, transport, internet, and link. The same chat
+          app works over Wi-Fi, cable, or cellular data, because only the bottom layer differs, and
+          the layers above see only its interface.
+        delivery: conversational, warm
+        phrasing:
+          "every day": "<emphasis>every day</emphasis>"
+          "only the bottom layer": "only the <stress>bottom</stress> layer"
+        pause_after: 0.7
         step: Layers you already use
         note: Network stacks are layered, so apps work over any link technology.
         source: >-
@@ -564,10 +682,14 @@ scenes:
           Labels read Only the bottom layer differs and Layers use only the interface below.
       - id: team_test
         say: >-
-          Layering also supports the division of labor and testability. Gameplay changes stay in the
-          game rules, engine work in the engine, and the sound fix in the platform. And because the
-          game rules depend only on the engine's interface, they can be tested on a laptop against a
-          fake engine, with no console.
+          Layering also untangles the team's work through a division of labor. Gameplay changes stay
+          in the game rules, engine work in the engine, and the sound fix in the platform. It also
+          improves testability: because the game rules depend only on the engine's interface, they
+          can be tested against a fake engine, with no console.
+        delivery: conversational, warm
+        phrasing:
+          "division of labor": "<slow>division of labor</slow>"
+          "fake engine": "<emphasis>fake</emphasis> engine"
         pause_after: 2.5
         step: Split work, test alone
         note: Layers divide work among people and let layers be tested separately.
@@ -577,14 +699,14 @@ scenes:
         visual: >-
           Pearl Dash's layers in their module view, with team cards beside them: Gameplay at Game
           rules, Engine team at Engine, and Sound at Platform. The Exactly one layer rule card sits
-          above a green note, Benefit: division of labor. A readout reads Game rules on a
-          fake engine: test passed, no console, and the Next lower layer rule card sits beside a
-          quality card, Testability, promoted.
+          above a green note, Benefit: division of labor. The Next lower layer rule card sits beside
+          a quality card, Testability, promoted, and a readout reads Game rules on a fake engine:
+          test passed, no console.
   - id: costs
     part: Consequences
     outline: The price
     label: "Consequences: the price of floors"
-    title: Sixteen milliseconds a frame
+    title: Under seventeen milliseconds a frame
     purpose: See how layering costs speed and up-front design, and how bridging trades portability for speed.
     takeaway: >-
       Requests pay for every layer they cross; bridging a layer buys back speed and gives up
@@ -592,12 +714,17 @@ scenes:
     cues:
       - id: overhead
         say: >-
-          The rules also carry costs. First, performance. A game renders sixty frames a second,
-          leaving about sixteen milliseconds per frame. Under the next-lower-layer rule, every
-          request crosses all four layers, and each layer translates and copies data on the way
-          down. In the pearl storm level, with five hundred pearls, the frame rate drops.
+          But the rules also cost performance. At sixty frames a second, a game has under seventeen
+          milliseconds per frame. Under the next-lower-layer rule, every draw request crosses all
+          four layers, and each layer translates and copies data. In the pearl storm level, five
+          hundred pearls mean five hundred such trips, and the frame rate drops.
+        delivery: calm, explaining
+        phrasing:
+          "seventeen milliseconds": "<stress>seventeen</stress> milliseconds"
+          "all four layers": "<emphasis>all four</emphasis> layers"
+        pause_after: 0.7
         step: Every floor costs time
-        note: Requests crossing several layers pay for translation at each one.
+        note: Draw requests cross every layer and pay for translation at each one.
         source: >-
           CS 130 lecture 15, slide 25 (requests traverse multiple layers, creating overhead from
           handoffs and data transformations); Buschmann et al. 1996, Layers, Consequences (lower
@@ -606,14 +733,18 @@ scenes:
           The heading reads Inhibits: performance. Pearl Dash's layers in their module view. A
           frame-time bar grows from 12.5 to 21.3 milliseconds, past its 16.7-millisecond budget,
           while tokens travel down beside the layers. The Next lower layer rule card sits beside
-          labels reading Every request crosses all four layers and Each layer translates and
-          copies, and a quality card reads Performance, inhibited.
+          labels reading Draw requests cross all four layers and Each layer translates and copies, and a quality card reads Performance, inhibited.
       - id: bridge
         say: >-
-          A tempting remedy bends the next-lower-layer rule with a bridge: the pearl-drawing code
-          bypasses the engine and platform and calls the laptop's graphics driver directly. The
-          frame rate recovers, but that code now depends on the laptop's driver, so it must be
-          rewritten for the console. The bridge trades portability for performance.
+          A tempting fix is to bend the next-lower-layer rule with a bridge: the pearl-drawing code
+          in the game rules skips the engine and platform and calls the graphics driver directly.
+          The frame rate recovers. But that code now depends on one driver, so every new device
+          means rewriting it. The bridge trades portability for performance.
+        delivery: calm, explaining
+        phrasing:
+          "frame rate recovers": "frame rate <emphasis>recovers</emphasis>"
+          "trades portability": "trades <stress>portability</stress>"
+        pause_after: 0.7
         step: A bridge trades portability for speed
         note: Skipping layers buys speed and loses portability on that path.
         source: >-
@@ -623,15 +754,19 @@ scenes:
           The Next lower layer rule card cracks at its edge. In the module view, whose key reads
           layer and bridge, an amber dashed arrow labeled «bridge» runs straight down from Game rules
           past shortened Engine and Platform layers to Drivers, and a tag reads Bridge: pearl
-          drawing → laptop driver. The frame-time bar drops back to 15.1 milliseconds. A card reads
-          On the console: bridge breaks, rewrite it, and quality cards read Performance, promoted,
+          drawing → graphics driver. The frame-time bar drops back to 15.1 milliseconds. A card
+          reads New device: rewrite the bridge, and quality cards read Performance, promoted,
           and Portability, inhibited.
       - id: upfront
         say: >-
-          Second, up-front cost. Layering requires design effort before it pays off: someone must
-          choose the levels, design each interface, and enforce the rules when a deadline invites
-          shortcuts. For a weekend jam, a single file was adequate. For a game that must run on two
+          There is also an up-front cost. Layering needs design work before it pays off: someone
+          must choose the levels, design each interface, and enforce the rules when a deadline
+          invites shortcuts. For a weekend jam, a single file was fine. For a game that runs on two
           devices for years, the investment is worth it.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "up-front cost": "<slow>up-front cost</slow>"
+          "before it pays off": "<emphasis>before</emphasis> it pays off"
         pause_after: 2.5
         step: Up-front cost
         note: Layers cost design effort before they pay off; small throwaway code may not need them.
@@ -655,10 +790,15 @@ scenes:
     cues:
       - id: leak
         say: >-
-          Layers can also leak. On the console, the new platform layer has exactly the same
-          interface, but it draws many small images more slowly. Nothing above it changed, yet the
-          pearl storm stutters. An interface includes more than its function signatures: it also
-          includes the timing on which the layers above implicitly rely.
+          Even a clean layering can leak. On the console, the new platform layer has exactly the
+          same interface, but it draws many small images more slowly. Nothing above it changed, yet
+          the pearl storm stutters. So an interface is more than its function signatures: it also
+          includes the timing that the layers above rely on.
+        delivery: calm, explaining
+        phrasing:
+          "exactly the same interface": "<emphasis>exactly</emphasis> the same interface"
+          "the timing that": "the <stress>timing</stress> that"
+        pause_after: 0.7
         step: Behavior leaks through
         note: An interface includes assumptions like timing, not just names.
         source: >-
@@ -672,10 +812,14 @@ scenes:
           slower.
       - id: granularity
         say: >-
-          Finally, granularity. With too few layers, such as one combined engine-and-platform layer,
-          porting to the console reaches deep into the engine. With too many, every frame pays for
-          additional hand-offs, and each feature requires edits across six layers. Choose levels
-          that change for different reasons and at different rates.
+          Finally, how many layers should there be? With too few, such as one combined
+          engine-and-platform layer, porting to the console reaches deep into the engine. With too
+          many, every frame pays for extra hand-offs, and a feature needs edits across six layers.
+          Split where the code changes for different reasons and at different rates.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "too few": "too <stress>few</stress>"
+          "too many": "too <stress>many</stress>"
         pause_after: 2.5
         step: How many layers?
         note: Choose layers that change for different reasons and at different rates.
@@ -697,16 +841,20 @@ scenes:
     title: Real-world examples
     purpose: Recognize the layered style in systems from many domains, and explain why it fits them.
     takeaway: >-
-      Real systems layer code so that hardware, operating systems, and vendors can change behind a
-      stable interface, and they document their bridges.
+      Real systems layer code so that hardware and operating systems can change behind a stable
+      interface. Few layer strictly: some relax the rule, and others document each skip.
     cues:
       - id: network_phone
         say: >-
-          Layering is everywhere in practice. Every message you send descends the Internet's four
-          layers, and the standards themselves note where information deliberately leaks between
-          them. Android stacks apps, a framework, native libraries, a hardware abstraction layer,
-          and the Linux kernel, so a new camera chip needs a new hardware module and driver, not new
-          apps.
+          Let's look at real layered systems. You have already met the Internet's four layers, and
+          their standards admit deliberate exceptions, where one layer shows its details to the
+          layer above. Android puts a hardware abstraction layer above the Linux kernel, so a new
+          camera chip needs a new hardware module and driver, not new apps.
+        delivery: conversational, warm
+        phrasing:
+          "deliberate exceptions": "<emphasis>deliberate</emphasis> exceptions"
+          "not new apps": "<stress>not</stress> new apps"
+        pause_after: 0.7
         step: Internet and Android
         note: The Internet protocol suite and Android are layered; a new chip needs only a new lower module.
         source: >-
@@ -731,10 +879,15 @@ scenes:
           labeled New chip: a new hardware module.
       - id: browser_database
         say: >-
-          Chrome's code forbids upward includes, and an automated check rejects any that appear; the
-          layer that renders pages reports upward only through interfaces it defines. SQLite, the
-          database engine in every smartphone, reaches the operating system through one bottom
-          layer, so porting it, or simulating a failing disk in a test, replaces only that layer.
+          Chrome's code is layered, and an automated check rejects any upward include. Its
+          page-rendering layer reports up only through interfaces it defines, like our engine.
+          SQLite, the database in every smartphone, reaches the operating system through one bottom
+          layer, so porting it, or faking a failing disk in a test, replaces only that layer.
+        delivery: conversational, warm
+        phrasing:
+          "upward include": "<stress>upward</stress> include"
+          "only that layer": "only <emphasis>that</emphasis> layer"
+        pause_after: 0.7
         step: Browser and database
         note: Chrome enforces never-up with tooling; SQLite swaps its bottom layer for porting and testing.
         source: >-
@@ -763,10 +916,15 @@ scenes:
           Swap the bottom to port, or to test.
       - id: car_spacecraft
         say: >-
-          Many car makers follow AUTOSAR, whose rules state which layers may use which and forbid
-          bypassing the layer that hides the microcontroller, except in a complex-driver layer for
-          timing-critical devices. NASA's core Flight System hides the flight computer behind one
-          platform layer, so its apps run unchanged on a desktop during testing and in orbit.
+          Many car makers follow AUTOSAR, a standard that states which layers may use which. It
+          forbids bypassing the layer that hides the microcontroller, except for complex drivers of
+          timing-critical devices. NASA's core Flight System hides the flight computer behind a
+          platform layer, so the same apps run on a desktop for testing and in orbit.
+        delivery: conversational, warm
+        phrasing:
+          "which layers may use which": "<emphasis>which layers</emphasis> may use which"
+          "the same apps": "the <stress>same</stress> apps"
+        pause_after: 0.7
         step: Cars and spacecraft
         note: AUTOSAR writes its allowed-to-use rules down; NASA flight apps run on laptops and in orbit.
         source: >-
@@ -794,13 +952,17 @@ scenes:
           board, labeled Same apps on a desktop and in orbit.
       - id: common_thread
         say: >-
-          Most of these systems layer for the same reason: hardware, operating systems, and vendors
-          change independently of the programs above them, and a stable interface confines each
-          change to the layer below. Yet most relax the next-lower-layer rule: Chromium and SQLite
-          let a layer skip down, while AUTOSAR, Android, and NASA document each exception.
+          What do these systems have in common? In most of them, the hardware or operating system
+          changes while the programs above stay the same, because a stable interface keeps each
+          change below it. But few follow the next-lower-layer rule strictly: Chrome and SQLite
+          relax it, while AUTOSAR, Android, and NASA allow only skips they document.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "stable interface": "<stress>stable</stress> interface"
+          "skips they document": "skips they <emphasis>document</emphasis>"
         pause_after: 2.5
         step: What they share
-        note: Layers confine change behind a stable interface; real systems document their bridges.
+        note: A stable interface keeps change below it; few real systems layer strictly.
         source: >-
           Clements et al. 2010, section 2.4.3, pp. 90-91 (a change to a lower layer can be hidden
           behind its interface; relaxed layering lets a layer use any lower one); RFC 817, section
@@ -813,9 +975,9 @@ scenes:
         visual: >-
           The Next lower layer rule card sits over a card titled Change stays below the interface,
           listing Internet: the link layer; Android: the hardware abstraction layer; SQLite: the OS
-          interface; and NASA: the platform layer. Beside it, a card titled Relaxed in practice
-          lists Chromium, SQLite: skip down; AUTOSAR: complex drivers; Android: native code; and
-          NASA: apps call the OS layer.
+          interface; and NASA: the platform layer. Beside it, a card titled Rarely strict lists
+          Chrome, SQLite: relaxed; AUTOSAR: complex drivers; Android: native code; and NASA: apps
+          call the OS layer.
   - id: summary
     label: Summary
     title: Down, never up
@@ -826,10 +988,14 @@ scenes:
     cues:
       - id: recap_problem
         say: >-
-          Let's recap. Pearl Dash began as a ball of mud: game rules, physics, and device calls on
-          the same lines, so porting meant rewriting nearly every file. Layering groups modules into
-          packages by level of abstraction, from game rules down to drivers, and each layer serves
-          as a virtual machine for the one above.
+          Let's recap. Pearl Dash began as a ball of mud, with game rules, physics, and device calls
+          on the same lines, so porting it meant rewriting nearly every file. Layering groups
+          modules by level of abstraction, from game rules down to drivers, and each layer serves as
+          a virtual machine for the one above.
+        delivery: calm, explaining
+        phrasing:
+          "ball of mud": "<emphasis>ball of mud</emphasis>"
+        pause_after: 0.7
         step: The problem and the layers
         note: A ball of mud becomes a stack of layers, ordered by abstraction.
         visual: >-
@@ -838,24 +1004,35 @@ scenes:
           port.
       - id: recap_rules
         say: >-
-          The rules. Exactly one layer: every module belongs to one. Never up: nothing uses a layer
-          above. Next lower layer: only your own layer or the one below, or any lower one if
-          relaxed. At least two layers. News travels up through callbacks the lower layer defines.
-          Layers group code; tiers group running components.
+          Three rules hold this structure together. Every module belongs to exactly one of at least
+          two layers. Never up means no layer uses a layer above it, and the next-lower-layer rule
+          allows only the one below, or any lower one when relaxed. When news must travel up, the
+          lower layer defines a callback.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "Never up means": "<stress>Never up</stress> means"
+          "travel up": "travel <stress>up</stress>"
+        pause_after: 0.7
         step: The rules
         note: One layer per module; never up; next lower layer, or any lower if relaxed; callbacks.
         visual: >-
-          The rule cards arrive as the narrator names them: Rule 1, Exactly one layer; Rule 2 in its
-          two named parts, Never up, the golden rule, and Next lower layer, or any lower layer if
-          relaxed; and Rule 3, At least two layers. An interface box, «interface»
+          The rule cards arrive as the narrator names them: Rule 1, Exactly one layer, and Rule 3,
+          At least two layers; then Rule 2 in its two named parts, Never up, the golden rule, and
+          Next lower layer, or any lower layer if relaxed. An interface box, «interface»
           CollisionListener, lists on_collision(a, b), beside a tag reading News goes up by
-          callback, and a note reads Layers group code. Tiers group running components.
+          callback.
       - id: recap_tradeoff
         say: >-
-          Because each layer depends only on the interface of the layer below, layering promotes
-          three qualities. Portability: a new platform changes only the bottom layers.
-          Modifiability: a change stays behind one layer's interface. Reusability: lower layers
-          never depend on the layers above, so other applications can reuse them.
+          Because each layer depends only on the interface below, layering promotes three
+          qualities. Portability means that a new platform changes only the bottom layers.
+          Modifiability means that a change stays behind one layer's interface. And reusability
+          comes from never up: lower layers depend on nothing above, so other applications can reuse
+          them.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "three qualities": "<emphasis>three</emphasis> qualities"
+          "comes from never up": "comes from <stress>never up</stress>"
+        pause_after: 0.7
         step: What layering promotes
         note: Layering promotes portability, modifiability, and reusability.
         source: >-
@@ -869,10 +1046,14 @@ scenes:
           ones.
       - id: recap_costs
         say: >-
-          The same rules inhibit performance: every request crosses every layer, and each crossing
-          costs time. Layering also has an up-front cost: the levels and their interfaces must be
-          designed first. A bridge buys back performance at the price of portability. Next time you
-          write an import, ask: does it point up?
+          The same rules inhibit performance, because a draw request crosses every layer, and each
+          crossing costs time. Layering also has an up-front cost: the levels and their interfaces
+          must be designed first. A bridge buys back performance at the price of portability. And
+          whenever you write an import, check that it never points up.
+        delivery: warm, encouraging
+        phrasing:
+          "inhibit performance": "<emphasis>inhibit</emphasis> performance"
+          "never points up": "<stress>never</stress> points up"
         pause_after: 2.5
         step: What layering costs
         note: It inhibits performance and costs design effort up front.
@@ -880,7 +1061,7 @@ scenes:
           Bass et al. 2013, Table 13.1 (layers add up-front cost and complexity, and a performance
           penalty); CS 130 lecture 15, slide 25 (layer bridging).
         visual: >-
-          The pink Inhibited pan fills: Performance, next lower layer: every request crosses every
+          The pink Inhibited pan fills: Performance, next lower layer: a draw request crosses every
           layer. Below it, a separate cost card reads Cost: up front, levels and interfaces come
           before features; under that, an amber tag reads A bridge: performance back, portability
           lost, and a sticker asks Does that import point up?

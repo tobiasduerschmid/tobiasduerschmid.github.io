@@ -14,7 +14,7 @@ async function open(page, lesson) {
   return player;
 }
 
-async function expectPreferences(player, captions, speed, { article = false, finalCheckOnly = false } = {}) {
+async function expectPreferences(player, captions, speed, { withoutChecks = false, finalCheckOnly = false } = {}) {
   await expect(player.getByRole('button', { name: 'Closed captions (CC)', exact: true })).toHaveAttribute('aria-pressed', String(captions));
   const caption = player.getByRole('region', { name: 'Narration', exact: true, includeHidden: true });
   if (captions) await expect(caption).toBeVisible();
@@ -22,7 +22,8 @@ async function expectPreferences(player, captions, speed, { article = false, fin
   await openPlayerSettings(player);
   await expect(player.getByRole('combobox', { name: /^(Narration speed|Speed)$/ })).toHaveValue(String(speed));
   const finalCheck = player.getByRole('checkbox', { name: 'Only pause for the final knowledge check', exact: true });
-  if (article) await expect(finalCheck).toHaveCount(0);
+  // An article or a demonstration has no knowledge checks, so it offers no choice about pausing for them.
+  if (withoutChecks) await expect(finalCheck).toHaveCount(0);
   else await expect(finalCheck).toBeChecked({ checked: finalCheckOnly });
   await expect(player.locator('audio')).toHaveJSProperty('playbackRate', speed);
   await expect(player.locator('audio')).toHaveJSProperty('paused', true);
@@ -30,11 +31,11 @@ async function expectPreferences(player, captions, speed, { article = false, fin
 }
 
 for (const lesson of lessons) {
-  const article = isArticleNarration(lesson.lesson);
+  const withoutChecks = isArticleNarration(lesson.lesson) || lesson.lesson.demonstration === true;
   test(`${lesson.topic}: restores the shared cookie in its captions, speed selector, and audio`, async ({ page, context, baseURL }) => {
     await context.addCookies([{ name: cookieName, value: encodeURIComponent(JSON.stringify({ captions: false, speed: 2, finalCheckOnly: true })), url: baseURL }]);
     const player = await open(page, lesson);
-    await expectPreferences(player, false, 2, { article, finalCheckOnly: true });
+    await expectPreferences(player, false, 2, { withoutChecks, finalCheckOnly: true });
   });
 }
 
@@ -46,9 +47,9 @@ for (const article of lessons.filter(({ lesson }) => isArticleNarration(lesson))
     await openPlayerSettings(player);
     await expect(player.getByRole('checkbox', { name: 'Pause and predict', exact: true })).toHaveCount(0);
     await player.getByRole('combobox', { name: /^(Narration speed|Speed)$/ }).selectOption('1.5');
-    await expectPreferences(player, false, 1.5, { article: true });
+    await expectPreferences(player, false, 1.5, { withoutChecks: true });
     await page.reload();
-    await expectPreferences(player, false, 1.5, { article: true });
+    await expectPreferences(player, false, 1.5, { withoutChecks: true });
     const lessonPlayer = await open(page, representatives[0]);
     await expectPreferences(lessonPlayer, false, 1.5, { finalCheckOnly: true });
   });

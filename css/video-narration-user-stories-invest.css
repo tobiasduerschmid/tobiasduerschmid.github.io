@@ -1,0 +1,111 @@
+/*
+ * The INVEST part of the User Stories video narration
+ * (js/video-narration/user-stories-invest.js): the full wall, the Independent,
+ * Negotiable, and Valuable scenes. Paper pieces carry their own dark ink in
+ * both themes; lines and labels on the wall paint with the --vn-* tokens.
+ * Every text is at least 20px in the artwork (decorative uppercase labels
+ * 17px) and keeps 4.5:1 against its own surface.
+ */
+
+/* ------------------------------------------------------------------ */
+/* The full wall                                                       */
+/* ------------------------------------------------------------------ */
+
+/* One oversized card: the story that is far too big to build. */
+.ust-huge { padding: 18px 26px; font-size: 32px; font-weight: 900; line-height: 1.1; white-space: normal; width: 360px; }
+/* A card whose words are only wavy lines. */
+.ust-vague { justify-content: center; height: 42px; box-sizing: border-box; }
+.ust-vague svg { width: 100%; height: 26px; color: #6b7280; }
+.ust-vague path { fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; }
+/* The preview cards' numbers, at the stage's type size. */
+.ust-preview .sk-card-rank,
+.ust-ranked .sk-card-rank { width: 34px; height: 34px; font-size: 20px; }
+
+/* ------------------------------------------------------------------ */
+/* Independent                                                         */
+/* ------------------------------------------------------------------ */
+
+/* The most valuable card, lifted to the front, keeps a gold outline. */
+.sk-card.ust-first.is-lit { outline: 5px solid var(--vn-lit); outline-offset: 3px; }
+/* The story kit's cake labels, at the stage's type size. */
+.ust-cake .us-cake-label { font-size: 20px; }
+
+/* ------------------------------------------------------------------ */
+/* Negotiable                                                          */
+/* ------------------------------------------------------------------ */
+
+/* Words of a story card's row: marked as a design decision, struck, or new. */
+.ust-words.is-marked { border-radius: 4px; background: rgba(255, 209, 0, 0.55); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.ust-words.is-struck { color: #5d6478; text-decoration: line-through 3px #e11d48; }
+.ust-words--new { color: #0b5a30; font-weight: 800; }
+
+/* Three routes from the need to a solution; a closed route fades to a dashed trace. */
+.ust-routes { position: absolute; }
+.ust-routes svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.ust-route { fill: none; stroke: var(--vn-cyan-ink); stroke-width: 6; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
+.ust-route.is-blocked { stroke: var(--vn-dashed); }
+/* The design decision: a paper sign with a red border across two routes. */
+.ust-block {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  padding: 6px 12px;
+  border: 4px solid #b42318;
+  border-radius: 10px;
+  background: #fdfbf3;
+  color: #0b0f1a;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.15;
+  text-align: center;
+  box-shadow: var(--vn-paper-shadow);
+}
+
+/* ------------------------------------------------------------------ */
+/* Valuable                                                            */
+/* ------------------------------------------------------------------ */
+
+/* The user a ranked card helps: a chip in that user's name-tag color. */
+.ust-user-chip { display: grid; flex: none; place-items: center; width: 34px; height: 34px; margin-left: auto; border-radius: 50%; background: #8a94ad; color: #0b0f1a; }
+.ust-user-chip svg { width: 22px; height: 22px; stroke-width: 2.4; }
+.ust-user-chip--owner { background: #ff5fb0; }
+.ust-user-chip--finder { background: #38d3f5; }
+.ust-user-chip--desk { background: #ffd100; }
+.ust-user-chip--none { border: 3px dashed #5d6478; background: transparent; color: #4b5268; }
+
+/* One acceptance criterion on paper. */
+.ust-crit {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 8px 14px 12px;
+  border-radius: 8px;
+  background: #fdfbf3;
+  color: #0b0f1a;
+  box-shadow: var(--vn-paper-shadow);
+}
+.ust-crit-head { display: block; color: #a3123a; font-size: 17px; font-weight: 900; letter-spacing: 0.03em; text-transform: uppercase; }
+.ust-crit-line { margin: 4px 0 0; font-size: 20px; font-style: italic; font-weight: 700; line-height: 1.25; }
+.ust-crit-key { color: #176138; font-style: normal; font-weight: 900; }
+.ust-crit-add { color: #0b5a30; font-weight: 900; }
+.ust-crit-pass { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; padding: 3px 12px 3px 8px; border-radius: 999px; background: #176138; color: #fff; font-size: 20px; font-weight: 900; }
+.ust-crit-pass svg { width: 20px; height: 20px; stroke-width: 3; }
+/* The alert's detail line stays out of the layout until it arrives. */
+.ust-invest-phone .ust-phone-alert-detail:not(.is-shown) { display: none; }
+
+/* The answer to a prediction, in its question's place. */
+.ust-answer {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  padding: 8px 16px;
+  border: 4px solid var(--vn-gold-ink);
+  border-radius: 10px;
+  background: var(--vn-label-bg);
+  color: var(--text);
+  font-size: 32px;
+  font-weight: 900;
+  line-height: 1.15;
+  text-align: center;
+}

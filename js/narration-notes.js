@@ -101,6 +101,14 @@
       slot.classList.add('has-pose');
     }
   }
+  /** Resolves once an image has loaded, or failed to: a missing image must not hold up the notes. */
+  function imageLoaded(image) {
+    if (image.complete) return Promise.resolve();
+    return new Promise((resolve) => {
+      image.addEventListener('load', resolve, { once: true });
+      image.addEventListener('error', resolve, { once: true });
+    });
+  }
   async function drawPictures() {
     if (root.querySelector('.vn-notes-master')) {
       if (!window.VideoNarrationStage) throw new Error('The animation stage did not load');
@@ -117,6 +125,8 @@
         if (sizer) sizer.observe(slot);
       }
       root.querySelector('.vn-notes-master').remove();
+      // A recorded walkthrough's pictures are screenshots: a copy made before one arrived would print without it.
+      await Promise.all(slots.flatMap(slot => [...slot.querySelectorAll('img')]).map(imageLoaded));
     } else if (root.dataset.notesRenderer) {
       drawExplainerPictures();
       // Token destinations depend on the available width, including the

@@ -126,6 +126,37 @@ architecture kit (`js/video-narration/arch-kit.js`) and the wall kit, styled by
   picture description rather than the stage still, and the reading and print
   views do not list the study companion (only pattern readers include it).
 
+## Revision of the narration (December 2026)
+
+The speech was revised after the instructor's review of the Quality attribute scenarios lesson
+(video-narration skill, section 1a). The scenes, cue ids, and their order did not change.
+
+- **Orientation.** The second cue now says what the lesson is about and connects it to what
+  students know ("You have chained functions like this. This lesson turns such a chain into an
+  architecture"). The line that cast the student as the photo desk's developer, and its "You"
+  badge, are gone; the opening game scene stays as the lesson's one role-play.
+- **Full sentences.** Label fragments ("Rule one, independence: ...", "First, reusability.",
+  the recap's "Interactive usability: ...") became connected sentences; each rule is defined as
+  "The first rule is independence: ...", and "constraints" is now said aloud.
+- **Re-anchoring.** The first cue after each check reminds the student where the lesson stands.
+- **Explanations that a listener can check.** The one-loop cue now gives the real reason a loop's
+  steps cannot be reordered or run on separate cores: results pass through global variables that
+  one step writes and a later step reads (the picture's card is now Shared global variables). The
+  answer to the catch prediction no longer credits the pipeline with the early result, which the
+  quick loop also had; what the pipeline adds is overlap. The prediction now says there are five
+  filters (students had heard "six steps", counting the upload). The best-shot filter only delays
+  photos a few seconds; only sort turns the line back into a batch. The source/sink cue says that
+  "pipeline" is also used for branching graphs, as the nf-core example is. The closing in-practice
+  cue names the rule the graphics card's shared buffers bend (independence).
+- **Words heard differently.** "live" and "close" and "read" were replaced; "watermark of blur of
+  crop" became "one after another, like nested function calls"; the allocation view is glossed.
+- **Cut.** The 15,000 in-between files readout and sentence in the midnight cue.
+- **Voice.** Every cue has a `delivery` from the skill's palette and at most two `phrasing` tags;
+  ordinary cues pause 0.7 s, predictions 4 s, and every scene end 2.5 s.
+- **Checks and companions.** The intro check's distractor that alone lacked a list of steps was
+  replaced (a help-desk ticket routed by a person); feedback that relied on the picture's dial or
+  on the best-shot batch claim was reworded, in the checks and the study retries.
+
 ## Sources
 
 The narration states ideas without naming sources; this is where each comes
@@ -138,7 +169,7 @@ decks `L15_SoftwareArchitecture.pdf` and `L16_SoftwareArchitecture_2.pptx`.
 |---|---|
 | Problem: process data streams in a reusable, composable, flexible, and independently developable way; solution: a sequence of independent processing steps (filters) connected by channels (pipes) | CS 130 lecture 17, slide 15. |
 | Batch sequential: each step runs to completion and its output file feeds the next; intermediate files clutter directories and rule out incremental and parallel computation | CMU 17-655 L10, Batch Sequential 2 and Pipe-and-Filter vs. Batch Sequential; Buschmann et al. 1996, Pipes and Filters, Consequences. |
-| One loop per photo brings early results but keeps one file with shared settings: no step can be reused, reordered, or given its own core; the style offers all four | Reasoning from the batch-versus-pipeline contrast (CMU 17-655 L10) and the promoted qualities (CS 130 lecture 15, slides 20 and 21). The cue separates the two changes between the script and the pipeline, per item and independent steps, so the gain from per-item processing is not credited to the style alone. |
+| One loop per photo brings early results, but its steps still pass results through global variables that one step writes and a later step reads, so no step can be reused, reordered, or given its own core; the style offers all four | Reasoning from the batch-versus-pipeline contrast (CMU 17-655 L10) and the promoted qualities (CS 130 lecture 15, slides 20 and 21). The cue separates the two changes between the script and the pipeline, per item and independent steps, so the gain from per-item processing is not credited to the style alone. |
 | Filter: reads and processes data from an input stream and writes the result to an output stream; each filter does only one thing | CS 130 lecture 16, slide 18; lecture 17, slide 16. |
 | Pipe: buffers data from a stream and preserves its order; one-way, order-preserving, data-preserving; pipes connect output ports to input ports | CS 130 lecture 16, slide 18; CMU 17-655 L10, Pipe-and-Filter 2 and 4; Clements et al. 2010, Table 4.1. |
 | A buffer means neighboring filters don't work in lockstep: the reader waits only on an empty buffer, the writer only on a full one | Buschmann et al. 1996, Pipes and Filters, Dynamics, scenario IV. An earlier draft said a fast filter doesn't have to wait for a slow one, which a bounded buffer holds only for short bursts. |
@@ -160,7 +191,7 @@ decks `L15_SoftwareArchitecture.pdf` and `L16_SoftwareArchitecture_2.pptx`.
 | Tension: acyclic flow is the course's rule; classic definitions allow filters to form any graph and treat linear or acyclic pipelines as special cases | CS 130 lecture 16, slide 18; Clements et al. 2010, Table 4.1 (specializations may restrict the graph to an acyclic graph or a linear sequence, a pipeline); Buschmann et al. 1996, Variants (a tee-and-join graph may even contain feedback loops); Fairbanks 2010, section 14.8 (a network with several ports is more than a straight line; loops are rare and often prohibited); CMU 17-655 L10, Pipe-and-Filter 3 (are cycles permitted?). The narration teaches the course's rule, shows that tees and joins are allowed, and the notes say many definitions leave loops to special variants. |
 | Tension: incremental processing is not among the lecture's three constraints, but the dataflow definitions make it the trait that separates the style from batch sequential | CS 130 lecture 15, slide 19 (three constraints); Fairbanks 2010, section 14.8; Buschmann et al. 1996, Pipes and Filters, Structure; Garlan and Shaw 1994, section 3.1; CMU 17-655 L10. The narration keeps it as Rule 3; the lecture slide could list it too. |
 | Robustness: error handling is the pattern's weak spot; a failed filter can fail the whole pipeline | Buschmann et al. 1996, Pipes and Filters, Consequences ("Achilles' heel"); Bass et al. 2013, section 13.2. The lecture's quality list names Robustness; the cards say Robustness (error handling). |
-| A filter that needs all its input (sort) breaks incremental computation | Fairbanks 2010, section 14.8, footnote; Buschmann et al. 1996, Pipes and Filters, Consequences. |
+| A filter that needs all its input (sort) breaks incremental computation and turns the line back into a batch; a filter that collects a burst of ten only delays those photos a few seconds | Fairbanks 2010, section 14.8, footnote; Buschmann et al. 1996, Pipes and Filters, Consequences. |
 | Embodied styles that bend a constraint lose the properties derived from it; sharing state is expensive or inflexible | Fairbanks 2010, sections 14.2 and 14.8; Buschmann et al. 1996, Pipes and Filters, Consequences. |
 | Typical uses: stream processing, signal processing, logs, text through Unix commands; not interactive systems | Clements et al. 2010, section 4.2.1; Bass et al. 2013, section 13.2. Early compilers were pipelines (CMU 17-655 L10), but compiler passes usually share a symbol table and syntax tree, so the narration does not list them as steps that need no shared state. |
 

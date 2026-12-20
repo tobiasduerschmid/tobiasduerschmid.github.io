@@ -27,12 +27,12 @@ runtime_view:
   options:
     - As its own component, because it is separate code
     - Not as a component; it runs inside the ordering service
-    - As a provided interface on the ordering service
+    - As a shared folder that the ordering service includes
   correct_index: 1
   explanation: In the run-time view, a library is code that runs inside the component that uses it, so it isn't drawn as a component of its own.
   option_feedback:
     0: Separate code doesn't mean a separate running part. Folders and libraries belong to the code view.
-    2: An interface is a set of operations that a component offers. A library inside the service is part of how it works, not something it offers.
+    2: A folder is part of the code view. In the run-time view, the library's code runs inside the ordering service.
 interfaces:
   question: In a component diagram, a PaymentService box has a ball labeled Charges. What does the ball say?
   options:
@@ -69,13 +69,13 @@ substitution:
 ports:
   question: In a component diagram, why give a component separate ports for its web clients and for its admin tools?
   options:
-    - Ports make the requests that reach a component travel faster
+    - So that each partner can call the component's internal code directly
     - Each partner gets its own point, interfaces, and rules
     - Each port has to run on a separate machine or server
   correct_index: 1
   explanation: A port is a named interaction point. Separate ports let each kind of partner connect at its own point, with its own interfaces and rules, while the insides stay hidden.
   option_feedback:
-    0: Ports organize where partners connect; they say nothing about speed.
+    0: A port sits on the edge of a black box. Other parts use only the services it offers, never its insides.
     2: Ports are points on a component's edge. Which machine runs a component is a different question.
 connector_types:
   question: In a component diagram, a sensor sends readings to a service through a «queue» connector, and a phone app calls the same service over «HTTPS». The service is down for a minute. What happens?
@@ -131,7 +131,7 @@ mistakes:
   explanation: Component diagrams show running parts. A library is code that runs inside the component that uses it.
   option_feedback:
     0: A provided interface is a service that a component offers to others, not code it uses internally.
-    2: Folders belong to the code view. One folder can run as many copies, and one component can contain code from several folders.
+    2: Folders belong to the code view. One folder can run as many copies, and one folder's code can end up inside several components.
 transfer:
   question: In a component diagram, a new outside service will provide an interface that one existing component needs. Which parts change?
   options:
@@ -139,17 +139,17 @@ transfer:
     - Only the database, which must store the new service
     - The new component, plus the parts that use its interface
   correct_index: 2
-  explanation: The new component brings its own provided interface, and only the components that use it get a new socket or change their behavior.
+  explanation: The new component brings its own provided interface, and the components that use it get a new socket. Other parts change only if something else they use changes.
   option_feedback:
     0: Components that don't use the new interface stay untouched; that is the point of connecting through interfaces.
     1: A new service is a new component with its own interface. The database changes only if the data it stores changes.
 summary:
   questions:
-    - question: A campus shuttle app has RiderApp on each phone, TrackerService on a server, a TrackerDB database, and a GPS library inside TrackerService. Which belongs in the shuttle app's component diagram as a component?
+    - question: A campus shuttle app has RiderApp on each phone, TrackerService on a server, a TrackerDB database, a GPS library inside TrackerService, and a utils folder that two services share. Which belongs in the shuttle app's component diagram as a component?
       options:
-        - The GPS library that TrackerService uses
-        - The utils folder that two services share
-        - TrackerService, which runs on a server
+        - The GPS library
+        - The utils folder
+        - TrackerService
       correct_index: 2
       explanation: A component is a running part you can replace as a unit. TrackerService runs; the library and the folder are code.
       option_feedback:

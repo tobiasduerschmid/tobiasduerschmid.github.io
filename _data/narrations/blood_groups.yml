@@ -32,7 +32,6 @@ speech:
     SQL: S Q L
     HTTP: H T T P
     end_ride: end ride
-    start_ride: start ride
     RideRecord: Ride Record
 media:
   audio: /assets/audio/blood-groups-narration.mp3
@@ -42,47 +41,77 @@ scenes:
   - id: intro
     label: Glide, the scooter app
     title: Nine fifty-six, lecture at ten
-    purpose: Meet the app this lesson takes apart, and the change that hurts it.
+    purpose: >-
+      Meet the app this lesson takes apart, learn what the lesson will let you do, and see the
+      change that hurts the app.
     takeaway: >-
       Glide's code does three kinds of work: it applies rules, talks to technology, and does
       plain math.
     cues:
       - id: late
         say: >-
-          It's nine fifty-six, and your lecture starts at ten, across campus. You grab a scooter,
-          unlock it with your phone, and zip downhill. You stop outside the lecture hall, tap End
-          ride, and the app says: No parking here.
+          It's nine fifty-six, and your lecture starts at ten, across campus. You grab a Glide
+          scooter, unlock it with your phone, and zip downhill. You stop outside the lecture hall,
+          tap End ride, and the app says: No parking here.
+        delivery: conversational, warm
+        phrasing:
+          "No parking here": "<emphasis>No parking here</emphasis>"
+        pause_after: 0.7
         step: A ride across campus
         note: The app knows where riders may park.
         visual: >-
-          A paper campus map: Dorms at the top left, the Lecture hall at the bottom right, and
-          green dashed parking zones marked P. A clock reads 9:56. A scooter rides down the path
-          and stops beside the lecture hall, outside every zone. A phone running Glide shows an
-          End ride button, and a red banner pops up: No parking here.
+          A paper campus map: Dorms at the top left, the Lecture hall at the bottom right, and green
+          dashed parking zones marked P. A clock reads 9:56. A scooter rides down the path and stops
+          beside the lecture hall, outside every zone. A phone running Glide shows an End ride
+          button, and a red banner pops up: No parking here.
+      - id: purpose
+        say: >-
+          This lesson is about keeping the code behind a message like that one easy to change.
+          You've written classes and called APIs, and now you'll learn to ask what your code knows,
+          to sort it into four groups, and to design modules that survive change.
+        delivery: warm, welcoming
+        phrasing:
+          "what your code knows": "what your code <stress>knows</stress>"
+          "four groups": "<emphasis>four groups</emphasis>"
+        pause_after: 0.7
+        step: What this lesson is about
+        note: Ask what code knows, sort it into four groups, and design modules that survive change.
+        visual: >-
+          A banner titled This lesson reads What does your code know? A note on the left reads You
+          know: classes and APIs. A list card titled You will learn to fills in three lines: Ask
+          what your code knows, Sort code into four groups, and Design modules that survive change.
       - id: jobs
         say: >-
-          Behind that message, the app does three kinds of work. It applies rules: where you may
-          park, and what a ride costs, with a student discount. It talks to technology: a map
-          service, a payment service, the scooter's Bluetooth lock. And it does plain math, like
-          checking whether a point lies inside a zone.
+          Glide's code does three kinds of work. It applies rules, such as where you may park and
+          what a ride costs. It talks to technology: a map service, a payment service, and a
+          Bluetooth lock. And it does plain math, like checking whether a point lies inside a zone.
+        delivery: calm, explaining
+        phrasing:
+          "three kinds of work": "<stress>three kinds</stress> of work"
+          "plain math": "<emphasis>plain math</emphasis>"
+        pause_after: 0.7
         step: Rules, technology, and math
-        note: One app, three kinds of work.
+        note: Glide's code applies rules, talks to technology, and does plain math.
         visual: >-
-          The map slides aside, and three trays fill in. Rules: Where you may park, What a ride
-          costs, Student discount. Technology: Map service, Payment service, Bluetooth lock. Plain
-          math: Is a point inside a zone?, with a dot inside a shaded polygon.
+          The map slides aside, and three trays fill in. Rules: Where you may park, and What a ride
+          costs. Technology: Map service, Payment service, Bluetooth lock. Plain math: Is a point
+          inside a zone?, with a dot inside a shaded polygon.
       - id: price_hike
         say: >-
-          The app comes from Glide, a student startup, and you've just joined its dev team. Week
-          one brings bad news: the map service raises its prices tenfold, so the team must switch
-          providers. How hard can that be? You open the function that ends a ride.
+          Glide is an invented student startup with a small dev team. One month, its map service
+          raises its prices tenfold, so the team has to switch providers. That sounds like a small
+          job, so let's open the function that ends a ride and see.
+        delivery: conversational, warm
+        phrasing:
+          "tenfold": "<stress>tenfold</stress>"
+          "a small job": "a <emphasis>small</emphasis> job"
         pause_after: 2.5
         step: A forced technology change
-        note: Switching map providers should be a small job.
+        note: The map service's price hike forces Glide to switch providers.
         visual: >-
-          A badge reads You, new on the Glide team. An invoice from the map service shows the
-          monthly price jumping from $400 to $4,000, stamped Price hike, and a sticker reads Switch
-          providers. An editor tab opens: end_ride.py.
+          A badge reads Dev team, with the tag Student startup. An invoice from the map service
+          shows the monthly price jumping from $400 to $4,000, stamped Price hike, and a sticker
+          reads Switch providers. An editor tab opens: end_ride.py.
   - id: tangle
     label: The tangle
     title: One function, two worlds
@@ -93,10 +122,14 @@ scenes:
     cues:
       - id: braided
         say: >-
-          Here's end_ride. First, it asks the map provider's SDK where the scooter is. Then it
-          checks the parking rule, using the SDK's own zone check. Then it prices the ride: unlock
-          fee, minutes, student discount. Finally, it charges the card through the payment API and
-          locks the scooter over Bluetooth.
+          Here's end_ride, which runs when you tap End ride. It asks the map provider's SDK where
+          the scooter is, and it checks the parking rule with the SDK's own zone check. Then it
+          prices the ride, charges the card through the payment API, and locks the scooter over
+          Bluetooth.
+        delivery: calm, explaining
+        phrasing:
+          "the SDK's own zone check": "the SDK's <emphasis>own</emphasis> zone check"
+        pause_after: 0.7
         step: Read the function
         note: Rule lines and technology calls sit side by side.
         source: >-
@@ -104,59 +137,76 @@ scenes:
           application problems within a few lines of code.
         visual: >-
           A Python code card titled end_ride.py shows ten lines: locate the scooter with mapsdk,
-          check mapsdk.inside against the parking zones, show a toast, count the minutes, price
-          1.00 plus 0.30 per minute, a 20 percent student discount, payapi.charge, and
-          bluetooth.write to lock. Each line lights up as it is described.
+          check mapsdk.inside against the parking zones, show a toast, count the minutes, price 1.00
+          plus 0.30 per minute, a 20 percent student discount, payapi.charge, and bluetooth.write to
+          lock. Each line lights up as it is described.
       - id: predict_switch
         say: >-
-          Let's tag each line as rule or technology. The tags alternate down the function: the two
-          are braided together. So predict: to switch map providers, which lines of end_ride must
-          you touch? Only the lines that call the map, or more?
+          Now let's tag each line as rule or technology. The pricing lines sit between the map calls
+          and the payment call, so the two are braided together. Take a moment to predict: when
+          Glide switches map providers, does only the technology change, or the rules as well?
         prediction: true
+        delivery: conversational, curious
+        phrasing:
+          "braided together": "<emphasis>braided</emphasis> together"
+          "the rules as well": "the <stress>rules</stress> as well"
         pause_after: 4
         step: Predict the switch
-        note: Rule and technology lines alternate. Which lines change with the map provider?
+        note: Rule and technology lines are braided. Does a new map provider change only the technology?
         visual: >-
           A word tag appears in the margin of every line: Tech, Rule and tech, Tech, Rule, Rule,
-          Rule, Rule, Tech, Tech. Two threads braid down the margin. A dashed box beside the code
-          asks: Which lines change?
+          Rule, Rule, Tech, Tech. Two threads braid down the margin. A dashed box below the code
+          asks: Rules too?
       - id: ripple
         say: >-
-          More. The parking rule is written in the old SDK's terms, so the rule changes too. And
-          end_ride isn't alone. Search the codebase for the SDK: forty-seven hits in twelve files,
-          from start_ride to the trip history. One provider switch ripples through the whole app.
+          The rules change as well. The parking rule is written in the SDK's own terms, so a
+          business rule has to be rewritten because the technology changed. And end_ride isn't
+          alone: a search for the SDK finds forty-seven hits in twelve files, so one provider switch
+          ripples through the whole app.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "a business rule": "a <stress>business rule</stress>"
+          "forty-seven hits": "<emphasis>forty-seven</emphasis> hits"
+        pause_after: 0.7
         step: The change ripples
         note: A rule written in technology terms changes with the technology.
         visual: >-
-          The lines that call the map, including the parking rule, get Must change stickers. The
-          code card shrinks, and a search panel opens with the query mapsdk: 47 results in 12
-          files, listing start_ride.py, end_ride.py, zones_screen.py, trip_history.py, and more,
+          The lines that call the map, including the parking rule, light up, and a sticker reads The
+          rule changes too. A search panel opens with the query mapsdk: 47 results in 12 files,
+          listing start_ride.py, end_ride.py, zones_screen.py, trip_history.py, and receipts.py,
           each marked Must change. A stamp reads Weeks of work.
       - id: three_pains
         say: >-
-          It's not only the map. When finals week brings a new rule, ten free minutes for students,
-          you edit those same tangled lines, and you can't test them without the SDK. When the
-          campus bike-share asks for your pricing rules, they come welded to scooter locks and
+          Other changes hit the same lines. When finals week brings a new rule, ten free minutes,
+          the team edits those tangled lines and can't test the rule without the SDK. And when the
+          campus bike-share asks for Glide's pricing rules, they come welded to scooter locks and
           payment calls.
+        delivery: conversational, warm
+        phrasing:
+          "can't test the rule": "<stress>can't test</stress> the rule"
+          "welded to scooter locks": "<emphasis>welded</emphasis> to scooter locks"
+        pause_after: 0.7
         step: Every change hits the tangle
         note: Technology changes, rule changes, and reuse requests all land on the same code.
         visual: >-
           Three change cards arrive and each one points at the end_ride card: Tech change, New map
           provider; Rule change, Finals week: 10 free minutes; Reuse request, Bike-share wants the
-          pricing rules. Stickers read Can't test without the SDK and Welded to locks and
-          payments.
+          pricing rules. Stickers read Can't test without the SDK and Welded to locks and payments.
       - id: preview
         say: >-
           The fix starts with one habit: before you write a line, ask what the code knows. The
-          answers sort all code into four groups, named like blood groups: A, T, AT, and zero.
-          Let's meet the groups, see how they mix, design with them, and then test the design
-          against change.
+          answers sort all code into four groups, A, T, AT, and zero, named like blood groups for a
+          reason you'll see when they mix.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "ask what the code knows": "ask what the code <stress>knows</stress>"
+          "named like blood groups": "named like <emphasis>blood groups</emphasis>"
         pause_after: 2.5
         step: Ask what the code knows
         note: Four groups, named like blood groups.
         visual: >-
-          Four blood-drop badges drop in, labeled A, T, AT, and 0. Beneath them, four signposts
-          preview the lesson: Groups, Mixing, Design, and Change.
+          A banner titled The habit reads Ask what the code knows. Four blood-drop badges drop in,
+          labeled A, T, AT, and 0, and a note beneath them reads Named like blood groups.
   - id: two_questions
     outline: Two questions
     part: Groups
@@ -169,35 +219,42 @@ scenes:
     cues:
       - id: questions
         say: >-
-          Ask two questions about any code. Does it know the application domain, the business's
-          own words, like ride, rider, parking zone, and price? And does it know a technology, a
-          concrete API like the map SDK, the payment API, Bluetooth, or a database? Knowing means
-          depending: if that changed, this code would change too.
+          The habit comes down to two questions about any code. Does it know the application domain,
+          the business's concepts like ride, rider, and price? And does it know a technology, such
+          as the map SDK, the payment API, or a database? Knowing means depending: if that thing
+          changed, this code would change too.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "application domain": "<slow>application domain</slow>"
+          "means depending": "means <stress>depending</stress>"
+        pause_after: 0.7
         step: Two questions
         note: Knowing something means depending on it.
         source: >-
           Siedersleben et al., Segregating the Layers of Business Information Systems, section
           1.2.4: "determined by" reads as "knows about", "depends on", or "is influenced by".
         visual: >-
-          Two large question cards. Knows the domain?, with word chips ride, rider, parking zone,
-          and price. Knows a technology?, with chips map SDK, payment API, Bluetooth, and
-          database. A note underneath reads: Knows means depends on. If it changed, this code
-          would change.
+          Two large question cards. Knows the domain?, with word chips ride, rider, and price. Knows
+          a technology?, with chips map SDK, payment API, and database. A note underneath reads:
+          Knows means depends on. If it changed, this code would change.
       - id: grid
         say: >-
-          Two yes-or-no answers give four groups. Code that knows neither is group zero. Only the
-          domain, group A, for application. Only a technology, group T. Both at once, group AT.
-          Like a blood group, every piece of code has exactly one, and its group decides where it
-          can go later.
+          Two yes-or-no answers give four groups. Code that knows neither is group zero. Code that
+          knows only the domain is group A, for application, and code that knows only a technology
+          is group T. Code that knows both is group AT. Like a blood type, every piece of code has
+          exactly one.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "for application": "for <emphasis>application</emphasis>"
+          "exactly one.": "<stress>exactly one</stress>."
         pause_after: 2.5
         step: Four groups
         note: Two yes-or-no answers place code in exactly one group.
         source: CMU 17-723 lecture on design for reuse, slide 22 (module categories).
         visual: >-
           A two-by-two grid: columns Knows a technology? No and Yes; rows Knows the domain? No and
-          Yes. Blood-drop badges drop into the cells: 0 where both answers are no, T for
-          technology only, A for domain only, and AT where both are yes. A sticker reads Exactly
-          one group.
+          Yes. Blood-drop badges drop into the cells: 0 where both answers are no, T for technology
+          only, A for domain only, and AT where both are yes. A sticker reads Exactly one group.
   - id: group_a
     outline: Group A
     part: Groups
@@ -210,41 +267,56 @@ scenes:
     cues:
       - id: rules
         say: >-
-          Group A knows the domain and no technology. Pull the rule lines out of end_ride, and
-          that's what you get: a dollar to unlock, thirty cents a minute, twenty percent off for
-          students, and rides end only inside a parking zone. No SDK, no API, just rules in the
-          business's own words.
+          Let's start with group A, the code that knows the domain and no technology. Pull the rule
+          lines out of end_ride, and that's what you get: a dollar to unlock, thirty cents a minute,
+          twenty percent off for students, and rides end only inside a parking zone, with no SDK in
+          sight.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "and no technology": "and <stress>no technology</stress>"
+        pause_after: 0.7
         step: A knows the domain
         note: Rules in the business's own words, with no technology.
         visual: >-
           The rule lines slide out of the end_ride card into a new module card, Ride rules, with an
           A drop: the price is 1.00 plus 0.30 per minute, students pay 80 percent, and a ride ends
-          only inside a parking zone. A sticker reads No SDK, no API.
+          only inside a parking zone. A sticker reads No SDK in sight.
       - id: paid_for
         say: >-
-          This is the code the business is paid for. Riders don't care which map service you use;
-          they care that the price is right and the rules are fair. Code in group A changes when
-          the business changes, like a new discount, and stays put when the technology changes.
+          This is the code the business is paid for. Riders don't care which map service Glide uses;
+          they care that the price is right and the rules are fair. So group A code changes with the
+          business, such as a new discount, and stays put when the technology changes.
+        delivery: conversational, warm
+        phrasing:
+          "the business is paid": "the business is <stress>paid</stress>"
+          "stays put": "<emphasis>stays put</emphasis>"
+        pause_after: 0.7
         step: A changes with the business
         note: Group A is the business's value; it changes with the business, not the technology.
         source: Siedersleben, architecture workshop 2000, slide 6 (A is what we are paid for).
         visual: >-
           A sticker on the Ride rules card reads What the business is paid for. Two change cards
-          approach: Rule change, New discount, lands on the card with the sticker Changes here;
-          Tech change, New map service, stops short with the sticker Not affected.
+          approach: Rule change, New discount, lands on the card with the sticker Changes here; Tech
+          change, New map service, stops short with the sticker Not affected.
       - id: a_reuse
         say: >-
-          Where can group A go? Anywhere the same rules apply, on any technology. The campus
-          bike-share locks bikes in docking stations instead of Bluetooth, but it prices rides the
-          same way. It could reuse Glide's ride rules as they are.
+          Where else could group A code be reused? Anywhere the same rules apply, on any technology,
+          and the new reuse chart records this for each group. The campus bike-share prices rides
+          just like Glide but locks bikes in docking stations, so it could reuse Glide's pricing
+          rules as they are.
+        delivery: conversational, warm
+        phrasing:
+          "Anywhere the same rules": "Anywhere the <stress>same rules</stress>"
+          "on any technology": "on <emphasis>any</emphasis> technology"
         pause_after: 2.5
         step: Where A can go
         note: Group A moves to any technology that needs the same rules.
         source: Siedersleben and Denert 2000, section 1.2 (reusing A software).
         visual: >-
-          A bike-share docking station appears, and a copy of the Ride rules card moves into its
-          panel. A reuse row below lists four places: Glide in a new city, Bike-share, Food truck,
-          and Campus game. For A it reads Yes, Yes, No, No: reusable where the same rules apply.
+          A reuse chart opens at the bottom, listing four places: Glide in a new city, Bike-share,
+          Food truck, and Campus game. For A it reads Yes, Yes, No, No: reusable where the same
+          rules apply. A bike-share docking station appears, and a Pricing rules card copied from
+          Ride rules moves into its panel.
   - id: group_t
     outline: Group T
     part: Groups
@@ -258,21 +330,29 @@ scenes:
       - id: drivers
         say: >-
           Now pull out the technology lines, and you get group T: code that knows a technology and
-          nothing about the domain. A payment client charges any amount to any card; it has never
-          heard of a ride. A lock driver locks and unlocks a device. A map client finds where a
-          device is.
+          nothing about the domain. A payment client charges any amount to any card but has never
+          heard of a ride. A lock driver locks a device, and a map client finds where a device is.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "nothing about the domain": "<stress>nothing</stress> about the domain"
+          "never heard of a ride": "<emphasis>never heard</emphasis> of a ride"
+        pause_after: 0.7
         step: T knows a technology
         note: Group T talks to a technology and knows nothing about rides.
         visual: >-
           The technology lines slide out of end_ride into three module cards with T drops: Payment
-          client, charge(card, cents); Lock driver, lock(device) and unlock(device); Map client,
-          locate(device). Chips name each technology: Payment API, Bluetooth, and Map SDK. A
-          sticker reads Never heard of a ride.
+          client, charge(card, cents); Lock driver, lock(device); Map client, locate(device). Chips
+          name each technology: Payment API, Bluetooth, and Map SDK. A sticker reads Never heard of
+          a ride.
       - id: t_reuse
         say: >-
-          You can't avoid group T: no app runs in thin air. But T code is reusable too, anywhere
-          the same technology runs. The campus food-truck app takes cards through the same payment
-          service, so it could reuse Glide's payment client without changing a line.
+          Every app needs group T code, because no app can run without real technology underneath.
+          And group T code is reusable too, anywhere the same technology runs. The campus food-truck
+          app takes cards through the same payment service, so it could reuse Glide's payment client
+          without changing a line.
+        delivery: conversational, warm
+        phrasing:
+          "the same technology runs": "the <stress>same technology</stress> runs"
         pause_after: 2.5
         step: Where T can go
         note: Group T moves to any application that uses the same technology.
@@ -281,8 +361,8 @@ scenes:
           air; T software is reused wherever the same technical environment is used).
         visual: >-
           A sticker reads Every app needs T. A food truck appears, and a copy of the Payment client
-          card moves into its panel. The reuse row for T reads Yes, No, Yes, No: reusable where
-          the same technology runs.
+          card moves into its panel. The reuse row for T reads Yes, No, Yes, No: reusable where the
+          same technology runs.
   - id: group_zero
     outline: Group zero
     part: Groups
@@ -295,22 +375,30 @@ scenes:
     cues:
       - id: geometry
         say: >-
-          One job in end_ride needs neither: the math behind the zone check. Is this point inside
-          this polygon? Pulled out, that code knows no rides and no SDK, just coordinates. That's
-          group zero. Zero code implements an abstract idea, like a sorted list, a dictionary, or a
-          state machine.
+          One job needs neither rules nor technology, though end_ride hands it to the SDK: checking
+          whether a point lies inside a polygon. Pulled into a function of its own, that code knows
+          only coordinates, so it's group zero. Zero code implements an abstract idea, like a sorted
+          list or a state machine.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "neither rules nor technology": "<stress>neither</stress> rules nor technology"
+          "an abstract idea": "an <slow>abstract idea</slow>"
+        pause_after: 0.7
         step: Zero knows neither
-        note: Zero code implements an abstract idea, such as geometry or a dictionary.
+        note: Zero code implements an abstract idea, such as geometry or a sorted list.
         source: Siedersleben and Denert 2000, section 1.2 (0 software implements an abstract concept).
         visual: >-
           A Geometry card with a 0 drop: inside(point, polygon). Beside it, a polygon with a dot
-          inside gets the label Inside. Chips name other zero ideas: Sorted list, Dictionary, and
-          State machine.
+          inside gets the label Inside. Chips name other zero ideas: Sorted list and State machine.
       - id: donor
         say: >-
-          Zero is the universal donor: a delivery app, a campus tour, a game, any of them can reuse
-          it. But alone, zero code does nothing useful. It needs group A or T to give it a job. In
-          Glide, the parking rule asks it whether a scooter stands inside a zone.
+          Like blood type O, group zero is the universal donor: a delivery app, a campus tour, or a
+          game could all reuse it. But on its own, zero code does nothing useful. It needs group A
+          or group T code to give it a job, as Glide's parking rule does.
+        delivery: conversational, warm
+        phrasing:
+          "the universal donor": "the <stress>universal donor</stress>"
+          "nothing useful": "<emphasis>nothing useful</emphasis>"
         pause_after: 2.5
         step: Zero is the universal donor
         note: Zero code fits everywhere but needs A or T code to give it a job.
@@ -332,9 +420,14 @@ scenes:
     cues:
       - id: both
         say: >-
-          Put all those lines back into one function, and you have end_ride as it stands: rules and
-          technology braided together. That's group AT. To be fair, AT code is easy to write: one
-          function, everything within reach, done by lunch. That's why every codebase has some.
+          Put all those lines back into one function, and you have end_ride as it stands, with rules
+          and technology braided together. That's group AT. AT code is easy to write, because
+          everything is within reach, and it's done by lunch. That's why every codebase has some.
+        delivery: conversational, warm
+        phrasing:
+          "That's group AT": "That's <stress>group AT</stress>"
+          "easy to write": "<emphasis>easy</emphasis> to write"
+        pause_after: 0.7
         step: AT knows both
         note: AT code mixes domain and technology, and it is easy to write.
         source: >-
@@ -345,9 +438,15 @@ scenes:
           and half T, labeled AT. Stickers read Easy to write and Done by lunch.
       - id: at_chart
         say: >-
-          Now finish the reuse chart. Group A goes wherever the same rules apply, group T wherever
-          the same technology runs. Group AT needs both at once: only a scooter app with Glide's
-          exact rules and the same three providers. Everywhere else, it's welded in place.
+          Here's the complete reuse chart. Group A goes wherever the same rules apply, and group T
+          wherever the same technology runs. Group AT needs both at once, so it fits only Glide
+          itself in a new city, with the same rules and providers. Everywhere else, it's welded in
+          place.
+        delivery: calm, explaining
+        phrasing:
+          "needs both at once": "needs <stress>both</stress> at once"
+          "welded in place": "<emphasis>welded</emphasis> in place"
+        pause_after: 0.7
         step: Where AT can go
         note: AT code moves only where both the rules and the technology match.
         source: CMU 17-723 lecture on design for reuse, slides 23 and 24.
@@ -358,9 +457,13 @@ scenes:
           AT, Yes, No, No, No, stamped Welded in place.
       - id: at_cost
         say: >-
-          And AT code changes whenever the business or the technology changes, so it changes most
-          often and is the hardest to maintain. Here's the rule of thumb: the larger a design's
-          share of AT code, the lower its quality. AT is the group to shrink.
+          AT code also changes whenever the business or the technology changes, so it changes most
+          often and is the hardest to maintain. As a rule of thumb, the larger a design's share of
+          AT code, the lower its quality. So a good design keeps group AT small.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "hardest to maintain": "<emphasis>hardest</emphasis> to maintain"
+          "the lower its quality": "the <stress>lower</stress> its quality"
         pause_after: 2.5
         step: The cost of AT
         note: AT changes with both; a larger share of AT code means lower design quality.
@@ -381,10 +484,15 @@ scenes:
     cues:
       - id: rules
         say: >-
-          Here's why they're called blood groups: they combine the way blood types are inherited.
-          Put code from two groups into one module, and the module gets every letter either part
-          had. A plus A stays A. T plus T stays T. Zero adds no letter, so it mixes into any group
-          without changing it.
+          Here's why they're called blood groups. When code from two groups ends up in one module,
+          the groups combine like inherited blood types: the module gets every letter its parts had.
+          So A plus A stays A, and T plus T stays T. Zero adds no letter, so it never changes a
+          group.
+        delivery: calm, explaining
+        phrasing:
+          "every letter": "<stress>every letter</stress>"
+          "Zero adds no letter": "Zero adds <emphasis>no letter</emphasis>"
+        pause_after: 0.7
         step: Mixing keeps every letter
         note: A module has every letter of its parts; zero adds none.
         source: Siedersleben and Denert 2000, section 1.2 (software categories resemble blood groups).
@@ -394,10 +502,13 @@ scenes:
           no letter.
       - id: predict_mix
         say: >-
-          Now a riskier mix. Glide's ride rules are clean group A. A teammate in a hurry adds one
-          line to the price function: charge the card through the payment API, right there. So
-          predict: what group is the price function now?
+          Now let's try a riskier mix. Glide's ride rules are clean group A. A teammate in a hurry
+          adds one line to the price function, a call that charges the card through the payment API.
+          Take a moment to predict: what group is the price function now?
         prediction: true
+        delivery: conversational, curious
+        phrasing:
+          "adds one line": "adds <stress>one line</stress>"
         pause_after: 4
         step: Predict the mix
         note: One payment call is added to the price function. Which group is it now?
@@ -407,21 +518,30 @@ scenes:
           the drop: Which group now?
       - id: a_plus_t
         say: >-
-          Group AT. One line of technology, and the whole function now knows the payment API. A
-          plus T gives AT, just as inheriting A from one parent and B from the other gives blood
-          type AB. Now the rules can't move to the bike-share without dragging the payment provider
-          along.
+          The price function is now group AT. One line is enough, because the whole function now
+          depends on the payment API. A plus T gives AT, just as inheriting A from one parent and B
+          from the other gives blood type AB. So the rules can no longer move to the bike-share
+          alone.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "is now group AT": "is now <stress>group AT</stress>"
+          "One line is enough": "One line is <emphasis>enough</emphasis>"
+        pause_after: 0.7
         step: A plus T gives AT
         note: One technology call turns an A function into AT.
         visual: >-
           The dashed box opens on a split drop, half A and half T, labeled AT. The equation A + T =
-          AT joins the row, beside an inset: A from one parent, B from the other, blood type AB.
-          The move to the bike-share is crossed out: Can't move alone.
+          AT joins the row, beside an inset: A from one parent, B from the other, blood type AB. The
+          move to the bike-share is crossed out: Can't move alone.
       - id: absorb
         say: >-
-          And AT absorbs everything. Add more rules, more helpers, more zero code: it stays AT. It
-          never turns back into A or T by itself, so you can't dilute it. The only cure is to
-          separate the parts again, and that's what the design rules are for.
+          And AT absorbs everything: once code is AT, adding code never changes that. Whether you
+          add rules, helpers, or zero code, it stays AT, so you can't dilute it into A or T. The
+          only cure is to split the parts apart again, and that's what the design rules are for.
+        delivery: calm, explaining
+        phrasing:
+          "absorbs everything": "<stress>absorbs</stress> everything"
+          "can't dilute": "<emphasis>can't dilute</emphasis>"
         pause_after: 2.5
         step: AT never dilutes
         note: Adding code never turns AT back into A or T; only separation does.
@@ -441,10 +561,15 @@ scenes:
     cues:
       - id: leak
         say: >-
-          Mixing can also sneak in through an interface. Say the map client is clean group T, but
-          its locate method returns the SDK's own location object. Every rule that reads that
-          object now depends on the SDK. The technology leaks through the interface, and the rules
-          turn AT.
+          Mixing can also sneak in without any new call, through an interface. Suppose the map
+          client is clean group T, but its locate method returns the SDK's own location object.
+          Every rule that reads that object now depends on the SDK: the technology leaks through,
+          and the rules turn AT.
+        delivery: calm, explaining
+        phrasing:
+          "sneak in": "<emphasis>sneak in</emphasis>"
+          "the SDK's own location object": "the SDK's <stress>own</stress> location object"
+        pause_after: 0.7
         step: A leaky interface
         note: A technology type in an interface spreads to every caller.
         visual: >-
@@ -453,24 +578,34 @@ scenes:
           card, whose drop flips from A to AT. A sticker reads Leak: SdkLocation.
       - id: plug
         say: >-
-          Plug the leak with neutral words. Let locate return a plain point, just latitude and
-          longitude: a zero type any code may know. Now the parking rule depends on a point, not on
-          the SDK, and stays group A. Errors count too: translate the provider's errors into the
-          app's own.
+          To plug the leak, let locate return a plain point, just latitude and longitude, a zero
+          type that any code may know. Now the parking rule depends on a point instead of the SDK,
+          so it stays group A. For the same reason, the map client translates the provider's errors
+          into the app's own.
+        delivery: calm, explaining
+        phrasing:
+          "a zero type": "a <stress>zero type</stress>"
+          "so it stays group A": "so it <emphasis>stays</emphasis> group A"
+        pause_after: 0.7
         step: Plug it with neutral words
         note: Return neutral or domain types, and translate the provider's errors.
         source: >-
           Quasar Teil 2 (2003), p. 52: technical error codes are transformed into business errors
           and must not run through the application core.
         visual: >-
-          The signature changes to locate(device) returning Point, and Point gets a 0 drop. The
-          drip stops, and the Ride rules drop turns back to A. A small card, map_adapter.py,
-          shows MapSdkError becoming ScooterNotFound, with the sticker Translate errors too.
+          The signature changes to locate(device) returning Point, and Point gets a 0 drop. The drip
+          stops, and the Ride rules drop turns back to A. A small card, map_client.py, shows
+          MapSdkError becoming ScooterNotFound, with the sticker Translate errors too.
       - id: signs
         say: >-
-          Learn the warning signs in a signature: SDK objects, SQL strings, HTTP status codes, a
-          provider's error types. A method that takes raw SQL from the rules is the classic leak.
-          It hands the database's language to the domain, and every caller becomes AT.
+          Watch for these warning signs in a signature: SDK objects, SQL strings, HTTP status codes,
+          and a provider's error types. The classic leak is a method that takes raw SQL from the
+          rules, because it hands the database's language to the domain, and every caller becomes
+          AT.
+        delivery: calm, explaining
+        phrasing:
+          "The classic leak": "The <stress>classic leak</stress>"
+          "raw SQL": "<emphasis>raw SQL</emphasis>"
         pause_after: 2.5
         step: Spot leaks
         note: Technology types or query strings in a signature are leaks.
@@ -493,10 +628,15 @@ scenes:
     cues:
       - id: rule_one
         say: >-
-          Here's design rule one. Minimize AT modules, maximize zero modules. Assumptions about a
-          technology limit reuse to software that uses it; assumptions about the domain limit reuse
-          to that domain. So separate technological concerns from application concerns: rules in A
-          modules, technology in T modules, general ideas in zero.
+          With the groups in hand, let's design. Design rule one says: minimize AT modules, and
+          maximize zero modules. An assumption about a technology limits reuse to that technology,
+          and one about the domain limits reuse to that domain. So split them: rules in A modules,
+          technology in T modules, and general ideas in zero.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "minimize AT modules": "<slow>minimize AT modules</slow>"
+          "maximize zero modules": "<slow>maximize zero modules</slow>"
+        pause_after: 0.7
         step: Minimize AT, maximize zero
         note: Technology assumptions and domain assumptions each limit reuse, so keep them apart.
         source: CMU 17-723 lecture on design for reuse, slide 24.
@@ -506,10 +646,14 @@ scenes:
           Separate technology from application.
       - id: one_concern
         say: >-
-          Then keep each module to one concern. Each T module talks to one technology: the map
-          client never charges cards. Each A module covers one topic: pricing rules live apart from
-          rider accounts. It's the single responsibility principle, sharpened: one reason to
-          change, of one kind.
+          Then give each module one concern. Each T module talks to one technology, so the map
+          client never charges cards. Each A module covers one topic, so pricing rules stay apart
+          from rider accounts. This sharpens the single responsibility principle: each module
+          changes for one reason, a business one or a technology one.
+        delivery: calm, explaining
+        phrasing:
+          "single responsibility principle": "<emphasis>single responsibility</emphasis> principle"
+          "changes for one reason": "changes for <stress>one reason</stress>"
         pause_after: 2.5
         step: One concern per module
         note: One technology per T module, and one topic per A module.
@@ -518,8 +662,8 @@ scenes:
           each A component with one application topic).
         visual: >-
           Each T card holds exactly one technology chip: Map SDK, Payment API, and Bluetooth. Ride
-          rules sits beside a separate Rider accounts card, both A. A sticker reads Single
-          responsibility, sharpened: one reason to change, of one kind.
+          rules sits beside a separate Rider accounts card, both A. A note reads Single
+          responsibility, sharpened: one reason to change, business or technology.
   - id: invert
     outline: Invert dependencies
     part: Design
@@ -532,23 +676,34 @@ scenes:
     cues:
       - id: flip
         say: >-
-          Here's design rule two. Avoid dependencies from large, complex A modules to T modules. If
-          the ride rules call the payment client directly, they know the payment API exists, and
-          its quirks creep in. So invert the dependency: the rules declare what they need, in their
-          own words.
+          After the split, the ride rules still need riders charged. Design rule two says: avoid
+          dependencies from large, complex A modules to T modules, because rules that call a T
+          module break when it's replaced. So invert the dependency: the rules declare what they
+          need, and the technology depends on them.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "invert the dependency": "<stress>invert</stress> the dependency"
+          "depends on them": "<emphasis>depends on them</emphasis>"
+        pause_after: 0.7
         step: No arrows from A to T
         note: Large A modules must not depend on T modules.
         source: CMU 17-723 lecture on design for reuse, slides 26 and 27.
         visual: >-
           Ride rules (A) sits in the center, with Map client, Payment client, and Lock driver (T)
           around it. Arrows from Ride rules to each T card appear and are crossed out, with the
-          sticker No A to T. Then the arrows turn around, pointing from each T card toward Ride
-          rules.
+          sticker No arrows from big A to T. Then the arrows turn around, pointing from each T card
+          toward Ride rules.
       - id: sockets
         say: >-
-          The rules say what they need, never how. Charge this rider an amount. Find this scooter's
-          position. Lock this scooter. Those needs become interfaces the A side owns: Payments,
-          Locator, and Locks. They mention riders and scooters, never cards, SDKs, or Bluetooth.
+          The rules say what they need, never how: charge this rider an amount, find this scooter's
+          position, and lock this scooter. Those needs become three interfaces that the rules own,
+          named Payments, Locator, and Locks. They mention riders and scooters, but never cards,
+          SDKs, or Bluetooth.
+        delivery: calm, explaining
+        phrasing:
+          "never how": "never <stress>how</stress>"
+          "that the rules own": "that the rules <emphasis>own</emphasis>"
+        pause_after: 0.7
         step: A owns the interfaces
         note: Interfaces in domain words say what the rules need, not how it is done.
         source: Quasar Teil 2 (2003), p. 41 (a technology-neutral interface says that, not how).
@@ -558,10 +713,15 @@ scenes:
           reads Owned by A: what, not how.
       - id: dongles
         say: >-
-          Then each technology plugs in through a small adapter, like a dongle between your laptop
-          and a new monitor. The payment adapter turns charge this rider into the payment API's
-          call. It's the only code that knows both sides, so it's AT. But it's thin, boring, and
-          easy to replace.
+          Then each technology plugs in through a small adapter, like a dongle for your laptop. The
+          payment adapter turns the rules' request, charge this rider, into the payment client's
+          call in cards and cents. It's the only code that knows both sides, so it's AT. But it's
+          thin and easy to replace.
+        delivery: conversational, warm
+        phrasing:
+          "a dongle": "a <emphasis>dongle</emphasis>"
+          "knows both sides": "knows <stress>both sides</stress>"
+        pause_after: 0.7
         step: Thin adapters plug technology in
         note: Adapters are the only AT code left, and they stay thin.
         source: CMU 17-723 lecture on design for reuse, slide 28 (the adapter is AT).
@@ -614,10 +774,14 @@ scenes:
           Thin and Easy to replace.
       - id: rhesus
         say: >-
-          Thin means it translates but never decides: a rider into a card, dollars into cents, a
-          zone into a map overlay. Translation like this is the one AT worth keeping. It even has
-          its own letter, R, for representation; in blood terms, a positive Rhesus factor. It's
-          schematic enough that tools can often generate it.
+          Thin means it translates but never decides, because deciding is the rules' job. Such
+          translation is the AT worth keeping, with its own letter, R, for representation, because
+          it converts the rules' objects into a technology's format. In blood terms, R is a positive
+          Rhesus factor: an extra mark that does no harm.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "never decides": "never <stress>decides</stress>"
+          "for representation": "for <slow>representation</slow>"
         pause_after: 2.5
         step: "R: the AT worth keeping"
         note: Thin translators that never decide are R, the mild, acceptable kind of AT.
@@ -626,9 +790,9 @@ scenes:
           between business objects and external representations, can be generated, and is a
           positive Rhesus factor); architecture workshop 2000, slide 6.
         visual: >-
-          The payment adapter opens to show only translations: rider to card, dollars to cents,
-          zone to map overlay. A sticker reads Translates, never decides. The adapters' AT drops
-          gain a small R tag, beside a drop labeled R: representation, the Rhesus factor.
+          A note reads Translates, never decides: rider → card, dollars → cents. The adapters' AT
+          drops gain a small R tag, beside a drop labeled R: representation, a positive Rhesus
+          factor.
   - id: frameworks
     outline: Frameworks
     part: Design
@@ -641,30 +805,39 @@ scenes:
     cues:
       - id: married
         say: >-
-          Frameworks pull you into AT through inheritance. Say Glide's Ride class extends the web
-          framework's database model class. Now every ride is also a framework object, and the
-          rules inside it are married to that framework: you can't reuse them, or even test them
-          easily, without it.
+          Frameworks offer one more way into AT, through inheritance. Suppose Glide's Ride class
+          extends the web framework's database model class. Then every ride is also a framework
+          object, and the rules inside it are married to the framework: you can't reuse them, or
+          even test them easily, without it.
+        delivery: calm, explaining
+        phrasing:
+          "married to the framework": "<stress>married</stress> to the framework"
+          "or even test them": "or even <emphasis>test</emphasis> them"
+        pause_after: 0.7
         step: Inheriting from a framework
         note: A domain class that extends a framework class is AT.
         source: CMU 17-723 lecture on design for reuse, slide 28.
         visual: >-
           A class card, Ride(db.Model), holds the price and parking rules. A hollow-triangle
-          inheritance arrow points up to a framework card, db.Model, with a T drop. Two rings appear
-          on the arrow with the sticker Married to the framework, and the Ride drop flips to AT.
+          inheritance arrow points up to a framework card, db.Model, with a T drop. A sticker on the
+          arrow reads Married to the framework, and the Ride drop flips to AT.
       - id: divorce
         say: >-
-          For a large, complex domain class, put an adapter in between. A thin RideRecord extends
-          the framework's model and copies fields to and from a plain Ride class, which keeps every
-          rule and knows no framework. For a tiny app, inheriting directly can be fine. Size
-          decides.
+          For a large, complex domain class, put an adapter in between. A thin RideRecord class
+          extends the framework's model and copies fields to and from a plain Ride class, which
+          keeps every rule and knows no framework. For a tiny app, inheriting directly can be fine,
+          so the size of the class decides.
+        delivery: calm, explaining
+        phrasing:
+          "a tiny app": "a <emphasis>tiny</emphasis> app"
+          "the size of the class": "the <stress>size</stress> of the class"
         pause_after: 2.5
         step: An adapter between framework and domain
         note: A thin record class adapts the framework; the plain domain class stays A.
         visual: >-
-          A thin RideRecord(db.Model) card with an AT drop inherits from db.Model and has an arrow to
-          a plain Ride card with an A drop that keeps the rules. A sticker reads Large and complex:
-          add an adapter, and a note reads Tiny app: inheriting can be fine.
+          A thin RideRecord(db.Model) card with an AT drop inherits from db.Model and has an arrow
+          to a plain Ride card with an A drop that keeps the rules. A sticker reads Large and
+          complex: add an adapter, and a note reads Tiny app: inheriting can be fine.
   - id: change_test
     outline: Replay changes
     part: Change
@@ -677,10 +850,15 @@ scenes:
     cues:
       - id: replay
         say: >-
-          Time to test the new design the way an architect would: replay real changes and count
-          what each one touches. Remember the three that hit the tangled end_ride: a new map
-          provider, ten free minutes in finals week, and the bike-share's request for your pricing
-          rules.
+          We now have a separated design, but is it actually better? An architect checks by
+          replaying likely changes against the design and counting what each one touches. So let's
+          replay the three changes that hit the tangled end_ride: a new map provider, ten free
+          minutes in finals week, and the bike-share's request.
+        delivery: calm, explaining
+        phrasing:
+          "actually better": "<stress>actually</stress> better"
+          "counting what each one touches": "<emphasis>counting</emphasis> what each one touches"
+        pause_after: 0.7
         step: Replay the changes
         note: Evaluate a design by replaying likely changes and counting what each one touches.
         source: >-
@@ -693,10 +871,13 @@ scenes:
           and Bike-share wants the pricing rules.
       - id: predict_replay
         say: >-
-          Start with the price hike that began this story. Glide switches map providers once more.
-          So predict: in the separated design, which modules must change, and which stay exactly as
-          they are?
+          Start with the price hike that began this story: Glide switches map providers once more.
+          Take a moment to predict: in the separated design, which modules must change, and which
+          stay exactly as they are?
         prediction: true
+        delivery: conversational, curious
+        phrasing:
+          "which stay": "which <stress>stay</stress>"
         pause_after: 4
         step: Predict the replay
         note: Glide switches map providers again. Which modules change now?
@@ -705,10 +886,15 @@ scenes:
           question mark: Change, or stay?
       - id: results
         say: >-
-          Only the map's T module and its thin adapter. The rules still ask the locator for a point
-          and never notice. The finals-week rule touches only the A rules, which you can test with
-          no SDK at all. And the bike-share reuses the rules, plugging its docks in through its own
-          adapter.
+          Only two small modules change: the map's T module and its thin adapter. The rules still
+          ask the locator for a point and never notice. The finals-week rule touches only the A
+          rules, which now pass their tests without any SDK. And the bike-share reuses the pricing
+          rules through its own dock adapter.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "two small modules": "<stress>two small modules</stress>"
+          "touches only the A rules": "touches <emphasis>only</emphasis> the A rules"
+        pause_after: 0.7
         step: Each change lands in one place
         note: "Map switch: T module plus adapter. Rule change: A only. Reuse: A plus a new adapter."
         source: >-
@@ -717,13 +903,18 @@ scenes:
         visual: >-
           The old Map client and Map adapter slide out and new ones slide in; only they are marked
           Changed. Next, Finals week: 10 free minutes lands on Ride rules alone, beside a test card
-          that passes with No SDK needed. Then a copy of Ride rules moves to the bike-share, where a
-          Dock adapter plugs in.
+          that passes with No SDK needed. Then a Pricing rules card copied from Ride rules moves to
+          the bike-share, where a Dock adapter plugs in.
       - id: x_changes
         say: >-
-          That's the goal in one line: a technology change touches only group T, a rule change
-          only group A, and a change in how data is stored or shown only the thin translators. When
-          each change lands in one small place, the design is ready for change, and for reuse.
+          In short, a technology change should touch only its T module and adapter, and a rule
+          change only the A rules. A change in how data is stored or shown should touch only the
+          thin translators, marked R. When each change lands in one small place, the design is ready
+          for change and reuse.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "the thin translators": "the <emphasis>thin translators</emphasis>"
+          "one small place": "<stress>one small place</stress>"
         pause_after: 2.5
         step: Each kind of change, one kind of code
         note: "Technology: T. Rules: A. How data is stored or shown: the R translators."
@@ -731,9 +922,9 @@ scenes:
           Siedersleben and Denert 2000, section 3 (X changes affect only X software, for X = R, T,
           or A); architecture workshop 2000, slide 7.
         visual: >-
-          Three rows: Technology change goes to T modules; Rule change goes to A modules; Storage or
-          display change goes to R translators. Each row's change card lands in exactly one small
-          box. A banner reads Each change lands in one place.
+          Three rows: Technology change goes to T module and adapter; Rule change goes to A modules;
+          Storage or display change goes to R translators. Each row's change card lands in exactly
+          one small box. A banner titled The goal reads Each change lands in one small place.
   - id: balance
     outline: Don't overdo it
     part: Change
@@ -746,10 +937,15 @@ scenes:
     cues:
       - id: overkill
         say: >-
-          Don't overdo it. Hiding Python's own strings behind an interface protects nothing: zero
-          code like strings, lists, or geometry doesn't change when your business or your
-          technology does. Use it directly, and wrap what actually varies: the providers and
-          frameworks you might swap.
+          Separation can also be overdone. Hiding Python's own strings behind an interface protects
+          nothing, because zero code like strings, lists, or geometry doesn't change when the
+          business or the technology does. So use it directly, and wrap what actually varies: the
+          providers and frameworks you might swap.
+        delivery: conversational, warm
+        phrasing:
+          "protects nothing": "protects <stress>nothing</stress>"
+          "what actually varies": "what <emphasis>actually</emphasis> varies"
+        pause_after: 0.7
         step: Don't wrap zero code
         note: Zero code doesn't vary with business or technology; wrap only what varies.
         source: >-
@@ -761,9 +957,15 @@ scenes:
           might be swapped.
       - id: curve
         say: >-
-          Separation pays off where change and reuse are likely: big rule sets, and technology that
-          keeps changing. For a weekend script, a little AT is fine. Too little design gives you a
-          tangle; too much gives you layers nobody can follow. Aim for the top of the curve.
+          Separation pays off where change and reuse are likely, such as large rule sets and
+          changing technology. For a weekend script, a little AT is fine. Too little design leaves a
+          tangle, and too much leaves layers nobody can follow, so quality peaks in the middle, at
+          the top of the curve.
+        delivery: calm, explaining
+        phrasing:
+          "reuse are likely": "reuse are <stress>likely</stress>"
+          "a weekend script": "a <emphasis>weekend</emphasis> script"
+        pause_after: 0.7
         step: Aim for the top of the curve
         note: Match design effort to the change and reuse you expect.
         source: CMU 17-723 lecture on design for reuse, slides 40 and 41.
@@ -773,9 +975,14 @@ scenes:
           reads Weekend script: a little AT is fine.
       - id: cost
         say: >-
-          And at runtime? One extra call through an interface costs next to nothing, except in the
-          tightest embedded code. The real price is design time, paid once. The payoff arrives
-          every time the business or the technology changes, and over time, both will.
+          What about speed at runtime? One extra call through an interface costs next to nothing,
+          except in the tightest embedded code. The real price is design time, which you pay once.
+          The payoff arrives every time the business or the technology changes, and over time, both
+          will.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "next to nothing": "<stress>next to nothing</stress>"
+          "design time": "<emphasis>design time</emphasis>"
         pause_after: 2.5
         step: The real cost
         note: Runtime cost is tiny; design time is paid once and repaid with every change.
@@ -796,33 +1003,46 @@ scenes:
     cues:
       - id: recap_groups
         say: >-
-          Let's recap. Ask what each piece of code knows: the domain, a technology, both, or
-          neither. That gives its group: A, T, AT, or zero. Zero goes everywhere. Group A goes
-          wherever its rules apply, group T wherever its technology runs, and group AT almost
-          nowhere.
+          Let's put the lesson together. Two questions, whether code knows the domain and whether it
+          knows a technology, give its group: A, T, AT, or zero. And the group decides where code
+          can go: zero everywhere, group A wherever its rules apply, group T wherever its technology
+          runs, and group AT almost nowhere.
+        delivery: calm, explaining
+        phrasing:
+          "almost nowhere": "almost <stress>nowhere</stress>"
+        pause_after: 0.7
         step: Four groups
         note: Two questions give the group, and the group decides where code can go.
         visual: >-
-          The two-by-two grid returns with its four drops, beside the reuse chart: 0 Yes
-          everywhere, A Yes where the rules match, T Yes where the technology matches, and AT Yes
-          only where both match.
+          The two-by-two grid returns with its four drops, beside the reuse chart: 0 Yes everywhere,
+          A Yes where the rules match, T Yes where the technology matches, and AT Yes only where
+          both match.
       - id: recap_rules
         say: >-
-          Groups combine like blood types: zero adds nothing, A plus T makes AT, and AT never
-          dilutes. So minimize AT and maximize zero. Let the rules own their interfaces, plug
-          technology in through thin adapters that translate but never decide, and keep frameworks
-          at arm's length.
+          The mixing rules explain how end_ride became AT: zero adds nothing, A plus T makes AT, and
+          AT never dilutes. The design rules undo it: minimize AT and maximize zero, let the rules
+          own their interfaces, plug technology in through thin adapters that translate but never
+          decide, and keep frameworks at arm's length.
+        delivery: calm, explaining
+        phrasing:
+          "undo it": "<stress>undo</stress> it"
+        pause_after: 0.7
         step: Mixing and design rules
         note: Zero adds nothing and A plus T makes AT; owned interfaces and thin adapters keep AT small.
         visual: >-
-          The equation cards return: A + 0 = A, A + T = AT, and AT + anything = AT. Beside them,
-          the separated design: Ride rules (A) with its sockets, thin adapters with R tags, and T
+          The equation cards return: A + 0 = A, A + T = AT, and AT + anything = AT. Beside them, the
+          separated design: Ride rules (A) with its sockets, thin adapters with R tags, and T
           modules plugged in.
       - id: recap_test
         say: >-
-          Then test your design: replay a technology change, a rule change, and a reuse request. If
-          each lands in one small place, you've designed for change. Next time you write a
-          function, ask the two questions before line one.
+          Finally, test a design by replaying a technology change, a rule change, and a reuse
+          request. In a good design, each lands in one small place, so Glide's map switch touches
+          two modules instead of twelve files. And next time you write a function, ask the two
+          questions before line one.
+        delivery: warm, encouraging
+        phrasing:
+          "two modules instead": "<stress>two modules</stress> instead"
+          "the two questions": "the <emphasis>two questions</emphasis>"
         pause_after: 2.5
         step: The change test
         note: Replay changes; each one should land in one small place.

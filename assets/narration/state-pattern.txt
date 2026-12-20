@@ -1,73 +1,79 @@
-Imagine you are building the companion dog in a video game. The dog is following the player, and the player throws a ball. The dog sprints after it.
+This lesson is about the State pattern, a design for objects whose behavior depends on their state. Our example is a video game's companion dog. The dog is following the player, and the player throws a ball, so the dog sprints after it.
 
-Later, after two rounds of fetch, the dog is out of energy and naps. The player throws again, and the dog keeps snoring. Same input, different reaction: the reaction depends on the dog's current state.
+Later, after two rounds of fetch, the dog is out of energy and naps. The player throws again, and this time the dog keeps snoring. So the same input gets a different reaction, because the reaction depends on the dog's current state.
 
-Design patterns capture proven solutions to problems like this one. Every pattern description has the same backbone. The context is the situation in which a problem recurs. The problem states what makes it hard. The solution describes abstract roles and how they collaborate. And the consequences state what the solution costs and buys. We will learn the State pattern in exactly that order. Choose a code language above; the explanation is the same in every language.
+You have probably written such code with if statements that check a mode in every method. By the end of this lesson, you will be able to replace those checks with state classes, and to judge when that change is worth its extra classes.
 
-First, the context. The State pattern applies when an object's behavior depends on its state, and that state changes at runtime. A U M L state machine diagram shows such an object. Rounded boxes are states, arrows are transitions labeled with events, and a new dog starts in Following.
+Like every design pattern, State is described in four parts. The context is the situation in which a problem recurs, and the problem says what makes it hard. The solution describes roles and how they collaborate, and the consequences say what it buys and what it costs. This lesson follows that order.
 
-Throwing a ball moves the dog to Fetching. On the next game tick, a guard in square brackets decides the transition: with energy left, the dog returns to Following; with no energy left, it naps. A whistle wakes a napping dog.
+Let's begin with the context. The State pattern applies when an object's behavior depends on its state, and that state changes while the program runs. In this U M L state machine diagram, each rounded box is a state, each arrow is a transition labeled with its event, and a new dog starts in Following.
 
-Two more signs place us in this context. Several operations, not just one, react differently in each state. And new states keep arriving, as designers add swimming, guarding, or begging. One warning about words: the pattern also names one of its roles Context. The pattern's context is a situation; the Context role is an object.
+Throwing a ball moves the dog to Fetching. On the next game tick, a condition in square brackets, called a guard, decides the transition: with energy left, the dog returns to Following, and with no energy left, it naps. A whistle wakes a napping dog.
 
-Now the problem. Here is a direct implementation. The dog stores its mode as a value, and throw ball checks it: a following dog starts to fetch, a fetching dog keeps chasing the first ball, and a napping dog keeps snoring.
+Two more signs place us in this context. Several operations react differently in each state, and new states keep arriving. One word needs care here, because the pattern also has a role called Context. The pattern's context is a situation, while the Context role is an object.
 
-Whistle repeats the same three-way check with different reactions, and only its napping branch changes the mode.
+Now let's see the problem in code, beside a table with one row per state and one column per input. The direct design stores the dog's mode as a value, and throw ball checks it: a following dog starts to fetch, a fetching dog keeps chasing the first ball, and a napping dog keeps snoring.
 
-Tick repeats the check a third time. Notice the shape: in the table of reactions, each method is one column, and every mode appears in every column. The rules for one state, a single row of the table, are scattered across all three methods.
+The whistle method repeats the same three-way check with different reactions. Only its napping branch changes the mode, because a whistle wakes a sleeping dog.
 
-Your team wants a zoomies mode: after a nap, the dog sometimes races around in circles. Before continuing, predict which methods you must edit, and what the dog does if someone forgets one of them. Pause here if you want more thinking time.
+The tick method repeats the check a third time. In the table, each method is one column, and every mode appears in every column. So the rules for one state, a single row of the table, are scattered across all three methods.
 
-Every method changes, and the else branches are a trap: each one treats an unknown mode as napping, so a forgotten branch makes a dog with the zoomies snore. That is the problem in pattern terms: how can an object change its behavior when its state changes, without scattering state checks through every operation? The forces: keep each state's rules together, make transitions explicit, add states without editing every operation, and avoid classes that do not pay for themselves.
+Suppose your team adds a zoomies mode, in which the dog races in circles after a nap. Take a moment to predict which methods you must edit, and what the dog does if someone forgets one.
 
-The solution: represent each state as an object, and let the object whose behavior changes delegate to its current state object. A pattern describes its solution with abstract roles, not concrete classes. The Context role is the object clients use. It holds exactly one current state and forwards every state-dependent request to it.
+Every method changes, and the else branches are a trap: each one treats an unknown mode as napping. So if someone forgets the zoomies branch in tick, a dog with the zoomies snores, and nothing reports the mistake.
 
-The State role is an interface with one operation for each request that the Context forwards. The Context passes itself along, so a state object can read the Context's data or change its state.
+So here is the problem: how can an object change its behavior when its state changes, without scattering state checks through every operation? A good solution balances four demands, called forces: keep each state's rules together, make transitions explicit, add states easily, and avoid classes that do not pay for themselves.
 
-The concrete state role implements those operations for one state. To make a transition, a concrete state calls the Context's set state with the next state object. The dashed arrow with a hollow triangle shows that a concrete state fulfills the State interface. Many classes can play this one role.
+So far, one state's rules are spread across every method. The solution gives each state its own object, and the dog forwards each request to its current state object. Patterns describe this with roles, not classes. The Context role is the object that clients use, and it holds exactly one current state.
 
-Roles let you recognize the pattern in any code. In our game, Dog will play Context, dog state plays State, and Following, Fetching, and Napping play concrete state. To the player, the dog seems to change its class, yet only one reference changes.
+The State role is an interface with one operation for each request that the Context forwards. The Context passes itself along with each request, so a state object can use the Context's data or change its state.
 
-Now the solution in code, one role at a time. dog state plays the State role. It declares one operation for each input: throw ball, whistle, and tick. Each receives the dog and returns its reaction, which the game can animate.
+The concrete state role implements those operations for one particular state. To make a transition, it can call the Context's set state with the next state object. The dashed arrow with a hollow triangle shows that concrete state implements State, and many classes can play this role.
 
-Every Concrete State must implement all three operations. Java, C plus plus, and TypeScript check this when compiling, and Python refuses to create a state object with a missing operation. The else branches, by contrast, silently accepted any mode.
+Because roles are abstract, you can recognize the pattern in any code. In our game, Dog plays Context, dog state plays State, and Following, Fetching, and Napping each play concrete state. From outside, the dog seems to change its class, but inside, only one reference changes.
 
-Dog plays the Context role. It keeps the data that belongs to the dog, its energy, and a reference to its current state object, initially the shared Following object.
+Now let's build these roles in code, starting with State. dog state declares one operation for each input: throw ball, whistle, and tick. Each receives the dog and returns its reaction, which the game can animate.
 
-Each request is now a single line that forwards the call to the current state, passing the dog along. No mode check is left, and the Context no longer knows what a whistle means in any state.
+Every Concrete State must implement all three. Java, C plus plus, and TypeScript check this when they compile, and Python refuses to create a state object that is missing one. That closes the trap of the else branches, which silently accepted any mode.
 
-set state replaces the current state object. Concrete States call it to make transitions, while clients only send inputs. A transition is one assignment of one reference.
+Next comes Dog, which plays the Context role. It keeps two things: its energy, which belongs to this one dog, and a reference to its current state object, which starts out as the Following object.
 
-Following, Fetching, and Napping each play the concrete state role. Following collects every following branch from the old methods: a throw switches to the shared Fetching object, while a whistle and a tick only animate. It is one row of the table. Moving the branches one method at a time, with tests after each move, keeps every reaction the same.
+Each request is now a single line that forwards the call to the current state and passes the dog along. No mode check is left, so the Context no longer knows what a whistle means in any state.
 
-Fetching ignores throws and whistles. Its tick spends one energy and then calls set state with Napping or Following. That energy check is a guard on data, not a state check, so it rightly stays.
+The last method, set state, replaces the current state object. The Concrete States call it to make transitions, while clients only send inputs. A transition is nothing more than assigning one reference.
 
-Napping snores through throws and ticks, and its whistle restores the energy and returns to Following. Each transition now sits in the state it leaves.
+Three classes play the concrete state role. The Following class takes the branch for a following dog from every old method, so it is one row of the table: a throw switches the dog to the Fetching object, and a whistle or a tick only returns a reaction.
 
-These state objects store no data of their own, because the energy lives in the dog. So every dog can share one object per state, as the marked lines show. Creating a new state object on each transition would also work. Sharing is safe only while states stay stateless, which is also why each operation receives the dog as a parameter.
+Fetching ignores throws and whistles. Its tick spends one energy and calls set state with Napping or Following. You might expect the pattern to remove every if statement, but this one tests the dog's energy, a number, not which state the dog is in. So it stays, like the guard in the diagram.
 
-A solution also describes how its roles collaborate at runtime. The game creates a dog, and the player throws a ball. The sequence diagram shows the delegation: Dog forwards throw ball to the Following object, which calls set state with the Fetching object and answers: runs after the ball.
+Napping snores through throws and ticks, and its whistle restores the dog's energy and switches back to Following. Notice that every transition now sits in the class of the state it leaves.
 
-The player throws a second ball, exactly as before. Predict which object answers, and what the dog does. Pause the narration if you want more thinking time.
+None of these state objects stores data of its own, because the energy belongs to the dog. So all dogs can share one object per state. But sharing is safe only while the state objects hold no data, and that is also why each operation receives the dog.
 
-This time Dog forwards throw ball to the Fetching object, which changes nothing and answers: keeps chasing the first ball. The same call reached a different object, and the client never asked which state the dog was in.
+Now a U M L sequence diagram shows how the roles collaborate at runtime. The player throws a ball. Dog forwards throw ball to the Following object, which calls set state with the Fetching object and returns its reaction: the dog runs after the ball.
 
-On the next tick, Fetching spends one energy and, with energy left, calls set state with the Following object. Three collaborations define the pattern: the Context delegates, the Context passes itself along, and the current state decides what comes next.
+Next, the player throws a second ball, with exactly the same call. Take a moment to predict which object answers it, and what the dog does.
 
-Finally, the consequences, which every pattern description must state. The first benefit: State localizes state-specific behavior. Each state's reactions live in one class, so adding a state means writing one class and editing only the transitions that lead into it.
+This time, Dog forwards throw ball to the Fetching object, its new current state. Fetching changes nothing, and the dog keeps chasing the first ball. The same call reached a different object, and the game never asked which state the dog was in.
 
-The second benefit: transitions become explicit. Each one is a named call in the state it leaves, and switching states replaces one reference, so the object never holds half of an old state and half of a new one. Stateless state objects can even be shared.
+On the next tick, Fetching spends one energy and, with energy left, calls set state with the Following object. This trace shows the three collaborations of our design: the Context delegates, it passes itself along, and the current state picks the next one.
 
-The liabilities: more classes, with transitions spread across them, so states depend on their successors and no single class shows the whole lifecycle. Keep the state machine diagram as the map. And a new request, such as feeding a treat, must be added to the interface and to every state. State is a bet that states will change more often than requests.
+The last part is the consequences. The first benefit is that State localizes state-specific behavior. Each state's reactions sit in one class, so adding a state means writing one class and changing only the transitions that enter it.
 
-Consequences tell us when a pattern pays off, so revisit the context. State fits when several states have distinct behavior across several requests and new states keep arriving, as with game characters that gain swimming, guarding, or fleeing.
+The second benefit is that transitions become explicit. Each one is a named call in the state it leaves. And since the whole state is one reference, a transition never leaves the dog half changed, as can happen when a state spans several fields.
 
-With a few stable states, conditionals can be clearer, especially an E num with switches that your compiler or type checker can prove exhaustive. Try simpler refactorings first, such as extracting a method. If states differ only in where they go next, a transition table may be simpler. And if effects can stack, such as soaked and sleepy at once, one current state cannot represent them.
+But the pattern has costs. It adds classes and spreads transitions across them, so states depend on their successors. And a new request, such as feeding a treat, must be added to the interface and to every state, where the first design needed one new method. State bets that states change more often than requests.
 
-State and Strategy share the same structure, a Context delegating through an interface, but their contexts differ. A client chooses a Strategy, while State objects replace one another as events occur, usually without the client noticing.
+Knowing these costs, let's revisit the context. State fits when several states behave differently across several requests and new states keep arriving, as with game characters that keep gaining abilities like swimming or fleeing.
 
-One last design check. A whistle should now wake a napping dog into the zoomies. A dog with the zoomies races one lap on its next tick and then follows. It chases a thrown ball at once and ignores whistles. Which class do you add, and which existing code changes? Explain your answer before continuing.
+With a few stable states, an E num switch can be clearer, because your compiler or type checker can report a missing case. If states differ only in where they go next, a transition table is simpler. And if effects stack, like soaked and sleepy at once, one current state cannot hold them.
 
-Add a Zoomies class that plays the concrete state role with all three reactions. The only existing line that changes is the transition into it: Napping's whistle now calls set state with the Zoomies object. dog state, Dog, Following, and Fetching stay unchanged, because no new request was needed.
+Finally, the Strategy pattern has the same structure but a different intent. A strategy is an interchangeable algorithm, such as a route finder, that a client usually picks. A state is a stage in the object's life, and states replace one another as events occur.
 
-To finish, recall the whole pattern. Context: one object's behavior in several operations depends on a state that changes at runtime. Problem: state checks scattered through every operation. Solution: a Context delegates to its current State object, and each Concrete State implements one state and chooses the next. Consequences: localized states and explicit transitions, at the cost of more classes, spread transitions, and costly new requests. The summary quiz checks each part on a new example. Bring this mental model to every pattern you learn.
+Let's return to the zoomies from the problem. From now on, a whistle wakes a napping dog into the zoomies. In the zoomies, the dog races one lap on its next tick, then switches to Following. It chases any thrown ball and ignores whistles. Take a moment to predict the new class and every existing line that changes.
+
+You add one Zoomies class that plays concrete state with all three reactions, and one shared Zoomies object. The only existing line that changes is the transition into it: Napping's whistle now calls set state with the Zoomies object. Nothing else changes, because no request was added.
+
+To finish, let's connect the four parts. The context is a situation in which an object's behavior depends on a state that changes at runtime, and the problem is state checks scattered through every operation. So the solution lets a Context delegate to its current State object, and here each Concrete State picks the next.
+
+Its consequences are localized states and explicit transitions, at the cost of more classes and expensive new requests. The summary quiz checks each part on a new example. And with your next pattern, look for the same four parts.

@@ -37,7 +37,6 @@ speech:
     scanPower: scan power
     collectSample: collect sample
     SoundPlayer: sound player
-    StarMap: star map
     rechargeAll: recharge all
     lowBattery: low battery
     sfx: S F X
@@ -57,23 +56,32 @@ scenes:
     cues:
       - id: tap
         say: >-
-          It's your turn. Two asteroids drift in range of your probe: a pebble that needs 10
-          points of scanning and a boulder that needs 20. You tap Scan all. A ping sounds, each
-          rock gets 12 points, the pebble yields 5 crystals, and the boulder, still 8 short, gets
-          a tracking tag.
+          This lesson teaches you to read and draw UML sequence diagrams, using one turn of a
+          space-exploration game. Your probe has two asteroids in range: a pebble that needs 10
+          points of scanning, and a boulder that needs 20. You tap Scan all, and a ping sounds.
+        delivery: warm, welcoming
+        phrasing:
+          "read and draw": "<emphasis>read and draw</emphasis>"
+        pause_after: 0.7
         step: One turn, one scan
-        note: Scan of 12 → pebble done, 5 crystals · boulder 8 short, tagged
+        note: "Read and draw sequence diagrams · one turn: the pebble needs 10 points, the boulder 20"
         visual: >-
           A scan panel shows the result: the pebble is fully scanned, 10 of 10, and its sample
           of 5 crystals is collected; the boulder is scanned 12 of 20 and tagged for 2 passes; the
           ping sound is queued. The game's class diagram is shown above it.
       - id: structure
         say: >-
-          You already know the class diagram for this game: Probe, Asteroid, StarMap, and
-          SoundPlayer, each with its operations. It shows what can exist and who can reach
-          whom. It can't show what just happened: who called whom, and in what order.
+          Each scan covers 12 points, so the pebble is finished and yields 5 crystals, and the
+          boulder, still 8 short, gets a tracking tag. You already know class diagrams, and this
+          game's class diagram shows what exists and who can reach whom. But it can't show who
+          called whom, and in what order.
+        delivery: conversational, warm
+        phrasing:
+          "covers 12 points": "covers <emphasis>12</emphasis> points"
+          "who called whom": "who <stress>called</stress> whom"
+        pause_after: 0.7
         step: A class diagram shows structure
-        note: Classes, operations, and associations, but no order of calls
+        note: "Scan of 12 → pebble done, 5 crystals · boulder 8 short, tagged · class diagram: no order of calls"
         visual: >-
           The UML class diagram shows Probe with scanAll and scanPower, Asteroid with scan,
           collectSample, and tag, StarMap, and SoundPlayer with play. Probe's associations to
@@ -82,14 +90,17 @@ scenes:
       - id: preview
         say: >-
           A sequence diagram shows exactly that: the messages sent between objects in one
-          scenario, in time order. We'll read one in four parts: lifelines, messages,
-          activations, and fragments. Choose a code language above; the diagrams stay the same
-          in every language.
+          scenario, in time order. We'll build one in four parts: lifelines for who takes part,
+          messages for what they send, activation bars for who is busy, and fragments for loops
+          and choices.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "in time order": "in <slow>time order</slow>"
         source: >-
           OMG, UML 2.5.1, §17.8 Sequence Diagrams; Rumbaugh, Jacobson, and Booch, The Unified
           Modeling Language Reference Manual: sequence diagram
         step: Lifelines, messages, activations, fragments
-        note: Who takes part → what they send → when they are busy → loops and choices
+        note: "Who takes part → what they send → who is busy → loops and choices"
         visual: >-
           The finished sequence diagram of the scan previews the lesson: four lifelines, arrows
           for the messages between them, activation bars, and frames labeled loop, alt, and opt.
@@ -105,9 +116,14 @@ scenes:
     cues:
       - id: participants
         say: >-
-          A sequence diagram starts with its participants. Each one gets a lifeline: a box at
-          the top and a dashed line running down the page. In our run, four objects take part:
-          the probe, the pebble, the boulder, and the probe's sound player.
+          A sequence diagram starts with its participants. Each one gets a lifeline: a box at the
+          top, called its head, and a dashed line running down the page. In our run, four objects
+          take part: the probe, the pebble, the boulder, and the sound player.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "gets a lifeline": "gets a <slow>lifeline</slow>"
+          "called its head": "called its <emphasis>head</emphasis>"
+        pause_after: 0.7
         source: "OMG, UML 2.5.1, §17.3.4 Lifeline notation"
         step: A lifeline for each participant
         note: Head box plus dashed line · probe, pebble, boulder, and the sound player
@@ -117,10 +133,14 @@ scenes:
           create these four objects are marked in the code.
       - id: naming
         say: >-
-          Each box names an object, then its type: pebble colon Asteroid. The name identifies
-          the object; the type is a class from your class diagram. So one Asteroid class gives
-          two lifelines. A class diagram shows kinds of things; a sequence diagram shows the
-          objects in one run.
+          Each head names an object, then its type, as in pebble colon Asteroid. The type is a
+          class from your class diagram, so one Asteroid class can give two lifelines: the pebble
+          and the boulder. A lifeline stands for one object in this run, not for its class.
+        delivery: calm, explaining
+        phrasing:
+          "one object in this run": "<stress>one object</stress> in this run"
+          "not for its class": "not for its <emphasis>class</emphasis>"
+        pause_after: 0.7
         step: "name : Type"
         note: "pebble: Asteroid and boulder: Asteroid — two objects of one class"
         visual: >-
@@ -128,10 +148,13 @@ scenes:
           lines that create the pebble and the boulder are marked.
       - id: anonymous
         say: >-
-          When the name doesn't matter, keep just the colon and the type, like colon
-          SoundPlayer for some sound player. Here we keep the name sfx, the variable the code
-          uses. And left-to-right order has no meaning: arrange lifelines so the arrows stay
+          When the name doesn't matter, write only the colon and the type, as in colon
+          SoundPlayer. We keep the name sfx, because the code uses that variable. And the
+          left-to-right order of lifelines carries no meaning, so arrange them to keep the arrows
           short.
+        delivery: calm, explaining
+        phrasing:
+          "carries no meaning": "carries <stress>no meaning</stress>"
         step: Anonymous lifelines and free order
         note: ": SoundPlayer names no object · horizontal order carries no meaning"
         visual: >-
@@ -149,9 +172,15 @@ scenes:
     cues:
       - id: found
         say: >-
-          Now the messages. Read them from top to bottom, because time runs down the page. The
-          first arrow is your tap arriving as scanAll. It comes from the game's input code,
-          outside this diagram, so it starts at a filled dot: a found message.
+          Next come the messages, the arrows between lifelines, which you follow from top to
+          bottom, because time runs down the page. The first is your tap, arriving at the probe as
+          scanAll. Its sender is outside this diagram, so the arrow starts at a filled dot: a
+          found message.
+        delivery: conversational, warm
+        phrasing:
+          "time runs down": "time runs <emphasis>down</emphasis>"
+          "a found message": "a <slow>found message</slow>"
+        pause_after: 0.7
         source: "OMG, UML 2.5.1, §17.4.3 and §17.4.4 (found messages)"
         step: A found message starts the run
         note: Filled dot = sender outside the diagram · label = operation(arguments)
@@ -160,10 +189,14 @@ scenes:
           the left. The scanAll method header is marked.
       - id: async
         say: >-
-          The probe first tells the sound player to play the ping. Play only drops the sound
-          into a queue and returns at once; the audio plays later. The probe never waits for the
-          sound, so the arrow is asynchronous: a solid line with an open arrowhead, and no
-          reply.
+          The probe begins by telling the sound player to play the ping. But play only drops the
+          sound into a queue and returns at once. The probe never waits for the sound, so this
+          message is asynchronous: a solid line with an open arrowhead, and nothing comes back.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "never waits": "<stress>never waits</stress>"
+          "an open arrowhead": "an <emphasis>open</emphasis> arrowhead"
+        pause_after: 0.7
         step: "Asynchronous: the sender moves on"
         note: Solid line, open arrowhead · no waiting and no reply
         visual: >-
@@ -171,9 +204,13 @@ scenes:
           an open arrowhead. The play call is marked in the code.
       - id: self
         say: >-
-          Next, the probe asks itself how strong a scan is: scanPower returns three times its
-          level, which is 12. A message to the same object loops back to its own lifeline. In
-          code, that's a call on self or this.
+          Then the probe asks itself how strong its scan is: scanPower returns three times its
+          level of 4, which is 12. A message to the same object is a self-message, and its arrow
+          loops back to its own lifeline. In code, it's a call on self or this.
+        delivery: calm, explaining
+        phrasing:
+          "a self-message": "a <slow>self-message</slow>"
+        pause_after: 0.7
         step: A self-message
         note: scanPower() → 3 × level = 12 · the arrow returns to the probe's own lifeline
         visual: >-
@@ -181,9 +218,12 @@ scenes:
           the scanPower method are marked.
       - id: predict_wait
         say: >-
-          The probe now scans the pebble with scan of 12. Before that arrow appears, predict:
-          should the probe wait for this message, unlike the sound? What does it need back?
-          Pause the narration if you want more time.
+          Next, the probe calls scan of 12 on the pebble. Take a moment to predict: should the
+          probe wait for this message, or move on as it did with the sound? Look at the line after
+          the call: what does the probe need back?
+        delivery: conversational, curious
+        phrasing:
+          "should the probe wait": "should the probe <stress>wait</stress>"
         step: "Predict: wait or move on?"
         note: scan(12) — does the probe need an answer before it continues?
         visual: >-
@@ -193,10 +233,13 @@ scenes:
         pause_after: 5
       - id: sync
         say: >-
-          It has to wait, because its next step depends on how much of the pebble is left to
-          scan. A synchronous message is a solid line with a filled arrowhead: the sender waits
-          until the receiver finishes. The dashed arrow back is the reply, carrying 0: nothing is
-          left.
+          It has to wait, because its next step depends on how much of the pebble is still
+          unscanned. A message the sender waits for is synchronous: a solid line with a filled
+          arrowhead. The dashed arrow back is the reply, carrying 0, because nothing is left.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "It has to wait": "It has to <stress>wait</stress>"
+          "a filled arrowhead": "a <emphasis>filled</emphasis> arrowhead"
         source: >-
           OMG, UML 2.5.1, §17.4.4 Message notation; Rumbaugh, Jacobson, and Booch, The Unified
           Modeling Language Reference Manual: message
@@ -216,9 +259,13 @@ scenes:
     cues:
       - id: reply_value
         say: >-
-          With the pebble fully scanned, the probe calls collectSample, and 5 comes back on the
-          reply: five crystals. A reply always returns to the caller of the call it answers, and
-          its label names the returned value.
+          Let's keep following the pebble. Its scan replied 0, so the pebble is fully scanned, and
+          the probe calls collectSample. The reply to this call brings back 5, the pebble's
+          crystals. A reply always goes back to the caller, the object whose call it answers.
+        delivery: conversational, warm
+        phrasing:
+          "back to the caller": "back to the <stress>caller</stress>"
+        pause_after: 0.7
         step: A reply names what comes back
         note: collectSample() → reply 5, back to the probe
         visual: >-
@@ -226,12 +273,17 @@ scenes:
           5 returns. The collectSample call is marked.
       - id: optional
         say: >-
-          The boulder answers scan with 8, so it isn't done, and the probe calls tag with 2
-          passes, to find it again later. Tag returns nothing worth showing, so its reply is
-          left out. Replies are optional: draw them when the value matters, and skip obvious
-          ones.
+          The boulder's scan replies 8, which means it isn't done, and the probe calls tag with 2
+          passes. Replies are optional, and tag returns nothing worth showing, so we leave its
+          reply out. But the probe still waits for tag, and its arrowhead stays filled: a missing
+          reply never makes a message asynchronous.
+        delivery: calm, explaining
+        phrasing:
+          "still waits": "<stress>still waits</stress>"
+          "never makes": "<emphasis>never</emphasis> makes"
+        pause_after: 0.7
         step: Draw the replies that matter
-        note: scan(12) → 8 shown · tag(2) returns nothing → no reply drawn
+        note: scan(12) → 8 shown · tag(2) returns nothing → no reply, still a filled arrowhead
         closer_look:
           title: No reply drawn, still synchronous
           notice: >-
@@ -277,9 +329,13 @@ scenes:
           no reply. The scan and tag calls are marked.
       - id: labels
         say: >-
-          Labels follow the operation. A call's label is the operation's name and its
-          arguments, matched in order to the operation's parameters, like scan of 12. A reply's
-          label names the returned value, or the variable that receives it.
+          Now look at what is written on the arrows. A call's label is the operation's name with
+          its arguments, which match the operation's parameters in order, as in scan of 12. A
+          reply's label names the returned value, like 8, or the variable that receives it, like
+          unscanned.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "parameters in order": "parameters <emphasis>in order</emphasis>"
         source: "OMG, UML 2.5.1, §17.4.4 (request and reply message labels)"
         step: Labels name operations and values
         note: "Call: name(arguments) · reply: the value, or its variable · full form: unscanned = scan(power): 8"
@@ -298,9 +354,15 @@ scenes:
     cues:
       - id: bars
         say: >-
-          Now add activation bars, which UML formally calls execution specifications. A thin
-          bar on a lifeline shows when that object is running an operation. The probe's bar
-          starts when scanAll arrives and ends when scanAll returns.
+          The arrows show the order of messages, but not when each object is busy. Activation bars
+          show that, and UML formally calls them execution specifications. A thin bar marks the
+          time an object runs an operation: the probe's bar starts when scanAll arrives and ends
+          when it returns.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "Activation bars show that": "<slow>Activation bars</slow> show that"
+          "each object is busy": "each object is <emphasis>busy</emphasis>"
+        pause_after: 0.7
         source: >-
           OMG, UML 2.5.1, §17.2.4 ExecutionSpecification; Rumbaugh, Jacobson, and Booch, The
           Unified Modeling Language Reference Manual: activation
@@ -312,9 +374,14 @@ scenes:
           probe.
       - id: waiting
         say: >-
-          A bar includes waiting. While the pebble runs scan, the probe's bar continues,
-          because scanAll hasn't returned; the probe is blocked until the reply arrives. The
-          pebble's short bar starts when the call arrives and ends when it replies.
+          You might expect the probe's bar to stop while the pebble runs scan. It doesn't, because
+          scanAll hasn't returned yet: the probe is still inside scanAll, waiting for the reply.
+          The pebble's own short bar starts when the call arrives and ends when the pebble replies.
+        delivery: calm, explaining
+        phrasing:
+          "It doesn't": "It <stress>doesn't</stress>"
+          "still inside": "still <emphasis>inside</emphasis>"
+        pause_after: 0.7
         step: A caller's bar continues while it waits
         note: The probe waits inside scanAll · the pebble's bar is scan(12)
         visual: >-
@@ -322,19 +389,27 @@ scenes:
           scan(12) on the pebble above scanAll(rocks) on the probe.
       - id: nested
         say: >-
-          A self-message stacks a second bar on the same lifeline. The scanPower call runs
-          inside scanAll, so its bar sits on top of the probe's first bar, shifted slightly
-          right, and ends when scanPower returns.
+          A self-message adds a second bar on the same lifeline. The call to scanPower runs inside
+          scanAll, so its short bar overlaps the probe's long bar, shifted slightly to the right,
+          and it ends when scanPower returns.
+        delivery: calm, explaining
+        phrasing:
+          "overlaps": "<emphasis>overlaps</emphasis>"
+        pause_after: 0.7
         step: Self-messages nest bars
         note: The scanPower() bar overlaps scanAll() on the probe's lifeline
         visual: >-
-          The probe's lifeline is hatched, showing a small bar for scanPower() on top of its long
-          bar. The call stack shows scanPower() above scanAll(rocks), both on the probe.
+          The probe's lifeline is hatched, showing a small bar for scanPower() overlapping its
+          long bar, shifted to the right. The call stack shows scanPower() above scanAll(rocks), both on the probe.
       - id: stack
         say: >-
-          If that reminds you of the call stack, good: each bar is like a stack frame stretched
-          over time. A synchronous call pushes a frame; its reply pops it. The ping plays in no
-          frame of the probe's stack; the audio system plays it later, on its own.
+          If that reminds you of a call stack, you're right: each bar is like a stack frame
+          stretched over time. A synchronous call pushes a frame, and its reply pops it. But play
+          returns at once, so the ping, which sounds later, holds no frame on the probe's stack.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "like a stack frame": "like a <stress>stack frame</stress>"
+          "no frame": "<emphasis>no frame</emphasis>"
         source: >-
           Rumbaugh, Jacobson, and Booch, The Unified Modeling Language Reference Manual:
           activation, which corresponds to a stack frame
@@ -355,11 +430,16 @@ scenes:
     cues:
       - id: generalize
         say: >-
-          Our trace showed one run with exactly two asteroids. But the code never names a pebble
-          or a boulder; it loops over whatever rocks are in range. To describe every run in one
-          diagram, UML uses combined fragments: a frame around some messages, with an operator in
-          its corner.
-        step: From one run to every run
+          Everything so far described one run with two asteroids. But the code never names a
+          pebble or a boulder: it loops over whatever rocks are in range. To cover any list of
+          rocks in one diagram, UML uses combined fragments: frames around some messages, with an
+          operator in the corner.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "any list": "<stress>any</stress> list"
+          "uses combined fragments": "uses <slow>combined fragments</slow>"
+        pause_after: 0.7
+        step: "From one run to any list of rocks"
         note: The code loops over rocks → the diagram needs a frame, not copies
         visual: >-
           A general sequence diagram replaces the pebble and the boulder with one lifeline,
@@ -367,10 +447,15 @@ scenes:
           The for loop is marked in the code.
       - id: loop
         say: >-
-          The loop fragment repeats the messages inside its frame. Its guard, in square
-          brackets, says how often: for each rock in rocks. A single lifeline, rock colon
-          Asteroid, stands for whichever rock the current pass reaches: first the pebble, then
-          the boulder.
+          The loop fragment repeats the messages inside its frame. Its guard, in square brackets,
+          controls the repetition: for each rock in rocks. A single lifeline, rock colon Asteroid,
+          stands for the variable rock, which holds the pebble on the first pass and the boulder
+          on the second.
+        delivery: calm, explaining
+        phrasing:
+          "Its guard": "Its <slow>guard</slow>"
+          "A single lifeline": "A <emphasis>single</emphasis> lifeline"
+        pause_after: 0.7
         source: "OMG, UML 2.5.1, §17.6.3 Loop and §17.6.4 InteractionConstraint"
         step: loop with a guard
         note: "[for each rock in rocks] · rock: Asteroid is the current rock"
@@ -379,9 +464,12 @@ scenes:
           for loop and the scan call are marked.
       - id: bounds
         say: >-
-          A loop can also state limits, like loop of 1 comma 3: at least once, and at most three
-          times. A loop without limits may repeat any number of times, including zero. Ours has
-          no limits; its guard alone decides, with one pass per rock.
+          A loop can also state limits: loop of 1 comma 3 runs at least once and at most three
+          times. Without limits, a loop may run any number of times, even zero. Ours has none, so
+          its guard decides: one pass per rock, and none for an empty list.
+        delivery: calm, explaining
+        phrasing:
+          "even zero": "<stress>even zero</stress>"
         source: "OMG, UML 2.5.1, §17.6.4 Loop interactionOperator"
         step: Loop limits
         note: loop(1, 3) → 1 to 3 passes · plain loop → any number, even zero
@@ -398,10 +486,15 @@ scenes:
     cues:
       - id: alt
         say: >-
-          After each scan, the code branches. If nothing of the rock is left to scan, the probe
-          collects a sample; otherwise, it tags the rock. An alt fragment shows the choice: a
-          dashed line splits its frame into operands, each with a guard, and at most one operand
+          Inside the loop, the code chooses after each scan: if the rock is fully scanned, the
+          probe collects a sample; otherwise, it tags the rock. An alt fragment shows such a
+          choice: a dashed line splits its frame into operands, each with a guard, and at most one
           runs.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "An alt fragment": "An <slow>alt fragment</slow>"
+          "at most one": "<stress>at most one</stress>"
+        pause_after: 0.7
         source: "OMG, UML 2.5.1, §17.6.3 Alternatives"
         step: "alt: at most one branch"
         note: "[unscanned == 0] → collectSample() · [else] → tag(2)"
@@ -411,18 +504,28 @@ scenes:
           tag(2). The if and else branches are marked.
       - id: else
         say: >-
-          The guard else is true when no other guard is. Guards test values the participants
-          already know at that point, like the amount the last reply returned; a guard never
+          A guard written as else is true when no other guard is, so with an else, one operand
+          always runs. A guard tests values already known, like the reply just received, and never
           sends a message. And since this alt sits inside the loop, the choice is made again for
           every rock.
+        delivery: calm, explaining
+        phrasing:
+          "never sends": "<stress>never sends</stress>"
+          "made again": "made <emphasis>again</emphasis>"
+        pause_after: 0.7
         step: Guards and else
-        note: "[else] = no other guard is true · guards read known values · checked on every pass"
+        note: "[else] = no other guard is true → one operand always runs · guards read known values · checked on every pass"
         visual: The alt frame with its two guards remains. The if and else lines are marked.
       - id: opt
         say: >-
-          After the loop comes one more decision: only if every rock was fully scanned does a
-          new star map appear and the chime play. That's an opt fragment: one operand that either
-          runs or is skipped, like an if with no else.
+          After the loop, the code makes one more decision. Only if every rock was fully scanned
+          does the probe create a star map and play the chime. That's an opt fragment: a frame with
+          a single operand, which either runs or is skipped, like an if without an else.
+        delivery: calm, explaining
+        phrasing:
+          "an opt fragment": "an <slow>opt fragment</slow>"
+          "if without an else": "if <emphasis>without</emphasis> an else"
+        pause_after: 0.7
         source: "OMG, UML 2.5.1, §17.6.3 Option"
         step: "opt: run it or skip it"
         note: "[every rock scanned] → star map and chime · opt = if without else"
@@ -432,9 +535,13 @@ scenes:
           play("chime"). The final if statement is marked.
       - id: create
         say: >-
-          Inside it is one more kind of message: creation. The dashed arrow labeled create
-          points at the box of a new lifeline, drawn where the star map begins to exist, not at
-          the top of the diagram. A constructor call in your code becomes this arrow.
+          Inside the opt is the last kind of message in this lesson, a creation message: a dashed
+          arrow labeled create, pointing at the head of a new lifeline. That head sits where the
+          star map begins to exist, not at the top. In code, this arrow is a constructor call.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "a creation message": "a <slow>creation message</slow>"
+          "not at the top": "<stress>not at the top</stress>"
         source: "OMG, UML 2.5.1, §17.4.4 Message notation (object creation)"
         step: Creation starts a lifeline mid-diagram
         note: "Dashed arrow labeled «create» → head of starMap: StarMap, placed when it is created"
@@ -453,9 +560,12 @@ scenes:
     cues:
       - id: predict_run
         say: >-
-          Your turn to read. On the next pass, a pebble that needs 10 points and a shard that
-          needs 6 are in range, and each scan still covers 12. Walk the diagram: which messages
-          are sent, in what order, and does the opt fragment run? Pause if you need time.
+          On another turn, scans still cover 12, and a pebble that needs 10 and a shard that needs
+          6 are in range. Take a moment to predict from the complete diagram: which messages are
+          sent, in what order, and does the opt run?
+        delivery: conversational, curious
+        phrasing:
+          "does the opt run": "does the <emphasis>opt</emphasis> run"
         step: Predict one run
         note: Pebble needs 10 · shard needs 6 · scan of 12 → which messages? Does the opt run?
         visual: >-
@@ -465,9 +575,15 @@ scenes:
         pause_after: 6
       - id: answer
         say: >-
-          Both are fully scanned. The pebble gets scan and collectSample, then the shard gets
-          the same two calls. No rock is left unfinished, so tag is never sent. Every rock was
-          scanned, so the opt runs: the star map is created, and the chime plays.
+          Both rocks are fully scanned, because 12 covers 10 and 6. So after the ping and
+          scanPower, each rock in turn gets scan and then collectSample, and neither gets tag.
+          Since every rock was scanned, the opt runs too: the probe creates the star map and plays
+          the chime.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "neither gets tag": "<stress>neither</stress> gets tag"
+          "the opt runs too": "the opt <emphasis>runs</emphasis> too"
+        pause_after: 0.7
         step: One trace, written out
         note: scan and collectSample, twice · no tag · opt runs → «create» star map, play("chime")
         visual: >-
@@ -478,10 +594,14 @@ scenes:
           charting 2 asteroids.
       - id: traces
         say: >-
-          So a diagram with fragments describes a set of runs, called traces, and each concrete
-          run is one of them. Runs the diagram doesn't cover aren't described at all, as valid
-          or invalid. Draw diagrams for the scenarios that matter, not for every path a program
-          can take.
+          That's what fragments give you: one diagram describes a whole set of runs, called
+          traces, including the one we just followed. A run the diagram doesn't cover is neither
+          valid nor invalid; it isn't described. So leaving a path out forbids nothing, and you
+          can draw only the scenarios that matter.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "called traces": "called <slow>traces</slow>"
+          "forbids nothing": "<stress>forbids nothing</stress>"
         source: >-
           OMG, UML 2.5.1, §17.2.3 Interactions (valid and invalid traces); Clements et al.,
           Documenting Software Architectures, 2nd ed., §8.3.1 Notations for Capturing Traces
@@ -501,10 +621,15 @@ scenes:
     cues:
       - id: consistency
         say: >-
-          Your sequence and class diagrams must agree. Each lifeline's type is a class in the
-          class diagram. Each message names something the receiver's class can handle, usually
-          one of its operations, with matching arguments. In our game, scan, collectSample, and
-          tag are all Asteroid operations. A message with no match means one diagram is wrong.
+          Your own sequence diagrams must agree with your class diagram. Every lifeline's type is
+          a class there, and every message names something its receiver's class can handle,
+          usually an operation: scan, collectSample, and tag are all operations of Asteroid. A
+          message with no match means one diagram is wrong.
+        delivery: calm, explaining
+        phrasing:
+          "must agree": "must <stress>agree</stress>"
+          "with no match": "with <emphasis>no match</emphasis>"
+        pause_after: 0.7
         source: "OMG, UML 2.5.1, §17.4.3 Messages (a message's signature is an operation or a signal)"
         step: Messages match operations
         note: Lifeline type = a class · message = an operation of the receiver · arguments match parameters
@@ -514,8 +639,12 @@ scenes:
       - id: reach
         say: >-
           A sender must also be able to reach its receiver. The probe reaches the sound player
-          through its sfx field, the asteroids through the rocks parameter, and the star map
-          because it creates it. If you can't name the path, the design is missing one.
+          through its sfx field, the asteroids through the rocks parameter, and the star map by
+          creating it. If you can't name such a path, your design is missing a connection.
+        delivery: calm, explaining
+        phrasing:
+          "able to reach": "able to <stress>reach</stress>"
+        pause_after: 0.7
         step: Senders must reach their receivers
         note: Field sfx · parameter rocks · the star map it creates
         visual: >-
@@ -524,15 +653,19 @@ scenes:
           sfx field, the rocks parameter, and the star map's construction are marked.
       - id: when
         say: >-
-          When does a sequence diagram earn its place? When order is the question: designing a
-          feature before you code it, explaining a tricky flow in a review, or chasing a bug
-          across several objects. Keep each one to a single scenario and a few lifelines, and
-          update it when the code changes.
+          So when is a sequence diagram worth drawing? When order is the question: designing a
+          feature, explaining a tricky flow in a review, or chasing a bug across several objects.
+          Keep each diagram to one scenario and a few lifelines, and keep it current or throw it
+          away.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "worth drawing": "<emphasis>worth drawing</emphasis>"
+          "When order is": "When <stress>order</stress> is"
         source: >-
           Clements et al., Documenting Software Architectures, 2nd ed., §8.5 Why to Document
           Behavior; Epilogue, §E.4 Documenting Architecture in an Agile Development Project
         step: Draw one when order matters
-        note: Design a feature · explain a flow · trace a bug · one scenario, a few lifelines, kept current
+        note: Design a feature · explain a flow · trace a bug · one scenario, a few lifelines, kept current or thrown away
         visual: The complete general diagram of the scan is shown again. The scanAll method is marked.
         pause_after: 2.5
   - id: transfer
@@ -545,9 +678,13 @@ scenes:
     cues:
       - id: sketch
         say: >-
-          One last translation. The docking station recharges its drones: for each drone, it
-          asks whether the battery is low, recharges the low ones by 5, and finally plays a beep
-          without waiting. Sketch the sequence diagram for this code before the answer appears.
+          Now it's your turn to draw one. A docking station recharges its drones: for each drone,
+          it asks whether the battery is low, recharges the low ones by 5, and finally plays a
+          beep without waiting. With the lifelines given, sketch the messages, replies, and
+          fragments.
+        delivery: conversational, curious
+        phrasing:
+          "your turn to draw": "your turn to <stress>draw</stress>"
         step: Sketch the recharge diagram
         note: The lifelines are given · draw the messages, replies, and fragments yourself
         visual: >-
@@ -557,10 +694,14 @@ scenes:
         pause_after: 6
       - id: recharge_answer
         say: >-
-          A found message starts rechargeAll. Inside a loop for each drone, lowBattery is a
-          synchronous call whose reply, low, feeds an opt guard around recharge of 5. After the
-          loop, play beep is asynchronous, with an open arrowhead, and the dock's bar spans the
-          whole run.
+          A found message starts rechargeAll. Inside a loop for each drone, the dock needs the
+          answer to lowBattery, so that call is synchronous. Its reply, named low, becomes the
+          guard of an opt around recharge of 5. After the loop, play beep gets an open arrowhead,
+          because the dock doesn't wait.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "becomes the guard": "becomes the <emphasis>guard</emphasis>"
+          "the dock doesn't wait": "the dock <stress>doesn't wait</stress>"
         step: Calls → arrows, loops and ifs → fragments
         note: "loop [for each drone in drones] → lowBattery() + reply low · opt [low] → recharge(5) · play(\"beep\") is asynchronous"
         visual: >-
@@ -579,11 +720,14 @@ scenes:
     cues:
       - id: recap
         say: >-
-          To finish, recall the four parts. Lifelines: one participant each, named name colon
-          Type, with time running down the page. Messages: filled arrowheads wait, open
-          arrowheads move on, dashed replies return values, and creation starts a lifeline.
-          Activations: bars that work like stack frames. Fragments: loop repeats, alt chooses,
-          and opt may skip. The summary quiz checks each part on a new app.
+          To finish, lifelines show who takes part, headed by a name, a colon, and a type.
+          Messages show what is sent: a filled arrowhead means the sender waits, an open one that
+          it moves on, and a dashed reply brings a value back. Activation bars show who is busy,
+          and fragments add loops and choices.
+        delivery: warm, encouraging
+        phrasing:
+          "sender waits": "sender <stress>waits</stress>"
+          "moves on": "<emphasis>moves on</emphasis>"
         step: Four parts of every sequence diagram
         note: Lifelines → messages → activations → fragments
         visual: >-

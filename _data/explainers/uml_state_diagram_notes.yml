@@ -1,14 +1,15 @@
 # Handout key points for the UML state machine diagram narration, keyed by <scene id>-<cue id>.
 # Telegraphic notes, not narration: at most 16 words a bullet, only **bold** markup.
 intro-snack:
+  - "Goal: draw and interpret diagrams of how objects react to events"
   - "Running example: a campus delivery robot bringing a late-night snack"
 intro-same_pin:
   - PIN typed while driving → nothing happens
   - Same PIN at your door → lid unlocks
-  - "**State**: what has happened so far decides the reaction"
+  - "**State**: the situation the robot is in decides its reaction"
 intro-whose_states:
   - "**UML** (Unified Modeling Language): standard notation for software diagrams"
-  - "First ask: the states of what? Here, one robot during one delivery"
+  - "One object per diagram: here, one robot during one delivery"
   - "A recording shows one run; a **state machine diagram** shows every run"
   - "Four parts: states, transitions, inside a state, composite states"
 states-situations:
@@ -35,9 +36,9 @@ events-label_parts:
   - "Label: **trigger** [**guard**] / **effect**, every part optional"
   - Trigger names the event; events may carry data, e.g. enterPin(code)
 events-predict_early_pin:
-  - "**Predict:** robot is Driving, you type your PIN. Which arrow fires? What happens?"
+  - "**Predict:** robot is Driving, you type your PIN. Ignored, or kept until Waiting?"
 events-ignored:
-  - No arrow for the event in the current state → event **discarded**
+  - No arrow for the event in the current state → event **discarded**, not kept for later
   - A missing arrow is a decision; the robot keeps driving
   - "Code: event method checks the state, returns early"
 guards-guard:
@@ -55,13 +56,14 @@ guards-code_guards:
   - Effect → a call just before the state changes
 time_change-way_out:
   - Without a PIN, nothing leaves Waiting → robot waits forever
-  - Give every state a way out
+  - Each non-final state needs an exit route
 time_change-after:
   - "**Time event**: after(10 min)"
   - Clock starts on entering Waiting; leaving first → it never fires
 time_change-when:
   - "**Change event**: when(battery < 15%)"
   - Occurs the moment the condition turns from false to true
+  - Robot then heads to Returning
   - A guard alone never watches; checked only when its event arrives
 entry_exit-lid_rules:
   - State-owned behavior, not tied to any single arrow
@@ -103,7 +105,7 @@ internal_self-code_internal:
 review-trace:
   - "Trace: Driving → Waiting (buzz) → wrong PIN (beep) → Unlocked → Returning → final state"
 review-checklist:
-  - "Reviewer checks: every state **reachable** from the initial pseudostate"
+  - "Reviewer checks: every state **reachable** from the initial pseudostate (else an arrow is missing)"
   - Every state has a **way out**, or is final
   - Guards on one trigger **never overlap**; states named for **situations**
 composite-repeat:
@@ -112,10 +114,10 @@ composite-repeat:
 composite-group:
   - "**Composite state**: contains **substates** in a nested diagram"
   - Arrow to its border → enters through the inner black dot → Driving
-  - "While delivering: in Delivering plus one substate at once"
+  - "Inside: in Delivering plus one substate, two states together"
 composite-border:
   - "One transition from the border: when(battery < 15%)"
-  - Applies to every substate; replaces three arrows
+  - Applies to every substate; replaces three arrows and covers states added later
 composite-predict_lid:
   - "**Predict:** low battery with the lid open; border arrow. Does the lid lock?"
 composite-inside_out:
@@ -123,7 +125,7 @@ composite-inside_out:
   - Exit behaviors hold on every path, even border arrows
 transfer-predict_cancel:
   - "**Plan:** cancel allowed while driving or waiting, never once the lid is open"
-  - Cancel refunds and returns. Which transitions? Why not one border arrow?
+  - Cancel refunds and returns. Which transitions? Would one border arrow do?
 transfer-cancel_answer:
   - "cancel / refund() from Driving and from Waiting to Returning"
   - Border arrow → also leaves Unlocked → breaks the rule

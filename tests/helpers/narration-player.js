@@ -34,7 +34,8 @@ async function setSiteTheme(page, dark) {
 }
 
 // WEBrick may answer a conditional MP3 range request with 304 instead of the
-// bytes Chromium needs after seeking; drops the validators from range
+// bytes Chromium needs after seeking or when it resumes buffering (it treats a
+// matching If-Range as "not modified", too); drops the validators from range
 // requests for the lesson's audio at `audioPath`.
 async function serveAudioRanges(page, audioPath) {
   // The page versions its audio by speech fingerprint (?v=...), so match the path alone.
@@ -43,6 +44,7 @@ async function serveAudioRanges(page, audioPath) {
     if (headers.range) {
       delete headers['if-none-match'];
       delete headers['if-modified-since'];
+      delete headers['if-range'];
     }
     return route.continue({ headers });
   });

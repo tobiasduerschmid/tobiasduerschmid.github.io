@@ -1,0 +1,212 @@
+{
+  "version": 1,
+  "presentation": {
+    "animation": {
+      "page": "/assets/video-narration/quality_attribute_scenarios.html",
+      "theme": "drafting-room",
+      "sheet_title": "QUALITY SCENARIOS",
+      "sheet_subtitle": "SIX PARTS",
+      "styles": [
+        "/css/song-video-drafting-room.css",
+        "/css/video-narration-wall-kit.css",
+        "/css/video-narration-uml-kit.css",
+        "/css/video-narration-arch-kit.css",
+        "/css/video-narration-quality-scenarios.css",
+        "/css/video-narration-quality-scenarios-art.css",
+        "/css/video-narration-quality-scenarios-scenes.css"
+      ],
+      "scripts": [
+        "/js/song-video/drafting-room.js",
+        "/js/video-narration/wall-kit.js",
+        "/js/video-narration/uml-kit.js",
+        "/js/video-narration/arch-kit.js",
+        "/js/video-narration/quality-scenarios-kit.js",
+        "/js/video-narration/quality-scenarios-art.js",
+        "/js/video-narration/quality-scenarios-motivation.js",
+        "/js/video-narration/quality-scenarios-parts.js",
+        "/js/video-narration/quality-scenarios-qualities.js",
+        "/js/video-narration/quality-scenarios-practice.js",
+        "/js/video-narration/quality-scenarios.js"
+      ]
+    }
+  },
+  "resources": {},
+  "scenes": {
+    "presale": {
+      "state": {
+        "animation": true,
+        "show": [
+          "animation"
+        ]
+      },
+      "cues": {
+        "purpose": {},
+        "queue": {},
+        "numbers": {},
+        "not_a_feature": {},
+        "quality": {}
+      }
+    },
+    "walls": {
+      "state": {
+        "animation": true,
+        "show": [
+          "animation"
+        ]
+      },
+      "cues": {
+        "furniture": {},
+        "bearing": {},
+        "structure": {},
+        "rebuild": {},
+        "tradeoff": {}
+      }
+    },
+    "words": {
+      "state": {
+        "animation": true,
+        "show": [
+          "animation"
+        ]
+      },
+      "cues": {
+        "fast": {},
+        "untestable": {},
+        "scenario": {}
+      }
+    },
+    "parts": {
+      "state": {
+        "animation": true,
+        "show": [
+          "animation"
+        ]
+      },
+      "cues": {
+        "draft": {},
+        "situation": {},
+        "expectation": {}
+      }
+    },
+    "trigger": {
+      "state": {
+        "animation": true,
+        "show": [
+          "animation"
+        ]
+      },
+      "cues": {
+        "stimulus": {},
+        "stimulus_number": {},
+        "source": {},
+        "source_matters": {}
+      }
+    },
+    "context": {
+      "state": {
+        "animation": true,
+        "show": [
+          "animation"
+        ]
+      },
+      "cues": {
+        "environment": {},
+        "predict_environment": {},
+        "environment_answer": {},
+        "artifact": {}
+      }
+    },
+    "outcome": {
+      "state": {
+        "animation": true,
+        "show": [
+          "animation"
+        ]
+      },
+      "cues": {
+        "response": {},
+        "predict_design": {},
+        "design_answer": {},
+        "measure": {},
+        "measure_mistake": {},
+        "agreed": {}
+      }
+    },
+    "whole": {
+      "state": {
+        "animation": true,
+        "show": [
+          "animation"
+        ]
+      },
+      "cues": {
+        "sentence": {},
+        "test": {}
+      }
+    },
+    "faults": {
+      "state": {
+        "animation": true,
+        "show": [
+          "animation"
+        ]
+      },
+      "cues": {
+        "same_form": {},
+        "availability": {},
+        "availability_measure": {}
+      }
+    },
+    "changes": {
+      "state": {
+        "animation": true,
+        "show": [
+          "animation"
+        ]
+      },
+      "cues": {
+        "predict_who": {},
+        "developers": {},
+        "two_families": {}
+      }
+    },
+    "smells": {
+      "state": {
+        "animation": true,
+        "show": [
+          "animation"
+        ]
+      },
+      "cues": {
+        "three_in_one": {},
+        "number_alone": {},
+        "not_a_story": {}
+      }
+    },
+    "use": {
+      "state": {
+        "animation": true,
+        "show": [
+          "animation"
+        ]
+      },
+      "cues": {
+        "prioritize": {},
+        "practice": {}
+      }
+    },
+    "summary": {
+      "state": {
+        "animation": true,
+        "show": [
+          "animation"
+        ]
+      },
+      "cues": {
+        "recap_walls": {},
+        "recap_check": {},
+        "recap_next": {}
+      }
+    }
+  }
+}

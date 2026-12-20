@@ -109,13 +109,13 @@ reviews:
           A strictly layered drawing app lets its Tools layer call the graphics driver directly,
           skipping two layers, and documents the exception. What has the team given up?
         options:
-          - Some portability, since Tools now changes with the driver
+          - Driver changes can now reach Tools directly
           - Nothing, since the call still points down
           - The strict design, which is now relaxed layering
         correct_index: 0
         explanation: >-
           A documented skip in a strict design is a layer bridge. Tools now depends on the graphics
-          driver directly, so a move to a different driver touches Tools too.
+          driver directly, so changes to the driver can reach Tools, not only the layer below it.
         option_feedback:
           1: Pointing down avoids a cycle, but Tools now depends on the driver itself, not only on the layer below it.
           2: One documented exception keeps the design strict; relaxed layering lets every layer use any lower layer.
@@ -336,10 +336,10 @@ comparisons:
     question: >-
       The publisher wants Pearl Dash on the console. Which design ports more cheaply, and what does
       each give the game on the laptop?
-    before: {scene: costs, cue: overhead, label: Every request crosses all four layers}
-    after: {scene: costs, cue: bridge, label: A bridge to the laptop's graphics driver}
+    before: {scene: costs, cue: overhead, label: Every draw request crosses all four layers}
+    after: {scene: costs, cue: bridge, label: A bridge to the graphics driver}
     consequences:
-      - With every request crossing all four layers, the port replaces only the platform layer and the drivers; the engine and the game rules stay unchanged.
-      - The bridge makes pearl drawing fast enough on the laptop, but that code calls the laptop's driver, so it must be rewritten for the console.
+      - With every draw request crossing all four layers, the port replaces only the platform layer and the drivers; the engine and the game rules stay unchanged.
+      - The bridge makes pearl drawing fast enough on the laptop, but that code calls one graphics driver, so it must be rewritten for the console.
       - The bridge trades portability for performance; document it as an exception, or first look for the time elsewhere, such as drawing many pearls in one call.
       - If the game will only ever run on the laptop, the bridge's portability cost may not matter.

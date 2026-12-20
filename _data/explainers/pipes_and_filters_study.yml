@@ -183,8 +183,8 @@ reviews:
           style poorly.
         option_feedback:
           0: >-
-            Filters do take parameters, like the brighten filter's dial. The trouble is reprocessing
-            items that have already left the pipeline.
+            Filters do take parameters; the photo desk's settings became each filter's own
+            parameters. The trouble is reprocessing items that have already left the pipeline.
           1: >-
             Pipes carry whatever the filters write. The trouble is the direction the change has to
             travel: back upstream.
@@ -203,7 +203,7 @@ reviews:
         correct_index: 2
         explanation: >-
           Ranking the ten biggest purchases needs every record of the day before it can output
-          anything, like sort or the best shot of a burst; everything downstream waits.
+          anything, like sort; everything downstream waits.
         option_feedback:
           0: >-
             Masking needs only the record at hand, so each record moves on right away.
@@ -228,7 +228,7 @@ reviews:
           provided.
         option_feedback:
           0: >-
-            Each sample still moves on as soon as Mix finishes it. The loss comes from the shared
+            Sharing a table doesn't make Mix wait for all its input. The loss comes from the shared
             table outside the pipes.
           2: >-
             Writing a shared table sends nothing back to an earlier stage, so the flow stays one

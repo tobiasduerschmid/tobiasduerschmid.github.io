@@ -23,8 +23,8 @@ intro:
       Nobody worked out the right amount: the expected value is whatever the code printed. If the
       code is wrong for this cart, the test agrees with it.
     2: >-
-      The test runs one cart. Like the thirty-dollar bill for three people, one convenient case says
-      nothing about the cases that were never tried.
+      The test ran one cart, and its expected value came from the code. It cannot say whether other
+      carts, or even this one, get the right discount.
 cycle:
   question: >-
     Building a password checker, a developer writes the checking code, then a test for it, sees the
@@ -76,7 +76,7 @@ starter:
   correct_index: 2
   explanation: >-
     Fake It returns exactly the value the one failing test expects. Green then proves that the test,
-    the runner, and the function are wired up, and the code promises nothing that no test checked.
+    the runner, and the function are wired up, and the code promises only what a test has checked.
   option_feedback:
     0: >-
       That is far more code than one test describes: the rules for 100 and 400 would be written
@@ -127,8 +127,8 @@ refactor:
     After a green bar, a developer renames a variable in a tax function and replaces a
     fill-then-patch loop with one clear rule. All tests still pass. What have the tests just shown?
   options:
-    - The tested behavior did not change
-    - The function is correct for all inputs
+    - The behavior the tests check did not change
+    - The function now works for every input, zero people included
     - The new code runs faster than before
   correct_index: 0
   explanation: >-
@@ -136,8 +136,8 @@ refactor:
     that the behavior they check survived the change.
   option_feedback:
     1: >-
-      Tests speak only for the cases they check. A line still open on the test list, like zero
-      people in the bill splitter, is not covered by a green bar.
+      Each test keeps checking only its own case. The line for zero people is still open, so no
+      test has said anything about it yet.
     2: >-
       The tests compare results with expected values. They measure nothing about speed, and
       refactoring aims at clearer code, not faster code.
@@ -195,8 +195,8 @@ benefits:
     to yield small, testable units, but whether it improves overall design is still debated.
   option_feedback:
     0: >-
-      Tests document how to call the code only while they are kept current. Stale tests document
-      the past, so this benefit depends on upkeep.
+      A suite documents only what it covers. Stale tests, skipped or never extended, describe the
+      past, so this benefit depends on upkeep.
     1: >-
       Overall design is exactly the benefit the lesson calls debated. Small steps do not, by
       themselves, shape the large structure.
@@ -236,8 +236,8 @@ evidence:
       The clear wins came against teams that tested late or barely at all. Against a test written
       right after each small piece of code, experiments mostly find no clear difference.
     1: >-
-      Strict test-driven development is rare in practice; most developers let tests guide them more
-      loosely. How common a practice is also says nothing about what makes code better.
+      Strict test-driven development is rare: in one large study, fewer than two in a hundred
+      developers followed it. How common a practice is also says nothing about what makes code better.
 summary:
   questions:
     - question: >-

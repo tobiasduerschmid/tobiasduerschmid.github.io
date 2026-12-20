@@ -68,6 +68,9 @@
         "cue-2": {
           "ui_state": "throw_napping"
         },
+        "goals": {
+          "ui_state": "throw_napping"
+        },
         "cue-3": {
           "ui_state": "throw_napping"
         }
@@ -119,7 +122,8 @@
           "table_focus": {
             "row": "napping"
           }
-        }
+        },
+        "forces": {}
       }
     },
     "solution": {
@@ -270,11 +274,11 @@
           },
           {
             "title": "Simpler alternatives",
-            "text": "A few stable states \u2014 extracted methods or exhaustive, checked switches. States that differ only in where they go next \u2014 a transition table."
+            "text": "A few stable states \u2014 an exhaustive, checked enum switch. States that differ only in where they go next \u2014 a transition table. Effects that stack \u2014 not one current state."
           },
           {
             "title": "Not Strategy",
-            "text": "A client chooses a Strategy; State objects replace one another as events occur."
+            "text": "Same structure, different intent: a Strategy is an interchangeable algorithm; a State is a stage in the object's life."
           }
         ]
       },
@@ -328,7 +332,8 @@
         ]
       },
       "cues": {
-        "cue-1": {}
+        "cue-1": {},
+        "tradeoff": {}
       }
     }
   }

@@ -30,6 +30,7 @@
       },
       "cues": {
         "late": {},
+        "purpose": {},
         "jobs": {},
         "price_hike": {}
       }

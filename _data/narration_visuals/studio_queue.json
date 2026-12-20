@@ -15,13 +15,13 @@
       "cues": {
         "requirement": { "footage": [{ "image": "workload" }, { "image": "milestones", "word": "eighty" }] },
         "shared": { "footage": [{ "image": "deployment" }, { "image": "display-behavior", "word": "twenty" },
-          { "image": "archive-behavior", "word": "archive" }, { "image": "deployment", "word": "own" }] }
+          { "image": "archive-behavior", "word": "archive" }] }
       }
     },
     "call": {
       "state": { "animation": true, "show": ["animation"] },
       "cues": {
-        "design": { "footage": [{ "image": "call-architecture" }, { "image": "call-connector", "word": "confirmation" }] },
+        "design": { "footage": [{ "image": "call-architecture" }, { "image": "call-connector", "word": "matched" }] },
         "trace": { "footage": [{ "image": "call-trace" }] }
       }
     },
@@ -35,9 +35,12 @@
     "comparison": {
       "state": { "animation": true, "show": ["animation"] },
       "cues": {
-        "display": { "footage": [{ "image": "compare-display" }, { "image": "compare-operator", "word": "operator" }] },
-        "confirmation": { "footage": [{ "image": "compare-archive" }, { "image": "compare-signals", "word": "synchronous" }] },
-        "choice": { "footage": [{ "image": "compare-summary" }, { "image": "compare-signals", "word": "matched" }] }
+        "display": { "footage": [{ "image": "call-results" }, { "image": "call-display-latency", "word": "mean" },
+          { "image": "event-results", "word": "bus" }, { "image": "event-display-latency", "word": "mean2" },
+          { "image": "compare-operator", "word": "operator" }] },
+        "confirmation": { "footage": [{ "image": "compare-archive" }, { "image": "compare-signals", "word": "tempting" }] },
+        "choice": { "footage": [{ "image": "compare-summary" }, { "image": "compare-signals", "word": "matched" }] },
+        "try": { "footage": [{ "image": "examples-menu" }] }
       }
     }
   }

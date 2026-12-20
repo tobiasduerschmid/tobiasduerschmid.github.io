@@ -54,11 +54,17 @@ scenes:
     cues:
       - id: dinner
         say: >-
-          Friday night, ramen on Sawtelle with Priya and Mateo. You pay the eighty-dollar bill, then
-          open the group chat. Last night you built a new feature for the chat app your team is
-          making: split the bill. One tap, and everyone sees their share.
+          This lesson is about test-driven development, where each test comes before the code it
+          checks, and by the end you will be able to work that way. It starts at a Friday dinner:
+          you paid the eighty-dollar ramen bill and split it with a feature you built last night
+          for your team's group-chat app.
+        delivery: warm, welcoming
+        phrasing:
+          "test-driven development": "<emphasis>test-driven development</emphasis>"
+          "before the code": "<stress>before</stress> the code"
+        pause_after: 0.7
         step: Split the bill
-        note: A group-chat feature splits a dinner bill among friends.
+        note: This lesson is about test-driven development, starting from a bill-splitting feature in a group-chat app.
         visual: >-
           Friday's dinner from above: a wooden table with three bowls of tonkotsu ramen, each with
           noodles, half an egg, chashu, nori, and scallions, a plate of gyoza, three glasses of
@@ -68,9 +74,14 @@ scenes:
           bill. A sticker reads Built last night.
       - id: missing
         say: >-
-          The app tells each of you to pay twenty-six dollars and sixty-six cents. The three shares
-          add up to seventy-nine ninety-eight. Two cents are gone. Tonight it's two cents. But
-          every bill that doesn't divide evenly will come up short.
+          The app tells you, Priya, and Mateo to pay twenty-six dollars and sixty-six cents each.
+          But those three shares add up to seventy-nine ninety-eight: two cents are gone, and
+          every bill that doesn't divide evenly comes up short the same way.
+        delivery: conversational, warm
+        phrasing:
+          "two cents are gone": "<stress>two cents</stress> are gone"
+          "every bill": "<emphasis>every</emphasis> bill"
+        pause_after: 0.7
         step: Two cents are gone
         note: Three shares of $26.66 add up to $79.98, not $80.00.
         visual: >-
@@ -80,9 +91,15 @@ scenes:
           reads 2 cents missing.
       - id: after
         say: >-
-          And your tests were green. You wrote them after the code: you tried thirty dollars for
-          three people, saw ten dollars each, and saved that as the test. A test written after
-          the code tends to confirm what the code already does.
+          Yet your tests were green. You wrote them after the code: you ran it on thirty dollars
+          for three people and saved its answer as the expected value. Even on eighty dollars,
+          you'd have saved its twenty-six sixty-six. A test written after the code tends to
+          confirm what the code already does.
+        delivery: conversational, warm
+        phrasing:
+          "them after the code": "them <stress>after</stress> the code"
+          "tends to confirm": "tends to <emphasis>confirm</emphasis>"
+        pause_after: 0.7
         step: The test copied the code
         note: The test was written after the code, from the code's own output.
         source: >-
@@ -98,8 +115,12 @@ scenes:
       - id: target
         say: >-
           That's like shooting an arrow first and then painting the target around wherever it
-          landed. The code's answer came first, and the test was drawn around it, so of course
-          it looks like a hit. So let's flip the order.
+          landed. The code's answer came first, and the test was drawn around it, so it always
+          looks like a hit. So what changes if we flip the order?
+        delivery: thoughtful, a little slower
+        phrasing:
+          "always looks": "<emphasis>always</emphasis> looks"
+          "flip the order": "<stress>flip</stress> the order"
         pause_after: 2.5
         step: "A target painted around the arrow"
         note: "Testing after the code paints the target around the arrow: it always looks like a hit."
@@ -123,10 +144,15 @@ scenes:
     cues:
       - id: tdd
         say: >-
-          Test-driven development, TDD for short, flips that order. Before you write a piece of
-          code, you write a small automated test that says what the code should do. The test
-          comes from what you need, not from the code's answer. This time, you draw the target
-          first, and the code has to hit it.
+          Last night's test copied the code's answer. Test-driven development, TDD for short,
+          flips that order: before you write a piece of code, you write a small automated test
+          that says what the code should do. So you draw the target first, and the code has to hit
+          it.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "before you write a piece": "<stress>before</stress> you write a piece"
+          "small automated test": "<slow>small automated test</slow>"
+        pause_after: 0.7
         step: Test-driven development
         note: Write a small automated test before the code it tests.
         source: >-
@@ -140,9 +166,14 @@ scenes:
           arrow flies in and lands in the gold.
       - id: loop
         say: >-
-          TDD runs in a short cycle with three steps. Red: write one small test and watch it fail.
-          Green: write just enough code to make it pass. Refactor: clean up the code while every
-          test still passes. Then the next test. One turn takes minutes.
+          TDD runs in a cycle of three steps. In red, you write one small test and watch it fail.
+          In green, you write just enough code to pass it. In refactor, you clean up while every
+          test still passes. Then comes the next test, and one turn takes minutes.
+        delivery: calm, explaining
+        phrasing:
+          "watch it fail": "<emphasis>watch it fail</emphasis>"
+          "just enough code": "<emphasis>just enough</emphasis> code"
+        pause_after: 0.7
         step: The cycle
         note: "Red, green, refactor: one turn takes minutes."
         source: >-
@@ -157,8 +188,11 @@ scenes:
       - id: runner
         say: >-
           Red and green come from the test runner, the tool that runs your tests and reports the
-          result. Each language here has one: pytest for Python, JUnit for Java, GoogleTest for C++,
-          Jest for TypeScript. Switch the code to your language anytime: the cycle stays the same.
+          result. Each language here has its own: pytest for Python, JUnit for Java, GoogleTest
+          for C++, Jest for TypeScript, and the cycle is the same in each.
+        delivery: calm, explaining
+        phrasing:
+          "the test runner": "the <emphasis>test runner</emphasis>"
         pause_after: 2.5
         step: The test runner
         note: Each language's test runner reports red or green.
@@ -182,9 +216,13 @@ scenes:
     cues:
       - id: spec
         say: >-
-          Here's the job. Split takes two numbers: the bill in cents, and how many people share it.
-          It returns a list with each person's share, also in cents. Cents are whole numbers, so
-          every amount in the code and in the tests is exact.
+          Now let's rebuild the feature, test first. The function split takes two numbers: the
+          bill in cents, and how many people share it. It returns a list of each person's share,
+          also in cents. Cents are whole numbers, so every amount is exact.
+        delivery: calm, explaining
+        phrasing:
+          "whole numbers": "<emphasis>whole</emphasis> numbers"
+        pause_after: 0.7
         step: What split does
         note: Split takes a bill in cents and a number of people, and returns each share.
         visual: >-
@@ -195,9 +233,14 @@ scenes:
           cents: every amount is exact.
       - id: cards
         say: >-
-          Before any code, write a test list: every case you can think of, in plain words. One
-          person pays it all. An even split. Leftover cents. Zero people. The list holds the cases,
-          so your head is free for the one you're working on.
+          Before any code, you write a test list: every case you can think of, in plain words. For
+          split, that's one person paying it all, an even split, leftover cents, and zero people.
+          The list remembers them, so you can focus on one case.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "a test list": "a <slow>test list</slow>"
+          "focus on one case": "focus on <emphasis>one</emphasis> case"
+        pause_after: 0.7
         step: The test list
         note: A test list names every case you can think of, before any code.
         source: >-
@@ -209,9 +252,13 @@ scenes:
           notepad moves to the side.
       - id: one
         say: >-
-          The list is not a pile of tests to write up front. Write them all first, and you'd face a
-          wall of red, and rewrite them when the design shifts. TDD means one test at a time. New
-          ideas go on the list. Start with the easiest line.
+          But the list is not a pile of tests to write up front. Write them all first, and you
+          face a wall of red and rewrite them when the design shifts. So TDD takes one test at a
+          time, from the easiest line, and new ideas go on the list.
+        delivery: calm, explaining
+        phrasing:
+          "is not a pile": "is <emphasis>not</emphasis> a pile"
+          "one test at": "<stress>one</stress> test at"
         pause_after: 2.5
         step: One test at a time
         note: Turn one line into a test, make it pass, then take the next.
@@ -237,10 +284,15 @@ scenes:
     cues:
       - id: first_test
         say: >-
-          The easiest line is the starter test: one person pays it all. The test calls split with
-          three thousand cents and one person, and expects a list holding one share: three thousand.
-          Look what you just designed: the name, the inputs, and the result, all from the caller's
-          side.
+          The easiest line, one person pays it all, becomes your first test, called a starter
+          test. It calls split with three thousand cents and one person, and expects a list
+          holding three thousand. Notice what it already designs from the caller's side: the name,
+          the inputs, and the result.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "a starter test": "a <slow>starter test</slow>"
+          "caller's side": "<emphasis>caller's</emphasis> side"
+        pause_after: 0.7
         step: The starter test
         note: The first test already designs the function's name, inputs, and result.
         source: >-
@@ -254,11 +306,15 @@ scenes:
           code yet. The runner at the bottom reads no tests run yet.
       - id: red
         say: >-
-          Run it. Red: there is no split yet. In some languages the test fails when it runs; in
-          others the code won't even build. Both count as red. Now predict: what is the least code
-          you could write to turn this one test green?
-        prediction: true
+          When you run it, the runner shows red, because split doesn't exist yet. In some
+          languages the test fails, and in others the code won't even build; both count as red.
+          Take a moment to predict: what is the least code that turns this test green?
+        delivery: conversational, curious
+        phrasing:
+          "both count": "<emphasis>both</emphasis> count"
+          "the least code": "the <stress>least</stress> code"
         pause_after: 4
+        prediction: true
         step: Predict the smallest step
         note: What is the least code that turns this test green?
         source: >-
@@ -273,10 +329,15 @@ scenes:
           the label Least code to pass?
       - id: fake
         say: >-
-          Return a list holding three thousand. A constant, and nothing else. This move is
-          called Fake It. Run the test: green. Yes, it looks like cheating, a storefront on a
-          movie set with nothing behind the door. But one test only describes one case, and this
-          code handles exactly that case.
+          You return a list holding three thousand: a constant, nothing else. This is called Fake
+          It, and the test turns green. Yes, it looks like cheating, like a movie-set storefront
+          with nothing behind the door. But one test describes one case, and this code handles
+          exactly that case.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "called Fake It": "called <slow>Fake It</slow>"
+          "exactly that case": "<emphasis>exactly</emphasis> that case"
+        pause_after: 0.7
         step: Fake It
         note: Fake It returns exactly the value the one test expects.
         source: >-
@@ -290,12 +351,16 @@ scenes:
           Green, and the runner's line for 1 passed.
       - id: why_fake
         say: >-
-          Fake It buys two things. Green now tells you the test, the runner, and the function are
-          wired up correctly. And the code promises nothing that no test has checked. The fake won't
-          survive the next test. Cross off the first line.
+          So why fake it? A quick green shows that the test, the runner, and the function are
+          wired up correctly. And the code promises only what a test has checked. The next test
+          will break the fake, as it should. Cross off the first line.
+        delivery: calm, explaining
+        phrasing:
+          "wired up": "<emphasis>wired up</emphasis>"
+          "promises only": "promises <stress>only</stress>"
         pause_after: 2.5
         step: Why fake it
-        note: A fast green proves the wiring; the code claims no more than is tested.
+        note: A fast green proves the wiring; the code promises only what a test has checked.
         source: >-
           Beck 2002, chapter 28, Fake It (a green bar tells you where you stand; one concrete
           example keeps the scope under control).
@@ -316,11 +381,15 @@ scenes:
     cues:
       - id: second_test
         say: >-
-          Next line: an even split. The new test calls split with three thousand cents and three
-          people, and expects one thousand, three times. The code still returns its constant.
-          Predict: when you run both tests, what will the runner report?
-        prediction: true
+          The next line is an even split. Its test calls split with three thousand cents and three
+          people, and expects one thousand, three times. The code still returns its constant. Take
+          a moment to predict: when you run both tests, what will the runner report?
+        delivery: conversational, curious
+        phrasing:
+          "still returns": "<emphasis>still</emphasis> returns"
+          "both tests": "<stress>both</stress> tests"
         pause_after: 4
+        prediction: true
         step: Predict the runner
         note: The code returns a constant. What does the runner report for two tests?
         visual: >-
@@ -330,9 +399,14 @@ scenes:
           person pays it all, and even split.
       - id: red2
         say: >-
-          One failed, one passed. The old test is still green. The new one is red, and this time the
-          runner shows an assertion failure: expected three shares of one thousand, got a single
-          three thousand. That message is the difference you now have to close.
+          The runner reports one failed, one passed. The old test is still green, but the new one
+          is red with an assertion failure: it expected three shares of one thousand and got a
+          single three thousand. That difference is what your next code has to close.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "an assertion failure": "an <emphasis>assertion failure</emphasis>"
+          "That difference": "That <stress>difference</stress>"
+        pause_after: 0.7
         step: An assertion fails
         note: The new test fails on an assertion that shows expected and actual values.
         visual: >-
@@ -342,10 +416,14 @@ scenes:
           got [3000]. A note with a magnifying glass reads The gap to close: expected against got.
       - id: generalize
         say: >-
-          No constant can satisfy both tests. That is Triangulate: you generalize only when a
-          second example forces you to, the way a second sighting pins down a point. So divide
-          the cents among the people and repeat that share for each. Run: two green. As tests
-          get more specific, code gets more general.
+          No constant satisfies both tests. That is Triangulate: you generalize only when a second
+          example forces you to, the way two sightings pin down a point. So you divide the cents
+          among the people and repeat that share, and both turn green. As tests get more specific,
+          code gets more general.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "That is Triangulate": "That is <slow>Triangulate</slow>"
+          "a second example": "a <emphasis>second</emphasis> example"
         pause_after: 2.5
         step: Triangulate
         note: Triangulate generalizes when a second example forces it.
@@ -371,9 +449,15 @@ scenes:
     cues:
       - id: bill
         say: >-
-          Next line: leftover cents. Use Friday's bill: eight thousand cents, three people. To write
-          the expected result, you must answer a question the old code never asked: who pays the
-          extra cents? You decide: one extra cent each, starting with the first person in the list.
+          The third line, leftover cents, uses Friday's bill: eight thousand cents for three
+          people. To write the expected result, you must answer a question the old code never
+          asked: who pays the extra cents? You decide that the first people each pay one cent
+          more.
+        delivery: calm, explaining
+        phrasing:
+          "never asked": "<emphasis>never</emphasis> asked"
+          "who pays": "<stress>who</stress> pays"
+        pause_after: 0.7
         step: Who pays the extra cents?
         note: The expected value forces a decision about the leftover cents.
         visual: >-
@@ -385,10 +469,13 @@ scenes:
       - id: predict
         say: >-
           So the test expects twenty-six sixty-seven, twenty-six sixty-seven, and twenty-six
-          sixty-six. The code still divides and repeats. Predict: what does split return for eight
-          thousand cents and three people, and what do those shares add up to?
-        prediction: true
+          sixty-six, which add up to the full eighty dollars. The code still divides and repeats.
+          Take a moment to predict: what does split return for this bill, and what is the sum?
+        delivery: conversational, curious
+        phrasing:
+          "still divides": "<emphasis>still</emphasis> divides"
         pause_after: 4
+        prediction: true
         step: Predict the shares
         note: The code divides and repeats. What does it return for 8000 cents and 3 people?
         visual: >-
@@ -398,9 +485,15 @@ scenes:
           and Sum ?
       - id: red3
         say: >-
-          Twenty-six sixty-six, three times: seven thousand nine hundred ninety-eight. One failed,
-          two passed. There's Friday's bug, caught at your desk. The test could catch it because you
-          worked out the right shares yourself, before any code could suggest an answer.
+          The runner reports one failed, two passed: split returns twenty-six sixty-six three
+          times, which adds up to seventy-nine ninety-eight. That is Friday's bug, caught at your
+          desk. The test could catch it because you worked out the right shares yourself, before
+          any code could suggest an answer.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "Friday's bug": "<stress>Friday's bug</stress>"
+          "shares yourself": "shares <emphasis>yourself</emphasis>"
+        pause_after: 0.7
         step: Friday's bug, in red
         note: The test fails with three shares of 2666, which sum to 7998.
         visual: >-
@@ -410,9 +503,13 @@ scenes:
           a beetle reads Friday's bug, caught at your desk.
       - id: obvious
         say: >-
-          This time you know exactly what to type, so type it. That's Obvious Implementation. Fill
-          in every share as before, then add one cent to each of the first people until the leftover
-          cents are used up. Run all three tests: green.
+          This time you know exactly what to type, so you type it instead of faking it. That move
+          is called Obvious Implementation. You fill in every share, then add one cent to each of
+          the first people, once per leftover cent. All three tests turn green.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "called Obvious Implementation": "called <slow>Obvious Implementation</slow>"
+          "instead of faking": "<emphasis>instead</emphasis> of faking"
         pause_after: 2.5
         step: Obvious Implementation
         note: When you know what to type, type it.
@@ -437,9 +534,14 @@ scenes:
     cues:
       - id: smell
         say: >-
-          Green, but look at the code. It fills in every share, then goes back and patches some of
-          them. It works, yet it reads like a repair. Now that all tests pass, you may refactor:
+          All three tests are green, but look at the code. It fills in every share, then goes back
+          and patches some, so it reads like a repair. While every test passes, you can refactor:
           change how the code is written without changing what it does.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "like a repair": "like a <emphasis>repair</emphasis>"
+          "what it does": "<stress>what it does</stress>"
+        pause_after: 0.7
         step: Refactor
         note: Refactoring changes structure, not behavior.
         source: >-
@@ -452,10 +554,14 @@ scenes:
           a broom reads Refactor: change the structure, not the behavior.
       - id: tidy
         say: >-
-          Say it the way you'd explain it to a friend. Name two values: share, and extra for the
-          leftover cents. Then build the list: everyone pays the share, and with two cents left
-          over, the first two people pay one cent more. Run the tests: still three green. Those
-          tests were your safety net.
+          Rewrite it the way you'd explain it to a friend. Name two values, share, and extra for
+          the leftover cents. Then build the list: everyone pays the share, and with two left
+          over, the first two pay one cent more. Run the tests, and all three stay green: they
+          were your safety net.
+        delivery: calm, explaining
+        phrasing:
+          "your safety net": "your <emphasis>safety net</emphasis>"
+        pause_after: 0.7
         step: Name it, then rebuild it
         note: Two named values and one rule replace the fill-and-patch code.
         visual: >-
@@ -467,9 +573,13 @@ scenes:
           a tightrope above a circus net appears, labeled Refactoring and Safety net of tests.
       - id: done
         say: >-
-          That's the cycle: red, green, and refactor when the code needs it. Three lines are crossed
-          off, and each one left a test behind that keeps checking. One line remains: zero people.
-          That cycle is yours. Next: the rules behind what you just did, and why each one exists.
+          That is the cycle: red, green, and refactor when the code needs it. Three lines are
+          crossed off, and each left a test behind that keeps checking its case. The line for zero
+          people is still open, and that cycle is yours. Next come the rules behind what you just
+          did.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "keeps checking": "<emphasis>keeps checking</emphasis>"
         pause_after: 2.5
         step: Three cycles done
         note: Each finished line leaves a test that keeps checking.
@@ -491,10 +601,14 @@ scenes:
     cues:
       - id: test_first
         say: >-
-          Rule one: test first. Write the test for a behavior before any code for it. Last night's
-          test came after the code: you ran it and saved its answer as the expected one.
-          That's painting the target around the arrow. Test first draws the target from the
-          requirement, and the code has to hit it.
+          The first rule is test first: you write the test for a behavior before any code for it.
+          Last night, you ran the code and saved its answer, like painting the target around the
+          arrow. Test first draws the target from the requirement, and the code has to hit it.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "rule is test first": "rule is <slow>test first</slow>"
+          "before any code": "<stress>before</stress> any code"
+        pause_after: 0.7
         step: "Rule 1: Test first"
         note: The test for a behavior comes before any code for it.
         source: >-
@@ -511,10 +625,15 @@ scenes:
           over a green tag: Expected: the requirement.
       - id: test_first_why
         say: >-
-          Test first pays off twice more. A test planned for later tends to get dropped under a
-          deadline; one written first already exists. And it designs the call from the caller's
-          side. The cost: you must know what the code should do. If you don't, explore with
-          throwaway code, then start over test first.
+          It pays off twice more. A test planned for later tends to get dropped under a deadline,
+          but one written first already exists. And it designs the call from the caller's side.
+          The cost is that you must know what the code should do. If you don't, explore with
+          throwaway code, then start over.
+        delivery: calm, explaining
+        phrasing:
+          "already exists": "<emphasis>already</emphasis> exists"
+          "The cost": "The <stress>cost</stress>"
+        pause_after: 0.7
         step: Why test first, and its cost
         note: The test exists, the call is designed first; unsure what you want? Explore, then restart.
         source: >-
@@ -531,12 +650,16 @@ scenes:
           Cost: know what it should do. Unsure? Explore with throwaway code first.
       - id: watch
         say: >-
-          Rule two: watch it fail. Run every new test and see it fail, for the reason you expect,
-          before you write the code. Rewind to before the fix. A teammate tests leftover cents by
-          checking only that split returns three shares for Friday's bill. On the old code, it's
-          green. Predict: good news?
-        prediction: true
+          The second rule is watch it fail: see every new test fail, for the reason you expect,
+          before writing code. Picture the code before the fix. A teammate tests leftover cents by
+          checking only that split returns three shares, and on the old code, it's green. Take a
+          moment to predict: is that good news?
+        delivery: conversational, curious
+        phrasing:
+          "rule is watch it fail": "rule is <slow>watch it fail</slow>"
+          "checking only": "checking <stress>only</stress>"
         pause_after: 4
+        prediction: true
         step: "Rule 2: Watch it fail"
         note: A new test passes before any code changes. Is that good news?
         source: >-
@@ -550,10 +673,15 @@ scenes:
           ceiling glows green and stays quiet, and a dashed box asks Good news?
       - id: liar
         say: >-
-          Bad news. The old code still loses two cents, and this test passes anyway. It counts
-          the shares but never checks the amounts, so it can't tell broken code from fixed code.
-          It's like a smoke alarm with no battery: quiet whether there's smoke or not. Watching
-          it fail tests the test.
+          It's bad news. The old code still loses two cents, and this test passes anyway. It
+          counts the shares but never checks the amounts, so it can't tell broken code from fixed
+          code. It's like a smoke alarm with no battery, quiet whether there's smoke or not.
+          Watching it fail tests the test.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "passes anyway": "passes <stress>anyway</stress>"
+          "tests the test": "<emphasis>tests the test</emphasis>"
+        pause_after: 0.7
         step: A test that cannot fail
         note: The test counts shares and ignores amounts, so it cannot detect the bug.
         source: >-
@@ -600,10 +728,15 @@ scenes:
           with a warning tag: Green, bug still there.
       - id: watch_why
         say: >-
-          Red on the old code, then green after the fix: that pair shows the test detects the
-          behavior you added. Same reason you press a smoke alarm's test button: to hear that it
-          can go off. So when a brand-new test passes at once, stop: the behavior already
-          exists, or the test checks too little.
+          A strong test turns red on the old code and green after the fix, which shows it detects
+          the behavior you added. You press a smoke alarm's test button for the same reason. So
+          when a brand-new test passes at once, stop: the behavior already exists, or the test
+          checks too little.
+        delivery: calm, explaining
+        phrasing:
+          "it detects": "it <emphasis>detects</emphasis>"
+          "at once, stop": "at once, <stress>stop</stress>"
+        pause_after: 0.7
         step: Red, then green
         note: Red before the fix and green after it prove the test can detect the behavior.
         source: >-
@@ -620,12 +753,17 @@ scenes:
           test passes at once? Stop. The behavior already exists, or the test checks too little.
       - id: message
         say: >-
-          So read the red before you fix it. Expected twenty-six sixty-seven, got twenty-six
-          sixty-six: the right failure, for the right reason. If the message complains about a typo
-          or a missing file, the test isn't checking your behavior yet. Fix the test first.
+          Before you change the code, look at why the test is red. When the message says it
+          expected twenty-six sixty-seven and got twenty-six sixty-six, the test fails the way you
+          predicted: for the right reason. But if it names something else, like a typo in the test
+          itself, fix the test first.
+        delivery: calm, explaining
+        phrasing:
+          "the right reason": "the <stress>right reason</stress>"
+          "fix the test first": "fix the <emphasis>test</emphasis> first"
         pause_after: 2.5
         step: Red for the right reason
-        note: Read the failure; it should name the missing behavior.
+        note: Look at why the test is red; it should name the missing behavior.
         source: >-
           Freeman and Pryce 2009, chapter 5, Watch the Test Fail (check that the failure message is
           the expected one).
@@ -648,10 +786,14 @@ scenes:
     cues:
       - id: smallest
         say: >-
-          Rule three: smallest step. Write only enough code to pass the failing test. While fixing
-          the leftover cents, you're tempted to add a tip parameter: the app will need it someday.
-          But no test asks for a tip, so no test checks it. If the tip math were wrong, every test
-          would still be green.
+          The third rule is smallest step: write only enough code to pass the failing test. While
+          fixing the leftover cents, you're tempted to add a tip parameter. But no test asks for a
+          tip, so no test checks it: wrong tip math would leave every test green.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "only enough code": "<slow>only enough code</slow>"
+          "no test checks": "<stress>no test</stress> checks"
+        pause_after: 0.7
         step: "Rule 3: Smallest step"
         note: Only enough code to pass the failing test; untested code is unchecked code.
         source: >-
@@ -666,9 +808,15 @@ scenes:
           The runner is green, 3 passed, with a warning tag: Green, tip math unchecked.
       - id: debugging
         say: >-
-          Small steps also keep debugging short. Each green is a checkpoint, like a save point in a
-          game. When a red surprises you, the cause sits in the few lines since the last green: undo
-          them, and you're back on green. No hunting through an afternoon of changes.
+          Small steps also keep debugging short. Each green is a checkpoint, like a save point in
+          a game. When a red surprises you, the cause sits in the few lines since the last green,
+          so undoing them puts you back on green instead of hunting through an afternoon of
+          changes.
+        delivery: conversational, warm
+        phrasing:
+          "a checkpoint": "a <emphasis>checkpoint</emphasis>"
+          "the few lines": "the <stress>few</stress> lines"
+        pause_after: 0.7
         step: Every green is a checkpoint
         note: A surprising red points at the few lines since the last green.
         source: >-
@@ -685,11 +833,15 @@ scenes:
           hunting through an afternoon of changes.
       - id: step_size
         say: >-
-          You pick the step size the way you'd pick a gear: Fake It is low gear, for when you're
-          unsure; Obvious Implementation is high gear, for when you're sure. After a surprising
-          red, shift down, and take smaller steps until green feels routine.
+          You also pick the step size like a gear. Fake It and Triangulate are the low gears, for
+          when you're unsure, and Obvious Implementation is high gear, for when you're sure. After
+          a surprising red, shift down until green feels routine again.
+        delivery: conversational, warm
+        phrasing:
+          "shift down": "<stress>shift down</stress>"
+        pause_after: 0.7
         step: You choose the step size
-        note: Shift step size with confidence; small steps cost speed and still need design thought.
+        note: Choose the step size by confidence, like a gear; shift down after a surprising red.
         source: >-
           Beck 2002, chapter 28 (Fake It, Triangulate, Obvious Implementation: choose the step by
           confidence, and shift down after a surprising red) and Test List (new ideas go on the
@@ -697,14 +849,18 @@ scenes:
           design).
         visual: >-
           The green banner, Rule 3, Smallest step, stays. A large car gear shifter moves from first
-          gear to third and back to first. Tags beside it read 1 Fake It: unsure; 2 Triangulate: a
-          second example; 3 Obvious Implementation: sure; and After a surprise: shift down. The test
+          gear to third and back to first. Tags beside it read 1 Fake It: unsure; 2 Triangulate:
+          unsure; 3 Obvious Implementation: sure; and After a surprise: shift down. The test
           list stands in the side column.
       - id: step_cost
         say: >-
           Tiny steps do have a cost. They can feel like moving at a snail's pace, and they won't
-          design the code for you: much of that thinking happens when you refactor. And the tip
-          isn't lost. It waits on the test list until someone actually needs it.
+          design the code for you, so much of that thinking happens when you refactor. And the tip
+          isn't lost: it waits on the test list until someone needs it.
+        delivery: calm, explaining
+        phrasing:
+          "won't design": "<stress>won't</stress> design"
+        pause_after: 0.7
         step: "What small steps cost"
         note: "Small steps feel slow and still need design thought; ideas wait on the test list."
         source: >-
@@ -716,9 +872,15 @@ scenes:
           list gains a new line, Tip parameter.
       - id: strict
         say: >-
-          The strictest form keeps every step tiny: only enough of a test to fail, then only enough
-          code to pass, a line or two at a time. It's known as the three laws of TDD. Treat it like
-          training wheels: practice tiny steps first, then widen them as you gain confidence.
+          The strictest form is known as the three laws of TDD: no code until a test fails, only
+          enough of a test to fail, and only enough code to pass, a line or two at a time. Treat
+          the laws like training wheels: practice tiny steps, then take wider ones as you gain
+          confidence.
+        delivery: calm, explaining
+        phrasing:
+          "three laws": "<slow>three laws</slow>"
+          "training wheels": "<emphasis>training wheels</emphasis>"
+        pause_after: 0.7
         step: The three laws of TDD
         note: The three laws are the strictest step size; use them as training.
         source: >-
@@ -729,16 +891,20 @@ scenes:
           A card titled The three laws of TDD, the strictest form, lists: 1, No production code
           unless a test fails. 2, Only enough of a test to fail; not compiling counts. 3, Only
           enough code to pass that test. Beside it, a child's bicycle with training wheels, labeled
-          Training wheels: practice tiny steps, then widen them; then the training wheels come off
+          Training wheels: practice tiny steps, then take wider ones; then the training wheels come off
           and lie on the grass. Below, a step-size scale from Small steps to Large steps marks Three
           laws, a line or two; Fake It, unsure; Triangulate, a second example; and Obvious
           Implementation, sure.
       - id: on_green
         say: >-
-          Rule four: refactor on green. Change the structure of code only while every test
-          passes, and change nothing else at the same time. Refactoring is a bit like walking a
-          tightrope, with your passing tests as the safety net underneath: if you slip, they
-          catch you.
+          The fourth rule is refactor on green: you change the structure of code only while every
+          test passes, and nothing else at the same time. Refactoring is like walking a tightrope,
+          with your passing tests as the safety net underneath.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "is refactor on green": "is <slow>refactor on green</slow>"
+          "nothing else": "<stress>nothing else</stress>"
+        pause_after: 0.7
         step: "Rule 4: Refactor on green"
         note: Change structure only while every test passes, and nothing else with it.
         source: >-
@@ -753,8 +919,12 @@ scenes:
       - id: slip
         say: >-
           Say that during the cleanup you type less-than-or-equal where less-than belongs. You
-          slip, and the net catches you: all three tests turn red at once. One edit, one cause.
-          Undo it, and you're back on the rope.
+          slip, and the net catches you: all three tests turn red. You made one edit, so it's the
+          cause: undo it, and you're back on the rope.
+        delivery: conversational, warm
+        phrasing:
+          "made one edit": "made <stress>one</stress> edit"
+        pause_after: 0.7
         step: "The net catches a slip"
         note: "A slip during cleanup turns all three tests red: one edit, one cause, so undo it."
         source: >-
@@ -771,8 +941,13 @@ scenes:
         say: >-
           Green before and after a cleanup means every tested behavior survived. On red, cleanup
           is a gamble: with structure and behavior changing together, a failure can't tell you
-          which one broke. So wear one hat at a time: the hard hat when you add behavior, the
-          cleaning cap when you restructure, never both.
+          which one broke. So wear one hat at a time: the hard hat to add behavior, the cleaning
+          cap to restructure, never both.
+        delivery: calm, explaining
+        phrasing:
+          "a gamble": "a <emphasis>gamble</emphasis>"
+          "never both": "<stress>never both</stress>"
+        pause_after: 0.7
         step: One hat at a time
         note: Add behavior or restructure, never both; mixed changes hide the cause.
         source: >-
@@ -788,9 +963,14 @@ scenes:
           behavior?
       - id: cleanup
         say: >-
-          Skipping cleanup is a common way TDD goes wrong: every quick green leaves a fake or a
-          patch behind, and they pile up into a shaky tower. With a safety net of tests under
-          you, cleaning up feels safe enough that you'll actually do it.
+          Skipping cleanup is a common way TDD goes wrong. Quick greens often leave a fake or a
+          patch behind, and they pile up into a shaky tower. With a safety net of tests under you,
+          cleaning up feels safe enough that you'll actually do it.
+        delivery: calm, explaining
+        phrasing:
+          "Skipping cleanup": "<emphasis>Skipping</emphasis> cleanup"
+          "actually do it": "<stress>actually</stress> do it"
+        pause_after: 0.7
         step: Clean up, within the tests' reach
         note: Skipped cleanup piles up; refactoring is only as safe as the tests.
         source: >-
@@ -807,9 +987,12 @@ scenes:
           to do.
       - id: limit
         say: >-
-          One limit, though: green proves only what the tests check. Tests work like a
+          There is one limit, though: green proves only what the tests check. Tests work like a
           flashlight. They light up the code they cover, and a bug sitting in the dark stays
           hidden. So a refactoring is only as safe as its tests.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "proves only": "proves <stress>only</stress>"
         pause_after: 2.5
         step: "Only as safe as the tests"
         note: "Green proves only what the tests check: a flashlight shows only what it shines on."
@@ -834,9 +1017,13 @@ scenes:
     cues:
       - id: more_tests
         say: >-
-          Now the consequences. First: more tests. In TDD, every behavior arrives with a test,
-          because the test came first. This is the most consistent finding in studies of TDD:
-          developers who work this way end up with more tests than those who test afterward.
+          So what are the consequences of working this way? First, you get more tests: every
+          behavior arrives with a test, because the test came first. That is the most consistent
+          finding in studies that compare TDD with testing afterward.
+        delivery: calm, explaining
+        phrasing:
+          "most consistent finding": "most <emphasis>consistent</emphasis> finding"
+        pause_after: 0.7
         step: More tests
         note: The most consistent finding is that TDD produces more tests.
         source: >-
@@ -849,11 +1036,17 @@ scenes:
           consistent finding.
       - id: safety_net
         say: >-
-          Second: a regression safety net. Every passing test stays in the suite and runs again
-          after each change. Change split next month, and seconds later you know whether Friday's
-          bill still adds up. That net is what makes refactoring safe.
+          The second is a regression safety net. A regression is a bug in something that used to
+          work. Every passing test reruns after each change, so if you change split next month,
+          seconds later you know whether Friday's bill still adds up. That net makes refactoring
+          safe.
+        delivery: calm, explaining
+        phrasing:
+          "regression safety net": "<slow>regression safety net</slow>"
+          "used to work": "<emphasis>used to</emphasis> work"
+        pause_after: 0.7
         step: A regression safety net
-        note: Passing tests stay and rerun after every change.
+        note: Passing tests stay and rerun after every change, so a regression shows within seconds.
         source: >-
           Fowler, Self Testing Code; Beck 2002, Preface (a passing test stays passing, like a
           ratchet); CS 35L lecture 9, slide 27.
@@ -866,9 +1059,15 @@ scenes:
           later. A label reads That net makes refactoring safe.
       - id: docs
         say: >-
-          Third: executable documentation. The tests show how to call split and what it promises.
-          Unlike a comment, a test fails when it stops being true. But that holds only while you
-          keep the tests current: stale tests document the past.
+          The third is executable documentation. The tests show how to call split and what it
+          promises, and unlike a comment, a test fails when it stops being true. But a suite
+          documents only what it covers, and stale tests, skipped or never extended, describe the
+          past.
+        delivery: calm, explaining
+        phrasing:
+          "executable documentation": "<slow>executable documentation</slow>"
+          "only what it covers": "<stress>only</stress> what it covers"
+        pause_after: 0.7
         step: Executable documentation
         note: Tests show how to call the code, as long as they are kept current.
         source: >-
@@ -881,10 +1080,14 @@ scenes:
           document the past.
       - id: small_units
         say: >-
-          Fourth: small, testable units. To write the test first, you need code you can call on
-          its own, with clear inputs and outputs. Studies find that test-first code comes in
-          smaller, simpler units, more like separate bricks than one big tangle. Whether TDD
-          improves a system's overall design is still debated.
+          The fourth is small, testable units. To write the test first, you need code you can call
+          on its own. Studies find that test-first code comes in smaller, simpler units, like
+          bricks rather than one big tangle. But whether TDD improves a system's overall design is
+          still debated.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "on its own": "on its <emphasis>own</emphasis>"
+          "still debated": "<stress>still debated</stress>"
         pause_after: 2.5
         step: Small, testable units
         note: Test-first code comes in smaller, simpler units; overall design is debated.
@@ -909,9 +1112,15 @@ scenes:
     cues:
       - id: time
         say: >-
-          TDD has costs. First: time up front. In four industrial case studies, teams using TDD had
-          forty to ninety percent fewer defects per line of code before release than similar teams.
-          The price: their managers estimated fifteen to thirty-five percent more development time.
+          TDD also has costs, and the first is time up front. In four industrial case studies,
+          teams using TDD had forty to ninety percent fewer defects per line of code before
+          release than similar teams. But their managers estimated fifteen to thirty-five percent
+          more development time.
+        delivery: calm, explaining
+        phrasing:
+          "time up front": "<slow>time up front</slow>"
+          "managers estimated": "managers <emphasis>estimated</emphasis>"
+        pause_after: 0.7
         step: Time up front
         note: Four industrial case studies report fewer defects, at more development time.
         source: >-
@@ -927,9 +1136,14 @@ scenes:
           up front.
       - id: discipline
         say: >-
-          Second: a learning curve. Strict TDD is hard to follow at first, and newcomers often find
-          it slow. Third: tests to maintain. Tests are code. A test that checks how split works
-          inside, instead of what it returns, breaks on every refactoring.
+          The second cost is a learning curve: strict TDD is hard at first, and newcomers often
+          find it slow. The third is tests to maintain, because tests are code. A test that checks
+          how split works inside, not what it returns, breaks whenever you refactor.
+        delivery: calm, explaining
+        phrasing:
+          "tests are code": "tests are <emphasis>code</emphasis>"
+          "works inside": "works <stress>inside</stress>"
+        pause_after: 0.7
         step: A learning curve, and tests to maintain
         note: TDD is hard at first, and tests are code that must be maintained.
         source: >-
@@ -944,10 +1158,14 @@ scenes:
           inside, with a red cross and Breaks on refactoring.
       - id: limits
         say: >-
-          And TDD has limits. It needs a check that's automated, fast, and gives the same
-          verdict every run. It struggles without an exact right answer, as in recognizing
-          images, and with qualities like response time and security. And big designs don't grow
-          test by test: taller towers never reach the moon.
+          TDD has limits, too. It needs a check that's automated, fast, and gives the same verdict
+          every run. It struggles without an exact right answer, as in recognizing images, and
+          with qualities like response time and security. And big designs don't grow test by test,
+          just as taller towers never reach the moon.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "exact right answer": "<emphasis>exact</emphasis> right answer"
+          "test by test": "<stress>test by test</stress>"
         pause_after: 2.5
         step: Limits
         note: TDD needs automated, fast, repeatable checks with an exact expected answer.
@@ -974,10 +1192,15 @@ scenes:
     cues:
       - id: versus_after
         say: >-
-          So does test-first beat test-after? Controlled experiments have put TDD on the scale
-          against writing each test right after a small piece of code. Mostly, the scale stays
-          level, for quality and speed alike. It tips toward TDD against teams that tested late,
-          or barely at all.
+          So does test first beat testing right after? Controlled experiments have put TDD on the
+          scale against writing each test right after a small piece of code. Mostly, the scale
+          stays level, for quality and speed alike. It tips toward TDD against teams that tested
+          late, or barely at all.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "stays level": "<stress>stays level</stress>"
+          "tested late": "tested <emphasis>late</emphasis>"
+        pause_after: 0.7
         step: Test first versus test right after
         note: Against tests written right after small pieces of code, results are mixed.
         source: >-
@@ -993,10 +1216,15 @@ scenes:
           on the comparison.
       - id: steady
         say: >-
-          What tracks the benefits is the rhythm, a steady beat like a metronome's. In a study
-          of professional developers, quality and productivity went with short, steady cycles,
-          not with whether the test came first. Writing the test first mainly guarantees that
-          the test gets written, and that it can fail.
+          The benefits followed the rhythm, a steady beat like a metronome's. In a study of
+          professional developers, quality and productivity went with short, steady cycles, not
+          with whether the test came first. So what test first adds by itself is that the test
+          gets written, and that you can watch it fail.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "the rhythm": "the <stress>rhythm</stress>"
+          "by itself": "<emphasis>by itself</emphasis>"
+        pause_after: 0.7
         step: Short, steady cycles
         note: Quality and productivity tracked short, steady cycles, not test order.
         source: >-
@@ -1010,19 +1238,24 @@ scenes:
           note reads Test first: the test gets written, and has failed once.
       - id: practice
         say: >-
-          And in practice, strict TDD is rare: most developers let tests guide them more loosely. So
-          hold realistic expectations. Keep what the evidence supports: a test for every behavior,
-          small steps, constant test runs, and cleanup on green.
+          In practice, strict TDD is rare: in one large study of developers, fewer than two in a
+          hundred followed it. So hold realistic expectations, and keep the habits this lesson
+          gave reasons for: a test for every behavior, small steps, constant test runs, and
+          cleanup on green.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "is rare": "is <stress>rare</stress>"
+          "realistic expectations": "<emphasis>realistic</emphasis> expectations"
         pause_after: 2.5
         step: Realistic expectations
-        note: Strict TDD is rare; keep the practices the evidence supports.
+        note: Strict TDD is rare (under 2 in 100 developers in one study); keep the habits with good reasons.
         source: >-
           Beller et al. 2019 (2,443 developers: 1.7% followed strict TDD); Karac and Turhan 2018,
           p. 84 (realistic expectations rather than worship or discard).
         visual: >-
           A card reads Strict TDD is rare: of 2,443 developers observed in their editors, 1.7%
           followed it strictly, above a crowd of 100 small figures in which 2 are lit, labeled About
-          2 in 100. Beside it, a checklist titled Keep what the evidence supports: A test for every
+          2 in 100. Beside it, a checklist titled Keep the habits with good reasons: A test for every
           behavior; Small steps; Run the tests constantly; Clean up on green.
   - id: summary
     label: Summary
@@ -1034,10 +1267,14 @@ scenes:
     cues:
       - id: recap_cycle
         say: >-
-          Let's recap. A test written after the code confirmed Friday's bug. Test-driven development
-          flips the order, in a short cycle: red, a small failing test; green, just enough code;
-          refactor, cleanup while everything passes. A test list holds the cases, and you take them
+          Let's recap. A test written after the code copied the code's answer and missed Friday's
+          bug. TDD flips the order in a short cycle: red is a small failing test, green is just
+          enough code, and refactor is the cleanup on green. A test list holds the cases, taken
           one at a time.
+        delivery: calm, explaining
+        phrasing:
+          "flips the order": "<emphasis>flips</emphasis> the order"
+        pause_after: 0.7
         step: The cycle
         note: A test list, then red, green, refactor, one test at a time.
         visual: >-
@@ -1047,10 +1284,14 @@ scenes:
           and Zero people open, and a tag under it reads One at a time.
       - id: recap_rules
         say: >-
-          Four rules, and the reason for each. Test first: the target comes from the
-          requirement, not the code. Watch it fail: proof the test can catch the bug. Smallest
-          step: a checkpoint after every step, so failures stay near their cause. Refactor on
-          green: cleanup checked by the safety net of tests.
+          Each rule has a reason. Writing the test first takes the target from the requirement,
+          not the code. Watching each new test fail proves it can catch the bug. Smallest step
+          makes every green a checkpoint, so failures stay near their cause. Refactor on green
+          lets the safety net of tests check every cleanup.
+        delivery: calm, explaining
+        phrasing:
+          "has a reason": "has a <emphasis>reason</emphasis>"
+        pause_after: 0.7
         step: Four rules
         note: Each rule prevents one failure.
         visual: >-
@@ -1063,9 +1304,14 @@ scenes:
           reads Each rule, and the reason it exists.
       - id: recap_consequences
         say: >-
-          TDD gives you more tests, a regression safety net, and small, testable units. It costs
-          time up front, a learning curve, and tests to maintain, and it needs fast, exact checks.
-          Its benefits follow short, steady cycles. Your turn: zero people is still on the list.
+          TDD gives you more tests, a regression safety net, executable documentation, and small,
+          testable units. It costs time up front, a learning curve, and tests to maintain, and it
+          needs fast, exact checks. Its benefits follow short, steady cycles. Now it's your turn:
+          test-drive the zero-people line on your list.
+        delivery: warm, encouraging
+        phrasing:
+          "short, steady cycles": "<emphasis>short, steady</emphasis> cycles"
+          "your turn": "your <stress>turn</stress>"
         pause_after: 2.5
         step: Consequences
         note: Benefits, costs, limits, and what the evidence supports.

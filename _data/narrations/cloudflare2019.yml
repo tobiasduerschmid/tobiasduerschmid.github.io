@@ -14,11 +14,12 @@ speech:
   speed: 1.0
   pronunciations:
     "502": five oh two
-    WAF: web application firewall
+    WAF: W A F
     CPU: C P U
     UTC: U T C
     PCRE: P C R E
     RE2: R E two
+    "14:00": fourteen hundred
 media:
   audio: /assets/audio/cloudflare2019-case-study.mp3
   captions: /assets/narration/cloudflare2019-case-study.vtt
@@ -35,34 +36,62 @@ scenes:
       - title: "Cloudflare postmortem: first monitoring alert"
         url: https://blog.cloudflare.com/details-of-the-cloudflare-outage-on-july-2-2019/
     cues:
+      - id: purpose
+        say: >-
+          This lesson investigates a real outage: on the second of July 2019, many websites that use
+          Cloudflare showed their visitors error pages. Like a debugging team, we will restore the
+          service first, then locate, explain, and repair the cause. Most bugs you have fixed gave
+          wrong answers, but here the work gave correct answers and still cost far too much.
+        delivery: warm, welcoming
+        phrasing:
+          "restore the service first": "<emphasis>restore the service</emphasis> first"
+          "correct answers and still": "<stress>correct</stress> answers and still"
+        pause_after: 0.7
+        step: Meet the case and the method
+        note: Restore service first, then locate, explain, and repair a correct but too-expensive computation.
+        visual: >-
+          The request path from a visitor through Cloudflare and its WAF to the origin, before any
+          failure appears.
       - id: cue-1
         say: >-
-          It is 2 July 2019. Imagine you are helping investigate a major outage. A visitor asks for
-          a web page. For a site using Cloudflare, that request reaches Cloudflare before any needed
-          work continues to the site's own server, called its origin. Cloudflare supplies services
-          shared by many independent websites. We will follow only the request inspection path;
-          caching and other features are outside this diagram.
+          A request to a site that uses Cloudflare reaches Cloudflare first and may then continue to
+          the site's own server, called its origin. Many independent websites share Cloudflare, so
+          one problem there can reach all of them at once. The diagram shows only request
+          inspection.
+        delivery: calm, explaining
+        phrasing:
+          "called its origin": "called its <slow>origin</slow>"
+          "all of them at once": "<emphasis>all of them</emphasis> at once"
+        pause_after: 0.7
         step: Follow one ordinary request
         note: "Goal: eligible requests should receive a useful response. We have not located a defect."
         visual: A visitor, Cloudflare, the inspection step, and the origin establish the request path.
       - id: cue-2
         say: >-
-          The web application firewall, abbreviated WAF, examines requests for suspicious patterns.
-          A rule describes something to recognize and what to do when it is recognized. The
-          processor, or CPU, performs that work. Its capacity is finite: work spent inspecting one
-          request is capacity unavailable for other work. The inspection step therefore has both a
-          security responsibility and a progress obligation.
+          On that path, the web application firewall, or WAF, checks requests for patterns that
+          suggest an attack. Its rules say what to look for and what to do about a match. The checks
+          run on the CPUs, so time spent inspecting one request is time other requests cannot use,
+          and even an allowed request must wait for its inspection.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "time other requests cannot use": "time <stress>other</stress> requests cannot use"
+          "must wait for": "must <emphasis>wait</emphasis> for"
+        pause_after: 0.7
         step: Learn the shared responsibility
         note: A permitted request still needs inspection to finish before it can proceed.
         visual: The WAF sits on the request path rather than beside it as an optional report.
       - id: cue-3
         say: >-
-          Now visitors to many sites see 502 errors. That status says a gateway could not
-          successfully complete its upstream work; it does not name the defective component.
-          Cloudflare's first synthetic monitoring alert arrived at 13:45 UTC. A synthetic monitor
-          sends test requests to observe the service. You have a symptom and a shared dependency,
-          but you do not yet know whether demand increased, origins failed, or request processing
-          became expensive. Which evidence should you seek first?
+          At 13:45 UTC, as visitors to many of these sites receive 502 errors, Cloudflare's first
+          alert arrives. A 502 says that a gateway did not get a usable response from the server
+          behind it, not which part failed. The cause could be a flood of traffic, failing origin
+          servers, or request processing that became expensive. Take a moment to predict: which
+          evidence would tell these apart?
+        delivery: serious, calm
+        phrasing:
+          "not which part failed": "<stress>not which part</stress> failed"
+          "which evidence": "<emphasis>which evidence</emphasis>"
+        pause_after: 4
         step: Start from the symptom
         note: >-
           All historical times in this investigation use UTC. The choices are teaching
@@ -72,7 +101,7 @@ scenes:
     checkpoint:
       question: What should you compare before selecting an explanation for widespread 502 errors?
       options:
-        - Incoming request volume, serving CPU, and where request workers spend their time.
+        - Incoming request volume, how busy the serving CPUs are, and which work occupies them.
         - The error number alone, because it uniquely identifies an origin-server defect.
         - The number of affected sites alone, because a broad outage establishes an attack.
       correct_index: 0
@@ -100,12 +129,15 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          By 14:00, processor observations, system traces, and logs pointed to the WAF. Front-line
-          servers accept traffic and delegate work to request-handling processes, called workers.
-          The CPU serving web traffic was exhausted. A trace observes execution activity; a profile
-          summarizes where time is spent. Either can narrow an investigation toward expensive work.
-          Neither, by itself, explains why that work is excessive. The failure to visitors remains
-          the 502 response.
+          So the first step is to compare demand with where the processing time goes. By 14:00, the
+          team had dismissed an attack, and processor measurements, system traces, and logs showed
+          that the CPUs serving web traffic were exhausted by WAF work. That tells us where the time
+          goes, but not why the work is so expensive.
+        delivery: calm, explaining
+        phrasing:
+          "had dismissed an attack": "had <emphasis>dismissed</emphasis> an attack"
+          "but not why": "but <stress>not why</stress>"
+        pause_after: 0.7
         step: Use the new evidence
         note: >-
           Known: WAF activity is implicated. Unknown: the precise mechanism and the conditions that
@@ -113,13 +145,16 @@ scenes:
         visual: Serving CPU and WAF activity narrow the search behind the visible 502 symptom.
       - id: cue-2
         say: >-
-          The team had just deployed a new rule intended to improve detection of cross-site
-          scripting, an attack involving unwanted script execution in a web application. The change
-          was merged at 13:31, built and tested at 13:37, and began rolling out at 13:42.
-          Quicksilver distributed the configuration globally. Positive and negative matching tests
-          passed. The rule was in simulate mode: matches would be logged rather than deliberately
-          blocking requests. That is useful context, but what does it actually tell us about
-          evaluation cost?
+          At 13:42, three minutes before the first alert, Cloudflare's Quicksilver system began
+          sending a new WAF rule against cross-site scripting to servers worldwide. The rule had
+          passed the WAF's test suite, and it ran in simulate mode, which logs a match instead of
+          blocking the request. Take a moment to predict: does simulate mode rule out the new rule
+          as the cause?
+        delivery: conversational, curious
+        phrasing:
+          "three minutes before": "<emphasis>three minutes</emphasis> before"
+          "simulate mode, which logs": "<slow>simulate mode</slow>, which logs"
+        pause_after: 4
         step: Inspect the change path
         note: >-
           Functional tests check expected matching answers. They do not automatically establish a
@@ -131,7 +166,7 @@ scenes:
       options:
         - Yes, because logging a match means the matcher never runs.
         - No; inspect the cost of evaluating the rule before it decides whether there is a match.
-        - Yes, because passing positive and negative tests proves acceptable cost on all inputs.
+        - Yes, because passing its test suite proves acceptable cost on all inputs.
       correct_index: 1
       explanation: >-
         Simulate mode changes the consequence of a match. The system must still evaluate the pattern
@@ -155,23 +190,30 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          The request worker needs inspection to complete. Inspection invokes a regular-expression
-          matcher: a program that checks text against a pattern. In this incident, excessive
-          matching work consumed the CPU needed to serve requests. The front-line servers
-          consequently produced 502 errors. No intentional rule-based block is needed for that
-          failure. This sequence explains the dependency; it is not a recovered trace of one
-          particular visitor's request.
+          Simulate mode does not help, because a match can be logged only after it is found. That
+          search is done by a regular-expression matcher, which checks text against the rule's
+          pattern, and here that matching was consuming the CPU time the request-handling workers
+          needed. So Cloudflare's front-line servers answered with 502 errors, although no rule
+          blocked anything.
+        delivery: calm, explaining
+        phrasing:
+          "only after it is found": "<stress>only after</stress> it is found"
+          "although no rule blocked": "although <emphasis>no rule</emphasis> blocked"
+        pause_after: 0.7
         step: Connect computation to the symptom
         note: The rule's action can be harmless while computing its condition is expensive.
         visual: Matching work delays progress before an ordinary inspection result can return.
       - id: cue-2
         say: >-
-          Availability is failing now. The WAF is implicated, and responders can terminate its
-          operation globally. A narrower rollback would be desirable if it can be executed promptly,
-          but the postmortem describes delays and obstructed access to recovery systems. The
-          immediate objective is to stop the expensive work and restore request progress. Disabling
-          a security function also has a cost that must be tracked. Choose the strongest immediate
-          action among these options.
+          The service is down, and responders can switch off the implicated WAF everywhere at once.
+          Rolling back only the new rule would be more precise, but that meant rebuilding the WAF's
+          rules, which took too long. Waiting for the exact cause prolongs the outage, yet switching
+          off security has a cost too. Take a moment to predict: what should the team do?
+        delivery: serious, calm
+        phrasing:
+          "everywhere at once": "<emphasis>everywhere</emphasis> at once"
+          "has a cost too": "has a <stress>cost</stress> too"
+        pause_after: 4
         step: Make the operational tradeoff
         note: >-
           Your decision concerns containment under the stated evidence, not a claim that the
@@ -210,22 +252,29 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          By 14:09, traffic and CPU had recovered. That supports the WAF containment decision, but
-          it does not mean the WAF's security function is restored or identify every detail of the
-          defective rule. Removing an entire component changes many things at once. We now need
-          stronger evidence that the particular rule, under relevant inputs, explains the excessive
-          work.
+          The team switched off the WAF globally at 14:07, delayed by broken access to internal
+          tools, and by 14:09 traffic and CPU had recovered. That supports the containment decision,
+          but it is not a diagnosis, because switching off the whole WAF changed many things at
+          once. The team still needed evidence that this particular rule caused the expensive work.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "it is not a diagnosis": "it is <stress>not</stress> a diagnosis"
+          "this particular rule": "this <emphasis>particular</emphasis> rule"
+        pause_after: 0.7
         step: Separate recovery from diagnosis
         note: "Known: removing WAF work restored service. Still needed: a more specific causal test."
         visual: Traffic recovery occurs before the transition to WAF restoration.
       - id: cue-2
         say: >-
-          A reproducer must specify input, rule version, matching engine, and relevant
-          configuration. An oracle is the criterion that tells us whether the observed outcome
-          satisfies the requirement. In an isolated setup, compare candidate absent, candidate
-          present, and candidate removed again while keeping the other conditions comparable.
-          Observe both the service behavior and resource use. The public account does not publish
-          the actual triggering requests, so we will not invent them.
+          That evidence needs a reproducer: the exact input and setup that make the failure happen
+          again. In an isolated setup, you compare runs without the rule, with it, and with it
+          removed again, keeping all else equal and measuring CPU time. Take a moment to predict:
+          what can a trial teach you if it changes both the rule and the request size?
+        delivery: conversational, curious
+        phrasing:
+          "needs a reproducer": "needs a <slow>reproducer</slow>"
+          "changes both the rule": "changes <stress>both</stress> the rule"
+        pause_after: 4
         step: Design the comparison before seeing its result
         note: Isolation prevents a diagnostic replay from recreating the full production outage.
         visual: Three controlled evaluations vary the candidate while preserving comparable conditions.
@@ -235,15 +284,9 @@ scenes:
         A colleague tests small requests with the candidate absent and large requests with it
         present. The second trial is slower. What should you do next?
       options:
-        - >-
-          Repeat with comparable inputs and settings while varying the candidate, including rollback
-          and resource observations.
-        - >-
-          Conclude that the rule caused the slowdown because the two configurations behaved
-          differently.
-        - >-
-          Conclude that request size caused the slowdown because larger requests always require more
-          time.
+        - Repeat with the same inputs and settings, varying only the rule and measuring CPU time.
+        - Conclude that the rule caused the slowdown, since the trial with the rule was slower.
+        - Conclude that request size caused the slowdown, since larger requests take longer to inspect.
       correct_index: 0
       explanation: >-
         Both the candidate rule and input size changed, so this comparison cannot separate their
@@ -271,11 +314,15 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          The isolated checks supported the new rule as the cause. Its regular expression could make
-          a backtracking matcher explore excessive alternatives. To understand that mechanism
-          without source code, we will use a much smaller teaching task: decide whether a
-          single-line text contains an equals sign. This is not the original security rule, and our
-          example text is not a recovered incident request.
+          A trial that changes two things at once cannot show which one mattered. Cloudflare's
+          isolated checks supported the new rule as the cause. At its core, the rule's pattern had
+          two parts that each accept any characters, followed by an equals sign. We will study a
+          tiny task we made up with that same shape: does a line of text contain an equals sign?
+        delivery: calm, explaining
+        phrasing:
+          "two things at once": "<stress>two things</stress> at once"
+          "that same shape": "that <emphasis>same shape</emphasis>"
+        pause_after: 0.7
         step: Move from the incident to a small model
         note: >-
           Keep the historical conclusion separate from the simplified mechanism we can trace
@@ -283,20 +330,44 @@ scenes:
         visual: Evaluation can finish with a matching answer or stop at a work limit.
       - id: cue-2
         say: >-
-          For this model, the functional obligation is to answer present if an equals sign exists,
-          and absent otherwise. One candidate check asks whether an equals sign occurs at one
-          proposed input position; revisiting a position counts again. We add a teaching budget:
-          count the characters, add one, and multiply by four. For seven characters, at most
-          thirty-two checks are allowed. This invented budget distinguishes a correct eventual
-          answer from an acceptable execution.
-        step: State two obligations
-        note: "Teaching budget: 4 × (length + 1) candidate checks. It is not a Cloudflare service limit."
+          Before running that task, we must say what counts as success. A test needs an oracle, the
+          criterion that decides whether an outcome meets the requirement, and our model has two.
+          The first, the functional oracle, checks the answer: found if the text contains an equals
+          sign, and absent otherwise. But the answer alone cannot catch our problem.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "needs an oracle": "needs an <slow>oracle</slow>"
+          "the functional oracle": "the <emphasis>functional</emphasis> oracle"
+        pause_after: 0.7
+        step: Define the functional oracle
+        note: An oracle decides whether an outcome meets the requirement; the functional one checks the answer.
         visual: Match and NoMatch are functional answers; BudgetExceeded is a separate resource outcome.
+      - id: budget
+        say: >-
+          So the second, the resource oracle, checks the work. We count every equals check,
+          including repeated checks of the same position, against our own teaching budget: count the
+          characters, add one, and multiply by four. Seven characters allow thirty-two checks. So a
+          run can give the correct answer and still fail.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "the resource oracle": "the <emphasis>resource</emphasis> oracle"
+          "allow thirty-two checks": "allow <stress>thirty-two</stress> checks"
+        pause_after: 0.7
+        step: Add a resource oracle
+        note: "Teaching budget: 4 × (length + 1) candidate checks. It is not a Cloudflare service limit."
+        visual: >-
+          The BudgetExceeded outcome stands apart from the Match and NoMatch answers: it is what the
+          resource oracle reports.
       - id: cue-3
         say: >-
-          Suppose the input has no equals sign. Evaluation stops because it reaches the work limit
-          before finishing. We have not established the matching answer merely by stopping. Which
-          result should the experiment record?
+          Now suppose the text has no equals sign, and the matcher uses up its budget before it
+          finishes searching. It is tempting to call that run absent, since no equals sign was
+          found. Take a moment to predict: should the experiment report it as absent, or as
+          something else?
+        delivery: conversational, curious
+        phrasing:
+          "before it finishes searching": "before it <stress>finishes</stress> searching"
+        pause_after: 4
         step: Predict the classification
         note: >-
           A measurement-tool crash would be another outcome requiring investigation, not evidence
@@ -327,7 +398,7 @@ scenes:
   - id: trace_search
     label: Trace the alternatives
     title: Why can three characters produce repeated work?
-    purpose: Explain backtracking with explicit allocations rather than unexplained regex syntax.
+    purpose: Explain backtracking with explicit splits rather than unexplained regex syntax.
     evidence: Original finite teaching trace motivated by the postmortem's simplified pattern analysis.
     sources:
       - title: "Cloudflare postmortem: explanation of backtracking"
@@ -335,40 +406,54 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          Our deliberately inefficient matcher starts at the beginning of the text. It lets a first
-          skip consume any number of characters, then lets a second skip do the same, then requires
-          an equals sign. If that requirement fails, it revises earlier choices. Trying alternative
-          earlier choices is backtracking. Both skips can consume the same kinds of characters, so
-          more than one allocation can lead to the same next position.
+          That run counts as budget exceeded, a resource outcome rather than an answer. Our matcher
+          lets a first skip take any number of characters, then a second skip, and then requires an
+          equals sign. The two skips overlap, because they can take the same characters, so many
+          splits are possible. When the equals test fails, the matcher tries another split, which is
+          called backtracking.
+        delivery: calm, explaining
+        phrasing:
+          "The two skips overlap": "The two skips <stress>overlap</stress>"
+          "is called backtracking": "is called <slow>backtracking</slow>"
+        pause_after: 0.7
         step: Understand the matcher before tracing it
         note: >-
           A skip may consume zero characters. The starting position stays fixed throughout this
           model.
-        visual: Separate allocations determine where the required equals sign is tested.
+        visual: Different splits between the skips determine where the required equals sign is tested.
       - id: cue-2
         say: >-
-          The input is three x characters, with no equals sign. First, the skips consume three and
-          zero characters: the equals check fails at the end. Next, they consume two and one: the
-          check fails at the same end. Next, they consume two and zero: the check fails before the
-          last x. The diagram shows only three attempts. Each attempt is locally understandable, but
-          some revisit a position that was already checked.
+          Take three x characters, with no equals sign. With skips of three and zero, the matcher
+          tests for an equals sign at the end of the text and fails. With two and one, it tests the
+          end again, and with two and zero, just before the last x. The first two splits differ but
+          test the same position, and that repetition adds up.
+        delivery: calm, explaining
+        phrasing:
+          "tests the end again": "tests the end <stress>again</stress>"
+          "the same position": "the <emphasis>same position</emphasis>"
+        pause_after: 0.7
         step: Follow three attempts on xxx
         note: >-
           We count candidate equals checks, not seconds, processor instructions, or production PCRE
           calls.
-        visual: Two distinct allocations retry the same end position before another position is tested.
+        visual: Two different splits retry the same end position before another position is tested.
       - id: cue-3
         say: >-
-          Hold the first skip at length one. On our three-character input, the second skip can then
-          consume two, one, or zero characters. None produces an equals sign. Once those choices
-          fail, the first skip can become zero and the second has four lengths to try. What does
-          this suggest about shortening the input by one character?
+          Next, the first skip takes one character and the second takes two, one, or zero, which
+          makes three more failed checks. Then the first skip takes zero, and the second has four
+          lengths to try. Take a moment to predict: for only two x characters, how many equals
+          checks does the matcher make before it answers absent?
+        delivery: conversational, curious
+        phrasing:
+          "only two x characters": "only <stress>two</stress> x characters"
+          "four lengths to try": "<emphasis>four</emphasis> lengths to try"
+        pause_after: 4
         step: Predict the remaining search
         note: >-
-          Think about the number of possible allocations, not just the number of distinct character
+          Think about the number of possible splits, not just the number of distinct character
           positions.
         visual: >-
-          The trace leaves further allocations outstanding; a failed attempt can reopen an earlier
+          The trace leaves further splits outstanding; a failed attempt can reopen an earlier
           choice.
         prediction: true
     checkpoint:
@@ -378,19 +463,19 @@ scenes:
       options:
         - Three checks, one at each distinct input boundary.
         - Nine checks, because each skip can independently have length zero, one, or two.
-        - Six checks, counting the valid allocations of two characters between the skips.
+        - Six checks, counting the valid splits of two characters between the skips.
       correct_index: 2
       explanation: >-
         A first skip of length two leaves one possible second length; length one leaves two; length
         zero leaves three. That gives 1 + 2 + 3 = 6 checks. Three characters allow ten, so deleting
-        one character removes four allocations. This finite branching explains repeated work without
+        one character removes four splits. This finite branching explains repeated work without
         an infinite loop.
       option_feedback:
         "0": >-
-          There are three distinct boundaries, but different allocations can revisit a boundary.
-          Count allocations as well as positions.
+          There are three distinct boundaries, but different splits can revisit a boundary. Count
+          splits as well as positions.
         "1": >-
-          The skips share the same two characters. An allocation whose combined length exceeds two
+          The skips share the same two characters. A split whose combined length exceeds two
           is invalid, so the choices are not independent.
   - id: minimize
     label: Reduce the reproducer
@@ -405,12 +490,16 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          For three characters, the four first-skip lengths leave one, two, three, and four choices
-          for the second skip: ten candidate checks in total. More generally, each added character
-          extends several possible allocations. Seven non-equals characters require thirty-six
-          checks; thirty-two require five hundred sixty-one. These counts describe our fixed-start
-          model. They do not measure Cloudflare's full expression, engine optimizations, or actual
-          incident traffic.
+          For two characters, the answer is six checks: one plus two plus three. Three characters
+          give ten. Each added character adds another, longer row of splits, so the work grows
+          roughly with the square of the length, while our budget grows only in step with the
+          length. Thirty-two characters need five hundred sixty-one checks against a budget of one
+          hundred thirty-two.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "the answer is six checks": "the answer is <stress>six</stress> checks"
+          "with the square of": "with the <emphasis>square</emphasis> of"
+        pause_after: 0.7
         step: Count the branching
         note: >-
           The model grows quadratically. The full production pattern has additional structure and
@@ -439,14 +528,14 @@ scenes:
               text: >-
                 The first skip starts as long as possible. When the equals check fails, the matcher
                 shortens the second skip; when that runs out, it shortens the first and lets the
-                second grow again. Different allocations reach the same position.
+                second grow again. Different splits reach the same position.
             - question: How many checks before absent?
               focus: [search.count, search.check]
               text: >-
                 On <code>xxx</code>, first-skip lengths three, two, one, and zero leave one, two,
                 three, and four second-skip lengths: ten checks. Seven characters need thirty-six;
                 thirty-two need five hundred sixty-one. <strong>Each added character adds a whole
-                row of allocations.</strong>
+                row of splits.</strong>
             - question: What does the answer hide?
               focus: [search.absent, rule.match]
               text: >-
@@ -455,15 +544,20 @@ scenes:
                 processors that serve requests. These counts describe this model, not the full
                 production expression.
         visual: >-
-          The branches expose how alternative allocations accumulate even when the required symbol
+          The branches expose how alternative splits accumulate even when the required symbol
           is absent.
       - id: cue-2
         say: >-
-          We want a compact reproducer that still exceeds our teaching budget. At length seven,
-          thirty-six candidate checks exceed the budget of thirty-two. At length six, twenty-eight
-          checks equal the budget of twenty-eight, so the run completes within it. Deleting text
-          until the matcher merely returns absent could erase the resource failure. Which property
-          should a reduction attempt preserve?
+          Debugging often shrinks a failing input, because a smaller example is easier to trace. At
+          seven characters, thirty-six checks exceed the budget of thirty-two. Delete one character,
+          and twenty-eight checks fit the new budget of twenty-eight: the answer is still absent,
+          but the failure is gone. Take a moment to predict: as a tool deletes characters, what must
+          it check about each smaller input?
+        delivery: conversational, curious
+        phrasing:
+          "the failure is gone": "the failure is <stress>gone</stress>"
+          "the new budget": "the <emphasis>new</emphasis> budget"
+        pause_after: 4
         step: Preserve the diagnostic property
         note: >-
           Recompute the size-dependent budget for each candidate input. An invalid experiment is
@@ -506,11 +600,16 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          We now have a causal mechanism: overlapping repetition allows a backtracking engine to
-          explore many allocations; triggering inputs make that work expensive; inadequate
-          protection lets the work interfere with serving requests. We also need incorrectness:
-          which obligation is violated? A CPU being busy can be normal. Failure to make required
-          request progress, or exceeding a specified work budget, supplies the missing requirement.
+          So a smaller reproducer must keep the resource failure, not just the answer. Now the
+          mechanism is clear: overlapping skips let a backtracking matcher try many splits, certain
+          inputs made that search long, and no safeguard stopped it from taking the CPU that
+          requests needed. But a busy CPU can be normal, so a diagnosis also names the violated
+          requirement: requests must make progress.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "can be normal": "can be <stress>normal</stress>"
+          "names the violated requirement": "names the <emphasis>violated</emphasis> requirement"
+        pause_after: 0.7
         step: Explain both causality and incorrectness
         note: >-
           A hot component is a location. A mechanism plus a violated requirement supports a
@@ -520,12 +619,16 @@ scenes:
           failure.
       - id: cue-2
         say: >-
-          The parent Debugging chapter calls the implementation problem a fault and an incorrect
-          runtime state an error. The Debugging Book calls them a defect and a fault or infection.
-          Both use failure for externally incorrect behavior. On seven characters, a thirty-third
-          check would exceed our model's budget; the bounded experiment stops before performing it.
-          For the real service, visitors saw 502 errors. The public report does not provide one
-          exact instruction where every incident request first became incorrect.
+          This case uses The Debugging Book's names for that chain. The defect is in the code or
+          configuration: here, the rule's overlapping skips. The infection is an incorrect state
+          during a run: matchers still searching long after their requests should have been
+          answered. The failure is what users see, here the 502 errors. Our Debugging chapter calls
+          these a fault, an error, and a failure.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "The defect is": "The <slow>defect</slow> is"
+          "The infection": "The <slow>infection</slow>"
+        pause_after: 0.7
         step: Translate the terminology
         note: "Parent chapter: fault → error → failure. Debugging Book: defect → infection → failure."
         visual: >-
@@ -533,10 +636,16 @@ scenes:
           becomes observable.
       - id: cue-3
         say: >-
-          The full incident also involved missing barriers. A CPU safeguard had been removed during
-          an earlier refactor, cost checks were absent from testing, and rule rollout bypassed
-          ordinary staged deployment. Those conditions help explain why one expensive rule became a
-          global outage. Which statement best captures a defensible diagnosis?
+          The outage also depended on missing barriers: a CPU safeguard had been removed in an
+          earlier refactoring, the tests did not check cost, and rule changes reached the whole
+          network at once instead of in stages. These gaps help explain how one expensive rule
+          became a global outage. Take a moment to predict: beyond the busy CPU, what must a
+          defensible diagnosis connect?
+        delivery: serious, calm
+        phrasing:
+          "had been removed": "had been <emphasis>removed</emphasis>"
+          "a global outage": "a <stress>global</stress> outage"
+        pause_after: 4
         step: Challenge an incomplete diagnosis
         note: >-
           Do not infer a programmer's thoughts from the defective behavior, or blame an operator for
@@ -548,13 +657,11 @@ scenes:
     checkpoint:
       question: Which diagnosis explains the observed failure rather than only renaming a symptom?
       options:
-        - The CPU was high, so high CPU must always be a software failure.
+        - The serving CPUs were exhausted during the outage, and that exhaustion is the defect.
         - >-
-          The input activated excessive backtracking; missing safeguards let it violate
-          request-progress obligations and cause 502 responses.
-        - >-
-          The service returned an error message, so the code constructing that message must contain
-          the original defect.
+          Overlapping skips caused excessive backtracking, and missing safeguards let it stop
+          request progress.
+        - The front-line servers sent the 502 responses, so the defect lies in their error handling.
       correct_index: 1
       explanation: >-
         The diagnosis joins a triggering condition, a computation mechanism, propagation through
@@ -580,25 +687,33 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          For our small task, a forward scan is enough. Inspect the next unexamined character. If it
-          is equals, report present. Otherwise advance. At the end, report absent. No earlier
-          position is revisited. That preserves the tiny task's intended answer while inspecting
-          each character at most once. This is a teaching repair for finding equals, not a
-          substitute for a security rule that must recognize more complex patterns.
+          A defensible diagnosis connects the trigger, the mechanism, the missing safeguards, and
+          the violated requirement. Repairing our model is then easy: scan once from left to right,
+          and report found at the first equals sign, or absent at the end. The scan never returns to
+          a checked position, so it gives the same answers with at most one check per character.
+        delivery: calm, explaining
+        phrasing:
+          "scan once from": "scan <emphasis>once</emphasis> from"
+          "never returns": "<stress>never</stress> returns"
+        pause_after: 0.7
         step: Repair the model's mechanism
         note: >-
           The proposed state machine states a behavior to implement and verify; drawing it does not
           establish a production fix.
         visual: >-
           Every unsuccessful inspection advances to a new character instead of reopening earlier
-          allocations.
+          splits.
       - id: cue-2
         say: >-
-          Retain the original failing seven-character negative case and longer negative cases. Also
-          challenge behavior on empty input and equals at the beginning, middle, and end. A matcher
-          that always reports absent would be fast but wrong. A repair that merely raises the budget
-          would leave the allocation growth unchanged. Which evidence would justify the strongest
-          bounded claim about this repair?
+          To verify it, keep the original seven-character failing case, add longer texts without an
+          equals sign, and test empty text and an equals sign at the start, middle, and end. Beware
+          two shortcuts: always answering absent is fast but wrong, and a bigger budget only hides
+          the growth. Take a moment to predict: what must these tests show?
+        delivery: conversational, curious
+        phrasing:
+          "fast but wrong": "fast but <stress>wrong</stress>"
+          "only hides the growth": "only <emphasis>hides</emphasis> the growth"
+        pause_after: 4
         step: Select evidence for the repair
         note: >-
           Test intended success as well as the failure history; compare answers and work under
@@ -610,11 +725,11 @@ scenes:
     checkpoint:
       question: What must verification establish for the proposed forward-scan repair?
       options:
-        - That the original negative example runs quickly, even if positive examples now fail.
-        - That the timeout is longer, because finishing one run proves the growth is acceptable.
+        - The seven-character case now finishes within budget, so the repair is verified.
+        - Longer inputs without an equals sign finish once the budget is raised, so growth is fine.
         - >-
-          That matching answers are preserved and work stays within the stated budget on the chosen
-          test family, supported by the no-revisit reasoning.
+          Answers stay correct with and without an equals sign, and checks stay within budget as
+          inputs grow.
       correct_index: 2
       explanation: >-
         Use both oracles. Positive and negative cases check intended function; the old reproducer
@@ -623,8 +738,8 @@ scenes:
         correctness of an unexamined implementation or of Cloudflare's entire rule set.
       option_feedback:
         "0": >-
-          A fast wrong answer is still a failure. The original functionality must survive the
-          repair.
+          One fast case says nothing about the answers. A repair that misses equals signs is fast
+          but wrong, and longer inputs must stay within budget too.
         "1": >-
           Raising a limit can hide one manifestation without changing the excessive search
           structure.
@@ -641,12 +756,16 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          Return to the real service. Removing the offending rule addresses that deployed trigger.
-          Performance tests challenge costly inputs before release. A matching engine with
-          appropriate complexity guarantees changes what evaluation can cost. Runtime protection
-          limits damage when work is still too expensive. Staged deployment exposes a smaller
-          portion of traffic before expansion. A recovery path must remain usable when ordinary
-          serving is impaired. These measures address different parts of the chain.
+          So the tests must show both correct answers and bounded work. Back at Cloudflare, removing
+          the bad rule fixed only this one trigger. Before release, performance tests and a staged
+          rollout can catch a costly rule. While rules run, a matching engine with linear-time
+          guarantees and a CPU limit cap the work. And responders need recovery tools that keep
+          working during an outage, which these did not.
+        delivery: calm, explaining
+        phrasing:
+          "fixed only this one trigger": "fixed <stress>only</stress> this one trigger"
+          "keep working during": "<emphasis>keep working</emphasis> during"
+        pause_after: 0.7
         step: Preserve several independent obligations
         note: >-
           An arrow between conceptual responsibilities does not prove that implementation safeguards
@@ -654,11 +773,15 @@ scenes:
         visual: Testing, rollout, evaluation, and recovery intervene at different points.
       - id: cue-2
         say: >-
-          The July 12 postmortem reported restoration of CPU protection and inspection of the
-          existing rules as completed. Other measures had future target dates, including performance
-          profiling tests and an engine transition. A promised date is evidence of a plan, not proof
-          it shipped. Suppose a rule passes a small staged rollout. What can that observation
-          establish?
+          The July 12 postmortem reported the CPU protection as restored, and a manual inspection of
+          all existing rules as complete. Performance tests and a new matching engine still had
+          target dates, and a target date shows a plan, not a shipped change. Now suppose a new rule
+          runs fine in a small first stage. Take a moment to predict: what has that shown?
+        delivery: conversational, curious
+        phrasing:
+          "shows a plan": "shows a <stress>plan</stress>"
+          "a small first stage": "a <emphasis>small</emphasis> first stage"
+        pause_after: 4
         step: Keep reported status precise
         note: >-
           The diagram groups response obligations. It is not a snapshot proving all changes were
@@ -668,11 +791,9 @@ scenes:
     checkpoint:
       question: What does a successful small rollout establish about a changed rule?
       options:
-        - >-
-          Evidence under that stage's traffic and conditions, with monitoring and rollback still
-          needed as exposure grows.
-        - Proof that no unobserved input can cause excessive work.
-        - Proof that matching correctness no longer needs testing because rollout was staged.
+        - Evidence about that stage's traffic only; monitoring and rollback still matter as it grows.
+        - No input in that stage caused excessive work, so the rule is safe at full exposure.
+        - The rule's matching is now verified, because real traffic exercised it without errors.
       correct_index: 0
       explanation: >-
         A staged rollout limits initial blast radius and supplies operational evidence. Its input
@@ -683,8 +804,8 @@ scenes:
           A small traffic sample can miss uncommon or longer inputs. Successful observation is not
           exhaustive proof.
         "2": >-
-          Deployment strategy does not establish matching semantics. A cheaply evaluated rule can
-          still make wrong security decisions.
+          Running without trouble shows affordable cost on that traffic, not correct matching. A
+          cheaply evaluated rule can still make wrong security decisions.
   - id: verify_history
     label: Check the outcome
     title: Which historical claim is actually supported?
@@ -698,10 +819,15 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          Traffic recovered by 14:09 with the WAF disabled. At 14:52, after removing the bad rule
-          and performing isolated checks, the WAF was re-enabled. The detailed report describes a
-          twenty-seven-minute outage; the longer time until WAF restoration is a different interval.
-          Mixing these milestones would hide the period of reduced security functionality.
+          So a small stage gives evidence about its own traffic only, and monitoring and rollback
+          still matter as exposure grows. The reported twenty-seven-minute outage runs from 13:42 to
+          14:09, when traffic recovered. But the WAF, switched off at 14:07, returned only at 14:52,
+          after the team removed the bad rule and ran isolated checks.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "its own traffic only": "its <emphasis>own traffic</emphasis> only"
+          "returned only at": "returned <stress>only</stress> at"
+        pause_after: 0.7
         step: Verify what returned when
         note: >-
           Recovery of one service property does not imply restoration of every service
@@ -709,11 +835,16 @@ scenes:
         visual: Traffic recovery and WAF restoration occupy different milestones on July 2.
       - id: cue-2
         say: >-
-          A July 2020 follow-up confirms that the WAF migrated in July 2019 from PCRE to an engine
-          inspired by RE2. It reports reduced matching-time outliers, while overall edge CPU
-          consumption did not measurably change. The article also describes a separate optimization
-          yielding its forty-percent headline. We should not attribute that whole headline to the
-          engine migration. Which conclusion fits these sources?
+          A July 2020 follow-up confirms that in July 2019 the WAF moved from PCRE, a backtracking
+          engine, to one inspired by RE2, whose matching time grows only linearly with the input. It
+          reports fewer extremely slow matches but no measurable change in overall CPU load, and it
+          credits its forty percent headline to a different optimization. Take a moment to predict:
+          which conclusion do these sources support?
+        delivery: conversational, curious
+        phrasing:
+          "grows only linearly": "grows only <emphasis>linearly</emphasis>"
+          "a different optimization": "a <stress>different</stress> optimization"
+        pause_after: 4
         step: Use later evidence for a later claim
         note: >-
           The later report confirms a migration. It does not prove that every future performance
@@ -751,11 +882,16 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          A separate service accepts uploaded records. A validator checks them, then a report
-          builder produces a summary. After a rule update, large uploads time out and CPU usage is
-          high. Smaller uploads often succeed. You have not yet measured where the time goes. The
-          validator might be expensive, the report builder might repeat work, or demand might have
-          changed. Nothing here establishes a regular-expression defect.
+          So recovery, restoration, and the engine change each have their own evidence. To finish,
+          let's try the method on a service we invented. A validator checks each uploaded file, and
+          a report builder then summarizes it. After a rule update, large uploads time out and the
+          CPU is busy, while small ones often succeed. Nothing here shows a regular-expression bug
+          yet.
+        delivery: conversational, warm
+        phrasing:
+          "a service we invented": "a service we <emphasis>invented</emphasis>"
+          "Nothing here shows": "<stress>Nothing</stress> here shows"
+        pause_after: 0.7
         step: Orient to a new system
         note: >-
           Your goal: identify a discriminating observation and preserve a meaningful failure
@@ -763,28 +899,29 @@ scenes:
         visual: Validation and report building are separate possible sources of expensive work.
       - id: cue-2
         say: >-
-          Make an investigation note: state the expected result and resource obligation, preserve a
-          failing upload and configuration, and name at least two explanations. Then choose an
-          observation that could separate them. After the choice, write one positive test and one
-          cost test you would retain when a repair is proposed. Use the four stages: investigate and
-          reproduce, locate, explain, then repair and verify. Evidence can send you back to an
-          earlier stage.
+          Look back at how we worked: we contained the outage first, located the expensive work,
+          reproduced it in isolation, explained it, and then repaired and verified. Here, too, keep
+          a failing upload, state the resource limit, and name two explanations: an expensive
+          validator, or a report builder that repeats work. Take a moment to predict: which
+          observation would tell them apart?
+        delivery: warm, encouraging
+        phrasing:
+          "contained the outage first": "<emphasis>contained the outage</emphasis> first"
+          "which observation would": "<stress>which observation</stress> would"
+        pause_after: 4
         step: Choose a defensible next action
         note: >-
-          The four-stage structure is a teaching organization of Zeller's methods, not a verbatim
+          Contain first; then locate, reproduce, explain, repair, and verify. This order is a
+          teaching organization of Zeller's methods, not a verbatim
           list or a claim about the historical responders.
         visual: Follow the work across boundaries before selecting a repair for one box.
         prediction: true
     checkpoint:
       question: Which next action best follows the evidence in this new incident?
       options:
-        - Replace the validator's regex engine immediately because the symptoms resemble Cloudflare.
-        - >-
-          Delete records until any upload succeeds, then treat that successful input as the
-          reproducer.
-        - >-
-          Measure time at validation and report-building boundaries, then compare controlled
-          versions while preserving the failing input and cost criterion.
+        - Replace the validator's regex engine, because the symptoms match the Cloudflare outage.
+        - Delete records until an upload succeeds, then use that input as the reproducer.
+        - Measure time in the validator and the report builder, keeping the failing upload and limit.
       correct_index: 2
       explanation: >-
         First obtain evidence that distinguishes candidate causes. A repeatable input and explicit

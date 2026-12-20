@@ -31,6 +31,8 @@ const narrations = [
   { url: '/SEBook/architectural_styles/pubsub.html', id: 'publish_subscribe-video', title: 'Who is listening?' },
   { url: '/SEBook/architectural_styles/layers.html', id: 'layered_style-video', title: 'One floor down' },
   { url: '/SEBook/architectural_styles/pipes_and_filters.html', id: 'pipes_and_filters-video', title: 'Do one thing, pass it on' },
+  { url: '/SEBook/userstories.html', id: 'user_stories-video', title: 'Build the right thing' },
+  { url: '/SEBook/quality_attributes.html', id: 'quality_attribute_scenarios-video', title: 'Fast is not a requirement' },
   { url: '/blog/how-should-i-use-ai-as-a-college-student/video/', id: 'blog_ai_usage-video', title: 'Animated article', name: 'AI guide' },
   { url: '/blog/evidence-based-study-tips-for-college-students/video/', id: 'blog_study_tips-video', title: 'Animated article', name: 'Study tips' },
 ];

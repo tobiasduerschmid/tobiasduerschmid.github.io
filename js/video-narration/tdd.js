@@ -177,7 +177,7 @@
       tk.leave(column, begin(target));
       // The test after the code: the arrow lands in a plain wall, and the target is painted around it.
       const wallPicture = tk.art(b, 'archery', {
-        x: SIDE.x, y: 24, w: SIDE.w, options: { mode: 'painted' }, at: at(after, 'tried'),
+        x: SIDE.x, y: 24, w: SIDE.w, options: { mode: 'painted' }, at: at(after, 'ran'),
         reveal: [{ part: 'ta-archery-brush', at: at(target, 'painting') }, ...oneByOne('ta-archery-ring-', 5, at(target, 'painting'), 0.22)],
       });
       // From 276 px in the side column (center 810, 120.5) to 560 px (center 292, 220).
@@ -199,7 +199,7 @@
       wall.arrow(a, { from: [216, 238], to: [254, 238], at: at(tdd, 'flips') + 0.6 });
       wall.label(a, { x: 20, y: 160, w: 430, text: 'First the test, then the code', at: at(tdd, 'flips') + 0.6 });
       wall.label(a, { x: 12, y: 292, w: 210, text: 'Says what the code should do', at: at(tdd, 'says') });
-      wall.label(a, { x: 252, y: 292, w: 210, text: 'Has to hit the test', at: at(tdd, 'need') });
+      wall.label(a, { x: 252, y: 292, w: 210, text: 'Has to hit the test', at: at(tdd, 'hit') });
       // The target is drawn first, from what you need; the code's arrow has to hit it.
       tk.art(a, 'archery', {
         x: 484, y: 140, w: 460, options: { mode: 'first' }, at: at(tdd, 'draw'),
@@ -347,7 +347,7 @@
       tk.card(column, {
         kind: 'tests', card: 'test_extra_cent', at: at(bill, 'eight'),
         blank: { text: '2667, 2667, 2666', fillAt: at(predict, 'twenty') },
-        label: { text: 'Sums to 8000', at: at(predict, 'expects') },
+        label: { text: 'Sums to 8000', at: at(predict, 'eighty') },
         collapseAt: at(obvious, 'obvious'), summary: '3 tests',
       });
       tk.card(column, {
@@ -465,7 +465,7 @@
         kind: 'tests', card: 'test_weak', label: 'A teammate’s test', at: at(watch, 'teammate'),
         marks: [{ find: { python: 'len(', java: '.size()', cpp: '.size()', typescript: 'toHaveLength' }, state: 'lit', at: at(liar, 'counts') }],
       });
-      tk.card(column, { kind: 'code', card: 'general', at: at(watch, 'rewind'), collapseAt: at(watch, 'rewind'), summary: 'Old code, before the fix' });
+      tk.card(column, { kind: 'code', card: 'general', at: at(watch, 'picture'), collapseAt: at(watch, 'picture'), summary: 'Old code, before the fix' });
       tk.result(column, { at: at(liar, 'loses'), states: [{ at: at(liar, 'loses'), text: returns([2666, 2666, 2666]), sum: 'Sum 7998', tone: 'red' }] });
       // Once the test's flaw is named, the code makes way for the alarm.
       tk.leave(column, at(liar, 'smoke'));
@@ -517,8 +517,8 @@
       const d = picture(msg, msg, [['rule2', msg]]);
       plaque(d, 2, { at: begin(msg) + 0.2 });
       tk.message(d, { x: 12, y: 20, w: 646, step: 's3_red', verdict: { text: 'Right reason', tone: 'good', at: at(msg, 'right') }, at: at(msg, 'expected') });
-      tk.message(d, { x: 12, y: 230, w: 646, step: 'typo', verdict: { text: 'Wrong reason', tone: 'bad', at: at(msg, 'typo') }, after: { text: 'Fix the test first.', at: at(msg, 'fix2') }, at: at(msg, 'typo') });
-      tk.art(d, 'magnifier', { x: SIDE.x + 78, y: 200, w: 120, at: at(msg, 'read'), how: 'pop' });
+      tk.message(d, { x: 12, y: 230, w: 646, step: 'typo', verdict: { text: 'Wrong reason', tone: 'bad', at: at(msg, 'typo') }, after: { text: 'Fix the test first.', at: at(msg, 'fix') }, at: at(msg, 'typo') });
+      tk.art(d, 'magnifier', { x: SIDE.x + 78, y: 200, w: 120, at: at(msg, 'look'), how: 'pop' });
     }
 
     function rulesGreen() {
@@ -544,7 +544,7 @@
         reveal: [
           ...oneByOne('ta-cp-flag-', 6, at(debugging, 'checkpoint') - 0.6, 0.18),
           { part: 'ta-cp-fall', at: at(debugging, 'surprises') },
-          { part: 'ta-cp-respawn', at: at(debugging, 'undo') },
+          { part: 'ta-cp-respawn', at: at(debugging, 'undoing') },
         ],
         moves: [
           // Flag 6 is the drawn spot; each earlier flag stands 58 left and 12 lower.
@@ -553,11 +553,11 @@
             from: [-58 * (5 - i), 12 * (5 - i)], to: [-58 * (4 - i), 12 * (4 - i)],
           })),
           { part: 'ta-cp-player', at: at(debugging, 'surprises'), duration: 0.5, easing: EASE.in, from: [0, 0], to: [70, 44] },
-          { part: 'ta-cp-player', at: at(debugging, 'undo'), duration: 0.6, from: [70, 44], to: [0, 0] },
+          { part: 'ta-cp-player', at: at(debugging, 'undoing'), duration: 0.6, from: [70, 44], to: [0, 0] },
         ],
       });
       tk.chips(b, { x: 30, y: 96, items: [{ text: 'Each green: a checkpoint', tone: 'green', iconName: 'flag', at: at(debugging, 'checkpoint') }] });
-      tk.chips(b, { x: 700, y: 96, items: [{ text: 'Undo: back on green', tone: 'blue', iconName: 'rewind', at: at(debugging, 'undo') }] });
+      tk.chips(b, { x: 700, y: 96, items: [{ text: 'Undo: back on green', tone: 'blue', iconName: 'rewind', at: at(debugging, 'undoing') }] });
       tk.runTimeline(b, {
         x: 24, y: 424, at: at(debugging, 'red'),
         chips: [
@@ -579,7 +579,7 @@
         poses: [{ at: at(size, 'fake'), pose: 'is-gear-1' }, { at: at(size, 'obvious'), pose: 'is-gear-3' }, { at: at(size, 'down'), pose: 'is-gear-1' }],
       });
       tk.chips(c, { x: 318, y: 100, items: [{ text: '1  Fake It: unsure', at: at(size, 'fake') }] });
-      tk.chips(c, { x: 318, y: 160, items: [{ text: '2  Triangulate: a second example', at: at(size, 'fake') + 0.4 }] });
+      tk.chips(c, { x: 318, y: 160, items: [{ text: '2  Triangulate: unsure', at: at(size, 'triangulate') }] });
       tk.chips(c, { x: 318, y: 220, items: [{ text: '3  Obvious Implementation: sure', at: at(size, 'obvious') }] });
       tk.chips(c, { x: 318, y: 280, items: [{ text: 'After a surprise: shift down', tone: 'blue', iconName: 'arrowDown', at: at(size, 'surprising') }] });
       tk.spot(c, { x: 12, y: 384, w: 316, art: 'snail', artW: 90, tone: 'gold', text: 'Tiny steps can feel slow', at: at(cost, 'snails') });
@@ -595,16 +595,16 @@
       wall.listCard(d, {
         x: 12, y: 16, w: 560, title: 'The three laws of TDD, the strictest form', iconName: 'book', at: at(strict, 'strictest'),
         items: [
-          { text: '1  No production code unless a test fails', at: at(strict, 'tiny') },
+          { text: '1  No production code unless a test fails', at: at(strict, 'until') },
           { text: '2  Only enough of a test to fail; not compiling counts', at: at(strict, 'fail') },
           { text: '3  Only enough code to pass that test', at: at(strict, 'pass') },
         ],
       });
       tk.art(d, 'bike', {
         x: 588, y: 24, w: 360, at: at(strict, 'training'),
-        poses: [{ at: at(strict, 'training'), pose: 'is-training' }, { at: at(strict, 'widen'), pose: 'is-free' }],
+        poses: [{ at: at(strict, 'training'), pose: 'is-training' }, { at: at(strict, 'wider'), pose: 'is-free' }],
       });
-      wall.label(d, { x: 588, y: 272, w: 360, text: 'Training wheels: practice tiny steps, then widen them', at: at(strict, 'training') });
+      wall.label(d, { x: 588, y: 272, w: 360, text: 'Training wheels: practice tiny steps, then take wider ones', at: at(strict, 'training') });
       tk.stepScale(d, {
         x: 70, y: 372, w: 820, at: at(strict, 'strictest') + 0.3,
         marks: [
@@ -806,7 +806,7 @@
       tk.rhythm(b, { x: 170, y: 20, w: 760, title: 'Short, steady cycles', turns: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], at: at(steady, 'rhythm'), note: 'Went with quality and productivity', noteAt: at(steady, 'quality') });
       tk.rhythm(b, { x: 170, y: 170, w: 760, title: 'Long, uneven cycles', turns: [4, 1.5, 6, 2.5], at: at(steady, 'cycles') });
       wall.listCard(b, { x: 40, y: 300, w: 520, title: 'Test first or test after?', text: 'No important difference in this study', iconName: 'question', at: at(steady, 'whether') });
-      wall.note(b, { x: 620, y: 310, w: 300, text: 'Test first: the test gets written, and has failed once.', at: at(steady, 'guarantees') });
+      wall.note(b, { x: 620, y: 310, w: 300, text: 'Test first: the test gets written, and has failed once.', at: at(steady, 'adds') });
 
       const practice = 'evidence/practice';
       const c = picture(practice, practice, [['evidence', practice]]);
@@ -814,7 +814,7 @@
       tk.figures(c, { x: 20, y: 222, lit: [27, 64], litAt: at(practice, 'rare') + 0.4, at: at(practice, 'rare') });
       wall.label(c, { x: 20, y: 382, w: 420, text: 'About 2 in 100', at: at(practice, 'rare') + 0.4 });
       wall.checklist(c, {
-        x: 480, y: 16, w: 440, title: 'Keep what the evidence supports', at: at(practice, 'keep'),
+        x: 480, y: 16, w: 440, title: 'Keep the habits with good reasons', at: at(practice, 'keep'),
         items: [
           { text: 'A test for every behavior', at: at(practice, 'test'), checkAt: at(practice, 'test') + 0.2 },
           { text: 'Small steps', at: at(practice, 'small'), checkAt: at(practice, 'small') + 0.2 },
@@ -833,8 +833,8 @@
       const a = picture(cycleCue, cycleCue, [['recapCycle', cycleCue]]);
       tk.phone(a, { x: 24, y: 30, w: 230, small: true, at: at(cycleCue, 'bug') - 0.2 });
       sticker(a, '2 cents missing', { x: 28, y: 222, at: at(cycleCue, 'bug'), variant: 'red', iconName: 'warning' });
-      tk.art(a, 'archery', { x: 24, y: 296, w: 220, options: { mode: 'painted' }, at: at(cycleCue, 'confirmed') });
-      wall.label(a, { x: 24, y: 452, w: 220, text: 'Test after', at: at(cycleCue, 'confirmed') });
+      tk.art(a, 'archery', { x: 24, y: 296, w: 220, options: { mode: 'painted' }, at: at(cycleCue, 'copied') });
+      wall.label(a, { x: 24, y: 452, w: 220, text: 'Test after', at: at(cycleCue, 'copied') });
       tk.cycle(a, {
         x: 500, y: 250, r: 104, at: at(cycleCue, 'cycle'),
         stations: { red: { at: at(cycleCue, 'red') }, green: { at: at(cycleCue, 'green') }, refactor: { at: at(cycleCue, 'refactor') } },
@@ -846,7 +846,7 @@
       const b = picture(rules, rules, [['recapRules', rules]]);
       const recaps = [
         { word: 'test', n: 1, art: 'archery', options: { mode: 'first' }, pose: 'is-hit', reason: 'The target comes from the requirement', mark: 'requirement' },
-        { word: 'watch', n: 2, art: 'alarm', pose: 'is-sounding is-pressed', reason: 'Proof the test can catch the bug', mark: 'bug' },
+        { word: 'watching', n: 2, art: 'alarm', pose: 'is-sounding is-pressed', reason: 'Proof the test can catch the bug', mark: 'bug' },
         { word: 'smallest', n: 3, art: 'checkpoints', reason: 'A checkpoint after every step', mark: 'cause' },
         { word: 'refactor', n: 4, art: 'safetyNet', options: { walker: true }, reason: 'Cleanup checked by the safety net of tests', mark: 'tests' },
       ];

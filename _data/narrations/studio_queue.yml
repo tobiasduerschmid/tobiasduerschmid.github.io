@@ -33,26 +33,36 @@ scenes:
     cues:
       - id: requirement
         say: >-
-          A concert stage manager sends cues to the display and records them in a show log.
-          In this burst, three stage cues need to be visible within eighty milliseconds.
-          Three operator notes go only to the archive. The archive must record all six
-          within seven hundred milliseconds of their offers.
-        step: Display and archive deadlines
+          Here, I use Architecture Studio to test which style meets one workload's deadlines:
+          synchronous calls, or publish and subscribe. A concert stage manager's desk sends cues
+          to a stage display and a show archive. Three stage cues must appear on screen within
+          eighty milliseconds of arriving. Three operator notes go only to the archive.
+        delivery: warm, welcoming
+        phrasing:
+          "eighty milliseconds": "<emphasis>eighty milliseconds</emphasis>"
+          "go only to": "go <stress>only</stress> to"
+        pause_after: 0.7
+        step: Two styles, one concert workload
         visual: >-
-          The actual Studio workload shows the stage-cue and operator-note streams and their
-          measured boundaries. Display applies only to stage cues with an 80 millisecond deadline.
-          All six cues request archive service with a 700 millisecond deadline.
+          Studio's Workloads view shows the stage-cue and operator-note streams. The Properties
+          of the stage cues give a completion deadline of 700 milliseconds, then an output
+          milestone at the display with an 80 millisecond deadline for the stage request class.
       - id: shared
         say: >-
-          In Studio, the workload and deployments stay the same across the comparison.
-          The display takes twenty milliseconds to process a cue. The archive takes one hundred
-          twenty. The desk, display, and archive each run on their own device.
-          The measurements follow outputs for each original cue.
-        step: Shared deployment and service times
+          In both designs, each component runs on its own device. The display needs twenty
+          milliseconds per cue, but the archive needs one hundred twenty, so the archive is the
+          slow step. Every cue must be archived within seven hundred milliseconds of its arrival.
+        delivery: calm, explaining
+        phrasing:
+          "one hundred twenty": "<emphasis>one hundred twenty</emphasis>"
+          "slow step": "<stress>slow step</stress>"
+        pause_after: 0.9
+        step: Shared devices, service times, and archive deadline
         visual: >-
-          The Deployment view shows one link from the desk device to the stage and one
-          to the archive. Behavior views show 20 milliseconds of display service and 120
-          milliseconds of archive service. The walkthrough rounds times to the nearest millisecond.
+          The Deployment view shows the desk, stage, and archive devices, with one link from the
+          desk device to the stage and one to the archive. Behavior views then show 20 milliseconds
+          of display service and, last, 120 milliseconds of archive service. The walkthrough
+          rounds times to the nearest millisecond.
   - id: call
     part: Call–return
     outline: Matched replies
@@ -62,25 +72,35 @@ scenes:
     cues:
       - id: design
         say: >-
-          In the call and return design, the desk starts a synchronous display call for a stage cue.
-          The display reply leads to the archive call. For an operator note the desk calls the
-          archive directly. Its confirmation follows the matched archive reply. Studio shows
-          the request and reply roles for both calls.
-        step: Two synchronous call connectors
+          In the call and return design, each stage cue starts a synchronous call to the display,
+          and the desk is blocked until the reply comes back. It then calls the archive and waits
+          again. Operator notes call the archive directly. Each reply is matched to its call, so
+          the desk confirms only finished work.
+        delivery: calm, explaining
+        phrasing:
+          "is blocked": "is <stress>blocked</stress>"
+          "only finished work": "<emphasis>only finished</emphasis> work"
+        pause_after: 0.7
+        step: Synchronous calls block the desk
         visual: >-
-          The actual Architecture diagram shows the desk, display, archive, and two named
-          call-return connectors. A connector's properties identify its caller, callee,
+          Studio's Architecture view shows the desk, display, archive, and two named
+          call-return connectors. The Properties of the display call then list its caller, callee,
           reply, and return attachments.
       - id: trace
         say: >-
-          I run this design. The second stage cue arrives at sixty milliseconds. It appears
-          on screen at two hundred eighty. The archive finishes recording it at six hundred sixty.
-          The desk confirms it at seven hundred eighty. The same original cue travels through
-          the trace. Blocking waits put later work behind earlier calls.
+          In this run, the second stage cue arrives at sixty milliseconds, but the desk is busy
+          until two hundred sixty with the first cue's calls and the first note's call. So the cue
+          appears on screen only at two hundred eighty. It is recorded at four hundred, and the
+          desk confirms it within that same millisecond.
+        delivery: conversational, warm
+        phrasing:
+          "two hundred eighty": "<emphasis>two hundred eighty</emphasis>"
+          "busy until": "<stress>busy until</stress>"
+        pause_after: 0.9
         step: The second stage cue with calls
         visual: >-
           Actual Studio trace rows for the second stage cue show arrival at 60 milliseconds,
-          display at 280, archive at 660, and desk confirmation at 780.
+          display at 280.0106, archive at 400.0136, and desk confirmation at 400.0151.
   - id: events
     part: Publish–subscribe
     outline: One publication, two subscribers
@@ -90,24 +110,34 @@ scenes:
     cues:
       - id: design
         say: >-
-          The event-oriented design has one named bus. The desk publishes to it. The display
-          subscribes to stage cues, and the archive subscribes to every cue. The desk's accepted
-          output follows publication. The subscribers complete their work independently.
+          The publish and subscribe design replaces both calls with one bus. The desk publishes
+          each cue and moves on without waiting. The display subscribes only to stage cues, and
+          the archive subscribes to every cue. So the desk now signals only that the bus
+          accepted the cue.
+        delivery: calm, explaining
+        phrasing:
+          "without waiting": "<stress>without waiting</stress>"
+          "accepted the cue": "<emphasis>accepted</emphasis> the cue"
+        pause_after: 0.7
         step: The show cue bus and its subscriptions
         visual: >-
-          The actual Architecture diagram shows a named publish-subscribe connector.
-          Studio's attachment properties show the stage match on the display binding
-          and the unrestricted archive binding.
+          Studio's Architecture view shows a named publish-subscribe connector between the desk
+          and its two subscribers. The connector's Properties then list the stage match on the
+          display attachment and the unrestricted archive attachment.
       - id: trace
         say: >-
-          I follow that same second stage cue in the event design. Publication is accepted
-          at sixty milliseconds. The display output is at eighty, and the archive output
-          is at three hundred sixty. Archive work still queues, while the display can
-          continue independently.
+          With the bus, the same second stage cue is accepted at sixty milliseconds and on screen
+          at eighty. The archive finishes it at three hundred sixty, because it first works
+          through the two cues before it. But that queue no longer holds up the desk or the display.
+        delivery: conversational, warm
+        phrasing:
+          "at eighty": "at <emphasis>eighty</emphasis>"
+          "no longer holds up": "<stress>no longer</stress> holds up"
+        pause_after: 0.9
         step: The same stage cue through the bus
         visual: >-
-          The event run's actual Studio trace shows the second stage cue accepted at 60
-          milliseconds, displayed at 80, and archived at 360.
+          The event run's Studio trace shows the second stage cue accepted at 60
+          milliseconds, displayed at 80.0015, and archived at 360.0015.
   - id: comparison
     part: Comparison
     outline: Outcome comparison
@@ -117,31 +147,62 @@ scenes:
     cues:
       - id: display
         say: >-
-          In the comparison, one of three stage cues meets the display deadline with calls.
-          The observed mean is one hundred eighty milliseconds. With the bus, all three meet
-          the deadline and the mean is twenty. Operator notes are outside the display requirement.
+          In Studio's results, only one of the three stage cues meets the display deadline
+          with calls, and the mean display time is two hundred twenty milliseconds. With the bus,
+          all three meet it, with a mean of twenty. Operator notes have no display deadline.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "only one of": "<stress>only one</stress> of"
+          "all three meet it": "<emphasis>all three</emphasis> meet it"
+        pause_after: 0.7
         step: Stage display results
         visual: >-
-          Studio's comparison shows the stage display on-time count rising from one of three
-          to three of three. Observed mean display time falls from 180 to 20 milliseconds.
-          The operator notes show no applicable display requests.
+          The Results view of the call run shows the stage cues' display milestone with 1 of 3
+          on time, and the Output milestone latency table gives a mean of 220.0106 milliseconds.
+          The Results view of the bus run shows 3 of 3 on time, and its table a mean of 20.0015.
+          Last, the Observed output milestones row for operator notes shows 3 offered and 0
+          applicable display requests.
       - id: confirmation
         say: >-
-          Both versions archive all six within seven hundred milliseconds of their offers.
-          The synchronous desk confirms after completed work and matched replies.
-          The event desk confirms publication acceptance. The separate archive result and trace
-          show when recording actually finishes.
+          When Studio compares the two designs as versions, both archive every cue in time. It is
+          tempting to compare the desk signals too, sixty against four hundred, but they mean
+          different things. The synchronous desk confirms completed work. The event desk confirms
+          only that the bus accepted the cue, so only the archive shows when recording finished.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "different things": "<stress>different</stress> things"
+          "completed work": "<emphasis>completed</emphasis> work"
+        pause_after: 0.7
         step: Archive results and desk confirmations
         visual: >-
-          The actual comparison shows all six archive completions in both runs. Its
-          desk rows distinguish completed-work confirmation from publication acceptance.
+          Studio's Compare versions table shows on time at archive at 100% for both workloads in
+          both versions, marked the same. Its desk rows then read on time at confirmed, 100% and
+          not in this version, and on time at accepted, not in this version and 100%.
       - id: choice
         say: >-
-          For this burst I choose publish and subscribe. It meets the display and
-          archive obligations in the modeled run, while the archive can process at its
-          own pace. When the desk must confirm that the work itself completed, the matched
-          call replies give it that evidence.
+          For this workload, I choose publish and subscribe, because only it meets the display
+          deadline. But this bus offers each delivery once, with no retry, so if the desk must know
+          that a cue was recorded, the matched replies of synchronous calls give it that evidence.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "only it meets": "<emphasis>only it</emphasis> meets"
+          "was recorded": "was <stress>recorded</stress>"
+        pause_after: 0.7
         step: The choice for this workload
         visual: >-
-          The real result rows show the bus meeting both venue obligations and retain
-          the different labels for the two desk confirmations.
+          The Compare versions rows show on time at display rising from 33% with calls to 100%
+          with the bus, marked better, and on time at archive the same at 100%. The rows for the
+          two desk signals then return with their different names.
+      - id: try
+        say: >-
+          You can check these numbers yourself. Both designs are in Architecture Studio's menu,
+          under Example design. Load each one, run the simulation, and follow the second stage
+          cue through the trace.
+        delivery: warm, encouraging
+        phrasing:
+          "numbers yourself": "numbers <stress>yourself</stress>"
+        pause_after: 0.9
+        step: Run both designs yourself
+        visual: >-
+          Studio's Menu is open. Under Project, the Example design list shows Concert cues,
+          call–return, above the Load example button.

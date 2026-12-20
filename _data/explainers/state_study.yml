@@ -255,7 +255,7 @@ reviews:
       explanation: setState replaces the current reference, so later requests are delegated to Sending.
       option_feedback:
         0: The state change has already happened; the client does not need to reset the Context.
-        2: The Context delegates without testing a state name. Dynamic dispatch selects the implementation.
+        2: The Context delegates without testing a state name. Calling the current state object selects the implementation.
   - scene: consequences
     cue: cue-3
     retry:

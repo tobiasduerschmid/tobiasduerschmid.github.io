@@ -1,105 +1,105 @@
-Friday night, ramen on Sawtelle with Priya and Mateo. You pay the eighty-dollar bill, then open the group chat. Last night you built a new feature for the chat app your team is making: split the bill. One tap, and everyone sees their share.
+This lesson is about test-driven development, where each test comes before the code it checks, and by the end you will be able to work that way. It starts at a Friday dinner: you paid the eighty-dollar ramen bill and split it with a feature you built last night for your team's group-chat app.
 
-The app tells each of you to pay twenty-six dollars and sixty-six cents. The three shares add up to seventy-nine ninety-eight. Two cents are gone. Tonight it's two cents. But every bill that doesn't divide evenly will come up short.
+The app tells you, Priya, and Mateo to pay twenty-six dollars and sixty-six cents each. But those three shares add up to seventy-nine ninety-eight: two cents are gone, and every bill that doesn't divide evenly comes up short the same way.
 
-And your tests were green. You wrote them after the code: you tried thirty dollars for three people, saw ten dollars each, and saved that as the test. A test written after the code tends to confirm what the code already does.
+Yet your tests were green. You wrote them after the code: you ran it on thirty dollars for three people and saved its answer as the expected value. Even on eighty dollars, you'd have saved its twenty-six sixty-six. A test written after the code tends to confirm what the code already does.
 
-That's like shooting an arrow first and then painting the target around wherever it landed. The code's answer came first, and the test was drawn around it, so of course it looks like a hit. So let's flip the order.
+That's like shooting an arrow first and then painting the target around wherever it landed. The code's answer came first, and the test was drawn around it, so it always looks like a hit. So what changes if we flip the order?
 
-Test-driven development, T D D for short, flips that order. Before you write a piece of code, you write a small automated test that says what the code should do. The test comes from what you need, not from the code's answer. This time, you draw the target first, and the code has to hit it.
+Last night's test copied the code's answer. Test-driven development, T D D for short, flips that order: before you write a piece of code, you write a small automated test that says what the code should do. So you draw the target first, and the code has to hit it.
 
-T D D runs in a short cycle with three steps. Red: write one small test and watch it fail. Green: write just enough code to make it pass. Refactor: clean up the code while every test still passes. Then the next test. One turn takes minutes.
+T D D runs in a cycle of three steps. In red, you write one small test and watch it fail. In green, you write just enough code to pass it. In refactor, you clean up while every test still passes. Then comes the next test, and one turn takes minutes.
 
-Red and green come from the test runner, the tool that runs your tests and reports the result. Each language here has one: pie test for Python, J unit for Java, Google Test for C plus plus, Jest for TypeScript. Switch the code to your language anytime: the cycle stays the same.
+Red and green come from the test runner, the tool that runs your tests and reports the result. Each language here has its own: pie test for Python, J unit for Java, Google Test for C plus plus, Jest for TypeScript, and the cycle is the same in each.
 
-Here's the job. Split takes two numbers: the bill in cents, and how many people share it. It returns a list with each person's share, also in cents. Cents are whole numbers, so every amount in the code and in the tests is exact.
+Now let's rebuild the feature, test first. The function split takes two numbers: the bill in cents, and how many people share it. It returns a list of each person's share, also in cents. Cents are whole numbers, so every amount is exact.
 
-Before any code, write a test list: every case you can think of, in plain words. One person pays it all. An even split. Leftover cents. Zero people. The list holds the cases, so your head is free for the one you're working on.
+Before any code, you write a test list: every case you can think of, in plain words. For split, that's one person paying it all, an even split, leftover cents, and zero people. The list remembers them, so you can focus on one case.
 
-The list is not a pile of tests to write up front. Write them all first, and you'd face a wall of red, and rewrite them when the design shifts. T D D means one test at a time. New ideas go on the list. Start with the easiest line.
+But the list is not a pile of tests to write up front. Write them all first, and you face a wall of red and rewrite them when the design shifts. So T D D takes one test at a time, from the easiest line, and new ideas go on the list.
 
-The easiest line is the starter test: one person pays it all. The test calls split with three thousand cents and one person, and expects a list holding one share: three thousand. Look what you just designed: the name, the inputs, and the result, all from the caller's side.
+The easiest line, one person pays it all, becomes your first test, called a starter test. It calls split with three thousand cents and one person, and expects a list holding three thousand. Notice what it already designs from the caller's side: the name, the inputs, and the result.
 
-Run it. Red: there is no split yet. In some languages the test fails when it runs; in others the code won't even build. Both count as red. Now predict: what is the least code you could write to turn this one test green?
+When you run it, the runner shows red, because split doesn't exist yet. In some languages the test fails, and in others the code won't even build; both count as red. Take a moment to predict: what is the least code that turns this test green?
 
-Return a list holding three thousand. A constant, and nothing else. This move is called Fake It. Run the test: green. Yes, it looks like cheating, a storefront on a movie set with nothing behind the door. But one test only describes one case, and this code handles exactly that case.
+You return a list holding three thousand: a constant, nothing else. This is called Fake It, and the test turns green. Yes, it looks like cheating, like a movie-set storefront with nothing behind the door. But one test describes one case, and this code handles exactly that case.
 
-Fake It buys two things. Green now tells you the test, the runner, and the function are wired up correctly. And the code promises nothing that no test has checked. The fake won't survive the next test. Cross off the first line.
+So why fake it? A quick green shows that the test, the runner, and the function are wired up correctly. And the code promises only what a test has checked. The next test will break the fake, as it should. Cross off the first line.
 
-Next line: an even split. The new test calls split with three thousand cents and three people, and expects one thousand, three times. The code still returns its constant. Predict: when you run both tests, what will the runner report?
+The next line is an even split. Its test calls split with three thousand cents and three people, and expects one thousand, three times. The code still returns its constant. Take a moment to predict: when you run both tests, what will the runner report?
 
-One failed, one passed. The old test is still green. The new one is red, and this time the runner shows an assertion failure: expected three shares of one thousand, got a single three thousand. That message is the difference you now have to close.
+The runner reports one failed, one passed. The old test is still green, but the new one is red with an assertion failure: it expected three shares of one thousand and got a single three thousand. That difference is what your next code has to close.
 
-No constant can satisfy both tests. That is Triangulate: you generalize only when a second example forces you to, the way a second sighting pins down a point. So divide the cents among the people and repeat that share for each. Run: two green. As tests get more specific, code gets more general.
+No constant satisfies both tests. That is Triangulate: you generalize only when a second example forces you to, the way two sightings pin down a point. So you divide the cents among the people and repeat that share, and both turn green. As tests get more specific, code gets more general.
 
-Next line: leftover cents. Use Friday's bill: eight thousand cents, three people. To write the expected result, you must answer a question the old code never asked: who pays the extra cents? You decide: one extra cent each, starting with the first person in the list.
+The third line, leftover cents, uses Friday's bill: eight thousand cents for three people. To write the expected result, you must answer a question the old code never asked: who pays the extra cents? You decide that the first people each pay one cent more.
 
-So the test expects twenty-six sixty-seven, twenty-six sixty-seven, and twenty-six sixty-six. The code still divides and repeats. Predict: what does split return for eight thousand cents and three people, and what do those shares add up to?
+So the test expects twenty-six sixty-seven, twenty-six sixty-seven, and twenty-six sixty-six, which add up to the full eighty dollars. The code still divides and repeats. Take a moment to predict: what does split return for this bill, and what is the sum?
 
-Twenty-six sixty-six, three times: seven thousand nine hundred ninety-eight. One failed, two passed. There's Friday's bug, caught at your desk. The test could catch it because you worked out the right shares yourself, before any code could suggest an answer.
+The runner reports one failed, two passed: split returns twenty-six sixty-six three times, which adds up to seventy-nine ninety-eight. That is Friday's bug, caught at your desk. The test could catch it because you worked out the right shares yourself, before any code could suggest an answer.
 
-This time you know exactly what to type, so type it. That's Obvious Implementation. Fill in every share as before, then add one cent to each of the first people until the leftover cents are used up. Run all three tests: green.
+This time you know exactly what to type, so you type it instead of faking it. That move is called Obvious Implementation. You fill in every share, then add one cent to each of the first people, once per leftover cent. All three tests turn green.
 
-Green, but look at the code. It fills in every share, then goes back and patches some of them. It works, yet it reads like a repair. Now that all tests pass, you may refactor: change how the code is written without changing what it does.
+All three tests are green, but look at the code. It fills in every share, then goes back and patches some, so it reads like a repair. While every test passes, you can refactor: change how the code is written without changing what it does.
 
-Say it the way you'd explain it to a friend. Name two values: share, and extra for the leftover cents. Then build the list: everyone pays the share, and with two cents left over, the first two people pay one cent more. Run the tests: still three green. Those tests were your safety net.
+Rewrite it the way you'd explain it to a friend. Name two values, share, and extra for the leftover cents. Then build the list: everyone pays the share, and with two left over, the first two pay one cent more. Run the tests, and all three stay green: they were your safety net.
 
-That's the cycle: red, green, and refactor when the code needs it. Three lines are crossed off, and each one left a test behind that keeps checking. One line remains: zero people. That cycle is yours. Next: the rules behind what you just did, and why each one exists.
+That is the cycle: red, green, and refactor when the code needs it. Three lines are crossed off, and each left a test behind that keeps checking its case. The line for zero people is still open, and that cycle is yours. Next come the rules behind what you just did.
 
-Rule one: test first. Write the test for a behavior before any code for it. Last night's test came after the code: you ran it and saved its answer as the expected one. That's painting the target around the arrow. Test first draws the target from the requirement, and the code has to hit it.
+The first rule is test first: you write the test for a behavior before any code for it. Last night, you ran the code and saved its answer, like painting the target around the arrow. Test first draws the target from the requirement, and the code has to hit it.
 
-Test first pays off twice more. A test planned for later tends to get dropped under a deadline; one written first already exists. And it designs the call from the caller's side. The cost: you must know what the code should do. If you don't, explore with throwaway code, then start over test first.
+It pays off twice more. A test planned for later tends to get dropped under a deadline, but one written first already exists. And it designs the call from the caller's side. The cost is that you must know what the code should do. If you don't, explore with throwaway code, then start over.
 
-Rule two: watch it fail. Run every new test and see it fail, for the reason you expect, before you write the code. Rewind to before the fix. A teammate tests leftover cents by checking only that split returns three shares for Friday's bill. On the old code, it's green. Predict: good news?
+The second rule is watch it fail: see every new test fail, for the reason you expect, before writing code. Picture the code before the fix. A teammate tests leftover cents by checking only that split returns three shares, and on the old code, it's green. Take a moment to predict: is that good news?
 
-Bad news. The old code still loses two cents, and this test passes anyway. It counts the shares but never checks the amounts, so it can't tell broken code from fixed code. It's like a smoke alarm with no battery: quiet whether there's smoke or not. Watching it fail tests the test.
+It's bad news. The old code still loses two cents, and this test passes anyway. It counts the shares but never checks the amounts, so it can't tell broken code from fixed code. It's like a smoke alarm with no battery, quiet whether there's smoke or not. Watching it fail tests the test.
 
-Red on the old code, then green after the fix: that pair shows the test detects the behavior you added. Same reason you press a smoke alarm's test button: to hear that it can go off. So when a brand-new test passes at once, stop: the behavior already exists, or the test checks too little.
+A strong test turns red on the old code and green after the fix, which shows it detects the behavior you added. You press a smoke alarm's test button for the same reason. So when a brand-new test passes at once, stop: the behavior already exists, or the test checks too little.
 
-So read the red before you fix it. Expected twenty-six sixty-seven, got twenty-six sixty-six: the right failure, for the right reason. If the message complains about a typo or a missing file, the test isn't checking your behavior yet. Fix the test first.
+Before you change the code, look at why the test is red. When the message says it expected twenty-six sixty-seven and got twenty-six sixty-six, the test fails the way you predicted: for the right reason. But if it names something else, like a typo in the test itself, fix the test first.
 
-Rule three: smallest step. Write only enough code to pass the failing test. While fixing the leftover cents, you're tempted to add a tip parameter: the app will need it someday. But no test asks for a tip, so no test checks it. If the tip math were wrong, every test would still be green.
+The third rule is smallest step: write only enough code to pass the failing test. While fixing the leftover cents, you're tempted to add a tip parameter. But no test asks for a tip, so no test checks it: wrong tip math would leave every test green.
 
-Small steps also keep debugging short. Each green is a checkpoint, like a save point in a game. When a red surprises you, the cause sits in the few lines since the last green: undo them, and you're back on green. No hunting through an afternoon of changes.
+Small steps also keep debugging short. Each green is a checkpoint, like a save point in a game. When a red surprises you, the cause sits in the few lines since the last green, so undoing them puts you back on green instead of hunting through an afternoon of changes.
 
-You pick the step size the way you'd pick a gear: Fake It is low gear, for when you're unsure; Obvious Implementation is high gear, for when you're sure. After a surprising red, shift down, and take smaller steps until green feels routine.
+You also pick the step size like a gear. Fake It and Triangulate are the low gears, for when you're unsure, and Obvious Implementation is high gear, for when you're sure. After a surprising red, shift down until green feels routine again.
 
-Tiny steps do have a cost. They can feel like moving at a snail's pace, and they won't design the code for you: much of that thinking happens when you refactor. And the tip isn't lost. It waits on the test list until someone actually needs it.
+Tiny steps do have a cost. They can feel like moving at a snail's pace, and they won't design the code for you, so much of that thinking happens when you refactor. And the tip isn't lost: it waits on the test list until someone needs it.
 
-The strictest form keeps every step tiny: only enough of a test to fail, then only enough code to pass, a line or two at a time. It's known as the three laws of T D D. Treat it like training wheels: practice tiny steps first, then widen them as you gain confidence.
+The strictest form is known as the three laws of T D D: no code until a test fails, only enough of a test to fail, and only enough code to pass, a line or two at a time. Treat the laws like training wheels: practice tiny steps, then take wider ones as you gain confidence.
 
-Rule four: refactor on green. Change the structure of code only while every test passes, and change nothing else at the same time. Refactoring is a bit like walking a tightrope, with your passing tests as the safety net underneath: if you slip, they catch you.
+The fourth rule is refactor on green: you change the structure of code only while every test passes, and nothing else at the same time. Refactoring is like walking a tightrope, with your passing tests as the safety net underneath.
 
-Say that during the cleanup you type less-than-or-equal where less-than belongs. You slip, and the net catches you: all three tests turn red at once. One edit, one cause. Undo it, and you're back on the rope.
+Say that during the cleanup you type less-than-or-equal where less-than belongs. You slip, and the net catches you: all three tests turn red. You made one edit, so it's the cause: undo it, and you're back on the rope.
 
-Green before and after a cleanup means every tested behavior survived. On red, cleanup is a gamble: with structure and behavior changing together, a failure can't tell you which one broke. So wear one hat at a time: the hard hat when you add behavior, the cleaning cap when you restructure, never both.
+Green before and after a cleanup means every tested behavior survived. On red, cleanup is a gamble: with structure and behavior changing together, a failure can't tell you which one broke. So wear one hat at a time: the hard hat to add behavior, the cleaning cap to restructure, never both.
 
-Skipping cleanup is a common way T D D goes wrong: every quick green leaves a fake or a patch behind, and they pile up into a shaky tower. With a safety net of tests under you, cleaning up feels safe enough that you'll actually do it.
+Skipping cleanup is a common way T D D goes wrong. Quick greens often leave a fake or a patch behind, and they pile up into a shaky tower. With a safety net of tests under you, cleaning up feels safe enough that you'll actually do it.
 
-One limit, though: green proves only what the tests check. Tests work like a flashlight. They light up the code they cover, and a bug sitting in the dark stays hidden. So a refactoring is only as safe as its tests.
+There is one limit, though: green proves only what the tests check. Tests work like a flashlight. They light up the code they cover, and a bug sitting in the dark stays hidden. So a refactoring is only as safe as its tests.
 
-Now the consequences. First: more tests. In T D D, every behavior arrives with a test, because the test came first. This is the most consistent finding in studies of T D D: developers who work this way end up with more tests than those who test afterward.
+So what are the consequences of working this way? First, you get more tests: every behavior arrives with a test, because the test came first. That is the most consistent finding in studies that compare T D D with testing afterward.
 
-Second: a regression safety net. Every passing test stays in the suite and runs again after each change. Change split next month, and seconds later you know whether Friday's bill still adds up. That net is what makes refactoring safe.
+The second is a regression safety net. A regression is a bug in something that used to work. Every passing test reruns after each change, so if you change split next month, seconds later you know whether Friday's bill still adds up. That net makes refactoring safe.
 
-Third: executable documentation. The tests show how to call split and what it promises. Unlike a comment, a test fails when it stops being true. But that holds only while you keep the tests current: stale tests document the past.
+The third is executable documentation. The tests show how to call split and what it promises, and unlike a comment, a test fails when it stops being true. But a suite documents only what it covers, and stale tests, skipped or never extended, describe the past.
 
-Fourth: small, testable units. To write the test first, you need code you can call on its own, with clear inputs and outputs. Studies find that test-first code comes in smaller, simpler units, more like separate bricks than one big tangle. Whether T D D improves a system's overall design is still debated.
+The fourth is small, testable units. To write the test first, you need code you can call on its own. Studies find that test-first code comes in smaller, simpler units, like bricks rather than one big tangle. But whether T D D improves a system's overall design is still debated.
 
-T D D has costs. First: time up front. In four industrial case studies, teams using T D D had forty to ninety percent fewer defects per line of code before release than similar teams. The price: their managers estimated fifteen to thirty-five percent more development time.
+T D D also has costs, and the first is time up front. In four industrial case studies, teams using T D D had forty to ninety percent fewer defects per line of code before release than similar teams. But their managers estimated fifteen to thirty-five percent more development time.
 
-Second: a learning curve. Strict T D D is hard to follow at first, and newcomers often find it slow. Third: tests to maintain. Tests are code. A test that checks how split works inside, instead of what it returns, breaks on every refactoring.
+The second cost is a learning curve: strict T D D is hard at first, and newcomers often find it slow. The third is tests to maintain, because tests are code. A test that checks how split works inside, not what it returns, breaks whenever you refactor.
 
-And T D D has limits. It needs a check that's automated, fast, and gives the same verdict every run. It struggles without an exact right answer, as in recognizing images, and with qualities like response time and security. And big designs don't grow test by test: taller towers never reach the moon.
+T D D has limits, too. It needs a check that's automated, fast, and gives the same verdict every run. It struggles without an exact right answer, as in recognizing images, and with qualities like response time and security. And big designs don't grow test by test, just as taller towers never reach the moon.
 
-So does test-first beat test-after? Controlled experiments have put T D D on the scale against writing each test right after a small piece of code. Mostly, the scale stays level, for quality and speed alike. It tips toward T D D against teams that tested late, or barely at all.
+So does test first beat testing right after? Controlled experiments have put T D D on the scale against writing each test right after a small piece of code. Mostly, the scale stays level, for quality and speed alike. It tips toward T D D against teams that tested late, or barely at all.
 
-What tracks the benefits is the rhythm, a steady beat like a metronome's. In a study of professional developers, quality and productivity went with short, steady cycles, not with whether the test came first. Writing the test first mainly guarantees that the test gets written, and that it can fail.
+The benefits followed the rhythm, a steady beat like a metronome's. In a study of professional developers, quality and productivity went with short, steady cycles, not with whether the test came first. So what test first adds by itself is that the test gets written, and that you can watch it fail.
 
-And in practice, strict T D D is rare: most developers let tests guide them more loosely. So hold realistic expectations. Keep what the evidence supports: a test for every behavior, small steps, constant test runs, and cleanup on green.
+In practice, strict T D D is rare: in one large study of developers, fewer than two in a hundred followed it. So hold realistic expectations, and keep the habits this lesson gave reasons for: a test for every behavior, small steps, constant test runs, and cleanup on green.
 
-Let's recap. A test written after the code confirmed Friday's bug. Test-driven development flips the order, in a short cycle: red, a small failing test; green, just enough code; refactor, cleanup while everything passes. A test list holds the cases, and you take them one at a time.
+Let's recap. A test written after the code copied the code's answer and missed Friday's bug. T D D flips the order in a short cycle: red is a small failing test, green is just enough code, and refactor is the cleanup on green. A test list holds the cases, taken one at a time.
 
-Four rules, and the reason for each. Test first: the target comes from the requirement, not the code. Watch it fail: proof the test can catch the bug. Smallest step: a checkpoint after every step, so failures stay near their cause. Refactor on green: cleanup checked by the safety net of tests.
+Each rule has a reason. Writing the test first takes the target from the requirement, not the code. Watching each new test fail proves it can catch the bug. Smallest step makes every green a checkpoint, so failures stay near their cause. Refactor on green lets the safety net of tests check every cleanup.
 
-T D D gives you more tests, a regression safety net, and small, testable units. It costs time up front, a learning curve, and tests to maintain, and it needs fast, exact checks. Its benefits follow short, steady cycles. Your turn: zero people is still on the list.
+T D D gives you more tests, a regression safety net, executable documentation, and small, testable units. It costs time up front, a learning curve, and tests to maintain, and it needs fast, exact checks. Its benefits follow short, steady cycles. Now it's your turn: test-drive the zero-people line on your list.

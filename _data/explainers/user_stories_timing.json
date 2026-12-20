@@ -1,0 +1,382 @@
+{
+  "duration": 941.36,
+  "voice": "drama3-female6",
+  "speed": 1,
+  "speech_sha256": "c24e8e0787041bf8934de99f5ad37b7d3d2104379ce8adc2b9dd91e0a18f6e0e",
+  "scenes": [
+    {
+      "id": "intro",
+      "start": 0.0,
+      "cues": [
+        {
+          "id": "lost",
+          "start": 0.0,
+          "end": 18.2,
+          "speech_end": 17.5
+        },
+        {
+          "id": "search",
+          "start": 18.2,
+          "end": 36.4,
+          "speech_end": 35.7
+        },
+        {
+          "id": "twist",
+          "start": 36.4,
+          "end": 56.08,
+          "speech_end": 55.38
+        },
+        {
+          "id": "seats",
+          "start": 56.08,
+          "end": 74.64,
+          "speech_end": 73.94
+        }
+      ],
+      "end": 74.64
+    },
+    {
+      "id": "why",
+      "start": 74.64,
+      "cues": [
+        {
+          "id": "feature_list",
+          "start": 74.64,
+          "end": 93.78,
+          "speech_end": 93.08
+        },
+        {
+          "id": "definition",
+          "start": 93.78,
+          "end": 112.5,
+          "speech_end": 111.8
+        },
+        {
+          "id": "conversation",
+          "start": 112.5,
+          "end": 131.02,
+          "speech_end": 130.32
+        },
+        {
+          "id": "benefits",
+          "start": 131.02,
+          "end": 154.78,
+          "speech_end": 152.28
+        }
+      ],
+      "end": 154.78
+    },
+    {
+      "id": "role",
+      "start": 154.78,
+      "cues": [
+        {
+          "id": "who",
+          "start": 154.78,
+          "end": 175.16,
+          "speech_end": 174.46
+        },
+        {
+          "id": "empathy",
+          "start": 175.16,
+          "end": 193.78,
+          "speech_end": 193.08
+        },
+        {
+          "id": "real_user",
+          "start": 193.78,
+          "end": 216.54,
+          "speech_end": 214.04
+        }
+      ],
+      "end": 216.54
+    },
+    {
+      "id": "goal",
+      "start": 216.54,
+      "cues": [
+        {
+          "id": "want",
+          "start": 216.54,
+          "end": 234.44,
+          "speech_end": 233.74
+        },
+        {
+          "id": "so_that",
+          "start": 234.44,
+          "end": 254.22,
+          "speech_end": 253.52
+        },
+        {
+          "id": "circular",
+          "start": 254.22,
+          "end": 275.34,
+          "speech_end": 272.84
+        }
+      ],
+      "end": 275.34
+    },
+    {
+      "id": "criteria",
+      "start": 275.34,
+      "cues": [
+        {
+          "id": "two_builds",
+          "start": 275.34,
+          "end": 297.06,
+          "speech_end": 293.06
+        },
+        {
+          "id": "scope",
+          "start": 297.06,
+          "end": 317.72,
+          "speech_end": 317.02
+        },
+        {
+          "id": "given_when_then",
+          "start": 317.72,
+          "end": 338.9,
+          "speech_end": 338.2
+        },
+        {
+          "id": "line",
+          "start": 338.9,
+          "end": 360.9,
+          "speech_end": 358.4
+        }
+      ],
+      "end": 360.9
+    },
+    {
+      "id": "invest",
+      "start": 360.9,
+      "cues": [
+        {
+          "id": "wall",
+          "start": 360.9,
+          "end": 382.04,
+          "speech_end": 381.34
+        },
+        {
+          "id": "six",
+          "start": 382.04,
+          "end": 401.36,
+          "speech_end": 400.66
+        }
+      ],
+      "end": 401.36
+    },
+    {
+      "id": "independent",
+      "start": 401.36,
+      "cues": [
+        {
+          "id": "any_order",
+          "start": 401.36,
+          "end": 420.02,
+          "speech_end": 419.32
+        },
+        {
+          "id": "layers",
+          "start": 420.02,
+          "end": 440.52,
+          "speech_end": 439.82
+        },
+        {
+          "id": "depends",
+          "start": 440.52,
+          "end": 462.68,
+          "speech_end": 460.18
+        }
+      ],
+      "end": 462.68
+    },
+    {
+      "id": "negotiable",
+      "start": 462.68,
+      "cues": [
+        {
+          "id": "no_design",
+          "start": 462.68,
+          "end": 482.58,
+          "speech_end": 481.88
+        },
+        {
+          "id": "dropdown",
+          "start": 482.58,
+          "end": 499.76,
+          "speech_end": 499.06
+        },
+        {
+          "id": "better",
+          "start": 499.76,
+          "end": 523.9,
+          "speech_end": 521.4
+        }
+      ],
+      "end": 523.9
+    },
+    {
+      "id": "valuable",
+      "start": 523.9,
+      "cues": [
+        {
+          "id": "value",
+          "start": 523.9,
+          "end": 541.98,
+          "speech_end": 541.28
+        },
+        {
+          "id": "developer",
+          "start": 541.98,
+          "end": 561.18,
+          "speech_end": 560.48
+        },
+        {
+          "id": "thin",
+          "start": 561.18,
+          "end": 582.68,
+          "speech_end": 578.68
+        },
+        {
+          "id": "reach",
+          "start": 582.68,
+          "end": 605.28,
+          "speech_end": 602.78
+        }
+      ],
+      "end": 605.28
+    },
+    {
+      "id": "estimable",
+      "start": 605.28,
+      "cues": [
+        {
+          "id": "size",
+          "start": 605.28,
+          "end": 624.78,
+          "speech_end": 624.08
+        },
+        {
+          "id": "proof",
+          "start": 624.78,
+          "end": 644.96,
+          "speech_end": 644.26
+        },
+        {
+          "id": "spike",
+          "start": 644.96,
+          "end": 666.68,
+          "speech_end": 664.18
+        }
+      ],
+      "end": 666.68
+    },
+    {
+      "id": "small",
+      "start": 666.68,
+      "cues": [
+        {
+          "id": "fits",
+          "start": 666.68,
+          "end": 688.22,
+          "speech_end": 687.52
+        },
+        {
+          "id": "manage",
+          "start": 688.22,
+          "end": 710.36,
+          "speech_end": 709.66
+        },
+        {
+          "id": "crumbs",
+          "start": 710.36,
+          "end": 733.44,
+          "speech_end": 730.94
+        }
+      ],
+      "end": 733.44
+    },
+    {
+      "id": "testable",
+      "start": 733.44,
+      "cues": [
+        {
+          "id": "pass_fail",
+          "start": 733.44,
+          "end": 752.68,
+          "speech_end": 751.98
+        },
+        {
+          "id": "vibe",
+          "start": 752.68,
+          "end": 770.34,
+          "speech_end": 769.64
+        },
+        {
+          "id": "number",
+          "start": 770.34,
+          "end": 791.68,
+          "speech_end": 789.18
+        }
+      ],
+      "end": 791.68
+    },
+    {
+      "id": "guidelines",
+      "start": 791.68,
+      "cues": [
+        {
+          "id": "lens",
+          "start": 791.68,
+          "end": 810.58,
+          "speech_end": 809.88
+        },
+        {
+          "id": "flip",
+          "start": 810.58,
+          "end": 832.42,
+          "speech_end": 828.42
+        },
+        {
+          "id": "tradeoff",
+          "start": 832.42,
+          "end": 853.76,
+          "speech_end": 853.06
+        },
+        {
+          "id": "good_enough",
+          "start": 853.76,
+          "end": 873.88,
+          "speech_end": 871.38
+        }
+      ],
+      "end": 873.88
+    },
+    {
+      "id": "summary",
+      "start": 873.88,
+      "cues": [
+        {
+          "id": "recap_story",
+          "start": 873.88,
+          "end": 896.4,
+          "speech_end": 895.7
+        },
+        {
+          "id": "recap_invest",
+          "start": 896.4,
+          "end": 918.44,
+          "speech_end": 917.74
+        },
+        {
+          "id": "limits",
+          "start": 918.44,
+          "end": 941.36,
+          "speech_end": 938.86
+        }
+      ],
+      "end": 941.36
+    }
+  ]
+}

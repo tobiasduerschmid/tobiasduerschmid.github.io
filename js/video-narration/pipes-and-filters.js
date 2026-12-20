@@ -145,12 +145,12 @@
 
       const steps = 'intro/steps';
       const b = picture(steps);
-      [['Noisy', 'every'], ['Denoised', 'noise'], ['Brightened', 'brighten'], ['Cropped', 'crop'], ['Faces blurred', 'blur'], ['Watermarked', 'stamp']].forEach(([caption, word], i) => {
+      [['Noisy', 'every'], ['Denoised', 'noise'], ['Brightened', 'brightens'], ['Cropped', 'crops'], ['Faces blurred', 'blurs'], ['Watermarked', 'stamps']].forEach(([caption, word], i) => {
         pf.photo(b, { x: 24 + i * 153, y: 70, w: 145, look: LOOKS[i], caption, at: at(steps, word) });
       });
-      arch.card(b, { x: 330, y: 300, w: 300, title: 'Published', sub: 'On the website', iconName: 'globe', at: at(steps, 'publish') });
-      wall.badge(b, { x: 80, y: 330, w: 170, role: 'You', iconName: 'user', at: at(steps, 'youre') });
-      wall.skill(b, { x: 40, y: 470, w: 250, text: 'Photo desk developer', at: at(steps, 'desks') });
+      arch.card(b, { x: 380, y: 290, w: 300, title: 'Published', sub: 'On the website', iconName: 'globe', at: at(steps, 'publishes') });
+      arch.tag(b, { x: 24, y: 306, text: 'Like chained functions', at: at(steps, 'chained') });
+      wall.banner(b, { x: 180, y: 410, w: 600, title: 'This lesson', text: 'Pipes and filters, and when the style fits', at: at(steps, 'lesson') });
     }
 
     function monolith() {
@@ -161,8 +161,8 @@
         lines: [
           { code: 'for photo in all_photos:' },
           { code: '    save(denoise(photo), "step1/")' },
-          { code: 'for photo in folder("step1/"):', at: at(script, 'two') },
-          { code: '    save(brighten(photo), "step2/")', at: at(script, 'two') },
+          { code: 'for photo in folder("step1/"):', at: at(script, 'brightens') },
+          { code: '    save(brighten(photo), "step2/")', at: at(script, 'brightens') },
           { code: '# crop, blur faces, watermark ...', at: at(script, 'so') },
           { code: 'upload(folder("step5/"))', at: at(script, 'uploads') },
         ],
@@ -170,9 +170,9 @@
       ['step1/', 'step2/', 'step3/', 'step4/', 'step5/'].forEach((name, i) => {
         arch.card(a, { x: 640, y: 24 + i * 84, w: 296, title: name, sub: '3,000 files', mono: true, iconName: 'folder', at: [at(script, 'folder'), at(script, 'another'), at(script, 'on'), at(script, 'until'), at(script, 'last')][i] });
       });
-      arch.tag(a, { x: 24, y: 304, text: 'Batch sequential: each step finishes all photos first', tone: 'cyan', at: at(script, 'batch') });
+      arch.tag(a, { x: 24, y: 304, text: 'Batch sequential: each step finishes all photos first', tone: 'cyan', at: at(script, 'sequential') });
       wall.listCard(a, {
-        x: 24, y: 364, w: 580, title: 'Shared global settings', iconName: 'gear', at: at(script, 'global'),
+        x: 24, y: 364, w: 580, title: 'Shared global variables', iconName: 'gear', at: at(script, 'global'),
         items: [{ text: 'SETTINGS, LAST_BRIGHTNESS, FACES_FOUND', at: at(script, 'settings') }],
       }).classList.add('pf-globals');
 
@@ -184,14 +184,13 @@
       });
       const stepsOf = ['Denoise', 'Brighten', 'Crop', 'Blur faces', 'Watermark', 'Upload'];
       pf.bars(b, {
-        x: 24, y: 110, w: 560, at: at(midnight, 'step'),
-        rows: stepsOf.map((label, i) => ({ label, at: at(midnight, 'every') + i * 0.55, duration: 0.5 })),
+        x: 24, y: 110, w: 560, at: at(midnight, 'steps'),
+        rows: stepsOf.map((label, i) => ({ label, at: at(midnight, 'twenty') + i * 0.55, duration: 0.5 })),
       });
       arch.tag(b, { x: 300, y: 40, text: '20 minutes per step, all photos', at: at(midnight, 'twenty') });
       pf.gallery(b, { x: 620, y: 110, w: 316, title: 'Website at midnight', at: at(midnight, 'midnight'), items: [{ at: at(midnight, 'midnight') + 0.3, look: LOOKS[5] }] });
       arch.readout(b, { x: 24, y: 420, w: 560, label: 'Touchdown catch, 2nd quarter', iconName: 'image', at: at(midnight, 'catch'), values: [{ at: -1, text: 'Waits behind 3,000 others', state: 'warn' }] });
-      arch.readout(b, { x: 620, y: 330, w: 316, label: 'In-between files', iconName: 'folder', at: at(midnight, 'folders'), values: [{ at: -1, text: '5 folders · 15,000', state: 'warn' }] });
-      sticker(b, 'Fans posted blurry shots', { x: 610, y: 420, at: at(midnight, 'blurry'), variant: 'red', iconName: 'phone' });
+      sticker(b, 'Fans post blurry shots', { x: 610, y: 420, at: at(midnight, 'blurry'), variant: 'red', iconName: 'phone' });
 
       // The quick fix moves only the loop: results arrive early, but nothing
       // else the photo desk needs follows from it. The third design is the
@@ -207,16 +206,16 @@
             title: 'One loop per photo', at: at(loop, 'loop'),
             cells: [{ yes: true, at: at(loop, 'early') }, { yes: false, at: at(loop, 'reused') }, { yes: false, at: at(loop, 'reordered') }, { yes: false, at: at(loop, 'core') }],
           },
-          { title: 'Pipes and filters', at: at(loop, 'pipes'), cells: [true, true, true, true].map((yes, i) => ({ yes, at: at(loop, 'four') + i * 0.12 })) },
+          { title: 'Pipes and filters', at: at(loop, 'pipes'), cells: [true, true, true, true].map((yes, i) => ({ yes, at: at(loop, 'all') + i * 0.12 })) },
         ],
       });
       arch.code(c, {
-        x: 24, y: 318, w: 600, title: 'process_all.py', at: at(loop, 'sends'),
+        x: 24, y: 318, w: 600, title: 'process_all.py', at: at(loop, 'takes'),
         lines: [
           { code: 'for photo in camera_uploads():' },
           { code: '    photo = brighten(denoise(photo))' },
           { code: '    # crop, blur faces, watermark ...' },
-          { code: '    upload(photo)  # reads SETTINGS too' },
+          { code: '    upload(photo)  # reads FACES_FOUND' },
         ],
       });
 
@@ -227,8 +226,8 @@
       arch.card(d, { x: 536, y: 30, w: 400, title: 'Reuse request', sub: 'Robotics club wants the denoiser', iconName: 'copy', at: at(change, 'robotics') });
       arch.wire(d, { from: [224, 142], to: [380, 186], at: at(change, 'surgery') });
       arch.wire(d, { from: [736, 142], to: [580, 186], at: at(change, 'surgery') + 0.2 });
-      arch.tag(d, { x: 340, y: 300, text: 'Every step reads the globals', tone: 'red', at: at(change, 'global') });
-      wall.banner(d, { x: 180, y: 400, w: 600, title: 'What you need', text: 'Steps that work alone and pass each photo on', at: at(change, 'need') });
+      arch.tag(d, { x: 340, y: 300, text: 'Steps share global variables', tone: 'red', at: at(change, 'global') });
+      wall.banner(d, { x: 180, y: 400, w: 600, title: 'What the desk needs', text: 'Steps that work alone and pass each photo on', at: at(change, 'needs') });
     }
 
     // ----------------------------------------------------------------
@@ -250,7 +249,7 @@
       const last = boxOf(4);
       const line = pf.line(a, {
         ...row, names: NAMES, stereotype: 'filter', variant: 'compact', portAt: pf.LOW_PORT,
-        at: at(filterCue, 'filters'), step: 0.12, pipesAt: at(pipeCue, 'pipes'),
+        at: at(filterCue, 'filter'), step: 0.12, pipesAt: at(pipeCue, 'pipes'),
         specs: [
           { ports: [{ side: 'top', along: 0.5 }, { side: 'right', along: pf.LOW_PORT }] },
           {}, {}, {},
@@ -262,10 +261,10 @@
       uml.callout(a, { x: 370, y: 116, w: 220, text: 'Filter: a component', to: [line.center(2), row.y], at: at(filterCue, 'component2'), until: end(filterCue) });
       uml.callout(a, { x: 40, y: 340, w: 150, text: 'Input port', to: line.inPort(1), at: at(filterCue, 'input'), until: end(filterCue) });
       uml.callout(a, { x: 260, y: 340, w: 170, text: 'Output port', to: line.outPort(1), at: at(filterCue, 'output'), until: end(filterCue) });
-      arch.tag(a, { x: 24, y: 396, text: 'A filter reads a stream, transforms each item, writes a stream', tone: 'cyan', at: at(filterCue, 'transformation'), until: begin(pipeCue) + 0.2 });
+      arch.tag(a, { x: 24, y: 396, text: 'A filter reads a stream, transforms each item, writes a stream', tone: 'cyan', at: at(filterCue, 'transforms'), until: begin(pipeCue) + 0.2 });
       const pipeX = (line.outPort(1)[0] + line.inPort(2)[0]) / 2;
       uml.callout(a, { x: pipeX - 110, y: 116, w: 214, text: 'Pipe: a connector', to: [pipeX, pipeY - 4], at: at(pipeCue, 'connectors'), until: end(pipeCue) });
-      arch.tag(a, { x: 24, y: 396, text: 'A pipe: one way, in order, unchanged, buffered', tone: 'cyan', at: at(pipeCue, 'direction'), until: begin(ends) + 0.2 });
+      arch.tag(a, { x: 24, y: 396, text: 'A pipe: one way, in order, unchanged, buffered', tone: 'cyan', at: at(pipeCue, 'way'), until: begin(ends) + 0.2 });
       flowAll(a, line, { from: at(pipeCue, 'carries'), to: end(ends) });
       // The source feeds Denoise's top port; Watermark's bottom port feeds the sink.
       const source = { x: 24, y: 60, w: 236, h: 80 };
@@ -278,7 +277,7 @@
       pf.filter(a, { ...sink, name: 'Website gallery', stereotype: 'sink', ports: [{ side: 'top', along: sinkAlong }], at: at(ends, 'sink') });
       pf.pipe(a, { from: face(last, 'bottom', 0.5), to: face(sink, 'top', sinkAlong), at: at(ends, 'gallery') });
       pf.flow(a, { from: sourcePipe[0], to: sourcePipe[1], at: at(ends, 'feeds') + 0.3, until: end(ends), every: 1.2, look: LOOKS[0] });
-      arch.tag(a, { x: 24, y: 346, text: 'Source and sink: the system’s boundary', at: at(ends, 'boundary') });
+      arch.tag(a, { x: 24, y: 346, text: 'Source and sink: where the system meets the world', at: at(ends, 'meets') });
       arch.tag(a, { x: 24, y: 396, text: 'A pipeline: a chain without branches', tone: 'cyan', at: at(ends, 'pipeline') });
     }
 
@@ -291,13 +290,13 @@
       rule(a, 1, { full: true, defines: true, x: 24, y: 8, w: 444, at: begin(independent) + 0.4 });
       rule(a, 2, { full: true, defines: true, x: 492, y: 8, w: 444, at: begin(agnostic) + 0.2 });
       // Where the rules first appear, the word the books use for them.
-      arch.tag(a, { x: 492, y: 38, text: 'These rules are the style’s constraints', tone: 'gold', at: at(independent, 'rules'), until: begin(agnostic) });
+      arch.tag(a, { x: 492, y: 38, text: 'These rules are the style’s constraints', tone: 'gold', at: at(independent, 'constraints'), until: begin(agnostic) });
 
       // Independence: a line whose settings are parameters, the shared globals struck out.
       const row = standardLine(a, { y: 186, at: begin(independent) + 0.2, step: 0.05, until: end(independent), specs: [{}, { dial: 'amount=1.3', at: begin(independent) + 0.25 }] });
       lineFrame(a, { y: 186, below: 52, at: begin(independent) + 0.15, until: end(independent) });
-      flowAll(a, row, { from: at(independent, 'pipes'), to: end(independent), every: 1.2 });
-      wall.listCard(a, { x: 24, y: 394, w: 420, title: 'Shared global settings', iconName: 'gear', at: begin(independent) + 0.3, until: end(independent), items: [{ text: 'SETTINGS, LAST_BRIGHTNESS' }] }).classList.add('pf-globals');
+      flowAll(a, row, { from: at(independent, 'pipes2'), to: end(independent), every: 1.2 });
+      wall.listCard(a, { x: 24, y: 394, w: 420, title: 'Shared global variables', iconName: 'gear', at: begin(independent) + 0.3, until: end(independent), items: [{ text: 'SETTINGS, LAST_BRIGHTNESS' }] }).classList.add('pf-globals');
       arch.cross(a, { x: 488, y: 434, size: 64, at: at(independent, 'settings'), until: end(independent) });
       sticker(a, 'Parameters, not globals', { x: 560, y: 400, at: at(independent, 'parameters'), until: end(independent), variant: 'green', iconName: 'gear' });
       arch.tag(a, { x: 560, y: 470, text: 'Testable and reusable alone', tone: 'green', at: at(independent, 'tested'), until: end(independent) });
@@ -307,7 +306,7 @@
       frame(a, { x: 8, y: 126, w: 944, h: 264, at: begin(agnostic) + 0.1, until: end(agnostic) });
       const anonymous = (word) => [{ at: begin(agnostic), state: 'anonymous', light: '' }, { at: at(agnostic, word), state: 'anonymous', light: 'Unknown' }];
       pf.filter(a, { x: 40, y: g.y, w: 200, name: '?', at: begin(agnostic) + 0.2, until: end(agnostic), states: anonymous('before') });
-      pf.filter(a, { x: 360, y: g.y - 20, w: 240, h: FH + 40, name: 'Blur faces', at: begin(agnostic) + 0.2, until: end(agnostic), states: [{ at: at(agnostic, 'contract'), state: 'focus', light: 'Knows: in, out' }] });
+      pf.filter(a, { x: 360, y: g.y - 20, w: 240, h: FH + 40, name: 'Blur faces', at: begin(agnostic) + 0.2, until: end(agnostic), states: [{ at: at(agnostic, 'knows'), state: 'focus', light: 'Knows: in, out' }] });
       pf.filter(a, { x: 720, y: g.y, w: 200, name: '?', at: begin(agnostic) + 0.2, until: end(agnostic), states: anonymous('after') });
       const mid = g.y + FH / 2;
       const inPipe = [[247, mid], [353, mid]];
@@ -325,7 +324,7 @@
       // next scene shows an order that does not.
       frame(a, { x: 8, y: 122, w: 944, h: 398, at: begin(format) + 0.1 });
       const first = standardLine(a, { y: 172, at: begin(format) + 0.15, step: 0.05 });
-      arch.card(a, { x: 24, y: 292, w: 400, title: 'One agreed format', sub: 'Every pipe carries Image (JPEG)', iconName: 'image', at: at(format, 'pipe') });
+      arch.card(a, { x: 24, y: 292, w: 400, title: 'One agreed format', sub: 'Every pipe carries Image (JPEG)', iconName: 'image', at: at(format, 'agreed') });
       const order = ['Crop', 'Denoise', 'Brighten', 'Blur faces', 'Watermark'];
       const shuffled = standardLine(a, { y: 404, names: order, at: at(format, 'any'), step: 0.12 });
       flowAll(a, first, { from: at(format, 'carries'), to: end(format), every: 1.1 });
@@ -349,31 +348,33 @@
       const busy = (from) => [{ at: from, state: 'busy', light: 'Busy' }];
       const row = standardLine(a, { y: 166, at: begin(incremental) + 0.2, step: 0.05, specs: NAMES.map(() => ({ states: busy(at(incremental, 'same')) })) });
       lineFrame(a, { y: 166, below: 64, at: begin(incremental) + 0.15 });
-      [['Photo 5', 0], ['Photo 4', 1], ['Photo 3', 2, 'three2'], ['Photo 2', 3, 'two'], ['Photo 1', 4, 'one']].forEach(([text, i, word]) => {
+      [['Photo 5', 0], ['Photo 4', 1], ['Photo 3', 2, 'three'], ['Photo 2', 3, 'two'], ['Photo 1', 4, 'one']].forEach(([text, i, word]) => {
         arch.tag(a, { x: row.center(i) - 46, y: 288, text, tone: 'gold', at: word ? at(incremental, word) : at(incremental, 'same'), until: begin(acyclic) });
       });
       flowAll(a, row, { from: at(incremental, 'passes'), to: end(acyclic), every: 1.0 });
 
       // The prediction and its answer, below the line.
-      arch.readout(a, { x: 676, y: 352, w: 260, label: 'Scoreboard', iconName: 'timer', at: at(predict, 'game'), until: at(seconds, 'gallery') + 0.2, values: [{ at: -1, text: '2nd quarter · 9:12' }] });
+      arch.readout(a, { x: 676, y: 352, w: 260, label: 'Scoreboard', iconName: 'timer', at: at(predict, 'game'), until: at(seconds, 'online') + 0.2, values: [{ at: -1, text: '2nd quarter · 9:12' }] });
       pf.photo(a, { x: 24, y: 352, w: 196, look: LOOKS[0], caption: 'Touchdown catch', at: at(predict, 'catch'), until: begin(acyclic) });
       wall.slot(a, { x: 240, y: 352, w: 400, h: 96, text: 'On the website when?', at: at(predict, 'predict'), until: begin(seconds) + 0.2 });
       // The catch hops pipe by pipe, half a second in each filter.
-      const hop = at(seconds, 'passes');
+      const hop = at(seconds, 'moves');
       row.pipes.forEach(({ from, to }, i) => arch.token(a, { kind: 'photo', size: 30, path: pf.ride(from, to, 30), at: hop + i * 0.5, duration: 0.3, until: hop + i * 0.5 + 0.35, art: pf.photoToken(LOOKS[i + 1]) }));
-      arch.readout(a, { x: 240, y: 352, w: 300, label: 'Shot to website', iconName: 'timer', at: at(seconds, 'gallery'), until: begin(acyclic), values: [{ at: -1, text: '2.5 seconds', state: 'ok' }] });
-      pf.gallery(a, { x: 656, y: 352, w: 280, title: 'Website', at: at(seconds, 'gallery'), until: begin(acyclic), items: [{ at: at(seconds, 'gallery') + 0.2, look: LOOKS[5], caption: '2nd quarter' }] });
-      // Two balanced lines fit between the photo and the gallery.
-      arch.tag(a, { x: 262, y: 432, w: 330, text: 'Incremental processing: first result early, all filters busy', tone: 'green', at: at(seconds, 'purpose'), until: begin(acyclic) }).classList.add('pf-label-wrap');
+      arch.readout(a, { x: 240, y: 352, w: 300, label: 'Shot to website', iconName: 'timer', at: at(seconds, 'online'), until: begin(acyclic), values: [{ at: -1, text: '2.5 seconds', state: 'ok' }] });
+      pf.gallery(a, { x: 656, y: 352, w: 280, title: 'Website', at: at(seconds, 'online'), until: begin(acyclic), items: [{ at: at(seconds, 'online') + 0.2, look: LOOKS[5], caption: '2nd quarter' }] });
+      // The quick loop was as fast; what the pipeline adds is overlap. Two
+      // balanced lines fit between the photo and the gallery.
+      arch.tag(a, { x: 262, y: 432, w: 330, text: 'The quick loop: 2.5 seconds too', at: at(seconds, 'loop'), until: at(seconds, 'overlap') }).classList.add('pf-label-wrap');
+      arch.tag(a, { x: 262, y: 432, w: 330, text: 'What the pipeline adds: filters overlap on different photos', tone: 'green', at: at(seconds, 'overlap'), until: begin(acyclic) }).classList.add('pf-label-wrap');
 
       // Acyclic flow: a loop back upstream is not a pipe this style allows. It would
       // still attach at ports: an extra output under Watermark, an input under Crop.
       const back = 316;
       const bottom = 166 + FH;
-      uml.connector(a, { points: [[row.center(4), bottom], [row.center(4), back], [row.center(2), back], [row.center(2), bottom]], kind: 'flow', tone: 'red', dashed: true, ends: 'both', at: at(acyclic, 'loop') });
-      arch.cross(a, { x: (row.center(4) + row.center(2)) / 2, y: back, size: 44, at: at(acyclic, 'loop') + 0.3 });
-      uml.callout(a, { x: 24, y: 352, w: 340, text: 'A pipe back upstream: forbidden', tone: 'red', to: [row.center(2) + 40, back], at: at(acyclic, 'upstream'), until: at(acyclic, 'composition') });
-      arch.code(a, { x: 24, y: 352, w: 760, title: 'The pipeline’s behavior', at: at(acyclic, 'composition'), lines: [{ code: 'photo = watermark(blur(crop(brighten(denoise(raw)))))' }] });
+      uml.connector(a, { points: [[row.center(4), bottom], [row.center(4), back], [row.center(2), back], [row.center(2), bottom]], kind: 'flow', tone: 'red', dashed: true, ends: 'both', at: at(acyclic, 'loops') });
+      arch.cross(a, { x: (row.center(4) + row.center(2)) / 2, y: back, size: 44, at: at(acyclic, 'loops') + 0.3 });
+      uml.callout(a, { x: 24, y: 352, w: 340, text: 'A pipe back upstream: forbidden', tone: 'red', to: [row.center(2) + 40, back], at: at(acyclic, 'upstream'), until: at(acyclic, 'nested') });
+      arch.code(a, { x: 24, y: 352, w: 760, title: 'The pipeline’s behavior', at: at(acyclic, 'nested'), lines: [{ code: 'photo = watermark(blur(crop(brighten(denoise(raw)))))' }] });
       arch.quality(a, { x: 24, y: 452, w: 330, name: 'Understandability', at: at(acyclic, 'understandability') });
       arch.tag(a, { x: 384, y: 466, text: 'From independence, agnosticism, and acyclic flow', tone: 'green', at: at(acyclic, 'understandability') + 0.3 });
     }
@@ -453,8 +454,8 @@
 
       const change = 'buys/change';
       const b = picture(change);
-      arch.quality(b, { x: 24, y: 8, w: 280, name: 'Modifiability', at: at(change, 'modifiability') });
-      arch.quality(b, { x: 320, y: 8, w: 280, name: 'Extensibility', at: at(change, 'extensibility') });
+      arch.quality(b, { x: 24, y: 8, w: 280, name: 'Extensibility', at: at(change, 'extensibility') });
+      arch.quality(b, { x: 320, y: 8, w: 280, name: 'Modifiability', at: at(change, 'modifiability') });
       rule(b, 2, { x: 616, y: 4, w: 320, at: begin(change) + 0.3 });
       rule(b, 1, { x: 616, y: 62, w: 320, at: at(change, 'testability') - 0.6 });
       frame(b, { x: 8, y: 124, w: 944, h: 190, at: begin(change) + 0.15 });
@@ -465,7 +466,7 @@
         ...changed, names, at: begin(change) + 0.2, step: 0.05,
         specs: [{ at: at(change, 'replacing') + 0.3, how: 'drop', states: [{ at: at(change, 'replacing') + 0.3, state: 'new', light: 'Swapped in' }] }, {}, { states: [{ at: at(change, 'inserting'), state: 'new', light: 'Inserted' }] }, {}],
       });
-      arch.readout(b, { x: 24, y: 340, w: 560, label: 'Test: Blur faces alone', iconName: 'check', at: at(change, 'test'), values: [{ at: -1, text: 'In: 3 faces · Out: 3 blurred' }, { at: at(change, 'check'), text: 'In: 3 faces · Out: 3 blurred · Passed', state: 'ok' }] });
+      arch.readout(b, { x: 24, y: 340, w: 560, label: 'Test: Blur faces alone', iconName: 'check', at: at(change, 'test'), values: [{ at: -1, text: 'In: 3 faces · Out: 3 blurred' }, { at: at(change, 'checks'), text: 'In: 3 faces · Out: 3 blurred · Passed', state: 'ok' }] });
       sticker(b, 'Changed nothing else', { x: 610, y: 344, at: at(change, 'nothing'), variant: 'green', iconName: 'check' });
       arch.quality(b, { x: 24, y: 430, w: 300, name: 'Testability', at: at(change, 'testability') });
 
@@ -478,10 +479,10 @@
       NAMES.forEach((name, i) => {
         const x = 24 + i * 184;
         uml.node(c, { x, y: 172, w: 164, h: 142, name: `Core ${i + 1}`, stereotype: 'core', at: at(throughput, 'allocation') + i * 0.1 });
-        uml.component(c, { x: x + 8, y: 240, w: 148, h: 64, name, variant: 'compact', at: at(throughput, 'gives') + i * 0.1, states: [{ at: at(throughput, 'gives') + i * 0.1, state: 'busy' }] });
+        uml.component(c, { x: x + 8, y: 240, w: 148, h: 64, name, variant: 'compact', at: at(throughput, 'gets') + i * 0.1, states: [{ at: at(throughput, 'gets') + i * 0.1, state: 'busy' }] });
       });
-      arch.readout(c, { x: 24, y: 352, w: 440, label: 'Photos per minute', iconName: 'chart', at: at(throughput, 'minute'), values: [{ at: -1, text: 'One program: 24' }, { at: at(throughput, 'completes'), text: 'The pipeline: up to 120', state: 'ok' }] });
-      arch.tag(c, { x: 500, y: 368, text: 'The slowest filter sets the pace', tone: 'cyan', at: at(throughput, 'slowest') });
+      arch.readout(c, { x: 24, y: 352, w: 440, label: 'Photos per minute', iconName: 'chart', at: at(throughput, 'completes'), values: [{ at: -1, text: 'One program: 24' }, { at: at(throughput, 'five'), text: 'The pipeline: up to 120', state: 'ok' }] });
+      arch.tag(c, { x: 500, y: 368, text: 'The slowest filter sets the limit', tone: 'cyan', at: at(throughput, 'slowest') });
     }
 
     function costs() {
@@ -503,15 +504,15 @@
       // The sink below Watermark, its pipe straight down.
       const gallery = { x: 700, y: 370, w: 236, h: 84 };
       const into = boxOf(4).x + LINE.w / 2 - gallery.x;
-      pf.filter(a, { ...gallery, name: 'Website gallery', stereotype: 'sink', ports: [{ side: 'top', along: into }, { side: 'left', along: gallery.h / 2 }], at: at(slider, 'live') });
-      pf.pipe(a, { from: face(boxOf(4), 'bottom', 0.5), to: face(gallery, 'top', into), at: at(slider, 'live') + 0.2 });
+      pf.filter(a, { ...gallery, name: 'Website gallery', stereotype: 'sink', ports: [{ side: 'top', along: into }, { side: 'left', along: gallery.h / 2 }], at: at(slider, 'published') });
+      pf.pipe(a, { from: face(boxOf(4), 'bottom', 0.5), to: face(gallery, 'top', into), at: at(slider, 'published') + 0.2 });
       // The editor holds the slider; the return path runs from the gallery
       // through the editor and up into Brighten, entering the editor's top
       // at its left end, clear of its name.
       const editor = { x: 260, y: 370, w: 340, h: 140 };
       const up = boxOf(1).x + LINE.w / 2 - editor.x;
       pf.filter(a, { ...editor, name: 'Photo editor', stereotype: 'user interface', variant: 'top', ports: [{ side: 'right', along: gallery.h / 2 }, { side: 'top', along: up }], at: at(slider, 'slider') });
-      pf.slider(a, { x: editor.x + 20, y: editor.y + 62, w: 300, label: 'Brightness', at: at(slider, 'slider') + 0.2, moves: [{ at: at(slider, 'live'), p: 0.75 }, { at: at(slider, 'drag'), p: 0.45 }] });
+      pf.slider(a, { x: editor.x + 20, y: editor.y + 62, w: 300, label: 'Brightness', at: at(slider, 'slider') + 0.2, moves: [{ at: at(slider, 'drag'), p: 0.75 }, { at: at(slider, 'drag2'), p: 0.45 }] });
       uml.connector(a, { points: [face(gallery, 'left', gallery.h / 2), face(editor, 'right', gallery.h / 2)], kind: 'flow', tone: 'red', dashed: true, at: at(slider, 'gallery') });
       const back = [face(editor, 'top', up), face(boxOf(1), 'bottom', 0.5)];
       uml.connector(a, { points: back, kind: 'flow', tone: 'red', dashed: true, at: at(slider, 'brighten') });
@@ -522,7 +523,7 @@
       // Latency: the agreed format makes every filter decode and re-encode.
       const latency = 'costs/latency';
       const b = picture(latency);
-      arch.card(b, { x: 24, y: 8, w: 420, title: 'One agreed format', sub: 'Every pipe carries Image (JPEG)', iconName: 'image', at: begin(latency) + 0.3 });
+      arch.card(b, { x: 24, y: 8, w: 420, title: 'One agreed format', sub: 'Every pipe carries Image (JPEG)', iconName: 'image', at: at(latency, 'agreed') });
       frame(b, { x: 8, y: 116, w: 944, h: 226, key: [['component', 'filter, with the steps it runs']], at: begin(latency) + 0.1 });
       NAMES.forEach((name, i) => {
         uml.component(b, { x: 24 + i * 184, y: 164, w: 172, h: 160, name, lines: ['decode', 'job', 'encode'], variant: 'compact', at: at(latency, 'decode') + i * 0.12 });
@@ -541,8 +542,8 @@
       });
       lineFrame(c, { y: 138, below: 80, at: begin(errors) + 0.05 });
       arch.token(c, { kind: 'photo', size: 30, path: pf.ride(row3.pipes[2].from, row3.pipes[2].to, 30), at: at(errors, 'corrupted'), duration: 0.6, until: at(errors, 'crashes'), art: (node) => { node.classList.add('pf-token', 'pf-token--garbled'); } });
-      [1, 3].forEach((i) => wall.slot(c, { x: (row3.pipes[i].from[0] + row3.pipes[i].to[0]) / 2 - 36, y: 262, w: 72, h: 52, text: '?', at: at(errors, i === 1 ? 'left' : 'remain') }));
-      arch.tag(c, { x: 24, y: 352, text: 'No component knows the global state', tone: 'red', at: at(errors, 'global') });
+      [1, 3].forEach((i) => wall.slot(c, { x: (row3.pipes[i].from[0] + row3.pipes[i].to[0]) / 2 - 36, y: 262, w: 72, h: 52, text: '?', at: at(errors, i === 1 ? 'left' : 'still') }));
+      arch.tag(c, { x: 24, y: 352, text: 'No component knows which photos made it out', tone: 'red', at: at(errors, 'component') });
       pf.gallery(c, { x: 600, y: 352, w: 336, title: 'After a restart', at: at(errors, 'restart'), items: [{ at: at(errors, 'restart') + 0.2, look: LOOKS[5], caption: 'Posted' }, { at: at(errors, 'twice'), look: LOOKS[5], caption: 'Twice' }] });
       arch.quality(c, { x: 24, y: 420, w: 440, name: 'Robustness (error handling)', effect: 'inhibited', at: at(errors, 'robustness') });
     }
@@ -551,7 +552,7 @@
       const best = 'limits/best_shot';
       const a = picture(best);
       rule(a, 3, { full: true, x: 492, y: 8, w: 444, at: begin(best) + 0.3, crackAt: at(best, 'cannot') });
-      pf.tray(a, { x: 24, y: 8, w: 440, title: 'Best shot of the burst', of: 10, at: at(best, 'best'), counts: Array.from({ length: 10 }, (_, i) => ({ at: at(best, 'buffer') + i * 0.3, n: i + 1 })) });
+      pf.tray(a, { x: 24, y: 8, w: 440, title: 'Best shot of the burst', of: 10, at: at(best, 'best'), counts: Array.from({ length: 10 }, (_, i) => ({ at: at(best, 'collect') + i * 0.3, n: i + 1 })) });
       frame(a, { x: 488, y: 156, w: 464, h: 250, key: [['component', 'filter'], ['port', 'port']], at: at(best, 'downstream') - 0.8 });
       ['Blur faces', 'Watermark'].forEach((name, i) => pf.filter(a, { x: 540, y: 206 + i * 96, w: 360, h: 84, name, at: at(best, 'downstream') - 0.6, states: [{ at: at(best, 'idle'), state: 'idle', light: 'Waiting' }] }));
       arch.code(a, { x: 24, y: 424, w: 640, at: at(best, 'sort'), lines: [{ code: 'sort  # reads all input before writing any' }] });
@@ -563,8 +564,8 @@
       frame(b, { x: 8, y: 132, w: 944, h: 270, key: [['component', 'filter'], ['port', 'port'], ['dependency', 'hidden dependency']], at: begin(shared) + 0.15 });
       pf.filter(b, { x: 60, y: 186, w: 300, h: 160, name: 'Blur faces', lines: ['faces_found'], at: begin(shared) + 0.2 });
       pf.filter(b, { x: 600, y: 186, w: 300, h: 160, name: 'Caption players', at: at(shared, 'caption'), states: [{ at: at(shared, 'reads'), state: 'new', light: 'Reads its faces' }] });
-      uml.connector(b, { points: [[596, 310], [366, 310]], kind: 'dependency', tone: 'red', at: at(shared, 'internal') });
-      uml.label(b, { x: 380, y: 266, text: 'Shared state', stereotype: false, tone: 'red', at: at(shared, 'internal') + 0.3 });
+      uml.connector(b, { points: [[596, 310], [366, 310]], kind: 'dependency', tone: 'red', at: at(shared, 'kept') });
+      uml.label(b, { x: 380, y: 266, text: 'Shared state', stereotype: false, tone: 'red', at: at(shared, 'kept') + 0.3 });
       sticker(b, 'Can’t reuse alone', { x: 60, y: 432, at: at(shared, 'separately'), variant: 'red', iconName: 'cross' });
       sticker(b, 'Can’t reorder', { x: 560, y: 432, at: at(shared, 'reordered'), variant: 'red', iconName: 'cross' });
 
@@ -672,7 +673,7 @@
       const search = 'in_practice/search_fraud';
       const b = picture(search);
       const analyzer = example(b, { y: 6, title: 'Elasticsearch · search', names: ['Char filter', 'Tokenizer', 'Lowercase', 'Stop words', 'Stemmer'], why: 'Reuse: indexing and search share one chain', at: at(search, 'analyzer') - 0.6 });
-      uml.callout(b, { x: 560, y: 170, w: 370, text: 'Same chain for full-text queries', to: [analyzer.center(4), 156], at: at(search, 'query') });
+      uml.callout(b, { x: 560, y: 170, w: 370, text: 'Same chain for full-text queries', to: [analyzer.center(4), 156], at: at(search, 'queries') });
       // Keying by account routes each payment; it is no filter, so it labels the pipe.
       const fraud = example(b, { y: 250, title: 'fraud detection · finance', names: ['Card payments', 'Fraud detector', 'Alerts'], stereotypes: { 0: 'source', 2: 'sink' }, gap: 220, why: 'Incremental processing: each payment judged as it arrives', at: at(search, 'fraud') });
       uml.label(b, { x: fraud.outPort(0)[0] + 34, y: fraud.top + 6, text: 'keyed by account', stereotype: false, at: at(search, 'fraud') + 0.5 });
@@ -687,7 +688,7 @@
       const d = picture(thread);
       wall.listCard(d, { x: 24, y: 20, w: 912, title: 'The shared workload', text: 'A stream of items through independent steps', iconName: 'list', at: begin(thread) + 0.2 });
       rule(d, 3, { x: 24, y: 176, w: 444, at: at(thread, 'bends') - 0.4 });
-      wall.listCard(d, { x: 24, y: 244, w: 444, title: 'Waits for all its input', iconName: 'hourglass', tone: 'trap', at: at(thread, 'sort'), items: [{ text: 'sort, in the Unix shell' }, { text: 'MultiQC, the quality-control report' }] });
+      wall.listCard(d, { x: 24, y: 244, w: 444, title: 'Waits for all its input', iconName: 'hourglass', tone: 'trap', at: at(thread, 'sort'), items: [{ text: 'sort, in the Unix shell' }, { text: 'MultiQC, the genome pipeline’s report' }] });
       rule(d, 1, { x: 492, y: 176, w: 444, at: at(thread, 'bends') - 0.2 });
       wall.listCard(d, { x: 492, y: 244, w: 444, title: 'Shared buffers', iconName: 'warning', tone: 'trap', at: at(thread, 'buffers'), items: [{ text: 'The GPU’s output merger' }] });
     }
@@ -729,7 +730,7 @@
             w: 456, title: 'Promoted', at: begin(rules) + 0.4,
             items: [
               { name: 'Reusability, testability', rule: ['Independence', 'Agnosticism'], why: 'A filter needs only its input and output', at: at(rules, 'reusability') },
-              { name: 'Modifiability, extensibility', rule: 'Agnosticism', why: 'Insert or replace one filter alone', at: at(rules, 'modifiability') },
+              { name: 'Modifiability, extensibility', rule: ['Independence', 'Agnosticism'], why: 'Insert or replace one filter alone', at: at(rules, 'modifiability') },
               { name: 'Understandability', rule: ['Independence', 'Agnosticism', 'Acyclic flow'], why: 'The pipeline composes its filters', at: at(rules, 'understandability') },
               { name: 'Performance: throughput', rule: 'Incremental processing', why: 'Filters can work at once on different items', at: at(rules, 'throughput') },
             ],

@@ -1,0 +1,157 @@
+# Key points for the printable notes of the User Stories video narration
+# (docs/narration-format.md, "Editable lesson notes and PDF export"). One entry
+# per cue, keyed by <scene id>-<cue id>: one to four short bullets in note
+# form, with **bold** key terms. They live apart from the script, so editing a
+# bullet never changes the narration's audio fingerprint. A prediction row
+# keeps its question; the next row gives the answer.
+intro-lost:
+  - "**Example:** you lose your student ID at 9:20; midterm at 10:00"
+intro-search:
+  - "**Reunite:** the campus lost-and-found app"
+  - "Search box over 200 found items: no results, twice"
+intro-twist:
+  - "ID handed in at 9:30, four minutes after the last search"
+  - "\"Item search\" worked as specified, yet was **not the right feature**"
+intro-seats:
+  - "The team's question: what do people need, before any code is written?"
+  - "Plan: **why** stories, a story's **parts**, six **INVEST** criteria"
+why-feature_list:
+  - "A **feature list** names pieces of the app"
+  - "It omits **who** needs each piece and **why**; developers guess"
+why-definition:
+  - "**User story:** small, informal description of one thing software should do for someone"
+  - "From that person's point of view; one **functional requirement**"
+  - "Fits on an index card"
+why-conversation:
+  - "The card is **a promise to talk**, not the whole requirement"
+  - "Details come from talking with future users, shortly before building"
+why-benefits:
+  - "**User's view:** build what people need"
+  - "**Flexibility:** add, reorder, or drop stories; not a contract"
+  - "**Trail:** tasks and commits point back to their story"
+role-who:
+  - "Template: **As a** [role], **I want** [action], **so that** [goal]"
+  - "Part 1, the **role**: who the story is for"
+  - "\"A user\" is too vague: Reunite has three kinds of users"
+role-empathy:
+  - "**Step into the person's shoes:** the role makes that possible"
+  - "Lost an ID: stressed, on the move"
+  - "Finder: between classes, 30 seconds"
+  - "Desk worker: 40 water bottles, a line of people"
+role-real_user:
+  - "The role is for **empathy**: picture the person, ask better questions"
+  - "The role is a real **user or customer**, never \"the system\" or the developer"
+goal-want:
+  - "Part 2, **I want**: the **action** the person needs; the main requirement"
+  - "First try: \"I want to search the found items\""
+goal-so_that:
+  - "Part 3, **so that**: the **goal** behind the action"
+  - "Goal: get it back as soon as possible"
+  - "Tested against the goal, repeated searching fails"
+  - "Rewritten action: an alert when someone turns it in"
+goal-circular:
+  - "The goal changed what the team builds"
+  - "**Weak goal:** repeats the action"
+  - "**Real goal:** what the person is trying to achieve; shows what matters most"
+criteria-two_builds:
+  - "**Predict:** two teammates build the three-line card"
+  - "One alert arrives the next morning, the other within a minute"
+  - "Which one built what the card asks for?"
+criteria-scope:
+  - "Both: \"as soon as possible\" allows either reading"
+  - "**Acceptance criteria** record what the conversation decides"
+  - "They set the story's **scope**: in, out, and done"
+criteria-given_when_then:
+  - "**Given:** starting situation. **When:** action or event. **Then:** what the user should see"
+  - "Example: lost ID reported; a matching ID turned in; alert within 1 minute names the desk"
+criteria-line:
+  - "Decided: within one minute; the alert names the pickup desk"
+  - "Proving ownership is not listed: **outside this story**, its own card"
+  - "Criteria state **what the user sees**, not how code works"
+invest-wall:
+  - "Some cards are not ready: tangled, huge, or vague"
+  - "Check six criteria: **INVEST**"
+invest-six:
+  - "**I**ndependent, **N**egotiable, **V**aluable, **E**stimable, **S**mall, **T**estable"
+  - "Each protects something a team needs to plan and build"
+independent-any_order:
+  - "**Independent:** self-contained; build and release in any order"
+  - "The most valuable story can go first; dependent cards wait"
+independent-layers:
+  - "Trap: splitting **by layers** (screen card, database card); each waits for the other"
+  - "Fix: one thin **slice** from screen to database that works alone"
+independent-depends:
+  - "Unavoidable dependency: alerts need reported found items"
+  - "Write **\"Depends on\"** on the card, so the team can plan around it"
+negotiable-no_design:
+  - "**Negotiable:** the user's need, with no design decisions"
+  - "A design in the story blocks better ways to meet the need"
+negotiable-dropdown:
+  - "\"From a dropdown list\" is a **design decision**"
+  - "The need: say where I left it"
+negotiable-better:
+  - "Open \"how\": the conversation finds better (nearest desk, one tap)"
+  - "Screen layouts, databases, algorithms are all \"how\""
+  - "A truly required technology is a **constraint**, outside the story"
+valuable-value:
+  - "**Valuable:** delivers value to a user and is useful by itself"
+  - "Teams build first what helps users most"
+valuable-developer:
+  - "A developer's card: if dropped, would any user notice? No"
+  - "It is a **task**: do it inside a story that needs it"
+valuable-thin:
+  - "**Predict:** a shorter criterion: the alert only says \"Your item was found\""
+  - "The check passes. Can you go and get your ID?"
+valuable-reach:
+  - "No: the alert does not say where the ID is"
+  - "Valuable only if the **acceptance criteria reach the goal** in \"so that\""
+estimable-size:
+  - "**Estimable:** developers can roughly estimate the work, well enough to plan"
+  - "Cannot size it? Something is not understood yet"
+estimable-proof:
+  - "Unknown: what counts as proof of ownership?"
+  - "Fix: **ask the people who know**; desk workers have a rule"
+estimable-spike:
+  - "Technical unknown: run a **spike**, a short, time-limited experiment; then estimate"
+  - "Simply too big? Split the card"
+small-fits:
+  - "**Small:** fits within one **sprint** (a few weeks of work)"
+  - "Finished sooner, earlier feedback, easier to estimate"
+small-manage:
+  - "\"Manage\" hides several stories: log items, mark returned, list old items"
+  - "Split into stories that are **each still valuable**"
+small-crumbs:
+  - "Too small is a **crumb**: the card costs more than the code"
+  - "Combine crumbs; target the smallest story that still has value for a user"
+testable-pass_fail:
+  - "**Testable:** criteria come **before the code**; each one passes or fails"
+  - "Otherwise nobody knows when it is done"
+testable-vibe:
+  - "\"Quick and easy\" means something different to everyone; a vibe cannot be tested"
+testable-number:
+  - "Replace vague words with something checkable"
+  - "Then: item posted within 30 seconds of opening the screen; pass or fail"
+guidelines-lens:
+  - "INVEST: **guidelines**, not a law"
+  - "A **lens**: it reveals where a story may hurt the team later"
+  - "No grade; it **depends on context**"
+guidelines-flip:
+  - "**Predict:** the alert story depended on \"report a found item\""
+  - "That story has shipped; the card is unchanged. Independent now?"
+guidelines-tradeoff:
+  - "Yes: same card, new situation; nothing it needs is waiting"
+  - "The criteria **trade off**: as small as possible while still valuable"
+guidelines-good_enough:
+  - "A card may miss one criterion or two: keep it"
+  - "Ask what the miss costs; fix what is cheap; write down the rest"
+  - "Goal: a team that builds the right thing"
+summary-recap_story:
+  - "**User story:** small, informal, one need, from the user's point of view"
+  - "**As a:** role. **I want:** action. **So that:** goal"
+  - "**Acceptance criteria** (Given, When, Then) define the scope"
+summary-recap_invest:
+  - "**I:** any order. **N:** need, not design. **V:** helps a user by itself"
+  - "**E:** the team can size it. **S:** fits a sprint, still valuable. **T:** pass or fail"
+summary-limits:
+  - "Stories describe what software does for a user"
+  - "Whole-system qualities and safety-critical logic need other kinds of requirements"

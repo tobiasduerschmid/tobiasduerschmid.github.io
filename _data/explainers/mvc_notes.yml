@@ -3,8 +3,9 @@ intro-cue-1:
   - "**Example:** one screen-time dataset feeds a table, bar chart, and pie chart"
   - "Editing Study to 90 minutes updates both charts"
 intro-cue-2:
-  - "Explore edits and bar clicks; observe which displays react"
-  - "**Model-View-Controller:** organizes interactive applications around distinct responsibilities"
+  - "**Model-View-Controller:** the design that keeps every view of the data in step"
+  - "Builds on the **Observer** pattern"
+  - "Goal: assign an app's parts to three roles; judge when the split pays off"
 intro-cue-3:
   - "**Model:** data; **View:** display; **Controller:** input"
   - "Describe context, problem, solution, and consequences"
@@ -13,7 +14,8 @@ context-cue-1:
   - "Users edit data while viewing it; new displays and layouts appear"
 context-cue-2:
   - "Table edits should immediately update charts"
-  - "Presentation and input evolve more often than minutes-per-category data"
+  - "New charts and platforms keep arriving"
+  - "Stable part: **what** the data is (category minutes), not how it is shown"
 problem-cue-1:
   - "**ScreenTimeApp:** initially owns category-minute data"
   - "That domain data is independent of laptop, phone, or watch presentation"
@@ -29,8 +31,8 @@ problem-cue-4:
 problem-cue-5:
   - "**Predict:** Adding a line chart and phone UI changes which code? Why risky?"
 problem-cue-6:
-  - "UI changes reach the class owning domain data"
-  - "**Problem:** tangled responsibilities spread changes and risk corrupting data behavior"
+  - "Line chart: more drawing code inside redraw; phone port: new handlers and displays"
+  - "**Problem:** interface code tangled with the data puts that data at risk on every UI change"
 problem-cue-7:
   - "**Requirements:** multiple representations; immediate synchronization"
   - "Allow interface changes, including runtime changes"
@@ -40,8 +42,8 @@ model_role-cue-1:
   - "rows queries data; setMinutes changes it"
   - "No concrete table, bar, or pie dependencies"
 model_role-cue-2:
-  - "**attach/detach:** maintain a dependent list through update"
-  - "Views and data-dependent input handlers may subscribe"
+  - "**attach/detach:** maintain the Observer pattern's list of dependents"
+  - "Any object with update() may join: views and data-dependent input handlers"
 model_role-cue-3:
   - "After completing a data change, **notify** calls each dependent’s update"
   - "Dataset announces changes without deciding presentation"
@@ -55,7 +57,8 @@ view_role-cue-3:
   - "**View-local change:** highlighting redraws only that view"
   - "Scrolling and zooming can change presentation without changing Dataset"
 controller_role-cue-1:
-  - "**Controller:** interprets input for one view; knows View and Dataset"
+  - "**Controller:** interprets the input for one view"
+  - "handleEvent() receives events; the base version ignores them"
   - "A controller that ignores events makes its view read-only"
 controller_role-cue-2:
   - "**TableController:** converts cell edits into Dataset.setMinutes requests"
@@ -71,26 +74,27 @@ collaborations-cue-1:
 collaborations-cue-2:
   - "**Predict:** After Dataset stores 90 and notifies, who receives update? What follows?"
 collaborations-cue-3:
-  - "Registered views receive update"
+  - "Registered views receive update; controllers are not registered, so they get nothing"
   - "TableView reads fresh rows and redraws Study as 90"
 collaborations-cue-4:
-  - "BarChartView adds two Study marks; PieChartView recalculates shares"
+  - "BarChartView adds two Study marks; PieChartView (not drawn) recalculates shares"
   - "Controller changes model → model notifies → views query and redraw"
 collaborations-cue-5:
   - "Games bar click → ChartController → its view’s highlight"
   - "Only BarChartView redraws; the other displays stay unchanged"
 setup-cue-1:
-  - "External setup code assembles the collaborators"
+  - "External setup code assembles the collaborators, so Dataset never names a view"
   - "Create Dataset before views and controllers"
 setup-cue-2:
   - "Create each View with Dataset, then initialize it"
   - "Initialization registers the View as a dependent"
 setup-cue-3:
-  - "**Factory Method:** each View’s makeController selects its controller"
-  - "View draws initially, then the application begins handling input"
+  - "**Factory Method:** a View subclass overrides makeController to pick its controller"
+  - "PieChartView keeps the default base controller, so it ignores input"
+  - "Finally each view draws itself"
 solution-cue-1:
+  - "**CRC card:** role, responsibilities, collaborators"
   - "**Model:** owns domain data and rules, registrations, and change announcements"
-  - "CRC cards summarize each role’s responsibilities and collaborators"
 solution-cue-2:
   - "**View:** queries current model data and draws a representation"
   - "Each View creates its Controller; multiple Views can share a Model"
@@ -103,8 +107,7 @@ solution-cue-4:
   - "No Model dependency on a concrete screen component"
 solution-cue-5:
   - "Data change: Controller → Model → notification → View query and redraw"
-  - "Local change: Controller → its View"
-  - "Model never targets a specific View or Controller"
+  - "View-only change: the short arrow from Controller to its View"
 consequences-cue-1:
   - "**Benefits:** synchronized views of shared data and replaceable collaborators"
   - "Swapping in an input-ignoring Controller makes a View read-only"
@@ -125,15 +128,15 @@ applicability-cue-2:
   - "Merged View/Controller components retain shared-Model synchronization"
   - "Trade-off: a View’s Controller can no longer be swapped independently"
 applicability-cue-3:
-  - "**Observer:** Model notifications; **Strategy:** interchangeable Controllers; **Composite:** nested Views"
-  - "Server-side web MVC differs: requests choose rendered pages without Model-to-View notifications"
+  - "**Strategy:** interchangeable Controllers; **Composite:** nested Views; **Observer:** notifications"
+  - "Server-side web MVC keeps the role names but drops the update loop"
 transfer-cue-1:
-  - "**Predict:** Add a line chart and read-only pie-chart copy. What changes? What stays?"
+  - "**Predict:** Add a line chart and a second read-only pie chart. What changes? What stays?"
 transfer-cue-2:
-  - "Add **LineChartView**, its drawing method, and Controller selection"
-  - "Setup initializes and subscribes it; another PieChartView receives an input-ignoring Controller"
+  - "Add **LineChartView** with its draw method; makeController may reuse ChartController"
+  - "Setup initializes and subscribes it; a second PieChartView is already read-only"
   - "Dataset remains unchanged"
 summary-cue-1:
   - "**Context/problem:** changing interactive UI tangled with domain data"
   - "**Solution:** Model owns data; Views display; Controllers interpret input"
-  - "**Trade-off:** synchronized, portable views versus wiring, redraw costs, and remaining model dependencies"
+  - "**Trade-off:** synchronized, swappable, portable views versus more classes, redraws, and model dependencies"

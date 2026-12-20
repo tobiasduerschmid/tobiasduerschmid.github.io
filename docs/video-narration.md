@@ -21,12 +21,23 @@ Layers (`layers.md`), and Pipes and Filters (`pipes_and_filters.md`). Each of
 those teaches its style as motivation, rules, and consequences; their teaching
 design and sources are in `docs/publish-subscribe-narration.md`,
 `docs/layered-style-narration.md`, and `docs/pipes-and-filters-narration.md`.
+Quality attribute scenarios (`SEBook/quality_attributes.md`) is drawn on the
+same blueprint: it follows a real ticket presale, shows quality attributes as
+the load-bearing walls of a floor plan, and builds a six-part scenario in one
+recurring figure (`docs/quality-attribute-scenarios-narration.md`). Its
+choreography is split into one scene module per part of the lesson, all
+called from one entry point.
 Test-Driven Development (`SEBook/testing/tdd.md`) is animated on the test
 bench, the backdrop for testing and quality assurance (a lab notebook page
 on a laboratory bench, with sketches of experiments and test tubes in the
 cycle's colors, as the blueprint is architecture's and the post-it wall is
 process's), and draws its code on the stage in four languages
-(`docs/tdd-narration.md`).
+(`docs/tdd-narration.md`). User Stories (`SEBook/userstories.md`) returns to
+the story wall, which it shares with Scrum and with its chapter's song: it
+follows one story of a campus lost-and-found app from a feature list to a
+card with acceptance criteria, then through the six INVEST criteria, and
+splits its choreography into one module per group of scenes
+(`docs/user-stories-narration.md`).
 
 Use a video narration for a topic that is explained with pictures and
 structured text rather than one evolving code example (processes,

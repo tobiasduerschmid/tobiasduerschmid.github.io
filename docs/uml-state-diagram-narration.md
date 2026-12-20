@@ -115,6 +115,44 @@ The spec checks the fit at 1280×720 and 1440×900.
 `js/uml-auto-describe.js` now includes composite nesting, entry/exit/do rows,
 and internal transitions in every state diagram's text alternative.
 
+## Revision of the narration (December 2026)
+
+The script was revised to the spoken-text rules in the video-narration skill (section 1a) after the
+instructor rejected an earlier lesson's script as machine-written. Scene and cue ids, their order,
+and the visual package are unchanged; the speech changed, so the audio, captions, and timing must
+be rendered again.
+
+- **Orientation.** The first cue now says what the lesson teaches (to draw and interpret a diagram
+  of how an object reacts to events) before the 11 p.m. snack, which stays the lesson's only
+  role-play. The intro ends a state as the robot's *situation*, matching the definition that
+  follows, and previews the four parts.
+- **Re-anchoring and hand-overs.** The first cue after every check connects to what came before
+  ("So far, an event alone moves the robot", "Now suppose you fall asleep"), and the internal
+  transition's prediction repeats the wrong-code label it was left with in the guards scene.
+- **Predictions that test the misconception.** The early-PIN prediction asked what the opening
+  story had already answered; it now asks whether the robot ignores the PIN or keeps it until
+  Waiting, and the answer says the event is discarded rather than saved for later. The cancel
+  exercise asks whether one border arrow would do instead of saying that it would not.
+- **Precision.** "Every state needs a way out" now excepts the final state, as the checklist does;
+  the checklist gives the reason for reachability (a missing arrow); a composite state is said to
+  put the robot in two states at once, reconciling the earlier "exactly one state at a time"; the
+  completion transition is read as "when this state is done" instead of "most unlabeled arrows";
+  an effect no longer mentions other ways into Returning before any exists; the wrong-code rule is
+  called a transition.
+- **Wording.** Label fragments and slogans were replaced by full sentences (the trace, the order of
+  exit, effect, and entry, the recap, "Same input, different reaction:", "One arrow replaces
+  three."); the screen-position reference "Pick your code language above" and the number "part
+  three" were removed; the heteronym "read" left the speech.
+- **Delivery.** Every cue has a `delivery` from the skill's palette and at most two `phrasing`
+  tags; ordinary cues pause 0.7 s, predictions keep 5 or 6 s, and every scene end keeps 2.5 s or
+  more. The `"Predict: the battery"` pronunciation left with the label it patched.
+- **Checks.** The review check now tests reachability, whose reason the narration gives, because
+  its old stem ("no outgoing transitions") could be matched to the key ("a way out") by wording
+  alone. The summary naming item replaces the "Ride button" distractor with the action "Unlock".
+
+The speech grew from 1809 to about 1930 words, so the rendered lesson is expected to run about
+7 to 9 percent longer than the earlier 12.3 minutes.
+
 ## Verification
 
 ```sh

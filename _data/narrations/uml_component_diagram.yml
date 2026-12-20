@@ -1,4 +1,7 @@
 # Edit speech and teaching text here. Visual state lives in ../narration_visuals/uml_component_diagram.json.
+# Sources and notation decisions: docs/uml-component-diagram-narration.md.
+# `delivery` and `phrasing` direct the voice only (docs/narration-format.md, "Directing the voice");
+# captions, the reading view, and the notes show `say` as written.
 version: 1
 id: uml_component_diagram
 kind: pattern
@@ -37,7 +40,6 @@ speech:
     StudentWeb: student web
     SeatPoller: seat poller
     AlertDB: alert D B
-    TextGateway: text gateway
     SeatCounts: seat counts
     TextMessages: text messages
     FakeRegistrar: fake registrar
@@ -56,20 +58,30 @@ scenes:
     cues:
       - id: buzz
         say: >-
-          The one class you need is full. You set a seat alert and go to sleep. At 2:13 in the
-          morning, someone drops the class, your phone buzzes, and you grab the seat before anyone
-          else wakes up. Three friends built that alert app.
+          The one class you need is full, so you set a seat alert and go to sleep. At 2:13 in the
+          morning, someone drops the class, your phone buzzes, and the seat is yours. Three friends
+          built that app, and this lesson is about drawing apps like theirs.
+        delivery: conversational, warm
+        phrasing:
+          "The one class": "The <emphasis>one</emphasis> class"
+          "about drawing apps": "about <stress>drawing</stress> apps"
+        pause_after: 0.7
         step: A seat opens in the middle of the night
-        note: Full class → alert set → seat opens → phone buzzes
+        note: Full class → alert set → seat opens → phone buzzes. This lesson draws apps like this one.
         visual: >-
           The team's whiteboard sketch of the seat-alert app: boxes labeled Web app, Alert service,
           Poller, Registrar, SMS, Database, HTTP library, and Shared code, joined by unlabeled arrows
           and lines.
       - id: sketch
         say: >-
-          Here is their whiteboard sketch. Boxes and arrows, but what do they mean? Does the alert
-          service call the poller, or does the poller send it news? Is the HTTP library a running
-          program? Which boxes belong to the app, and which belong to someone else?
+          Their whiteboard sketch leaves questions open. Does the alert service call the poller, or
+          does the poller send it news? Is the HTTP library a running program? And which boxes
+          belong to someone else?
+        delivery: conversational, curious
+        phrasing:
+          "a running program": "a <emphasis>running</emphasis> program"
+          "someone else": "<stress>someone else</stress>"
+        pause_after: 1.2
         step: Boxes and arrows leave questions open
         note: What does an arrow mean? Which boxes run? Whose boxes are they?
         visual: >-
@@ -77,15 +89,19 @@ scenes:
           from Alert service to Poller.
       - id: roadmap
         say: >-
-          A UML component diagram answers those questions. Drawn for the system while it runs, it
-          shows the replaceable parts, the services each part offers and needs, and how the parts
-          connect. We'll build one in four steps: components, interfaces, connectors, and reading
-          the whole diagram.
+          A UML component diagram answers them. It shows a system while it runs: its replaceable
+          parts, the services each part offers and needs, and how the parts connect. We'll build one
+          in four steps: components, interfaces, connectors, and reading the whole diagram. By the
+          end, you can draw one for your own project.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "while it runs": "while it <stress>runs</stress>"
+          "your own project": "<emphasis>your own</emphasis> project"
         source: >-
           OMG, UML 2.5.1, §11.6 Components; Clements et al., Documenting Software Architectures,
           2nd ed., ch. 3
         step: Components, interfaces, connectors, reading
-        note: A component diagram shows the running system's parts, services, and connections.
+        note: A component diagram shows the running system's parts, services, and connections; you'll draw one for your project.
         visual: The whiteboard sketch remains on screen.
         pause_after: 2.5
   - id: parts
@@ -97,10 +113,14 @@ scenes:
     cues:
       - id: six
         say: >-
-          Start with the components. A component is a part of the system that runs and can be
-          replaced as a unit. Our app has six: the web app in each student's browser, the alert
-          service, the seat poller, and the database, plus the registrar and the text gateway,
-          which other organizations run.
+          A component is a part that runs and can be replaced as a unit. This app has six: the web
+          app in each student's browser, the alert service, the seat poller, and the database, plus
+          the registrar and the text gateway, which other organizations run.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "part that runs": "part that <stress>runs</stress>"
+          "as a unit": "<slow>as a unit</slow>"
+        pause_after: 0.7
         source: >-
           Clements et al., Documenting Software Architectures, 2nd ed., §3.2.1; CS 130 Lecture 15:
           Software Architecture
@@ -112,9 +132,14 @@ scenes:
           TextGateway by an SMS company.
       - id: notation
         say: >-
-          UML draws a component as a rectangle with its name and the keyword component in angle
-          quotes, or with a small icon in the corner instead: a box with two tabs. This diagram uses
-          the icon. Choose names that say what each part does, like AlertService.
+          UML draws a component as a rectangle with its name, marked by the keyword component in
+          angle quotes or by a small icon in the corner, a box with two tabs. Name each component
+          for what it does, such as AlertService.
+        delivery: calm, explaining
+        phrasing:
+          "angle quotes": "<emphasis>angle quotes</emphasis>"
+          "two tabs": "<stress>two tabs</stress>"
+        pause_after: 0.7
         source: "OMG, UML 2.5.1, §11.6.4 Notation"
         step: The component symbol
         note: Rectangle and name, with the «component» keyword or a two-tab icon
@@ -123,9 +148,13 @@ scenes:
           right corner.
       - id: black_box
         say: >-
-          A component is a black box. Other parts may use only the services it offers, never its
-          insides. That makes it replaceable: the team can rewrite AlertService from scratch, and
-          as long as it offers the same services and needs no new ones, nothing around it changes.
+          Why can a component be replaced? Because it is a black box: other parts use only the
+          services it offers, never its insides. So the team can rewrite AlertService, and as long
+          as it offers the same services and needs no new ones, nothing around it changes.
+        delivery: calm, explaining
+        phrasing:
+          "black box": "<stress>black box</stress>"
+          "never its insides": "<emphasis>never</emphasis> its insides"
         source: "OMG, UML 2.5.1, §11.6.3: a substitutable unit with provided and required interfaces"
         step: A black box you can replace
         note: Others use only what it offers · its insides can change freely
@@ -140,10 +169,15 @@ scenes:
     cues:
       - id: code_view
         say: >-
-          A component diagram shows the run-time view: what is running. Don't confuse it with the
-          code view, which shows how the source is organized. Here is the app's repository:
-          folders for the web app, the service, and the poller, a shared folder, and an HTTP
+          So far, our diagram shows the run-time view: the parts that are running. It is easy to
+          confuse with the code view you work in every day, which shows how the source is organized.
+          Here is this app's code view: a folder for each program, a shared folder, and an HTTP
           library.
+        delivery: calm, explaining
+        phrasing:
+          "run-time view": "<slow>run-time view</slow>"
+          "with the code view": "with the <emphasis>code view</emphasis>"
+        pause_after: 0.7
         source: >-
           CS 130 Lecture 15: Software Architecture; Clements et al., Documenting Software
           Architectures, 2nd ed., §3.5
@@ -154,9 +188,13 @@ scenes:
           shared, and lib, and lib contains http.
       - id: predict
         say: >-
-          Predict before you continue. On enrollment day, 500 students have the alert page open.
-          How many copies of StudentWeb are running, and how many web folders exist? And is the
-          HTTP library a component of its own? Pause here if you want more time.
+          Take a moment to predict. On enrollment day, 500 students have the alert page open. How
+          many copies of StudentWeb are running, and how many web folders exist? And is the HTTP
+          library a component of its own?
+        delivery: conversational, curious
+        phrasing:
+          "many copies": "many <stress>copies</stress>"
+          "web folders": "web <emphasis>folders</emphasis>"
         step: "Predict: copies, folders, and the library"
         note: How many StudentWeb copies run? How many web folders? Is the HTTP library a component?
         visual: The same folder tree, without notes. Nothing is marked while you predict.
@@ -164,10 +202,14 @@ scenes:
         pause_after: 5
       - id: answer
         say: >-
-          Five hundred copies run, one per browser, all built from one web folder, and the diagram
-          draws them as one StudentWeb component. In the run-time view, the HTTP library is not a
-          component: it runs inside the poller. And the shared folder ends up inside two
-          components.
+          Five hundred copies are running, all built from one web folder, and the diagram draws them
+          as one StudentWeb component. In the run-time view, the HTTP library is not a component,
+          because it runs inside the poller. And the shared folder ends up inside two components. So
+          folders and components rarely match one to one.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "as one StudentWeb": "as <stress>one</stress> StudentWeb"
+          "inside the poller": "<emphasis>inside</emphasis> the poller"
         source: >-
           Clements et al., Documenting Software Architectures, 2nd ed., §3.5: relation to module
           views
@@ -187,9 +229,15 @@ scenes:
     cues:
       - id: contract
         say: >-
-          Components work together through interfaces. An interface is a named set of operations, a
-          contract that says what a part can do, not how. SeatCounts, for example, has one
-          operation: report the open seats in each class.
+          Black boxes work together through interfaces. An interface is a named set of operations,
+          which are the requests a part can answer. It is a contract that says what the part can do,
+          but not how. SeatCounts, for example, has one operation, which asks for the open seats in
+          each class.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "set of operations": "<slow>set of operations</slow>"
+          "but not how": "but <stress>not how</stress>"
+        pause_after: 0.7
         source: "OMG, UML 2.5.1, §10.4.3 Interfaces"
         step: An interface is a contract
         note: "SeatCounts: report the open seats in each class"
@@ -199,9 +247,14 @@ scenes:
           TextMessages. Registrar is highlighted.
       - id: provided
         say: >-
-          A provided interface is a service a component offers. UML draws it as a ball on a stick,
-          often called a lollipop. The registrar provides SeatCounts, so any part with permission
-          can ask it for seat counts.
+          A provided interface is a service that a component offers. UML draws it as a ball on a
+          stick, often called a lollipop. The registrar provides the SeatCounts interface, so any
+          part with permission can ask it how many seats are open.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "provided interface": "<slow>provided interface</slow>"
+          "ball on a stick": "<emphasis>ball</emphasis> on a stick"
+        pause_after: 0.7
         source: "OMG, UML 2.5.1, §10.4.4 Notation"
         step: "Provided: the ball offers"
         note: Ball, or lollipop → a service this component offers
@@ -210,9 +263,14 @@ scenes:
           a service Registrar offers.
       - id: required
         say: >-
-          A required interface is a service a component needs from someone else. UML draws it as a
-          socket, a half circle. SeatPoller requires SeatCounts: it can't do its job unless some
-          component answers that question.
+          A required interface is the other side: a service that a component needs. UML draws it as
+          a socket, a half circle. SeatPoller requires SeatCounts, because it can't do its job until
+          some component tells it how many seats are open.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "required interface": "<slow>required interface</slow>"
+          "as a socket": "as a <emphasis>socket</emphasis>"
+        pause_after: 0.7
         step: "Required: the socket needs"
         note: Socket, or half circle → a service this component needs
         visual: >-
@@ -220,9 +278,13 @@ scenes:
           service SeatPoller needs.
       - id: both
         say: >-
-          Most components do both. AlertService provides Watches, so web apps can create and cancel
-          alerts, and it requires TextMessages to send them. A quick check: the ball sits on the
-          part that answers requests; the socket sits on the part that makes them.
+          Most components do both. AlertService provides Watches, so that web apps can create and
+          cancel alerts, and it requires TextMessages to send them. As a check, the ball sits on the
+          part that answers requests, and the socket on the part that makes them.
+        delivery: calm, explaining
+        phrasing:
+          "answers requests": "<stress>answers</stress> requests"
+          "makes them": "<stress>makes</stress> them"
         step: Answers requests → ball · makes requests → socket
         note: AlertService provides Watches and requires TextMessages.
         closer_look:
@@ -277,9 +339,14 @@ scenes:
     cues:
       - id: snap
         say: >-
-          Now wire the parts. When a socket meets a matching ball, the need is met. UML draws the
-          ball sitting inside the socket, and calls this an assembly connector. Here, SeatPoller's
-          need for SeatCounts is met by the registrar.
+          So far, every ball and socket has stood alone. When a socket meets a ball of the same
+          interface, the need is met. UML draws the ball sitting inside the socket and calls this an
+          assembly connector. Here, SeatPoller's need for SeatCounts is met by the registrar.
+        delivery: calm, explaining
+        phrasing:
+          "sitting inside": "sitting <emphasis>inside</emphasis>"
+          "assembly connector": "<slow>assembly connector</slow>"
+        pause_after: 0.7
         source: "OMG, UML 2.5.1, §11.2.3 Connectors; §10.4.4 Notation"
         step: Ball in socket → an assembly connector
         note: Registrar's SeatCounts ball fills SeatPoller's socket.
@@ -289,16 +356,24 @@ scenes:
       - id: requests_travel
         say: >-
           At run time, requests travel along that connector: the poller asks, and the registrar
-          answers. The picture also shows who depends on whom. SeatPoller depends on SeatCounts,
-          while the registrar knows nothing about the poller.
+          answers. So SeatPoller depends on the SeatCounts interface, while the registrar knows
+          nothing about the poller.
+        delivery: calm, explaining
+        phrasing:
+          "the poller asks": "the poller <stress>asks</stress>"
+          "knows nothing": "<emphasis>knows nothing</emphasis>"
+        pause_after: 0.7
         step: The socket's owner asks; the ball's owner answers
         note: SeatPoller depends on SeatCounts · Registrar doesn't know SeatPoller
         visual: The same assembly; Registrar is highlighted.
       - id: match
         say: >-
-          A ball fits a socket only when the interfaces match: every operation the socket needs, the
-          ball must offer. Elsewhere in the app, StudentWeb's socket holds AlertService's Watches
-          ball, and AlertService's socket holds the text gateway's TextMessages ball.
+          A ball fits a socket only when the interfaces match: the ball must offer every operation
+          the socket needs. The picture shows two more matching pairs elsewhere in the app, both on
+          AlertService.
+        delivery: calm, explaining
+        phrasing:
+          "every operation": "<stress>every</stress> operation"
         source: "OMG, UML 2.5.1, §11.2.3: compatible features at the ends of a connector"
         step: Interfaces must match
         note: Every operation the socket needs, the ball offers.
@@ -316,9 +391,14 @@ scenes:
     cues:
       - id: fake
         say: >-
-          Testing the poller is tricky: you can't make a seat open on the real registrar whenever a
-          test needs one. So the team writes FakeRegistrar, a small component that provides the same
-          SeatCounts interface and reports whatever counts each test chooses.
+          So far, the real registrar has filled SeatPoller's socket. But the team must also test the
+          poller, and they can't make a real seat open whenever a test needs one. So they write
+          FakeRegistrar, a small component that provides the same SeatCounts interface with counts
+          that each test chooses.
+        delivery: conversational, warm
+        phrasing:
+          "the same SeatCounts": "the <stress>same</stress> SeatCounts"
+        pause_after: 0.7
         step: FakeRegistrar provides SeatCounts too
         note: Same interface, seat counts chosen by each test
         visual: >-
@@ -326,9 +406,11 @@ scenes:
           SeatCounts socket. FakeRegistrar is highlighted.
       - id: predict
         say: >-
-          Predict before you continue. To test SeatPoller against FakeRegistrar instead of the
-          real registrar, what has to change inside SeatPoller? Pause the narration if you want
-          more time to think.
+          Take a moment to predict. The team wants to test SeatPoller against FakeRegistrar instead
+          of the real registrar. What has to change inside SeatPoller to make that work?
+        delivery: conversational, curious
+        phrasing:
+          "change inside SeatPoller": "change <stress>inside</stress> SeatPoller"
         step: "Predict: what changes in SeatPoller?"
         note: Which code changes when FakeRegistrar replaces Registrar?
         visual: >-
@@ -338,10 +420,14 @@ scenes:
         pause_after: 5
       - id: swap
         say: >-
-          Nothing inside SeatPoller changes. Only the wiring does: the test plugs FakeRegistrar's
-          ball into the same socket. That's what replaceable means. A new enrollment system with a
-          different interface wouldn't fit, though; it would need an adapter component that
-          provides SeatCounts.
+          Nothing inside SeatPoller changes, because it depends only on the SeatCounts interface.
+          Only the wiring changes: the test plugs FakeRegistrar's ball into the same socket. That is
+          what replaceable means. But a new enrollment system with a different interface would not
+          fit, so the team would need an adapter that provides SeatCounts by calling it.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "Nothing inside": "<stress>Nothing</stress> inside"
+          "Only the wiring": "Only the <emphasis>wiring</emphasis>"
         source: "OMG, UML 2.5.1, §11.6.3: replaceable based on compatible interfaces"
         step: Swap the provider, keep the socket
         note: Same interface → plug it in · different interface → add an adapter
@@ -356,10 +442,15 @@ scenes:
     cues:
       - id: doorways
         say: >-
-          Big components talk to several partners. A port is a named interaction point on a
-          component's edge, drawn as a small square. AlertService has two: events, where seat news
-          arrives from the queue, and store, where it reaches the database. Its Watches ball sits
-          on the box itself.
+          AlertService talks to several partners, each in its own way. A port is a named interaction
+          point on a component's edge, drawn as a small square. AlertService has two ports: one
+          called events, where news of open seats arrives from the poller, and one called store,
+          where it talks to the database.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "named interaction point": "<slow>named interaction point</slow>"
+          "small square": "<emphasis>small square</emphasis>"
+        pause_after: 0.7
         source: "OMG, UML 2.5.1, §11.3.3 Ports; §11.3.4 Notation"
         step: "A port: a named interaction point"
         note: events and store, two ports on AlertService; Watches sits on the box
@@ -370,9 +461,14 @@ scenes:
           reads Port, a named interaction point. AlertService is highlighted.
       - id: own_rules
         say: >-
-          Each port can carry its own provided and required interfaces, and its own rules.
-          Messages arriving at the events port need no reply, while queries leaving the store port
-          wait for their results. Partners see the port, never the code behind it.
+          Each port can carry its own provided and required interfaces, and its own rules. Messages
+          that arrive at the events port need no reply, while queries that leave the store port wait
+          for their results.
+        delivery: calm, explaining
+        phrasing:
+          "need no reply": "need <stress>no reply</stress>"
+          "wait for their results": "<stress>wait</stress> for their results"
+        pause_after: 0.7
         source: >-
           OMG, UML 2.5.1, §11.3.3; Clements et al., Documenting Software Architectures, 2nd ed.,
           §7.1
@@ -381,12 +477,16 @@ scenes:
         visual: The same diagram. AlertService remains highlighted.
       - id: attach
         say: >-
-          When a component has ports, end each connector on the port where the conversation
-          happens, not just anywhere on the box. Then readers know which doorway each partner uses,
-          and the team can change AlertService's insides without rewiring anything.
+          So end each connector on the port where its conversation happens. Then a reader sees which
+          partner uses which port, and the team can change one conversation, such as the database
+          queries, without touching the others. The Watches conversation has no port of its own, so
+          its ball sits on the box.
+        delivery: calm, explaining
+        phrasing:
+          "on the port where": "on the <stress>port</stress> where"
         source: "Clements et al., Documenting Software Architectures, 2nd ed., §3.4.3: UML for C&C views"
         step: End connectors on ports
-        note: A port shows where a partner connects; the insides can change freely.
+        note: A port shows where a partner connects; one conversation can change without the others.
         visual: The same diagram. AlertService remains highlighted.
         pause_after: 2.5
   - id: connector_types
@@ -398,10 +498,15 @@ scenes:
     cues:
       - id: kinds
         say: >-
-          A connector is a path that running parts use to interact, and paths differ, so name each
-          one's kind in angle quotes. Here, the ball-and-socket assembly is a request over HTTPS
-          that waits for its reply, queue means messages wait in line, and SQL means database
-          access.
+          A connector is a path that running parts use to interact: a ball in a socket, or a line
+          between ports. Because paths differ, label each one with its kind in angle quotes. The
+          assembly here is an HTTPS request that waits for its reply, queue means messages wait in
+          line, and SQL means database access.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "A connector is": "A <slow>connector</slow> is"
+          "with its kind": "with its <stress>kind</stress>"
+        pause_after: 0.7
         source: >-
           Clements et al., Documenting Software Architectures, 2nd ed., §3.2.1 and §3.4.3;
           OMG, UML 2.5.1, §11.2.4
@@ -412,9 +517,13 @@ scenes:
           parts interact.
       - id: predict
         say: >-
-          Predict before you continue. AlertService restarts and is gone for thirty seconds. In that
-          window, a seat opens, and a student tries to create an alert. What happens to the seat
-          news, and what happens to the student's request?
+          Take a moment to predict. AlertService restarts and is gone for thirty seconds. Meanwhile,
+          a seat opens, and a student tries to create an alert. What happens to the news about the
+          open seat, and to the student's request?
+        delivery: conversational, curious
+        phrasing:
+          "the news about": "the <emphasis>news</emphasis> about"
+          "the student's request": "the student's <emphasis>request</emphasis>"
         step: "Predict: a 30-second restart"
         note: Where does the seat news go? What does the student's request do?
         visual: The same wiring diagram. Nothing is marked while you predict.
@@ -423,17 +532,25 @@ scenes:
       - id: answer
         say: >-
           The seat news waits in the queue, and AlertService handles it when it comes back. The
-          student's request fails, because a request and its reply need both sides running at the
-          same moment, so the web app has to retry. The connector's kind decides how a failure
-          spreads.
+          student's request fails, because a request and its reply need both sides running at once,
+          and the web app has to try again. So the kind of connector decides how a failure spreads.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "waits in the queue": "<stress>waits</stress> in the queue"
+          "request fails": "request <stress>fails</stress>"
+        pause_after: 0.7
         step: The kind decides how failures spread
         note: «queue» → the message waits · «HTTPS» → the request fails and is retried
         visual: The same wiring diagram. AlertService is highlighted.
       - id: key
         say: >-
-          Two habits keep lines clear. Name the kind of every connector, on the line or in a key,
-          and say what each line and arrow means. Notice that the queue is a connector, not a
-          component: its only job is to carry messages between parts.
+          Name the kind of every connector, on the line or in a key. And notice that the queue is a
+          connector: it is tempting to draw it as a box, because it is real software, but its only
+          job is to carry messages.
+        delivery: calm, explaining
+        phrasing:
+          "in a key": "in a <stress>key</stress>"
+          "queue is a connector": "queue is a <emphasis>connector</emphasis>"
         source: "Clements et al., Documenting Software Architectures, 2nd ed., §3.2.1 and §3.4.1"
         step: Name every kind, and add a key
         note: A queue that only carries messages is a connector, not a component.
@@ -450,9 +567,15 @@ scenes:
     cues:
       - id: dashed
         say: >-
-          Sometimes you only want an overview. A dashed arrow is a dependency: the component at its
-          tail needs the one at its head, without saying through which interface. AlertService
-          needs the database, the text gateway, and the poller's seat news.
+          Sometimes you only want an overview of who needs whom. A dashed arrow is a dependency: the
+          component at its tail needs the one at its head, without saying through which interface.
+          AlertService, for example, needs the database, the text gateway, and the poller's seat
+          news.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "is a dependency": "is a <slow>dependency</slow>"
+          "at its tail": "at its <stress>tail</stress>"
+        pause_after: 0.7
         source: "OMG, UML 2.5.1, §11.6.5: an overview diagram with dependencies"
         step: "Dashed arrow: the tail needs the head"
         note: The arrow doesn't say which interface is used.
@@ -462,20 +585,29 @@ scenes:
           AlertService is highlighted.
       - id: missing
         say: >-
-          Missing arrows matter too: they claim independence. Nothing depends on StudentWeb, the
-          registrar depends on none of our parts, and SeatPoller doesn't depend on AlertService. It
-          keeps announcing open seats whether or not anyone listens.
+          Missing arrows matter too, because they claim independence. Nothing depends on StudentWeb,
+          the registrar depends on none of our parts, and SeatPoller does not depend on
+          AlertService. The poller keeps announcing open seats whether or not anyone listens.
+        delivery: calm, explaining
+        phrasing:
+          "claim independence": "claim <stress>independence</stress>"
+        pause_after: 0.7
         source: "OMG, UML 2.5.1, §11.6.5"
         step: No arrow claims no dependency
         note: SeatPoller announces seats whether or not anyone listens.
         visual: The same overview diagram. SeatPoller is highlighted.
       - id: failure
         say: >-
-          Use the arrows to reason about failures. The text gateway goes down, so follow the arrows
-          backward. AlertService can't send texts. StudentWeb depends on AlertService, so check it
-          too: creating alerts still works, because that path never touches the gateway.
+          Suppose the text gateway goes down. If you follow the arrows backward, AlertService can't
+          send texts, and StudentWeb, which depends on AlertService, might be affected too. The
+          arrows can't tell you more, so check the interfaces: creating an alert goes through
+          Watches and never reaches the gateway, so it still works.
+        delivery: calm, explaining
+        phrasing:
+          "arrows backward": "arrows <stress>backward</stress>"
+          "still works": "<emphasis>still works</emphasis>"
         step: Follow arrows backward
-        note: Gateway down → no texts · students can still create alerts
+        note: Gateway down → no texts · arrows say StudentWeb might be affected; via Watches, alerts still work
         visual: The same overview diagram. TextGateway is highlighted.
         pause_after: 2.5
   - id: trace
@@ -487,9 +619,13 @@ scenes:
     cues:
       - id: create
         say: >-
-          Now read the whole diagram by following one alert. Maya uses StudentWeb to ask for an
-          alert on a full class. The app calls AlertService through the Watches interface, and
-          AlertService saves the alert in AlertDB.
+          Now let's follow one alert through the complete diagram. Suppose a student, Maya, uses
+          StudentWeb to ask for an alert on a full class. The web app calls AlertService through
+          Watches, and AlertService saves the alert in AlertDB.
+        delivery: conversational, warm
+        phrasing:
+          "follow one alert": "follow <stress>one alert</stress>"
+        pause_after: 0.7
         step: 1. Maya creates an alert
         note: StudentWeb → Watches → AlertService → «SQL» → AlertDB
         visual: >-
@@ -497,27 +633,39 @@ scenes:
           connector. StudentWeb is highlighted.
       - id: poll
         say: >-
-          Meanwhile, every minute, SeatPoller asks the registrar for seat counts through
-          SeatCounts. At 2:13 in the morning, a student drops the class, and the poller sees its
-          open seats go from zero to one.
+          Meanwhile, every minute, SeatPoller calls the registrar's SeatCounts interface to ask how
+          many seats are open. At 2:13 in the morning, a student drops the class, and the poller
+          sees the number go from zero to one.
+        delivery: conversational, warm
+        phrasing:
+          "zero to one": "<stress>zero to one</stress>"
+        pause_after: 0.7
         step: 2. The poller sees an open seat
         note: SeatPoller → SeatCounts → Registrar, every minute
         visual: The complete diagram. SeatPoller is highlighted.
       - id: announce
         say: >-
-          The poller puts a seat-opened message on the queue and moves on. AlertService takes it at
-          its events port, finds Maya's alert in the database, and sends her a text through
-          TextMessages. Seconds later, her phone buzzes.
+          The poller puts a seat-opened message on the queue and moves on. AlertService takes the
+          message at its events port, finds Maya's alert in the database, and sends her a text
+          through the TextMessages interface. Seconds later, her phone buzzes.
+        delivery: conversational, warm
+        phrasing:
+          "moves on": "<emphasis>moves on</emphasis>"
+        pause_after: 0.7
         step: 3. AlertService texts Maya
         note: «queue» → events → AlertDB → TextMessages → TextGateway
         visual: The complete diagram. AlertService is highlighted.
       - id: whole_story
         say: >-
-          Six components, three interfaces, and three kinds of connectors told the whole story,
-          without a single line of code. That's what a component diagram is for: anyone can see
-          what runs, who needs whom, and which part could be swapped for another.
-        step: The whole story, without code
-        note: What runs · who needs whom · what can be swapped
+          Six components, three interfaces, and three kinds of connectors were enough to follow that
+          alert's path without any code. So a component diagram lets anyone see what runs, who needs
+          whom, and which part could be swapped. The order of the messages, though, is a question
+          for another diagram.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "without any code": "without <stress>any</stress> code"
+        step: The alert's path, without code
+        note: What runs · who needs whom · what can be swapped · not the order of messages
         visual: The complete diagram, with nothing highlighted.
         pause_after: 2.5
   - id: when_to_use
@@ -529,19 +677,28 @@ scenes:
     cues:
       - id: questions
         say: >-
-          Every diagram answers a question. Which parts run, and how do they connect? Draw a
-          component diagram. How is the code inside one part organized? A class diagram. In what
-          order do messages flow in one scenario? A sequence diagram. Which machines run which
-          parts? A deployment diagram.
+          Each kind of UML diagram answers its own question. A component diagram shows which parts
+          run and how they connect. A class diagram shows how the code inside one part is organized,
+          a sequence diagram shows the order of messages in one scenario, and a deployment diagram
+          shows which machines run which parts.
+        delivery: calm, explaining
+        phrasing:
+          "which parts run": "which <stress>parts run</stress>"
+          "which machines": "which <emphasis>machines</emphasis>"
+        pause_after: 0.7
         source: "CS 130 Lecture 3: UML; Clements et al., Documenting Software Architectures, 2nd ed., ch. 1, 3, 5"
         step: One question per diagram
         note: Running parts → component · code → class · message order → sequence · machines → deployment
         visual: Four cards pair each diagram type with the question it answers.
       - id: machines
         say: >-
-          Keep machines out of a component diagram. AlertService and SeatPoller might share one
-          cloud server today and move apart tomorrow, and the component diagram stays the same.
-          Show which machine runs which part in a separate deployment diagram.
+          It is tempting to draw servers in a component diagram, because the parts run on them. But
+          AlertService and SeatPoller might share one server today and move to two tomorrow, and the
+          component diagram would stay the same. So show machines in a deployment diagram.
+        delivery: calm, explaining
+        phrasing:
+          "stay the same": "<stress>stay the same</stress>"
+          "in a deployment diagram": "in a <emphasis>deployment</emphasis> diagram"
         source: "OMG, UML 2.5.1, §19 Deployments"
         step: Machines belong in a deployment diagram
         note: Components run on machines; draw that mapping in a deployment diagram.
@@ -556,9 +713,15 @@ scenes:
     cues:
       - id: sketch_errors
         say: >-
-          Back to the whiteboard sketch, where you can now name the mistakes. The HTTP library and
-          the shared code are code, not running parts. The arrows have no labels and no key, so nobody knows
-          whether they mean calls, messages, or data. And no box shows what it offers or needs.
+          Let's return to the whiteboard sketch and name its mistakes. The HTTP library and the
+          shared code are code, not running parts. The arrows have no labels and no key, so nobody
+          could tell that the poller sends news to the alert service through a queue. And no box
+          shows what it offers or needs.
+        delivery: calm, explaining
+        phrasing:
+          "not running parts": "not <stress>running</stress> parts"
+          "no labels": "<emphasis>no labels</emphasis>"
+        pause_after: 0.7
         source: >-
           Clements et al., Documenting Software Architectures, 2nd ed., §3.2.4: a poorly documented
           C&C diagram
@@ -567,19 +730,29 @@ scenes:
         visual: The team's whiteboard sketch again, with its unlabeled arrows and its code boxes.
       - id: swapped
         say: >-
-          Two more mistakes are common. Swapping ball and socket: the ball belongs on the part that
-          answers requests. And drawing an interface or a queue as its own box: an interface is a
-          ball or a socket on a component, and a queue that only carries messages is a connector.
-        step: Balls, sockets, and queues in their places
-        note: Ball → the part that answers · interface → ball or socket · queue → connector
+          Two more mistakes are common. One is putting the ball where the data ends up: seat counts
+          flow to the poller, but the poller asks, so it gets the socket. The other is drawing an
+          interface as a box of its own, when it belongs on a component as a ball or a socket.
+        delivery: calm, explaining
+        phrasing:
+          "the data ends up": "the <stress>data</stress> ends up"
+          "the poller asks": "the poller <emphasis>asks</emphasis>"
+        pause_after: 0.7
+        step: Balls and sockets in their places
+        note: Ball → the part that answers, even if data flows the other way · interface → ball or socket on a component
         visual: >-
           The complete UML diagram of the app: each ball on the part that answers requests, and the
-          queue drawn as a connector labeled «queue».
+          queue drawn as a connector labeled «queue». SeatPoller, which holds the SeatCounts socket,
+          is highlighted.
       - id: fixed
         say: >-
-          Here is the fixed version: six running parts, each service shown as a ball or a socket,
-          every connector's kind named, a key, and the two outside systems marked. Keep each
-          diagram to about seven components, and split a bigger system into several diagrams.
+          The fixed version shows only the six running parts, each service as a ball or a socket,
+          and every connector with its kind, plus a key and notes for the two outside systems. Keep
+          each diagram to about seven components, and split a bigger system into several diagrams.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "only the six": "<emphasis>only</emphasis> the six"
+          "about seven components": "about <stress>seven</stress> components"
         step: The fixed diagram
         note: Running parts only · balls and sockets · named kinds and a key · about seven components each
         visual: >-
@@ -590,13 +763,16 @@ scenes:
     label: "Apply it: push notifications"
     title: Add push notifications
     purpose: Extend the diagram before seeing an answer.
-    takeaway: A new outside service is a new component with its own interface; only the parts that use it change.
+    takeaway: A new outside service is a new component with its own interface; the parts that use it change, and so does any interface that carries a new user choice.
     cues:
       - id: task
         say: >-
-          Your turn. Students want push notifications as an option next to texts, sent through a
-          phone maker's push service. Which component do you add, what interface does it provide,
-          and which existing components change? Pause and sketch your answer before continuing.
+          Now it's your turn. Students want push notifications as an option next to texts, sent
+          through a phone maker's push service. Which component do you add, what interface does it
+          provide, and which existing components change? Pause the narration and sketch your answer.
+        delivery: conversational, curious
+        phrasing:
+          "which existing components": "which <stress>existing</stress> components"
         step: Plan the change
         note: New component? Its interface? Which existing parts change?
         visual: The complete diagram of the app. No answer is shown.
@@ -604,12 +780,16 @@ scenes:
         pause_after: 6
       - id: answer
         say: >-
-          Add PushGateway, an outside service that provides PushMessages. AlertService gets a new
-          PushMessages socket to hold that ball, and it changes to follow each student's choice.
-          StudentWeb changes to offer the choice, and AlertDB stores it. SeatPoller, the
-          registrar, and the text gateway stay the same.
+          You add PushGateway, an outside service that provides PushMessages, and AlertService gets
+          a new socket for that ball. StudentWeb changes too, because of the new choice: Watches now
+          carries whether a student wants texts or pushes, and AlertDB stores that choice.
+          SeatPoller, the registrar, and the text gateway stay the same.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "a new socket": "a <emphasis>new</emphasis> socket"
+          "stay the same": "<stress>stay the same</stress>"
         step: One new component, one new socket
-        note: New PushGateway · AlertService and StudentWeb change · AlertDB stores the choice
+        note: New PushGateway · new socket on AlertService · Watches carries the choice, so StudentWeb and AlertDB change
         visual: >-
           AlertService and its partners, with a new PushGateway, highlighted, whose PushMessages
           ball sits in a new socket on AlertService. StudentWeb, TextGateway, and AlertDB keep
@@ -623,18 +803,29 @@ scenes:
     cues:
       - id: recall_parts
         say: >-
-          To finish, recall the whole picture. A component is a running part you can replace,
-          drawn as a box with a two-tab icon. Interfaces are contracts: a ball offers a service, a
-          socket needs one, and an assembly connector snaps a matching ball into a socket.
+          To finish, let's connect the ideas. A component is a running part that you can replace,
+          because other parts see only its interfaces. A ball offers a service, and a socket needs
+          one, so any component with the same ball could fill that socket, and only the wiring would
+          change.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "see only its interfaces": "see <stress>only</stress> its interfaces"
+          "the same ball": "the <emphasis>same</emphasis> ball"
+        pause_after: 0.7
         step: Components and interfaces
-        note: Component → running, replaceable part · ball → offers · socket → needs
+        note: Component → running, replaceable part · ball → offers · socket → needs · same ball → swappable
         visual: Four cards summarize components, interfaces, connectors, and reading.
       - id: recall_reading
         say: >-
-          Connectors attach at ports and are labeled with their kind of interaction, and dashed
-          arrows show who needs whom. To read a component diagram, follow one request from part to
-          part. The summary quiz checks each idea on a new app.
+          Connectors attach at ports when a component has them, and each is labeled with its kind,
+          because the kind decides what happens when a part fails. Dashed arrows show who needs
+          whom. To understand a diagram, follow one request from part to part. The summary quiz uses
+          a campus shuttle app.
+        delivery: warm, encouraging
+        phrasing:
+          "the kind decides": "the <stress>kind</stress> decides"
+          "follow one request": "<emphasis>follow one request</emphasis>"
         step: Connectors and reading
-        note: Ports → where lines attach · labels → kinds · follow one request
+        note: Ports → where lines attach · labels → kinds, which decide failures · follow one request
         visual: The four summary cards remain on screen.
         pause_after: 3

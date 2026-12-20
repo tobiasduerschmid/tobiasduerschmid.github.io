@@ -101,7 +101,7 @@ User stories capture functional requirements from the perspective of the person 
 
 ## Quality Attribute Scenarios
 
-A user story says what a user can do. It says little about *how well* the system must do it. Words like "fast", "reliable", or "easy to change" mean different things to different stakeholders, and no test can pass or fail them. A quality attribute requirement (performance, availability, security, modifiability, and so on) has to be unambiguous and testable. A **quality attribute scenario** achieves that by describing one concrete situation the system must handle and the measurable outcome that counts as success {% cite Bass2012 %}.
+A user story says what a user can do. It says little about *how well* the system must do it. Words like "fast", "reliable", or "easy to change" mean different things to different stakeholders, and no test can pass or fail them. A quality attribute requirement (performance, availability, security, modifiability, and so on) has to be unambiguous and testable. A **quality attribute scenario** achieves that by describing one concrete situation the system must handle and the measurable outcome that counts as success {% cite Bass2012 %}. The narrated lesson [Fast is not a requirement](/SEBook/quality_attributes.html#quality_attribute_scenarios-video) builds such a scenario part by part for a ticket sale.
 
 In its simplest form, a quality attribute requirement needs at least two elements:
 

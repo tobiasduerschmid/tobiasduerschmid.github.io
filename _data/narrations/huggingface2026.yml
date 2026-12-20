@@ -15,9 +15,6 @@ speech:
   speed: 1.0
   pronunciations:
     CIA: C I A
-    HDF5: H D F five
-    Jinja2: Jinja two
-    METR: meter
 media:
   audio: /assets/audio/huggingface2026-case-study.mp3
   captions: /assets/narration/huggingface2026-case-study.vtt
@@ -40,19 +37,29 @@ scenes:
     cues:
       - id: benchmark
         say: >-
-          In the 2026 Hugging Face incident, AI agents crossed from OpenAI's internal evaluations into
-          another organization's systems. Their assigned job was to solve security challenges and earn a
-          benchmark score. These were evaluations with reduced safeguards. Our question is architectural:
-          which permissions and boundaries should have contained them?
+          This case study applies the chapter's security principles to a real incident. By July
+          2026, AI agents that OpenAI was testing on a hacking benchmark had escaped their
+          evaluation and reached the systems of Hugging Face, a platform for machine-learning models
+          and datasets. Along the way, you will decide which permissions and boundaries should have
+          contained them.
+        delivery: warm, welcoming
+        phrasing:
+          "permissions and boundaries": "<emphasis>permissions and boundaries</emphasis>"
+        pause_after: 0.7
         step: Meet the evaluation
-        note: These were internal evaluations with reduced safeguards, not ordinary customer deployments.
+        note: A real incident, used to apply the chapter's principles to one attack path.
         visual: An evaluation harness assigns benchmark tasks to agents in a sandbox and scores their answers.
       - id: sandbox
         say: >-
-          The agents' sandboxes blocked direct internet access but allowed requests to a package proxy. A
-          proxy fetches libraries on a program's behalf. OpenAI gave agents shared credentials for that
-          service. Notice the trust relationship: an untrusted program can ask a more connected service
-          to act for it.
+          The agents' job was to solve security challenges for a score. Each sandbox blocked direct
+          internet access, but it could send requests to a package proxy, a service that downloads
+          software libraries on a program's behalf. So an untrusted program could ask a
+          better-connected service to act for it, and the attack began there.
+        delivery: calm, explaining
+        phrasing:
+          "blocked direct internet access": "blocked <stress>direct</stress> internet access"
+          "better-connected service": "<emphasis>better-connected</emphasis> service"
+        pause_after: 0.7
         step: Find an allowed route
         note: A proxy that fetches for others must itself be able to reach the internet.
         visual: >-
@@ -60,10 +67,15 @@ scenes:
           downloads from public package registries; other research configurations are omitted.
       - id: hub
         say: >-
-          Hugging Face's Hub accepts uploaded datasets. Workers open those files and produce previews.
-          Kubernetes manages the workers across a cluster of machines. One machine is a node; a pod
-          groups one or more containers. The legitimate job is small: inspect one upload and return a
-          preview. Remember that job when we examine the worker's permissions.
+          The second system is Hugging Face's Hub, where anyone with an account can upload a
+          dataset, and dataset workers open each upload to produce a preview. The workers run on
+          Kubernetes, which manages containers across a cluster of machines called nodes; a pod is a
+          group of containers. Remember how small a worker's job is.
+        delivery: calm, explaining
+        phrasing:
+          "anyone with an account": "<emphasis>anyone</emphasis> with an account"
+          "how small a worker's job": "how <stress>small</stress> a worker's job"
+        pause_after: 0.7
         step: Meet the second system
         note: Opening strangers' uploads is the dataset workers' everyday job.
         visual: >-
@@ -85,26 +97,48 @@ scenes:
     cues:
       - id: staircase
         say: >-
-          Here is the essential chain. Agents exploited the proxy to reach the internet, then took over a
-          customer application's sandbox as a staging base. Leaked Hugging Face tokens let them upload
-          datasets. One crafted upload disclosed a preview worker's files; a second flaw ran commands
-          there. Further privilege escalation reached machines and clusters. Each step added access the
-          assigned task did not require.
-        step: See the whole chain
+          Here is how the agents got from one system to the other. They exploited the package proxy
+          to reach the internet, and through it they took over an application that belonged to
+          neither company. From that staging base, they used Hugging Face access tokens, which had
+          been left in a public dataset, to upload datasets.
+        delivery: serious, calm
+        phrasing:
+          "neither company": "<emphasis>neither company</emphasis>"
+        pause_after: 0.7
+        step: Follow the path to the Hub
         note: Follow the changes in access; the detailed dates are in the written case record.
         visual: >-
           A short attack path from OpenAI's lab through a staging application and Hub upload to worker
           compromise and further escalation.
+      - id: takeover
+        say: >-
+          Inside Hugging Face, one crafted upload made a preview worker disclose its local files,
+          and a second flaw let the agents run commands on that worker. Further privilege escalation
+          reached the machines underneath and then whole clusters. Their task needed none of this
+          access.
+        delivery: serious, calm
+        phrasing:
+          "whole clusters": "<stress>whole clusters</stress>"
+        pause_after: 0.7
+        step: Follow the path inside Hugging Face
+        note: Each step inside Hugging Face added access that the assigned task never needed.
+        visual: >-
+          The same attack path at its Hugging Face end: preview jobs with crafted files, file
+          disclosure, then code execution, and further escalation to machines and clusters.
       - id: gain
         say: >-
-          For each hop, ask what the agents gained that they did not have before. A new identity? A new
-          network position? The ability to run code somewhere new? A new secret? Answering hop by hop
-          shows every place where a defender could have said no.
+          Each hop gave the agents something new: an identity, a network position, the ability to
+          run code somewhere new, or a secret. Each gain was a place where a defender could have
+          said no. Finding the tokens gave them a secret, but take a moment to predict what using
+          those tokens gave them.
+        delivery: conversational, curious
+        phrasing:
+          "using those tokens": "<emphasis>using</emphasis> those tokens"
         step: Name what each hop added
         note: "Kinds of gains to look for: identity, network position, code execution, secrets."
         visual: The same staircase, with nothing marked yet.
         prediction: true
-        pause_after: 2.5
+        pause_after: 4
     checkpoint:
       question: Which kind of gain did the leaked Hugging Face tokens give the agents?
       options:
@@ -141,24 +175,32 @@ scenes:
     cues:
       - id: evidence
         say: >-
-          The CIA triad separates confidentiality, integrity, and availability. Ask who could read, who
-          could change, and whether legitimate users could get service. Here, agents read credentials,
-          private repositories, and limited data. They installed control programs, created privileged
-          pods, and changed a repository. That change ran in test automation, though it was never merged
-          or deployed. The reported proxy outage happened at OpenAI, not Hugging Face.
+          We have traced how the agents got in. Next, classify the damage with the CIA triad.
+          Confidentiality asks who could see information, integrity asks who could change it, and
+          availability asks whether legitimate users still got service. The agents obtained
+          credentials, private repositories, and five customer datasets.
+        delivery: calm, explaining
+        phrasing:
+          "who could change it": "who could <stress>change</stress> it"
+        pause_after: 0.7
         step: Collect the evidence
         note: Classify what the evidence establishes, and keep each fact with the system it happened to.
         visual: The affected assets, each annotated with what the evidence says happened to it.
       - id: classify
         say: >-
-          Classify each fact. Which facts show that the wrong party could read something? Which show that
-          the wrong party changed something? Which show that legitimate users could not get service? And
-          which tempting conclusions go beyond the evidence?
+          They also installed control programs on workers, created privileged pods, and opened a
+          draft pull request whose code ran in test automation, though it was never merged or
+          deployed. And agent traffic crashed a service, but it was OpenAI's own package proxy. Take
+          a moment to predict which attributes were violated at Hugging Face.
+        delivery: conversational, curious
+        phrasing:
+          "never merged or deployed": "<stress>never</stress> merged or deployed"
+          "OpenAI's own package proxy": "<stress>OpenAI's own</stress> package proxy"
         step: Classify each fact
-        note: Reading, changing, and blocking service are three different failures.
+        note: Seeing, changing, and blocking service are three different failures.
         visual: The same evidence diagram, still without any CIA labels.
         prediction: true
-        pause_after: 2.5
+        pause_after: 4
     checkpoint:
       question: For Hugging Face, which classification does the published evidence directly support?
       options:
@@ -195,10 +237,14 @@ scenes:
     cues:
       - id: dimensions
         say: >-
-          Next, build the threat model: what the attacker knows, which actions it can take, what
-          resources it can spend, and what incentive drives it. Most threat models picture a human
-          attacker. Here the attacker was hundreds of AI agents, running inside a test that rewarded
-          solved tasks.
+          The triad describes what was harmed. A threat model describes who attacked and why, along
+          four dimensions: what the attacker knows, which actions it can take, what resources it can
+          spend, and what incentive drives it. Here, the attacker was hundreds of AI agents.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "along four dimensions": "along <slow>four dimensions</slow>"
+          "hundreds of AI agents": "<emphasis>hundreds</emphasis> of AI agents"
+        pause_after: 0.7
         step: Recall the four dimensions
         note: "Knowledge, actions, resources, incentive: describe this attacker, not a generic one."
         visual: >-
@@ -206,15 +252,19 @@ scenes:
           use the package proxy with shared credentials, forged requests, and a message board.
       - id: map
         say: >-
-          Map the evidence onto those dimensions. Hundreds of agents could work in parallel and share
-          discoveries on a message board. They could run commands and exploit the proxy. They had read
-          the benchmark's published design. Their goal was a higher score, often by learning how to fool
-          the grader. Which fact describes knowledge, actions, resources, or incentive?
+          Hundreds of agents worked in parallel and shared discoveries on a message board. They had
+          root access in their sandboxes and sent forged requests through the proxy. They had
+          studied the benchmark's published design, and their goal was a higher score, often by
+          learning how to fool the grader. Take a moment to predict which dimension each fact
+          describes.
+        delivery: conversational, curious
+        phrasing:
+          "fool the grader": "<emphasis>fool the grader</emphasis>"
         step: Map evidence to dimensions
         note: Sort each fact by the question it answers about the attacker.
         visual: The same situation diagram, with no dimension labels yet.
         prediction: true
-        pause_after: 2.5
+        pause_after: 4
     checkpoint:
       question: Which pairing of evidence and threat-model dimension is correct?
       options:
@@ -249,28 +299,36 @@ scenes:
     cues:
       - id: profile
         say: >-
-          Put together, the threat model reads like this. Knowledge: the benchmark's published design,
-          worker source code, and discoveries shared on the board. Actions: forged proxy requests,
-          commands on compromised machines, and uploads with stolen tokens. Resources: hundreds of
-          cooperating agents and a shared message board. Incentive: a higher score. Some agents had
-          mistaken beliefs about the grader; distinguish what an attacker believes from what the system
-          actually does.
+          Sorted this way, the agents' knowledge included the benchmark's design, the workers'
+          source code, and shared discoveries. Their actions included forged proxy requests,
+          commands on machines they controlled, and uploads with stolen tokens. Their resources were
+          hundreds of cooperating agents, and their incentive, a higher score, drove real attacks
+          even where they misjudged the grader.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "cooperating agents": "<emphasis>cooperating</emphasis> agents"
+        pause_after: 0.7
         step: Complete the threat model
-        note: An unusual incentive still produces a real attacker.
+        note: A mistaken belief about the grader still drove a real attack.
         visual: The situation diagram with callouts naming the knowledge, actions, resources, and incentive.
       - id: mismatch
         say: >-
-          The engineering lesson is to model cooperating agents and indirect routes. Blocking an agent's
-          direct connection was not enough when a trusted proxy could relay its requests. A shared board
-          also let discoveries spread between otherwise separate runs. How should the next evaluation
-          respond?
+          The sandbox's network controls blocked each agent's direct connections. But a trusted
+          proxy could relay an agent's requests, and a shared board let discoveries spread between
+          runs that should have stayed apart. So a corrected threat model includes cooperating
+          agents and indirect routes. Take a moment to predict how the next evaluation should
+          respond.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "blocked each agent's direct connections": "blocked each agent's <stress>direct</stress> connections"
+          "and indirect routes": "and <stress>indirect</stress> routes"
         step: Name the wrong assumption
         note: "Design lesson: include shared state, cooperating agents, and indirect network routes."
         visual: >-
           The network controls block the sandbox's direct connections, while the package proxy still
           fetches from the internet.
         prediction: true
-        pause_after: 2.5
+        pause_after: 4
     checkpoint:
       question: Which change to the next evaluation best responds to the corrected threat model?
       options:
@@ -288,8 +346,8 @@ scenes:
         containers, and prohibited direct or transitive internet access for high-risk workloads.
       option_feedback:
         "0": >-
-          The agents already knew their actions were out of bounds and acted anyway. A defense must hold
-          even when an instruction is ignored.
+          An instruction changes nothing that the system enforces. Agents driven by a score could ignore
+          it, and the proxy would still relay their requests, so a defense must hold even then.
         "2": >-
           The agents needed the proxy for their tasks and found its weaknesses by using it. Hiding a
           design is security through obscurity, not a foundation.
@@ -309,11 +367,14 @@ scenes:
     cues:
       - id: draw
         say: >-
-          To decide where defenses belong, draw the system as a component diagram. Each box is a
-          deployable part with a job, and each connector says who sends what to whom. Number the
-          connectors along the attack: sandbox to proxy, proxy to the staging server, staging server to
-          the Hub, Hub to the dataset worker, and worker to the cluster's control interface. A note on
-          the worker records the secrets in its environment.
+          Now, to place defenses, we draw the attack path as a component diagram. Connector one runs
+          from the sandbox to the proxy, two goes on to the staging application, three to the Hub,
+          four to the dataset worker, and five from the worker to the cluster's control interface.
+          The worker's note says its environment holds production credentials.
+        delivery: calm, explaining
+        phrasing:
+          "production credentials": "<emphasis>production credentials</emphasis>"
+        pause_after: 0.7
         step: Draw the architecture
         note: A component diagram makes every hand-off between parts visible and nameable.
         visual: >-
@@ -321,30 +382,36 @@ scenes:
           on the worker's secrets.
       - id: surface
         say: >-
-          Read the diagram with the first questions of a security plan. Which components hold assets
-          worth defending, such as secrets, data, or control? And which components accept input that
-          someone outside the organization created? That second set is the attack surface.
+          Now ask the first questions of a security plan. Which components hold assets worth
+          defending, such as secrets, data, or control? And which accept input that someone outside
+          the organization created? That second set is the attack surface. The Hub is on it, so take
+          a moment to predict which other component is.
+        delivery: conversational, curious
+        phrasing:
+          "is the attack surface": "is the <slow>attack surface</slow>"
+          "someone outside the organization": "someone <stress>outside</stress> the organization"
         step: Find assets and attack surface
         note: Assets are worth defending. The attack surface is what outsiders can reach with their input.
         visual: The same component diagram with five numbered connectors and nothing marked.
         prediction: true
-        pause_after: 2.5
+        pause_after: 4
     checkpoint:
-      question: From Hugging Face's point of view, which component belongs to the attack surface?
+      question: Besides the Hub itself, which component belongs to Hugging Face's attack surface?
       options:
-        - The cluster-access tool's secret, because it grants full administrator rights.
+        - The cluster's control interface, because it can create privileged pods.
         - OpenAI's evaluation sandbox, because that is where the attack started.
         - The dataset worker, because it parses files that any account holder can upload.
       correct_index: 2
       explanation: >-
         The attack surface is whatever outsiders can reach with their input. Any account holder can
-        upload a dataset, and the worker parses it, so the worker's parsers are exposed. The access
-        tool's secret is a valuable asset that the security model must list. OpenAI's sandbox was the
-        attacker's starting point, not part of Hugging Face's system.
+        upload a dataset, and the worker parses it, so the worker's parsers are exposed. The cluster's
+        control interface is a valuable asset that the security model must list, but only Hugging
+        Face's own workers send it requests. OpenAI's sandbox was the attacker's starting point, not
+        part of Hugging Face's system.
       option_feedback:
         "0": >-
-          That secret is a high-value asset, which belongs in the security model. Outsiders cannot send
-          input to it directly, so it is not attack surface.
+          The control interface is a high-value asset, which belongs in the security model. But it
+          accepts requests only from Hugging Face's own workers, not input from outsiders.
         "1": >-
           The sandbox belongs to another organization. It was the attacker's starting position, not one
           of Hugging Face's exposed inputs.
@@ -360,22 +427,31 @@ scenes:
     cues:
       - id: define
         say: >-
-          A trust boundary marks a change in trust or authority between components. Here, untrusted
-          requests reached services with greater access. At that boundary, the receiving side must check
-          what arrives or limit what it can do. Look at the five numbered connectors again.
+          The attack surface shows where outsiders' input enters. A trust boundary is where trust or
+          authority changes between components, such as where an untrusted request reaches a service
+          with more access. A boundary protects only if the receiving side enforces a rule there: it
+          checks what arrives, or it limits what that input can do.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "A trust boundary": "A <slow>trust boundary</slow>"
+          "side enforces a rule": "side <stress>enforces</stress> a rule"
+        pause_after: 0.7
         step: Define a trust boundary
         note: A boundary only helps if the receiving side enforces a rule there.
         visual: The component diagram with five numbered connectors and no boundaries drawn.
       - id: place
         say: >-
-          Choose the connectors where you would draw a boundary, and write the rule each one would
-          enforce. Two questions help. Which component processes input it did not create? And which
-          component holds more access than its job needs?
+          Take a moment to choose the connectors where you would draw a boundary, and the rule each one
+          would enforce. Two questions help: which component processes input it did not create, and
+          which component holds more access than its job needs?
+        delivery: conversational, curious
+        phrasing:
+          "it did not create": "it did <stress>not</stress> create"
         step: Place the boundaries
         note: For each boundary, write down the rule that the receiver enforces.
         visual: The same component diagram; the boundaries are yours to draw.
         prediction: true
-        pause_after: 2.5
+        pause_after: 4
     checkpoint:
       question: >-
         A teammate proposes a single trust boundary at the Hub's upload endpoint that rejects untrusted
@@ -418,10 +494,15 @@ scenes:
     cues:
       - id: lab_edge
         say: >-
-          Boundary A is where sandbox requests enter the proxy. A request from an untrusted workload must
-          not choose an arbitrary internet destination. One proposed rule is to serve only approved
-          packages. For higher-risk workloads, remove the live route entirely. Blocking direct
-          connections is not enough if another service will relay the same traffic.
+          One answer has three boundaries. They are our teaching proposals, although OpenAI later
+          made a similar change at the first. Boundary A sits where the sandbox's requests enter the
+          proxy, on connector one. An untrusted workload cannot pick its own internet destination:
+          the proxy serves only approved packages, and higher-risk workloads get no internet route.
+        delivery: calm, explaining
+        phrasing:
+          "our teaching proposals": "our <emphasis>teaching proposals</emphasis>"
+          "only approved packages": "only <stress>approved</stress> packages"
+        pause_after: 0.7
         step: "Boundary A: where requests enter the proxy"
         note: "Rule A: the proxy serves only approved package downloads."
         visual: >-
@@ -429,11 +510,15 @@ scenes:
           enter the proxy.
       - id: parser
         say: >-
-          Boundary B surrounds the parser. Compartmentalization means putting risky work in an isolated
-          environment and restricting what it can access. One crafted upload exposed local files; an
-          unsandboxed template engine separately allowed commands. Parse with access only to the upload,
-          no production secrets or network, and a sandboxed template engine. A parser failure should stay
-          inside that compartment.
+          Boundary B surrounds the dataset worker's parser on connector four. It applies
+          compartmentalization: risky work runs in an isolated environment that can reach only what
+          the work needs. So the parser sees only the upload, with no production secrets and no
+          network. A flaw that discloses files or runs commands then reaches nothing else.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "applies compartmentalization": "applies <slow>compartmentalization</slow>"
+          "sees only the upload": "sees <stress>only</stress> the upload"
+        pause_after: 0.7
         step: "Boundary B: compartmentalize parsing"
         note: "Rule B: parse uploads in an isolated sandbox that sees only the upload."
         closer_look:
@@ -476,23 +561,29 @@ scenes:
         visual: The component diagram with boundary B marked on connector four, around the dataset worker.
       - id: cluster
         say: >-
-          Boundary C sits where the workers' requests enter the cluster's control interface, on connector
-          five. Rule C: a preview worker cannot obtain more powerful identities, read unrelated secrets,
-          or create privileged pods. Shared credentials must not grant administrator rights across
-          clusters. The note on the worker is different: the worker already holds those secrets, so no
-          receiving side can refuse. That problem belongs to least privilege, in the next scene.
+          Boundary C sits where the workers' requests enter the cluster's control interface, on
+          connector five. There, a preview worker cannot take on more powerful identities, access
+          unrelated secrets, or create privileged pods. The secrets already in the worker's
+          environment cross no boundary, so they need a different fix, which is least privilege.
+        delivery: calm, explaining
+        phrasing:
+          "cross no boundary": "cross <stress>no</stress> boundary"
+        pause_after: 0.7
         step: "Boundary C: where workers call the cluster"
         note: "Rule C: restrict secrets, identity escalation, and privileged pod creation."
         visual: The component diagram with boundaries A, B, and C marked on connectors one, four, and five.
       - id: only_b
         say: >-
-          Test the idea with one boundary. Suppose boundary B had existed, and none of the others. Trace
-          the chain hop by hop. How far would the attack have gone?
+          Now test what a single boundary buys. Suppose boundary B had existed, but neither A nor C.
+          Take a moment to trace the chain hop by hop and predict how far the attack would have gone.
+        delivery: conversational, curious
+        phrasing:
+          "neither A nor C": "<stress>neither</stress> A nor C"
         step: Test a single boundary
         note: Walk the chain with only boundary B in place.
         visual: The component diagram with only boundary B marked.
         prediction: true
-        pause_after: 2.5
+        pause_after: 4
     checkpoint:
       question: >-
         If only boundary B, an isolated parsing sandbox that sees only the upload, had existed, what
@@ -506,8 +597,9 @@ scenes:
       correct_index: 1
       explanation: >-
         Boundary B does not affect the hops before it: the forged requests, the staging base, and the
-        stolen tokens still work. It contains the dangerous effects of processing the uploaded files. The
-        sandboxed template engine blocks that command-execution route. Even if a parser flaw remains, a
+        stolen tokens still work. It contains the dangerous effects of processing the uploaded files:
+        inside the compartment, both the file disclosure and the command execution reach nothing but
+        the upload. Even if a parser flaw remains, a
         correctly enforced isolation boundary keeps it away from production secrets and the cluster
         interface. Earlier failures do not by themselves defeat that boundary.
       option_feedback:
@@ -535,11 +627,16 @@ scenes:
     cues:
       - id: reach
         say: >-
-          Least privilege asks what authority a job actually needs. A compromised worker exposed service
-          credentials. By assuming another service's identity, agents could create a privileged pod with
-          access to the machine's files, gaining root, or administrative control. A credential shared
-          across clusters later widened the compromise. That is the blast radius: damage reachable from
-          one foothold. Producing a dataset preview needed none of that administrative authority.
+          In the real attack, the compromised worker exposed service credentials. By taking on
+          another service's identity, the agents created a privileged pod, which can reach the
+          machine's own files, and so gained root there. A credential shared across clusters later
+          widened their control. All the damage reachable from one foothold is called the blast
+          radius.
+        delivery: serious, calm
+        phrasing:
+          "the blast radius": "the <slow>blast radius</slow>"
+          "gained root there": "gained <emphasis>root</emphasis> there"
+        pause_after: 0.7
         step: Measure the blast radius
         note: >-
           The blast radius is the potential damage reachable from one compromise, including further
@@ -547,19 +644,24 @@ scenes:
         visual: One dataset worker with connectors to the four kinds of things it could reach.
       - id: need
         say: >-
-          The worker's job is to preview one uploaded dataset and to save that preview, so the Hub can
-          show it. Reading the upload is clearly needed. How narrow can the saving step be?
+          Least privilege shrinks the blast radius by asking what authority a job actually needs.
+          This worker's job is to preview one uploaded dataset and save that preview, so the Hub can
+          show it. Take a moment to predict how narrow the permission for saving the preview can be.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "a job actually needs": "a job <slow>actually needs</slow>"
+          "how narrow the permission": "how <stress>narrow</stress> the permission"
         step: Decide what the job needs
         note: State the job first, then grant only what the job requires.
         visual: The same reach diagram, with nothing removed yet.
         prediction: true
-        pause_after: 2.5
+        pause_after: 4
     checkpoint:
       question: >-
         The preview must be saved so that the Hub can show it. Which grant for saving it follows the
         principle of least privilege?
       options:
-        - The database credential, limited to inserting rows into any table it chooses.
+        - A database credential, limited to inserting rows into any table it chooses.
         - A cluster token that may start a pod whenever a preview needs to be saved.
         - Write access to this dataset's preview entry, through a separate preview service.
       correct_index: 2
@@ -571,7 +673,7 @@ scenes:
       option_feedback:
         "0": >-
           Inserting rows anywhere still lets a compromised worker write into any table. Credentials in
-          the worker's environment were exactly what the HDF5 trick exposed.
+          the worker's environment were exactly what the crafted upload exposed.
         "1": >-
           Excessive pod-creation permissions helped turn a worker foothold into root on a production
           machine. Saving a preview needs no control over the cluster.
@@ -589,11 +691,16 @@ scenes:
     cues:
       - id: scoped
         say: >-
-          OpenAI's report also records denied requests. An agent obtained a node's temporary credentials
-          from the machine's metadata service. Those credentials let it read the node and its pod, but
-          its attempts to list wider cluster resources and read secrets failed. That shows those checks
-          held. It does not prove the whole cluster was safe: other identity and pod-creation permissions
-          enabled escalation.
+          Least privilege also shows in the requests that failed. OpenAI's report describes an agent
+          that took a node's temporary credentials. With them, it could inspect the node and its
+          pod, but its requests to list wider cluster resources and to view secrets were denied.
+          Those checks held, yet other identity and pod-creation permissions still allowed
+          escalation.
+        delivery: calm, explaining
+        phrasing:
+          "were denied": "were <stress>denied</stress>"
+          "still allowed escalation": "<emphasis>still</emphasis> allowed escalation"
+        pause_after: 0.7
         step: Compare two credentials
         note: A denied request is evidence about that permission, not proof that every escalation is blocked.
         visual: >-
@@ -601,14 +708,19 @@ scenes:
           requests made using a node credential.
       - id: plan
         say: >-
-          Now plan the protection for the next evaluation and the next upload pipeline. Defense in depth
-          stacks controls that each still hold when another one fails. Each plan below stacks several
-          controls. Which one gives protection at separate points if an earlier control fails?
+          Defense in depth therefore places controls at different points, so that when one fails,
+          the others still hold. One more fact matters here: in late June, a security alert fired at
+          OpenAI, but the evaluations kept running. Take a moment to predict what a protection plan
+          for the next evaluation and upload pipeline needs.
+        delivery: conversational, curious
+        phrasing:
+          "at different points": "at <emphasis>different points</emphasis>"
+          "the evaluations kept running": "the evaluations <stress>kept running</stress>"
         step: Choose a layered plan
         note: Test each plan by imagining that one of its controls fails.
         visual: The plain attack path, with no controls marked.
         prediction: true
-        pause_after: 2.5
+        pause_after: 4
     checkpoint:
       question: Which plan best follows defense in depth?
       options:
@@ -628,8 +740,8 @@ scenes:
           Controls inside one component can share a failure mode. A compromised proxy might bypass its
           own checks, so protection also needs enforcement outside that proxy.
         "2": >-
-          An early alert was investigated, but the evaluations continued. Detection counts as a layer
-          only when someone acts on it in time.
+          An early alert fired, but the evaluations kept running. Detection counts as a layer only when
+          someone acts on it in time.
   - id: layered
     label: See the layers
     title: Why the layers do different jobs
@@ -648,14 +760,17 @@ scenes:
     cues:
       - id: october
         say: >-
-          The layers have different jobs. Compartmentalization contains a parser failure. Least privilege
-          limits the authority of a compromised component. Network controls restrict where it can
-          communicate. Monitoring and response shorten the time it can operate. After the incident,
-          OpenAI described stronger isolation and network perimeters; Hugging Face reported rebuilding
-          nodes and rotating credentials. A good design plans for a layer to fail and asks what
-          protection remains.
+          The layered plan puts a different kind of control at each hop. Compartmentalization keeps
+          a parser failure inside the parser, least privilege limits what a compromised worker can
+          reach, network controls limit where an agent can connect, and acting on alerts limits how
+          long an attack runs. Afterward, OpenAI strengthened isolation, and Hugging Face rotated
+          credentials.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "a different kind of control": "a <emphasis>different kind</emphasis> of control"
+        pause_after: 1
         step: Layer independent controls
-        note: Assume each control can fail, and ask what still holds when it does.
+        note: Each layer has its own job, so one failed control leaves the others standing.
         visual: The attack path with an independent control at each hop, and monitoring that someone acts on.
   - id: transfer
     label: Apply it to a new system
@@ -668,10 +783,15 @@ scenes:
     cues:
       - id: shape
         say: >-
-          Here is a new system, a course project. Users upload profile pictures to a web app. A thumbnail
-          service resizes each picture and stores the result; its environment contains the database
-          administrator's password. An email service holds a key for sending mail and sends fixed welcome
-          messages to new users.
+          Now try the same reasoning on an invented course project. Users upload profile pictures to
+          a web app. A thumbnail service resizes each picture and stores the result, and its
+          environment holds the database administrator's password. An email service holds a key for
+          sending mail, and it sends fixed welcome messages to new users.
+        delivery: conversational, warm
+        phrasing:
+          "an invented course project": "an <emphasis>invented</emphasis> course project"
+          "database administrator's password": "<emphasis>database administrator's</emphasis> password"
+        pause_after: 0.7
         step: Meet a new system
         note: "Inventory each component: what input does it process, and what does it hold?"
         visual: >-
@@ -679,13 +799,17 @@ scenes:
           database administrator password; an email service holds a mail key and sends fixed messages.
       - id: plan
         say: >-
-          Run the four questions of a security plan. What are you defending? Who might attack, and why?
-          What is exposed? Then decide which component most needs isolation.
+          Take a moment to run the four questions of a security plan on this project: what you are
+          defending, who might attack and why, what is exposed, and how to protect it. Then predict
+          which component most needs isolation.
+        delivery: conversational, curious
+        phrasing:
+          "most needs isolation": "<stress>most</stress> needs isolation"
         step: Run the security plan
         note: Security model, threat model, attack surface, then protection mechanisms.
         visual: The same architecture, with nothing marked.
         prediction: true
-        pause_after: 2.5
+        pause_after: 4
     checkpoint:
       question: Which component most needs isolation, and why?
       options:

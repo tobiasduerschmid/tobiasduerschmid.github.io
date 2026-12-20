@@ -3,7 +3,8 @@
   'use strict';
 
   const { SongKit, Timeline } = window;
-  const assetRoot = new URL('../../assets/video-narration/studio-demo/', document.currentScript.src);
+  const script = new URL(document.currentScript.src);
+  const assetRoot = new URL('../../assets/video-narration/studio-demo/', script);
   const story = JSON.parse(document.getElementById('narration-storyboard').textContent);
 
   // The recording fills the canvas. No illustrative backdrop or substitute interface is drawn.
@@ -23,7 +24,8 @@
       const frame = kit.el('div', 'studio-demo-shot', layers.content);
       const screenshot = kit.el('img', '', frame);
       screenshot.alt = '';
-      screenshot.src = new URL(`${image}.png`, assetRoot).href;
+      // The script's version query follows the footage, so a recaptured screen never comes from a browser's cache.
+      screenshot.src = new URL(`${image}.png${script.search}`, assetRoot).href;
 
       // Keep the last stable shot underneath until the following crop is opaque.
       if (index) {

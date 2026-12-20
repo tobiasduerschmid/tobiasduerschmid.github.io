@@ -1,149 +1,161 @@
 WEBVTT
 
 intro-1
-00:00:00.000 --> 00:00:09.470
-Imagine you are building the companion dog in a video game. The dog is following the player, and the player throws a ball. The dog sprints after it.
+00:00:00.000 --> 00:00:15.580
+This lesson is about the State pattern, a design for objects whose behavior depends on their state. Our example is a video game's companion dog. The dog is following the player, and the player throws a ball, so the dog sprints after it.
 
 intro-2
-00:00:09.470 --> 00:00:23.640
-Later, after two rounds of fetch, the dog is out of energy and naps. The player throws again, and the dog keeps snoring. Same input, different reaction: the reaction depends on the dog's current state.
+00:00:15.580 --> 00:00:31.120
+Later, after two rounds of fetch, the dog is out of energy and naps. The player throws again, and this time the dog keeps snoring. So the same input gets a different reaction, because the reaction depends on the dog's current state.
 
 intro-3
-00:00:23.640 --> 00:00:53.370
-Design patterns capture proven solutions to problems like this one. Every pattern description has the same backbone. The context is the situation in which a problem recurs. The problem states what makes it hard. The solution describes abstract roles and how they collaborate. And the consequences state what the solution costs and buys. We will learn the State pattern in exactly that order. Choose a code language above; the explanation is the same in every language.
+00:00:31.120 --> 00:00:45.700
+You have probably written such code with if statements that check a mode in every method. By the end of this lesson, you will be able to replace those checks with state classes, and to judge when that change is worth its extra classes.
+
+intro-4
+00:00:45.700 --> 00:01:08.000
+Like every design pattern, State is described in four parts. The context is the situation in which a problem recurs, and the problem says what makes it hard. The solution describes roles and how they collaborate, and the consequences say what it buys and what it costs. This lesson follows that order.
 
 context-1
-00:00:53.370 --> 00:01:12.740
-First, the context. The State pattern applies when an object's behavior depends on its state, and that state changes at runtime. A UML state machine diagram shows such an object. Rounded boxes are states, arrows are transitions labeled with events, and a new dog starts in Following.
+00:01:08.000 --> 00:01:28.160
+Let's begin with the context. The State pattern applies when an object's behavior depends on its state, and that state changes while the program runs. In this UML state machine diagram, each rounded box is a state, each arrow is a transition labeled with its event, and a new dog starts in Following.
 
 context-2
-00:01:12.740 --> 00:01:28.770
-Throwing a ball moves the dog to Fetching. On the next game tick, a guard in square brackets decides the transition: with energy left, the dog returns to Following; with no energy left, it naps. A whistle wakes a napping dog.
+00:01:28.160 --> 00:01:45.811
+Throwing a ball moves the dog to Fetching. On the next game tick, a condition in square brackets, called a guard, decides the transition: with energy left, the dog returns to Following, and with no energy left, it naps. A whistle wakes a napping dog.
 
 context-3
-00:01:28.770 --> 00:01:51.640
-Two more signs place us in this context. Several operations, not just one, react differently in each state. And new states keep arriving, as designers add swimming, guarding, or begging. One warning about words: the pattern also names one of its roles Context. The pattern's context is a situation; the Context role is an object.
+00:01:45.811 --> 00:02:06.751
+Two more signs place us in this context. Several operations react differently in each state, and new states keep arriving. One word needs care here, because the pattern also has a role called Context. The pattern's context is a situation, while the Context role is an object.
 
 problem-1
-00:01:51.640 --> 00:02:06.890
-Now the problem. Here is a direct implementation. The dog stores its mode as a value, and throwBall checks it: a following dog starts to fetch, a fetching dog keeps chasing the first ball, and a napping dog keeps snoring.
+00:02:06.751 --> 00:02:27.251
+Now let's see the problem in code, beside a table with one row per state and one column per input. The direct design stores the dog's mode as a value, and throwBall checks it: a following dog starts to fetch, a fetching dog keeps chasing the first ball, and a napping dog keeps snoring.
 
 problem-2
-00:02:06.890 --> 00:02:13.760
-Whistle repeats the same three-way check with different reactions, and only its napping branch changes the mode.
+00:02:27.251 --> 00:02:37.711
+The whistle method repeats the same three-way check with different reactions. Only its napping branch changes the mode, because a whistle wakes a sleeping dog.
 
 problem-3
-00:02:13.760 --> 00:02:30.010
-Tick repeats the check a third time. Notice the shape: in the table of reactions, each method is one column, and every mode appears in every column. The rules for one state, a single row of the table, are scattered across all three methods.
+00:02:37.711 --> 00:02:54.231
+The tick method repeats the check a third time. In the table, each method is one column, and every mode appears in every column. So the rules for one state, a single row of the table, are scattered across all three methods.
 
 problem-4
-00:02:30.010 --> 00:02:51.090
-Your team wants a zoomies mode: after a nap, the dog sometimes races around in circles. Before continuing, predict which methods you must edit, and what the dog does if someone forgets one of them. Pause here if you want more thinking time.
+00:02:54.231 --> 00:03:11.231
+Suppose your team adds a zoomies mode, in which the dog races in circles after a nap. Take a moment to predict which methods you must edit, and what the dog does if someone forgets one.
 
 problem-5
-00:02:51.090 --> 00:03:25.270
-Every method changes, and the else branches are a trap: each one treats an unknown mode as napping, so a forgotten branch makes a dog with the zoomies snore. That is the problem in pattern terms: how can an object change its behavior when its state changes, without scattering state checks through every operation? The forces: keep each state's rules together, make transitions explicit, add states without editing every operation, and avoid classes that do not pay for themselves.
+00:03:11.231 --> 00:03:25.851
+Every method changes, and the else branches are a trap: each one treats an unknown mode as napping. So if someone forgets the zoomies branch in tick, a dog with the zoomies snores, and nothing reports the mistake.
+
+problem-6
+00:03:25.851 --> 00:03:51.031
+So here is the problem: how can an object change its behavior when its state changes, without scattering state checks through every operation? A good solution balances four demands, called forces: keep each state's rules together, make transitions explicit, add states easily, and avoid classes that do not pay for themselves.
 
 solution-1
-00:03:25.270 --> 00:03:48.740
-The solution: represent each state as an object, and let the object whose behavior changes delegate to its current state object. A pattern describes its solution with abstract roles, not concrete classes. The Context role is the object clients use. It holds exactly one current state and forwards every state-dependent request to it.
+00:03:51.031 --> 00:04:12.191
+So far, one state's rules are spread across every method. The solution gives each state its own object, and the dog forwards each request to its current state object. Patterns describe this with roles, not classes. The Context role is the object that clients use, and it holds exactly one current state.
 
 solution-2
-00:03:48.740 --> 00:04:01.670
-The State role is an interface with one operation for each request that the Context forwards. The Context passes itself along, so a state object can read the Context's data or change its state.
+00:04:12.191 --> 00:04:26.791
+The State role is an interface with one operation for each request that the Context forwards. The Context passes itself along with each request, so a state object can use the Context's data or change its state.
 
 solution-3
-00:04:01.670 --> 00:04:21.380
-The ConcreteState role implements those operations for one state. To make a transition, a ConcreteState calls the Context's setState with the next state object. The dashed arrow with a hollow triangle shows that a ConcreteState fulfills the State interface. Many classes can play this one role.
+00:04:26.791 --> 00:04:45.811
+The ConcreteState role implements those operations for one particular state. To make a transition, it can call the Context's setState with the next state object. The dashed arrow with a hollow triangle shows that ConcreteState implements State, and many classes can play this role.
 
 solution-4
-00:04:21.380 --> 00:04:38.710
-Roles let you recognize the pattern in any code. In our game, Dog will play Context, DogState plays State, and Following, Fetching, and Napping play ConcreteState. To the player, the dog seems to change its class, yet only one reference changes.
+00:04:45.811 --> 00:05:07.891
+Because roles are abstract, you can recognize the pattern in any code. In our game, Dog plays Context, DogState plays State, and Following, Fetching, and Napping each play ConcreteState. From outside, the dog seems to change its class, but inside, only one reference changes.
 
 state_role-1
-00:04:38.710 --> 00:04:54.720
-Now the solution in code, one role at a time. DogState plays the State role. It declares one operation for each input: throwBall, whistle, and tick. Each receives the dog and returns its reaction, which the game can animate.
+00:05:07.891 --> 00:05:23.251
+Now let's build these roles in code, starting with State. DogState declares one operation for each input: throwBall, whistle, and tick. Each receives the dog and returns its reaction, which the game can animate.
 
 state_role-2
-00:04:54.720 --> 00:05:11.910
-Every Concrete State must implement all three operations. Java, C++, and TypeScript check this when compiling, and Python refuses to create a state object with a missing operation. The else branches, by contrast, silently accepted any mode.
+00:05:23.251 --> 00:05:42.611
+Every Concrete State must implement all three. Java, C++, and TypeScript check this when they compile, and Python refuses to create a state object that is missing one. That closes the trap of the else branches, which silently accepted any mode.
 
 context_role-1
-00:05:11.910 --> 00:05:22.880
-Dog plays the Context role. It keeps the data that belongs to the dog, its energy, and a reference to its current state object, initially the shared Following object.
+00:05:42.611 --> 00:05:56.051
+Next comes Dog, which plays the Context role. It keeps two things: its energy, which belongs to this one dog, and a reference to its current state object, which starts out as the Following object.
 
 context_role-2
-00:05:22.880 --> 00:05:34.870
-Each request is now a single line that forwards the call to the current state, passing the dog along. No mode check is left, and the Context no longer knows what a whistle means in any state.
+00:05:56.051 --> 00:06:09.431
+Each request is now a single line that forwards the call to the current state and passes the dog along. No mode check is left, so the Context no longer knows what a whistle means in any state.
 
 context_role-3
-00:05:34.870 --> 00:05:46.600
-setState replaces the current state object. Concrete States call it to make transitions, while clients only send inputs. A transition is one assignment of one reference.
+00:06:09.431 --> 00:06:25.251
+The last method, setState, replaces the current state object. The Concrete States call it to make transitions, while clients only send inputs. A transition is nothing more than assigning one reference.
 
 concrete_roles-1
-00:05:46.600 --> 00:06:08.850
-Following, Fetching, and Napping each play the ConcreteState role. Following collects every following branch from the old methods: a throw switches to the shared Fetching object, while a whistle and a tick only animate. It is one row of the table. Moving the branches one method at a time, with tests after each move, keeps every reaction the same.
+00:06:25.251 --> 00:06:41.931
+Three classes play the ConcreteState role. The Following class takes the branch for a following dog from every old method, so it is one row of the table: a throw switches the dog to the Fetching object, and a whistle or a tick only returns a reaction.
 
 concrete_roles-2
-00:06:08.850 --> 00:06:22.300
-Fetching ignores throws and whistles. Its tick spends one energy and then calls setState with Napping or Following. That energy check is a guard on data, not a state check, so it rightly stays.
+00:06:41.931 --> 00:07:01.451
+Fetching ignores throws and whistles. Its tick spends one energy and calls setState with Napping or Following. You might expect the pattern to remove every if statement, but this one tests the dog's energy, a number, not which state the dog is in. So it stays, like the guard in the diagram.
 
 concrete_roles-3
-00:06:22.300 --> 00:06:32.110
-Napping snores through throws and ticks, and its whistle restores the energy and returns to Following. Each transition now sits in the state it leaves.
+00:07:01.451 --> 00:07:13.331
+Napping snores through throws and ticks, and its whistle restores the dog's energy and switches back to Following. Notice that every transition now sits in the class of the state it leaves.
 
 concrete_roles-4
-00:06:32.110 --> 00:06:54.180
-These state objects store no data of their own, because the energy lives in the dog. So every dog can share one object per state, as the marked lines show. Creating a new state object on each transition would also work. Sharing is safe only while states stay stateless, which is also why each operation receives the dog as a parameter.
+00:07:13.331 --> 00:07:32.451
+None of these state objects stores data of its own, because the energy belongs to the dog. So all dogs can share one object per state. But sharing is safe only while the state objects hold no data, and that is also why each operation receives the dog.
 
 collaborations-1
-00:06:54.180 --> 00:07:12.690
-A solution also describes how its roles collaborate at runtime. The game creates a dog, and the player throws a ball. The sequence diagram shows the delegation: Dog forwards throwBall to the Following object, which calls setState with the Fetching object and answers: runs after the ball.
+00:07:32.451 --> 00:07:49.151
+Now a UML sequence diagram shows how the roles collaborate at runtime. The player throws a ball. Dog forwards throwBall to the Following object, which calls setState with the Fetching object and returns its reaction: the dog runs after the ball.
 
 collaborations-2
-00:07:12.690 --> 00:07:28.550
-The player throws a second ball, exactly as before. Predict which object answers, and what the dog does. Pause the narration if you want more thinking time.
+00:07:49.151 --> 00:08:03.991
+Next, the player throws a second ball, with exactly the same call. Take a moment to predict which object answers it, and what the dog does.
 
 collaborations-3
-00:07:28.550 --> 00:07:41.960
-This time Dog forwards throwBall to the Fetching object, which changes nothing and answers: keeps chasing the first ball. The same call reached a different object, and the client never asked which state the dog was in.
+00:08:03.991 --> 00:08:20.211
+This time, Dog forwards throwBall to the Fetching object, its new current state. Fetching changes nothing, and the dog keeps chasing the first ball. The same call reached a different object, and the game never asked which state the dog was in.
 
 collaborations-4
-00:07:41.960 --> 00:07:58.510
-On the next tick, Fetching spends one energy and, with energy left, calls setState with the Following object. Three collaborations define the pattern: the Context delegates, the Context passes itself along, and the current state decides what comes next.
+00:08:20.211 --> 00:08:39.771
+On the next tick, Fetching spends one energy and, with energy left, calls setState with the Following object. This trace shows the three collaborations of our design: the Context delegates, it passes itself along, and the current state picks the next one.
 
 consequences-1
-00:07:58.510 --> 00:08:16.220
-Finally, the consequences, which every pattern description must state. The first benefit: State localizes state-specific behavior. Each state's reactions live in one class, so adding a state means writing one class and editing only the transitions that lead into it.
+00:08:39.771 --> 00:08:56.051
+The last part is the consequences. The first benefit is that State localizes state-specific behavior. Each state's reactions sit in one class, so adding a state means writing one class and changing only the transitions that enter it.
 
 consequences-2
-00:08:16.220 --> 00:08:33.390
-The second benefit: transitions become explicit. Each one is a named call in the state it leaves, and switching states replaces one reference, so the object never holds half of an old state and half of a new one. Stateless state objects can even be shared.
+00:08:56.051 --> 00:09:12.571
+The second benefit is that transitions become explicit. Each one is a named call in the state it leaves. And since the whole state is one reference, a transition never leaves the dog half changed, as can happen when a state spans several fields.
 
 consequences-3
-00:08:33.390 --> 00:08:56.000
-The liabilities: more classes, with transitions spread across them, so states depend on their successors and no single class shows the whole lifecycle. Keep the state machine diagram as the map. And a new request, such as feeding a treat, must be added to the interface and to every state. State is a bet that states will change more often than requests.
+00:09:12.571 --> 00:09:34.991
+But the pattern has costs. It adds classes and spreads transitions across them, so states depend on their successors. And a new request, such as feeding a treat, must be added to the interface and to every state, where the first design needed one new method. State bets that states change more often than requests.
 
 applicability-1
-00:08:56.000 --> 00:09:11.430
-Consequences tell us when a pattern pays off, so revisit the context. State fits when several states have distinct behavior across several requests and new states keep arriving, as with game characters that gain swimming, guarding, or fleeing.
+00:09:34.991 --> 00:09:49.651
+Knowing these costs, let's revisit the context. State fits when several states behave differently across several requests and new states keep arriving, as with game characters that keep gaining abilities like swimming or fleeing.
 
 applicability-2
-00:09:11.430 --> 00:09:36.560
-With a few stable states, conditionals can be clearer, especially an enum with switches that your compiler or type checker can prove exhaustive. Try simpler refactorings first, such as extracting a method. If states differ only in where they go next, a transition table may be simpler. And if effects can stack, such as soaked and sleepy at once, one current state cannot represent them.
+00:09:49.651 --> 00:10:08.991
+With a few stable states, an enum switch can be clearer, because your compiler or type checker can report a missing case. If states differ only in where they go next, a transition table is simpler. And if effects stack, like soaked and sleepy at once, one current state cannot hold them.
 
 applicability-3
-00:09:36.560 --> 00:09:51.810
-State and Strategy share the same structure, a Context delegating through an interface, but their contexts differ. A client chooses a Strategy, while State objects replace one another as events occur, usually without the client noticing.
+00:10:08.991 --> 00:10:28.891
+Finally, the Strategy pattern has the same structure but a different intent. A strategy is an interchangeable algorithm, such as a route finder, that a client usually picks. A state is a stage in the object's life, and states replace one another as events occur.
 
 transfer-1
-00:09:51.810 --> 00:10:17.550
-One last design check. A whistle should now wake a napping dog into the zoomies. A dog with the zoomies races one lap on its next tick and then follows. It chases a thrown ball at once and ignores whistles. Which class do you add, and which existing code changes? Explain your answer before continuing.
+00:10:28.891 --> 00:10:54.931
+Let's return to the zoomies from the problem. From now on, a whistle wakes a napping dog into the zoomies. In the zoomies, the dog races one lap on its next tick, then switches to Following. It chases any thrown ball and ignores whistles. Take a moment to predict the new class and every existing line that changes.
 
 transfer-2
-00:10:17.550 --> 00:10:37.360
-Add a Zoomies class that plays the ConcreteState role with all three reactions. The only existing line that changes is the transition into it: Napping's whistle now calls setState with the Zoomies object. DogState, Dog, Following, and Fetching stay unchanged, because no new request was needed.
+00:10:54.931 --> 00:11:16.611
+You add one Zoomies class that plays ConcreteState with all three reactions, and one shared Zoomies object. The only existing line that changes is the transition into it: Napping's whistle now calls setState with the Zoomies object. Nothing else changes, because no request was added.
 
 summary-1
-00:10:37.360 --> 00:11:16.430
-To finish, recall the whole pattern. Context: one object's behavior in several operations depends on a state that changes at runtime. Problem: state checks scattered through every operation. Solution: a Context delegates to its current State object, and each Concrete State implements one state and chooses the next. Consequences: localized states and explicit transitions, at the cost of more classes, spread transitions, and costly new requests. The summary quiz checks each part on a new example. Bring this mental model to every pattern you learn.
+00:11:16.611 --> 00:11:38.711
+To finish, let's connect the four parts. The context is a situation in which an object's behavior depends on a state that changes at runtime, and the problem is state checks scattered through every operation. So the solution lets a Context delegate to its current State object, and here each Concrete State picks the next.
+
+summary-2
+00:11:38.711 --> 00:11:56.411
+Its consequences are localized states and explicit transitions, at the cost of more classes and expensive new requests. The summary quiz checks each part on a new example. And with your next pattern, look for the same four parts.

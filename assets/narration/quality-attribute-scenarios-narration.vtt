@@ -1,0 +1,185 @@
+WEBVTT
+
+presale-1
+00:00:00.000 --> 00:00:18.800
+So far, you have probably written requirements as user stories, which describe what a system should do. This lesson is about requirements for how well a system does it. These are harder to write, and they shape a system's architecture. By the end, you will be able to write one that a test can check.
+
+presale-2
+00:00:18.800 --> 00:00:37.880
+Let's start with a real case. When Ticketmaster opened the presale for Taylor Swift's Eras Tour, fans who had received a presale code joined an online queue. Some of them waited a long time. And some fans who finally had seats in their cart lost those seats when the validation of their code failed.
+
+presale-3
+00:00:37.880 --> 00:00:58.420
+Ticketmaster had invited about one and a half million fans. However, bots and fans without a code arrived as well, and the site received three and a half billion requests, four times its previous peak. The company says that about fifteen percent of interactions had issues. So what exactly went wrong?
+
+presale-4
+00:00:58.420 --> 00:01:13.180
+No feature was missing. The queue, the seat map, the cart, and the checkout all existed, and over two million tickets were sold that day. What fell short was how well these features worked while that traffic poured in.
+
+presale-5
+00:01:13.180 --> 00:01:31.940
+How well a system works is described by its quality attributes. A quality attribute is a measurable property that indicates how well a system serves its stakeholders. Performance is one example, and availability, security, and modifiability are others.
+
+walls-1
+00:01:31.940 --> 00:01:50.200
+A quality is much harder to add later than a feature. To see why, think of a system as a building. The features are its furniture. A new feature is a new sofa that you can carry in later. Furniture hardly depends on the structure: the same pieces would fit into one giant room.
+
+walls-2
+00:01:50.200 --> 00:02:10.340
+Quality attributes are different. They are the load-bearing walls, which hold the building up. Take performance, which is how quickly the system answers. It depends on how the components communicate and share resources. Availability, which is whether the system keeps working when something fails, depends on which components have a spare.
+
+walls-3
+00:02:10.340 --> 00:02:31.480
+Modifiability, which is how cheaply the system can be changed, depends on how responsibilities are divided among its modules. Security depends on which components may reach which data. None of these is a feature that you can add. Each one is a decision about structure, and decisions about structure are what we call architecture.
+
+walls-4
+00:02:31.480 --> 00:02:56.300
+Therefore, changing a quality late means rebuilding. During one World Cup, about two thousand tweets per second made Twitter unstable. The feature, posting a tweet, stayed the same. But its engineers replaced one large application and its single database with smaller services. Three years later, it handled over one hundred and forty thousand per second.
+
+walls-5
+00:02:56.300 --> 00:03:20.480
+The qualities also compete with each other. For example, running a system in a second region improves availability, but it costs money and adds complexity. A security check on every request adds delay. Since no design can maximize every quality, you need to know which qualities matter most, and how much of each is enough.
+
+words-1
+00:03:20.480 --> 00:03:40.800
+How much of a quality is enough? When a team asks its stakeholders, the first answer usually sounds like this: the site must handle high demand. Everyone agrees. But a fan means tickets without errors, an engineer means servers that stay up, and a promoter means a show that sells out within the hour.
+
+words-2
+00:03:40.800 --> 00:04:00.740
+Nobody can test this sentence either. How much is high demand? Usually, about forty percent of the invited fans show up, which would be six hundred thousand. It could mean all one and a half million, or billions of requests from bots. And does handle mean an answer within two seconds, or only staying up?
+
+words-3
+00:04:00.740 --> 00:04:24.120
+A quality attribute scenario solves both problems. It replaces the quality word with one concrete situation and the measurable outcome that we expect in it, so everyone pictures the same thing, and a test can check it. Let's write one for a ticket site of our own. Its design and numbers are ours, not Ticketmaster's.
+
+parts-1
+00:04:24.120 --> 00:04:43.900
+We start from the vague requirement: the site must handle high demand. A scenario retells it as a story, in which something happens to the system, and the system reacts. Here is a first draft, which is still vague: on a busy morning, fans request tickets from the site, and the site answers them quickly.
+
+parts-2
+00:04:43.900 --> 00:05:05.080
+Every scenario has six parts, and four of them describe the situation. The fans are the source, because they cause the event. Their request for tickets is the stimulus, the event itself. The busy morning is the environment, the state the system is in. And the site is the artifact, what the requirement applies to.
+
+parts-3
+00:05:05.080 --> 00:05:26.660
+The other two parts describe the expected outcome. The site's answer is the response, which is what the system does, and the word quickly is the response measure, which says how good the response must be. Each part answers a question that the vague requirement left open. We now sharpen them one at a time.
+
+trigger-1
+00:05:26.660 --> 00:05:45.160
+Each part of our draft is still vague. We sharpen the stimulus first, because the other parts refer to it. The stimulus is the event that the system must respond to: a user's request, a fault, an attack, or a request for a change. In ours, fans ask to buy tickets.
+
+trigger-2
+00:05:45.160 --> 00:06:06.660
+This stimulus is not testable yet. A testable stimulus says how many, and how fast. History suggests six hundred thousand fans. Our scenario takes the harder case: all one and a half million join within one hour, and half of them within the first five minutes. A load test can generate exactly that.
+
+trigger-3
+00:06:06.660 --> 00:06:27.700
+The source is whoever or whatever causes the stimulus. It can be a user, another system, an attacker, or even a component of the system itself. Our draft says fans, and we sharpen it to invited fans with presale codes. That seems too obvious to write down. So why does a scenario need this part?
+
+trigger-4
+00:06:27.700 --> 00:06:49.340
+The source changes how the system should treat a request. In the real presale, bots and fans without a code sent requests too. An invited fan must be served. A fan without a code should be turned away politely, and a bot as early as possible, so bots need a scenario of their own.
+
+context-1
+00:06:49.340 --> 00:07:08.740
+We now know who sends what. The environment is the state the system is already in when the stimulus arrives. Our draft says busy, but with what? Our fans are the stimulus, so the environment says what else is true: every service is healthy, and the rest of the site is at its daily peak.
+
+context-2
+00:07:08.740 --> 00:07:29.180
+Now consider a test. On a quiet night, your team simulates all one and a half million fans. Nothing else is running on the site, and every request is answered quickly. Take a moment to predict: what does this result tell you about the real morning of the sale?
+
+context-3
+00:07:29.180 --> 00:07:50.760
+It tells you less than you might hope. The stimulus was right, but the environment was the kindest one, not the daily peak that our scenario names. A test counts only in the scenario's environment. Without a stated environment, teams test in the kindest one, although systems break at peak, during failures, and during deployments.
+
+context-4
+00:07:50.760 --> 00:08:11.340
+The artifact is what the requirement applies to. Often, that is the whole system. But speed matters most where fans buy, so ours is the purchase path, from the queue to the checkout. Naming the whole site would demand the same speed from the help pages, and hide where the design must change.
+
+outcome-1
+00:08:11.340 --> 00:08:33.500
+The situation is precise now. Next comes the outcome. The response is what the system does, as behavior you can observe from outside. Our draft says that the site answers. More precisely, every request gets an answer: a place in line, a seat, or a clear sold-out message. A frozen page is not an answer.
+
+outcome-2
+00:08:33.500 --> 00:08:52.120
+A teammate proposes a more specific response: the system adds servers under load, and it serves the seat map from a cache. That sounds more precise than our version. Take a moment to predict: what is wrong with writing this into the scenario?
+
+outcome-3
+00:08:52.120 --> 00:09:13.600
+It describes a solution instead of an outcome. Adding servers and caching are design decisions, and a scenario should let you compare such decisions. Admitting fans in small groups might be cheaper than adding servers. A response that names a design rules out the others, so it should state only what an outside observer sees.
+
+outcome-4
+00:09:13.600 --> 00:09:34.080
+The response says what happens, and the response measure says how well, as a number or a condition that a test can check. Here, ninety-five percent of requests are answered within two seconds, every request within thirty seconds, and no cart is lost to an error, because real fans lost theirs.
+
+outcome-5
+00:09:34.080 --> 00:09:55.340
+A response measure has two common weaknesses. One is a vague word, like quickly in our draft, which states a wish. The other is an average. If ninety-nine requests take one second and one takes a minute, the average is still under two seconds. So state a percentile, and a limit for the slowest.
+
+outcome-6
+00:09:55.340 --> 00:10:10.840
+Where do these numbers come from? They come from the stakeholders, because a stricter measure costs more to build, and only they can say whether it is worth that. Until they agree, our numbers are only proposals.
+
+whole-1
+00:10:10.840 --> 00:10:31.020
+Here is our sharpened draft. When one and a half million invited fans ask for tickets within one hour, half in the first five minutes, while the rest of the site is at its daily peak, the purchase path answers every request: ninety-five percent within two seconds, all within thirty, and no cart is lost.
+
+whole-2
+00:10:31.020 --> 00:10:53.200
+This sentence is also a test. The source and the stimulus say what to generate, and the environment says under which conditions. The artifact says where to observe, the response says what to look for, and the response measure is the line between pass and fail. You can run this test weeks before the sale.
+
+faults-1
+00:10:53.200 --> 00:11:16.240
+Our scenario is about performance, but the same six parts fit every quality attribute. Only the word for the stimulus differs: performance engineers speak of events, availability engineers of faults, and security engineers of attacks. Instead of arguing whether a flood of bots is a security problem or a performance problem, write what must happen.
+
+faults-2
+00:11:16.240 --> 00:11:37.040
+We do not know what caused the errors in the real presale, so this availability scenario is our own. The service that checks presale codes stops answering. This stimulus is a fault, and its source is a component of our system. The environment is mid-sale, with seats in carts, and the artifact is the checkout.
+
+faults-3
+00:11:37.040 --> 00:12:02.460
+The response names three behaviors: the operators are alerted, every cart is kept, and the checkout recovers. The response measure gives each behavior a limit. The alert arrives within ten seconds, the service checks codes again within one minute, and no cart is lost. An availability measure often covers detection, repair, and loss.
+
+changes-1
+00:12:02.460 --> 00:12:25.420
+Not every stimulus arrives while the system runs. Before next month's sale, the promoter requests a change: a lottery among the invited fans, instead of a queue. A scenario for this request describes modifiability. Take a moment to predict: who carries out the response in such a scenario?
+
+changes-2
+00:12:25.420 --> 00:12:46.700
+The developers carry it out, not the running system. Here, the source is the developer who makes the change, not the promoter who asked for it, and the environment is design time. The developers make, test, and deploy the change. The measure is its cost: two developer-weeks, and no change to the cart or checkout.
+
+changes-3
+00:12:46.700 --> 00:13:11.520
+Quality attributes therefore come in two families. Run-time qualities, such as performance, availability, and security, are felt by the users while the system runs. Development-time qualities, such as modifiability and testability, are felt by the team that changes the system. Both families are load-bearing, and both fit the same six parts.
+
+smells-1
+00:13:11.520 --> 00:13:33.720
+Some flawed scenarios look finished, and three flaws are especially common. The first is a requirement like this one: when the database crashes, the network slows down, or traffic doubles, the site keeps working. It contains three stimuli, and each one needs its own response and its own measure. So split it into three scenarios.
+
+smells-2
+00:13:33.720 --> 00:13:51.900
+The second flaw is a number without a situation: every page loads within two seconds. It looks testable because it has a number. But it does not say under which load, in which environment, or for which requests, so a tester would not know what to generate, or where to look.
+
+smells-3
+00:13:51.900 --> 00:14:16.220
+The third flaw is treating a scenario as one more feature. A user story says: as a fan, I want to buy tickets. The scenario does not replace it. It says how well this feature must work, and under which conditions. The common name, non-functional requirement, is therefore misleading, because most scenarios qualify a function.
+
+use-1
+00:14:16.220 --> 00:14:38.160
+One scenario covers one situation, so a quality needs a collection of scenarios. To decide where to start, rate each scenario twice: by its importance to the stakeholders, and by its difficulty for the architecture. Architects arrange these ratings in a utility tree. The scenarios that rate high on both get your design effort first.
+
+use-2
+00:14:38.160 --> 00:15:04.340
+Scenarios stay useful in operation. A service level objective is a response measure checked continuously, under whatever load the live system meets, such as ninety-nine percent of requests within one hundred milliseconds. You can create a stimulus on purpose: a load test simulates the fans, and fault injection, like Netflix's Chaos Monkey, shuts down servers.
+
+summary-1
+00:15:04.340 --> 00:15:21.260
+Let's recap. Features are like furniture, and quality attributes are like load-bearing walls. They are part of the structure, and changing them late means rebuilding. So decide which qualities matter, and how much of each is enough, before the structure is built.
+
+summary-2
+00:15:21.260 --> 00:15:41.420
+Before you accept a scenario, check each part. It should name a source and one stimulus with a number, an environment beyond the kindest one, and a specific artifact. The response should state an outcome, not a solution. A test should be able to check the measure, and the stakeholders should agree to its numbers.
+
+summary-3
+00:15:41.420 --> 00:16:01.780
+So the next time someone says that a system must handle high demand, be secure, or be easy to change, do not just nod. Ask the six questions, write the scenarios, and rank them. Then you will know before the big morning, and not during it, whether your architecture is good enough.

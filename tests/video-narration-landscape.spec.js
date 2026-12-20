@@ -16,7 +16,13 @@ for (const { width, dark } of [{ width: 320, dark: false }, { width: 390, dark: 
     const player = page.getByRole('region', { name: 'What does your code know?', exact: true });
     const header = player.getByRole('region', { name: 'Scene navigation', exact: true });
     await expect(player.getByRole('button', { name: 'Play lesson', exact: true })).toBeVisible();
-    expect((await header.boundingBox()).height).toBeLessThan(250);
+    // The scene's title and task take the lines their text needs at this width. Everything else in the
+    // header (two one-line navigation rows and spacing) must stay compact, so the picture follows closely.
+    const height = async part => (await part.boundingBox()).height;
+    const text = await height(header.getByRole('heading', { level: 3 })) + await height(header.getByRole('paragraph').filter({ hasText: 'Our task' }));
+    expect(await height(header) - text, 'height of the header around its title and task').toBeLessThan(120);
+    await header.evaluate(element => element.scrollIntoView({ block: 'start' }));
+    await expect(player.getByRole('button', { name: 'Play lesson', exact: true }), 'the whole picture shows under the header').toBeInViewport({ ratio: 1 });
     expect(await header.evaluate(element => parseFloat(getComputedStyle(element).fontSize))).toBeGreaterThanOrEqual(16);
     const navigation = header.getByRole('navigation', { name: 'Lesson sections', exact: true });
     for (const row of await navigation.getByRole('list').all()) {

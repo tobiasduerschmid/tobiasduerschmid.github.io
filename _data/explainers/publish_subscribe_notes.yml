@@ -6,12 +6,15 @@
 intro-lunch:
   - "**Example:** Mochi, a campus delivery robot"
   - "It drives itself from the student union to your building"
+intro-goal:
+  - "**Publish-subscribe:** programs announce information instead of calling each other by name"
+  - "Goal: name the style's benefits and costs, and know when to call directly"
 intro-inside:
   - "Six programs: camera driver (30 frames/s), obstacle detector, planner"
   - "Also a motor controller, a logger, and an operator dashboard"
 intro-ticket:
-  - "Ticket: add a **pedestrian counter** that reads camera frames"
-  - "More programs keep wanting the camera's frames"
+  - "Campus planning wants a **pedestrian counter** that reads camera frames"
+  - "More programs keep wanting the frames: how should the camera hand them out?"
 direct_calls-calls:
   - "**Direct calls:** the camera's loop calls each receiver by name"
   - "Each call **blocks** until its receiver returns"
@@ -25,7 +28,7 @@ direct_calls-need:
   - "Needed: announce once, know no receivers, never wait"
   - "That is the **publish-subscribe** style"
 topic-publisher:
-  - "**Topic:** a named channel that the messaging infrastructure runs"
+  - "**Topic:** a named channel, run by the messaging infrastructure"
   - "**C&C (component-and-connector) view:** programs are **components**; the topic is the **connector**"
   - "**Publisher:** sends each event to the topic once, names no receiver"
 topic-subscribers:
@@ -43,7 +46,7 @@ ignorance-publisher_rule:
   - "The style's rules are what architects call its **constraints**"
 ignorance-subscriber_rule:
   - "**Rule 2, subscriber ignorance:** subscribe to the event, not its source"
-  - "Why: publishers stay **replaceable**; a laser detector swaps in unnoticed"
+  - "Why: publishers stay **replaceable**; a laser-based detector swaps in unnoticed"
 ignorance-observer:
   - "**Observer:** a design pattern of objects; each subject keeps and calls its own observers"
   - "**Publish-subscribe:** an architectural style for any programming paradigm, not only objects"
@@ -54,6 +57,7 @@ one_way-no_return:
   - "Why: awaiting an answer would make the publisher depend on subscribers"
   - "Answers, if any, become **new events** on other topics"
 one_way-async:
+  - "Returning no value is not enough: a call can still wait for its receiver"
   - "**Rule 4, asynchronous publishing:** publish() returns at once; it never blocks"
   - "Every subscriber empties its queue at its own speed; the camera never waits"
   - "Scope: some event systems notify synchronously, and there a slow subscriber stalls the publisher"
@@ -73,8 +77,8 @@ buys-swap:
   - "**Modifiability: replace a publisher** (promoted, from subscriber ignorance): same events, no subscriber edits"
   - "**Availability: fault isolation** (promoted, from one-way propagation and asynchronous publishing): crashed subscribers stall no one"
 nobody_listens-rename:
-  - "A tidy rename: the detector publishes to a new topic name"
-  - "The planner keeps the old name; everything compiles and starts"
+  - "A tidy rename: the detector now publishes to /detected_obstacles"
+  - "The planner keeps the old name, /obstacles; everything compiles and starts"
 nobody_listens-predict_rename:
   - "**Predict:** a skateboarder crosses. What does the planner do? What reports an error?"
 nobody_listens-silent:
@@ -97,15 +101,16 @@ who_talks-visible:
 who_talks-latency:
   - "**Performance: latency** (inhibited): every event passes through the topic in between"
   - "One central broker: a **single point of failure**, a risk to **availability**"
+  - "A subscriber fails alone; a failed broker stops every topic"
 when-brake:
   - "Need an answer or a guarantee? Use a **direct call**"
   - "Emergency stop: a call, which reports a missing receiver; not an event"
 when-rule_of_thumb:
-  - "Publish **facts** many may want: frames, battery level, arrivals"
+  - "Publish **facts** others may want, even with one listener today: frames, battery level, arrivals"
   - "Call for **requests** needing a reply: stop motors, charge a card"
 when-frameworks:
   - "Frameworks package the style: **DDS** (Data Distribution Service) in ROS 2, **MQTT**, Apache Kafka"
-  - "Choosing one adopts the style's whole trade-off"
+  - "Choosing one brings along the style's benefits and its costs"
 in_practice-phone_chat:
   - "**Android broadcasts:** the sending code never names the apps that listen"
   - "**Slack:** a channel server fans each message out to subscribed gateways"
@@ -114,7 +119,8 @@ in_practice-games_feeds:
   - "**Kafka at LinkedIn:** new teams subscribe with no publisher change; logs allow replay"
 in_practice-home_grid:
   - "**Smart home (MQTT):** each new tool is one more subscription"
-  - "**Substations (GOOSE):** no acknowledgment, so relays repeat each trip message"
+  - "**Substations (GOOSE):** trip messages tell breakers to cut power"
+  - "No acknowledgment, so relays repeat each trip message"
 in_practice-common_thread:
   - "Publisher ignorance and subscriber ignorance: **subscribers change** without touching publishers"
   - "No receipt, from publisher ignorance and one-way propagation: **accept loss, replay a log, or repeat**"

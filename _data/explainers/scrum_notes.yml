@@ -8,7 +8,7 @@ intro-1:
   - "**Example:** Hall Hopper app: tonight's menus and how packed each dining hall is"
   - "Student team, **two weeks** to ship"
 intro-2:
-  - "Plan everything up front → months of building → too late to change course"
+  - "Plan everything up front, build for months → by launch, users may want something else"
   - "**Scrum:** small working pieces every few weeks; learn from users; adjust"
 intro-3:
   - "Most popular agile framework; deliberately small"
@@ -39,8 +39,9 @@ team-3:
   - "**Developers:** all builders of the usable product, not only coders"
   - "Hall Hopper: designer, tester, 3 programmers"
 team-4:
-  - "Create the **Sprint Backlog** (the sprint's plan)"
-  - "Meet the **Definition of Done** (shared quality checklist); hold each other accountable"
+  - "Four accountabilities: create the **Sprint Backlog** (the sprint's plan)"
+  - "Build quality in: meet the **Definition of Done** (shared quality checklist)"
+  - "Hold each other accountable as professionals"
   - "Adapt the plan daily toward the Sprint Goal"
 product_owner-1:
   - "**Product Owner:** one person, accountable for maximizing value"
@@ -69,7 +70,7 @@ product_backlog-1:
   - "**Single source of work**: not on it → nobody works on it"
 product_backlog-2:
   - "Mostly **user stories** with **acceptance criteria**"
-  - "Most valuable first: “see how crowded each hall is”"
+  - "Top story: “see how crowded each hall is”"
 product_backlog-3:
   - "**Emergent:** changes as the team learns"
   - "**Refinement:** split big, fuzzy items; add order and size"
@@ -78,10 +79,11 @@ sprint_backlog-1:
   - "**Sprint Backlog:** Developers' plan for one sprint"
   - "**Why:** Sprint Goal · **What:** selected items · **How:** tasks"
 sprint_backlog-2:
-  - "Lives on the wall, updated in real time by the Developers"
-  - "Anyone sees where the sprint stands"
+  - "The Developers own it and revise it as the sprint teaches them"
+  - "On the wall, so anyone sees where the sprint stands"
 sprint_backlog-3:
   - "Item too big → renegotiate **scope** with the Product Owner"
+  - "Hall photos can wait: the Sprint Goal is about crowds"
   - "The **Sprint Goal stays fixed** and keeps the team focused"
 increment-1:
   - "**Increment:** a usable step toward the Product Goal"
@@ -96,7 +98,7 @@ increment-3:
 increment-4:
   - "90% done is not done: not released, not shown as finished"
   - "Back to the **Product Backlog** for reordering"
-  - "**Commitments:** Product Goal, Sprint Goal, Definition of Done"
+  - "**Commitments:** Increment → Definition of Done; Sprint Backlog → Sprint Goal; Product Backlog → Product Goal"
 sprint-1:
   - "**Sprint:** fixed timebox, usually 2–3 weeks, **never more than a month**"
   - "The next sprint starts immediately; no gaps"
@@ -108,7 +110,7 @@ sprint_planning-1:
   - "**Sprint Planning:** the whole Scrum Team starts the sprint"
   - "**Why:** the Product Owner proposes value; the team writes the Sprint Goal"
 sprint_planning-2:
-  - "**What:** Developers pull and size top items (planning poker)"
+  - "**What:** Developers pull and size top items (planning poker: everyone reveals a size at once)"
   - "**How:** tasks of a day or less"
 sprint_planning-3:
   - "Why → goal, what → items, how → tasks: the Sprint Backlog's three parts"
@@ -120,23 +122,24 @@ daily_scrum-2:
   - "The Scrum Master takes the impediment; the meeting moves on"
 daily_scrum-3:
   - "**Not a status report** for managers"
-  - "Developers coordinate with each other"
+  - "Developers coordinate with each other, such as pairing up on the meter"
 sprint_review-1:
   - "**Sprint Review:** inspect the Increment with stakeholders"
-  - "Progress toward the Product Goal; live demos, not slides"
+  - "Progress toward the Product Goal; hands-on demos, not slides"
 sprint_review-2:
   - "Feedback: allergen filter; the color-only meter fails screen readers"
   - "New items near the top of the Product Backlog"
 sprint_review-3:
-  - "The Product Owner judges the delivered value"
+  - "The Product Owner judges the delivered value: most students yes, screen-reader users not yet"
   - "Output: an **updated Product Backlog**"
 sprint_retrospective-1:
   - "**Sprint Retrospective:** inspects the **process**"
-  - "People, interactions, tools, Definition of Done"
+  - "People, interactions, processes, tools, Definition of Done"
   - "What went well? What problems? Solved?"
 sprint_retrospective-2:
-  - "User stories miss qualities like accessibility and performance"
+  - "User stories focus on features; qualities like accessibility often slip through"
   - "Fix: add a screen-reader check to the **Definition of Done**"
+  - "Every later item has to pass this check"
 sprint_retrospective-3:
   - "Review: **what** to build · Retrospective: **how** to work"
   - "Both feed the next Sprint Planning"
@@ -151,7 +154,7 @@ inspect_adapt-3:
   - "**Retrospective:** way of working → process and Definition of Done"
 inspect_adapt-4:
   - "The Sprint contains every event"
-  - "Learning at **three speeds**: daily, per sprint, across the product"
+  - "Learning at **three speeds**: daily, per sprint, over many sprints toward the Product Goal"
 summary-1:
   - "**Empiricism:** transparency, inspection, adaptation"
   - "Developers build; Product Owner maximizes value; Scrum Master coaches"

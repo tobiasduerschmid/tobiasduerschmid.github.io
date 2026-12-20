@@ -156,3 +156,123 @@ page audit. Inspect a component, sequence, and state scene at normal text size
 on desktop and a narrow viewport in both themes. Check the current narration,
 decision feedback, focus order, diagram descriptions, no-JavaScript reading,
 and print output. Keep screenshots and reports outside the repository.
+
+## Revision of the Therac-25 narration (December 2026)
+
+The Therac-25 script was revised for teaching and for the voice, after the instructor's
+review of narration style (see the video-narration skill, section 1a).
+
+- **Orientation.** A new first cue, `orientation/purpose`, says why the case matters (six
+  accidents with massive overdoses, 1985 to 1987, with deaths and serious injuries) and what the
+  student will do: follow the investigations at two hospitals the way they would debug a program.
+  The old first cue began with the machine and never named the stakes or the goal.
+- **Stakes stated, within the record.** The Tyler scene now says that both patients later died, and
+  the Yakima scene says that a patient received a massive overdose and why the field-light position
+  is dangerous (no metal target in the beam path). Both facts come from the Leveson and Turner
+  pages listed in the scenes' sources.
+- **A picture for the turntable.** The first Yakima cue describes the turntable and its
+  field-light position, but it used to show the position-checking chain, which the narrator reaches
+  only in the next cue. It now shows `turntable_positions`: the turntable and the part each of its
+  three positions puts into the beam path (beam spreading, the metal target, the field light), so
+  the picture shows why a beam in the field-light position meets no target. The facts are in Leveson
+  and Turner's sidebar on turntable positioning, which the scene now lists as a source. The speech
+  is unchanged.
+- **Re-anchoring and hand-overs.** The first cue after every knowledge check restates the answer
+  just checked before it adds the next step.
+- **Named misconceptions.** Timing bugs need no second processor; a delay does not repair a race;
+  a clear status does not show that a check ran; the wraparound alone did not cause the Yakima
+  overdose; some books call the code defect a fault.
+- **Predictions that do not answer themselves.** The reproduce, diagnosis, and wraparound
+  predictions no longer state their answer; the report prediction no longer shares its key's
+  wording. Checkpoint wording that rested on terms the narration never says ("progression",
+  "oracle", "saturating", "causality and incorrectness") was replaced.
+- **Words for the ear.** Grammar-dependent words (read, record, separate, invalid) and label lists
+  were removed; "print screen" became "print dialog". `SET` has a pronunciation entry; the unused
+  entries for routine names were removed.
+- **Voice.** Every cue has a `delivery` from a small palette (`serious, calm` wherever harm is
+  described), at most two `phrasing` tags, and `pause_after` 0.7 s, 1.2 s after the open question
+  in `missing_check/cue-1`, and 4 s on the twelve predictions, each of which ends a scene with a
+  knowledge check.
+- **Cut.** Rarely needed detail: the "ready indication" aside, the machine's pause message, the
+  list of 256 byte values, and the scope sentence at the end of the Yakima repair prediction.
+
+## Revision of the Hugging Face 2026 narration (December 2026)
+
+The `huggingface2026` script (Security chapter) was revised for teaching and for the voice, after
+the instructor's review of narration style (see the video-narration skill, section 1a).
+
+- **Orientation.** The first cue now says that the case applies the chapter's principles, who
+  Hugging Face is, and what the student will decide (which permissions and boundaries should have
+  contained the agents).
+- **One chain a listener can follow.** The six-hop `chain/staircase` cue was split: `staircase`
+  follows the path to the Hub, and a new cue, `chain/takeover`, follows it inside Hugging Face.
+  `components/draw` now names each numbered connector aloud, so later cues that say "connector
+  four" can be followed by ear.
+- **Predictions that match their checks.** Every prediction says "Take a moment to predict" and
+  asks what its checkpoint asks: what *using* the tokens gave (finding them was only a secret),
+  which component besides the Hub is on the attack surface (the checkpoint question changed to
+  match), and which attributes were violated at Hugging Face.
+- **Feedback rests on what was said.** Facts that checkpoint feedback relied on are now spoken: the
+  draft pull request's code ran in test automation, agent traffic crashed OpenAI's own proxy, and
+  an alert fired in late June while the evaluations kept running. Feedback that cited unspoken
+  details (the agents' knowledge of the rules, "the HDF5 trick", a cluster-access tool) was
+  reworded.
+- **Order of explanations.** The blast radius is introduced with the compromised worker, and least
+  privilege follows as the way to shrink it; the corrected threat model now follows its reason.
+- **Facts kept apart from proposals.** Boundaries A to C are called teaching proposals, with the
+  note that OpenAI later made a similar change at A; the transfer system is called invented.
+- **Words for the ear.** Label fragments ("Knowledge: ...", "Rule C: ...") became sentences, and
+  grammar-dependent words (read, record, live, separate) were removed. Unused pronunciations
+  (HDF5, Jinja2, METR) were removed.
+- **Voice.** Every cue has a `delivery` (`serious, calm` for the attack chain and the blast
+  radius), at most two `phrasing` tags, and `pause_after` 0.7 s, 1 s at the end of the layered
+  recap, and 4 s on the ten predictions, each of which ends a scene with a knowledge check.
+- **Cut.** The speech no longer mentions the shared proxy credentials, the reduced safeguards of
+  the evaluations, or the template engine by name (the closer look keeps it). The lesson has
+  27 cues and about 1,400 words, an estimated 8% longer than before.
+
+## Revision of the Cloudflare 2019 narration (December 2026)
+
+The `cloudflare2019` script was revised for teaching and for the voice, after the instructor's
+review of narration style (see the video-narration skill, section 1a).
+
+- **Orientation.** A new first cue, `understand_service/purpose`, says that this is a real outage,
+  what the student will do (restore the service first, then locate, explain, and repair the
+  cause), and how the case differs from the bugs students have fixed: the work gave correct
+  answers and still cost far too much. The old opening assigned the student a part ("Imagine you
+  are helping investigate") and named no goal.
+- **Both oracles named.** The scene `define_oracles` now teaches what an oracle is and names the
+  functional and the resource oracle; the resource oracle and the budget arithmetic moved into a
+  new cue, `define_oracles/budget`, so no cue holds the definition, the counting rule, and the
+  formula at once.
+- **The model's shape and its defect explained.** The teaching task now says it copies the shape
+  of the rule's core pattern (two parts that accept any characters, then an equals sign), and
+  `trace_search/cue-1` says why the two skips overlap. Later cues name the defect as overlapping
+  skips, a term the student has heard explained.
+- **Predictions that match their checks.** Every prediction says "Take a moment to predict" and
+  asks what its checkpoint asks; the reproduce prediction now asks a question at all. Tempting
+  wrong answers are named (stopped means absent; find the exact cause before acting).
+- **Re-anchoring.** The first cue after every knowledge check restates the answer just checked.
+  The closing recap follows the lesson's actual order: contain, locate, reproduce, explain,
+  repair and verify.
+- **Accuracy.** Checked against the postmortem by the reviewer: a single-rule rollback was too
+  slow because the WAF's rules had to be rebuilt, and broken access to internal tools delayed the
+  global termination; the team had dismissed an attack by 14:00; the rule passed the WAF's test
+  suite (the "positive and negative tests" in the old script were the recovery checks). The
+  27-minute outage and the 45 minutes without the WAF are now given as different intervals, and
+  the budget (linear) is contrasted with the work (roughly quadratic), including 561 checks
+  against a budget of 132.
+- **Words for the ear.** The WAF pronunciation is now `W A F`: the old entry made "the web
+  application firewall, abbreviated WAF" sound as the name said twice. "present" (the model's
+  answer) became "found", "allocations" became "splits", and "record(s)", "separate", and "CPU
+  use" were removed.
+- **Checkpoints.** Keys that were conspicuously the longest, most hedged option were shortened, and
+  their distractors given plausible reasons (reproduce, diagnose, repair, harden, transfer); a key
+  that relied on "request workers" before they were introduced was reworded.
+- **Voice.** Every cue has a `delivery` (`serious, calm` for the outage, the containment decision,
+  and the missing barriers), at most two `phrasing` tags, and `pause_after` 0.7 s, and 4 s on the
+  twelve predictions, each of which ends a scene with a knowledge check.
+- **Cut.** The synthetic-monitor definition, the merge and build times (13:31, 13:37), the
+  profile definition, and the spoken caveats that the diagrams and captions already carry. The
+  lesson has 30 cues and about 1,800 words (1,790 before), an estimated 6 to 8% longer than the
+  793 s before, because of the longer pauses.

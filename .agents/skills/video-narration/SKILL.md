@@ -11,9 +11,12 @@ description: >-
   `assets/video-narration/`, or a chapter that includes `narration.html` with `kind: video`. Also trigger on
   requests like "make a narrated video lesson about X", "animate this narration", "refine the
   Scrum graphics", "the animation is out of sync with the narration", "text overlaps in the
-  video", "full screen / mobile / dark mode looks wrong in the video", or "export the narration as
+  video", "full screen / mobile / dark mode looks wrong in the video", "the narration sounds
+  robotic / reads like AI text", "make the script more direct / more natural", "add emphasis or
+  delivery cues to the voice", or "export the narration as
   notes / a PDF / a handout" (`<topic>_notes.yml`, `_layouts/narration-notes.html`,
-  `js/narration-notes.js`). Covers the lesson type, example, narrative arc, one
+  `js/narration-notes.js`). Covers the lesson type, example, narrative arc, the spoken text and how
+  the voice delivers it, one
   visual style, overlap and theme rules, animation timing, full screen and mobile, quizzes, the
   printable notes, rendering, and verification. Architecture: docs/video-narration.md.
 ---
@@ -71,12 +74,19 @@ If you only remember eleven things:
 2. **One running example, chosen with the instructor.** Propose three
    candidates (relatable to UCLA undergraduates, original, able to give every
    concept a concrete moment) and get agreement before writing speech.
-3. **Educational, exciting, and exact, for Gen Z students.** Open with a
-   moment the audience has lived (a 6:58 p.m. dining-hall line), show what
-   goes wrong without the idea, then preview the parts. Second person, short
-   sentences, and game-like touches ("side quests", "level up", a
-   character-select screen for roles, a telephone game, a balance) only where
-   they clarify. Never trade accuracy for a joke.
+3. **Direct, contextual, and exact: a teaching professor talking to one
+   student.** Open by saying what the lesson is about, how it connects to what
+   students already know, and what they will be able to do. Then show what
+   goes wrong without the idea, in a case the audience has lived (a 6:58 p.m.
+   dining-hall line) or a real one, and preview the parts. Speak in full
+   sentences that lead into each other, and write each cue for what the
+   student is wondering at that moment. Put the student into a scene ("It's
+   six fifty-eight p.m., and the dining-hall line is out the door") sparingly,
+   and only where it makes the lesson more interesting; never as filler or as
+   a transition ("Now change sides: you are the architect"). Direct the voice
+   so that the important words carry weight. Section 1a has the rules. Game-like touches ("side quests", "level
+   up", a character-select screen for roles, a telephone game, a balance)
+   only where they clarify. Never trade accuracy for a joke.
 4. **Every claim is checkable.** Ground the narration in the lecture and the
    authoritative source (for Scrum, the current Scrum Guide), say where they
    differ ("self-managing, often called self-organizing"; the three Daily
@@ -179,6 +189,157 @@ check, and keep `tests/narration-check-stop.spec.js` asserting that more than a
 second of the final silence stays unplayed. An "it stopped before the boundary"
 oracle is too weak: it passes while a device's buffer plays the next word.
 
+## 1a. Spoken text and delivery
+
+The narration is a teaching professor talking to one student: direct, in full
+sentences, with the context a student needs, and with weight on the words that
+matter. This section records the instructor's review of a finished lesson
+(Quality attribute scenarios, December 2026), whose first script was accurate
+but read as machine-written and sounded robotic. Apply it to every new script
+and to every revision. If the `tobias-writing-style` and
+`tobias-lecture-design` skills are installed, read them before writing speech:
+plain, explicit sentences joined by their reasoning, and a concrete case, a
+question, an explanation, then the named principle.
+
+**Write each cue for the student's state of mind at that moment.** Before a
+cue, ask what the student knows now, what they are wondering, and what they
+need next to see the whole picture. Then say exactly that.
+
+- **Orient the student early.** Within the first cues, say what the lesson
+  is about, how it relates to what students already know, and what they will
+  be able to do: "So far, you have probably written requirements as user
+  stories, which describe what a system should do. This lesson is about
+  requirements for how well a system does it."
+- **Role-play sparingly, and only where it earns its place.** Putting the
+  student into a scene can make a lesson more interesting, and the instructor
+  wants it kept where it does: Scrum's opening ("It's six fifty-eight p.m.
+  You're starving, and the dining-hall line is out the door") is a situation
+  every student has lived, and it gives the whole lesson its problem. Use it
+  at most once or twice in a lesson, for a situation students recognize, and
+  tell it in full sentences. Do not use it as filler or as a transition ("Now
+  change sides: you are the architect."), do not assign the student a part to
+  play in someone else's story ("You have a presale code."), and do not
+  repeat the device from scene to scene. Tell a real case as what happened to
+  the people in it ("fans who had received a presale code joined an online
+  queue"). Outside such a scene, address the student about the student ("you
+  will be able to", "your team", "take a moment to predict").
+- **Context before detail.** Say whose system it is, where the story stands,
+  and why the next idea is needed, before the idea. Introduce a real case as
+  real ("Let's start with a real case."), and an invented one as invented
+  ("Its design and numbers are ours, not Ticketmaster's.").
+- **Full sentences that lead into each other.** No label fragments ("The
+  response: every request gets an answer.", "Security: bots send ten times
+  the traffic."), no series of clipped noun phrases, and no slogan or closing
+  aphorism ("Same request, different source, different response."). Join
+  sentences with the reasoning between them: "So", "But", "For example,",
+  "because". In speech, "So" and "But" sound like a person; keep "Therefore"
+  and "However" for one or two formal conclusions. A student should be able
+  to repeat a sentence as an explanation.
+- **Introduce a framework on a worked draft, never as a list of terms.** One
+  cue that defines six parts leaves a student with six names and no picture;
+  the instructor's verdict on such an opening was that it is "not entirely
+  clear what is being talked about, why, and how this connects". Start from
+  the problem the framework solves (the vague requirement nobody can test).
+  Show a rough but complete example in one plain sentence, and say that it is
+  still rough ("Here is a first draft, which is still vague: on a busy
+  morning, fans request tickets from the site, and the site answers them
+  quickly."). Name the framework's parts on that example, with a few words on
+  each, and say what the parts are for ("Each part answers a question that
+  the vague requirement left open."). Then sharpen one part per cue: what it
+  is, how the draft's phrase becomes precise, and why a scenario needs it or
+  what goes wrong without it. End by setting the finished example in the
+  draft's place. Keep the draft in the picture as the thread (the sentence
+  with each phrase tagged by its part, then the figure whose slots hold the
+  draft's phrases until each is sharpened), so the student always sees which
+  part is being worked on and what is left.
+- **Each cue hands over to the next.** End on the consequence, or on the
+  question the next cue answers ("So why does a scenario need this part?").
+  The first cue after a knowledge check re-anchors ("So far, our scenario says
+  who sends what."), because the student has just spent a minute on a quiz.
+- **Ask real questions, and wait.** A question the student can answer from
+  what they know ends its cue, with about 1.2 s of `pause_after`; the next cue
+  answers it. A prediction says "Take a moment to predict:".
+- **Name the likely confusion**, and say why it is tempting: "That seems too
+  obvious to write down.", "It looks testable because it has a number."
+- **One idea at a pace a listener can follow.** A 55-word cue that holds six
+  parts and three numbers is too dense, even when every word is right. Split
+  it, and cut a less important cue elsewhere to keep the lesson's length. Full
+  sentences need more words than fragments, so a revision usually removes
+  content: decide what the lesson can lose, and do not speed up what stays.
+- **Write for the ear.** A phrase that is clear on paper can mean something
+  else when heard: "every other event" is heard as every second event (say
+  "all its other events"), and "the last condition comes from the real
+  presale" is heard as the company's own requirement. Avoid words whose
+  pronunciation depends on their grammar ("read", "live", "record",
+  "separate", "lead", "estimate"): a listener cannot see which one is meant,
+  and the voice may choose the other.
+- **Every example must show what its sentence claims.** Do the arithmetic and
+  follow the logic as a careful student would. "Nineteen requests are fast and
+  the twentieth takes a minute" does not show an average hiding a slow
+  request, because that average is far above the two-second target;
+  ninety-nine requests at one second and one at a minute does. A conclusion
+  must be the conclusion of the example just given, a "because" must give the
+  reason, and a definition must not be contradicted by the next example (if
+  the source is "who or what causes the event", say why the developer and not
+  the promoter is the source of a change).
+
+**Have the script reviewed before you render it.** Give a reviewer who has
+not seen your drafts only the script, this section, and the lesson's sources,
+and ask for what a critical colleague would find: wrong or overclaimed
+statements, steps a student cannot follow by ear, breaks in the flow,
+unnatural phrasing, and knowledge checks whose key or feedback rests on
+something the narration has not said yet. The review of this lesson's revised
+script found fifteen real problems that the author had read past, including
+all the examples in the two bullets above. Apply the findings before the
+pictures are synced, because each later rewording re-syncs pictures again.
+
+**Direct the voice, sparingly.** A script that is right on paper still sounds
+flat when every cue has the same register, no word carries weight, and nothing
+leaves time to think. A cue may carry `delivery` and `phrasing`; their format
+and their measured effects are in
+[`docs/narration-format.md`](../../../docs/narration-format.md#directing-the-voice).
+
+- Give every cue a `delivery` that fits its job, from a small palette that
+  recurs through the lesson, so the register changes with the content and
+  never at random: a story or an example (`conversational, warm`), a question
+  to the viewer (`conversational, curious`), a definition (`clear, calm,
+  deliberate`), a mechanism (`calm, explaining`), a conclusion or a reveal
+  (`thoughtful, a little slower`), the welcome and the close (`warm,
+  welcoming`, `warm, encouraging`). Keep it professional: no acting, sighs,
+  or laughs.
+- Check the mix before you render. List the cues' `delivery` values in order:
+  a lesson that walks through code or a diagram drifts into `calm, explaining`
+  for most cues. When one direction covers more than about 45% of the cues, or
+  runs for five or more cues in a row, re-read that stretch by job. A scene's
+  first cue usually opens a step of the story, a cue that states a rule to
+  keep is a definition, a cue that ends on a question is a question, and a cue
+  that names a subtle point or a cost is a conclusion. Change a direction only
+  where the job differs; three steps of one walk-through may share a register.
+- Put weight only on the most important words: at most two tags per cue, each
+  on one to three words inside a sentence. Tag the term at its definition,
+  the word a contrast turns on ("what" against "how well"), or the answer to
+  the question just asked. `<slow>` belongs on the defining phrase of a
+  definition or on a requirement quoted as an example. A tag on a long span,
+  on every item of a list, or on the same position in every cue adds nothing
+  and slows the lesson.
+- A pause the student needs is silence in the timeline, not `[pause]`, which
+  adds a tenth of a second. End the cue there and set `pause_after`: 0.7 s
+  between ordinary cues, about 1.2 s after a question the next cue answers,
+  4 s after a prediction, and 2.5 s or more before a check.
+- You cannot hear the result, so measure it. Every cue must still be heard as
+  written (the renderer's Whisper review), no direction may be read aloud, and
+  the lesson must stay within its length. Then ask the instructor to listen to
+  the first scene before treating the delivery as settled; say plainly that
+  nobody has listened yet.
+
+**Rewording a finished lesson re-syncs every picture.** Check every
+`at(cue, 'word')` of a reworded cue against the new sentence, not only the
+marks that stop resolving: the word may now be said earlier, about something
+else, or be another occurrence (`the2` and `story2` count occurrences within
+one cue, so they move silently). A removed cue takes its picture, notes, quiz
+references, and test checkpoints with it, and a new cue needs all four. Work
+against the new audio's timing or an estimate, never absolute seconds.
+
 ## 2. Animation
 
 Write the choreography against narration words: `begin(line)`, `end(line)`,
@@ -193,6 +354,13 @@ from building.
   because it is the still image when motion is off. Before a quiz, that whole
   picture must already be present at `speech_end` and stay visible throughout
   the viewing pause; a last-moment reveal at the resting pose is too late.
+- A piece the speech names stays in the resting pose, in its end state. An
+  animation that moves the metaphor away (a trench coat that drops out of the
+  picture, crumbs that fly into a card) leaves the handout and viewers with
+  animation off looking at a picture without it. End the move where it can
+  stay: the emptied coat beside the stories it hid, the crumbs above the
+  story that combines them. Review a filmstrip of each cue (eight frames
+  from start to end), not only its resting pose; this is where it shows.
 - Leave no dead air: if words between two reveals take more than a few
   seconds, put something on screen for them.
 - Stage text is at least 20px in the picture's artwork (18px on the 960x540 stage after the body's 91% scale), and decorative uppercase
@@ -519,7 +687,12 @@ not change its fingerprint. Stage-specific rules:
   into bitmaps. Paint such kit pieces with flat fills (a one-color layer
   over half a box splits it in two), or give the notes' print block a
   vector stand-in, such as the dashed border it draws for dashed arrows and
-  wires.
+  wires. A dark-theme rule in a kit's styles needs the
+  `html.dark-mode:not(.print-light-mode)` gate, or dark mode prints other
+  artwork. The one exception is a walkthrough made of screen recordings
+  (`cue.footage`, Studio's concert cues): each row's screenshot is a bitmap
+  by nature and prints once, and nothing else in its PDF may be one. The
+  notes spec counts the bitmaps against the screenshots the rows show.
 
 Each cue and check has a labeled rich-text field with keyboard help and no
 formatting toolbar. Cmd/Ctrl+B, I, U toggle bold, italic, and underline;
@@ -556,7 +729,8 @@ Listen to every cue the renderer lists for review, and to abbreviations,
 symbols, and identifiers, which Whisper cannot check (see the
 `design-pattern-narration` skill's section 7).
 Run `node scripts/narration.js check <topic>`. Regenerate audio after changing
-`say`, pauses, voice, speed, pronunciation rules, or scene/cue order or IDs.
+`say`, `delivery`, `phrasing`, pauses, voice, speed, pronunciation rules, or
+scene/cue order or IDs.
 The speech fingerprint excludes visual descriptions, navigation, and artwork;
 those edits need no audio generation. Unchanged spoken cues reuse the per-cue cache. Follow "Adding a video narration" in
 `docs/video-narration.md`. Follow the Scrum timing and playback tests for every

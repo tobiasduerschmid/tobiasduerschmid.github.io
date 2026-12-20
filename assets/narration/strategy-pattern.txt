@@ -1,77 +1,83 @@
-Imagine Ava, Ben, and Chloe share a 60-dollar dinner and log it in a group-expense app. Split equally, and each of them owes 20 dollars.
+This lesson teaches the Strategy pattern with an app you have probably used, one that splits a bill among friends. Say Ava, Ben, and Chloe log a 60-dollar dinner in it. If they split it equally, each of them owes 20 dollars.
 
-But it is Chloe's birthday, so Ava switches the split to a birthday treat: Chloe pays nothing, and Ava and Ben pay 30 dollars each. The question stayed the same, who owes what, but a different algorithm answered it.
+But it is Chloe's birthday, so Ava switches to a birthday treat: Chloe pays nothing, and Ava and Ben pay 30 dollars each. The question is still who owes what, but a different algorithm answers it. Strategy is a design for exactly this situation.
 
-Design patterns capture proven solutions to problems like this one. Every pattern description has the same backbone. The context is the situation in which a problem recurs. The problem states what makes it hard. The solution describes abstract roles and how they collaborate. And the consequences state what the solution costs and buys. We describe the Strategy pattern in that order, and we refactor toward it step by step. Choose a code language above; the explanation is the same in every language.
+You already know interfaces and polymorphism, and Strategy puts them to work on such choices. By the end, you will be able to recognize where the pattern fits, refactor conditional code toward it, and tell when a plain if statement is better.
 
-First, the context. The Strategy pattern applies when one task can be done by a family of interchangeable algorithms. Splitting an expense is one task, and the app offers several algorithms for it: equally, by percentage, and the birthday treat.
+We describe each pattern in four parts. The context is the situation in which a problem recurs, and the problem says what makes that situation hard. The solution describes roles and how they collaborate, and the consequences say what the solution costs and buys.
 
-Two more signs place us in this context. The client chooses the algorithm, here the person logging the expense, and may change that choice later. And new algorithms keep arriving, such as splitting by shares or by items. Split by percentage, Ava pays 30 dollars, Ben 18, and Chloe 12.
+The first part is the context. The Strategy pattern applies when one task can be done by a family of interchangeable algorithms. Splitting an expense is such a task, and our app offers three algorithms for it: equally, by percentage, and the birthday treat.
 
-One more sign of this context: related behaviors that show up as conditional statements in one class's operations. And one warning about words: the pattern also names one of its roles Context. The pattern's context is a situation; the Context role is an object.
+Look for two more signs. First, a client outside the class chooses, here the app acting for the person logging the expense, and it can change the choice later. If Ava picks 50, 30, and 20 percent, she pays 30 dollars, Ben 18, and Chloe 12. Second, new algorithms keep arriving.
 
-Now the problem. Here is a direct implementation. The expense stores the name of its split method, and shares checks it: split evenly, split by percentage, or let everyone but the birthday guest pay.
+And a last sign shows up in code: the same conditional appears in several operations of one class. Here is a warning about words, too: one of the pattern's roles is called Context. The pattern's context is a situation, while the Context role is an object in your code.
 
-Label repeats the same three-way check to describe the split on the receipt. In the table, each operation is one column, and every method appears in every column, so one method's rules are scattered across the class.
+Here is the direct way to code this situation, without a pattern. The expense stores the name of its split method, and its shares operation checks that name: split evenly, split by percentage, or let everyone but the birthday guest pay.
 
-Look at the constructor, too. It takes percentages and a guest, although each is used by only one method. The expense collects every algorithm's data, the kind of long parameter list that signals this refactoring.
+The label operation, which describes the split on the receipt, repeats the same three-way check. In the table, each operation is a column, and every split method appears in every column. So the rules of one split method are scattered across the class.
 
-Your friends want a new method: split by items, where each person pays for what they ordered. Before continuing, predict which code you must edit, and what happens if someone forgets one branch. Pause here if you want more thinking time.
+The constructor takes percentages and a birthday guest, although each is used by only one split method. So the expense collects every algorithm's data, and a long parameter list like this is a typical sign that the algorithms want classes of their own.
 
-You must edit the constructor and both operations, and the else branches are a trap: each one treats an unknown method as a birthday, so a forgotten branch quietly charges the wrong friends. Subclassing the expense once per method would not help either. It hard-wires the algorithm, and switching methods while editing would mean replacing the expense. That is the problem in pattern terms: how can a class use one of a family of algorithms, chosen by its client, without hard-wiring them into the class? The forces: keep each algorithm's code and data together, let clients switch at runtime, add algorithms without editing the class, and avoid classes that do not pay for themselves.
+Suppose the app's users now ask for split by items, where each person pays for what they ordered. Take a moment to predict which code you must edit, and what happens if you forget a branch.
 
-The solution: put each algorithm in its own object behind a common interface, and let the class that needs the algorithm delegate to that object. The principle fits in three words: encapsulate what varies. A pattern describes its solution with abstract roles. The Strategy role is the interface that every algorithm in the family implements.
+You must edit the constructor and both operations. And the else branches are a trap, because each of them treats any unknown split method as a birthday. If you forget one branch, nothing fails: the expense splits an itemized dinner evenly and labels it a birthday treat for no one.
 
-Each concrete strategy implements one algorithm of the family. The dashed arrow with a hollow triangle shows that a concrete strategy fulfills the Strategy interface. The diagram draws the role once; many classes can play it.
+Subclasses of the expense would gather each split method's code, but switching the split would then mean replacing the expense. So the problem is how a class can use whichever algorithm its client chooses without hard-wiring the family in. Each algorithm's code and data should stay together, and new algorithms should not edit the class.
 
-The Context role is configured with a Strategy object, keeps a reference to it, and forwards algorithm requests to it. It depends only on the Strategy interface, which is programming to an interface, and it has a strategy instead of inheriting one: composition over inheritance.
+The solution is to put each algorithm in its own object behind a common interface, and let the class that needs it delegate to that object. A design principle says to encapsulate what varies, and here, that is the split algorithm. The interface every algorithm implements plays the Strategy role.
 
-A client makes the choice: it creates a concrete strategy and passes it to the Context, then talks only to the Context. In our app, Expense will play Context, split strategy plays Strategy, and equal split, percent split, and birthday split play concrete strategy.
+Each concrete strategy implements one algorithm of the family. In the diagram, the dashed arrow with a hollow triangle shows that a concrete strategy fulfills the Strategy interface. The diagram draws this role only once, but many classes can play it.
 
-Now the solution in code, one role at a time. split strategy plays the Strategy role. It declares the two operations every split algorithm must offer: split, which returns each person's share, and label, which describes the split on the receipt.
+The Context role is configured with a Strategy object, keeps a reference to it, and forwards algorithm requests to it. Because it depends only on the Strategy interface, it programs to an interface. And because it has a strategy instead of inheriting one, it favors composition over inheritance.
 
-Notice what split receives: the total and the people. The Context takes the data to the strategy as parameters, which keeps the two decoupled. The alternative: the Context passes itself, and each strategy asks for exactly what it needs. Refactorings toward Strategy often choose that, at the price of tighter coupling.
+The client makes the choice. It creates a concrete strategy, passes it to the Context, and from then on talks only to the Context. In our app, Expense will play Context, split strategy will play Strategy, and equal split, percent split, and birthday split will each play concrete strategy.
 
-The interface also states a contract: the shares, in cents, always add up to the total. Interchangeable means more than matching method names. Every concrete strategy must keep this promise, so that the Context and its clients can trust any of them.
+With the roles on paper, let's build them in code. split strategy plays the Strategy role. It declares the two operations every split algorithm must offer: split, which returns each person's share, and label, which describes the split on the receipt.
 
-Expense plays the Context role. It keeps the data that belongs to the expense, its total and its people, plus a reference to a split strategy, which the client passes in when it creates the expense.
+Notice that split receives the total and the people as parameters, so percent split never needs to know that Expense exists. Alternatively, the Context could pass itself, and each strategy would ask for exactly what it needs. That gives strategies more freedom, but it couples every strategy to the Context.
 
-Shares and label are now single lines that forward each request to the strategy. No method check is left, Expense no longer knows how any split works, and its constructor no longer needs percentages or a guest.
+The interface also states a contract: the shares are whole cents, and they always add up to the total. So being interchangeable means more than having matching operation names. Every concrete strategy must keep this promise, so that the Context can trust whichever one it gets.
 
-set strategy lets the client replace the algorithm at runtime, as when Ava switched to the birthday treat. Pass the strategy to the constructor when the choice never changes, and offer a setter when clients must change it later. A simulated duck that changes how it flies works the same way.
+Now the class that uses the interface: Expense plays the Context role. It keeps the data that belongs to the expense itself, its total and its people, plus a reference to a split strategy, which the client passes in.
 
-equal split, percent split, and birthday split each play the concrete strategy role. Each collects one method's branches from both operations, one row of the table. As in any careful refactoring, we move one branch at a time and run the tests after each move, so every share stays the same.
+The shares and label operations are now single lines that forward each request to the strategy. Compared with the problem's version, no check of the split method is left, Expense no longer knows how any split works, and its constructor needs no percentages or guest.
 
-equal split divides the total evenly. When cents remain, the first people pay one cent more: split 10 dollars three ways, and Ava pays 3 dollars and 34 cents, while Ben and Chloe pay 3 dollars and 33 cents. The contract holds: the shares add up to the total.
+Finally, set strategy lets the client replace the algorithm at runtime, the way Ava switched the dinner to a birthday treat. Pass the strategy to the constructor when the choice never changes, and add a setter only when clients must change it later.
 
-percent split keeps its own data, the percentages, and checks when it is created that they add up to 100. Algorithm-specific data now lives in the algorithm instead of the expense, one of the main reasons to use the pattern.
+One role is left. equal split, percent split, and birthday split each play concrete strategy, and each collects one row of the table: one split method's branches from both operations. We move one branch at a time and run the tests after each move, to confirm that every share stays the same.
 
-birthday split keeps the guest and reuses equal split for everyone else. One strategy can be built from another, by composition again.
+equal split divides the total evenly, and leftover cents go to the first people in the list. Split 10 dollars three ways, and Ava pays 3 dollars and 34 cents, while Ben and Chloe pay 3 dollars and 33. So the shares still add up to the total, as the contract demands.
 
-equal split stores no data, so every expense can share one object, as the marked lines show. percent split and birthday split hold one expense's choices, so each expense gets its own. Sharing is safe only for strategies without per-expense data.
+percent split keeps its own data, the percentages, and checks when it is created that they add up to 100. Data that only one algorithm needs now sits with that algorithm, not in the expense, which is one of the main reasons to use the pattern.
 
-A solution also describes how its roles collaborate at runtime. The app, our client, creates the dinner expense with the shared equal split object and asks for the shares. The sequence diagram shows the delegation: Expense forwards split, with the total and the people, to the equal split object.
+birthday split keeps the name of the guest, who pays nothing, and lets an equal split divide the total among everyone else. This shows that one strategy can be built from another, again by composition rather than inheritance.
 
-Now the app calls set strategy with a percent split for 50, 30, and 20 percent, then asks for the shares exactly as before. Predict which object answers, and who pays what. Pause the narration if you want more thinking time.
+equal split stores no data at all, so all expenses can share one equal split object. percent split and birthday split hold one expense's choices, so each expense needs its own. Sharing is safe only for a strategy that keeps no data about any one expense.
 
-This time Expense forwards split to the percent split object, and Ava pays 30 dollars, Ben 18, and Chloe 12. The same call reached a different algorithm, and Expense never asked which one it held.
+Now let's trace how the roles collaborate at runtime. The app, our client, creates the dinner expense with the shared equal split object and asks for the shares. The sequence diagram shows the delegation: Expense calls the split operation of the equal split object, passing the total and the people.
 
-Label follows the same path, so the receipt now reads: split by percentage. Three collaborations define the pattern: the client chooses and passes a strategy, the Context forwards requests to it, and the Context gives the strategy the data it needs.
+Next, the app calls set strategy with a percent split for 50, 30, and 20 percent, and then asks for the shares exactly as before. Take a moment to predict which object answers this time, and who pays what.
 
-Finally, the consequences, which every pattern description must state. The first benefit: a family of related algorithms, each in its own class with its own data. Adding a split method means writing one class, the conditional statements are gone, and Expense and the other strategies stay untouched.
+This time, Expense sends the split call to the percent split object, so Ava pays 30 dollars, Ben 18, and Chloe 12. The call was the same, but it reached a different algorithm, and Expense never had to ask which one it held.
 
-The second benefit: an alternative to subclassing. Expense stays one class, and clients can switch its algorithm at runtime instead of replacing the object. Each strategy is small and independent, so you can test it alone with nothing but a total and a list of people.
+The label request follows the same path, so the receipt now says split by percentage. This trace shows the pattern's three collaborations: the client chooses a strategy and passes it to the Context, the Context forwards requests to it, and the Context gives it the data it needs.
 
-The liabilities. Clients must understand how strategies differ before choosing one, so use Strategy only when that difference matters to them, as it does in the split picker. The app has more classes and objects, although stateless ones can be shared. And one interface serves every algorithm, so a simple strategy may receive data it never uses, while a new one may need data the interface does not pass.
+The last part is the consequences, what the pattern buys and costs. The first benefit is a family of algorithms, each in its own class with its own data. So a new split method is one new class, with no conditionals to extend, and Expense and the other strategies stay untouched.
 
-Consequences tell us when a pattern pays off, so revisit the context. Strategy fits when several interchangeable algorithms serve one task, clients choose among them, and new algorithms keep arriving, as split methods do in every expense app.
+The second benefit is an alternative to subclassing. Expense stays one class, and clients switch its algorithm at runtime instead of replacing the object. And you can test each strategy alone, with nothing but a total and a list of people.
 
-A caution: much conditional logic is not complicated enough to justify Strategy. With two stable variants, a conditional is clearer. And in languages with first-class functions, a strategy with one stateless operation can simply be a function you pass in, the same idea without the classes. Our split has two related operations and its own data, so classes pay off.
+The pattern has costs, too. Clients must understand how the strategies differ to choose one, so Strategy suits differences that matter to them, as in the split picker. The app also gains classes and objects. And one interface serves every algorithm, so a strategy may get data it never uses, or lack data it needs.
 
-Strategy and State share the same structure, a Context delegating through an interface, but their contexts differ. A client chooses a Strategy, and strategies do not know one another, while State objects replace one another as events occur. Template Method varies the steps of one algorithm through subclasses, fixed when an object is created.
+These costs mean that the pattern pays off only where its context holds: several interchangeable algorithms serve one task, clients choose among them, and new ones keep arriving, as split methods do in expense apps.
 
-One last design check. Your friends want to split by items: each person pays for the dishes they ordered, and tax and tip are shared in proportion. Which class do you add, and which existing code changes? Explain your answer before continuing.
+Once you know the pattern, it is tempting to turn every conditional into strategies. But with two stable variants, a conditional is clearer, and in a language with first-class functions, one stateless operation can be a function you pass in. Our split has two operations and its own data, so classes pay off.
 
-Add an itemized split class that plays the concrete strategy role, keeps each person's items, and implements split and label. split strategy, Expense, and the other strategies stay unchanged. Only client code changes: the split picker offers the new method and passes an itemized split to the expense.
+Strategy is easy to confuse with State, which has the same structure. But a client chooses a strategy, and a strategy never picks the next one, while State objects replace one another as events occur. Template Method instead lets subclasses vary some steps of one algorithm, while a strategy replaces the whole algorithm.
 
-To finish, recall the whole pattern. Context: one task can be done by a family of interchangeable algorithms, and clients choose among them. Problem: a class that hard-wires its algorithms in conditionals or subclasses scatters each algorithm and cannot switch at runtime. Solution: a Context delegates to a Strategy interface, each concrete strategy implements one algorithm, and the client chooses which one the Context holds. And the consequences: interchangeable, independently testable algorithms without conditionals, at the cost of informed clients, more objects, and one shared interface. The summary quiz checks each part on a new example.
+Here is one last design check. Remember the split by items from the problem? This time, tax and tip are also shared in proportion to what each person ordered. Plan the change in the new design: which class do you add, and which existing code changes?
+
+You add an itemized split class that plays concrete strategy. It keeps each person's items and implements split and label, including the tax and tip rule. split strategy, Expense, and the other strategies stay unchanged; only the client's split picker offers it and passes one to the expense. Before, this change meant editing three places.
+
+To finish, recall the whole pattern. In its context, one task has a family of interchangeable algorithms, and clients choose among them. The problem is that hard-wiring them into one class scatters each algorithm and blocks switching.
+
+The solution is a Context that delegates to a Strategy, with one concrete strategy per algorithm, chosen by the client. And the consequences are interchangeable algorithms you can test alone, at the cost of informed clients, more objects, and one shared interface.

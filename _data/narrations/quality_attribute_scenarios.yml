@@ -1,0 +1,1234 @@
+# Edit speech and teaching text here. Visual state lives in ../narration_visuals/quality_attribute_scenarios.json.
+# Sources for every claim: docs/quality-attribute-scenarios-narration.md.
+# `delivery` and `phrasing` direct the voice only (docs/narration-format.md, "Directing the voice");
+# captions, the reading view, and the notes show `say` as written.
+version: 1
+id: quality_attribute_scenarios
+kind: video
+title: Fast is not a requirement
+lesson:
+  name: Quality attribute scenarios
+  summary: >-
+    Follow the morning a ticket presale received 3.5 billion requests, and learn why
+    <strong>quality attributes</strong> are the load-bearing walls of an architecture. Then write
+    a requirement that can be tested in advance: a <strong>quality attribute scenario</strong> with
+    six parts (source, stimulus, environment, artifact, response, and response measure), and learn
+    the mistakes that make a scenario useless.
+  prerequisites: >-
+    Assumes you have built software with a team and have seen
+    <a href="/SEBook/userstories.html">user stories</a>. No architecture background is needed.
+  chapter: /SEBook/quality_attributes.html
+  views: /SEBook/quality_attributes/scenarios
+  parts:
+    - Motivation
+    - Six parts
+    - Any quality
+    - Pitfalls
+    - In practice
+  parts_label: Part of the lesson
+speech:
+  voice: drama3-female6
+  speed: 1
+  pronunciations: {}
+media:
+  audio: /assets/audio/quality-attribute-scenarios-narration.mp3
+  captions: /assets/narration/quality-attribute-scenarios-narration.vtt
+  script: /assets/narration/quality-attribute-scenarios-narration.txt
+scenes:
+  - id: presale
+    part: Motivation
+    outline: The presale
+    label: "Motivation: a sale that had every feature"
+    title: A presale that had every feature
+    purpose: Place the lesson next to user stories, then meet the real ticket sale it follows and see what kind of requirement that sale failed.
+    takeaway: >-
+      Every feature of the presale existed. What fell short was how well the features worked under
+      that morning's traffic, and that is a quality attribute.
+    cues:
+      - id: purpose
+        say: >-
+          So far, you have probably written requirements as user stories, which describe what a
+          system should do. This lesson is about requirements for how well a system does it. These
+          are harder to write, and they shape a system's architecture. By the end, you will be able
+          to write one that a test can check.
+        delivery: warm, welcoming
+        phrasing:
+          "what a system": "<emphasis>what</emphasis> a system"
+          "how well": "<stress>how well</stress>"
+        pause_after: 0.7
+        step: What this lesson is about
+        note: User stories say what a system should do; this lesson is about requirements for how well it does it.
+        visual: >-
+          A tag reads User story above a paper card, As a fan, I want to buy tickets, so that I
+          can see the show, and a green tag under the card reads What a system should do. An
+          arrow leads from the card to a card that asks How well must it do that? Two notes
+          under the question read Harder to write, and Shapes the architecture. A banner reads
+          Goal: a requirement that a test can check.
+      - id: queue
+        say: >-
+          Let's start with a real case. When Ticketmaster opened the presale for Taylor Swift's
+          Eras Tour, fans who had received a presale code joined an online queue. Some of them
+          waited a long time. And some fans who finally had seats in their cart lost those seats
+          when the validation of their code failed.
+        delivery: conversational, warm
+        phrasing:
+          "real case": "<emphasis>real</emphasis> case"
+          "a long time": "a <stress>long</stress> time"
+        pause_after: 0.7
+        step: A presale morning
+        note: Fans with valid codes waited in a queue, and some lost the seats in their cart to an error.
+        source: >-
+          Ticketmaster, "Taylor Swift | The Eras Tour Onsale Explained" (November 19, 2022): longer
+          wait times in queue for some fans, and passcode validation errors that caused fans to lose
+          tickets they had carted.
+        visual: >-
+          A sticker reads Presale morning. A fan wearing a code badge, tagged Presale code,
+          stands beside a phone showing a ticket site in three steps, each with a numbered card
+          beside it: Joined the queue, with a line of people and a progress bar that moves
+          slowly, marked Waiting; Seats in the cart, with the phone showing Your cart: 2 seats;
+          and Cart lost, with the phone showing a red message, Code not valid, above Your cart
+          is empty.
+      - id: numbers
+        say: >-
+          Ticketmaster had invited about one and a half million fans. However, bots and fans
+          without a code arrived as well, and the site received three and a half billion requests,
+          four times its previous peak. The company says that about fifteen percent of
+          interactions had issues. So what exactly went wrong?
+        delivery: conversational, warm
+        phrasing:
+          "billion requests": "<stress>billion</stress> requests"
+          "what exactly": "what <emphasis>exactly</emphasis>"
+        pause_after: 1.2
+        step: The numbers
+        note: 1.5 million invited fans; 3.5 billion requests, four times the previous peak; about 15% of interactions with issues.
+        source: >-
+          Ticketmaster, "Taylor Swift | The Eras Tour Onsale Explained" (November 19, 2022): about
+          1.5 million fans were sent codes; bot attacks and fans without codes drove 3.5 billion
+          total system requests, four times the previous peak; about 15% of interactions across the
+          site experienced issues.
+        visual: >-
+          Three readouts: 1.5 million, Invited fans, about, by the company's count; 3.5 billion,
+          Total system requests, 4 times the previous peak; and 15%, Interactions with issues,
+          about, by its own estimate.
+          Below them, a crowd of fan figures with code badges, labeled Fans with codes, is joined by
+          robot figures labeled Bots and by figures without badges labeled Fans without codes. A tag
+          reads Figures from the company's own report. At the end, a card asks What exactly went
+          wrong?
+      - id: not_a_feature
+        say: >-
+          No feature was missing. The queue, the seat map, the cart, and the checkout all existed,
+          and over two million tickets were sold that day. What fell short was how well these
+          features worked while that traffic poured in.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "No feature": "<stress>No feature</stress>"
+          "how well": "<stress>how well</stress>"
+        pause_after: 0.7
+        step: No feature was missing
+        note: The features existed; what fell short was how well they worked under that traffic.
+        source: >-
+          Ticketmaster, "Taylor Swift | The Eras Tour Onsale Explained" (over 2 million tickets sold
+          on November 15).
+        visual: >-
+          A checklist card titled Features, with every line checked: Queue, Seat map, Cart, and
+          Checkout, and a note, Over 2 million tickets sold. Beside it, a card asks How well did
+          they work while that traffic poured in? and a red stamp answers Not well enough.
+      - id: quality
+        say: >-
+          How well a system works is described by its quality attributes. A quality attribute is a
+          measurable property that indicates how well a system serves its stakeholders.
+          Performance is one example, and availability, security, and modifiability are others.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "A quality attribute is": "A <slow>quality attribute</slow> is"
+          "measurable property": "<emphasis>measurable</emphasis> property"
+        pause_after: 2.5
+        step: A quality attribute
+        note: A quality attribute is a measurable property that indicates how well a system serves its stakeholders.
+        source: >-
+          Bass, Clements, and Kazman 2013, chapter 4 (a quality attribute is a measurable or
+          testable property of a system that is used to indicate how well the system satisfies the
+          needs of its stakeholders).
+        visual: >-
+          The checklist of features, the note, the question, and the stamp, Not well enough,
+          stay. A banner reads Quality attribute: a measurable property that indicates how well
+          a system serves its stakeholders. Under it, four chips name the examples as they are
+          named: Performance, Availability, Security, and Modifiability. Beside them stand three
+          figures, a fan, a developer with a laptop, and a person in a blazer, under a tag,
+          Stakeholders.
+  - id: walls
+    part: Motivation
+    outline: Load-bearing walls
+    label: "Motivation: furniture and load-bearing walls"
+    title: Furniture and load-bearing walls
+    purpose: See why quality attributes, unlike features, live in a system's structure.
+    takeaway: >-
+      Features are furniture. Quality attributes are load-bearing walls: they live in the
+      structure, moving them later means rebuilding, and they constrain each other.
+    cues:
+      - id: furniture
+        say: >-
+          A quality is much harder to add later than a feature. To see why, think of a system as a
+          building. The features are its furniture. A new feature is a new sofa that you can carry
+          in later. Furniture hardly depends on the structure: the same pieces would fit into one
+          giant room.
+        delivery: conversational, warm
+        phrasing:
+          "much harder": "<emphasis>much harder</emphasis>"
+          "its furniture": "its <stress>furniture</stress>"
+        pause_after: 0.7
+        step: Features are furniture
+        note: Features can come in later, and they fit in almost any structure.
+        source: >-
+          Bass, Clements, and Kazman 2013, section 4.2 (functionality does not determine
+          architecture; if functionality were the only thing that mattered, a single monolithic blob
+          with no internal structure would do).
+        visual: >-
+          A label reads A quality is much harder to add later than a feature. Below it, a
+          blueprint floor plan of a building with several rooms. Furniture pieces carry feature
+          names: Seat map on a table, Cart on a shelf, and Checkout on a counter. A sofa labeled
+          Gift tickets, new, turns on end to come in through the front door, then squeezes
+          through an inner doorway into the living room. A card reads Features are furniture:
+          they can come in later. A small second plan shows one giant room holding the same
+          furniture, labeled Same features, any structure.
+      - id: bearing
+        say: >-
+          Quality attributes are different. They are the load-bearing walls, which hold the
+          building up. Take performance, which is how quickly the system answers. It depends on how
+          the components communicate and share resources. Availability, which is whether the system
+          keeps working when something fails, depends on which components have a spare.
+        delivery: calm, explaining
+        phrasing:
+          "load-bearing walls": "<stress>load-bearing walls</stress>"
+          "Take performance": "Take <emphasis>performance</emphasis>"
+        pause_after: 0.7
+        step: Qualities are load-bearing walls
+        note: Performance and availability each depend on a structural decision.
+        source: >-
+          Bass, Clements, and Kazman 2013, section 2.1 (whether a system can exhibit its quality
+          attributes is substantially determined by its architecture: performance by the time-based
+          behavior of elements, shared resources, and inter-element communication); CS 130 lectures
+          (quality attributes as load-bearing walls).
+        visual: >-
+          The floor plan's furniture fades, and two of its thick outer walls light up gold. Each
+          gets a label, with a leader to its wall, that gives its name, what it means, and the
+          decision that carries it. Performance, how quickly it answers: how components communicate
+          and share resources. Availability, whether it keeps working: which components have a
+          spare. A label above reads Quality attributes are load-bearing walls.
+      - id: structure
+        say: >-
+          Modifiability, which is how cheaply the system can be changed, depends on how
+          responsibilities are divided among its modules. Security depends on which components may
+          reach which data. None of these is a feature that you can add. Each one is a decision
+          about structure, and decisions about structure are what we call architecture.
+        delivery: calm, explaining
+        phrasing:
+          "decision about structure": "decision about <stress>structure</stress>"
+          "call architecture": "call <slow>architecture</slow>"
+        pause_after: 0.7
+        step: Decisions about structure
+        note: Modifiability and security also depend on structure, so qualities are architectural.
+        source: >-
+          Bass, Clements, and Kazman 2013, section 2.1 (modifiability is determined by how
+          responsibilities are assigned to elements; security by which elements are allowed to
+          access which information).
+        visual: >-
+          The floor plan keeps its two named walls, and two more light up. Modifiability, how
+          cheaply it changes: how responsibilities are divided. Security, who gets in: which
+          components may reach which data. A banner reads Not features you add: carried by the
+          structure, which is architecture.
+      - id: rebuild
+        say: >-
+          Therefore, changing a quality late means rebuilding. During one World Cup, about two
+          thousand tweets per second made Twitter unstable. The feature, posting a tweet, stayed
+          the same. But its engineers replaced one large application and its single database with
+          smaller services. Three years later, it handled over one hundred and forty thousand per
+          second.
+        delivery: conversational, warm
+        phrasing:
+          "means rebuilding": "means <stress>rebuilding</stress>"
+          "stayed the same": "stayed <emphasis>the same</emphasis>"
+        pause_after: 0.7
+        step: Moving a wall means rebuilding
+        note: Twitter kept its feature and rebuilt its structure to stay up under load.
+        source: >-
+          Twitter Engineering, "New Tweets per second record, and how!" (August 2013), as summarized
+          by InfoQ, "Scaling Twitter" (August 26, 2013): peaks of about 2,000 tweets per second
+          around the 2010 World Cup caused major stability problems; the monolithic Ruby on Rails
+          application with one master database was re-architected into services on the JVM; in
+          August 2013 the site handled a peak of 143,199 tweets per second.
+        visual: >-
+          In the corner, a small floor plan shows its inner wall being moved: the wall shifted,
+          its old place dashed, the ceiling line it carried marked in red, and cracks where it
+          met the outer walls, beside a label, Changing a quality late means rebuilding. A card
+          reads Same feature: posting a tweet. Below, two component-and-connector views. Before:
+          one component, One large application, joined to one Database and marked Unstable, with
+          a readout, World Cup: unstable, about 2,000 tweets per second. After, tagged After:
+          smaller services: three components, Tweets, Users, and Timelines, joined by
+          connectors, with a readout, Three years later, peak: handled, 143,199 tweets per
+          second. A green stamp reads Rebuilt, not patched.
+      - id: tradeoff
+        say: >-
+          The qualities also compete with each other. For example, running a system in a second
+          region improves availability, but it costs money and adds complexity. A security check on
+          every request adds delay. Since no design can maximize every quality, you need to know
+          which qualities matter most, and how much of each is enough.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "also compete": "also <stress>compete</stress>"
+          "how much": "<emphasis>how much</emphasis>"
+        pause_after: 2.5
+        step: Walls constrain each other
+        note: Qualities trade off, so you must know which matter most and how much is enough.
+        source: >-
+          Bass, Clements, and Kazman 2013, section 4.3 (quality attributes can never be achieved in
+          isolation; achieving one affects others, and almost every quality attribute negatively
+          affects performance).
+        visual: >-
+          A balance holds two pans, filled in pairs. Gains: Availability, from a second region; and
+          Security, from a check on every request. Costs: money and complexity, for the second
+          region; and delay, on every request. A card reads No design maximizes every quality, and
+          two questions appear under it: Which qualities matter most? How much of each is enough?
+  - id: words
+    part: Motivation
+    outline: Quality words
+    label: "Motivation: a requirement no test can check"
+    title: Which demand? Handle how?
+    purpose: See why a quality word such as fast or reliable cannot guide a design or a test.
+    takeaway: >-
+      A quality word means something different to every stakeholder, and nobody can write a test
+      for it. A quality attribute scenario replaces it with one concrete situation and a measurable
+      outcome.
+    cues:
+      - id: fast
+        say: >-
+          How much of a quality is enough? When a team asks its stakeholders, the first answer
+          usually sounds like this: the site must handle high demand. Everyone agrees. But a fan
+          means tickets without errors, an engineer means servers that stay up, and a promoter
+          means a show that sells out within the hour.
+        delivery: conversational, curious
+        phrasing:
+          "handle high demand": "<slow>handle high demand</slow>"
+          "Everyone agrees": "<emphasis>Everyone</emphasis> agrees"
+        pause_after: 0.7
+        step: One sentence, three meanings
+        note: Stakeholders agree on a quality word while meaning different things by it.
+        visual: >-
+          A requirement slip reads The site must handle high demand, with a sticker, Everyone
+          agrees. Three people below it, labeled Fan, Engineer, and Promoter, answer it in speech
+          bubbles. Fan: Tickets without errors. Engineer: The servers stay up. Promoter: Sold out
+          within the hour.
+      - id: untestable
+        say: >-
+          Nobody can test this sentence either. How much is high demand? Usually, about forty
+          percent of the invited fans show up, which would be six hundred thousand. It could mean
+          all one and a half million, or billions of requests from bots. And does handle mean an
+          answer within two seconds, or only staying up?
+        delivery: conversational, curious
+        phrasing:
+          "Nobody can test": "<stress>Nobody</stress> can test"
+          "does handle mean": "does <emphasis>handle</emphasis> mean"
+        pause_after: 0.7
+        step: No test can check it
+        note: High demand and handle each have several readings, so the sentence cannot be tested.
+        source: >-
+          Ticketmaster, "Taylor Swift | The Eras Tour Onsale Explained" (historically, around 40% of
+          invited fans show up and buy tickets; 600,000 is the lesson's arithmetic, 40% of 1.5
+          million); Bass, Clements, and Kazman 2013, section 4.3 (it is meaningless to say that a
+          system will be modifiable; a system is modifiable with respect to one set of changes and
+          not another).
+        visual: >-
+          The slip stays. The words high demand get a red wavy underline and branch into three
+          tags: The usual 40%, 600,000 fans? All invited, 1.5 million? Bots too, billions of
+          requests? The word handle gets a second underline and two tags: An answer within 2
+          seconds? Or only staying up? A stamp reads Nobody can test this.
+      - id: scenario
+        say: >-
+          A quality attribute scenario solves both problems. It replaces the quality word with one
+          concrete situation and the measurable outcome that we expect in it, so everyone pictures
+          the same thing, and a test can check it. Let's write one for a ticket site of our own.
+          Its design and numbers are ours, not Ticketmaster's.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "quality attribute scenario": "<slow>quality attribute scenario</slow>"
+          "both problems": "<emphasis>both</emphasis> problems"
+        pause_after: 2.5
+        step: A quality attribute scenario
+        note: One concrete situation plus a measurable outcome, in six parts. The worked example is the lesson's own.
+        source: >-
+          Bass, Clements, and Kazman 2013, section 4.4 (a quality attribute requirement should be
+          unambiguous and testable; six-part scenarios). From here on, the ticket site's design,
+          scenarios, and thresholds are the lesson's own illustration, not Ticketmaster's.
+        visual: >-
+          The slip The site must handle high demand is struck through, and an arrow leads from
+          it to a banner: Quality attribute scenario: one concrete situation, plus the
+          measurable outcome we expect in it. Below, two green cards with a check arrive as the
+          two problems are solved: Everyone pictures the same situation, and A test can check
+          the outcome. A card reads Our own ticket site: the design and the numbers are ours.
+  - id: parts
+    part: Six parts
+    outline: The six parts
+    label: "Six parts: a first draft"
+    title: From a vague sentence to a first draft
+    purpose: Retell the vague requirement as a first draft of a scenario, and find the six parts in it.
+    takeaway: >-
+      A scenario is a short story about the system. Four parts describe the situation (source,
+      stimulus, environment, and artifact), and two describe the expected outcome (response and
+      response measure). Each part answers a question that a vague requirement leaves open.
+    cues:
+      - id: draft
+        say: >-
+          We start from the vague requirement: the site must handle high demand. A scenario retells
+          it as a story, in which something happens to the system, and the system reacts. Here is a
+          first draft, which is still vague: on a busy morning, fans request tickets from the site,
+          and the site answers them quickly.
+        delivery: conversational, warm
+        phrasing:
+          "as a story": "as a <stress>story</stress>"
+          "still vague": "still <emphasis>vague</emphasis>"
+        pause_after: 0.7
+        step: A first draft
+        note: A scenario retells a vague requirement as a story - something happens to the system, and the system reacts.
+        source: >-
+          Bass, Clements, and Kazman 2013, section 4.4 (a scenario is a stimulus arriving at an
+          artifact under an environment, and the response to it). The draft sentence is the lesson's
+          own teaching device.
+        visual: >-
+          At the top, the requirement slip The site must handle high demand. An arrow leads down
+          from it, tagged Retold as a story, to a large paper card. On the card, a small label
+          Something happens heads the first row and The system reacts heads the second, and a
+          dashed tag reads First draft: still vague. The draft then appears phrase by phrase in
+          big type: On a busy morning, / fans / request tickets / from the site, in the first
+          row, and and the site answers them / quickly. in the second.
+      - id: situation
+        say: >-
+          Every scenario has six parts, and four of them describe the situation. The fans are the
+          source, because they cause the event. Their request for tickets is the stimulus, the
+          event itself. The busy morning is the environment, the state the system is in. And the
+          site is the artifact, what the requirement applies to.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "six parts": "<emphasis>six</emphasis> parts"
+          "the situation": "the <stress>situation</stress>"
+        pause_after: 0.7
+        step: Four parts describe the situation
+        note: Source, stimulus, environment, and artifact describe the situation.
+        source: >-
+          Bass, Clements, and Kazman 2013, section 4.4 and Figure 4.1 (source of stimulus, stimulus,
+          environment, artifact).
+        visual: >-
+          The same card. The first row's label becomes Situation: four parts. As each part is
+          named, its phrase takes the part's color and a tag with the part's icon and name
+          appears under it, followed by a few words: fans, Source, causes the event; request
+          tickets, Stimulus, the event itself; On a busy morning, Environment, the state the
+          system is in; from the site, Artifact, what the requirement applies to.
+      - id: expectation
+        say: >-
+          The other two parts describe the expected outcome. The site's answer is the response,
+          which is what the system does, and the word quickly is the response measure, which says
+          how good the response must be. Each part answers a question that the vague requirement
+          left open. We now sharpen them one at a time.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "expected outcome": "expected <stress>outcome</stress>"
+          "answers a question": "answers a <emphasis>question</emphasis>"
+        pause_after: 2.5
+        step: Two parts describe the outcome
+        note: Response and response measure describe the expected outcome; each part answers a question the vague requirement left open.
+        source: >-
+          Bass, Clements, and Kazman 2013, section 4.4 and Figure 4.1 (response, response measure).
+        visual: >-
+          The same card. The second row's label becomes Outcome: two parts. and the site answers
+          them takes the Response tag, what the system does; quickly takes the Response measure
+          tag, how good it must be. A note beside them reads Each part answers a question the
+          vague requirement left open, and a sticker above the card reads Sharpen one part at a
+          time.
+  - id: trigger
+    part: Six parts
+    outline: Stimulus and source
+    label: "Six parts: stimulus and source"
+    title: What arrives, and from whom
+    purpose: Sharpen the draft's stimulus and its source, and see why a scenario needs each of them.
+    takeaway: >-
+      The stimulus is the event the system must respond to, stated with how many and how fast. The
+      source is whoever or whatever generates it, and it changes how the system should treat the
+      event.
+    cues:
+      - id: stimulus
+        say: >-
+          Each part of our draft is still vague. We sharpen the stimulus first, because the other
+          parts refer to it. The stimulus is the event that the system must respond to: a user's
+          request, a fault, an attack, or a request for a change. In ours, fans ask to buy
+          tickets.
+        delivery: calm, explaining
+        phrasing:
+          "The stimulus is the event": "The <stress>stimulus</stress> is <slow>the event</slow>"
+        pause_after: 0.7
+        step: "Stimulus: what arrives"
+        note: The stimulus is the event the system must respond to.
+        source: >-
+          Bass, Clements, and Kazman 2013, section 4.4 (the stimulus is an event arriving at the
+          system; for modifiability, a request for a modification).
+        visual: >-
+          The six-part figure appears with every slot dashed and holding the draft's phrase:
+          Fans, Request tickets, A busy morning, The site, The site answers them, Quickly. The
+          Stimulus arrow lights, and its slot is filled in: Fans ask to buy tickets. A card
+          defines Stimulus: the event the system must respond to, with four chips: a user's
+          request, a fault, an attack, a request for a change.
+      - id: stimulus_number
+        say: >-
+          This stimulus is not testable yet. A testable stimulus says how many, and how fast.
+          History suggests six hundred thousand fans. Our scenario takes the harder case: all one
+          and a half million join within one hour, and half of them within the first five minutes.
+          A load test can generate exactly that.
+        delivery: calm, explaining
+        phrasing:
+          "how many": "<stress>how many</stress>"
+          "how fast": "<stress>how fast</stress>"
+        pause_after: 0.7
+        step: A stimulus needs a number
+        note: A vague load cannot be generated in a test; commit to how many and how fast.
+        source: >-
+          Ticketmaster, "Taylor Swift | The Eras Tour Onsale Explained" (around 40% of invited fans
+          usually show up; about 1.5 million were invited). The stimulus of 1.5 million fans within
+          one hour, half of them in the first five minutes, is the lesson's own choice.
+        visual: >-
+          The figure stays, its other slots still holding the draft's phrases. Below it, a slip
+          reading Stimulus: fans ask to buy tickets is underlined in red and flagged Not
+          testable yet, beside a note: How many? How fast? Two candidate cards appear: History
+          suggests, 600,000 fans; and The harder case, all 1.5 million. The second lights up,
+          and the figure's Stimulus slot now reads 1.5 million fans join within 1 hour, half in
+          the first 5 minutes. A card reads Load test: generate exactly this.
+      - id: source
+        say: >-
+          The source is whoever or whatever causes the stimulus. It can be a user, another system,
+          an attacker, or even a component of the system itself. Our draft says fans, and we
+          sharpen it to invited fans with presale codes. That seems too obvious to write down. So
+          why does a scenario need this part?
+        delivery: calm, explaining
+        phrasing:
+          "The source is whoever": "The <stress>source</stress> is whoever"
+          "too obvious": "<emphasis>too obvious</emphasis>"
+        pause_after: 1.2
+        step: "Source: who sends it"
+        note: The source is whoever or whatever generates the stimulus.
+        source: >-
+          Bass, Clements, and Kazman 2013, section 4.4 (the source is some entity, a human, a
+          computer system, or any other actuator, that generated the stimulus).
+        visual: >-
+          The six-part figure, with the Source box lit; its slot holds the draft's Fans until it
+          is sharpened to Invited fans with presale codes. The Environment, Artifact, Response,
+          and Response measure slots still hold the draft's phrases. A card defines Source of
+          stimulus: whoever or whatever causes the stimulus, with four chips: a user, another
+          system, an attacker, a component. At the end, a card beside the definition asks Why
+          does a scenario need this part?
+      - id: source_matters
+        say: >-
+          The source changes how the system should treat a request. In the real presale, bots and
+          fans without a code sent requests too. An invited fan must be served. A fan without a
+          code should be turned away politely, and a bot as early as possible, so bots need a
+          scenario of their own.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "source changes": "source <stress>changes</stress>"
+          "as early as possible": "<emphasis>as early</emphasis> as possible"
+        pause_after: 2.5
+        step: The source changes the treatment
+        note: The source changes how a request should be treated, and bots need a scenario of their own.
+        source: >-
+          Bass, Clements, and Kazman 2013, section 4.4 (the source of the stimulus may affect how it
+          is treated by the system: a request from a trusted user will not undergo the same scrutiny
+          as a request by an untrusted user); Ticketmaster, "Taylor Swift | The Eras Tour Onsale
+          Explained" (bot attacks and fans without codes).
+        visual: >-
+          A banner along the bottom reads The source changes how the system treats a request.
+          Three sources each send the same request, Buy tickets, toward a card labeled Purchase
+          path. An invited fan with a code badge: the request enters, labeled Serve. A fan
+          without a code: the request is stopped at the door with a cross, labeled Turn away
+          politely. A robot, labeled Bot: its request is stopped right away with a cross,
+          labeled Turn away early, and a tag beside it reads A scenario of their own.
+  - id: context
+    part: Six parts
+    outline: Environment and artifact
+    label: "Six parts: environment and artifact"
+    title: Under which conditions, and where
+    purpose: Fill in the environment and the artifact, and see what a scenario loses without them.
+    takeaway: >-
+      The environment is the state the system is already in when the stimulus arrives; without it,
+      a scenario gets tested only under kind conditions. The artifact is the piece of the system
+      the requirement applies to.
+    cues:
+      - id: environment
+        say: >-
+          We now know who sends what. The environment is the state the system is already in when
+          the stimulus arrives. Our draft says busy, but with what? Our fans are the stimulus, so
+          the environment says what else is true: every service is healthy, and the rest of the
+          site is at its daily peak.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "The environment is": "The <stress>environment</stress> is"
+          "what else is true": "what <emphasis>else</emphasis> is true"
+        pause_after: 0.7
+        step: "Environment: under which conditions"
+        note: The environment is the state the system is already in when the stimulus arrives.
+        source: >-
+          Bass, Clements, and Kazman 2013, section 4.4 (the environment is the set of circumstances
+          in which the scenario takes place and acts as a qualifier on the stimulus; the system may
+          be in an overload condition, in normal operation, or in some other relevant state) and
+          Table 8.1 (operational modes: normal, emergency, peak load, overload).
+        visual: >-
+          The six-part figure, with the Source and Stimulus slots sharpened and the Environment
+          band lit. The Environment slot holds the draft's A busy morning, then turns red and
+          asks Busy with what?; the Stimulus part lights briefly as the fans are named the
+          stimulus; then the Environment slot is filled in: Daily peak: all other events on
+          sale, all services healthy. The Artifact, Response, and Response measure slots still
+          hold the draft's phrases. A card defines Environment: the state the system is already
+          in when the stimulus arrives, with five chips: normal operation, peak load, degraded,
+          overload, startup.
+      - id: predict_environment
+        say: >-
+          Now consider a test. On a quiet night, your team simulates all one and a half million
+          fans. Nothing else is running on the site, and every request is answered quickly. Take a
+          moment to predict: what does this result tell you about the real morning of the sale?
+        delivery: conversational, curious
+        phrasing:
+          "quiet night": "<emphasis>quiet</emphasis> night"
+          "real morning": "<emphasis>real</emphasis> morning"
+        prediction: true
+        pause_after: 4
+        step: Predict what the test shows
+        note: A night test with the full load passes on an idle system. What does it say about the morning of the sale?
+        visual: >-
+          Two panels side by side. The left panel, Night test, lists 1.5 million simulated fans
+          and Nothing else running, with a gauge marked Every answer fast and a check mark. The
+          right panel, Morning of the sale, lists 1.5 million fans and All other events on sale,
+          and holds a dashed box with a question mark where its result would be. A card asks
+          What does this result tell you about the real morning?
+      - id: environment_answer
+        say: >-
+          It tells you less than you might hope. The stimulus was right, but the environment was
+          the kindest one, not the daily peak that our scenario names. A test counts only in the
+          scenario's environment. Without a stated environment, teams test in the kindest one,
+          although systems break at peak, during failures, and during deployments.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "less than": "<stress>less</stress> than"
+          "was the kindest one": "was the <emphasis>kindest</emphasis> one"
+        pause_after: 0.7
+        step: Test in the scenario's environment
+        note: A test counts only in the scenario's environment; the right stimulus in the kindest environment says little.
+        visual: >-
+          The question card's answer reads Less than you might hope. The night test keeps its
+          check, labeled Right stimulus, kindest environment; the morning panel's dashed box
+          becomes a gauge, Every answer fast, that reads Not tested, with the line A test counts
+          only in this environment. A slip, Environment: missing, is flagged in red with the
+          note Tested only in the kindest one. Three chips are labeled Where systems break: at
+          peak, during failures, during deployments.
+      - id: artifact
+        say: >-
+          The artifact is what the requirement applies to. Often, that is the whole system. But
+          speed matters most where fans buy, so ours is the purchase path, from the queue to the
+          checkout. Naming the whole site would demand the same speed from the help pages, and
+          hide where the design must change.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "The artifact is": "The <stress>artifact</stress> is"
+          "purchase path": "<emphasis>purchase path</emphasis>"
+        pause_after: 2.5
+        step: "Artifact: which piece"
+        note: The artifact is the piece of the system the requirement applies to.
+        source: >-
+          Bass, Clements, and Kazman 2013, section 4.4 (the artifact is the portion of the system to
+          which the requirement applies; frequently the entire system, but occasionally specific
+          portions). The site's components are the lesson's own illustration.
+        visual: >-
+          The six-part figure, with the Artifact box lit; its slot holds the draft's The site
+          until it reads Purchase path. Below it, a map of our ticket site as a
+          component-and-connector view, tagged Our design, for illustration: Queue, Seat map,
+          Cart, and Checkout stand inside a dashed boundary labeled Purchase path, and Help
+          pages and Artist pages stand outside it. A struck slip reads Artifact: the whole site,
+          with two notes: Same speed for the help pages? Hides where the design must change.
+  - id: outcome
+    part: Six parts
+    outline: Response and measure
+    label: "Six parts: response and response measure"
+    title: What happens, and how well
+    purpose: Tell the response from the response measure, and keep design decisions out of both.
+    takeaway: >-
+      The response says what happens, as behavior an outside observer would see, not as a design
+      decision. The response measure says how well, as a number or condition a test can check,
+      agreed with the stakeholders.
+    cues:
+      - id: response
+        say: >-
+          The situation is precise now. Next comes the outcome. The response is what the system
+          does, as behavior you can observe from outside. Our draft says that the site answers.
+          More precisely, every request gets an answer: a place in line, a seat, or a clear
+          sold-out message. A frozen page is not an answer.
+        delivery: calm, explaining
+        phrasing:
+          "The response is": "The <stress>response</stress> is"
+          "from outside": "from <emphasis>outside</emphasis>"
+        pause_after: 0.7
+        step: "Response: what happens"
+        note: The response is observable behavior, and it settles what counts as handling the stimulus.
+        source: >-
+          Bass, Clements, and Kazman 2013, section 4.4 (the response is the activity undertaken as
+          the result of the arrival of the stimulus).
+        visual: >-
+          The six-part figure: the first four parts light together as the situation, then the
+          Response arrow and the Response measure dial as the outcome, then the Response arrow
+          alone. Its slot holds the draft's The site answers them until it reads Every request
+          gets an answer. Four phones open on the presale's start screen, then show possible
+          outcomes: Your place in line, Your seats are confirmed, and Sold out, each labeled
+          Counts; and a frozen loading circle, Not responding, labeled Does not count. A card
+          defines Response: what the system does, seen from outside.
+      - id: predict_design
+        say: >-
+          A teammate proposes a more specific response: the system adds servers under load, and it
+          serves the seat map from a cache. That sounds more precise than our version. Take a moment
+          to predict: what is wrong with writing this into the scenario?
+        delivery: conversational, curious
+        phrasing:
+          "more specific": "<emphasis>more specific</emphasis>"
+          "what is wrong": "what is <emphasis>wrong</emphasis>"
+        prediction: true
+        pause_after: 4
+        step: Predict the flaw
+        note: A teammate's response names servers and a cache. What is wrong with it?
+        visual: >-
+          Two slips. Ours reads Response: every request gets an answer. The teammate's reads
+          Response: the system adds servers under load and serves the seat map from a cache,
+          with a sticker, More precise? A dashed box asks What is wrong with writing this into
+          the scenario?
+      - id: design_answer
+        say: >-
+          It describes a solution instead of an outcome. Adding servers and caching are design
+          decisions, and a scenario should let you compare such decisions. Admitting fans in small
+          groups might be cheaper than adding servers. A response that names a design rules out
+          the others, so it should state only what an outside observer sees.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "a solution": "a <stress>solution</stress>"
+          "an outcome": "an <stress>outcome</stress>"
+        pause_after: 0.7
+        step: An outcome, not a solution
+        note: A design decision in the response rules out the alternatives the scenario should compare.
+        source: >-
+          Bass, Clements, and Kazman 2013, section 4.5 (a tactic is a design decision that
+          influences the achievement of a quality attribute response); SE Book, Requirements,
+          "Requirements vs. Design".
+        visual: >-
+          On the teammate's slip, adds servers and from a cache get red wavy underlines, each
+          tagged Design decision, and a pink sticker above it reads Rules out the others. A pink
+          card reads A solution instead of an outcome. Under a label, A scenario should let you
+          compare these, three design cards line up as alternatives: Add servers, Cache the seat
+          map, and Admit fans in small groups. A green card beside the pink one reads Response:
+          what an outside observer sees.
+      - id: measure
+        say: >-
+          The response says what happens, and the response measure says how well, as a number or a
+          condition that a test can check. Here, ninety-five percent of requests are answered
+          within two seconds, every request within thirty seconds, and no cart is lost to an
+          error, because real fans lost theirs.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "what happens": "<emphasis>what happens</emphasis>"
+          "how well": "<stress>how well</stress>"
+        pause_after: 0.7
+        step: "Response measure: how we judge it"
+        note: The response says what happens; the response measure says how well, in a form a test can check.
+        source: >-
+          Bass, Clements, and Kazman 2013, section 4.4 (when the response occurs, it should be
+          measurable in some fashion so that the requirement can be tested). The thresholds are the
+          lesson's own proposals; the lost carts are from Ticketmaster's report.
+        visual: >-
+          The six-part figure, with the Response slot filled in, Every request gets an answer,
+          and the Response measure dial lit; its slot holds the draft's Quickly until three
+          lines replace it: 95% of requests answered within 2 seconds; Every request within 30
+          seconds; and No cart lost to an error. A card beside each slot contrasts the two:
+          Response, what happens; Response measure, how well, as a number or condition a test
+          can check. An arrow and a tag point at the third line: Real fans lost theirs.
+      - id: measure_mistake
+        say: >-
+          A response measure has two common weaknesses. One is a vague word, like quickly in our
+          draft, which states a wish. The other is an average. If ninety-nine requests take one
+          second and one takes a minute, the average is still under two seconds. So state a
+          percentile, and a limit for the slowest.
+        delivery: calm, explaining
+        phrasing:
+          "a wish": "a <stress>wish</stress>"
+          "a percentile": "a <emphasis>percentile</emphasis>"
+        pause_after: 0.7
+        step: Two weaknesses in a measure
+        note: A vague word is not a measure, and an average can stay low while one request takes a minute.
+        source: >-
+          Beyer et al. 2016, Site Reliability Engineering, chapter 4 (a simple average can obscure
+          tail latencies; prefer percentiles to the mean). Bass, Clements, and Kazman's own sample
+          performance scenario (Figure 8.1) uses an average latency, which is why the lesson calls
+          an average a weakness and not an error.
+        visual: >-
+          Two weak slips, each with its flaw named below it and its repair on green paper.
+          Answers quickly, tagged From our draft and A wish, becomes 95% within 2 seconds.
+          Average of 2 seconds, flagged Still under 2 seconds, becomes A percentile, and a limit
+          for the slowest. Below it, a bar chart titled 99 requests: 1 second shows a long row
+          of short bars and one red bar cut off at the top, labeled 1 request: a minute, with a
+          dashed line just above the short bars labeled Average: under 2 seconds.
+      - id: agreed
+        say: >-
+          Where do these numbers come from? They come from the stakeholders, because a stricter
+          measure costs more to build, and only they can say whether it is worth that. Until they
+          agree, our numbers are only proposals.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "the stakeholders, because": "the <stress>stakeholders</stress>, because"
+          "only proposals": "only <emphasis>proposals</emphasis>"
+        pause_after: 2.5
+        step: The numbers belong to the stakeholders
+        note: A stricter measure costs more, and only the stakeholders can say whether it is worth that; until they agree, the numbers are proposals.
+        source: >-
+          SE Book, Requirements, "What Makes a Scenario Testable" (the numbers in a response
+          measure come from stakeholders); Bass, Clements, and Kazman 2013, section 4.3 (achieving
+          one quality affects others, so a stricter target has a cost).
+        visual: >-
+          The two repaired slips and the bar chart stay. A third slip, Within 2 seconds, is
+          flagged Who agreed?, and becomes, on green paper, A proposal, until the stakeholders
+          agree. Above that repair, beside the bar chart, three figures labeled Stakeholders
+          stand under a note, A stricter measure costs more to build.
+  - id: whole
+    part: Six parts
+    outline: One testable sentence
+    label: "Six parts: the whole scenario"
+    title: From six parts to one test
+    purpose: Read the finished scenario as one sentence, and see how each part becomes a part of a test.
+    takeaway: >-
+      A complete scenario reads as one sentence and works as a test: source and stimulus say what
+      to generate, the environment says under which conditions, the artifact says where to observe,
+      and the response measure is the pass or fail line.
+    cues:
+      - id: sentence
+        say: >-
+          Here is our sharpened draft. When one and a half million invited fans ask for tickets
+          within one hour, half in the first five minutes, while the rest of the site is at its
+          daily peak, the purchase path answers every request: ninety-five percent within two
+          seconds, all within thirty, and no cart is lost.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "sharpened draft": "<emphasis>sharpened</emphasis> draft"
+        pause_after: 0.7
+        step: One sentence
+        note: The six parts read together as one requirement.
+        visual: >-
+          At the top, a slip tagged First draft reads On a busy morning, fans request tickets
+          from the site, and the site answers them quickly; it is struck through as the
+          sharpened version arrives below it: a scenario card, Our presale scenario, with six
+          filled rows, which light up in turn as the sentence is read. Source: invited fans with
+          presale codes. Stimulus: 1.5 million join within 1 hour, half in the first 5 minutes.
+          Environment: daily peak, all services healthy. Artifact: purchase path. Response:
+          every request gets an answer: a place in line, a seat, or sold out. Response measure:
+          95% within 2 seconds; all within 30 seconds; no cart lost to an error.
+      - id: test
+        say: >-
+          This sentence is also a test. The source and the stimulus say what to generate, and the
+          environment says under which conditions. The artifact says where to observe, the response
+          says what to look for, and the response measure is the line between pass and fail. You can
+          run this test weeks before the sale.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "also a test": "also a <stress>test</stress>"
+          "weeks before": "<emphasis>weeks before</emphasis>"
+        pause_after: 2.5
+        step: A scenario is a test
+        note: Each part of the scenario supplies one part of the test.
+        source: >-
+          SE Book, Requirements, "What Makes a Scenario Testable"; Bass, Clements, and Kazman 2013,
+          section 4.4.
+        visual: >-
+          The scenario card on the left, and a test bench on the right, joined row by row by
+          arrows. Source and Stimulus lead to Load generator: 1.5 million simulated fans.
+          Environment leads to Conditions: the site at its daily peak. Artifact leads to Probe:
+          on the purchase path. Response leads to Look for: an answer to every request. Response
+          measure leads to a gauge labeled The line between pass and fail. A sticker over the
+          bench reads Weeks before the sale.
+  - id: faults
+    part: Any quality
+    outline: Faults
+    label: "Any quality: faults"
+    title: The same six parts for every quality
+    purpose: Apply the six parts to availability, where the stimulus is a fault.
+    takeaway: >-
+      Events, faults, and attacks are all stimuli, so one form serves every quality. An
+      availability measure covers how fast a fault is detected, how fast it is repaired, and what
+      must not be lost.
+    cues:
+      - id: same_form
+        say: >-
+          Our scenario is about performance, but the same six parts fit every quality attribute.
+          Only the word for the stimulus differs: performance engineers speak of events,
+          availability engineers of faults, and security engineers of attacks. Instead of arguing
+          whether a flood of bots is a security problem or a performance problem, write what must
+          happen.
+        delivery: calm, explaining
+        phrasing:
+          "every quality attribute": "<emphasis>every</emphasis> quality attribute"
+          "the stimulus differs": "the <stress>stimulus</stress> differs"
+        pause_after: 0.7
+        step: One form for every quality
+        note: Events, faults, and attacks are all stimuli in the same six-part form.
+        source: >-
+          Bass, Clements, and Kazman 2013, section 4.3 (each attribute community has its own
+          vocabulary: events, attacks, failures; a denial-of-service attack could be claimed by
+          availability, performance, security, and usability) and section 4.4 (a common form for
+          all quality attribute requirements, occasionally a force-fit).
+        visual: >-
+          Three cards in the vocabulary of three qualities: Performance, an event; Availability, a
+          fault; and Security, an attack. Lines from all three join and lead into the Stimulus
+          arrow of the six-part figure, which lights up, with a tag, All are stimuli. Below, a
+          card, A flood of bots, over a crowd of robots, points to two struck labels, Security
+          problem? and Performance problem?, and they point to a banner: Instead, write what must
+          happen.
+      - id: availability
+        say: >-
+          We do not know what caused the errors in the real presale, so this availability scenario
+          is our own. The service that checks presale codes stops answering. This stimulus is a
+          fault, and its source is a component of our system. The environment is mid-sale, with
+          seats in carts, and the artifact is the checkout.
+        delivery: calm, explaining
+        phrasing:
+          "a fault": "a <stress>fault</stress>"
+          "is our own": "is <emphasis>our own</emphasis>"
+        pause_after: 0.7
+        step: An availability scenario
+        note: For availability, the stimulus is a fault, and its source can be a component of the system itself. The scenario is the lesson's own.
+        source: >-
+          Bass, Clements, and Kazman 2013, section 5.1 and Table 5.3 (availability general scenario:
+          a fault such as an omission or a crash, from an internal or external source). The
+          scenario and its components are the lesson's own; the lesson does not claim to know what
+          caused the real passcode errors.
+        visual: >-
+          A scenario card titled Availability, whose six rows start as dashed boxes asking their
+          questions; its tag, Our design, for illustration, appears as the narrator says the
+          scenario is our own. Four rows fill in as they are named. Stimulus: the code-checking
+          service stops answering, tagged A fault. Source: a component of our own system.
+          Environment: mid-sale, with seats in carts. Artifact: the checkout. The Response and
+          Response measure rows are still dashed, asking What happens? and How well?
+      - id: availability_measure
+        say: >-
+          The response names three behaviors: the operators are alerted, every cart is kept, and
+          the checkout recovers. The response measure gives each behavior a limit. The alert
+          arrives within ten seconds, the service checks codes again within one minute, and no
+          cart is lost. An availability measure often covers detection, repair, and loss.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "three behaviors": "<emphasis>three</emphasis> behaviors"
+          "detection, repair, and loss": "<slow>detection, repair, and loss</slow>"
+        pause_after: 2.5
+        step: Detection, repair, and loss
+        note: The availability measure limits the time to detect the fault, the time to repair it, and what is lost.
+        source: >-
+          Bass, Clements, and Kazman 2013, section 5.1 and Table 5.3 (notify appropriate entities
+          and recover; time to detect the fault, time to repair). The thresholds are the lesson's
+          own.
+        visual: >-
+          The Availability card is completed. Response: operators are alerted, every cart is
+          kept, the checkout recovers. Response measure: alerted within 10 seconds; checking
+          codes again within 1 minute; no cart lost. The three conditions light up as they are
+          named, then each gets a tag for what it limits, lighting again as its tag appears:
+          Detection, Repair, and Loss.
+  - id: changes
+    part: Any quality
+    outline: Changes
+    label: "Any quality: changes"
+    title: When the developers are the response
+    purpose: Apply the six parts to a development-time quality, where the stimulus is a request for change.
+    takeaway: >-
+      For development-time qualities such as modifiability, the stimulus is a request for change,
+      people carry out the response, and the measure is cost: effort, and how far the change
+      reaches.
+    cues:
+      - id: predict_who
+        say: >-
+          Not every stimulus arrives while the system runs. Before next month's sale, the promoter
+          requests a change: a lottery among the invited fans, instead of a queue. A scenario for
+          this request describes modifiability. Take a moment to predict: who carries out the
+          response in such a scenario?
+        delivery: conversational, curious
+        phrasing:
+          "requests a change": "requests a <emphasis>change</emphasis>"
+          "who carries out": "<stress>who</stress> carries out"
+        prediction: true
+        pause_after: 4
+        step: Predict who responds
+        note: A change request arrives. In a modifiability scenario, who carries out the response?
+        visual: >-
+          A change request card reads From the promoter: sell by lottery among invited fans, instead
+          of a queue, before next month's sale. Beside it, a scenario card titled Modifiability has
+          its Stimulus row filled in, A request for change: add a lottery sale. Its other rows are
+          dashed boxes asking their questions, and its Response row, lit, asks Who responds? Two
+          figures stand below the request: a server rack, The system?, and a developer with a
+          laptop, The developers?
+      - id: developers
+        say: >-
+          The developers carry it out, not the running system. Here, the source is the developer
+          who makes the change, not the promoter who asked for it, and the environment is design
+          time. The developers make, test, and deploy the change. The measure is its cost: two
+          developer-weeks, and no change to the cart or checkout.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "The developers carry": "The <stress>developers</stress> carry"
+          "is its cost": "is its <emphasis>cost</emphasis>"
+        pause_after: 0.7
+        step: The developers respond
+        note: In a modifiability scenario, the source is the developer who makes the change; developers make, test, and deploy it, and the measure is its cost.
+        source: >-
+          Bass, Clements, and Kazman 2013, section 4.4 (the response consists of the
+          responsibilities that the system, for runtime qualities, or the developers, for
+          development-time qualities, should perform) and section 7.1, Table 7.1 (modifiability
+          general scenario: the source is who makes the change; make, test, and deploy the
+          modification; cost in affected artifacts, effort, and time). The scenario is the lesson's
+          own.
+        visual: >-
+          The Modifiability card is complete. Source: the developer who makes the change.
+          Stimulus: a request for change: add a lottery sale. Environment: design time.
+          Artifact: the code that decides who may buy. Response: make the change; test it;
+          deploy it. Response measure: within 2 developer-weeks; no change to the cart or
+          checkout. Under the change request, a red cross reads The promoter: not the source.
+          The server rack is marked Not the running system, and the developer is marked They
+          respond.
+      - id: two_families
+        say: >-
+          Quality attributes therefore come in two families. Run-time qualities, such as
+          performance, availability, and security, are felt by the users while the system runs.
+          Development-time qualities, such as modifiability and testability, are felt by the team
+          that changes the system. Both families are load-bearing, and both fit the same six parts.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "Run-time qualities": "<emphasis>Run-time</emphasis> qualities"
+          "Development-time qualities": "<emphasis>Development-time</emphasis> qualities"
+        pause_after: 2.5
+        step: Two families of qualities
+        note: Run-time qualities are felt by users; development-time qualities by the team. Both are architectural.
+        source: >-
+          Bass, Clements, and Kazman 2013, section 4.3 (two categories: qualities that describe a
+          property of the system at runtime, and qualities that describe a property of the
+          development of the system).
+        visual: >-
+          Two columns. Run-time qualities: performance, availability, security; felt by users; the
+          system responds. Development-time qualities: modifiability, testability; felt by the
+          team; the developers respond. Arrows lead from both columns to the floor plan below,
+          whose thick walls light up, and a banner reads Both are load-bearing. Same six parts.
+  - id: smells
+    part: Pitfalls
+    outline: Spot the flaw
+    label: "Pitfalls: flaws that survive review"
+    title: Scenarios that only look finished
+    purpose: Recognize three flaws that survive review in a scenario that looks finished.
+    takeaway: >-
+      One scenario has one stimulus. A number without a situation cannot be tested, because a
+      tester would not know what to generate or where to look. And a scenario qualifies a feature
+      instead of adding one.
+    cues:
+      - id: three_in_one
+        say: >-
+          Some flawed scenarios look finished, and three flaws are especially common. The first is
+          a requirement like this one: when the database crashes, the network slows down, or
+          traffic doubles, the site keeps working. It contains three stimuli, and each one needs
+          its own response and its own measure. So split it into three scenarios.
+        delivery: calm, explaining
+        phrasing:
+          "look finished": "<emphasis>look</emphasis> finished"
+          "three stimuli": "<stress>three</stress> stimuli"
+        pause_after: 0.7
+        step: Several stimuli in one scenario
+        note: A scenario with several stimuli hides several requirements. Split it.
+        source: SE Book, Requirements, "Common Mistakes" (several stimuli in one scenario).
+        visual: >-
+          A slip reads When the database crashes, the network slows down, or traffic doubles, the
+          site keeps working. The three stimuli get red wavy underlines, and arrows split the slip
+          into three small scenario cards: The database crashes; The network slows down; and
+          Traffic doubles, each with its own empty Response and Response measure, dashed boxes
+          asking What happens? and How well? A tag reads One stimulus per scenario.
+      - id: number_alone
+        say: >-
+          The second flaw is a number without a situation: every page loads within two seconds. It
+          looks testable because it has a number. But it does not say under which load, in which
+          environment, or for which requests, so a tester would not know what to generate, or
+          where to look.
+        delivery: calm, explaining
+        phrasing:
+          "looks testable": "<emphasis>looks</emphasis> testable"
+          "does not say": "does <stress>not</stress> say"
+        pause_after: 0.7
+        step: A number without a situation
+        note: A number alone does not tell a tester what to generate, under which conditions, or where to look.
+        source: >-
+          SE Book, Quality Attributes, "Common Specification Smells" (metrics without scenarios;
+          scenarios without metrics; system-wide blanket claims).
+        visual: >-
+          A slip reads Every page loads within 2 seconds. A check beside it reads A number. The
+          words Every page loads get a red wavy underline and three red tags for what is
+          missing: Which load? Which environment? Which requests? Below, a label, A tester's
+          bench, over two test-bench stations: Load generator, Generate what?, and Probe, Look
+          where? A red cross under them reads Cannot be tested.
+      - id: not_a_story
+        say: >-
+          The third flaw is treating a scenario as one more feature. A user story says: as a fan, I
+          want to buy tickets. The scenario does not replace it. It says how well this feature must
+          work, and under which conditions. The common name, non-functional requirement, is
+          therefore misleading, because most scenarios qualify a function.
+        delivery: calm, explaining
+        phrasing:
+          "does not replace": "does <stress>not</stress> replace"
+          "therefore misleading": "therefore <emphasis>misleading</emphasis>"
+        pause_after: 2.5
+        step: A scenario qualifies a feature
+        note: A scenario adds no feature; it says how well a feature must work, and when.
+        source: >-
+          Bass, Clements, and Kazman 2013, section 4.1 (quality attribute requirements are
+          qualifications of the functional requirements or of the overall product) and section 4.3
+          (quality attributes pertain to the functions of the system).
+        visual: >-
+          A paper card tagged User story reads As a fan, I want to buy tickets, so that I can see
+          the show, with a tag, A feature: it stays. A pink note asks A scenario is one more
+          feature? and gives way to a scenario card titled The scenario qualifies it, with an arrow
+          to the story: Environment, under which conditions? Response measure, how well? Below, a
+          slip, Non-functional requirement, is struck through and replaced by a green slip:
+          Quality attribute requirement: it qualifies a function.
+  - id: use
+    part: In practice
+    outline: Rank and test
+    label: "In practice: what scenarios let you do"
+    title: Rank them, then make the stimulus yourself
+    purpose: See how a collection of scenarios is ranked, and how scenarios stay useful once the system runs.
+    takeaway: >-
+      A quality is a collection of scenarios, ranked by importance and difficulty. In operation,
+      a service level objective keeps checking a response measure, and load tests and fault
+      injection make the stimulus on purpose.
+    cues:
+      - id: prioritize
+        say: >-
+          One scenario covers one situation, so a quality needs a collection of scenarios. To
+          decide where to start, rate each scenario twice: by its importance to the stakeholders,
+          and by its difficulty for the architecture. Architects arrange these ratings in a utility
+          tree. The scenarios that rate high on both get your design effort first.
+        delivery: calm, explaining
+        phrasing:
+          "collection of scenarios": "<emphasis>collection</emphasis> of scenarios"
+          "high on both": "high on <stress>both</stress>"
+        pause_after: 0.7
+        step: Collect the scenarios and rank them
+        note: A quality is a collection of scenarios; rate each by importance and difficulty, and design first for those high on both.
+        source: >-
+          Bass, Clements, and Kazman 2013, section 4.4 (quality attributes can be characterized as
+          a collection of scenarios) and section 16.4 (the utility tree, rated by business value
+          and by architectural impact: quality attributes, refinements, and scenarios); Kazman,
+          Klein, and Clements 2000, ATAM (utility tree leaves rated by importance and by
+          difficulty). The narration uses the SE Book chapter's wording, importance and difficulty.
+        visual: >-
+          One scenario chip appears, Fans at peak. Above it and its neighbors stand three
+          qualities, Performance, Availability, and Modifiability, and the collection fills in
+          with one scenario under each: Code service stops and Add a lottery sale join Fans at
+          peak, and a tag reads A quality is a collection of scenarios: one of each is shown.
+          Each scenario is then rated in words: Fans at peak, importance high, difficulty high;
+          Code service stops, importance high, difficulty medium; Add a lottery sale, importance
+          medium, difficulty medium. A root card, Utility, appears beside a tag, A utility tree,
+          and the tree's lines grow down from it through one refinement per quality, Buying at
+          peak, Service failures, and New ways to sell, to the rated scenarios. Fans at peak
+          lights up, and a sticker reads Design here first.
+      - id: practice
+        say: >-
+          Scenarios stay useful in operation. A service level objective is a response measure
+          checked continuously, under whatever load the live system meets, such as ninety-nine
+          percent of requests within one hundred milliseconds. You can create a stimulus on
+          purpose: a load test simulates the fans, and fault injection, like Netflix's Chaos
+          Monkey, shuts down servers.
+        delivery: conversational, warm
+        phrasing:
+          "service level objective": "<slow>service level objective</slow>"
+          "on purpose": "<emphasis>on purpose</emphasis>"
+        pause_after: 2.5
+        step: Monitor it, and make the stimulus on purpose
+        note: A service level objective checks a response measure continuously, under the live load; load tests and fault injection create the stimulus on purpose.
+        source: >-
+          Beyer et al. 2016, Site Reliability Engineering, chapter 4 (an SLO is a target value or
+          range for a service level measured by an indicator; example: 99% of Get RPC calls will
+          complete in less than 100 ms); Netflix, Chaos Monkey documentation (each weekday, Chaos
+          Monkey may terminate an instance of each instance group at a random time between 9 AM and
+          3 PM).
+        visual: >-
+          Three cards. Service level objective (SLO): Under whatever load the live system meets,
+          99% of requests within 100 ms, with a line chart of measurements that keeps drawing
+          below a dashed line marked Limit: 100 ms, and the status Meeting the objective. A
+          banner reads You can create a stimulus on purpose. Load test: simulates the fans;
+          simulated fans stream down an arrow into a queue that fills. Fault injection:
+          Netflix's Chaos Monkey shuts down servers; of three servers marked Serving, Server 2
+          switches to Shut down.
+  - id: summary
+    outline: Recap
+    label: Recap
+    title: Six questions for every quality word
+    purpose: Connect the walls, the six parts, and the pitfalls into one habit.
+    takeaway: >-
+      Quality attributes are load-bearing, so they need requirements that can be tested before the
+      system is built: scenarios with a source, a stimulus, an environment, an artifact, a
+      response, and a response measure.
+    cues:
+      - id: recap_walls
+        say: >-
+          Let's recap. Features are like furniture, and quality attributes are like load-bearing
+          walls. They are part of the structure, and changing them late means rebuilding. So
+          decide which qualities matter, and how much of each is enough, before the structure is
+          built.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "load-bearing walls": "<emphasis>load-bearing</emphasis> walls"
+          "before the structure": "<stress>before</stress> the structure"
+        pause_after: 0.7
+        step: "Recap: load-bearing walls"
+        note: Qualities live in the structure, so decide them before the structure is built.
+        visual: >-
+          The floor plan returns. Its furniture is labeled with features: Seat map, Cart, and
+          Checkout. Its four load-bearing walls light up and are labeled Performance,
+          Availability, Modifiability, and Security. Three tags read Features: furniture;
+          Qualities: load-bearing walls; and Changed late: rebuilt. A banner reads Decide which
+          qualities matter, and how much of each is enough, before the structure is built.
+      - id: recap_check
+        say: >-
+          Before you accept a scenario, check each part. It should name a source and one stimulus
+          with a number, an environment beyond the kindest one, and a specific artifact. The
+          response should state an outcome, not a solution. A test should be able to check the
+          measure, and the stakeholders should agree to its numbers.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "each part": "<emphasis>each</emphasis> part"
+          "an outcome": "an <emphasis>outcome</emphasis>"
+        pause_after: 0.7
+        step: "Recap: check each part"
+        note: A named source, one stimulus with a number, a real environment, a specific artifact, an outcome, a testable and agreed measure.
+        visual: >-
+          A checklist card titled Check each part of a scenario gains a line at a time, each
+          checked off as it is named: A named source. One stimulus, with a number. An
+          environment beyond the kindest one. A specific artifact. A response that states an
+          outcome, not a solution. A measure a test can check. Numbers the stakeholders agreed
+          to. Beside it the six parts stand in a column, and each lights up while its checks are
+          read; Response measure holds the last two.
+      - id: recap_next
+        say: >-
+          So the next time someone says that a system must handle high demand, be secure, or be
+          easy to change, do not just nod. Ask the six questions, write the scenarios, and rank
+          them. Then you will know before the big morning, and not during it, whether your
+          architecture is good enough.
+        delivery: warm, encouraging
+        phrasing:
+          "do not just nod": "do <stress>not</stress> just nod"
+          "before the big morning": "<emphasis>before</emphasis> the big morning"
+        pause_after: 2.5
+        step: Ask the six questions
+        note: Turn every quality word into ranked, testable scenarios before designing.
+        visual: >-
+          A stakeholder says, in speech bubbles, The system must handle high demand, then Be
+          secure, and Easy to change, and a sticker reads Do not just nod. An arrow leads to a
+          tag, Ask the six questions, then down to three scenario chips ranked 1, 2, and 3: Fans
+          at peak, Code service stops, and Add a lottery sale, and on to a banner: Then you will
+          know before the big morning, not during it. The phone from the opening, waiting in the
+          presale queue, now shows Your seats are confirmed.

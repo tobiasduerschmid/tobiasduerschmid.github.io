@@ -88,7 +88,7 @@
     }
 
     // ----------------------------------------------------------------
-    // Intro: the ride, the app's three kinds of work, the price hike
+    // Intro: the ride, what the lesson is for, the app's three kinds of work, the price hike
     // ----------------------------------------------------------------
 
     function intro() {
@@ -101,23 +101,33 @@
       bk.scooter(a, { mapX, mapY, path: bk.CAMPUS.ride, at: at(late, 'zip'), duration: at(late, 'stop') - at(late, 'zip') });
       bk.phone(a, { x: 650, y: 70, at: at(late, 'phone'), tapAt: at(late, 'tap'), toastAt: at(late, 'no') });
 
+      const purpose = 'intro/purpose';
+      const p = picture(purpose);
+      wall.banner(p, { x: 200, y: 16, w: 560, title: 'This lesson', text: 'What does your code know?', at: at(purpose, 'lesson') });
+      wall.note(p, { x: 40, y: 200, w: 260, text: 'You know: classes and APIs', tone: 'cyan', tilt: -1, at: at(purpose, 'classes') });
+      wall.listCard(p, {
+        x: 340, y: 160, w: 580, title: 'You will learn to', iconName: 'target', at: at(purpose, 'learn'),
+        items: [['Ask what your code knows', 'ask'], ['Sort code into four groups', 'sort'], ['Design modules that survive change', 'design']]
+          .map(([text, word]) => ({ text, at: at(purpose, word) })),
+      });
+
       const jobs = 'intro/jobs';
       const b = picture(jobs);
       const tray = (x, title, iconName, tone, word, items) => wall.listCard(b, {
         x, y: 30, w: 290, h: 420, title, iconName, at: at(jobs, word),
         items: items.map(([text, cue]) => ({ text, at: at(jobs, cue) })),
       }).classList.add(`bg-tray--${tone}`);
-      tray(24, 'Rules', 'list', 'a', 'rules', [['Where you may park', 'park'], ['What a ride costs', 'costs'], ['Student discount', 'discount']]);
+      tray(24, 'Rules', 'list', 'a', 'rules', [['Where you may park', 'park'], ['What a ride costs', 'costs']]);
       tray(335, 'Technology', 'plug', 't', 'technology', [['Map service', 'map'], ['Payment service', 'payment'], ['Bluetooth lock', 'bluetooth']]);
       tray(646, 'Plain math', 'hash', 'zero', 'math', [['Is a point inside a zone?', 'checking']]);
       bk.zoneCheck(b, { x: 680, y: 250, at: at(jobs, 'checking'), dotAt: at(jobs, 'point') });
 
       const hike = 'intro/price_hike';
       const c = picture(hike);
-      wall.badge(c, { x: 64, y: 110, w: 150, role: 'You', iconName: 'user', at: at(hike, 'joined') });
-      wall.skill(c, { x: 44, y: 260, w: 190, text: 'New on the Glide team', at: at(hike, 'team') });
+      wall.badge(c, { x: 64, y: 110, w: 150, role: 'Dev team', iconName: 'user', at: at(hike, 'invented') });
+      wall.skill(c, { x: 44, y: 260, w: 190, text: 'Student startup', at: at(hike, 'startup') });
       bk.invoice(c, {
-        x: 290, y: 30, w: 400, title: 'Map service · monthly bill', at: at(hike, 'news'),
+        x: 290, y: 30, w: 400, title: 'Map service · monthly bill', at: at(hike, 'map'),
         rows: [
           { label: 'Last month', value: '$400' },
           { label: 'Next month', value: '$4,000', at: at(hike, 'tenfold'), isNew: true },
@@ -154,7 +164,7 @@
       });
       const parts = [[[1], 'asks', 'checks'], [[2, 3], 'checks', 'prices'], [[4, 5, 6, 7], 'prices', 'charges'], [[8], 'charges', 'locks'], [[9], 'locks', null]];
       parts.forEach(([rows, from, to]) => rows.forEach((row) => wall.lit(code.rows[row], [[at(braided, from), to ? at(braided, to) : end(braided)]])));
-      wall.slot(a, { x: 260, y: 440, w: 440, h: 70, text: 'Which lines change?', at: at(predict, 'predict') });
+      wall.slot(a, { x: 260, y: 440, w: 440, h: 70, text: 'Rules too?', at: at(predict, 'predict') });
 
       const ripple = 'tangle/ripple';
       const b = picture(ripple);
@@ -162,8 +172,8 @@
         x: 24, y: 30, w: 460, title: 'end_ride.py', at: begin(ripple) + 0.1,
         lines: ['spot = mapsdk.locate(scooter)', 'if not mapsdk.inside(spot, ZONES):', '    return mapsdk.toast(...)'],
       });
-      mini.rows.forEach((row, i) => wall.lit(row, [[i === 1 ? at(ripple, 'rule') : at(ripple, 'more'), end(ripple)]]));
-      sticker(b, 'The rule changes too', { x: 40, y: 220, at: at(ripple, 'rule2'), variant: 'red', iconName: 'warning' });
+      mini.rows.forEach((row, i) => wall.lit(row, [[i === 1 ? at(ripple, 'rule') : at(ripple, 'rules'), end(ripple)]]));
+      sticker(b, 'The rule changes too', { x: 40, y: 220, at: at(ripple, 'business'), variant: 'red', iconName: 'warning' });
       bk.searchPanel(b, {
         x: 500, y: 30, w: 440, query: 'mapsdk', summary: '47 results in 12 files', at: at(ripple, 'search'),
         rowsAt: at(ripple, 'forty'), markAt: at(ripple, 'provider'),
@@ -177,8 +187,8 @@
       const pains = 'tangle/three_pains';
       const c = picture(pains);
       tangleCard(c, { x: 330, y: 150, at: begin(pains) + 0.1 });
-      bk.changeCard(c, { x: 24, y: 30, w: 270, kind: 'tech', text: 'New map provider', at: at(pains, 'map') });
-      wall.arrow(c, { from: [298, 100], to: [326, 170], at: at(pains, 'map') + 0.3 });
+      bk.changeCard(c, { x: 24, y: 30, w: 270, kind: 'tech', text: 'New map provider', at: at(pains, 'other') });
+      wall.arrow(c, { from: [298, 100], to: [326, 170], at: at(pains, 'other') + 0.3 });
       bk.changeCard(c, { x: 24, y: 360, w: 280, kind: 'rule', text: 'Finals week: 10 free minutes', at: at(pains, 'finals') });
       wall.arrow(c, { from: [308, 400], to: [330, 336], at: at(pains, 'finals') + 0.3 });
       sticker(c, 'Can’t test without the SDK', { x: 24, y: 470, at: at(pains, 'test'), variant: 'red', iconName: 'warning' });
@@ -192,8 +202,7 @@
       [['A', 'a2'], ['T', 't'], ['AT', 'at'], ['0', 'zero']].forEach(([group, word], i) => {
         bk.drop(d, { x: 160 + i * 175, y: 140, group, size: 100, at: at(preview, word) });
       });
-      [['Groups', 'question', 'meet'], ['Mixing', 'merge', 'mix'], ['Design', 'scissors', 'design'], ['Change', 'loop', 'test']]
-        .forEach(([name, iconName, word], i) => bk.placeTile(d, { x: 40 + i * 225, y: 380, w: 200, name, iconName, at: at(preview, word) }));
+      wall.note(d, { x: 330, y: 340, w: 300, text: 'Named like blood groups', tone: 'pink', tilt: -1, at: at(preview, 'named') });
     }
 
     // ----------------------------------------------------------------
@@ -205,11 +214,11 @@
       const a = picture(questions);
       bk.moduleCard(a, {
         x: 24, y: 30, w: 440, title: 'Knows the domain?', at: at(questions, 'application'),
-        chips: [['ride', 'ride'], ['rider', 'rider'], ['parking zone', 'parking'], ['price', 'price']].map(([text, word]) => ({ text, tone: 'a', at: at(questions, word) })),
+        chips: [['ride', 'ride'], ['rider', 'rider'], ['price', 'price']].map(([text, word]) => ({ text, tone: 'a', at: at(questions, word) })),
       });
       bk.moduleCard(a, {
         x: 496, y: 30, w: 440, title: 'Knows a technology?', at: at(questions, 'technology'),
-        chips: [['map SDK', 'sdk'], ['payment API', 'api2'], ['Bluetooth', 'bluetooth'], ['database', 'database']].map(([text, word]) => ({ text, tone: 't', at: at(questions, word) })),
+        chips: [['map SDK', 'sdk'], ['payment API', 'api'], ['database', 'database']].map(([text, word]) => ({ text, tone: 't', at: at(questions, word) })),
       });
       wall.note(a, { x: 190, y: 290, w: 556, text: 'Knows means depends on. If it changed, this code would change.', tone: 'cyan', tilt: -1, at: at(questions, 'knowing') });
 
@@ -225,7 +234,7 @@
         { group: '0', name: 'Group 0', line: 'Knows neither', col: 0, row: 0, word: 'zero' },
         { group: 'T', name: 'Group T', line: 'Technology only', col: 1, row: 0, word: 't' },
         { group: 'A', name: 'Group A', line: 'Domain only', col: 0, row: 1, word: 'a' },
-        { group: 'AT', name: 'Group AT', line: 'Both at once', col: 1, row: 1, word: 'at2' },
+        { group: 'AT', name: 'Group AT', line: 'Both at once', col: 1, row: 1, word: 'at' },
       ].forEach(({ group, name, line: text, col, row, word }) => bk.groupCell(b, {
         x: cols[col], y: rows[row], w: 280, h: 180, group, name, line: text, at: at(grid, word),
       }));
@@ -243,7 +252,7 @@
         snippet: { at: at(rules, 'dollar'), lines: ['def price(ride):', '    cost = 1.00 + 0.30 * ride.minutes', '    if ride.rider.is_student:', '        cost = cost * 0.8', '    return cost'] },
         lines: [{ text: 'A ride may end only inside a parking zone.', at: at(rules, 'parking') }],
       });
-      sticker(a, 'No SDK, no API', { x: 40, y: 300, at: at(rules, 'sdk'), until: end(rules), variant: 'green', iconName: 'check' });
+      sticker(a, 'No SDK in sight', { x: 40, y: 300, at: at(rules, 'sdk'), until: end(rules), variant: 'green', iconName: 'check' });
 
       sticker(a, 'What the business is paid for', { x: 360, y: 346, at: at(paid, 'paid'), until: end(paid), variant: 'gold', iconName: 'cash' });
       bk.changeCard(a, { x: 24, y: 60, w: 270, kind: 'rule', text: 'New discount', at: at(paid, 'discount') - 0.6, until: end(paid) });
@@ -253,8 +262,8 @@
       sticker(a, 'Not affected', { x: 40, y: 360, at: at(paid, 'put'), until: end(paid), variant: 'white', iconName: 'shield' });
 
       bk.placeTile(a, { x: 24, y: 40, w: 300, name: 'Campus bike-share', iconName: 'transfer', at: at(reuse, 'bike') });
-      reusedCopy(a, { x: 360, y: 24, dx: -320, dy: 100, w: 260, title: 'Ride rules', group: 'A', at: at(reuse, 'reuse') });
-      bk.reuseChart(a, { x: 24, y: 350, w: 912, at: at(reuse, 'anywhere'), rows: [{ group: 'A', at: at(reuse, 'anywhere') + 0.2 }] });
+      reusedCopy(a, { x: 360, y: 24, dx: -320, dy: 100, w: 260, title: 'Pricing rules', group: 'A', at: at(reuse, 'reuse2') });
+      bk.reuseChart(a, { x: 24, y: 350, w: 912, at: at(reuse, 'chart'), rows: [{ group: 'A', at: at(reuse, 'chart') + 0.3 }] });
     }
 
     function groupT() {
@@ -264,7 +273,7 @@
       tangleCard(a, { x: 24, y: 40, at: begin(drivers) + 0.1, until: end(drivers) });
       [
         ['Payment client', 'charge(card, cents)', 'Payment API', 'payment'],
-        ['Lock driver', 'lock(device), unlock(device)', 'Bluetooth', 'lock'],
+        ['Lock driver', 'lock(device)', 'Bluetooth', 'lock'],
         ['Map client', 'locate(device)', 'Map SDK', 'map'],
       ].forEach(([title, code, tech, word], i) => bk.moduleCard(a, {
         x: 380, y: 14 + i * 168, w: 556, title, group: 'T', at: at(drivers, word), how: 'slide',
@@ -272,7 +281,7 @@
       }));
       sticker(a, 'Never heard of a ride', { x: 18, y: 300, at: at(drivers, 'heard'), until: end(drivers), variant: 'gold', iconName: 'chat' });
 
-      sticker(a, 'Every app needs T', { x: 30, y: 40, at: at(reuse, 'air'), variant: 'gold', iconName: 'plug' });
+      sticker(a, 'Every app needs T', { x: 30, y: 40, at: at(reuse, 'underneath'), variant: 'gold', iconName: 'plug' });
       bk.placeTile(a, { x: 24, y: 120, w: 300, name: 'Campus food truck', iconName: 'truck', at: at(reuse, 'food') });
       reusedCopy(a, { x: 380, y: 14, dx: -340, dy: 180, w: 300, title: 'Payment client', group: 'T', at: at(reuse, 'reuse') });
       bk.reuseChart(a, { x: 24, y: 350, w: 912, at: at(reuse, 'reusable'), rows: [{ group: 'T', at: at(reuse, 'reusable') + 0.2 }] });
@@ -288,7 +297,7 @@
         snippet: { lines: ['def inside(point, polygon):', '    ...  # coordinates only'] },
       });
       bk.zoneCheck(a, { x: 380, y: 200, at: at(geometry, 'point'), dotAt: at(geometry, 'polygon'), until: end(geometry) });
-      [['Sorted list', 'sorted'], ['Dictionary', 'dictionary'], ['State machine', 'state']].forEach(([text, word], i) => {
+      [['Sorted list', 'sorted'], ['State machine', 'state']].forEach(([text, word], i) => {
         bk.chip(a, { x: 660, y: 210 + i * 50, text, at: at(geometry, word), until: end(geometry) });
       });
 
@@ -298,7 +307,7 @@
       });
       sticker(a, 'Useless alone', { x: 30, y: 110, at: at(donor, 'useful'), variant: 'red', iconName: 'warning' });
       bk.moduleCard(a, { x: 24, y: 180, w: 280, title: 'Ride rules', group: 'A', at: at(donor, 'parking'), how: 'pop' });
-      wall.arrow(a, { from: [308, 214], to: [356, 120], at: at(donor, 'asks') });
+      wall.arrow(a, { from: [308, 214], to: [356, 120], at: at(donor, 'does2') });
       bk.reuseChart(a, { x: 24, y: 330, w: 912, at: at(donor, 'reuse'), rows: [{ group: '0', at: at(donor, 'reuse') + 0.2 }] });
     }
 
@@ -330,7 +339,7 @@
       wall.arrow(c, { from: [174, 92], to: [174, 134], at: at(cost, 'business') + 0.3 });
       wall.arrow(c, { from: [174, 414], to: [174, 352], at: at(cost, 'technology') + 0.3 });
       bk.tradeoff(c, { x: 400, y: 60, w: 520, at: at(cost, 'rule'), swingAt: at(cost, 'larger') });
-      sticker(c, 'Shrink AT', { x: 420, y: 330, at: at(cost, 'shrink'), variant: 'red', iconName: 'scissors' });
+      sticker(c, 'Shrink AT', { x: 420, y: 330, at: at(cost, 'small'), variant: 'red', iconName: 'scissors' });
     }
 
     // ----------------------------------------------------------------
@@ -344,8 +353,8 @@
       const absorb = 'mixing/absorb';
       const a = picture(rules, absorb);
       const tPours = at(aPlusT, 'plus');
-      bk.flask(a, { x: 60, y: 110, at: at(rules, 'put'), contents: [{ group: 'A' }, { at: tPours + 0.9, group: 'AT' }] });
-      bk.pour(a, { x: 112, y: 6, group: 'A', at: at(rules, 'put'), fall: 120 });
+      bk.flask(a, { x: 60, y: 110, at: at(rules, 'when'), contents: [{ group: 'A' }, { at: tPours + 0.9, group: 'AT' }] });
+      bk.pour(a, { x: 112, y: 6, group: 'A', at: at(rules, 'when'), fall: 120 });
       bk.pour(a, { x: 112, y: 6, group: '0', at: at(rules, 'zero'), fall: 120 });
       bk.equation(a, { x: 330, y: 20, terms: ['A', '+', 'A', '=', 'A'], at: at(rules, 'a3') });
       bk.equation(a, { x: 640, y: 20, terms: ['T', '+', 'T', '=', 'T'], at: at(rules, 't3') });
@@ -358,10 +367,10 @@
         changes: [{ at: at(predict, 'predict'), group: '?' }, { at: tPours + 0.9, group: 'AT' }],
         snippet: {
           lines: ['def price(ride):', '    cost = 1.00 + 0.30 * ride.minutes', '    payapi.charge(ride.rider.card, cost)', '    return cost'],
-          lineAt: [undefined, undefined, at(predict, 'charge')],
+          lineAt: [undefined, undefined, at(predict, 'charges')],
         },
       });
-      wall.lit(card.snippet.children[2], [[at(predict, 'charge') + 0.3, end(aPlusT)]]);
+      wall.lit(card.snippet.children[2], [[at(predict, 'charges') + 0.3, end(aPlusT)]]);
       bk.pour(a, { x: 112, y: 6, group: 'T', at: tPours, fall: 120 });
       bk.equation(a, { x: 330, y: 456, terms: ['A', '+', 'T', '=', 'AT'], at: at(aPlusT, 'gives') });
       wall.note(a, { x: 640, y: 448, w: 270, text: 'Blood: inherit A and B, get AB', tone: 'pink', tilt: 1, at: at(aPlusT, 'inheriting') });
@@ -370,7 +379,7 @@
       ['A', '0', 'T'].forEach((group, i) => bk.pour(a, { x: 112, y: 6, group, at: at(absorb, ['rules', 'zero', 'stays'][i]), fall: 120 }));
       bk.equation(a, { x: 330, y: 240, terms: ['AT', '+', 'anything', '=', 'AT'], at: at(absorb, 'stays') });
       sticker(a, 'Can’t dilute', { x: 330, y: 340, at: at(absorb, 'dilute'), variant: 'red', iconName: 'cross' });
-      sticker(a, 'Separate instead', { x: 600, y: 340, at: at(absorb, 'separate'), variant: 'green', iconName: 'scissors' });
+      sticker(a, 'Separate instead', { x: 600, y: 340, at: at(absorb, 'split'), variant: 'green', iconName: 'scissors' });
     }
 
     function leaks() {
@@ -391,8 +400,8 @@
       sticker(a, 'Leak: SdkLocation', { x: 220, y: 200, at: at(leak, 'leaks'), until: swap, variant: 'red', iconName: 'warning' });
 
       bk.equation(a, { x: 24, y: 180, terms: ['Point', '=', 'latitude, longitude', '0'], at: at(plug, 'latitude'), until: end(plug) });
-      bk.snippetCard(a, { x: 24, y: 300, w: 470, title: 'map_adapter.py', lines: ['except MapSdkError:', '    raise ScooterNotFound()'], at: at(plug, 'errors'), until: end(plug) });
-      sticker(a, 'Translate errors too', { x: 530, y: 330, at: at(plug, 'translate'), until: end(plug), variant: 'green', iconName: 'transfer' });
+      bk.snippetCard(a, { x: 24, y: 300, w: 470, title: 'map_client.py', lines: ['except MapSdkError:', '    raise ScooterNotFound()'], at: at(plug, 'translates'), until: end(plug) });
+      sticker(a, 'Translate errors too', { x: 530, y: 330, at: at(plug, 'errors'), until: end(plug), variant: 'green', iconName: 'transfer' });
 
       wall.listCard(a, {
         x: 24, y: 236, w: 420, title: 'Leak signs', iconName: 'warning', at: at(signs, 'signs'),
@@ -403,7 +412,7 @@
         changes: [{ at: at(signs, 'becomes'), group: 'AT' }],
         snippet: { lines: ['rides.find("SELECT * FROM ...")'] },
       });
-      stamp(a, 'Leak', { x: 760, y: 420, at: at(signs, 'classic'), color: 'red', rotate: -6 });
+      stamp(a, 'Leak', { x: 760, y: 420, at: at(signs, 'becomes') + 0.4, color: 'red', rotate: -6 });
     }
 
     // ----------------------------------------------------------------
@@ -415,18 +424,18 @@
       const concern = 'separate/one_concern';
       const a = picture(ruleOne, concern);
       wall.banner(a, { x: 200, y: 8, w: 560, title: 'Design rule 1', text: 'Minimize AT modules, maximize 0 modules', at: at(ruleOne, 'minimize') });
-      tangleCard(a, { x: 330, y: 150, group: 'AT', at: begin(ruleOne) + 0.1, until: at(ruleOne, 'separate') + 0.6 });
+      tangleCard(a, { x: 330, y: 150, group: 'AT', at: begin(ruleOne) + 0.1, until: at(ruleOne, 'split') + 0.6 });
       bk.moduleCard(a, { x: 24, y: 120, w: 290, title: 'Ride rules', group: 'A', at: at(ruleOne, 'rules'), how: 'pop' });
       bk.moduleCard(a, { x: 24, y: 236, w: 290, title: 'Geometry', group: '0', at: at(ruleOne, 'general'), how: 'pop' });
       const tech = [['Map client', 'Map SDK'], ['Payment client', 'Payment API'], ['Lock driver', 'Bluetooth']];
       tech.forEach(([title, chip], i) => bk.moduleCard(a, {
-        x: 646, y: 110 + i * 142, w: 290, title, group: 'T', at: at(ruleOne, 'technology2') + i * 0.15, how: 'pop',
+        x: 646, y: 110 + i * 142, w: 290, title, group: 'T', at: at(ruleOne, 'technology3') + i * 0.15, how: 'pop',
         chips: [{ text: chip, tone: 't', at: at(concern, 'technology') + i * 0.2 }],
       }));
-      sticker(a, 'Keep tech and rules apart', { x: 24, y: 470, at: at(ruleOne, 'separate'), variant: 'gold', iconName: 'scissors' });
+      sticker(a, 'Keep tech and rules apart', { x: 24, y: 470, at: at(ruleOne, 'split'), variant: 'gold', iconName: 'scissors' });
 
       bk.moduleCard(a, { x: 24, y: 352, w: 290, title: 'Rider accounts', group: 'A', at: at(concern, 'accounts'), how: 'pop' });
-      wall.note(a, { x: 344, y: 220, w: 260, text: 'Single responsibility, sharpened: one reason to change, of one kind', tone: 'cyan', tilt: -1, at: at(concern, 'single') });
+      wall.note(a, { x: 344, y: 220, w: 260, text: 'Single responsibility, sharpened: one reason to change, business or technology', tone: 'cyan', tilt: -1, at: at(concern, 'single') });
     }
 
     function invert() {
@@ -446,7 +455,7 @@
       }));
       mids.forEach((y, i) => {
         wall.arrow(a, { from: [274, y], to: [786, y], at: at(flip, 'call') + i * 0.12, until: at(flip, 'invert') });
-        bk.crossOut(a, { x: 530, y, at: at(flip, 'quirks') + i * 0.12, until: at(flip, 'invert') });
+        bk.crossOut(a, { x: 530, y, at: at(flip, 'break') + i * 0.12, until: at(flip, 'invert') });
         wall.arrow(a, { from: [786, y], to: [274, y], dashed: true, at: at(flip, 'invert') + 0.2 + i * 0.12, until: begin(sockets) + 0.3 });
       });
       sticker(a, 'No arrows from big A to T', { x: 300, y: 420, at: at(flip, 'avoid'), until: begin(sockets) + 0.3, variant: 'red', iconName: 'cross' });
@@ -455,16 +464,16 @@
         bk.wire(a, { from: [270, mids[i]], to: [290, mids[i]], at: at(sockets, word) });
         bk.socket(a, { x: 290, y: rows[i], w: 334, name, text, at: at(sockets, word) });
       });
-      sticker(a, 'Owned by A: what, not how', { x: 300, y: 420, at: at(sockets, 'owns'), until: end(sockets), variant: 'cyan', iconName: 'plug' });
+      sticker(a, 'Owned by A: what, not how', { x: 300, y: 420, at: at(sockets, 'own'), until: end(sockets), variant: 'cyan', iconName: 'plug' });
 
-      [['Payment', 'payment'], ['Map', 'adapter'], ['Lock', 'adapter']].forEach(([first, word], i) => {
-        bk.adapter(a, { x: 650, y: rows[i] + 2, w: 120, title: `${first} adapter`, at: at(dongles, word) + i * 0.2, rAt: at(rhesus, 'r') + i * 0.15 });
+      ['Payment', 'Map', 'Lock'].forEach((first, i) => {
+        bk.adapter(a, { x: 650, y: rows[i] + 2, w: 120, title: `${first} adapter`, at: at(dongles, 'adapter') + i * 0.2, rAt: at(rhesus, 'r') + i * 0.15 });
       });
       bk.snippetCard(a, { x: 330, y: 402, w: 380, title: 'Payment adapter', lines: ['charge(rider, 2.80)', '  -> payapi.charge(card, 280)'], at: at(dongles, 'turns'), until: end(dongles) });
       sticker(a, 'Thin', { x: 24, y: 384, at: at(dongles, 'thin'), until: end(dongles), variant: 'green', iconName: 'check' });
       sticker(a, 'Easy to replace', { x: 24, y: 446, at: at(dongles, 'replace'), until: end(dongles), variant: 'green', iconName: 'transfer' });
 
-      wall.note(a, { x: 360, y: 406, w: 396, text: 'Translates, never decides: rider → card, dollars → cents, zone → map overlay', tone: 'cyan', tilt: -1, at: at(rhesus, 'translates') });
+      wall.note(a, { x: 360, y: 406, w: 396, text: 'Translates, never decides: rider → card, dollars → cents', tone: 'cyan', tilt: -1, at: at(rhesus, 'translates') });
       bk.drop(a, { x: 24, y: 398, group: 'R', size: 70, at: at(rhesus, 'r') });
       wall.label(a, { x: 106, y: 422, w: 220, text: 'R: representation', at: at(rhesus, 'representation') });
     }
@@ -519,14 +528,14 @@
       sticker(a, 'Changed: 2 small modules', { x: 560, y: 424, at: at(results, 'adapter'), variant: 'gold', iconName: 'check' });
       wall.checklist(a, {
         x: 306, y: 222, w: 218, title: 'Finals-week test', at: at(results, 'finals'),
-        items: [{ text: 'Passes', checkAt: at(results, 'test') }, { text: 'No SDK needed', checkAt: at(results, 'sdk') }],
+        items: [{ text: 'Passes', checkAt: at(results, 'tests') }, { text: 'No SDK needed', checkAt: at(results, 'sdk') }],
       });
-      reusedCopy(a, { x: 330, y: 120, dx: -306, dy: 290, w: 220, title: 'Ride rules', group: 'A', at: at(results, 'reuses') });
-      bk.adapter(a, { x: 268, y: 402, w: 120, title: 'Dock adapter', at: at(results, 'docks') });
+      reusedCopy(a, { x: 330, y: 120, dx: -306, dy: 290, w: 220, title: 'Pricing rules', group: 'A', at: at(results, 'reuses') });
+      bk.adapter(a, { x: 268, y: 402, w: 120, title: 'Dock adapter', at: at(results, 'dock') });
 
       const xChanges = 'change_test/x_changes';
       const b = picture(xChanges);
-      [['tech', 'Technology change', 'T', 'T modules', 'technology'], ['rule', 'Rule change', 'A', 'A modules', 'rule'], ['format', 'How data is stored or shown', 'R', 'Thin translators (R)', 'stored']]
+      [['tech', 'Technology change', 'T', 'T module and adapter', 'technology'], ['rule', 'Rule change', 'A', 'A modules', 'rule'], ['format', 'How data is stored or shown', 'R', 'Thin translators (R)', 'stored']]
         .forEach(([kind, text, group, target, word], i) => {
           const y = 30 + i * 136;
           bk.changeCard(b, { x: 40, y, w: 330, kind, text, at: at(xChanges, word) });
@@ -577,7 +586,7 @@
       [['0', 'Group 0', 'Neither', 0, 0, 'zero'], ['T', 'Group T', 'Technology', 1, 0, 't'], ['A', 'Group A', 'Domain', 0, 1, 'a2'], ['AT', 'Group AT', 'Both', 1, 1, 'at']]
         .forEach(([group, name, line, col, row, word]) => bk.groupCell(a, { x: 24 + col * 218, y: 30 + row * 186, w: 206, h: 174, group, name, line, stacked: true, at: at(groups, word) }));
       bk.groupList(a, {
-        x: 480, y: 40, w: 456, title: 'Where it can go', iconName: 'pin', at: at(groups, 'goes'),
+        x: 480, y: 40, w: 456, title: 'Where it can go', iconName: 'pin', at: at(groups, 'go'),
         rows: [
           { group: '0', text: 'Everywhere', at: at(groups, 'everywhere') },
           { group: 'A', text: 'Wherever its rules apply', at: at(groups, 'a3') },

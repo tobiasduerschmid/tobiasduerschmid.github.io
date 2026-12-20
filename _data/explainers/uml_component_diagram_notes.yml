@@ -8,6 +8,7 @@ intro-sketch:
 intro-roadmap:
   - "**Component diagram:** running system's parts, offered and needed services, connections"
   - "Four steps: components → interfaces → connectors → reading"
+  - "Goal: draw one for your own project"
 parts-six:
   - "**Component:** a running part, replaceable as a unit"
   - "Seat-alert app: StudentWeb, AlertService, SeatPoller, AlertDB"
@@ -29,9 +30,10 @@ runtime_view-answer:
   - "One web folder → 500 running copies, drawn as one component"
   - "Library → inside SeatPoller, not a component of its own"
   - "Shared folder → code inside two components"
+  - "Folders ≠ components: the mapping is rarely one to one"
 interfaces-contract:
-  - "**Interface:** named set of operations; says what, not how"
-  - "SeatCounts: report each class's open seats"
+  - "**Interface:** named set of operations (requests a part can answer); says what, not how"
+  - "SeatCounts: one operation, asking for each class's open seats"
 interfaces-provided:
   - "**Provided interface:** a service a component offers"
   - "Drawn as a ball, or lollipop"
@@ -59,20 +61,22 @@ substitution-predict:
   - "**Predict:** swapping Registrar for FakeRegistrar. What changes inside SeatPoller?"
 substitution-swap:
   - "**Replaceable:** any provider of SeatCounts fits the socket"
-  - "Only the wiring changes; SeatPoller's code stays the same"
+  - "SeatPoller depends only on the SeatCounts interface, so its code stays the same"
+  - "Only the wiring changes"
   - "Different interface → add an adapter component that provides SeatCounts"
 ports-doorways:
   - "**Port:** named interaction point, a small square on the edge"
   - "AlertService ports: events (seat news), store (database)"
-  - "Watches ball attaches to the component box itself"
 ports-own_rules:
   - "Each port: its own provided and required interfaces, its own rules"
   - "events port: one-way messages · store port: queries awaiting results"
 ports-attach:
   - "Component has ports → end connectors on the port where the partner interacts"
-  - "Insides can change without rewiring"
+  - "One conversation, such as database queries, can change without touching the others"
+  - "Watches has no port of its own → its ball attaches to the box"
 connector_types-kinds:
-  - "**Connector:** run-time path between parts; name its kind in «angle quotes»"
+  - "**Connector:** run-time path between parts: ball-in-socket or port-to-port line"
+  - "Label each connector's kind in «angle quotes»"
   - "Ball-and-socket assembly: «HTTPS» request and reply"
   - "«queue» waiting messages · «SQL» database access"
 connector_types-predict:
@@ -85,6 +89,7 @@ connector_types-key:
   - "Name each connector's kind on the line or in a **key**"
   - "Key explains every line and arrow"
   - "A queue that only carries messages is a connector, not a component"
+  - "Tempting to draw it as a box, since it is real software"
 dependencies-dashed:
   - "**Dependency:** dashed arrow; tail needs head"
   - "No interface shown → good for overviews"
@@ -94,7 +99,8 @@ dependencies-missing:
   - "SeatPoller announces seats with or without listeners"
 dependencies-failure:
   - "Failure reasoning: walk arrows backward from the broken part"
-  - "Gateway down → no texts; creating alerts still works"
+  - "Gateway down → no texts; StudentWeb only **might** be affected"
+  - "Check interfaces: creating alerts uses Watches, never the gateway → still works"
 trace-create:
   - "1. Maya: StudentWeb → Watches → AlertService → «SQL» → AlertDB"
 trace-poll:
@@ -106,20 +112,21 @@ trace-announce:
 trace-whole_story:
   - "Six components, three interfaces, three connector kinds; no code needed"
   - "Shows what runs, who needs whom, what can be swapped"
+  - "Order of messages → a different diagram"
 when_to_use-questions:
   - "Which parts run and connect? → **component diagram**"
   - "Code inside one part → class · message order → sequence"
   - "Which machines run which parts? → **deployment diagram**"
 when_to_use-machines:
-  - "Keep machines out of component diagrams"
+  - "Keep machines out of component diagrams, though parts run on them"
   - "Parts may move between servers; the component diagram stays the same"
 mistakes-sketch_errors:
   - "Mistake: libraries and shared code drawn as components"
   - "Mistake: arrows without labels or a key"
   - "Mistake: no offered or needed services"
 mistakes-swapped:
-  - "Mistake: ball and socket swapped; ball goes on the answering part"
-  - "Mistake: an interface or a message queue drawn as a box"
+  - "Mistake: ball placed where the data ends up; the asking part gets the socket"
+  - "Mistake: an interface drawn as a box instead of a ball or socket"
 mistakes-fixed:
   - "Fixed: running parts only, balls and sockets, named kinds, a key, outside systems marked"
   - "About seven components per diagram; split larger systems"
@@ -128,12 +135,14 @@ transfer-task:
   - "Which component? Which interface? Which existing parts change?"
 transfer-answer:
   - "New PushGateway provides PushMessages"
-  - "AlertService gains a PushMessages socket and follows each student's choice"
-  - "StudentWeb offers the choice; AlertDB records it; other parts unchanged"
+  - "AlertService gains a PushMessages socket"
+  - "Watches carries the student's choice → StudentWeb offers it, AlertDB records it"
+  - "SeatPoller, Registrar, TextGateway unchanged"
 summary-recall_parts:
   - "**Component:** running, replaceable part with a two-tab icon"
   - "Ball → offers · socket → needs · assembly → ball in matching socket"
 summary-recall_reading:
-  - "Connectors attach at ports and name their kind"
+  - "Connectors attach at ports and are labeled with their kind"
+  - "Connector kind → behavior when a part fails"
   - "Dashed arrows → dependencies"
   - "Read by following one request through the parts"

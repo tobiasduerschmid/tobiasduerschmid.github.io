@@ -1,6 +1,6 @@
 /*
  * Choreography for the Scrum video narration (storyboard:
- * _data/explainers/scrum.yml). The narration reaches this stage as a song:
+ * _data/narrations/scrum.yml). The narration reaches this stage as a song:
  * each scene is a section, each cue a line `<scene>-<n>`, and `mark(line,
  * word)` is the estimated time the narrator says that word (repeated words
  * are word2, word3, ...). Every cue is drawn here, in one visual language;
@@ -116,9 +116,9 @@
       const b = picture('intro-2');
       sk.staircase(b, { x: 40, y: 60, steps: ['Requirements', 'Design', 'Build', 'Test'], at: begin('intro-2') + 0.2, dx: 60, dy: 64 });
       sk.wave(b, { x: 20, y: 370, text: 'Change', at: at('intro-2', 'else') });
-      sticker(b, 'Too late to change course', { x: 30, y: 320, at: at('intro-2', 'late'), variant: 'red', iconName: 'cross' });
+      sticker(b, 'Too late to change course', { x: 30, y: 320, at: at('intro-2', 'else') + 0.6, variant: 'red', iconName: 'cross' });
       sk.loop(b, { x: 720, y: 260, r: 150, labels: ['Plan', 'Build', 'Show', 'Improve'], at: at('intro-2', 'scrum'), period: 5 });
-      sticker(b, 'Every few weeks', { x: 600, y: 470, at: at('intro-2', 'deliver'), variant: 'cyan', iconName: 'loop' });
+      sticker(b, 'Every few weeks', { x: 600, y: 470, at: at('intro-2', 'delivers'), variant: 'cyan', iconName: 'loop' });
 
       // Scrum at a glance: three roles, three artifacts, and five events.
       const three = 'intro-3';
@@ -179,7 +179,7 @@
       sticker(b, 'Caught early', { x: 660, y: 362, at: at(three, 'small'), until: end(three), variant: 'green', iconName: 'check' });
       sticker(b, 'Makes inspection possible', { x: 40, y: 380, at: at(three, 'transparency'), until: end(three), variant: 'cyan', iconName: 'link' });
       sk.slot(b, { x: 630, y: 414, w: 300, h: 64, text: 'Hidden work', at: at(three, 'inspecting'), until: end(three) });
-      stamp(b, 'Misleading', { x: 700, y: 486, at: at(three, 'misleading'), until: end(three), color: 'red', rotate: -6, small: true });
+      stamp(b, 'Misleading', { x: 700, y: 486, at: at(three, 'misleads'), until: end(three), color: 'red', rotate: -6, small: true });
 
       // Adaptation: drift off course, then adjust; inspecting alone is pointless.
       sk.label(b, { x: 630, y: 40, text: 'Course', at: at(four, 'pillar'), muted: true });
@@ -216,7 +216,7 @@
       tag(4, 'App screens', 'screens', 0);
       tag(5, 'Server', 'server', 1);
       tag(6, 'Testing', 'testing', 0);
-      sticker(a, 'No handoffs', { x: 380, y: 430, at: at(one, 'wall'), until: end(one), variant: 'green', iconName: 'check' });
+      sticker(a, 'No handoffs', { x: 380, y: 430, at: at(one, 'hands'), until: end(one), variant: 'green', iconName: 'check' });
 
       // Self-managing: the team answers who, when, and how; then three accountabilities.
       const roles = at(two, 'roles');
@@ -286,7 +286,7 @@
         x: 370, y: 372, w: 524, title: 'Acceptance criteria', at: at(two, 'acceptance'),
         items: [
           { text: 'Given I open the app', checkAt: at(two, 'decide') },
-          { text: 'Then every hall shows Quiet, Busy, or Packed', checkAt: at(two, 'asked') - 0.4 },
+          { text: 'Then every hall shows how crowded it is', checkAt: at(two, 'asked') - 0.4 },
         ],
       });
       sticker(a, 'What was asked', { x: 36, y: 480, at: at(two, 'asked'), variant: 'green', iconName: 'check' });
@@ -297,8 +297,8 @@
       heading(b, 'Three classic traps', { y: 8, at: at(three, 'traps') });
       [
         { name: 'Long chains', line: 'Needs pass through many people', word: 'needs', fix: 'Talk with customers directly', fixWord: 'talk' },
-        { name: 'A dictated vision', line: 'Managers decide what to build', word: 'managers', fix: 'Give the Product Owner real authority', fixWord: 'give' },
-        { name: 'Little domain knowledge', line: 'Unsure about users or technology', word: 'little', fix: 'Someone who knows users and development', fixWord: 'choose' },
+        { name: 'A dictated vision', line: 'Managers decide what to build', word: 'managers', fix: 'Give the Product Owner real authority', fixWord: 'authority' },
+        { name: 'Little domain knowledge', line: 'Unsure about users or technology', word: 'domain', fix: 'Someone who knows users and development', fixWord: 'someone' },
       ].forEach((trap, i) => {
         const x = 30 + i * 310;
         sk.listCard(b, { x, y: 64, w: 290, tone: 'trap', iconName: 'warning', title: trap.name, text: trap.line, at: at(three, trap.word) });
@@ -310,7 +310,7 @@
       sk.speech(b, { x: 180, y: 218, w: 116, small: true, text: 'Quiz hall?', at: at(three, 'telephone') });
       sk.badge(b, { x: 346, y: 244, role: 'Manager', iconName: 'user', at: at(three, 'managers') + 0.2 });
       sk.note(b, { x: 486, y: 236, w: 128, text: 'Build a leaderboard!', tone: 'pink', tilt: 3, at: at(three, 'dictate') });
-      sk.badge(b, { x: 656, y: 244, role: 'Product Owner', iconName: 'globe', variant: 'po', at: at(three, 'little') + 0.2 });
+      sk.badge(b, { x: 656, y: 244, role: 'Product Owner', iconName: 'globe', variant: 'po', at: at(three, 'domain') + 0.2 });
       sk.note(b, { x: 794, y: 236, w: 116, text: "What's a swipe count?", tone: 'cyan', tilt: 3, at: at(three, 'knowledge') });
     }
 
@@ -321,7 +321,7 @@
       heading(a, 'Player three', { y: 24, at: begin(one) + 0.1 });
       sk.roleCard(a, { x: 40, y: 110, role: 2, at: begin(one) + 0.2, litAt: at(one, 'coach') });
       sticker(a, 'Explains Scrum', { x: 360, y: 30, at: at(one, 'understand'), variant: 'cyan', iconName: 'book' });
-      sk.speech(a, { x: 360, y: 84, w: 320, who: 'Scrum Master', text: 'How do you want to split this?', at: at(one, 'coach2') });
+      sk.speech(a, { x: 360, y: 84, w: 320, who: 'Scrum Master', text: 'How do you want to split this?', at: at(one, 'coaches') });
       ['Chloe', 'Diego', 'Eli'].forEach((name, i) => sk.badge(a, { x: 420 + i * 150, y: 232, role: name, iconName: 'user', at: at(one, 'managing') + i * 0.12 }));
       sk.listCard(a, {
         x: 360, y: 352, w: 560, title: 'Every event', iconName: 'calendar', at: at(one, 'event'),
@@ -355,10 +355,10 @@
       sticker(c, "Product Owner's job", { x: 60, y: 196, at: at(three, 'owners'), variant: 'cyan', iconName: 'globe' });
       sk.card(c, { x: 40, y: 290, w: 290, text: 'A project manager or boss?', at: at(three, 'project') });
       stamp(c, 'Nope', { x: 340, y: 280, at: at(three, 'boss'), color: 'red', rotate: 8 });
-      ['Chloe', 'Diego', 'Eli'].forEach((name, i) => sk.badge(c, { x: 530 + i * 135, y: 110, role: name, iconName: 'user', at: at(three, 'shields') - 0.6 + i * 0.1 }));
-      sk.badge(c, { x: 665, y: 300, role: 'Scrum Master', iconName: 'shield', variant: 'sm', at: at(three, 'shields') - 0.3 });
-      sticker(c, 'Shields', { x: 520, y: 432, at: at(three, 'shields'), variant: 'green', iconName: 'shield' });
-      sticker(c, 'Supports', { x: 720, y: 432, at: at(three, 'supports'), variant: 'cyan', iconName: 'team' });
+      ['Chloe', 'Diego', 'Eli'].forEach((name, i) => sk.badge(c, { x: 530 + i * 135, y: 110, role: name, iconName: 'user', at: at(three, 'shield') - 0.6 + i * 0.1 }));
+      sk.badge(c, { x: 665, y: 300, role: 'Scrum Master', iconName: 'shield', variant: 'sm', at: at(three, 'shield') - 0.3 });
+      sticker(c, 'Shields', { x: 520, y: 432, at: at(three, 'shield'), variant: 'green', iconName: 'shield' });
+      sticker(c, 'Supports', { x: 720, y: 432, at: at(three, 'support'), variant: 'cyan', iconName: 'team' });
       sticker(c, 'No commands', { x: 580, y: 486, at: at(three, 'command'), variant: 'red', iconName: 'cross' });
 
       // A healthy tension, weighed on a balance until the team levels it.
@@ -384,9 +384,9 @@
             ],
           },
         ],
-        tilts: [{ at: at(four, 'maintainable'), angle: -6 }, { at: at(four, 'features'), angle: 6 }, { at: at(four, 'balance'), angle: 0 }],
+        tilts: [{ at: at(four, 'maintainable'), angle: -6 }, { at: at(four, 'features'), angle: 6 }, { at: at(four, 'balances'), angle: 0 }],
       });
-      sticker(d, 'Great teams balance both', { x: 500, y: 24, at: at(four, 'balance'), variant: 'gold', iconName: 'check' });
+      sticker(d, 'The team balances both', { x: 500, y: 24, at: at(four, 'balances'), variant: 'gold', iconName: 'check' });
     }
 
     // ----------------------------------------------------------------
@@ -403,17 +403,17 @@
       backlogCards(a, { x: 45, y: 95, from: at('product_backlog-1', 'ordered') }).forEach((card) => fx.fadeOut(card, at('product_backlog-2', 'top') - 0.3));
       const firstEnd = end('product_backlog-1');
       sticker(a, 'Single source of work', { x: 350, y: 120, at: at('product_backlog-1', 'single'), until: firstEnd, variant: 'gold', iconName: 'list' });
-      const request = sk.note(a, { x: 670, y: 110, w: 230, text: 'Dean: add a hall leaderboard!', tone: 'pink', at: at('product_backlog-1', 'dean'), until: firstEnd });
-      sk.badge(a, { x: 470, y: 330, role: 'Product Owner', iconName: 'globe', variant: 'po', at: at('product_backlog-1', 'dean') + 0.3, until: firstEnd });
-      fx.moveTo(request, at('product_backlog-1', 'nicely'), -310, 120, 0.7);
-      sticker(a, 'Only through the backlog', { x: 500, y: 470, at: at('product_backlog-1', 'nicely') + 0.6, until: firstEnd, variant: 'cyan', iconName: 'list' });
+      const request = sk.note(a, { x: 670, y: 110, w: 230, text: 'Dean: add a hall leaderboard!', tone: 'pink', at: at('product_backlog-1', 'deans'), until: firstEnd });
+      sk.badge(a, { x: 470, y: 330, role: 'Product Owner', iconName: 'globe', variant: 'po', at: at('product_backlog-1', 'deans') + 0.3, until: firstEnd });
+      fx.moveTo(request, at('product_backlog-1', 'owner'), -310, 120, 0.7);
+      sticker(a, 'Only through the backlog', { x: 500, y: 470, at: at('product_backlog-1', 'owner') + 0.6, until: firstEnd, variant: 'cyan', iconName: 'list' });
 
       us.card(a, {
         x: 160, y: 104, w: 640, size: 'big', title: 'Top story', at: at('product_backlog-2', 'top'),
         role: 'hungry student', want: 'to see how crowded each dining hall is', why: 'I can skip the long lines',
         fill: { role: at('product_backlog-2', 'hungry'), want: at('product_backlog-2', 'see'), why: at('product_backlog-2', 'skip') },
-        gwt: ['Given I open the app', 'Then every hall shows Quiet, Busy, or Packed'],
-        gwtAt: [at('product_backlog-2', 'owner'), at('product_backlog-2', 'owner') + 0.5],
+        gwt: ['Given I open the app', 'Then every hall shows how crowded it is'],
+        gwtAt: [at('product_backlog-2', 'skip') + 0.3, at('product_backlog-2', 'skip') + 0.7],
       });
 
       // Emergent: refinement splits a fuzzy item and sizes the list, aimed at the Product Goal.
@@ -431,7 +431,7 @@
       sk.label(b, { x: 460, y: 94, w: 470, text: 'It keeps changing as the team learns.', at: at(three, 'changing'), muted: true });
       sticker(b, 'Refinement', { x: 460, y: 150, at: at(three, 'refinement'), variant: 'gold', iconName: 'scissors' });
       sticker(b, 'Order and size', { x: 460, y: 206, at: at(three, 'details'), variant: 'violet', iconName: 'sortAsc' });
-      sk.banner(b, { x: 460, y: 290, w: 440, title: 'Product Goal', text: 'Every student picks a dining hall in under a minute', at: at(three, 'goal'), typeAt: at(three, 'hoppers') });
+      sk.banner(b, { x: 460, y: 290, w: 440, title: 'Product Goal', text: 'Every student picks a dining hall in under a minute', at: at(three, 'goal'), typeAt: at(three, 'hopper') });
       sticker(b, 'Long-term target', { x: 480, y: 420, at: at(three, 'target'), variant: 'pink', iconName: 'pin' });
     }
 
@@ -459,15 +459,15 @@
       place('tests', 'Write meter tests', 0, 2);
       place('counts', 'Read swipe counts', 1, 0);
       place('list', 'Hall list screen', 2, 0);
-      fx.moveTo(cards.counts, at(two, 'updated'), 300, 70, 0.6);
-      fx.moveTo(cards.meter, at(two, 'updated') + 0.5, 300, 0, 0.6);
-      sticker(a, 'Anyone can see where the sprint stands', { x: 120, y: 420, at: at(two, 'glance'), until: end(two), variant: 'cyan', iconName: 'eye' });
+      fx.moveTo(cards.counts, at(two, 'update'), 300, 70, 0.6);
+      fx.moveTo(cards.meter, at(two, 'update') + 0.5, 300, 0, 0.6);
+      sticker(a, 'Anyone can see where the sprint stands', { x: 120, y: 420, at: at(two, 'see'), until: end(two), variant: 'cyan', iconName: 'eye' });
 
       fx.bump(cards.photos, at(three, 'bigger'), 0.3);
-      sticker(a, 'Way bigger than expected', { x: 40, y: 420, at: at(three, 'bigger') + 0.2, until: at(three, 'later'), variant: 'pink', iconName: 'warning' });
+      sticker(a, 'Much bigger than expected', { x: 40, y: 420, at: at(three, 'bigger') + 0.2, until: at(three, 'wait'), variant: 'pink', iconName: 'warning' });
       sk.badge(a, { x: 800, y: 404, role: 'Product Owner', iconName: 'globe', variant: 'po', at: at(three, 'renegotiate') });
       sk.speech(a, { x: 400, y: 420, w: 360, text: 'Save hall photos for later?', at: at(three, 'renegotiate') + 0.4 });
-      tween(cards.photos, [{ opacity: 1, translate: '0 0' }, { opacity: 0, translate: '-320px 0' }], at(three, 'later'), 0.7, EASE.in);
+      tween(cards.photos, [{ opacity: 1, translate: '0 0' }, { opacity: 0, translate: '-320px 0' }], at(three, 'wait'), 0.7, EASE.in);
       sticker(a, 'No side quests', { x: 40, y: 470, at: at(three, 'quests'), variant: 'gold', iconName: 'shield' });
     }
 
@@ -517,16 +517,16 @@
       sk.arrow(c, { from: [606, 150], to: [652, 236], dashed: true, at: at(three, 'count'), until: at(four, 'count') });
       sk.slot(c, { x: 45, y: 300, w: 278, h: 70, at: at(three, 'where'), until: returns + 0.6 });
       sk.arrow(c, { from: [350, 156], to: [300, 296], dashed: true, at: at(three, 'where'), until: returns + 0.6 });
-      sticker(c, 'Predict', { x: 690, y: 320, at: at(three, 'prediction'), until: begin(four), variant: 'gold', iconName: 'question' });
-      sticker(c, 'Pause and think', { x: 660, y: 380, at: at(three, 'pause'), until: begin(four), variant: 'violet', iconName: 'timer' });
+      sticker(c, 'Predict', { x: 690, y: 320, at: at(three, 'predict'), until: begin(four), variant: 'gold', iconName: 'question' });
+      sticker(c, 'Pause and think', { x: 660, y: 380, at: at(three, 'next'), until: begin(four), variant: 'violet', iconName: 'timer' });
 
       // Ninety percent done is not done: it goes back to be ordered again.
       stamp(c, 'Not done', { x: 380, y: 112, at: at(four, 'count'), until: returns, color: 'red', rotate: -8, small: true });
       sticker(c, 'Not released', { x: 680, y: 236, at: at(four, 'released'), variant: 'red', iconName: 'cross' });
       fx.moveTo(unfinished, returns, -305, 205, 0.8);
-      sticker(c, 'Ordered again', { x: 45, y: 390, at: at(four, 'orders'), variant: 'cyan', iconName: 'sortAsc' });
+      sticker(c, 'Ordered again', { x: 45, y: 390, at: at(four, 'ordered'), variant: 'cyan', iconName: 'sortAsc' });
       // Each artifact's commitment.
-      [['Product Goal', 'goal'], ['Sprint Goal', 'goal2'], ['Definition of Done', 'done4']].forEach(([text, word], i) => {
+      [['Product Goal', 'goal2'], ['Sprint Goal', 'goal'], ['Definition of Done', 'definition']].forEach(([text, word], i) => {
         sk.goalFlag(c, { x: 40 + i * 305, y: 462, text, at: at(four, word) });
       });
     }
@@ -542,9 +542,9 @@
       sk.bracket(a, { x: 40, y: 76, w: 870, text: 'Sprint 1 · two weeks', at: at(one, 'timebox') });
       const days = sk.workdays(a, { x: 40, y: 120, at: begin(one) + 0.2 });
       sticker(a, 'Never more than a month', { x: 530, y: 0, at: at(one, 'month'), until: end(one), variant: 'gold', iconName: 'calendar' });
-      sk.bracket(a, { x: 40, y: 350, w: 870, text: 'Sprint 2 starts right away', at: at(one, 'next'), next: true });
-      sk.workdays(a, { x: 40, y: 400, at: at(one, 'next') + 0.2, first: 11 });
-      sticker(a, 'No gaps', { x: 380, y: 488, at: at(one, 'gaps'), until: end(one), variant: 'cyan', iconName: 'check' });
+      sk.bracket(a, { x: 40, y: 350, w: 870, text: 'Sprint 2 starts right away', at: at(one, 'next2'), next: true });
+      sk.workdays(a, { x: 40, y: 400, at: at(one, 'next2') + 0.2, first: 11 });
+      sticker(a, 'No gaps', { x: 380, y: 488, at: at(one, 'next2') + 0.8, until: end(one), variant: 'cyan', iconName: 'check' });
 
       sk.flag(a, { x: 36, y: 238, text: 'Sprint Planning', at: at(two, 'planning') });
       days.forEach((x, i) => sk.dot(a, { x: x + 30, y: 206, at: at(two, 'daily') + i * 0.12 }));
@@ -578,7 +578,7 @@
         frame: begin(three) + 0.1, goal: at(three, 'goal'), why: at(three, 'why'), items: at(three, 'selected'),
         what: at(three, 'what'), tasks: at(three, 'tasks'), how: at(three, 'how'),
       });
-      sticker(b, 'Built in Sprint Planning', { x: 500, y: 12, at: at(three, 'questions'), variant: 'pink', iconName: 'calendar' });
+      sticker(b, 'Built in Sprint Planning', { x: 500, y: 12, at: at(three, 'topics'), variant: 'pink', iconName: 'calendar' });
     }
 
     function dailyScrum() {
@@ -612,7 +612,7 @@
       sk.note(b, { x: 55, y: 362, w: 300, text: 'Draw the meter', tone: 'cyan', tilt: 0, at: at(three, 'developers') + 0.3 });
       sk.note(b, { x: 55, y: 432, w: 300, text: 'Pair up: meter and its tests', tone: 'green', tilt: 0, at: at(three, 'change') });
       sk.speech(b, { x: 420, y: 40, w: 290, who: 'Developer', text: 'Can you pair with me on the meter?', at: at(three, 'talking') });
-      sk.speech(b, { x: 630, y: 168, w: 270, who: 'Developer', text: "Sure! I'll write its tests.", at: at(three, 'sharing') });
+      sk.speech(b, { x: 630, y: 168, w: 270, who: 'Developer', text: "Sure! I'll write its tests.", at: at(three, 'other') });
       [400, 536, 672, 808].forEach((x, i) => sk.badge(b, { x, y: 330, role: 'Developer', iconName: 'pencil', at: at(three, 'developers') + i * 0.1 }));
       sticker(b, 'Plan changed', { x: 420, y: 476, at: at(three, 'plan'), variant: 'green', iconName: 'loop' });
     }
@@ -626,7 +626,7 @@
       [[80, 140, 'Student'], [80, 330, 'Student'], [760, 140, 'Dining manager']].forEach(([x, y, role], i) => {
         sk.badge(a, { x, y, role, iconName: 'user', at: at(one, 'stakeholders') + i * 0.15, until: end(one) });
       });
-      sticker(a, 'Live demo', { x: 650, y: 20, at: at(one, 'live'), until: end(one), variant: 'green', iconName: 'video' });
+      sticker(a, 'Hands-on demo', { x: 650, y: 20, at: at(one, 'hands'), until: end(one), variant: 'green', iconName: 'video' });
       sk.deck(a, { x: 690, y: 330, at: at(one, 'slideshow') - 0.5, until: end(one) });
       stamp(a, 'Not a slideshow', { x: 655, y: 385, at: at(one, 'slideshow'), until: end(one), color: 'red', rotate: -8, small: true });
 
@@ -646,8 +646,8 @@
       sk.listCard(b, {
         x: 334, y: 186, w: 290, title: 'Value check', text: 'Did the stories deliver?', iconName: 'search', at: at(three, 'judges'),
         items: [
-          { text: 'Most students: yes', iconName: 'check', at: at(three, 'value') },
-          { text: 'Screen-reader users: not yet', iconName: 'cross', at: at(three, 'promised') },
+          { text: 'Most students: yes', iconName: 'check', at: at(three, 'students') },
+          { text: 'Screen-reader users: not yet', iconName: 'cross', at: at(three, 'yet') },
         ],
       });
       sk.column(b, { x: 640, y: 40, w: 290, h: 330, title: 'Product Backlog', at: at(three, 'output') });
@@ -679,7 +679,7 @@
           { text: 'Checked with a screen reader', type: true, at: at(two, 'definition'), checkAt: at(two, 'definition') + 1.2 },
         ],
       });
-      sticker(a, 'Sprint 2', { x: 40, y: 470, at: at(two, 'next'), variant: 'gold', iconName: 'forward' });
+      sticker(a, 'Every item, from now on', { x: 40, y: 470, at: at(two, 'now'), variant: 'gold', iconName: 'forward' });
 
       // Product versus process: both feed the next Sprint Planning.
       const three = 'sprint_retrospective-3';
@@ -717,13 +717,13 @@
         sk.arrow(a, { from: [592, y + 32], to: [646, y + 32], at: row.changed - 0.3 });
         sk.card(a, { x: 650, y, w: 256, text: row.adapts, at: row.changed });
       });
-      sticker(a, 'Your turn', { x: 30, y: 14, at: at(two, 'turn'), until: begin(three), variant: 'gold', iconName: 'question' });
-      sticker(a, 'Pause and think', { x: 250, y: 14, at: at(two, 'pause'), until: begin(three), variant: 'violet', iconName: 'timer' });
+      sticker(a, 'Your turn', { x: 30, y: 14, at: at(two, 'predict'), until: begin(three), variant: 'gold', iconName: 'question' });
+      sticker(a, 'Pause and think', { x: 250, y: 14, at: at(two, 'review'), until: begin(three), variant: 'violet', iconName: 'timer' });
       // The Sprint holds them all: learning at three speeds.
       sk.bracket(a, { x: 24, y: 452, w: 904, text: 'The Sprint holds them all', at: at(four, 'contains'), under: true });
       sticker(a, 'Every day', { x: 30, y: 14, at: at(four, 'day'), variant: 'cyan', iconName: 'calendar' });
       sticker(a, 'Every sprint', { x: 250, y: 14, at: at(four, 'sprint2'), variant: 'gold', iconName: 'loop' });
-      sticker(a, 'Whole product', { x: 500, y: 14, at: at(four, 'product'), variant: 'green', iconName: 'pin' });
+      sticker(a, 'Toward the Product Goal', { x: 500, y: 14, at: at(four, 'product'), variant: 'green', iconName: 'pin' });
       stamp(a, 'Empiricism', { x: 700, y: 474, at: at(four, 'empiricism'), color: 'gold', rotate: -4, small: true });
     }
 

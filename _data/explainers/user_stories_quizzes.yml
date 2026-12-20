@@ -1,0 +1,408 @@
+# One knowledge check per section of the User Stories video narration. Each
+# question puts the section's idea to work on a new product, never on Reunite,
+# the lost-and-found app, and its distractors are the wrong reasoning a partial
+# understanding produces, in the lesson's own words. Every key, and every
+# reason to reject a distractor, is said in the narration before its check
+# (audit: docs/user-stories-narration.md). The intro and the INVEST overview
+# have no check. The summary asks eight questions about one new product, a
+# campus gear desk app, under `questions`; several of them carry a surface cue
+# that points the wrong way (a user's role on a card that helps only
+# developers, a dependency that has already shipped), so they test the
+# criterion and not the keyword.
+why:
+  question: >-
+    A team building a shuttle-tracking app wants each story card to spell out every detail of its
+    feature, so that the team never needs to check back with riders. Why does that work against
+    user stories?
+  options:
+    - A story stays small because it only names a piece of the app
+    - A story is a contract, so its details are fixed before building
+    - A story stays small because its details come from talking with users
+  correct_index: 2
+  explanation: >-
+    A user story is small and informal because the card is not the whole requirement. It is a
+    promise to talk: the details come from a conversation with the people who will use the app,
+    shortly before the team builds it.
+  option_feedback:
+    0: >-
+      Naming a piece of the app is what a feature list does, and it leaves out who needs the piece
+      and why. A story describes one thing the software should do for someone, from that person's
+      point of view.
+    1: >-
+      Stories are the opposite of a contract: they are easy to add, reorder, or drop as the team
+      learns, and nothing is locked in months ahead.
+role:
+  question: >-
+    A meal-plan app is used by students, by parents who add money, and by dining-hall cashiers. A
+    story starts: "As a user, I want to add money to a plan". What does the team gain by naming a
+    specific role instead?
+  options:
+    - It knows which developer on the team should build the story
+    - It can picture one person's situation and ask what would help them
+    - It covers all three kinds of users with a single story
+  correct_index: 1
+  explanation: >-
+    The role lets the team step into one person's shoes. Once the team can picture that person, a
+    parent far from campus or a cashier at a busy register, it asks better questions about what
+    would help them.
+  option_feedback:
+    0: >-
+      The role names who uses the feature, not who builds it. It is a real user or customer of the
+      product, never the developer.
+    2: >-
+      "A user" already tries to cover everyone, and that is the problem: three kinds of people with
+      very different days hide behind it.
+goal:
+  question: >-
+    A story begins: "As a commuter student, I want to see when the next campus shuttle arrives, so
+    that …". Which ending gives the team the goal behind the action?
+  options:
+    - … I can stay indoors until it is close
+    - … I know the shuttle's arrival time
+    - … the app lists arrival times on its home screen
+  correct_index: 0
+  explanation: >-
+    A real goal names what the person is trying to achieve. Staying indoors until the shuttle is
+    close tells the team what matters most to this rider.
+  option_feedback:
+    1: >-
+      Knowing the arrival time only repeats the action of seeing when the shuttle arrives, so it
+      explains nothing.
+    2: >-
+      Where the app lists the times describes the software. The goal is what the person is trying to
+      achieve.
+criteria:
+  question: >-
+    A library app's story: "As a library visitor, I want to renew a borrowed book online, so that I
+    avoid a late fee." Its one acceptance criterion: "Given a book I borrowed is due tomorrow, when
+    I renew it, then its due date moves three weeks later." A teammate also wants to build email
+    reminders before a due date. What do the acceptance criteria say about reminders?
+  options:
+    - They are in scope, because they serve the same goal
+    - They are in scope, because the card does not rule them out
+    - They are out of scope, because reminders would not help avoid a fee
+    - They are out of scope, because no criterion lists them
+  correct_index: 3
+  explanation: >-
+    Acceptance criteria define the scope of a story. What they do not list is outside the story, so
+    reminders get their own card.
+  option_feedback:
+    0: >-
+      Serving the same goal is not enough. The criteria define what this story includes, and none of
+      them mentions a reminder.
+    1: >-
+      A story is informal, so its three lines leave questions open; the acceptance criteria close
+      them. What they do not list is outside the story.
+    2: >-
+      A reminder would help a visitor avoid a late fee. Reminders are outside this story for another
+      reason: its criteria do not list them.
+independent:
+  question: >-
+    A recipe app has two cards: "Build the screen for rating a recipe" and "Save ratings to the
+    database". Neither is useful until the other is finished. Which change removes the dependency?
+  options:
+    - Write "depends on" on both cards and build them in order
+    - Make one story that runs from the rating screen to the database
+    - Build the database card first, because data comes before screens
+  correct_index: 1
+  explanation: >-
+    Cards that were split by layers wait for each other. One thin slice through every layer, from
+    the screen to the database, works by itself and can be built in any order.
+  option_feedback:
+    0: >-
+      Writing the dependency on the card is for a dependency that cannot be avoided. This one comes
+      from splitting by layers, so it can be removed.
+    2: >-
+      Choosing an order does not make either card useful by itself. Each still waits for the other.
+negotiable:
+  question: >-
+    A running app's story: "As a runner, I want my runs saved in a cloud spreadsheet, so that I can
+    tell whether I am getting faster." Which rewrite of the action keeps the need and leaves the
+    design open?
+  options:
+    - I want my runs saved in a database
+    - I want a nightly script that saves my runs
+    - I want to see my past runs
+    - I want the team to pick the best way to save my runs
+  correct_index: 2
+  explanation: >-
+    A negotiable story captures the need without making design decisions. Seeing past runs is the
+    need; where and how the runs are stored is left to the team.
+  option_feedback:
+    0: >-
+      A database is a design decision too, like the spreadsheet. Written into the story, it would
+      block the team from finding a better way to meet the need.
+    1: >-
+      Like a database or an algorithm, a nightly script is how the team might build it, not what the
+      runner needs.
+    3: >-
+      This leaves the design open but still talks about saving, which is how. The story should say
+      what the runner needs from the software: to see past runs.
+valuable:
+  question: >-
+    A gym app's story: "As a gym member, I want to book a class, so that I have a spot." Its only
+    acceptance criterion: "Given a class has open spots, when I open the class page, then I see a
+    Book button." Is this story valuable as written?
+  options:
+    - "Yes: its \"so that\" names a goal that matters to a member"
+    - "No: its criteria stop before the member has a spot"
+    - "Yes: a Book button is useful to a member by itself"
+    - "No: a story needs more than one acceptance criterion"
+  correct_index: 1
+  explanation: >-
+    Acceptance criteria set the scope. A story is valuable only if its acceptance criteria reach the
+    goal in its "so that", and seeing a button does not give the member a spot.
+  option_feedback:
+    0: >-
+      The goal is a good one, but the criteria decide what gets built. They stop at a button, short
+      of the goal.
+    2: A button that books nothing leaves the member without a spot, so it is not useful by itself.
+    3: >-
+      The number of criteria is not the point. One criterion is enough when it reaches the goal; this
+      one stops at a button.
+estimable:
+  question: >-
+    A tutoring app's story: "As a tutor, I want my pay to follow the department's bonus rules, so
+    that I am paid correctly." No developer knows those rules, so nobody can estimate the story.
+    What should the team do first?
+  options:
+    - Ask the people who know the bonus rules
+    - "Run a spike: a two-day experiment, just to learn"
+    - Split the card into smaller cards until each is easy to size
+  correct_index: 0
+  explanation: >-
+    Nobody can size the card because something about it is not understood: the rules themselves. A
+    conversation with the people who know them clears that up.
+  option_feedback:
+    1: >-
+      A spike is for a technical unknown, something the team has never built. Here the missing
+      knowledge is about the department's rules, and people already know them.
+    2: >-
+      Splitting helps a card that is simply too big. Smaller cards would still depend on rules that
+      nobody on the team knows.
+small:
+  question: >-
+    A club app has a card: "As a treasurer, I want to change the currency symbol on the dues page."
+    Writing and tracking the card takes longer than making the change. What fits best?
+  options:
+    - "Keep it as it is: the smaller a story, the better"
+    - Split it further, so that it surely fits in one sprint
+    - Combine it with related small changes into one story
+  correct_index: 2
+  explanation: >-
+    This card is a crumb: writing the card takes longer than writing the code. Combine crumbs into
+    the smallest story that still gives a user something they value.
+  option_feedback:
+    0: >-
+      Smaller is better only up to a point. Once tracking a card costs more than building it, the
+      card is too small.
+    1: It already fits in a sprint many times over. Splitting is for a story that is too big.
+testable:
+  question: >-
+    A story for a note-sharing app says that uploading notes should be "simple". Which acceptance
+    criterion gives it a clear pass or fail that a user would notice?
+  options:
+    - Then a first-time user finds uploading simple and intuitive
+    - Then uploading is simpler than in other note-sharing apps
+    - Then the upload code has fewer than one hundred lines
+    - Then a first-time user uploads a file in under one minute
+  correct_index: 3
+  explanation: >-
+    A number turns a vague word into something you can check: under one minute is either met or not,
+    and it describes what the user sees.
+  option_feedback:
+    0: >-
+      "Simple" and "intuitive" mean something different to everyone, so nobody can say whether this
+      passes.
+    1: >-
+      Simpler than which apps, and by whose judgment? A comparison with no measure is still a vibe.
+    2: >-
+      A line count does pass or fail, but acceptance criteria describe what the user sees, never how
+      the code works.
+guidelines:
+  question: >-
+    A story can't be built until another story is finished, and the team finds no way to merge or
+    re-slice the two. Which response fits the lesson's view of INVEST?
+  options:
+    - "Drop the story: a story that misses a criterion must not be built"
+    - Write the dependency on the card and plan around it
+    - Reword the card so that it no longer mentions the other story
+  correct_index: 1
+  explanation: >-
+    INVEST is a lens, not a law. When a card misses one of the six criteria, ask what that costs the
+    team, fix what is cheap to fix, and write down the rest, such as a dependency that cannot be
+    avoided.
+  option_feedback:
+    0: >-
+      INVEST does not hand out a grade. A card that misses a criterion can still be built, as long
+      as the team knows what the miss will cost.
+    2: >-
+      Rewording hides the dependency without removing it. A dependency that cannot be avoided
+      belongs on the card, so that everyone can plan around it.
+summary:
+  questions:
+    - question: >-
+        The team behind a campus gear desk app, where students borrow cameras and tripods, starts
+        from a feature list: "1. Reservations. 2. Returns. 3. Reminders." What would user stories
+        add to this list?
+      options:
+        - Which technology the team should use to build each feature
+        - Who needs each feature and why, from that person's point of view
+        - A fixed contract that lists every detail of each feature
+      correct_index: 1
+      explanation: >-
+        A feature list names pieces of the app. A user story describes one thing the software should
+        do for someone, from that person's point of view, so the team builds what people actually
+        need.
+      option_feedback:
+        0: >-
+          Technology is design: how the team builds a feature. A story captures what a person needs
+          and leaves the how open.
+        2: >-
+          Stories are small and informal on purpose. The details come from a conversation shortly
+          before building, not from a contract.
+    - question: >-
+        The gear desk app needs a story about checking returned cameras for damage. Which role
+        should it name?
+      options:
+        - As a user of the gear desk app
+        - As a student who borrows a camera
+        - As the gear desk's check-in system
+        - As a staff member who checks in returned gear
+      correct_index: 3
+      explanation: >-
+        The role names the real person whose situation the team should step into. Checking returned
+        cameras for damage is the staff member's work.
+      option_feedback:
+        0: >-
+          "A user" could be a borrower or a staff member, and their days look very different. The
+          team could not picture whom it is building for.
+        1: >-
+          Borrowers are real users, but checking returned gear for damage is not their task. The
+          story is for the person who does that work.
+        2: >-
+          A system is not a user or customer of the product, so there is nobody whose shoes the team
+          could step into.
+    - question: >-
+        A gear desk story: "As a film student, I want to reserve a camera for a weekend, so that it
+        is there for my shoot." Which acceptance criterion fits this story?
+      options:
+        - >-
+          Given a camera is free that weekend, when I reserve it, then nobody else can reserve it
+          for those days
+        - >-
+          Given a camera is free that weekend, when I reserve it, then a row is added to the
+          reservations table
+        - >-
+          Given a camera is free that weekend, when I reserve it, then reserving feels quick and
+          reliable
+      correct_index: 0
+      explanation: >-
+        A criterion says what the user should see, with a clear pass or fail: after reserving, the
+        camera is the film student's for those days, which is the goal of the story.
+      option_feedback:
+        1: >-
+          A row in a table is how the code might work. Acceptance criteria describe what the user
+          sees, never how the code works.
+        2: >-
+          "Quick" and "reliable" mean something different to everyone, so nobody could say whether
+          this criterion passes.
+    - question: >-
+        The university requires every campus app, including the gear desk app, to use the campus
+        login. Where does the lesson say that this belongs?
+      options:
+        - In the "so that" of every story that needs a login
+        - In a constraint that is recorded outside the stories
+        - Nowhere, because stories leave every technology open
+      correct_index: 1
+      explanation: >-
+        A story captures the need and leaves the design open. A technology that truly is required is
+        a constraint, and it is recorded outside the story.
+      option_feedback:
+        0: >-
+          The "so that" holds the goal of the person in the story. A required technology is not
+          anybody's goal; it limits how the team may build.
+        2: >-
+          Stories leave design decisions open, but a technology that truly is required is not the
+          team's decision. It still has to be written down, as a constraint.
+    - question: >-
+        A card on the gear desk team's wall: "As a staff member, I want every failed reservation
+        written to a log, so that developers can find bugs faster." Which INVEST criterion does this
+        card miss?
+      options:
+        - Small
+        - Testable
+        - Independent
+        - Valuable
+      correct_index: 3
+      explanation: >-
+        If this card were dropped, no user of the gear desk would notice. It names a staff member,
+        but only developers gain, so it is a task, to be done as part of a story that needs it.
+      option_feedback:
+        0: A log of failed reservations is a small chunk of work that easily fits in a sprint.
+        1: >-
+          Whether a failed reservation appears in the log has a clear pass or fail. The trouble is
+          who gains from it.
+        2: >-
+          The card does not have to wait for another card. Its trouble is that it helps no user of
+          the product.
+    - question: >-
+        A gear desk story: "As a film student, I want to search the gear list by voice, so that I
+        can search while my hands are full." Nobody on the team has ever built voice search, so no
+        one can estimate the story. What should the team do first?
+      options:
+        - Ask film students what they would like to say
+        - Split the card into smaller cards until each is easy to size
+        - "Run a spike: a short experiment with a time limit, just to learn"
+      correct_index: 2
+      explanation: >-
+        Here the unknown is technical: the team has never built this. A spike, a short experiment
+        with a time limit, gives the team enough knowledge to estimate the real story afterward.
+      option_feedback:
+        0: >-
+          A conversation helps when the team does not understand what the users need. Here the need
+          is clear; what is missing is experience with the technology.
+        1: >-
+          Splitting helps a card that is simply too big. Each smaller piece would still rest on a
+          technology that nobody on the team has used.
+    - question: >-
+        The gear desk story "extend my reservation" carried a note: depends on the story "reserve a
+        camera". That story shipped last sprint. Is "extend my reservation" independent now, and
+        what changed?
+      options:
+        - "No. Nothing changed: the card still carries its note"
+        - "Yes. The situation changed: nothing it needs is still waiting"
+        - "No. A story that once depended on another always does"
+        - "Yes. The card changed: shipping a story rewrites the cards after it"
+      correct_index: 1
+      explanation: >-
+        INVEST depends on context. The card is the same, but the situation changed: the story it
+        needed has shipped, so nothing it needs is still waiting, and it can be built at any time.
+      option_feedback:
+        0: >-
+          The note records a dependency that mattered while the other story was unbuilt. Whether a
+          story is independent depends on the situation, not on the words on its card.
+        2: >-
+          A dependency holds a story back only while the story it needs is still waiting to be
+          built.
+        3: >-
+          Not a word on the card changed. What changed is the situation around it.
+    - question: >-
+        To make stories smaller, the gear desk team splits "reserve a camera for a weekend" into
+        "pick the dates" and "confirm the reservation". Neither half is useful to a student by
+        itself. What does this show about INVEST?
+      options:
+        - Small matters most, so the split is an improvement
+        - "Its criteria pull against each other: the split went too far"
+        - "The halves are fine: each one is small and easy to test"
+      correct_index: 1
+      explanation: >-
+        The six criteria pull against each other. Keep slicing a story smaller, and at some point a
+        slice stops being valuable; aim for a story as small as possible that still delivers value.
+      option_feedback:
+        0: >-
+          Smaller is better only while each story still delivers value. These halves give a student
+          nothing until both are built.
+        2: >-
+          Small and testable are not enough. Each story should also help a user by itself, and
+          neither half does until both are built.

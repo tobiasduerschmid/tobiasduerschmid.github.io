@@ -1,0 +1,345 @@
+/*
+ * Shared pieces of the Quality attribute scenarios video narration
+ * (js/video-narration/quality-scenarios-kit.js, window.ScenarioKit), loaded
+ * after the wall, UML, and architecture kits' stylesheets.
+ *
+ * The six parts come in three pairs, each printed on its own paper with a
+ * darker edge (--qs-paper, --qs-edge, and a pale --qs-tint for the
+ * environment band): trigger gold, context violet, outcome cyan. Paper keeps
+ * its dark ink in both modes; pieces set straight on the sheet (empty slots,
+ * leaders, asides, branches) use the stage's --vn-* tokens. A lit piece
+ * takes the stage's lit outline. Readable text is at least 20px on the
+ * 960x540 stage; uppercase micro-labels at least 17px. Never rem here.
+ */
+
+.stage {
+  --qs-ink: #0b0f1a;
+  --qs-ink-soft: #26324d;
+  --qs-card-paper: #fdfbf3;
+  --qs-slip-paper: #fbf3dc;
+  --qs-slip-ink: #1d1a12;
+  --qs-flaw: #c62828;
+}
+.qs-pair--trigger { --qs-paper: #ffe08a; --qs-edge: #8a5a00; --qs-tint: #fff4cc; }
+.qs-pair--context { --qs-paper: #e0d1ff; --qs-edge: #5b3fa6; --qs-tint: #f2ecff; }
+.qs-pair--outcome { --qs-paper: #b8f0fb; --qs-edge: #0b6e85; --qs-tint: #e2f9fd; }
+
+/* A part's icon and name in dark ink. */
+.qs-name { display: inline-flex; align-items: center; gap: 6px; color: var(--qs-ink); white-space: nowrap; }
+.qs-name svg { flex: none; width: 24px; height: 24px; }
+.qs-name b { font-size: 22px; font-weight: 900; line-height: 1.1; }
+.qs-name--stacked { flex-direction: column; gap: 2px; }
+.qs-name--stacked svg { width: 28px; height: 28px; }
+
+/* ------------------------------------------------------------------
+   The six-part figure
+   ------------------------------------------------------------------ */
+.qs-figure { position: absolute; }
+.qs-figure > * { position: absolute; box-sizing: border-box; }
+.qs-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 3px solid var(--qs-edge);
+  border-radius: 12px;
+  background: var(--qs-paper);
+  color: var(--qs-ink);
+  box-shadow: var(--vn-paper-shadow);
+}
+.qs-box--measure { justify-content: space-evenly; padding: 4px 6px 6px; }
+.qs-box-name { font-size: 20px; font-weight: 900; line-height: 1.1; text-align: center; }
+.qs-band { border: 3px dashed var(--qs-edge); border-radius: 14px; background: var(--qs-tint); }
+.qs-band-name { position: absolute; left: 10px; top: 6px; }
+.qs-arrow-art { display: block; width: 100%; height: 100%; overflow: visible; }
+.qs-arrow-body { fill: var(--qs-paper); stroke: var(--qs-edge); stroke-width: 3; stroke-linejoin: round; }
+.qs-arrow-glow { fill: none; stroke: var(--vn-lit); stroke-width: 12; stroke-linejoin: round; opacity: 0; }
+.qs-arrow.is-lit .qs-arrow-glow { opacity: 1; }
+/* An arrow's name sits on the arrow's own paper, so its contrast is the paper's. */
+.qs-arrow-name { position: absolute; top: 50%; translate: 0 -50%; padding: 2px 4px; border-radius: 6px; background: var(--qs-paper); }
+:is(.qs-box, .qs-band, .qs-slot).is-lit { outline: 5px solid var(--vn-lit); outline-offset: 4px; }
+
+/* A slot: dashed and empty, or asking its question, until a value is written in on the part's paper. */
+.qs-slot {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 4px 12px;
+  border: 3px dashed var(--vn-dashed);
+  border-radius: 10px;
+  background: var(--vn-label-bg);
+  color: var(--text);
+  text-align: center;
+}
+.qs-slot-question { display: none; color: var(--muted); font-size: 20px; font-style: italic; font-weight: 700; line-height: 1.2; }
+.qs-slot.is-asked:not(.is-filled) .qs-slot-question { display: block; }
+.qs-slot-words { display: flex; flex-direction: column; font-size: 20px; font-weight: 700; line-height: 1.15; text-wrap: balance; }
+/* A draft's phrase questioned in its slot: a red edge and red words (the words say the question). */
+.qs-slot.is-flagged:not(.is-filled) { border-color: var(--vn-red-ink); }
+.qs-slot.is-flagged .qs-slot-question { color: var(--vn-red-ink); }
+.qs-slot.is-filled { border-style: solid; border-color: var(--qs-edge); background: var(--qs-paper); color: var(--qs-ink); box-shadow: var(--vn-paper-shadow); }
+.qs-slot-line + .qs-slot-line { margin-top: 3px; padding-top: 3px; border-top: 2px solid rgba(11, 15, 26, 0.2); }
+.qs-leader { border-left: 3px dashed var(--vn-line); }
+
+/* The dial of a response measure, on paper in both modes. */
+.qs-dial { display: block; width: 92px; height: 54px; overflow: visible; }
+.qs-dial-pass,
+.qs-dial-fail { fill: none; stroke-width: 9; }
+.qs-dial-pass { stroke: #176138; }
+.qs-dial-fail { stroke: #b42318; }
+.qs-dial-tick { fill: none; stroke: var(--qs-ink); stroke-width: 3.5; stroke-linecap: round; }
+.qs-dial-needle path { fill: none; stroke: var(--qs-ink); stroke-width: 4; stroke-linecap: round; }
+.qs-dial-needle circle { fill: var(--qs-ink); }
+.qs-dial-needle.is-hidden { display: none; }
+
+/* ------------------------------------------------------------------
+   Verdicts: an icon and a word, on paper in both modes
+   ------------------------------------------------------------------ */
+.qs-verdict-piece { position: absolute; }
+.qs-verdict {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 12px 2px 3px;
+  border-radius: 999px;
+  font-size: 20px;
+  font-weight: 900;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.qs-verdict.is-empty { display: none; }
+.qs-verdict:has(.qs-verdict-word:empty) { padding-right: 3px; }
+.qs-verdict-word:empty { display: none; }
+.qs-verdict-icon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: #ffffff; }
+.qs-verdict-icon svg { width: 18px; height: 18px; stroke-width: 3; }
+.qs-verdict.is-good { background: #c4f5d3; color: #14532d; }
+.qs-verdict.is-good .qs-verdict-icon { background: #176138; }
+.qs-verdict.is-bad { background: #ffd6dc; color: #7a1526; }
+.qs-verdict.is-bad .qs-verdict-icon { background: #b42318; }
+.qs-verdict.is-open { background: #e6ebf6; color: var(--qs-ink-soft); outline: 2px dashed #4a5578; outline-offset: -2px; }
+.qs-verdict.is-open .qs-verdict-icon { background: #4a5578; }
+
+/* ------------------------------------------------------------------
+   The scenario card, the scenario chip, and asides
+   ------------------------------------------------------------------ */
+.qs-card {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 12px 16px 12px;
+  border-radius: 14px;
+  background: var(--qs-card-paper);
+  color: var(--qs-ink);
+  box-shadow: var(--vn-paper-shadow);
+  --qs-tag-w: 236px;
+}
+.qs-card--compact { --qs-tag-w: 186px; }
+.qs-card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.qs-card-icon { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%; background: #1b2340; color: #ffd166; }
+.qs-card-icon svg { width: 24px; height: 24px; }
+.qs-card-title { font-size: 24px; font-weight: 900; line-height: 1.15; }
+.qs-card-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--qs-tag-w) 1fr;
+  column-gap: 12px;
+  align-items: start;
+  padding: 5px 6px;
+  border-top: 2px solid rgba(11, 15, 26, 0.12);
+  border-radius: 8px;
+}
+.qs-card-tag { display: flex; padding: 3px 8px; border-left: 5px solid var(--qs-edge); border-radius: 8px; background: var(--qs-paper); }
+.qs-card-tag .qs-name b { font-size: 20px; }
+.qs-card--compact .qs-card-tag .qs-name { white-space: normal; }
+.qs-card-body { min-width: 0; padding-top: 3px; }
+.qs-card-words { display: flex; flex-direction: column; font-size: 20px; font-weight: 700; line-height: 1.25; }
+/* A card that fills a picture on its own: every word a size up. */
+.qs-card--large { --qs-tag-w: 300px; padding: 16px 20px; }
+.qs-card--large .qs-card-head { margin-bottom: 8px; }
+.qs-card--large .qs-card-icon { width: 50px; height: 50px; }
+.qs-card--large .qs-card-icon svg { width: 30px; height: 30px; }
+.qs-card--large .qs-card-title { font-size: 30px; }
+.qs-card--large .qs-card-row { padding: 6px 8px; }
+.qs-card--large .qs-card-tag .qs-name svg { width: 28px; height: 28px; }
+.qs-card--large .qs-card-tag .qs-name b { font-size: 24px; }
+.qs-card--large .qs-card-words { font-size: 24px; }
+/* A row of fixed height (pieces beside the card line up with it): its words in its middle. */
+.qs-card-row--fixed { box-sizing: border-box; align-items: center; }
+.qs-card-line { display: block; margin: 0 -6px; padding: 1px 6px; border-radius: 6px; }
+.qs-card-line + .qs-card-line { margin-top: 3px; }
+.qs-card-row.is-lit,
+.qs-card-line.is-lit { background: #fff1ad; box-shadow: inset 0 0 0 3px #8a5a00; }
+.qs-card-ask { display: none; padding: 1px 10px; border: 3px dashed #4a5578; border-radius: 8px; color: var(--qs-ink-soft); font-size: 20px; font-style: italic; font-weight: 700; line-height: 1.25; }
+.qs-card-row.is-asking .qs-card-ask { display: inline-block; }
+.qs-card-row.is-asking .qs-card-words { display: none; }
+/* A design note pinned beside a row, outside the card, on a dashed lead. */
+.qs-card-note {
+  position: absolute;
+  left: calc(100% + 40px);
+  top: 50%;
+  translate: 0 -50%;
+  box-sizing: border-box;
+  width: 220px;
+  padding: 8px 12px;
+  background: #ffe680;
+  color: var(--qs-ink);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+  box-shadow: var(--vn-paper-shadow);
+}
+.qs-card-note::before { content: ''; position: absolute; right: 100%; top: 50%; width: 24px; border-top: 3px dashed var(--vn-line); }
+
+.qs-chip {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  padding: 0 10px 0 0;
+  min-height: 44px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--qs-card-paper);
+  color: var(--qs-ink);
+  box-shadow: var(--vn-paper-shadow);
+}
+/* The spine: the three pairs' papers side by side. */
+.qs-chip-spine { align-self: stretch; flex: none; width: 6px; border-left: 6px solid #ffe08a; border-right: 6px solid #b8f0fb; background: #e0d1ff; }
+.qs-chip-text { flex: 1; padding: 6px 0; font-size: 20px; font-weight: 800; line-height: 1.2; }
+.qs-chip .qs-verdict { margin-left: auto; }
+.qs-chip.is-lit { overflow: visible; outline: 5px solid var(--vn-lit); outline-offset: 4px; }
+
+.qs-aside {
+  position: absolute;
+  padding: 1px 10px;
+  border: 2px dashed var(--vn-dashed);
+  border-radius: 8px;
+  background: var(--vn-label-bg);
+  color: var(--text);
+  font-size: 20px;
+  font-style: italic;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.qs-aside--inline { position: static; margin-left: auto; border-color: #4a5578; background: var(--qs-card-paper); color: var(--qs-ink-soft); }
+
+/* ------------------------------------------------------------------
+   Requirement slips: typed on cream paper, flaws underlined in red
+   ------------------------------------------------------------------ */
+.qs-slip {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  padding: 10px 18px;
+  border-top: 3px dashed #c9b37a;
+  border-radius: 4px;
+  background: var(--qs-slip-paper);
+  color: var(--qs-slip-ink);
+  font-family: var(--font-mono);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.35;
+  box-shadow: var(--vn-paper-shadow);
+}
+.qs-slip--big { padding: 14px 24px; font-size: 30px; }
+/* A line break typed into a slip's text starts a new line. */
+.qs-slip-text { white-space: pre-line; }
+.qs-slip--fix { border-top-color: #6fb388; background: #dcf5e4; }
+.qs-slip-mark { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 50%; background: #176138; color: #ffffff; }
+.qs-slip-mark svg { width: 20px; height: 20px; stroke-width: 3; }
+.qs-slip.is-struck { background: #ebe4cf; }
+.qs-slip.is-struck .qs-slip-text { text-decoration: line-through 4px #b42318; }
+.qs-flaw { position: relative; white-space: nowrap; }
+.qs-flaw.is-flagged { text-decoration: underline wavy var(--qs-flaw) 2px; text-decoration-skip-ink: none; text-underline-offset: 6px; }
+.qs-flaw-tag {
+  position: absolute;
+  box-sizing: border-box;
+  height: 40px;
+  padding: 0 12px;
+  border: 2px solid #b42318;
+  border-radius: 8px;
+  background: #ffd6dc;
+  color: #7a1526;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 36px;
+  white-space: nowrap;
+}
+.qs-flaw-branch { position: absolute; top: 100%; overflow: visible; }
+.qs-flaw-branch path { fill: none; stroke: var(--vn-red-ink); stroke-width: 3; stroke-linejoin: round; }
+
+/* ------------------------------------------------------------------
+   Gauges, example chips, and definition cards
+   ------------------------------------------------------------------ */
+.qs-gauge {
+  position: absolute;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 12px;
+  align-items: center;
+  box-sizing: border-box;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--qs-card-paper);
+  color: var(--qs-ink);
+  box-shadow: var(--vn-paper-shadow);
+}
+.qs-gauge-words { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+.qs-gauge-label { font-size: 20px; font-weight: 800; line-height: 1.2; }
+.qs-gauge-note { grid-column: 1 / -1; margin-top: 8px; color: var(--qs-ink-soft); font-size: 20px; font-weight: 700; line-height: 1.2; }
+.qs-gauge-note.is-empty { display: none; }
+
+.qs-chips { position: absolute; }
+.qs-chips-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.qs-chips-label { padding: 2px 10px; border-radius: 6px; background: var(--vn-label-bg); color: var(--text); font-size: 17px; font-weight: 900; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; }
+.qs-example { padding: 3px 12px; border: 2px solid var(--qs-edge, #4a5578); border-radius: 999px; background: var(--qs-paper, var(--qs-card-paper)); color: var(--qs-ink); font-size: 20px; font-weight: 800; line-height: 1.2; white-space: nowrap; }
+.qs-define { border-left: 12px solid var(--qs-paper); }
+.qs-define .sk-list-icon { background: var(--qs-paper); color: var(--qs-ink); }
+.qs-define .qs-chips-row { margin-top: 10px; }
+
+/* ------------------------------------------------------------------
+   A scenario as a test: bench stations, and response times as bars
+   ------------------------------------------------------------------ */
+.qs-station {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  padding: 6px 14px 6px 10px;
+  border-left: 10px solid var(--qs-paper);
+  border-radius: 12px;
+  background: var(--qs-card-paper);
+  color: var(--qs-ink);
+  box-shadow: var(--vn-paper-shadow);
+}
+.qs-station-icon { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 2px solid var(--qs-edge); border-radius: 50%; background: var(--qs-paper); color: var(--qs-ink); }
+.qs-station-icon svg { width: 24px; height: 24px; }
+.qs-station-words { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.qs-station-label { color: var(--qs-ink-soft); font-size: 17px; font-weight: 900; letter-spacing: 0.05em; line-height: 1.2; text-transform: uppercase; }
+.qs-station-text { font-size: 20px; font-weight: 800; line-height: 1.2; }
+.qs-station.is-lit { outline: 5px solid var(--vn-lit); outline-offset: 4px; }
+
+.qs-bars { position: absolute; box-sizing: border-box; border-radius: 12px; background: var(--qs-card-paper); color: var(--qs-ink); box-shadow: var(--vn-paper-shadow); }
+.qs-bars-title { position: absolute; left: 14px; top: 12px; color: var(--qs-ink-soft); font-size: 17px; font-weight: 900; letter-spacing: 0.05em; line-height: 1.2; text-transform: uppercase; }
+.qs-bars-art { position: absolute; overflow: visible; }
+.qs-bar { fill: #0b6e85; }
+.qs-bar.is-slow { fill: #b42318; }
+.qs-bars-base { fill: none; stroke: var(--qs-ink); stroke-width: 3; }
+/* A bar cut at the plot's top: two paper-colored strokes across it. */
+.qs-bar-break { fill: none; stroke: var(--qs-card-paper); stroke-width: 4; }
+/* A note sits on its bar's top; the average's line and name sit right of the bars. */
+.qs-bars-note { position: absolute; translate: -50% -100%; color: #7a1526; font-size: 20px; font-weight: 900; line-height: 1.2; white-space: nowrap; }
+.qs-bars-mean { position: absolute; height: 0; border-top: 3px dashed #8a5a00; translate: 0 -1.5px; }
+.qs-bars-mean-label { position: absolute; translate: 0 -50%; color: #6b4600; font-size: 20px; font-weight: 900; line-height: 1.2; white-space: nowrap; }
+
+/* Print: a wavy decoration prints as bitmap tiles, so a flaw prints a dotted
+   underline in its red instead (as the architecture kit's code smells do). */
+@media print {
+  .vn-note-still .qs-flaw.is-flagged { text-decoration: none; border-bottom: 3px dotted var(--qs-flaw); }
+}

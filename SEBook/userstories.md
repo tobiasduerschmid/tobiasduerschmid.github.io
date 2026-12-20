@@ -6,11 +6,17 @@ layout: sebook
 <link rel="stylesheet" href="/css/song-video.css">
 <link rel="stylesheet" href="/css/print-light.css">
 
-**Start with the song.** *Invest in Your Stories* is a five-minute music video that previews this chapter: why a perfectly working app can still be the wrong thing, the "As a / I want / so that" format with its acceptance criteria, each INVEST criterion with a broken story and its fix, and Given / When / Then. It ends with a seven-question pop quiz. Every idea gets its own section below. Captions are on by default.
+**Start with the narrated lesson.** *Build the right thing* follows a student team's campus lost-and-found app through one story: why a feature that works as specified can still fail the person who needs it, what the role, the action, the goal, and the acceptance criteria of a user story each tell the team, and how the six INVEST criteria show where a story will cause trouble. Each criterion gets a broken story from the team's wall, what it costs the team, and its fix. Its last knowledge check continues to the song.
+
+{% include narration.html topic="user_stories" %}
+
+**Try it before you go on.** Pick an app you used today and write one user story for it, with one acceptance criterion in the Given / When / Then form. Then check your story against the six INVEST criteria: which one is it weakest on, and how would you change the story?
+
+**Then the song.** *Invest in Your Stories* is a five-minute music video that reviews the same ideas with new examples: why a perfectly working app can still be the wrong thing, the "As a / I want / so that" format with its acceptance criteria, each INVEST criterion with a broken story and its fix, and Given / When / Then. It ends with a seven-question pop quiz. Every idea gets its own section below. Captions are on by default.
 
 Before you press play, predict: *"As a student, I want the website to support HTTPS so that my data is safe."* Which INVEST criterion does this story break, and how would you rewrite it?
 
-{% include song-video.html song=site.data.songs.invest_in_your_stories id="user-stories-song" %}
+{% include song-video.html song=site.data.songs.invest_in_your_stories id="user-stories-song" narration="user_stories-video" %}
 
 User stories are the ==most commonly used format to specify requirements in a light-weight, informal way== (particularly in projects following [Agile processes](/SEBook/process.html)).
 Each user story is a high-level description of a software feature written from the perspective of the end-user.

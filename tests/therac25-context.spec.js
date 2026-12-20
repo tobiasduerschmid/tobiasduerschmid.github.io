@@ -2,6 +2,7 @@ const { test, expect } = require('@playwright/test');
 const { readFileSync } = require('node:fs');
 const path = require('node:path');
 const { loadStory } = require('../scripts/narration/source');
+const { serveAudioRanges } = require('./helpers/narration-player');
 
 const story = loadStory('therac25');
 const timing = JSON.parse(readFileSync(path.join(__dirname, '../_data/explainers/therac25_timing.json'), 'utf8'));
@@ -63,6 +64,8 @@ test('Therac-25 narration continues through orientation and pauses at the first 
   expect(orientationScenes.length).toBeGreaterThan(0);
   const lastOrientation = orientationScenes.at(-1);
   const boundary = timing.scenes.find(scene => scene.id === lastOrientation.id).end;
+  // This test seeks twice while the audio plays, so the test server must send the requested bytes.
+  await serveAudioRanges(page, story.audio);
   await page.goto(url);
   const study = caseStudy(page);
   await study.getByRole('slider', { name: 'Narration position' }).fill((boundary - 0.2).toFixed(2));

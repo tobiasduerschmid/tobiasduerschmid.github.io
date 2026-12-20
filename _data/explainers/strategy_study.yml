@@ -3,7 +3,7 @@ version: 1
 reviews:
   intro:
   - scene: intro
-    cue: cue-3
+    cue: parts
     retry:
       type: single
       question: Why does a Strategy pattern description include consequences as well as a solution?
@@ -436,7 +436,7 @@ comparisons:
     keeping a Strategy reference change that operation compared with hard-wiring a method into the expense?
   before:
     scene: problem
-    cue: cue-5
+    cue: forces
     label: Algorithms hard-wired into Expense
   after:
     scene: context_role

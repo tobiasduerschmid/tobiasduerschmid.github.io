@@ -72,7 +72,7 @@
     battery: 'Battery monitor',
     sensor: 'Battery sensor',
     recorder: 'Research recorder',
-    laser: 'Laser detector',
+    laser: 'Laser-based detector',
     safety: 'Safety monitor',
   };
   /** The key of a C&C view of topics. */
@@ -201,6 +201,18 @@
         ],
       });
 
+      // The lesson's orientation: what it teaches, how it differs from calling by name, and the goal.
+      const goal = 'intro/goal';
+      const g = picture(goal);
+      wall.banner(g, { x: 160, y: 20, w: 640, title: 'This lesson', text: 'Publish-subscribe', at: at(goal, 'publish') });
+      arch.code(g, { x: 24, y: 150, w: 440, title: 'So far: call by name', at: at(goal, 'called2'), lines: [{ code: 'detector.find_obstacles(frame)' }] });
+      arch.card(g, { x: 496, y: 150, w: 440, title: 'Now: announce instead', iconName: 'merge', at: at(goal, 'announce') });
+      wall.listCard(g, {
+        x: 24, y: 300, w: 640, title: 'By the end, you will know', iconName: 'check', at: at(goal, 'end'),
+        items: [{ text: 'What the style buys', at: at(goal, 'buys') }, { text: 'What it costs', at: at(goal, 'costs') }, { text: 'When to call instead', at: at(goal, 'call') }],
+      });
+      ps.robot(g, { path: [[820, 350]], at: begin(goal) + 0.2, size: 104 });
+
       const inside = 'intro/inside';
       const b = picture(inside);
       frame(b, { x: 8, y: 6, w: 944, h: 372, title: 'inside Mochi', key: [['component', 'program, a component']], at: begin(inside) + 0.1 });
@@ -209,7 +221,7 @@
       [
         ['camera', 'camera', '30 frames a second'], ['detector', 'obstacle', 'Finds people and scooters'],
         ['planner', 'planner', 'Picks the path'], ['motor', 'motor', 'Turns the wheels'],
-        ['logger', 'logger', 'Records the trip'], ['dashboard', 'operator', 'Shows the camera’s view'],
+        ['logger', 'logger', 'Saves the frames'], ['dashboard', 'operator', 'Shows the camera’s view'],
       ].forEach(([key, word, sub], i) => program(b, key, {
         x: 32 + (i % 3) * 304, y: 96 + Math.floor(i / 3) * 140, w: 288, h: 118, sub, at: at(inside, word),
       }));
@@ -217,21 +229,20 @@
 
       const ticket = 'intro/ticket';
       const c = picture(ticket);
-      wall.badge(c, { x: 70, y: 96, w: 150, role: 'You', iconName: 'user', at: at(ticket, 'joined') });
-      wall.skill(c, { x: 34, y: 262, w: 220, text: 'New on the Mochi team', at: at(ticket, 'team') });
-      wall.listCard(c, {
-        x: 300, y: 26, w: 636, title: 'Ticket 1: Count pedestrians', iconName: 'list', at: at(ticket, 'first'),
-        text: 'For campus planning: how crowded the main walkway gets, from the camera’s frames.',
-      });
       // A timeline of requests, not a view of the running system: a plain card.
       wall.listCard(c, {
-        x: 300, y: 236, w: 636, title: 'Who has wanted the frames', iconName: 'timer', at: at(ticket, 'fans') - 0.3,
+        x: 24, y: 26, w: 560, title: 'Who has wanted the frames', iconName: 'timer', at: at(ticket, 'asking') - 0.3,
         items: [
           { text: 'Logger', why: 'Last year', at: at(ticket, 'logger') },
           { text: 'Dashboard', why: 'This spring', at: at(ticket, 'dashboard') },
-          { text: 'Pedestrian counter', why: 'Now: your ticket', at: at(ticket, 'this') },
+          { text: 'Pedestrian counter', why: 'Now', at: at(ticket, 'counter') },
         ],
       });
+      wall.listCard(c, {
+        x: 24, y: 300, w: 560, title: 'Request: Count pedestrians', iconName: 'list', at: at(ticket, 'planning'),
+        text: 'For campus planning: how crowded the main walkway gets, from the camera’s frames.',
+      });
+      wall.slot(c, { x: 640, y: 120, w: 296, h: 200, text: 'How should the camera hand out its frames?', at: at(ticket, 'how') });
     }
 
     /** camera.py's loop, calling every listener by name; `counterAt` types the fourth call at that time, `counter: false` leaves it out. */
@@ -271,7 +282,7 @@
       const a = picture(calls, edit);
       frame(a, { x: 8, y: 6, w: 944, h: 470, title: 'direct calls', key: [['component', 'program'], ['call', 'call, waits for the return']], at: begin(calls) + 0.05 });
       const camera = cameraDriver(a, { x: 24, y: 46, at: begin(calls) + 0.1, counterAt: at(edit, 'add') });
-      [['detector', 'detector', 120, 'logger'], ['logger', 'logger', 196, 'dashboard'], ['dashboard', 'dashboard', 272, 'one']].forEach(([key, word, y, next], i) => {
+      [['detector', 'detector', 120, 'logger'], ['logger', 'logger', 196, 'dashboard'], ['dashboard', 'dashboard', 272, 'each']].forEach(([key, word, y, next], i) => {
         const node = program(a, key, { x: 640, y, w: 300, at: at(calls, word) });
         uml.connector(a, { from: [camera.right, camera.rowY(i + 2)], to: [640, node.cy], kind: 'flow', ends: 'both', at: at(calls, word) + 0.15 });
         wall.lit(camera.loop.rows[i + 2], [[at(calls, word), at(calls, next)]]);
@@ -309,7 +320,7 @@
         props: [{ kind: 'tour', x: 320, at: at(freeze, 'tour') }],
       });
       stamp(b, 'Frozen', { x: 660, y: camera2.bottom + 50, at: at(freeze, 'froze') + 0.4, color: 'red', rotate: -6 });
-      sticker(b, 'One slow listener stalls all', { x: 24, y: 488, at: at(freeze, 'slow'), variant: 'red', iconName: 'warning' });
+      sticker(b, 'One slow program stalls all', { x: 24, y: 488, at: at(freeze, 'slow'), variant: 'red', iconName: 'warning' });
 
       const need = 'direct_calls/need';
       const c = picture(need);
@@ -340,7 +351,7 @@
       const camera = program(a, 'camera', { x: 640, y: 46, w: 296, at: begin(pub) + 0.1 });
       uml.callout(a, { x: 420, y: 58, w: 170, text: 'Publisher', to: [640, camera.cy], at: at(pub, 'publisher') });
       const lane = arch.topic(a, { x: 24, y: 166, w: 912, name: '/camera/image', at: at(pub, 'topic') });
-      uml.callout(a, { x: 24, y: 58, w: 330, text: 'Topic: the connector', to: [480, lane.top], at: at(pub, 'connector') });
+      uml.callout(a, { x: 24, y: 58, w: 330, text: 'Topic: the connector', to: [480, lane.top], at: at(pub, 'connector2') });
       toTopic(a, [788, camera.bottom], [788, lane.top], { at: at(pub, 'announces') });
       arch.stream(a, { path: [[788, camera.bottom + 4], [788, lane.center], [870, lane.center]], at: at(pub, 'announces') + 0.3, until: begin(subs), every: 1.1, duration: 1.0 });
 
@@ -393,7 +404,7 @@
       toTopic(a, [planner.right, drive.center], [262, drive.center], { at: when('publishes2') });
       const motor = program(a, 'motor', { x: 640, y: 424, w: 296, at: when('motor') });
       fromTopic(a, [602, drive.center], [640, motor.cy], { at: when('subscribes3') });
-      uml.callout(a, { x: 24, y: 186, w: 236, text: 'Topic to component', to: [418, image.bottom + 22], at: when('attachment') });
+      uml.callout(a, { x: 24, y: 186, w: 236, text: 'Topic to component', to: [418, image.bottom + 22], at: when('joins') });
       uml.callout(a, { x: 24, y: 286, w: 252, text: 'No direct calls', tone: 'red', to: [300, detector.cy], at: when('directly') });
     }
 
@@ -404,7 +415,7 @@
       // Both rules stay up through the scene; each arrives as its cue begins.
       rule(a, 1, { full: true, x: 24, y: 8, w: 444, at: begin(pubRule) + 0.4 });
       // The lesson's word for what architects call constraints, said once where the rules first appear.
-      arch.tag(a, { x: 492, y: 30, text: 'These rules are the style’s constraints', tone: 'gold', at: at(pubRule, 'rules'), until: begin(subRule) });
+      arch.tag(a, { x: 492, y: 30, text: 'These rules are the style’s constraints', tone: 'gold', at: at(pubRule, 'constraints'), until: begin(subRule) });
       rule(a, 2, { full: true, x: 492, y: 8, w: 444, at: begin(subRule) + 0.2 });
 
       frame(a, { x: 8, y: 108, w: 944, h: 392, key: KEY_SHORT, at: begin(pubRule) + 0.3, until: end(pubRule) });
@@ -420,16 +431,16 @@
         }
         if (!count) arch.tag(a, { x: x + 30, y: 396, text: 'Nobody subscribed', at: at(pubRule, word) + 0.4, until: end(pubRule) });
       });
-      sticker(a, 'Same camera code in both', { x: 300, y: 450, at: at(pubRule, 'consequently'), until: end(pubRule), variant: 'green', iconName: 'check' });
+      sticker(a, 'Same camera code in both', { x: 300, y: 450, at: at(pubRule, 'same'), until: end(pubRule), variant: 'green', iconName: 'check' });
 
       frame(a, { x: 8, y: 108, w: 944, h: 398, key: KEY_SHORT, at: begin(subRule) + 0.1 });
       const lane = arch.topic(a, { x: 24, y: 338, w: 912, name: '/obstacles', at: begin(subRule) + 0.2 });
-      program(a, 'detector', { x: 560, y: 152, w: 330, h: 93, title: 'Camera detector', at: begin(subRule) + 0.2, until: at(subRule, 'substitutes') + 0.3 });
+      program(a, 'detector', { x: 560, y: 152, w: 330, h: 93, title: 'Camera detector', at: begin(subRule) + 0.2, until: at(subRule, 'swaps') + 0.3 });
       const laser = program(a, 'laser', { x: 560, y: 152, w: 330, h: 93, at: at(subRule, 'laser'), how: 'slide', states: [{ at: at(subRule, 'laser'), state: 'new', sub: 'Same topic' }] });
       toTopic(a, [725, laser.bottom], [725, lane.top], { at: begin(subRule) + 0.4 });
       const planner = program(a, 'planner', {
         x: 560, y: 404, w: 330, at: at(subRule, 'planner'),
-        states: [{ at: at(subRule, 'unaffected'), state: 'same', sub: 'Nothing changed' }],
+        states: [{ at: at(subRule, 'notice'), state: 'same', sub: 'Nothing changed' }],
       });
       fromTopic(a, [600, lane.bottom], [600, planner.top], { at: at(subRule, 'planner') + 0.2 });
       arch.tag(a, { x: 40, y: 430, text: 'Subscribes to: /obstacles', at: at(subRule, 'subscribes') });
@@ -464,8 +475,8 @@
       frame(a, { x: 8, y: 112, w: 944, h: 420, key: KEY_SHORT, at: begin(noReturn) + 0.25 });
       program(a, 'camera', { x: 24, y: 196, w: 260, at: begin(noReturn) + 0.3 });
       wall.speech(a, { x: 310, y: 186, w: 330, text: 'Did anyone see an obstacle?', at: at(noReturn, 'ask') });
-      arch.cross(a, { x: 724, y: 214, size: 60, at: at(noReturn, 'cannot') + 0.6 });
-      sticker(a, 'No reply channel', { x: 36, y: 290, at: at(noReturn, 'cannot') + 0.8, variant: 'red', iconName: 'cross' });
+      arch.cross(a, { x: 724, y: 214, size: 60, at: at(noReturn, 'cant') + 0.6 });
+      sticker(a, 'No reply channel', { x: 36, y: 290, at: at(noReturn, 'cant') + 0.8, variant: 'red', iconName: 'cross' });
       const lane = arch.topic(a, { x: 24, y: 450, w: 912, name: '/obstacles', at: at(noReturn, 'another') });
       const detector = program(a, 'detector', { x: 580, y: 290, w: 320, sub: 'Publishes what it found', at: at(noReturn, 'answer') });
       toTopic(a, [740, detector.bottom], [740, lane.top], { at: at(noReturn, 'event') });
@@ -503,7 +514,7 @@
       });
       wall.slot(b, { x: 470, y: 440, w: 290, h: 72, text: 'Freeze again?', at: at(predict, 'predict'), until: begin(hurts) + 0.2 });
       arch.tag(b, { x: 520, y: 420, text: 'Dashboard’s queue full: oldest dropped', tone: 'red', at: at(hurts, 'dropped') });
-      sticker(b, 'Slow subscriber hurts only itself', { x: 470, y: 472, at: at(hurts, 'harms'), variant: 'green', iconName: 'shield' });
+      sticker(b, 'Slow subscriber hurts only itself', { x: 470, y: 472, at: at(hurts, 'hurts'), variant: 'green', iconName: 'shield' });
     }
 
     // ----------------------------------------------------------------
@@ -526,7 +537,7 @@
         const node = program(a, key, { x, y: 370, w, at: at(ext, word), how: 'drop', states: [{ at: at(ext, word), state: 'new', sub: 'Just subscribes' }] });
         fromTopic(a, [x + w / 2, lane.bottom], [x + w / 2, node.top], { at: at(ext, word) + 0.2 });
       });
-      sticker(a, 'Publishers: 0 lines changed', { x: 300, y: 482, at: at(ext, 'publisher'), variant: 'green', iconName: 'check' });
+      sticker(a, 'Publishers: 0 lines changed', { x: 300, y: 482, at: at(ext, 'publisher2'), variant: 'green', iconName: 'check' });
 
       const late = 'buys/late_binding';
       const b = picture(late);
@@ -553,10 +564,10 @@
       const swap = 'buys/swap';
       const c = picture(swap);
       arch.quality(c, { x: 24, y: 8, w: 440, h: 86, name: 'Modifiability: replace a publisher', at: at(swap, 'modifiability') });
-      arch.tag(c, { x: 24, y: 104, text: 'From subscriber ignorance', tone: 'green', at: at(swap, 'ignorance') });
+      arch.tag(c, { x: 24, y: 104, text: 'From subscriber ignorance', tone: 'green', at: at(swap, 'modifiability') + 0.3 });
       // Its two rules take two lines, so its card keeps its own height and the label sits higher.
       arch.quality(c, { x: 496, y: 8, w: 440, name: 'Availability: fault isolation', at: at(swap, 'availability') });
-      wrappedTag(c, { x: 496, y: 80, w: 330, text: 'From one-way propagation and asynchronous publishing', tone: 'green', at: at(swap, 'propagation') });
+      wrappedTag(c, { x: 496, y: 80, w: 330, text: 'From one-way propagation and asynchronous publishing', tone: 'green', at: at(swap, 'availability') + 0.3 });
       frame(c, { x: 8, y: 148, w: 944, h: 380, key: KEY_SHORT, at: at(swap, 'laser') - 0.6 });
       // Modifiability: the laser detector replaces the camera-based one; the planner is unchanged.
       const laser = program(c, 'laser', { x: 24, y: 192, w: 300, at: at(swap, 'laser'), states: [{ at: at(swap, 'laser'), state: 'new', sub: 'Swapped in, same events' }] });
@@ -568,7 +579,7 @@
       const camera3 = program(c, 'camera', { x: 470, y: 192, w: 260, at: at(swap, 'availability') });
       const image2 = arch.topic(c, { x: 470, y: 300, w: 466, name: '/camera/image', tab: 'right', at: at(swap, 'availability') + 0.1 });
       toTopic(c, [600, camera3.bottom], [600, image2.top], { at: at(swap, 'availability') + 0.2 });
-      [['detector', 'Detector', 470, [{ at: at(swap, 'others'), state: 'busy', sub: 'Still receiving' }]], ['dashboard', 'Dashboard', 716, [{ at: at(swap, 'crashed'), state: 'crashed', sub: 'Crashed' }]]].forEach(([key, title, x, states]) => {
+      [['detector', 'Detector', 470, [{ at: at(swap, 'other'), state: 'busy', sub: 'Still receiving' }]], ['dashboard', 'Dashboard', 716, [{ at: at(swap, 'crashed'), state: 'crashed', sub: 'Crashed' }]]].forEach(([key, title, x, states]) => {
         const node = program(c, key, { x, y: 380, w: 220, h: 93, title, at: at(swap, 'availability') + 0.2, states });
         fromTopic(c, [x + 110, image2.bottom], [x + 110, node.top], { at: at(swap, 'availability') + 0.3 });
       });
@@ -586,30 +597,31 @@
       // The rename and its green checks; once the delivery starts, the walkway takes their place.
       const leave = begin(predict) + 0.3;
       arch.code(a, {
-        x: 24, y: 8, w: 600, title: 'detector.py · tidy names', at: begin(rename) + 0.1, until: leave,
+        x: 24, y: 8, w: 600, title: 'detector.py · clearer name', at: begin(rename) + 0.1, until: leave,
         lines: [
-          { code: 'pub = node.advertise("/obstacle_list")', kind: 'removed' },
-          { code: 'pub = node.advertise("/obstacles")', kind: 'added', at: at(rename, 'obstacles') },
+          { code: 'pub = node.advertise("/obstacles")', kind: 'removed' },
+          { code: 'pub = node.advertise("/detected_obstacles")', kind: 'added', at: at(rename, 'detected') },
         ],
       });
-      arch.readout(a, { x: 660, y: 8, w: 276, label: 'Code review', iconName: 'check', at: at(rename, 'approved'), until: leave, values: [{ at: -1, text: 'Approved', state: 'ok' }] });
+      arch.readout(a, { x: 660, y: 8, w: 276, label: 'Code review', iconName: 'check', at: at(rename, 'approves'), until: leave, values: [{ at: -1, text: 'Approved', state: 'ok' }] });
       arch.readout(a, { x: 660, y: 78, w: 128, label: 'Build', at: at(rename, 'compiles'), until: leave, values: [{ at: -1, text: 'Compiles', state: 'ok' }] });
       arch.readout(a, { x: 800, y: 78, w: 136, label: 'Launch', at: at(rename, 'starts'), until: leave, values: [{ at: -1, text: 'Starts', state: 'ok' }] });
       // Publishers above their topics, subscribers below.
       frame(a, { x: 8, y: 140, w: 944, h: 352, key: KEY_SHORT, at: begin(rename) + 0.2 });
       const detector = program(a, 'detector', {
-        x: 24, y: 184, w: 340, h: 92, at: at(rename, 'detector'),
-        states: [{ at: -1, sub: 'Publishes: /obstacles' }, { at: at(predict, 'spots'), state: 'busy', sub: 'Found: skateboard' }],
+        x: 24, y: 184, w: 340, h: 92, at: at(rename, 'detectors'),
+        states: [{ at: -1, sub: 'Publishes: /detected_obstacles' }, { at: at(predict, 'spots'), state: 'busy', sub: 'Found: skateboard' }],
       });
-      const obstacles = arch.topic(a, { x: 24, y: 320, w: 420, name: '/obstacles', tab: 'right', states: [{ at: at(rename, 'obstacles'), state: 'lit' }], at: at(rename, 'obstacles') });
-      toTopic(a, [164, detector.bottom], [164, obstacles.top], { at: at(rename, 'publishes') });
-      const list = arch.topic(a, { x: 496, y: 320, w: 440, name: '/obstacle_list', tab: 'right', states: [{ at: at(rename, 'still'), state: 'empty' }], at: at(rename, 'list') });
+      const obstacles = arch.topic(a, { x: 24, y: 320, w: 420, name: '/detected_obstacles', tab: 'right', states: [{ at: at(rename, 'detected'), state: 'lit' }], at: at(rename, 'detected') });
+      // The attachment runs left of the longer topic label, so it never crosses the label.
+      toTopic(a, [80, detector.bottom], [80, obstacles.top], { at: at(rename, 'detected') + 0.2 });
+      const list = arch.topic(a, { x: 496, y: 320, w: 440, name: '/obstacles', tab: 'right', states: [{ at: at(rename, 'still'), state: 'empty' }], at: at(rename, 'obstacles') });
       const planner = program(a, 'planner', {
         x: 536, y: 392, w: 400, h: 92, at: at(rename, 'planner'),
-        states: [{ at: at(rename, 'still'), state: 'idle', sub: 'Subscribes: /obstacle_list' }, { at: at(silent, 'nothing'), state: 'idle', sub: 'Hears nothing: goes straight' }],
+        states: [{ at: at(rename, 'still'), state: 'idle', sub: 'Subscribes: /obstacles' }, { at: at(silent, 'nothing'), state: 'idle', sub: 'Hears nothing: goes straight' }],
       });
       fromTopic(a, [736, list.bottom], [736, planner.top], { at: at(rename, 'still') + 0.2 });
-      arch.token(a, { kind: 'event', path: [[164, detector.bottom + 4], [164, obstacles.center], [380, obstacles.center]], at: at(predict, 'spots') + 0.3, duration: 1.2 });
+      arch.token(a, { kind: 'event', path: [[80, detector.bottom + 4], [80, obstacles.center], [380, obstacles.center]], at: at(predict, 'spots') + 0.3, duration: 1.2 });
       ps.walkway(a, {
         x: 24, y: 8, w: 560, at: at(predict, 'delivery'),
         stops: [{ at: -1, x: 30 }, { at: at(silent, 'safety') - 1.6, x: 30 }, { at: at(silent, 'safety'), x: 300, glide: true }],
@@ -617,16 +629,16 @@
       });
       wall.slot(a, { x: 604, y: 24, w: 160, h: 64, text: 'Planner?', at: at(predict, 'planner'), until: begin(silent) + 0.2 });
       wall.slot(a, { x: 780, y: 24, w: 156, h: 64, text: 'Errors?', at: at(predict, 'error'), until: begin(silent) + 0.2 });
-      // The event waits in /obstacles, which nobody reads; /obstacle_list waits for events nobody sends.
+      // The event waits in /detected_obstacles, which nobody reads; /obstacles waits for events nobody sends.
       sticker(a, 'Nobody’s listening', { x: 40, y: 384, at: at(silent, 'nobody'), variant: 'red', iconName: 'warning' });
-      arch.tag(a, { x: 568, y: 240, text: 'Nobody publishes here', tone: 'red', at: at(silent, 'reads') });
+      arch.tag(a, { x: 568, y: 240, text: 'Nobody publishes here', tone: 'red', at: at(silent, 'subscribes') });
       arch.readout(a, { x: 604, y: 24, w: 160, label: 'Error log', at: at(silent, 'error'), values: [{ at: -1, text: '0 errors', state: 'warn' }] });
       arch.readout(a, { x: 780, y: 24, w: 156, label: 'Bumper', at: at(silent, 'safety'), values: [{ at: -1, text: 'Stop!', state: 'bad' }] });
 
       const robust = 'nobody_listens/robustness';
       const b = picture(robust);
       wall.listCard(b, {
-        x: 24, y: 8, w: 560, title: 'What still couples them', iconName: 'link', at: at(robust, 'couples'),
+        x: 24, y: 8, w: 560, title: 'What they still share', iconName: 'link', at: at(robust, 'share'),
         items: [{ text: 'Topic name: /obstacles', at: at(robust, 'name') }, { text: 'Event format: Obstacle(x, y, kind)', at: at(robust, 'format') }, { text: 'Event meaning: x and y in meters', at: at(robust, 'meaning') }],
       });
       arch.quality(b, { x: 626, y: 8, w: 310, name: 'Robustness', effect: 'inhibited', at: at(robust, 'robustness') });
@@ -636,11 +648,11 @@
       uml.component(b, { x: 268, y: 280, w: 180, h: 59, name: 'Receiver', states: [{ at: at(robust, 'missing'), state: 'down' }], at: at(robust, 'direct') + 0.2 });
       uml.connector(b, { from: [sender.right, sender.cy], to: [268, sender.cy], kind: 'flow', ends: 'both', at: at(robust, 'direct') + 0.3 });
       arch.readout(b, { x: 28, y: 372, w: 420, label: 'Receiver missing', iconName: 'warning', at: at(robust, 'error'), values: [{ at: -1, text: 'Call failed: error', state: 'bad' }] });
-      frame(b, { title: 'publish', x: 492, y: 230, w: 460, h: 290, key: [['component', 'component'], ['topic', 'topic']], keyAt: 'bottom', at: at(robust, 'publisher') });
-      const publisher = program(b, 'camera', { x: 512, y: 280, w: 200, title: 'Publisher', at: at(robust, 'publisher') + 0.1 });
-      const empty = arch.topic(b, { x: 736, y: 290, w: 196, name: 'events', at: at(robust, 'publisher') + 0.2, states: [{ at: at(robust, 'publisher') + 0.2, state: 'empty' }] });
-      toTopic(b, [publisher.right, empty.center], [736, empty.center], { at: at(robust, 'publisher') + 0.3 });
-      arch.readout(b, { x: 512, y: 372, w: 420, label: 'No subscriber', iconName: 'question', at: at(robust, 'received'), values: [{ at: -1, text: 'Delivered to 0, no error', state: 'warn' }] });
+      frame(b, { title: 'publish', x: 492, y: 230, w: 460, h: 290, key: [['component', 'component'], ['topic', 'topic']], keyAt: 'bottom', at: at(robust, 'publisher2') });
+      const publisher = program(b, 'camera', { x: 512, y: 280, w: 200, title: 'Publisher', at: at(robust, 'publisher2') + 0.1 });
+      const empty = arch.topic(b, { x: 736, y: 290, w: 196, name: 'events', at: at(robust, 'publisher2') + 0.2, states: [{ at: at(robust, 'publisher2') + 0.2, state: 'empty' }] });
+      toTopic(b, [publisher.right, empty.center], [736, empty.center], { at: at(robust, 'publisher2') + 0.3 });
+      arch.readout(b, { x: 512, y: 372, w: 420, label: 'No subscriber', iconName: 'question', at: at(robust, 'got'), values: [{ at: -1, text: 'Delivered to 0, no error', state: 'warn' }] });
     }
 
     /** Six components on one shared topic, in one row above it: the diagram that hides who talks to whom. */
@@ -669,7 +681,7 @@
       });
       frame(a, { x: 516, y: 6, w: 436, h: 378, key: [['component', 'component'], ['topic', 'topic']], keyAt: 'bottom', at: at(scattered, 'diagram') - 0.2 });
       ps.bus(a, { x: 532, y: 56, w: 404, names: ['Camera', 'Detector', 'Planner', 'Logger', 'Counter', 'Motor'], at: at(scattered, 'diagram') });
-      sticker(a, 'Who talks to whom?', { x: 560, y: 400, at: at(scattered, 'communicate'), variant: 'gold', iconName: 'question' });
+      sticker(a, 'Who talks to whom?', { x: 560, y: 400, at: at(scattered, 'talk'), variant: 'gold', iconName: 'question' });
 
       const order = 'who_talks/order';
       const b = picture(order);
@@ -679,11 +691,11 @@
       [['Run 1', 24, ['Logger', 'Detector', 'Dashboard'], 'notification'], ['Run 2', 340, ['Detector', 'Dashboard', 'Logger'], 'fixed']].forEach(([title, x, names, word]) => {
         wall.listCard(b, { x, y: 84, w: 296, title, iconName: 'list', at: at(order, word), items: names.map((text, i) => ({ text: `${i + 1}. ${text}`, at: at(order, word) + 0.2 + i * 0.15 })) });
       });
-      arch.readout(b, { x: 656, y: 84, w: 280, label: 'Today', iconName: 'check', at: at(order, 'passes'), values: [{ at: -1, text: 'Test passed', state: 'ok' }] });
+      arch.readout(b, { x: 656, y: 84, w: 280, label: 'Today', iconName: 'check', at: at(order, 'pass'), values: [{ at: -1, text: 'Test passed', state: 'ok' }] });
       arch.readout(b, { x: 656, y: 164, w: 280, label: 'Tomorrow', iconName: 'warning', at: at(order, 'tomorrow'), values: [{ at: -1, text: 'Test failed', state: 'bad' }] });
       wall.listCard(b, {
         x: 24, y: 320, w: 912, title: 'Event trace', iconName: 'timer', at: at(order, 'trace'),
-        items: [{ text: '12:51:04.100  frame 812 published', at: at(order, 'trace') + 0.2 }, { text: '12:51:04.130  Detector received frame 812', at: at(order, 'trace') + 0.4 }, { text: '12:51:04.180  Logger received frame 812', at: at(order, 'observe') }],
+        items: [{ text: '12:51:04.100  frame 812 published', at: at(order, 'trace') + 0.2 }, { text: '12:51:04.130  Detector received frame 812', at: at(order, 'trace') + 0.4 }, { text: '12:51:04.180  Logger received frame 812', at: at(order, 'happened') }],
       }).classList.add('ps-trace');
 
       // Before: one bus hides who talks to whom. After: the same programs on named topics, each attachment directed.
@@ -691,26 +703,27 @@
       const c = picture(visible);
       frame(c, { title: 'before: one bus', x: 8, y: 6, w: 944, h: 172, key: [['component', 'component'], ['topic', 'topic'], ['link', 'attached']], at: begin(visible) + 0.1 });
       oneBus(c, { x: 24, y: 44, w: 912, at: begin(visible) + 0.2 });
-      frame(c, { title: 'after: named topics', x: 8, y: 188, w: 944, h: 290, key: KEY_SHORT, at: at(visible, 'restore') });
+      // Topics and programs arrive with the designed names; attachments with the list of who publishes and who subscribes.
+      frame(c, { title: 'after: named topics', x: 8, y: 188, w: 944, h: 290, key: KEY_SHORT, at: at(visible, 'visible') });
       const t = (word, delay = 0) => at(visible, word) + delay;
-      const camera = compact(c, 'camera', { x: 24, y: 248, w: 104, title: 'Camera', at: t('visibility') });
+      const camera = compact(c, 'camera', { x: 24, y: 248, w: 104, title: 'Camera', at: t('visible', 0.3) });
       const image = arch.topic(c, { x: 156, y: camera.cy - 22, w: 340, name: '/camera/image', tab: 'inside', at: t('names') });
-      toTopic(c, [camera.right, image.center], [156, image.center], { at: t('names', 0.2) });
+      toTopic(c, [camera.right, image.center], [156, image.center], { at: t('publishes') });
       const row = camera.bottom + 26;
       const subscribers = [['detector', 'Detector', 156, 116], ['logger', 'Logger', 284, 96], ['counter', 'Counter', 392, 104]].map(([key, title, x, w], i) => {
-        const node = compact(c, key, { x, y: row, w, title, at: t('subscribers', i * 0.1) });
-        fromTopic(c, [x + w / 2, image.bottom], [x + w / 2, node.top], { at: t('subscribers', 0.2 + i * 0.1) });
+        const node = compact(c, key, { x, y: row, w, title, at: t('names', 0.5 + i * 0.1) });
+        fromTopic(c, [x + w / 2, image.bottom], [x + w / 2, node.top], { at: t('subscribes', i * 0.1) });
         return node;
       });
       // The detector publishes obstacles; the planner, its subscriber, publishes driving commands to the motor.
       const obstacles = arch.topic(c, { x: 24, y: subscribers[0].bottom + 26, w: 250, name: '/obstacles', tab: 'inside', at: t('names', 0.3) });
-      toTopic(c, [subscribers[0].cx, subscribers[0].bottom], [subscribers[0].cx, obstacles.top], { at: t('publishers', 0.2) });
-      const planner = compact(c, 'planner', { x: 302, y: obstacles.center - 30, w: 104, title: 'Planner', at: t('publishers') });
-      fromTopic(c, [274, obstacles.center], [302, planner.cy], { at: t('publishers', 0.3) });
+      toTopic(c, [subscribers[0].cx, subscribers[0].bottom], [subscribers[0].cx, obstacles.top], { at: t('publishes', 0.1) });
+      const planner = compact(c, 'planner', { x: 302, y: obstacles.center - 30, w: 104, title: 'Planner', at: t('names', 0.8) });
+      fromTopic(c, [274, obstacles.center], [302, planner.cy], { at: t('subscribes', 0.3) });
       const drive = arch.topic(c, { x: 434, y: obstacles.top, w: 316, name: '/drive_commands', tab: 'inside', at: t('names', 0.4) });
-      toTopic(c, [planner.right, drive.center], [434, drive.center], { at: t('publishers', 0.4) });
-      const motor = compact(c, 'motor', { x: 778, y: planner.top, w: 96, title: 'Motor', at: t('topic2') });
-      fromTopic(c, [750, drive.center], [778, motor.cy], { at: t('topic2', 0.2) });
+      toTopic(c, [planner.right, drive.center], [434, drive.center], { at: t('publishes', 0.2) });
+      const motor = compact(c, 'motor', { x: 778, y: planner.top, w: 96, title: 'Motor', at: t('names', 0.9) });
+      fromTopic(c, [750, drive.center], [778, motor.cy], { at: t('topic2') });
       arch.tag(c, { x: 24, y: 490, text: 'Names and formats designed early', tone: 'gold', at: at(visible, 'early') });
       arch.tag(c, { x: 420, y: 490, text: 'Detector + Planner: tested together', tone: 'green', at: at(visible, 'together') });
 
@@ -722,15 +735,15 @@
       const callee = program(d, 'detector', { x: 636, y: 50, w: 300, at: begin(latency) + 0.15 });
       uml.connector(d, { from: [caller.right, caller.cy], to: [636, callee.cy], kind: 'flow', ends: 'both', at: begin(latency) + 0.25 });
       uml.label(d, { x: 446, y: 44, text: 'call', at: begin(latency) + 0.3 });
-      frame(d, { title: 'through a topic', x: 8, y: 138, w: 944, h: 176, key: KEY_SHORT, at: at(latency, 'intermediary') - 0.3 });
-      const publisher = program(d, 'camera', { x: 24, y: 196, w: 300, at: at(latency, 'intermediary') - 0.2 });
-      const lane = arch.topic(d, { x: 360, y: publisher.cy - 22, w: 240, name: '/camera/image', states: [{ at: at(latency, 'fails'), state: 'empty' }], at: at(latency, 'intermediary') });
-      const subscriber = program(d, 'detector', { x: 636, y: 196, w: 300, at: at(latency, 'intermediary') - 0.1 });
-      toTopic(d, [publisher.right, lane.center], [360, lane.center], { at: at(latency, 'intermediary') + 0.2 });
-      fromTopic(d, [600, lane.center], [636, subscriber.cy], { at: at(latency, 'intermediary') + 0.3 });
+      frame(d, { title: 'through a topic', x: 8, y: 138, w: 944, h: 176, key: KEY_SHORT, at: at(latency, 'infrastructure') - 0.3 });
+      const publisher = program(d, 'camera', { x: 24, y: 196, w: 300, at: at(latency, 'infrastructure') - 0.2 });
+      const lane = arch.topic(d, { x: 360, y: publisher.cy - 22, w: 240, name: '/camera/image', states: [{ at: at(latency, 'fails2'), state: 'empty' }], at: at(latency, 'infrastructure') });
+      const subscriber = program(d, 'detector', { x: 636, y: 196, w: 300, at: at(latency, 'infrastructure') - 0.1 });
+      toTopic(d, [publisher.right, lane.center], [360, lane.center], { at: at(latency, 'infrastructure') + 0.2 });
+      fromTopic(d, [600, lane.center], [636, subscriber.cy], { at: at(latency, 'infrastructure') + 0.3 });
       uml.callout(d, { x: 336, y: 266, w: 330, text: 'Realized by one broker process', to: [480, lane.bottom], at: at(latency, 'broker') });
       arch.tag(d, { x: 700, y: 270, text: '+ latency', tone: 'red', at: at(latency, 'latency') });
-      arch.cross(d, { x: 480, y: lane.center, size: 44, at: at(latency, 'fails') });
+      arch.cross(d, { x: 480, y: lane.center, size: 44, at: at(latency, 'fails2') });
       arch.quality(d, { x: 24, y: 330, w: 360, name: 'Performance: latency', effect: 'inhibited', at: at(latency, 'performance') });
       arch.tag(d, { x: 420, y: 344, text: 'Availability at risk: one central broker', tone: 'red', at: at(latency, 'availability') });
       sticker(d, 'Single point of failure', { x: 24, y: 432, at: at(latency, 'single'), variant: 'red', iconName: 'warning' });
@@ -747,10 +760,10 @@
       arch.tag(a, { x: 712, y: 106, text: 'Did anyone hear it?', at: at(brake, 'received') });
       arch.cross(a, { x: 530, y: 118, size: 44, at: at(brake, 'moving') });
       const motor = program(a, 'motor', { x: 24, y: 270, w: 300, at: at(brake, 'direct'), states: [{ at: at(brake, 'error'), state: 'same', sub: 'Reply: stopped' }] });
-      arch.code(a, { x: 380, y: 270, w: 556, at: at(brake, 'call'), lines: [{ code: 'motor.stop()  # waits for a reply' }] });
-      uml.connector(a, { from: [174, safety.bottom], to: [174, motor.top], kind: 'flow', tone: 'green', ends: 'both', at: at(brake, 'call') });
-      uml.label(a, { x: 190, y: 200, text: 'call', tone: 'green', at: at(brake, 'call') + 0.2 });
-      sticker(a, 'Needs a guarantee: call directly', { x: 380, y: 410, at: at(brake, 'unavailable'), variant: 'green', iconName: 'check' });
+      arch.code(a, { x: 380, y: 270, w: 556, at: at(brake, 'call2'), lines: [{ code: 'motor.stop()  # waits for a reply' }] });
+      uml.connector(a, { from: [174, safety.bottom], to: [174, motor.top], kind: 'flow', tone: 'green', ends: 'both', at: at(brake, 'call2') });
+      uml.label(a, { x: 190, y: 200, text: 'call', tone: 'green', at: at(brake, 'call2') + 0.2 });
+      sticker(a, 'Needs a guarantee: call directly', { x: 380, y: 410, at: at(brake, 'missing'), variant: 'green', iconName: 'check' });
 
       const thumb = 'when/rule_of_thumb';
       const b = picture(thumb);
@@ -762,16 +775,16 @@
         x: 496, y: 30, w: 440, title: 'Call: requests', iconName: 'phone', at: at(thumb, 'call'),
         items: [{ text: 'Stop the motors', at: at(thumb, 'stopping') }, { text: 'Charge the card', at: at(thumb, 'charging') }],
       });
-      wall.banner(b, { x: 160, y: 360, w: 640, title: 'Rule of thumb', text: 'Facts many may want: publish. Requests that need an answer: call.', at: at(thumb, 'both') });
+      wall.banner(b, { x: 100, y: 360, w: 760, title: 'Rule of thumb', text: 'Facts others may want: publish. Requests that need an answer: call.', at: at(thumb, 'both') });
 
       const frameworks = 'when/frameworks';
       const c = picture(frameworks);
       [['Robot middleware', 'Data Distribution Service (DDS), used in Robot Operating System\u00a02 (ROS\u00a02)', 'gear', 'robot'], ['Tiny-device messaging', 'Message Queuing Telemetry Transport (MQTT)', 'wifi', 'messaging'], ['Event streaming', 'Apache Kafka', 'stack', 'streaming']].forEach(([title, text, iconName, word], i) => {
         wall.listCard(c, { x: 24 + i * 308, y: 20, w: 296, title, text, iconName, at: at(frameworks, word) });
       });
-      arch.quality(c, { x: 24, y: 262, w: 440, name: 'Extensibility, run-time flexibility, modifiability, availability', at: at(frameworks, 'extensibility') });
-      arch.quality(c, { x: 496, y: 262, w: 440, name: 'Robustness, understandability, testability, performance', effect: 'inhibited', at: at(frameworks, 'robustness') });
-      sticker(c, 'Pick a framework, pick its trade-off', { x: 220, y: 430, at: at(frameworks, 'selecting'), variant: 'gold', iconName: 'transfer' });
+      arch.quality(c, { x: 24, y: 262, w: 440, name: 'Extensibility, run-time flexibility, modifiability, availability', at: at(frameworks, 'benefits') });
+      arch.quality(c, { x: 496, y: 262, w: 440, name: 'Robustness, understandability, testability, performance', effect: 'inhibited', at: at(frameworks, 'costs') });
+      sticker(c, 'Pick a framework, pick its trade-off', { x: 220, y: 430, at: at(frameworks, 'choosing'), variant: 'gold', iconName: 'transfer' });
     }
 
 
@@ -812,7 +825,7 @@
       const home = 'in_practice/home_grid';
       const c = picture(home);
       example(c, { x: 8, title: 'MQTT · smart homes', publisher: 'Temperature sensor', topic: 'living_room/temperature', subscribers: ['Dashboard', 'Heating automation', 'Data logger'], why: 'One subscription per new tool', at: at(home, 'smart') - 0.4 });
-      example(c, { x: 488, title: 'IEC 61850 · power grid', publisher: 'Protection relay', topic: 'trip (multicast)', subscribers: ['Relay A', 'Relay B', 'Relay C'], why: 'No ack: repeat, then heartbeat', whyTone: 'red', at: at(home, 'power') });
+      example(c, { x: 488, title: 'IEC 61850 · power grid', publisher: 'Protection relay', topic: 'trip (multicast)', subscribers: ['Relay A', 'Relay B', 'Relay C'], why: 'No ack: repeat, then heartbeat', whyTone: 'red', at: at(home, 'substations') });
 
       const thread = 'in_practice/common_thread';
       const d = picture(thread);
@@ -822,11 +835,11 @@
         x: 24, y: 150, w: 444, title: 'Subscribers come and go', iconName: 'merge', at: at(thread, 'subscribers'),
         items: [{ text: 'Android apps' }, { text: 'Slack gateways' }, { text: 'LinkedIn teams' }, { text: 'Smart-home tools' }],
       });
-      rule(d, 1, { x: 492, y: 20, w: 444, at: at(thread, 'pays') - 0.4 });
-      rule(d, 3, { x: 492, y: 76, w: 444, at: at(thread, 'pays') - 0.2 });
+      rule(d, 1, { x: 492, y: 20, w: 444, at: at(thread, 'ignorance2') - 0.2 });
+      rule(d, 3, { x: 492, y: 76, w: 444, at: at(thread, 'propagation') - 0.2 });
       wall.listCard(d, {
         x: 492, y: 150, w: 444, title: 'No receipt: three answers', iconName: 'question', tone: 'trap', at: at(thread, 'received'),
-        items: [{ text: 'Roblox: accept the loss', at: at(thread, 'roblox') }, { text: 'LinkedIn: a replayable log', at: at(thread, 'linkedin') }, { text: 'Substations: repeat it', at: at(thread, 'substations') }],
+        items: [{ text: 'Roblox: accept lost messages', at: at(thread, 'roblox') }, { text: 'LinkedIn: a replayable log', at: at(thread, 'linkedin') }, { text: 'Substations: repeat it', at: at(thread, 'substations') }],
       });
     }
 
@@ -859,7 +872,7 @@
       [[1, 'publisher'], [2, 'subscriber'], [3, 'one'], [4, 'asynchronous']].forEach(([n, word], i) => {
         rule(b, n, { x: 24 + i * 232, y: 24, w: 216, at: at(rules, word) - 0.5 });
       });
-      wall.bracket(b, { x: 488, y: 110, w: 448, text: 'Both together', at: at(rules, 'publishing2') });
+      wall.bracket(b, { x: 488, y: 110, w: 448, text: 'Both together', at: at(rules, 'asynchronous') + 0.3 });
       // Each quality under the rule, or the rules, it follows from, wide enough for its name.
       [['Extensibility', 24, 176, 'extensibility'], ['Run-time flexibility', 24, 248, 'run']].forEach(([name, x, y, word]) => {
         arch.quality(b, { x, y, w: 216, name, at: at(rules, word) });
@@ -898,7 +911,7 @@
       // The rule of thumb that follows: publish facts, call for requests.
       const choice = 'summary/recap_choice';
       const d = picture(choice);
-      wall.banner(d, { x: 24, y: 24, w: 912, title: 'Choose per message', text: 'Publish facts. Call when you need an answer or a guarantee.', at: at(choice, 'choose') });
+      wall.banner(d, { x: 24, y: 24, w: 912, title: 'Choose per message', text: 'Publish facts. Call when you need an answer or a guarantee.', at: at(choice, 'choice') });
       wall.listCard(d, {
         x: 24, y: 150, w: 440, title: 'Publish: facts', iconName: 'merge', at: at(choice, 'publish'),
         items: [{ text: 'New camera frame' }, { text: 'Battery level' }, { text: 'Arrived at a building' }],

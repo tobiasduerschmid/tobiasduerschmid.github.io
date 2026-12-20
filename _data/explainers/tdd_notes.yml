@@ -4,6 +4,7 @@
 # note form, with **bold** key terms. They live apart from the script, so
 # editing a bullet never changes the narration's audio fingerprint.
 intro-dinner:
+  - "**Lesson:** test-driven development, each test written before its code"
   - "**Example:** Split the bill, a feature in a group-chat app"
   - "Dinner for three; the bill is $80.00"
 intro-missing:
@@ -11,6 +12,7 @@ intro-missing:
   - "**Two cents** vanish on every such bill"
 intro-after:
   - "The tests were green: written after the code, from its own output"
+  - "On $80.00 it would have saved $26.66 each"
   - "A test written afterward tends to **confirm the code**"
 intro-target:
   - "**Target painted around the arrow:** the code's answer lands first"
@@ -83,7 +85,7 @@ refactor-tidy:
   - "One rule: share, plus one cent for the first extra people; still green"
 refactor-done:
   - "One full cycle per line: red, green, refactor"
-  - "Every finished line leaves a test behind"
+  - "Every finished line leaves a test that keeps checking its case"
   - "Open line: **zero people** (your turn)"
 rules_red-test_first:
   - "**Rule 1, Test first:** write the test before any code for the behavior"
@@ -106,9 +108,9 @@ rules_red-watch_why:
   - "An alarm's test button proves the alarm works"
   - "A new test green at once: the behavior exists, or the test is too weak"
 rules_red-message:
-  - "Read the failure message before fixing"
+  - "Look at why the test is red before changing the code"
   - "**Right reason:** expected and actual values differ"
-  - "Wrong reason (typo, missing file): repair the test first"
+  - "Wrong reason (a typo in the test itself): repair the test first"
 rules_green-smallest:
   - "**Rule 3, Smallest step:** only enough code for the failing test"
   - "Example: a tip parameter no test asks for"
@@ -117,13 +119,14 @@ rules_green-debugging:
   - "Every passing run is a **checkpoint**, a save point"
   - "A surprising red: the cause is in the latest few lines; undo them"
 rules_green-step_size:
-  - "**Step size is a gear:** Fake It low, Obvious Implementation high"
+  - "**Step size is a gear:** Fake It and Triangulate low, Obvious Implementation high"
   - "After a surprising red, shift down to smaller steps"
 rules_green-step_cost:
   - "**Cost:** small steps feel slow, and design still needs thought while refactoring"
   - "Ideas such as the tip wait on the test list"
 rules_green-strict:
   - "**Three laws of TDD:** the strictest form, a line or two at a time"
+  - "No code until a test fails; just enough test to fail; just enough code to pass"
   - "Training wheels: practice tiny steps, then widen them"
 rules_green-on_green:
   - "**Rule 4, Refactor on green:** structure changes only while all tests pass"
@@ -145,13 +148,14 @@ benefits-more_tests:
   - "**More tests:** each behavior arrives with its test"
   - "The most consistent finding in TDD studies"
 benefits-safety_net:
+  - "**Regression:** working behavior that breaks again"
   - "**Regression safety net:** old tests rerun after every change"
   - "It is what makes refactoring safe"
 benefits-docs:
   - "**Executable documentation:** tests show how to call the code"
-  - "Only as long as the tests are kept current"
+  - "A suite documents only what it covers; stale tests describe the past"
 benefits-small_units:
-  - "**Small, testable units:** callable alone, clear inputs and outputs"
+  - "**Small, testable units:** code you can call on its own"
   - "Studies: smaller, simpler units; overall design benefit is **debated**"
 costs-time:
   - "**Time up front**"
@@ -164,19 +168,19 @@ costs-discipline:
 costs-limits:
   - "**Limits:** needs automated, fast, repeatable checks"
   - "Poor fit: no exact right answer (image recognition)"
-  - "Poor fit: response time, availability, security"
+  - "Poor fit: qualities such as response time and security"
   - "Poor fit: big designs that cannot grow test by test"
 evidence-versus_after:
   - "TDD against a test right after each small piece: mostly no clear difference"
   - "Clear gains appear against late or scarce testing"
 evidence-steady:
   - "Quality and productivity tracked **short, steady cycles**, not test order"
-  - "Test first ensures the test exists and has failed once"
+  - "Test first by itself: the test gets written, and you can watch it fail"
 evidence-practice:
-  - "Strict TDD is **rare**; most developers use tests more loosely"
+  - "Strict TDD is **rare**: under 2 in 100 developers in one study"
   - "Keep: a test per behavior, small steps, frequent runs, cleanup on green"
 summary-recap_cycle:
-  - "Problem: a test written afterward confirmed the bug"
+  - "Problem: a test written afterward copied the code and missed the bug"
   - "Cycle: red, green, refactor; cases from a test list, one by one"
 summary-recap_rules:
   - "**Test first:** expected values from the requirement, not the code"
@@ -184,7 +188,7 @@ summary-recap_rules:
   - "**Smallest step:** each line tested; failures stay near their cause"
   - "**Refactor on green:** each cleanup checked against every test"
 summary-recap_consequences:
-  - "Gives: more tests, a safety net, small testable units"
+  - "Gives: more tests, a safety net, executable documentation, small testable units"
   - "Costs: time, learning curve, test maintenance; needs fast, exact checks"
   - "Benefits follow short, steady cycles"
   - "Next: test-drive the zero-people case"

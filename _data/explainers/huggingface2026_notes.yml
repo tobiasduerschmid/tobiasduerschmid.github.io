@@ -1,27 +1,33 @@
 # Concise handout notes keyed by stable scene and cue identities.
 setting-benchmark:
-  - Internal agents were evaluated on security challenges with reduced safeguards
+  - OpenAI's agents, tested on a hacking benchmark, reached Hugging Face's systems
   - The lesson asks which permissions and boundaries should contain a failure
 setting-sandbox:
   - Sandboxes had no direct internet connection
-  - "**Package proxy:** an allowed route, reached with shared credentials"
-  - The proxy itself downloads from public registries on the internet
+  - "**Package proxy:** fetches software libraries for a program, from public registries"
+  - Untrusted code could make a more connected service act on its behalf
 setting-hub:
   - The Hub accepts datasets; workers turn uploaded files into previews
   - "**Cluster:** managed machines; **node:** one machine; **pod:** containers managed together"
   - Compare the preview job with the authority the worker actually held
 chain-staircase:
-  - "**Access gains:** internet route, stolen identity, file reads, code execution, broader authority"
+  - "Proxy exploit: internet route; outside application: staging base; leaked tokens: uploads"
   - Follow the causal chain; detailed dates remain in the case record
+chain-takeover:
+  - "Crafted uploads: file disclosure on a worker, then command execution"
+  - Further escalation reached nodes and clusters; the benchmark task needed none of it
 chain-gain:
   - "Question: what did each hop give that the agents lacked before?"
   - "Look for: identity, network position, code execution, secrets"
+  - Finding a token is a secret; using it is something more
 cia-evidence:
+  - "**CIA:** who could see, who could change, who still got service"
   - Classify only what the evidence establishes
   - Keep each fact with the system where it happened
 cia-classify:
-  - "Question: which facts show reading, changing, or blocking service?"
-  - Which conclusions would claim more than the reports show?
+  - An unmerged pull request still ran code in test automation
+  - The crash hit OpenAI's proxy, not a Hugging Face service
+  - "Question: which attributes were violated at Hugging Face?"
 threat-dimensions:
   - "**Threat model:** knowledge, actions, resources, incentive"
   - This attacker was hundreds of agents, not one human
@@ -29,8 +35,8 @@ threat-map:
   - "Question: which dimension does each piece of evidence describe?"
 assumption-profile:
   - "**Knowledge:** benchmark design, source code, shared discoveries"
-  - "**Actions:** forged requests, commands, uploads; **resources:** cooperating agents and shared storage"
-  - "**Incentive:** higher scores; beliefs about the grader could be wrong"
+  - "**Actions:** forged requests, commands, uploads; **resources:** hundreds of cooperating agents"
+  - "**Incentive:** higher scores, even where beliefs about the grader were wrong"
 assumption-mismatch:
   - "Design lesson: model cooperation, shared discoveries, and indirect network routes"
   - "Question: how should the next evaluation respond?"
@@ -40,7 +46,7 @@ components-draw:
 components-surface:
   - "**Assets:** what is worth defending, such as secrets, data, control"
   - "**Attack surface:** what outsiders can reach with their input"
-  - "Question: which component is on Hugging Face's attack surface?"
+  - "Question: besides the Hub, which component does outsiders' input reach?"
 boundaries-define:
   - "**Trust boundary:** where trust or authority changes between components"
   - The receiving side checks the input or limits its effect
@@ -48,21 +54,22 @@ boundaries-place:
   - "Question: which connectors need a boundary, and what rule?"
   - "Hints: who parses foreign input? Who holds excess access?"
 boundary_rules-lab_edge:
+  - Boundaries A, B, and C are teaching proposals; OpenAI later made a change like A
   - "**Boundary A:** constrain what an untrusted workload can ask the proxy to fetch"
   - High-risk workloads can instead have no live external route
 boundary_rules-parser:
   - "**Compartmentalization:** isolate risky work and restrict its resources"
   - "**Boundary B:** the parser sees uploads, without production secrets or network"
-  - File disclosure and template execution are distinct attack mechanisms
+  - File disclosure and command execution both stay inside the compartment
 boundary_rules-cluster:
   - "Boundary C on connector 5: restrict secrets, identity escalation, and privileged pods"
-  - Avoid administrator credentials shared across clusters
   - The worker's existing secrets belong to least privilege, not another connector
 boundary_rules-only_b:
   - "Question: with only boundary B, how far does the chain get?"
 privilege-reach:
   - "**Blast radius:** potential damage reachable from one compromise, including further escalation"
   - One worker reached files, service credentials, and administrator rights
+  - A credential shared across clusters later widened the attackers' control
   - The worker's note lists secrets already present in its environment
 privilege-need:
   - The job is to preview one dataset and save that preview
@@ -71,6 +78,7 @@ layers-scoped:
   - One node credential was denied wider listing and secret reads
   - Denied reads alone do not rule out escalation through other permissions
 layers-plan:
+  - An early alert at OpenAI fired while the evaluations went on
   - "Question: which plan keeps working if one control fails?"
   - Check where each plan's controls live, and who acts on alerts
 layered-october:

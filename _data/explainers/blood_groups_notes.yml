@@ -6,6 +6,9 @@
 intro-late:
   - "**Example:** Glide, a campus scooter-rental app"
   - "Ending a ride outside a parking zone shows “No parking here”"
+intro-purpose:
+  - "Goal: code that stays **easy to change** when technology or rules change"
+  - "Ask what each piece of code **knows**; sort code into four groups"
 intro-jobs:
   - "Three kinds of work: **rules** (parking, price, student discount)"
   - "**Technology** (map, payments, Bluetooth lock) and **plain math** (point in zone)"
@@ -16,7 +19,7 @@ tangle-braided:
   - "`end_ride()`: map lookup, parking rule, price, payment call, Bluetooth lock"
   - "Rule lines and technology calls sit side by side"
 tangle-predict_switch:
-  - "Tag each line **rule** or **technology**: the tags alternate"
+  - "Tag each line **rule** or **technology**: the two are **braided**"
   - "**Predict:** which lines change when the map provider changes?"
 tangle-ripple:
   - "The parking rule uses SDK terms, so the rule changes too"
@@ -42,16 +45,16 @@ group_a-paid_for:
   - "Changes with the business (new discount), not with the technology"
 group_a-a_reuse:
   - "Reusable wherever the **same rules** apply, on any technology"
-  - "A bike-share with docking stations could reuse Glide's ride rules"
+  - "A bike-share with docking stations could reuse Glide's pricing rules"
 group_t-drivers:
   - "**Group T:** technology knowledge only, no domain"
   - "Payment client, lock driver, map client: none has heard of a ride"
 group_t-t_reuse:
-  - "T is unavoidable: no app runs in thin air"
+  - "T is unavoidable: every app runs on real technology"
   - "Reusable wherever the **same technology** runs (food truck, same payment service)"
 group_zero-geometry:
   - "**Group 0:** knows neither domain nor technology"
-  - "Implements an abstract idea: point in polygon, sorted list, dictionary, state machine"
+  - "Implements an abstract idea: point in polygon, sorted list, state machine"
 group_zero-donor:
   - "**Universal donor:** any app can reuse it"
   - "Useless alone: needs A or T code to give it a job"
@@ -94,7 +97,7 @@ separate-one_concern:
   - "**Sharpened single responsibility:** one kind of reason to change"
 invert-flip:
   - "**Design rule 2:** large, complex A modules must not depend on T modules"
-  - "**Invert** the dependency: the rules declare their needs"
+  - "**Invert** the dependency: rules declare needs; technology depends on them"
 invert-sockets:
   - "Interfaces **owned by A**, in domain words: Payments, Locator, Locks"
   - "Say **what**, never **how**: no cards, SDKs, or Bluetooth"
@@ -103,7 +106,7 @@ invert-dongles:
   - "Adapters are the only AT left: thin and easy to replace"
 invert-rhesus:
   - "Thin adapters **translate, never decide** (rider → card, dollars → cents)"
-  - "**R** (representation): the one AT worth keeping, often generated"
+  - "**R** (representation): the AT worth keeping; converts objects to a technology's format"
   - "In blood-group terms: the positive Rhesus factor"
 frameworks-married:
   - "Domain class extends a framework class: **married to the framework** (AT)"
@@ -121,7 +124,7 @@ change_test-results:
   - "Map switch: only the map T module and its adapter"
   - "Finals-week rule: only A, testable without the SDK; bike-share: A plus a dock adapter"
 change_test-x_changes:
-  - "Technology change → **T**; rule change → **A**; storage or display change → **R** translators"
+  - "Technology change → **T** module and adapter; rule change → **A**; storage or display → **R**"
   - "Each change lands in one small place: ready for change and reuse"
 balance-overkill:
   - "Don't wrap 0 code (strings, lists, geometry): it doesn't vary"

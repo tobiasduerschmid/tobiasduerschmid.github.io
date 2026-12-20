@@ -66,7 +66,7 @@
         "type": "sequence",
         "label": "Sequence of one edit in the table",
         "description": "The table's controller, handling an edit event, calls setMinutes on the dataset. The dataset calls notify on itself, then update on the table view, which calls rows on the dataset, and update on the bar chart view, which also calls rows on the dataset.",
-        "caption": "Lifelines are named like the variables in the main program. The edit enters through the table's controller; every view hears about it from the model. Messages appear as the narration reaches them.",
+        "caption": "Lifelines are named like the variables in the main program. The edit enters through the table's controller; every view hears about it from the model. The pie chart view receives update the same way and is left out to keep the diagram narrow. Messages appear as the narration reaches them.",
         "source": "@startuml\nparticipant controller: TableController\nparticipant dataset: Dataset\nparticipant table: TableView\nparticipant bars: BarChartView\n",
         "steps": [
           "activate controller\ncontroller -> dataset: setMinutes(\"Study\", 90)\nactivate dataset\n",

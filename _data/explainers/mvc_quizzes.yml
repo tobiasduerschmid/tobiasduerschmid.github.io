@@ -16,14 +16,14 @@ intro:
 context:
   question: Which app is in the context that the Model-View-Controller pattern fits?
   options:
-    - A nightly batch job that converts files without any user interface
-    - An interactive tool whose users edit data while its interface keeps changing
-    - A library of math functions that other programs call directly
+    - A kiosk slideshow that shows fixed pictures and takes no input from anyone
+    - An editing tool whose users change data while its screens keep being redesigned
+    - A settings form whose users change options on a layout that will never change
   correct_index: 1
   explanation: The pattern fits interactive apps whose user interface keeps changing. Users change the data while they look at it, and new screens and charts keep arriving.
   option_feedback:
-    0: Without users editing data they are looking at, there is no interface to keep flexible and no input to separate from the display.
-    2: A library has callers but no user interface, so there are no displays or input to separate.
+    0: No one changes the data while looking at it, so the app is not interactive, and there is no input to separate from the display.
+    2: Users do change data here, but the interface never changes, so the second half of the context is missing.
 problem:
   question: In the Model-View-Controller pattern's problem, what makes an interface tangled up with the data expensive?
   options:
@@ -89,7 +89,7 @@ setup:
   explanation: Set-up code creates the model and then each view. Each view joins the model's list and creates its own controller, often by overriding a factory method.
   option_feedback:
     0: The model stays independent of views and controllers, so it must not choose or create them.
-    1: The view creates its controller; the controller receives its view and the model.
+    1: It is the other way around. During initialization, each view creates its own controller through its make controller method.
 solution:
   question: In the Model-View-Controller pattern, what is the model's only link back to its views and controllers?
   options:
@@ -128,9 +128,9 @@ transfer:
   options:
     - A new drawing branch in the model's notify method
     - Every existing controller, so that each also updates the new chart
-    - A new view class with its controller, created in the set-up code
+    - A new view class, created and initialized in the set-up code
   correct_index: 2
-  explanation: A new display is a new view with a suitable controller. It joins the model's list during set-up, so the model and the other views stay unchanged.
+  explanation: A new display is a new view class, whose make controller can return an existing controller. It joins the model's list during set-up, so the model and the other views stay unchanged.
   option_feedback:
     0: The notify method calls update on whatever is on the list; it never needs to know which kinds of views exist.
     1: Controllers ask the model for changes; the model's announcement reaches the new view without changing them.
@@ -176,7 +176,7 @@ summary:
       option_feedback:
         1: Views do not coordinate each other; each one hears about the change from the model.
         2: Controllers receive input when it happens; the model does not ask them for it.
-    - question: The heart rate changes every second, and every change notifies every view. Which cost of the Model-View-Controller pattern does this risk?
+    - question: The fitness app's model notifies every view whenever any value changes, including the step count, which the heart-rate graph does not show. Which cost of the Model-View-Controller pattern does this risk?
       options:
         - The model becomes tied to every view's class
         - Many unnecessary redraws

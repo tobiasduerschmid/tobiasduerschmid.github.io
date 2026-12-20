@@ -78,7 +78,7 @@ reviews:
       - Push, because update runs synchronously
       - Pull, because the Observer queries the state
       correct_index: 2
-      explanation: Pull describes an Observer obtaining state from the Subject after notification. Push
+      explanation: Pull describes an Observer asking the Document for its state after notification. Push
         sends the state with the notification.
       option_feedback:
         0: Both variants can start with a Subject notification. The distinction is how the Observer gets

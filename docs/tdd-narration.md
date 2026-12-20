@@ -83,6 +83,38 @@ continues to the chapter's song, *Red, Green, Refactor*.
 - **Checks.** Every section ends with a check on a new program; the summary
   quiz asks seven questions about one new function, `letter_grade(points)`.
 
+## Revision of the narration (December 2026)
+
+The script was revised with the other narrations after the instructor's review of the Quality
+attribute scenarios lesson (video-narration skill, section 1a). Cue and scene ids and their order
+are unchanged; the length went from 2,456 to about 2,530 words.
+
+- **Orientation.** The first cue now says what the lesson is about and what the student will be
+  able to do; the dinner story follows in full sentences. The student's own bug stays the engine
+  of the lesson (it is the one role-play scene); "Tonight it's two cents" became the general case,
+  every bill that does not divide evenly.
+- **The opening example shows its claim.** The thirty-dollar test was correct, so copying its
+  answer did no visible harm. The cue now adds that on eighty dollars the same habit would have
+  saved the code's $26.66, and the recap says the test copied the code's answer and missed the bug
+  (not that it "confirmed" it).
+- **Full sentences and re-anchoring.** Label fragments ("Red: ...", "Run: two green.", "First:
+  more tests.", "Rule one: test first.") became sentences that give the reason; the first cue after
+  every check re-anchors; the recap connects each rule to its reason instead of listing names.
+- **Precision.** Triangulate is a low gear with Fake It (Beck uses it when unsure), not a middle
+  gear; the three laws are all stated; "read the red" (a homograph) became "look at why the test is
+  red", and the wrong-reason example is a typo in the test, since a missing function is the right
+  red in the starter test; documentation is "only what the suite covers"; the evidence cue keeps
+  the habits "this lesson gave reasons for" (no study isolates refactor on green), says the 1.7%
+  figure in words, and no longer claims that most developers use tests loosely; "zero people is
+  still on the list" (heard as "nobody") became "the zero-people line".
+- **Voice.** Every cue has a `delivery` from the shared palette, at most two `phrasing` tags, and
+  an explicit pause (0.7 s, 4 s after a prediction, 2.5 s before a check).
+- **Pictures.** Anchors moved with the words; the gear tags read "2 Triangulate: unsure", the
+  training-wheels label "then take wider ones", and the final checklist "Keep the habits with good
+  reasons". Kept on purpose: the towers-and-moon link in the limits cue (the claim about large
+  designs is sourced; only the lecture's epigraph is not) and "That net makes refactoring safe"
+  (the next scene's limit qualifies it).
+
 ## The stage and the code
 
 - **Four languages and frameworks.** Every code card and runner line exists
@@ -162,7 +194,7 @@ continues to the chapter's song, *Red, Green, Refactor*.
 | `costs/discipline` | A learning curve; tests are code; tests of internals break on refactoring | [E23] Papis et al. 2022; [E18] Romano et al. 2019; [R6] Čaušević et al. 2011; [X1] Meszaros 2007, "Fragile Test", p. 239; L9, slide 15 | Moderate; practitioner consensus |
 | `costs/limits` | Needs automated, fast, repeatable checks; poor fit without an exact answer, for response time, availability, and security, and for big designs | [B1] Preface (security, concurrency); [F7]; [C4] Barr et al. 2015; [C6]; [R3] p. 17; L9, slide 42; [B1] ch. 32 and [M4] (architecture is a separate, slower cycle) | Strong, reasoned from primary authorities. No TDD-specific study of non-functional properties was found |
 | `evidence/versus_after` | Against a test right after each small piece of code: mostly no clear difference; big gains against late or scarce testing | [E22] Santos et al. 2021; [E13] Tosun et al. 2017; [E21]; [E10] Fucci et al. 2016; counterexample [E23]; [R7] Rafique and Mišić 2013; [E5] | Moderate to strong. "Mostly" matters: [E23] found an advantage; [E22] found test-last slightly ahead for novices |
-| `evidence/steady` | Quality and productivity went with short, steady cycles, not test order | [E11] Fucci et al. 2017 (39 professionals); [R10] | Moderate (one rigorous study, consistent with [E4], [E20]). "And that it can fail" is the lesson's reasoning from rule 2 |
+| `evidence/steady` | Quality and productivity went with short, steady cycles, not test order | [E11] Fucci et al. 2017 (39 professionals); [R10] | Moderate (one rigorous study, consistent with [E4], [E20]). "And that you can watch it fail" is the lesson's reasoning from rule 2 |
 | `evidence/practice` | Strict TDD is rare (1.7% of 2,443 developers); hold realistic expectations | [E17] Beller et al. 2019; [E9]; [R10] p. 84 | Strong |
 
 ### Where the lecture and the evidence differ, and what the lesson does
@@ -171,14 +203,14 @@ These are the points for the instructor. The lecture is right about the practice
 
 | # | Lecture (L9) | What the evidence says | What the narration does | Suggested slide change |
 |---|---|---|---|---|
-| 1 | Slide 40: "TDD can increase productivity", citing Karac and Turhan | Karac and Turhan conclude the opposite: no consistent benefit, especially for productivity [R10, pp. 82, 84]. Meta-analysis: little to no effect on productivity [R7]; industrial studies report more initial time [E5, R6] | Says "time up front" is a cost, gives the case-study numbers with their context, and says experiments against test-right-after "mostly find no clear difference, in quality or in speed" | Replace with "Small, tested steps keep you focused; evidence on productivity is mixed, and industrial teams report more time up front" |
+| 1 | Slide 40: "TDD can increase productivity", citing Karac and Turhan | Karac and Turhan conclude the opposite: no consistent benefit, especially for productivity [R10, pp. 82, 84]. Meta-analysis: little to no effect on productivity [R7]; industrial studies report more initial time [E5, R6] | Says "time up front" is a cost, gives the case-study numbers with their context, and says that against a test right after each small piece "the scale stays level, for quality and speed alike" | Replace with "Small, tested steps keep you focused; evidence on productivity is mixed, and industrial teams report more time up front" |
 | 2 | Slides 28, 40: "TDD often leads to better design"; "leads to more modular design" | Smaller, simpler, better-tested units are found [E6]; lower coupling and higher cohesion were not confirmed [E6]; no consistent effect on internal quality [R3]; critics argue the opposite [D2, D3] | Benefit card "Small, testable units", with "Whether TDD improves a system's overall design is still debated" and a gray "Debated" card | "Writing the test first makes you design the interface from the caller's side; studies find smaller, simpler units. An overall design benefit is debated" |
 | 3 | Slide 40: the citation "I. Karac & B. Tunhan" | The second author is Burak **Turhan**; *IEEE Software* 35(4):81-85, 2018 | Cites it correctly on screen | Fix the spelling |
-| 4 | Slide 40: "Tests ... are always up-to-date" | Only if maintained: observed developers rarely kept tests current [E12]; [R10] flags test maintenance | "That holds only while you keep the tests current"; tag "Only while kept current" | "Well-kept tests document how the code is meant to be used" |
+| 4 | Slide 40: "Tests ... are always up-to-date" | Only if maintained: observed developers rarely kept tests current [E12]; [R10] flags test maintenance | "A suite documents only what it covers, and stale tests, skipped or never extended, describe the past"; picture of a stale note | "Well-kept tests document how the code is meant to be used" |
 | 5 | Slide 41: "Rules of Test-Driven Development (According to 'Uncle Bob')" as *the* rules | The three laws are Robert Martin's strict, line-by-line formulation [M3, M4]; Beck's own rules are two (a failing test first; remove duplication) and leave the step size to your confidence [B1 Preface, ch. 28]; Martin himself says following them perfectly does not always make sense [M2] | Four named rules; the three laws appear as "the strictest form", as training. This matches the slide's own "This is NOT a dogma" | Title it "The three laws of TDD: the strictest form (Robert C. Martin)" |
 | 6 | Slide 20: "Originally proposed by Kent Beck" | Beck calls it a rediscovery; test-first practice is older [R2, R1] | No history in speech | "Developed and popularized by Kent Beck in the late 1990s" |
-| 7 | Slides 19, 20, 24 present putting the test first as the defining move; the lecture does not say which part of TDD produces its benefits | Once cycle length and steadiness are accounted for, the order had no important influence [E11]; similar in students [T14]. Test-first reliably yields more tests | "What tracks the benefits is the rhythm ... Writing the test first mainly guarantees that the test gets written, and that it can fail" | Add one line: "The benefits track short, steady cycles more than which came first" |
-| 8 | The lecture does not say how widely TDD is practiced | Strict TDD is rare in practice: 1.7% of 2,443 developers [E17]; about 12% of projects that claimed it [E9] | "In practice, strict TDD is rare: most developers let tests guide them more loosely" | Mention it under "not a dogma" |
+| 7 | Slides 19, 20, 24 present putting the test first as the defining move; the lecture does not say which part of TDD produces its benefits | Once cycle length and steadiness are accounted for, the order had no important influence [E11]; similar in students [T14]. Test-first reliably yields more tests | "The benefits followed the rhythm ... So what test first adds by itself is that the test gets written, and that you can watch it fail" | Add one line: "The benefits track short, steady cycles more than which came first" |
+| 8 | The lecture does not say how widely TDD is practiced | Strict TDD is rare in practice: 1.7% of 2,443 developers [E17]; about 12% of projects that claimed it [E9] | "In practice, strict TDD is rare: in one large study of developers, fewer than two in a hundred followed it", then the habits the lesson gave reasons for | Mention it under "not a dogma" |
 | 9 | Slide 42: the epigraph about "taller and taller towers", and "ACID-compliant DBMS" as the example | No source was found for either (dossier gaps 11) | Uses sourced limits: no exact right answer, non-functional qualities, big designs that cannot grow test by test | Mark the epigraph as anonymous; tie the limit to Beck's own caveat on concurrency and security |
 | 10 | Slide 26: the first green for `MyStack` is `pass`; slide 37: a new test "already passes, yay" | Not wrong, but a test that passes at once has not been seen to fail | The lesson's rule 2 treats an unexpectedly green new test as a warning. The narration avoids the stack example entirely (it belongs to the song) | On slide 37, add "expected to pass: it confirms, it does not drive new code" |
 

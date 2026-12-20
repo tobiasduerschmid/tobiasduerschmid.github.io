@@ -11,7 +11,7 @@ intro:
   question: Which campus job has the same shape as the photo desk's?
   options:
     - Every new sensor reading is smoothed, checked against limits, then logged
-    - Two students edit a shared document and answer each other's comments
+    - Each help-desk ticket goes to whichever staff member is free, who decides what happens next
     - A calendar app stores events and answers questions about them
   correct_index: 0
   explanation: >-
@@ -19,8 +19,8 @@ intro:
     way from where it starts to where it ends up.
   option_feedback:
     1: >-
-      Comments go back and forth between people; there's no fixed series of steps that every item
-      passes through.
+      Each ticket takes its own route, chosen by a person; there's no fixed series of steps that
+      every item passes through.
     2: >-
       Storing events and answering questions is a lookup, not a series of steps that each new item
       goes through.
@@ -78,11 +78,11 @@ alone:
     - Asking the filter upstream which threshold it used
   correct_index: 1
   explanation: >-
-    Filters share no state, so settings arrive as each filter's own parameters, like a dial on the
-    outside of its box. That keeps the filter independent and movable.
+    Filters share no state, so settings arrive as each filter's own parameters. That keeps the
+    filter independent and movable.
   option_feedback:
     0: >-
-      Shared global settings tie filters together, which breaks independence and the reuse it buys.
+      A shared global variable ties filters together, which breaks independence and the reuse it buys.
     2: >-
       A filter mustn't know who sits upstream; it only knows that an item comes in and an item goes
       out.
@@ -165,8 +165,8 @@ costs:
       Pipes carry whatever the filters write. The problem is the direction the fix has to travel:
       back upstream.
     2: >-
-      Filters can take parameters, like the brighten filter's dial. The problem is the user's choice
-      flowing back into the middle of the line.
+      Filters can take parameters; the photo desk's settings became each filter's own parameters.
+      The problem is the user's choice flowing back into the middle of the line.
 limits:
   question: >-
     A log pipeline's filters each pass every line on as it arrives. Which new filter would leave the
@@ -178,8 +178,7 @@ limits:
   correct_index: 1
   explanation: >-
     To report the most common error, the filter must count every line before it can output anything,
-    like sort or the best shot of a burst. Everything downstream waits, and the line turns back into
-    a batch.
+    like sort. Everything downstream waits, and the line turns back into a batch.
   option_feedback:
     0: >-
       Hiding a password needs only the line at hand, so the filter can pass each line on as soon as
@@ -201,7 +200,7 @@ in_practice:
     provided.
   option_feedback:
     1: >-
-      Each pixel still moves on as soon as the stage finishes it. The loss comes from the shared
+      Sharing a buffer doesn't make the stage wait for all its input. The loss comes from the shared
       buffer: the stage now depends on state outside its pipes.
     2: >-
       Reading what earlier draws wrote sends nothing back to an earlier stage, so the flow stays one

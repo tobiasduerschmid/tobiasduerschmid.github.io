@@ -72,7 +72,7 @@ loop:
     In a sequence diagram, how should one diagram describe every run of code that sends scan to
     each asteroid in a list of any length?
   options:
-    - With a loop fragment around scan, guarded by a condition naming the list
+    - With a loop fragment around scan, whose guard names the list
     - With one scan arrow per asteroid, copied for the longest list you expect
     - With asynchronous scan arrows, so the sender never waits for an asteroid
   correct_index: 0
@@ -125,19 +125,21 @@ practice:
     2: The arrowhead says whether the sender waits. It does not excuse a missing operation.
 transfer:
   question: >-
-    In a sequence diagram of code that calls drone.lowBattery() and recharges the drone only when
-    the answer is true, how should the check and the recharge appear?
+    In a sequence diagram of code that calls drone.lowBattery(), recharges the drone when the
+    answer is true, and otherwise calls drone.report(), how should the check and the two outcomes
+    appear?
   options:
-    - As an alt with lowBattery() in one operand and recharge(5) in the other
-    - As a synchronous lowBattery() with its reply, then recharge(5) inside an opt
-    - As an asynchronous lowBattery(), then recharge(5) with no fragment at all
+    - An asynchronous lowBattery(), then an alt with recharge(5) under [low] and report() under [else]
+    - A synchronous lowBattery() with its reply, then an alt with recharge(5) under [low] and report() under [else]
+    - A synchronous lowBattery() with its reply, then an opt around recharge(5), and report() after the opt
   correct_index: 1
   explanation: >-
-    The caller needs the answer before deciding, so lowBattery() is synchronous, with a reply.
-    Only the recharge is conditional, so an opt guarded by the reply holds it.
+    The caller needs the answer before it chooses, so lowBattery() is synchronous, with a reply.
+    The code does one of two things, so an alt holds them, and its else operand runs when the
+    battery is not low.
   option_feedback:
-    0: The check always happens, so it is not one branch of a choice. Only the recharge depends on the answer.
-    2: The caller needs the answer before it decides, so it waits. Without a fragment, recharge(5) would be sent every time.
+    0: The caller needs the answer before it chooses, so it waits. lowBattery() is synchronous, with a reply.
+    2: After the opt, report() would be sent on every pass. The code calls it only when the battery is not low, so the two outcomes belong in one alt.
 summary:
   questions:
     - question: >-

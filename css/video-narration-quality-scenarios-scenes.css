@@ -1,0 +1,143 @@
+/* Pieces that only one scene module of the Quality attribute scenarios video
+   narration draws (shared pieces: video-narration-quality-scenarios.css;
+   illustrations: video-narration-quality-scenarios-art.css). One section per
+   module, in the lesson's order. */
+
+/* --- quality-scenarios-parts.js: outcome, whole --- */
+/* The first draft of our scenario: a paper card (the same in both modes and
+   in print) whose phrases take their part's paper once the part is named. */
+.qs-draft { position: absolute; box-sizing: border-box; padding: 12px 18px 16px; border-radius: 14px; background: var(--qs-card-paper); color: var(--qs-ink); box-shadow: var(--vn-paper-shadow); }
+.qs-draft-tag { display: inline-block; padding: 2px 12px; border: 2px dashed var(--qs-ink-soft); border-radius: 8px; color: var(--qs-ink-soft); font-size: 20px; font-style: italic; font-weight: 800; line-height: 1.3; }
+.qs-draft-row { margin-top: 12px; }
+.qs-draft-label { display: block; color: var(--qs-ink-soft); font-size: 17px; font-weight: 900; letter-spacing: 0.05em; line-height: 1.2; text-transform: uppercase; }
+.qs-draft-units { display: flex; gap: 14px; align-items: flex-start; margin-top: 4px; }
+.qs-draft-unit { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.qs-draft-phrase { padding: 0 6px; border-radius: 8px; font-size: 28px; font-weight: 800; line-height: 1.3; white-space: nowrap; }
+.qs-draft-phrase.is-named { background: var(--qs-paper); box-shadow: inset 0 -4px var(--qs-edge); }
+/* The narrator's few words about a part wrap within its phrase's column. */
+.qs-draft-why { width: 0; min-width: 100%; color: var(--qs-ink-soft); font-size: 20px; font-weight: 700; line-height: 1.2; }
+/* A bar chart of one hundred requests: its bars are too thin to see one of
+   them, so the slow bar's own outline widens it, in its own color in every
+   theme; and the average's label wraps into the room right of the plot. */
+.qs-parts-average .qs-bar.is-slow { stroke: #b42318; stroke-width: 8; }
+.qs-parts-average .qs-bars-mean-label { width: 92px; white-space: normal; }
+
+/* --- quality-scenarios-qualities.js: faults, changes, smells --- */
+
+/* The running system as a figure: a server rack, on paper in both modes. */
+.qs-server { position: absolute; }
+.qs-server-art { display: block; width: 100%; height: 100%; overflow: visible; }
+.qs-server-body { fill: #e6ebf6; stroke: #1b2340; stroke-width: 2.5; stroke-linejoin: round; }
+.qs-server-slots { fill: none; stroke: #4a5578; stroke-width: 2.5; stroke-linecap: round; }
+.qs-server-lights { fill: #176138; }
+
+/* A narrow scenario for one stimulus: each part's name above its words or an empty dashed place. */
+.qs-split {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--qs-card-paper);
+  color: var(--qs-ink);
+  box-shadow: var(--vn-paper-shadow);
+}
+.qs-split-part { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.qs-split .qs-card-tag .qs-name b { font-size: 20px; }
+.qs-split-words { font-size: 20px; font-weight: 700; line-height: 1.25; }
+.qs-split-empty {
+  box-sizing: border-box;
+  align-self: stretch;
+  padding: 2px 10px;
+  border: 3px dashed #4a5578;
+  border-radius: 8px;
+  color: var(--qs-ink-soft);
+  font-size: 20px;
+  font-style: italic;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.qs-split-empty.is-lit { background: #fff1ad; border-color: #8a5a00; }
+
+/* A short uppercase tag at the end of a scenario card's line: dark ink on its own pale pill, on the card's paper in both modes. */
+.qs-line-tag {
+  display: inline-block;
+  margin-left: 14px;
+  padding: 0 10px;
+  border: 2px solid #1b2340;
+  border-radius: 999px;
+  background: #e6ebf6;
+  color: #1b2340;
+  font-size: 17px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  line-height: 20px;
+  text-transform: uppercase;
+  vertical-align: 2px;
+}
+
+/* --- quality-scenarios-practice.js: use, summary --- */
+
+/* A utility tree's refinement: a label centered in its column. */
+.qs-tree-refinement { box-sizing: border-box; text-align: center; }
+
+/* A rated scenario: a chip over a paper card of ratings, outlined as one leaf when lit. */
+.qs-leaf { position: absolute; border-radius: 12px; }
+.qs-leaf.is-lit { outline: 5px solid var(--vn-lit); outline-offset: 6px; }
+.qs-ratings {
+  box-sizing: border-box;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: var(--qs-card-paper);
+  color: var(--qs-ink);
+  box-shadow: var(--vn-paper-shadow);
+}
+.qs-rating { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 4px 0; font-size: 20px; line-height: 1.2; }
+.qs-rating-label { font-weight: 700; }
+.qs-rating-value { padding: 1px 12px; border: 2px solid #4a5578; border-radius: 999px; font-weight: 900; }
+.qs-rating-value--high { border-color: #1b2340; background: #1b2340; color: #ffffff; }
+.qs-rating-value--medium { background: #e6ebf6; color: var(--qs-ink); }
+
+/* A service level objective over time: measurements under a dashed limit line. */
+.qs-slo { position: absolute; }
+.qs-slo-art { position: absolute; inset: 34px 0 0; width: 100%; height: calc(100% - 34px); overflow: visible; }
+.qs-slo-axis { fill: none; stroke: var(--vn-line); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+.qs-slo-threshold { fill: none; stroke: var(--vn-red-ink); stroke-width: 3; stroke-dasharray: 8 6; vector-effect: non-scaling-stroke; }
+.qs-slo-line { fill: none; stroke: var(--vn-cyan-ink); stroke-width: 4; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.qs-slo-limit { position: absolute; right: 0; top: 0; color: var(--vn-red-ink); font-size: 20px; font-weight: 800; line-height: 1.2; white-space: nowrap; }
+
+/* A rank in a disk before a scenario chip. */
+.qs-rank {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 40px;
+  height: 40px;
+  border: 3px solid var(--vn-gold-ink);
+  border-radius: 50%;
+  background: #1b2340;
+  color: #ffffff;
+  font-size: 22px;
+  font-weight: 900;
+}
+
+/* A part's name on its paper, lit when a check is about it. */
+.qs-part-tag {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 52px;
+  padding: 6px 14px;
+  border: 3px solid var(--qs-edge);
+  border-radius: 10px;
+  background: var(--qs-paper);
+  box-shadow: var(--vn-paper-shadow);
+}
+.qs-part-tag.is-lit { outline: 5px solid var(--vn-lit); outline-offset: 4px; }
+
+/* A speech bubble whose tail points left, to a speaker standing beside it. */
+.sk-speech.qs-speech--left::after { left: -24px; top: 50%; bottom: auto; margin-top: -10px; border: 10px solid transparent; border-right: 16px solid #fdfbf3; }

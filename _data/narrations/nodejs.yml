@@ -1,4 +1,6 @@
 # Edit speech and teaching text here. Visual state lives in ../narration_visuals/nodejs.json.
+# `delivery` and `phrasing` direct the voice only (docs/narration-format.md, "Directing the voice");
+# captions, the reading view, and the notes show `say` as written.
 version: 1
 id: nodejs
 kind: explainer
@@ -21,10 +23,8 @@ speech:
     createServer: create server
     console.log: console dot log
     console.error: console dot error
+    res.end: res dot end
     setTimeout: set timeout
-    node:fs/promises: node colon FS slash promises
-    node:fs: node colon FS
-    node:http: node colon HTTP
     note.txt: note dot text
     utf8: UTF eight
     npm: NPM
@@ -42,22 +42,33 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          How can JavaScript read a file or answer a web request without a browser? It needs a
-          runtime: an environment that executes the language and supplies useful tools. Node.js is
-          that environment for a computer or server. It is not a different programming language.
+          You probably know JavaScript from web pages. So how can it read a file or answer a web
+          request without a browser? It needs a runtime: an environment that executes the language
+          and supplies tools. Node.js is a runtime that runs JavaScript outside the browser, on your
+          computer or a server, not a different language.
+        delivery: warm, welcoming
+        phrasing:
+          "It needs a runtime": "It needs a <stress>runtime</stress>"
+          "not a different language": "<emphasis>not</emphasis> a different language"
+        pause_after: 0.7
         step: Language and runtime
-        note: JavaScript describes the instructions. A runtime executes them.
+        note: JavaScript describes the instructions. A runtime executes them and supplies tools.
         visual: >-
           One JavaScript program connects to two environments. A browser supplies page tools;
           Node.js supplies file and network tools. The program is the same language in both.
       - id: cue-2
         say: >-
-          Inside Node.js, V8 executes your JavaScript. Node adds capabilities such as reading files
-          and accepting network connections. A browser instead provides tools for interacting with a
-          web page. Keep these two ideas separate: JavaScript is the language; the runtime
-          determines which tools your program can use.
+          Inside Node.js, an engine called V8 executes your JavaScript, and Node adds tools that a
+          browser lacks, such as reading files and accepting network connections. So the runtime
+          decides what your program can do. In this lesson, you will learn to follow short Node
+          programs and predict the order of their output.
+        delivery: calm, explaining
+        phrasing:
+          "the runtime decides": "the <stress>runtime</stress> decides"
+          "and predict the order": "and <emphasis>predict</emphasis> the order"
+        pause_after: 0.7
         step: Tools around the language
-        note: V8 executes JavaScript; Node supplies file and network APIs.
+        note: V8 executes JavaScript; Node supplies file and network tools a browser lacks.
         visual: >-
           The Node.js environment is emphasized. Its V8 engine is connected to a file and a network
           endpoint; the browser has a separate web-page surface.
@@ -69,10 +80,15 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          Our first program greets Sam and counts the greeting. Read it from top to bottom. Const
-          gives the text Hello the name greeting; the quotation marks make it a string. Let gives
-          the number zero the name count. We use let because count will change. A const binding
-          cannot be reassigned.
+          First, we need enough JavaScript to follow the examples, starting with a program that
+          greets Sam. Line one uses const to store Hello under the name greeting; the quotation
+          marks make it a string. Line two uses let to store zero under the name count, because
+          count will change, and const would forbid that.
+        delivery: calm, explaining
+        phrasing:
+          "uses let": "uses <stress>let</stress>"
+          "const would forbid": "const would <emphasis>forbid</emphasis>"
+        pause_after: 0.7
         step: Give values names
         note: Quotes make a string. The equals sign assigns a value to a name.
         visual: >-
@@ -80,10 +96,14 @@ scenes:
           Hello and count to the number zero.
       - id: cue-2
         say: >-
-          Next, the arrow creates a function and stores it under the name greet. Name, in
-          parentheses, is a parameter: a name for the input the function will receive. The curly
-          braces enclose its body. We have described the work, but have not run it. Count is still
-          zero.
+          Lines three to six store a function as greet; because of its arrow symbol, it is called an
+          arrow function. The word name in parentheses is a parameter, a placeholder for the input,
+          and the braces hold the body. Defining a function does not run it, so count is still zero.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "is a parameter": "is a <slow>parameter</slow>"
+          "does not run it": "does <stress>not</stress> run it"
+        pause_after: 0.7
         step: Define the work
         note: (name) is the input parameter; { ... } holds the function body.
         visual: >-
@@ -91,9 +111,13 @@ scenes:
           count and output operations, and a Defined, not running status. Count remains zero.
       - id: cue-3
         say: >-
-          The last line calls greet. Parentheses after a function name mean run it, and Sam is the
-          argument we pass in. Inside this call, the parameter name now refers to Sam. Execution
-          moves into the function body.
+          The last line calls greet. Parentheses after a function's name mean: run it now. The
+          string Sam inside them is the argument, the actual input for this call. So during this
+          call, the parameter called name holds Sam, and execution moves into the function's body.
+        delivery: calm, explaining
+        phrasing:
+          "is the argument": "is the <stress>argument</stress>"
+        pause_after: 0.7
         step: Supply an argument
         note: greet("Sam") calls the function; its name parameter receives "Sam".
         visual: >-
@@ -101,10 +125,13 @@ scenes:
           name parameter, showing the concrete value name now holds.
       - id: cue-4
         say: >-
-          Count plus equals one adds one to count, so it becomes one. The console.log call prints
-          the values of greeting and name: Hello Sam. The dot selects log from console; the
-          parentheses supply its inputs. The function then finishes. These ordinary JavaScript steps
-          run in order, one at a time.
+          Inside the body, count plus equals one adds one to count, so count becomes one. Then
+          console.log prints greeting and name: Hello Sam. The dot selects log from console. Notice
+          that every line so far ran in order, and each one finished before the next one began.
+        delivery: calm, explaining
+        phrasing:
+          "each one finished before": "each one <stress>finished</stress> before"
+        pause_after: 0.7
         step: Run the body
         note: count += 1 adds one. console.log prints values to the terminal.
         visual: >-
@@ -118,10 +145,14 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          Now we want to read a file, print its contents, and print Next. Our file, note.txt,
-          contains Hello from disk. Assume it exists and the read succeeds. Require loads Node's
-          built-in file-system module; we name that collection of tools fs. The dot lets us select
-          readFileSync from it.
+          Now let's use one of Node's own tools. This program prints the contents of a file, then
+          the word Next. The file, note.txt, contains Hello from disk, and we assume it exists. Line
+          one uses require to load Node's built-in file-system module, named fs, and line two calls
+          its function readFileSync.
+        delivery: conversational, warm
+        phrasing:
+          "its function readFileSync": "its function <emphasis>readFileSync</emphasis>"
+        pause_after: 0.7
         step: Start with a concrete file
         note: note.txt contains "Hello from disk." Assume the read succeeds.
         visual: >-
@@ -129,10 +160,15 @@ scenes:
           execution and output areas are still empty.
       - id: cue-2
         say: >-
-          Here, readFileSync receives the file name and utf8, which asks Node to decode the bytes as
-          text. This call does not return until the read finishes. During that wait, this JavaScript
-          thread cannot run the next line or another request's handler. That is what blocking means
-          here.
+          Its arguments are the file name and utf8, which asks Node to decode the bytes as text.
+          Sync is short for synchronous. This call does not return until the read finishes.
+          Meanwhile, the one thread that runs your JavaScript waits and can do nothing else. That
+          waiting is called blocking.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "short for synchronous": "short for <slow>synchronous</slow>"
+          "is called blocking": "is called <stress>blocking</stress>"
+        pause_after: 0.7
         step: Wait inside the call
         note: utf8 asks for text. readFileSync returns that text only when ready.
         visual: >-
@@ -140,9 +176,14 @@ scenes:
           separate file-read progress track advances. The output remains empty.
       - id: cue-3
         say: >-
-          When the call returns, text receives Hello from disk. Only now do the two console.log
-          calls run. First the file contents, then Next. The important cost is not just a slow file:
-          other work needing this thread has been unable to make progress during the wait.
+          When the call returns, text holds Hello from disk, and only then do the two console.log
+          calls run. So the output is Hello from disk, then Next. But while the thread waited, no
+          other JavaScript could run. On a server, all the other users' requests would wait.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "no other JavaScript": "<stress>no other JavaScript</stress>"
+          "all the other users'": "<emphasis>all</emphasis> the other users'"
+        pause_after: 0.7
         step: Resume with the result
         note: "Output order: Hello from disk. then Next."
         visual: >-
@@ -156,10 +197,15 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          What if Next could print while the file is being read? This version uses readFile without
-          Sync. The file and encoding stay the same. The new third argument, onFile, is a function
-          to handle the result later. We will define it next. This call starts the operation and
-          returns without the file text.
+          What if Next could print while Node is still reading the file? This version calls
+          readFile, without Sync. Its new third argument, onFile, is a function that handles the
+          result later; we write it in the next scene. This call only starts the read and returns at
+          once, without the text.
+        delivery: conversational, curious
+        phrasing:
+          "without Sync": "<emphasis>without Sync</emphasis>"
+          "returns at once": "returns <stress>at once</stress>"
+        pause_after: 0.7
         step: Register the completion function
         note: The third argument, onFile, is a function to call with the result.
         visual: >-
@@ -167,10 +213,15 @@ scenes:
           function. The JavaScript thread is not locked.
       - id: cue-2
         say: >-
-          JavaScript moves on and prints Next. Node coordinates the file operation using the
-          operating system and a libuv worker pool. Once our current code finishes, the JavaScript
-          thread can run other ready work. The file operation and JavaScript can make progress
-          during the same period.
+          Because readFile returned at once, JavaScript moves on and prints Next while Node is still
+          reading the file. Node does that reading outside your JavaScript, helped by the operating
+          system and worker threads from a library called libuv. When our program reaches its end,
+          the JavaScript thread is free.
+        delivery: calm, explaining
+        phrasing:
+          "and prints Next": "and prints <stress>Next</stress>"
+          "is still reading": "is <emphasis>still</emphasis> reading"
+        pause_after: 0.7
         step: Run the next line
         note: Next prints while the file operation is still pending.
         visual: >-
@@ -178,10 +229,15 @@ scenes:
           thread becomes available for other ready work.
       - id: cue-3
         say: >-
-          When the read completes, onFile becomes ready to run with the result. The event loop
-          coordinates when ready callbacks execute. A ready callback does not interrupt JavaScript
-          already running; it must wait for that code to finish. The ready area here is a simplified
-          view of Node's queues.
+          When the read completes, onFile becomes ready to run. onFile is a callback: a function we
+          hand to other code for that code to call. You might expect it to interrupt your code, but
+          it never does. The event loop, the part of Node that runs ready callbacks, waits until the
+          running code has finished.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "is a callback": "is a <slow>callback</slow>"
+          "but it never does": "but it <stress>never</stress> does"
+        pause_after: 0.7
         step: Completion is ready, not an interruption
         note: The event loop schedules ready callbacks when JavaScript can run them.
         closer_look:
@@ -223,14 +279,20 @@ scenes:
                 that calculation returned. The read overlaps with your code; callbacks still take
                 turns on one thread.
         visual: >-
-          The file has finished. An onFile function token appears in a separate ready area with the
-          file result. It has not entered the JavaScript thread yet.
+          The file has finished. An onFile function token appears with the file result in a
+          separate ready area, a simplified view of Node's queues. It has not entered the
+          JavaScript thread yet.
       - id: cue-4
         say: >-
-          Now the callback runs and prints Hello from disk, after Next. This is concurrency:
-          operations overlap in time. It is not two callbacks running simultaneously on this
-          JavaScript thread. A long calculation still occupies the thread and delays other
-          callbacks, even in a program that uses asynchronous file reads.
+          Now onFile prints Hello from disk, this time after Next. A call like readFile, which
+          starts work now and finishes it later, is called asynchronous. The read and our
+          JavaScript overlap in time, which is concurrency. But JavaScript still runs one function
+          at a time, so a long calculation delays every callback.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "is called asynchronous": "is called <slow>asynchronous</slow>"
+          "one function at a time": "<stress>one function</stress> at a time"
+        pause_after: 0.7
         step: Run the callback with the result
         note: "Output order: Next, then Hello from disk. Same file, different order."
         visual: >-
@@ -244,11 +306,15 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          A callback is a function you pass to other code. This snippet defines onFile to handle
-          either success or failure. Function, followed by a name, parameters, and a body, is
-          another way to define a function. The last line passes onFile to readFile. There are no
-          call parentheses after onFile: we hand over the function, not the result of calling it
-          now.
+          A callback is a function you pass to other code, and that code decides when to call it.
+          Our callback, onFile, is defined with the keyword function, a name, parameters, and a
+          body. The last line passes onFile with no parentheses; with them, onFile would run at
+          once, and readFile would receive what onFile returns.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "with no parentheses": "with <stress>no parentheses</stress>"
+          "would run at once": "would <emphasis>run at once</emphasis>"
+        pause_after: 0.7
         step: Pass the function, not its return value
         note: onFile refers to a function. onFile() would call it immediately.
         visual: >-
@@ -256,10 +322,15 @@ scenes:
           onFile, pass the function, with onFile(), call now.
       - id: cue-2
         say: >-
-          On success, Node calls our function with two arguments: null first, meaning no error, and
-          the file text second. They become the values of error and text. The if statement tests
-          error. Null makes that condition false, so we skip the error block and print Hello from
-          disk.
+          When the read succeeds, Node calls onFile with two arguments: first null, meaning no
+          error, and then the file text. They become the parameters error and text. The if
+          statement tests error, and null counts as false, so we skip the error block and print
+          Hello from disk.
+        delivery: calm, explaining
+        phrasing:
+          "first null": "first <emphasis>null</emphasis>"
+          "null counts as false": "null counts as <stress>false</stress>"
+        pause_after: 0.7
         step: Trace the success path
         note: error is null; text is "Hello from disk." The error branch is skipped.
         visual: >-
@@ -267,10 +338,15 @@ scenes:
           bypasses the error branch and reaches console.log(text).
       - id: cue-3
         say: >-
-          Suppose the file is missing instead. Error now holds an error object, so the condition is
-          true. The console.error call reports the problem. Return exits this callback immediately,
-          before console.log can try to print missing data. Handling failure is part of using an
-          asynchronous result.
+          Now suppose the file is missing. Then error holds an error object, the condition is true,
+          and console.error reports the problem. Return leaves the callback at once, so console.log
+          never prints text that does not exist. Node's callback-based functions all pass the error
+          first, so every callback can check for failure in the same place.
+        delivery: calm, explaining
+        phrasing:
+          "the file is missing": "the file is <stress>missing</stress>"
+          "pass the error first": "pass the error <emphasis>first</emphasis>"
+        pause_after: 0.7
         step: Trace the failure path
         note: Return exits this callback, so it cannot print missing file data.
         visual: >-
@@ -278,10 +354,15 @@ scenes:
           highlighted path reports the error and stops at return; the success output is not reached.
       - id: cue-4
         say: >-
-          We can put the same function directly in the call. The arrow connects the error and text
-          parameters to the body in braces. This changes the notation, not the behavior. Here,
-          readFile calls it later because readFile is asynchronous. A callback is not automatically
-          asynchronous; other functions may call their callbacks immediately.
+          You will often see the same function written inside the call, as an arrow function with
+          the same parameters and body. That changes the notation, not the behavior. And readFile
+          calls it later because readFile is asynchronous, not because it is a callback. Some
+          functions call their callbacks right away, before they return.
+        delivery: calm, explaining
+        phrasing:
+          "the notation, not the behavior": "the <stress>notation</stress>, not the behavior"
+          "not because it is a callback": "<emphasis>not</emphasis> because it is a callback"
+        pause_after: 0.7
         step: Same behavior, inline notation
         note: The arrow function is the third argument. Its parameters and body are unchanged.
         visual: >-
@@ -295,20 +376,30 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          Here is another way to express the same task. We load the promises version of the
-          file-system module. Its readFile returns a promise: an object representing an eventual
-          result or failure. Calling showFile starts our async function. At await, this function
-          suspends until the promise settles; the JavaScript thread can do other work.
+          Newer Node code often avoids passing callbacks. Line one loads the promise version of the
+          file-system module, whose readFile returns a promise: an object that stands for a result,
+          or a failure, that arrives later. Marked async, showFile can pause at the word await. Only
+          showFile waits for the promise, and the thread stays free.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "stands for a result": "<slow>stands for a result</slow>"
+          "Only showFile": "<stress>Only showFile</stress>"
+        pause_after: 0.7
         step: Receive a promise, not the text
-        note: A promise represents an eventual result or failure. It starts pending.
+        note: A promise stands for a result or failure that arrives later. It starts pending.
         visual: >-
           The file read supplies a pending promise. showFile is paused at await, with text not yet
           assigned. A separate JavaScript-thread track remains available.
       - id: cue-2
         say: >-
-          On success, the promise fulfills with Hello from disk. The function can resume: await
-          produces that value, text receives it, and console.log prints it. The later step is
-          written below the read, but it still runs only after the asynchronous result is ready.
+          When the read succeeds, the promise is fulfilled with Hello from disk, and showFile
+          resumes: await produces the value, text receives it, and console.log prints it. So this
+          code looks like the blocking version, top to bottom, but the thread was never blocked.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "looks like the blocking version": "looks like the <stress>blocking</stress> version"
+          "was never blocked": "was <emphasis>never</emphasis> blocked"
+        pause_after: 0.7
         step: Resume with the value
         note: When the promise fulfills, await produces the file text.
         visual: >-
@@ -316,10 +407,14 @@ scenes:
           and the output displays the file contents.
       - id: cue-3
         say: >-
-          On failure, await throws the rejection, and catch receives the error. We report it instead
-          of printing file text. Try and catch keep those two outcomes separate. Notice what async
-          does not do: a long calculation inside showFile still occupies the JavaScript thread.
-          Await is not a command to create another thread.
+          If the read fails, the promise is rejected, await throws the error, and catch reports it.
+          Here, try and catch do the job of the callback's if statement. But notice what async does
+          not do: a long calculation inside showFile still occupies the thread, because await
+          creates no new thread.
+        delivery: calm, explaining
+        phrasing:
+          "creates no new thread": "creates <emphasis>no new thread</emphasis>"
+        pause_after: 0.7
         step: Follow a rejected promise
         note: try and catch handle failure. Async does not move calculations to another thread.
         visual: >-
@@ -333,10 +428,15 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          Let's use a callback to answer a browser. This program loads Node's built-in HTTP module,
-          then creates a server. The createServer call receives an arrow function as its request
-          handler. We are registering what to do later. We have not sent Hello yet, because no
-          request has arrived.
+          Callbacks are also how Node answers a browser. This program loads Node's built-in HTTP
+          module, and createServer receives an arrow function, the request handler, which says what
+          to do when a request comes in. So far, we have only registered it, and nothing is sent
+          until a request arrives.
+        delivery: calm, explaining
+        phrasing:
+          "the request handler": "the <emphasis>request handler</emphasis>"
+          "only registered it": "<stress>only</stress> registered it"
+        pause_after: 0.7
         step: Register the request handler
         note: createServer receives a callback. Registering it does not run its body.
         visual: >-
@@ -344,10 +444,14 @@ scenes:
           body is not executing.
       - id: cue-2
         say: >-
-          Listen makes the server accept connections on port three thousand. Visiting localhost,
-          port three thousand, in a browser sends a request to this server on our computer. Node
-          calls the handler with req, the incoming request, and res, the response object we can use
-          to reply.
+          The last line, listen, makes the server accept connections on port three thousand.
+          Visiting localhost, port three thousand, in a browser sends a request to this server on
+          your own computer. Node then calls the handler with req, which describes the request, and
+          res, which we use to reply.
+        delivery: calm, explaining
+        phrasing:
+          "Node then calls the handler": "Node then <stress>calls</stress> the handler"
+        pause_after: 0.7
         step: Accept a request on port 3000
         note: req describes the incoming request; res is used to build the response.
         visual: >-
@@ -355,9 +459,15 @@ scenes:
           server. The handler receives req and res.
       - id: cue-3
         say: >-
-          Inside the handler, res dot end sends Hello and finishes the response. The browser
-          receives that text. The server remains listening for another request. This is the same
-          pattern again: register a function now, then run it when the relevant event occurs.
+          Inside the handler, res.end sends the text Hello and finishes the response, and the
+          browser shows it. The server keeps listening, so every new request runs the same handler.
+          It is the pattern you saw with readFile: register a function now, and Node runs it when
+          its event happens.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "the same handler": "the <emphasis>same handler</emphasis>"
+          "register a function now": "register a function <stress>now</stress>"
+        pause_after: 0.7
         step: Send and finish the response
         note: res.end("Hello!") sends the text and completes this response.
         visual: >-
@@ -371,10 +481,15 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          A module is reusable code. Node already includes the file-system and HTTP modules; they
-          need no extra installation. Express is an external package. In a project's terminal, npm
-          install express downloads its code into node_modules and records the dependency in
-          package.json. Installing makes the package available to the project.
+          A module is a unit of reusable code. Node includes some, such as the file-system and HTTP
+          modules. Others come in packages that people publish, like Express, for web servers. In
+          the project's terminal, the package manager npm installs it: npm install express downloads
+          Express into node_modules and lists it in package.json as a dependency.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "is a unit of reusable code": "is a <slow>unit of reusable code</slow>"
+          "packages that people publish": "packages that people <stress>publish</stress>"
+        pause_after: 0.7
         step: Add package files to the project
         note: This is a terminal command, not JavaScript.
         visual: >-
@@ -382,10 +497,13 @@ scenes:
           folder. package.json records the dependency. The command is explicitly labelled Terminal.
       - id: cue-2
         say: >-
-          Now, inside a JavaScript file, require loads Express and const stores its exported value
-          under the name express. That line alone does not start a server. These examples use the
-          CommonJS module style. Remember the different jobs: npm installs packages; require loads
-          modules; Node runs your JavaScript program.
+          Then, in a JavaScript file, require loads Express, and const stores what it exports under
+          the name express. That line alone does not start a server. So keep three jobs apart: npm
+          installs a package, require loads a module, and Node runs your program.
+        delivery: calm, explaining
+        phrasing:
+          "three jobs apart": "<emphasis>three jobs</emphasis> apart"
+        pause_after: 0.7
         step: Use the installed code
         note: Loading Express does not itself start a web server.
         visual: >-
@@ -394,27 +512,37 @@ scenes:
   - id: predict
     label: Predict the output
     title: Predict the output
-    takeaway: Finish the current code first. Run the timer callback later.
-    purpose: Test whether scheduling a callback interrupts the current code.
+    takeaway: Ask which code is running now and which callback is only ready.
+    purpose: Decide whether scheduling a callback changes the order of the current code.
     cues:
       - id: cue-1
         say: >-
-          Can you predict this program's output? The first line prints A. The setTimeout call
-          schedules a callback that prints B. Empty parentheses mean the arrow function has no
-          parameters; its short body is the console.log call. Zero requests a zero-delay timer, not
-          an interruption. The last line prints C. What order do you expect, and why?
-        step: Predict before revealing
-        note: A zero-delay timer still schedules its callback for later.
+          Let's end by testing what you have learned. Line one prints A. Line two calls setTimeout,
+          which schedules a callback to run after a delay, here zero milliseconds; the callback
+          prints B. Line three prints C. Take a moment to predict: in what order do A, B, and C
+          appear, and why?
+        delivery: conversational, curious
+        phrasing:
+          "zero milliseconds": "<emphasis>zero</emphasis> milliseconds"
+          "and why?": "and <stress>why</stress>?"
+        prediction: true
         pause_after: 5
+        step: Predict before revealing
+        note: Decide the order of A, B, and C, and the reason for it.
         visual: >-
           The three code lines are visible. A timer holds the callback that prints B. Three output
           slots remain question marks during the prediction pause.
       - id: cue-2
         say: >-
-          The answer is A, C, B. The main code prints A, registers the timer, then prints C. Only
-          after that code finishes can the timer callback print B. Explain the reason, not just the
-          letters: asynchronous work lets us handle a result later while ordinary JavaScript
-          continues running in order.
+          The answer is A, C, B. The program prints A, schedules the timer, and prints C. Even with
+          zero delay, the callback only becomes ready. Like onFile, it waits until the running code
+          has finished, and only then prints B. So a ready callback always waits until the thread is
+          free.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "The answer is A, C, B": "The answer is <stress>A, C, B</stress>"
+          "the thread is free": "the thread is <emphasis>free</emphasis>"
+        pause_after: 0.7
         step: Explain the order
         note: "A, C, B: scheduling the callback is not the same as running it."
         visual: >-
