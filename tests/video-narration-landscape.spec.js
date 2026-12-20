@@ -32,6 +32,8 @@ for (const { width, dark } of [{ width: 320, dark: false }, { width: 390, dark: 
     await player.getByRole('button', { name: 'Mute narration', exact: true }).tap();
     await player.getByRole('button', { name: 'Play lesson', exact: true }).tap();
     await player.getByRole('button', { name: 'Pause narration', exact: true }).tap();
+    // Play started the video in full screen; the header is checked inline.
+    await page.evaluate(() => document.exitFullscreen());
     await expect(player.getByRole('button', { name: 'Play lesson', exact: true })).toBeVisible();
     // A late section remains reachable by keyboard in the horizontal strip.
     await navigation.getByRole('list').first().getByRole('button').last().press('Enter');
@@ -51,8 +53,8 @@ for (const native of [true, false]) {
     const player = lesson(page);
     const header = player.getByRole('region', { name: 'Scene navigation', exact: true });
     await player.getByRole('button', { name: 'Mute narration', exact: true }).tap();
+    // Play starts the video in full screen.
     await player.getByRole('button', { name: 'Play lesson', exact: true }).tap();
-    await player.getByRole('button', { name: 'Enter full screen', exact: true }).tap();
     const exit = player.getByRole('button', { name: 'Exit full screen', exact: true });
     await expect(exit).toBeVisible();
     await expect(header).toBeVisible();

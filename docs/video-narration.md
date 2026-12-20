@@ -120,6 +120,12 @@ scrolling to another player. Scrum pairs its song include
 with `narration="scrum-video"`; the shared lifecycle and fullscreen transitions
 are documented in `docs/narration-format.md`.
 
+Starting playback from the play button, the picture, or K/Space also enters
+full screen: the video narration's section carries `data-fullscreen-on-play`,
+and the shared transport requests full screen inside that click or key press.
+Pausing, or leaving full screen, does not stop or restart anything else; the
+next play enters full screen again. Other narration players play inline.
+
 Full screen keeps a horizontal, two-level roadmap across the top on laptops
 and phones. Each level scrolls sideways when its labels do not fit; it never
 becomes a sidebar or shrinks the text. The inline scene title and task remain

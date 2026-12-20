@@ -399,6 +399,10 @@ shares its modules. Rules that came from review:
   artwork layer (`.sk-body`, 91%). Name a narrower topic for a cue range when
   a scene changes subject, and draw every piece in the body, never in the
   strip.
+- **Play starts full screen.** `_includes/video-narration.html` marks the
+  section `data-fullscreen-on-play`, so `js/narration-transport.js` requests
+  full screen in the same click or key press that starts playback (a browser
+  refuses it later). Pattern, explainer, and case-study players stay inline.
 - While a knowledge check is open, the control bar steps aside so the quiz
   has the room; the quiz's own buttons continue the narration, and Esc still
   leaves full screen.
