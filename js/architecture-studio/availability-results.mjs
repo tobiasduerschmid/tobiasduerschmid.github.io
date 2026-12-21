@@ -63,10 +63,22 @@ export function watchRows(result, inspection) {
 }
 
 /** The share of the window with at least one copy serving, from the pool whose copies make up `reference`. */
-function anyServing(result, inspection, reference) {
-  const pool = (result.simulated.pools ?? []).find(entry =>
+function poolOf(result, inspection, reference) {
+  return (result.simulated.pools ?? []).find(entry =>
     entry.members.length && entry.members.every(member => authoredReference(inspection, member) === reference));
+}
+
+function anyServing(result, inspection, reference) {
+  const pool = poolOf(result, inspection, reference);
   return pool ? estimate(pool.anyServing) : null;
+}
+
+/** A pool with a warm spare: how many of its copies stand by, and its takeovers. Nothing for any other component. */
+function spareFacts(result, inspection, reference, members) {
+  const spares = poolOf(result, inspection, reference)?.spares;
+  if (!spares) return {};
+  const standby = new Set((inspection.model?.instances ?? []).flatMap(instance => instance.standby ? [instance.id] : []));
+  return { spareCount: members.filter(member => standby.has(member.id)).length, spares };
 }
 
 /**
@@ -93,6 +105,7 @@ export function availabilityRows(result, inspection) {
       unnecessaryRestarts: sum(failing, member => member.availability.unnecessaryRestarts),
       rejectedDown: sum(members, member => member.rejectedBy?.componentDown),
       watchdogs: unique(watchers.filter(watch => watch.component === reference).map(watch => watch.watchdog)),
+      ...spareFacts(result, inspection, reference, members),
     }];
   });
 }

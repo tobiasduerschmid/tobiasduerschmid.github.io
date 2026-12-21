@@ -62,3 +62,34 @@ test('only blocking cycles are forbidden', async () => {
   model.connections[1].mode = 'queue';
   assert.deepEqual(api.validateModel(model), []);
 });
+
+test('a host\'s scheduling and a workload\'s priority are checked', async () => {
+  const { api, model } = await draft();
+  const priorityIssue = [{ path: 'workloads[0].priority', message: 'Enter a whole number from 0 to 9.' }];
+  model.hosts[0].scheduling = 'fifo';
+  assert.deepEqual(api.validateModel(model), [
+    { path: 'hosts[0].scheduling', message: 'Choose first come, first served, fixed priority or earliest deadline first.' },
+  ]);
+  model.hosts[0].scheduling = 'deadline';
+  for (const priority of [10, 1.5]) {
+    model.workloads[0].priority = priority;
+    assert.deepEqual(api.validateModel(model), priorityIssue, `priority ${priority}`);
+  }
+  model.workloads[0].priority = 9;
+  assert.deepEqual(api.validateModel(model), []);
+});
+
+test('a host\'s outages are checked', async () => {
+  const { api, model } = await draft();
+  const issuesFor = outages => {
+    model.hosts[0].outages = outages;
+    return api.validateModel(model);
+  };
+  assert.deepEqual(issuesFor([{ atMs: -1, forMs: 5 }]).map(issue => issue.path), ['hosts[0].outages[0].atMs']);
+  assert.deepEqual(issuesFor([{ atMs: 0, forMs: 0 }]).map(issue => issue.path), ['hosts[0].outages[0].forMs']);
+  assert.deepEqual(issuesFor([{ atMs: 0, forMs: 10 }, { atMs: 5, forMs: 10 }]),
+    [{ path: 'hosts[0].outages[1]', message: 'Outages of one host must not overlap.' }]);
+  assert.deepEqual(issuesFor(Array.from({ length: 17 }, (_, index) => ({ atMs: index * 10, forMs: 5 }))).map(issue => issue.message),
+    ['Enter a list with at most 16 items.']);
+  assert.deepEqual(issuesFor([{ atMs: 0, forMs: 10 }, { atMs: 10, forMs: 5 }]), [], 'touching outages are allowed');
+});

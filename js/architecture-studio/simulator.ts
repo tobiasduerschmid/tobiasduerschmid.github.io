@@ -22,6 +22,9 @@ import { scenarioDeadlines } from './scenario-checks.mjs';
 import { ObservationMeasurements, ObservationRun } from './observation-measurements.ts';
 import { appendExecutionMessage, ExecutionRecorder } from './execution-sequences.ts';
 import { availabilityTimeline, AvailabilityMeasurements, ComponentLifecycle, PoolServing } from './component-lifecycle.ts';
+import { compareWaiting, offeredIndex } from './lane-scheduling.ts';
+import { SpareMeasurements, StandbyPool } from './standby-pool.ts';
+import type { Waiting } from './lane-scheduling.ts';
 import type { RestartOutcome } from './component-lifecycle.ts';
 
 export { analyzeExact } from './statistics.ts';
@@ -129,7 +132,12 @@ class ObservationWindow {
 }
 
 class HostRuntime {
+  /** Whether the host is up: its random failure process is up and no outage at a set time holds it down. */
   up = true;
+  /** The state of the random failure process, which keeps running and drawing during an outage at a set time. */
+  randomUp = true;
+  /** Inside an outage at a set time. */
+  plannedDown = false;
   busy = 0;
   energyJ = 0;
   observedWindowEnergyJ = 0;
@@ -270,6 +278,10 @@ class ControllerRuntime {
     return this.bindings.map(binding => {
       const id = binding.link.to;
       const weight = weights[id] ?? 1;
+      // A warm spare standing by is never a target, whatever the telemetry reports.
+      if (binding.target.lifecycle.standingBy) {
+        return { id, eligible: false, queueLength: null, weight, ...(explain && { observation: { kind: 'standing-by' as const } }) };
+      }
       if (telemetry.kind === 'blind') {
         return { id, eligible: true, queueLength: null, weight, ...(explain && { observation: { kind: 'blind' } }) };
       }
@@ -380,6 +392,11 @@ type Packet = {
   sequence?: ExecutionSample;
 };
 
+/** A host's outages at a set time that begin before the horizon. */
+function outagesBefore(host: Host, horizonMs: number): NonNullable<Host['outages']> {
+  return (host.outages ?? []).filter(outage => outage.atMs < horizonMs);
+}
+
 /** Monitoring work: it runs ordinary handlers but is never counted for a workload or in the request statistics. */
 function isSystemWork(packet: Packet): boolean {
   return packet.workload === undefined;
@@ -387,12 +404,12 @@ function isSystemWork(packet: Packet): boolean {
 
 type Invocation = { id: string; parent: string | null; createdAt: Ticks; definition?: string; packet: Packet; call?: CallTicket<ConnectorItem> };
 
-type Job = {
+/** An admitted input. Its `Waiting` fields are what a host's scheduling policy ranks it by. */
+type Job = Waiting & {
   instance: InstanceRuntime;
   input: Input;
   address: string;
   invocation: Invocation;
-  order: number;
   admittedAt: Ticks;
   startedAt?: Ticks;
   /** Processing time of the chosen outcome, set when service finishes. */
@@ -402,7 +419,7 @@ type Job = {
   /** Time this job spent held, by cause. */
   blockedBy?: Map<string, Ticks>;
   /** A matched reply resuming its caller: it bypasses the waiting-capacity check and runs before queued arrivals. */
-  continuation?: boolean;
+  continuation: boolean;
   settle?: (status: TerminalStatus) => void;
   phase: 'waiting' | 'processing' | 'emitting' | 'finished';
 };
@@ -620,18 +637,28 @@ function replicaGroups(instances: readonly Instance[], origins: InstanceOrigins 
 /** A replicated component that can fail and its copies: the share of the window in which at least one served. */
 class PoolMeasurements {
   readonly anyServing = new Samples();
+  /** Present when a member is a warm spare. */
+  readonly spares: SpareMeasurements | null;
 
-  constructor(readonly members: readonly string[]) {}
+  constructor(readonly members: readonly string[], readonly standby: ReadonlySet<string>) {
+    this.spares = members.some(member => standby.has(member)) ? new SpareMeasurements() : null;
+  }
 
   summary(sampling: Sampling): SimulatedPool {
-    return { members: [...this.members], anyServing: this.anyServing.interval(sampling, probabilityBounds) };
+    return { members: [...this.members], anyServing: this.anyServing.interval(sampling, probabilityBounds),
+      ...(this.spares && { spares: this.spares.summary() }) };
   }
 }
 
 class Measurements {
   energy = new Samples();
   observedWindowEnergy = new Samples();
-  hosts: Map<string, { energy: Samples; windowEnergy: Samples; availability: Samples; utilization: Samples }>;
+  hosts: Map<string, {
+    energy: Samples; windowEnergy: Samples; availability: Samples; utilization: Samples;
+    /** Starts ahead of an earlier admitted job, over all runs (`countReordering`). */
+    reordered: number;
+    scheduling: Host['scheduling'];
+  }>;
   instances: Map<string, InstanceMeasurements>;
   connectors: Map<string, ConnectorMeasurements>;
   workloads: Map<string, WorkloadMeasurements>;
@@ -644,17 +671,20 @@ class Measurements {
     origins: InstanceOrigins | undefined) {
     this.hosts = new Map(model.hosts.map(host => [host.id, {
       energy: new Samples(), windowEnergy: new Samples(), availability: new Samples(), utilization: new Samples(),
+      reordered: 0, scheduling: host.scheduling,
     }]));
-    const failingHosts = new Set(model.hosts.flatMap(host => host.mttfMs === null ? [] : [host.id]));
+    const failingHosts = new Set(model.hosts.flatMap(host =>
+      host.mttfMs === null && outagesBefore(host, model.experiment.horizonMs).length === 0 ? [] : [host.id]));
     const watched = plans.flatMap(plan => plan.watched);
     const pinged = new Set(watched.flatMap(legs => legs.ping ? [legs.component] : []));
     const restarted = new Set(watched.map(legs => legs.component));
     this.instances = new Map(model.instances.map(instance => [instance.id,
       new InstanceMeasurements(canCrash(instance) || failingHosts.has(instance.host) || restarted.has(instance.id), pinged.has(instance.id))]));
     this.watchdogs = watchdogMeasurements(plans, plans.length ? monitoringExpectations(model, namedConnectors) : []);
+    const standbyMembers = new Set(model.instances.flatMap(instance => instance.standby ? [instance.id] : []));
     this.pools = replicaGroups(model.instances, origins)
       .filter(members => members.some(id => this.instances.get(id)!.reportsAvailability))
-      .map(members => new PoolMeasurements(members));
+      .map(members => new PoolMeasurements(members, standbyMembers));
     this.connectors = new Map(namedConnectors.map(connector => [connector.reference,
       new ConnectorMeasurements(connector.elements)]));
     this.workloads = new Map(model.workloads.map(workload => [workload.id, new WorkloadMeasurements(workload, model.review)]));
@@ -696,6 +726,9 @@ class Measurements {
         id, energyJ: metrics.energy.interval(sampling), observedWindowEnergyJ: metrics.windowEnergy.interval(sampling),
         availability: metrics.availability.interval(sampling, probabilityBounds),
         utilization: metrics.utilization.interval(sampling, probabilityBounds),
+        ...(metrics.scheduling !== undefined && metrics.scheduling !== 'arrival' && {
+          scheduling: metrics.scheduling, reordered: metrics.reordered,
+        }),
       })),
       instances: Array.from(this.instances, ([id, metrics]) => metrics.summary(id, sampling)),
       connectors: Array.from(this.connectors, ([id, metrics]) => metrics.summary(id)),
@@ -724,6 +757,8 @@ class SimulationRun {
   private readonly instances = new Map<string, InstanceRuntime>();
   /** The pools of replicated components, whose members' life cycles report to them. */
   private readonly pools: PoolServing[] = [];
+  /** The pool with a warm spare of each of its members. */
+  private readonly standbyPools = new Map<string, StandbyPool>();
   private readonly controllers = new Map<string, ControllerRuntime>();
   private readonly departures = new Map<string, ConnectorSender<Invocation>>();
   /** Connectors waiting for room at a receiver, by the receiver's host. */
@@ -763,7 +798,7 @@ class SimulationRun {
     for (const host of model.hosts) this.hosts.set(host.id, new HostRuntime(host, randomFor(`host:${host.id}`), this.window));
     const poolOf = new Map<string, PoolServing>();
     for (const pool of options.measurements.pools) {
-      const serving = new PoolServing(pool.members.length, this.window, pool.anyServing);
+      const serving = new PoolServing(pool.members.filter(member => !pool.standby.has(member)).length, this.window, pool.anyServing);
       this.pools.push(serving);
       for (const member of pool.members) poolOf.set(member, serving);
     }
@@ -771,9 +806,14 @@ class SimulationRun {
       const component = this.topology.types.get(instance.type)!;
       const origin = randomOrigin(instance);
       const lifecycle = new ComponentLifecycle(options.measurements.instances.get(instance.id)!.availability, this.window,
-        { timeline: options.replication === 0, pool: poolOf.get(instance.id) });
+        { timeline: options.replication === 0, pool: poolOf.get(instance.id), standby: instance.standby === true });
       this.instances.set(instance.id, new InstanceRuntime(instance, component, this.hosts.get(instance.host)!, randomFor(`instance:${origin}`),
         lifecycle, randomFor(`crash:${origin}`)));
+    }
+    for (const pool of options.measurements.pools) {
+      if (!pool.spares) continue;
+      const standbyPool = new StandbyPool(pool.members.map(member => this.instances.get(member)!), pool.spares, time => this.window.contains(time));
+      for (const member of pool.members) this.standbyPools.set(member, standbyPool);
     }
     for (const controller of options.controllers) {
       const links = this.topology.connections.get(controller.output)!;
@@ -807,8 +847,13 @@ class SimulationRun {
   }
 
   run(): void {
-    for (const host of this.hosts.values()) this.scheduleHostTransition(host);
-    for (const instance of this.instances.values()) this.beginServing(instance);
+    for (const host of this.hosts.values()) {
+      this.scheduleHostTransition(host);
+      this.scheduleOutages(host);
+    }
+    for (const instance of this.instances.values()) {
+      if (instance.serving) this.beginServing(instance);
+    }
     for (const controller of this.controllers.values()) {
       if (controller.definition.telemetry.kind === 'sampled') this.scheduleTelemetry(controller, 0);
     }
@@ -835,7 +880,11 @@ class SimulationRun {
       const timeline = instance.lifecycle.timeline();
       return timeline && (reports || role === 'watchdog') ? [{ id: instance.definition.id, role, ...timeline }] : [];
     });
-    return rows.length > 0 ? availabilityTimeline(milliseconds(this.horizon), rows, this.marks ?? undefined) : undefined;
+    if (rows.length === 0) return undefined;
+    const horizonMs = milliseconds(this.horizon);
+    const outages = Array.from(this.hosts.values()).flatMap(({ definition }) => outagesBefore(definition, horizonMs)
+      .map(({ atMs, forMs }) => ({ host: definition.id, fromMs: atMs, toMs: Math.min(atMs + forMs, horizonMs) })));
+    return { ...availabilityTimeline(horizonMs, rows, this.marks ?? undefined), ...(outages.length > 0 && { outages }) };
   }
 
   /**
@@ -857,6 +906,32 @@ class SimulationRun {
     this.startInstance(instance);
     this.updateReadiness();
     return outcome;
+  }
+
+  /**
+   * A watchdog suspects `id`: in a pool with a warm spare, the spare that the pool chooses takes over. The suspected
+   * member goes off duty and, if it still served, stops at once; the spare starts and serves after its startup time.
+   */
+  private takeOverFrom(id: string, watchdog: string): void {
+    const spareId = this.standbyPools.get(id)?.suspected(id, this.now);
+    if (!spareId) return;
+    const replaced = this.instances.get(id)!;
+    const spare = this.instances.get(spareId)!;
+    const wasServing = replaced.serving;
+    replaced.lifecycle.standBy(this.now);
+    if (wasServing) {
+      const { host } = replaced;
+      host.advanceTo(this.now);
+      if (replaced.active?.phase === 'processing') host.busy -= 1;
+      this.stopInstance(replaced, 'A warm spare took over before the job settled');
+      this.startAvailable(host);
+    }
+    this.record('Spare takes over', spareId, `Takes over from ${id}`);
+    spare.lifecycle.takeOver(this.now, spare.startup);
+    this.marks?.add({ timeMs: milliseconds(this.now), watchdog, component: spareId, kind: 'takeover' });
+    this.watchdogs?.tookOver(spareId);
+    this.startInstance(spare);
+    this.updateReadiness();
   }
 
   private schedule(time: Ticks, priority: EventPriority, callback: () => void): void {
@@ -917,9 +992,27 @@ class SimulationRun {
   }
 
   private scheduleHostTransition(host: HostRuntime): void {
-    const delay = host.up ? host.definition.mttfMs : host.definition.mttrMs;
+    const delay = host.randomUp ? host.definition.mttfMs : host.definition.mttrMs;
     if (delay === null) return;
-    this.schedule(this.now + exponential(delay, host.random), EventPriority.HostState, () => this.changeHostState(host));
+    this.schedule(this.now + exponential(delay, host.random), EventPriority.HostState, () => {
+      host.randomUp = !host.randomUp;
+      this.setHostUp(host, 'random');
+      this.scheduleHostTransition(host);
+    });
+  }
+
+  /** The host's outages at a set time: it goes down at each start and comes back, if its random process is up, at each end. */
+  private scheduleOutages(host: HostRuntime): void {
+    for (const { atMs, forMs } of host.definition.outages ?? []) {
+      this.schedule(ticks(atMs), EventPriority.HostState, () => {
+        host.plannedDown = true;
+        this.setHostUp(host, 'outage-begins');
+      });
+      this.schedule(ticks(atMs) + ticks(forMs), EventPriority.HostState, () => {
+        host.plannedDown = false;
+        this.setHostUp(host, 'outage-ends');
+      });
+    }
   }
 
   private scheduleTelemetry(controller: ControllerRuntime, time: Ticks): void {
@@ -941,11 +1034,19 @@ class SimulationRun {
     });
   }
 
-  /** A host fails or is repaired. Its components stop with it, and start again when it is repaired. */
-  private changeHostState(host: HostRuntime): void {
+  /**
+   * The host fails or is repaired when its random process or an outage at a set time changes whether it is up. Its
+   * components stop with it, and start again when it is repaired. A change that leaves it as it was does nothing.
+   */
+  private setHostUp(host: HostRuntime, cause: 'random' | 'outage-begins' | 'outage-ends'): void {
+    const up = host.randomUp && !host.plannedDown;
+    if (up === host.up) return;
     host.advanceTo(this.now);
-    host.up = !host.up;
-    this.record(host.up ? 'Host repaired' : 'Host failed', host.definition.id, host.up ? 'Host is available' : 'Host is unavailable');
+    host.up = up;
+    const detail = cause === 'random'
+      ? (host.up ? 'Host is available' : 'Host is unavailable')
+      : `An outage at a set time ${cause === 'outage-begins' ? 'begins' : 'ends'}`;
+    this.record(host.up ? 'Host repaired' : 'Host failed', host.definition.id, detail);
     if (!host.up) {
       host.busy = 0;
       for (const instance of host.instances) {
@@ -962,12 +1063,12 @@ class SimulationRun {
       this.notifyConnectorBuffers(host);
     }
     this.updateReadiness();
-    this.scheduleHostTransition(host);
   }
 
   /** The component began serving: at time 0, at the end of its startup, or at once on a start that needs no startup. */
   private beginServing(instance: InstanceRuntime): void {
     this.watchdogs?.began(instance.definition.id);
+    this.standbyPools.get(instance.definition.id)?.served(instance.definition.id, this.now);
     if (!canCrash(instance.definition)) return;
     const epoch = instance.lifecycle.epoch;
     this.schedule(this.now + exponential(instance.definition.mttfMs!, instance.crashRandom), EventPriority.HostState, () => {
@@ -978,6 +1079,8 @@ class SimulationRun {
   /** After a restart or a host repair: serve now when the component needs no startup, else after its startup time. */
   private startInstance(instance: InstanceRuntime): void {
     const { lifecycle } = instance;
+    // A member off duty that came back stands by; it starts only when it takes over.
+    if (lifecycle.standingBy) return;
     if (lifecycle.serving) {
       this.beginServing(instance);
       return;
@@ -1110,7 +1213,11 @@ class SimulationRun {
       settle?.('rejected');
       return false;
     }
-    const job: Job = { input, instance, invocation, address, settle, order: this.admitted++, admittedAt: this.now, continuation, phase: 'waiting' };
+    const { packet } = invocation;
+    const job: Job = {
+      input, instance, invocation, address, settle, order: this.admitted++, admittedAt: this.now, continuation, phase: 'waiting',
+      system: isSystemWork(packet), priority: packet.workload?.definition.priority ?? 0, deadline: packet.deadline,
+    };
     instance.enqueue(job);
     this.beginWork(invocation.packet);
     const measured = this.windowed(instance, invocation);
@@ -1130,22 +1237,48 @@ class SimulationRun {
     this.record('Rejected', address, reason, invocation, 'rejected');
   }
 
+  /**
+   * Fill the host's free lanes. Each idle instance offers the job its host's policy picks from its queue, and the lane
+   * takes the offer that goes first: under first come, first served the oldest admitted job.
+   */
   private startAvailable(host: HostRuntime): void {
+    const policy = host.definition.scheduling ?? 'arrival';
     while (host.up && host.busy < host.definition.slots) {
-      let oldest: Job | undefined;
+      let chosen: Job | undefined;
+      let chosenIndex = 0;
+      let earliestOffered = Infinity;
       for (const instance of host.instances) {
-        const next = instance.queue[0];
-        if (!instance.active && next && (!oldest || next.order < oldest.order)) oldest = next;
+        if (instance.active || instance.queue.length === 0) continue;
+        const index = offeredIndex(policy, instance.queue);
+        const next = instance.queue[index];
+        earliestOffered = Math.min(earliestOffered, next.order);
+        const goesFirst = !chosen || (policy === 'arrival' ? next.order < chosen.order : compareWaiting(policy, next, chosen) < 0);
+        if (goesFirst) {
+          chosen = next;
+          chosenIndex = index;
+        }
       }
-      if (!oldest) break;
-      this.startService(oldest);
+      if (!chosen) break;
+      if (policy !== 'arrival') this.countReordering(host, chosen, earliestOffered);
+      this.startService(chosen, chosenIndex);
     }
     this.notifyConnectorBuffers(host);
   }
 
-  private startService(job: Job): void {
+  /**
+   * Count a start of an observed request's job ahead of a job admitted earlier: one another instance offered, or one
+   * waiting in the same queue. A reply resuming its caller is not counted, because it goes first under every policy.
+   */
+  private countReordering(host: HostRuntime, job: Job, earliestOffered: number): void {
+    if (job.continuation || !job.invocation.packet.cohort) return;
+    if (earliestOffered < job.order || job.instance.queue.some(waiting => waiting.order < job.order)) {
+      this.options.measurements.hosts.get(host.definition.id)!.reordered += 1;
+    }
+  }
+
+  private startService(job: Job, index: number): void {
     const { instance, input, invocation } = job;
-    instance.queue.shift();
+    instance.queue.splice(index, 1);
     const requestClass = invocation.packet.workload?.definition.requestClass;
     const guard = input.guards.find(candidate =>
       (candidate.state === undefined || candidate.state === instance.state)
@@ -1393,11 +1526,13 @@ class SimulationRun {
       condition: id => {
         const instance = this.instances.get(id)!;
         if (instance.serving) return { state: 'serving' };
+        if (instance.lifecycle.standingBy) return { state: 'standing-by' };
         const since = instance.lifecycle.crashedAt;
         return since === null ? { state: 'unavailable' } : { state: 'crashed', since };
       },
       startupOf: id => this.instances.get(id)!.startup,
       restart: id => this.restartInstance(id),
+      suspected: (id, watchdog) => this.takeOverFrom(id, watchdog),
       carry: (source, target, delayMs, arrive, onLink) => {
         const { event } = ports.get(source)!;
         const carry = () => this.carryMonitoring(source, target, event, arrive, onLink);

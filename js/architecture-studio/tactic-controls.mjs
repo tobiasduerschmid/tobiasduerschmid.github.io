@@ -44,12 +44,20 @@ export function renderTacticFields(target, inspection, application, onChange) {
       label: 'replica', initial: request.replicas, onChange,
       createDefault: () => ({ id: '', host: '' }),
       make(group, replica) {
+        const spare = document.createElement('input');
+        spare.type = 'checkbox';
+        spare.checked = replica.standby === true;
         const row = {
           id: textField('Replica ID', replica.id),
           host: selectField('Replica host', model.hosts.map(host => choice(host.id)), replica.host),
+          standby: wrapField('Warm spare', spare, () => spare.checked),
         };
         group.append(fieldGrid(row));
-        return { read: () => readFields(row) };
+        // A warm spare is marked `standby: true`; a replica that serves from the start has no mark.
+        return { read: () => {
+          const { standby, ...placement } = readFields(row);
+          return standby ? { ...placement, standby: true } : placement;
+        } };
       },
     });
   } else {

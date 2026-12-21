@@ -3,6 +3,7 @@ import { wrapField } from './editor-forms.mjs';
 import { renderExecutionSequences } from './editor-sequences.mjs';
 import { element, interval, number, percent, table } from './editor-result-format.mjs';
 import { renderResultSummary } from './editor-results-summary.mjs';
+import { schedulingLabels } from './scheduling-labels.mjs';
 
 export { number, percent, table };
 
@@ -81,7 +82,8 @@ function overview(result) {
   return list;
 }
 
-function exactAnalysis(exact) {
+/** `outages`: the hosts' outages at a set time in the first run, which the exact laws leave out. */
+function exactAnalysis(exact, outages) {
   const contents = [element('h3', 'Exact model calculations')];
   if (exact.handlers.length) {
     contents.push(table('Exact handler durations', ['Component input', 'Guard state', 'Request class', ...durationColumns, 'Variance (ms²)'],
@@ -91,9 +93,11 @@ function exactAnalysis(exact) {
     contents.push(table('Exact host reliability', ['Host', 'Long-run availability', 'Mean time to failure (ms)', 'Mean time to repair (ms)', 'Survival through horizon'],
       exact.hosts.map(host => [host.id, percent(host.availability), number(host.mttfMs), number(host.mttrMs), percent(host.survival)])));
   }
+  if (outages?.length) contents.push(element('p', 'The exact laws leave out outages at a set time; the simulated results include them.'));
   if (exact.services?.length) {
     const statuses = { calculated: 'Calculated', 'exceeds-state-limit': 'Exceeds state limit', 'numerically-ill-conditioned': 'Numerically ill-conditioned',
-      'covers-host-failures-only': 'Unavailable: exact laws cover host failures only' };
+      'covers-host-failures-only': 'Unavailable: exact laws cover host failures only',
+      'warm-spare': 'Unavailable: exact laws do not cover a warm spare’s takeover' };
     contents.push(table('Exact service readiness laws', ['Workload', 'Long-run readiness', 'Mean time to first outage (ms)', 'Mean time to restore readiness (ms)', 'Calculation status'],
       exact.services.map(service => [service.id, percent(service.availability), number(service.mttfMs), number(service.mttrMs), statuses[service.status] ?? service.status])));
   }
@@ -137,8 +141,7 @@ function simulatedAnalysis(simulated) {
     ...workloadTables(simulated.workloads),
     ...network,
     element('p', 'Readiness measures structural reachability through hosts that are up. Mission reliability estimates the chance of remaining ready through the run. Time to first failure is limited to the horizon. The mean outage length uses completed outages.'),
-    table('Simulated host metrics', ['Host', 'Mean observed availability', 'Mean lane utilization', 'Mean energy over run (J)', 'Mean energy in observation window (J)'],
-      simulated.hosts.map(host => [host.id, interval(host.availability, percent), interval(host.utilization, percent), interval(host.energyJ), interval(host.observedWindowEnergyJ)])),
+    hostTable(simulated.hosts),
     table('Simulated instance execution', ['Instance', 'Completed services', ...observedDurationColumns],
       simulated.instances.map(instance => [instance.id, number(instance.execution.n), ...observedDurations(instance.execution)])),
     table('Simulated instance waiting', ['Instance', 'Jobs started', ...observedDurationColumns],
@@ -149,6 +152,20 @@ function simulatedAnalysis(simulated) {
       simulated.instances.map(({ id, rejectedBy }) => [id, number(rejectedBy.queueFull), number(rejectedBy.hostDown), number(rejectedBy.componentDown), number(rejectedBy.noHandler)])),
     ...connectorTable(simulated.connectors),
   ];
+}
+
+/**
+ * Simulated host metrics. A host that does not schedule first come, first served reports its policy and how many jobs
+ * it started ahead of an earlier arrival; those columns appear only when some host does.
+ */
+function hostTable(hosts) {
+  const scheduled = hosts.some(host => host.scheduling !== undefined);
+  const columns = ['Host', 'Mean observed availability', 'Mean lane utilization', 'Mean energy over run (J)', 'Mean energy in observation window (J)'];
+  return table('Simulated host metrics', scheduled ? [...columns, 'Scheduling', 'Started ahead of an earlier arrival'] : columns,
+    hosts.map(host => [
+      host.id, interval(host.availability, percent), interval(host.utilization, percent), interval(host.energyJ), interval(host.observedWindowEnergyJ),
+      ...(scheduled ? [schedulingLabels[host.scheduling ?? 'arrival'], number(host.reordered ?? 0)] : []),
+    ]));
 }
 
 function connectorTable(connectors) {
@@ -340,7 +357,7 @@ export function renderStudioResults(container, result, context = {}) {
   const sequences = result.executionSequences && renderExecutionSequences(result.executionSequences, result.experiment.seed, context);
   const summary = renderResultSummary(result, { ...context, workloadExecutions: sequences?.workloadExecutions });
   const measurements = allMeasurements(container, [overview(result), ...milestoneAnalysis(result.simulated.workloads),
-    ...exactAnalysis(result.exact), ...simulatedAnalysis(result.simulated), ...styles]);
+    ...exactAnalysis(result.exact, result.availabilityTimeline?.outages), ...simulatedAnalysis(result.simulated), ...styles]);
   container.replaceChildren(...summary, ...(sequences ? [sequences.section] : []), measurements, traceView(result, context));
 }
 

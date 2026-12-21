@@ -201,8 +201,8 @@ function checkAssemblySource(model) {
 var AssemblyModelError = class extends Error {
   issues;
   constructor(issues) {
-    const [first] = issues;
-    super(`${first.path}: ${first.message}`);
+    const [first2] = issues;
+    super(`${first2.path}: ${first2.message}`);
     this.name = "AssemblyModelError";
     this.issues = issues;
   }
@@ -1281,7 +1281,13 @@ var style = mapped(styleFields, ({ simpleScope, scope, roles, ...value }, note, 
   ...Array.isArray(scope) ? { simpleScope: scope } : { scope },
   roles: Object.entries(roles).map(([role3, members2]) => ({ role: role3, members: members2 }))
 }));
-var replica = record([id(), "On", id("host", "physicalHost")]);
+var replicaSignature = [id(), "On", id("host", "physicalHost")];
+var spareReplica = record(replicaSignature, [property("Standby", "standby", alternatives(true))], { optionalBody: true });
+var plainReplica = record(replicaSignature);
+var replica = {
+  ...spareReplica,
+  write: (name, value) => (value.standby === void 0 ? plainReplica : spareReplica).write(name, value)
+};
 var tacticFields = {
   "increase-waiting-capacity": [property("Instance", "instanceId", symbolReference("instancePath"), required3), property("Capacity", "capacity", number, required3)],
   "replicate-and-distribute": [
@@ -1330,14 +1336,17 @@ var systemStructure = [
 var required4 = { required: true };
 var many4 = { required: true, repeat: true };
 var repeat2 = (empty) => ({ repeat: true, empty });
+var outage = record(["At", ["atMs", milliseconds], "For", ["forMs", milliseconds]]);
 var host = record([id()], [
   property("Lanes", "slots", number, required4),
+  property("Scheduling", "scheduling", alternatives("arrival", "priority", "deadline")),
   property("MeanFailure", "mttfMs", nullable(milliseconds, "never"), required4),
   property("MeanRepair", "mttrMs", nullable(milliseconds, "never"), required4),
   property("IdlePower", "idleW", watts, required4),
   property("ActivePower", "activeW", watts, required4),
   property("DownPower", "downW", watts, required4),
-  property("Site", "site", symbolReference("site"))
+  property("Site", "site", symbolReference("site")),
+  slot("Outage", "outages", outage, repeat2("Outages"))
 ]);
 var placement = record([id("instance", "instance"), "To", id("host", "host")]);
 var roleBinding = record([id("memberRole", "memberHostRole"), "To", id("host", "host")]);
@@ -1398,6 +1407,7 @@ var workload = record([id()], [
   property("Completion", "completion", symbolReference("outputEndpoint"), required4),
   property("Schedule", "schedule", alternatives("once", "periodic", "poisson"), required4),
   property("RequestClass", "requestClass", symbolReference("requestClass")),
+  property("Priority", "priority", number),
   property("Start", "startMs", milliseconds, required4),
   property("Interval", "intervalMs", nullable(milliseconds, "none")),
   property("Until", "untilMs", nullable(milliseconds, "none")),
@@ -1737,6 +1747,7 @@ var ID2 = /^[A-Za-z][A-Za-z0-9_-]{0,39}$/;
 var ADDRESS2 = /^[A-Za-z][A-Za-z0-9_-]{0,39}\.[A-Za-z][A-Za-z0-9_-]{0,39}$/;
 var MODES = ["queue", "call", "dispatch"];
 var SCHEDULES = ["once", "periodic", "poisson"];
+var SCHEDULING_POLICIES = ["arrival", "priority", "deadline"];
 var monitoringEvents = Object.freeze({ ping: "Ping", echo: "Echo", heartbeat: "Heartbeat" });
 var WATCH_METHODS = ["ping-echo", "heartbeat"];
 var ON_FAILURE = ["restart", "report"];
@@ -1922,6 +1933,9 @@ function checkTypes(types, report) {
 function checkHosts(hosts, report) {
   for (const [host2, path2] of hosts) {
     checkInteger(host2.slots, 1, 64, `${path2}.slots`, report);
+    if (host2.scheduling !== void 0 && !SCHEDULING_POLICIES.includes(host2.scheduling)) {
+      report(`${path2}.scheduling`, "Choose first come, first served, fixed priority or earliest deadline first.");
+    }
     if (host2.mttfMs !== null || host2.mttrMs !== null) {
       checkQuantity(host2.mttfMs, `${path2}.mttfMs`, report, { positive: true });
       checkQuantity(host2.mttrMs, `${path2}.mttrMs`, report, { positive: true });
@@ -1929,8 +1943,24 @@ function checkHosts(hosts, report) {
     for (const field2 of ["idleW", "activeW", "downW"]) {
       checkQuantity(host2[field2], `${path2}.${field2}`, report, { max: 1e9 });
     }
+    if (host2.outages !== void 0) checkOutages(host2.outages, `${path2}.outages`, report);
   }
   return indexById(hosts, report);
+}
+function checkOutages(outages, path2, report) {
+  const valid = [];
+  for (const [outage2, itemPath] of rows(outages, path2, report, 16)) {
+    checkQuantity(outage2.atMs, `${itemPath}.atMs`, report);
+    checkQuantity(outage2.forMs, `${itemPath}.forMs`, report, { positive: true });
+    if (Number.isFinite(outage2.atMs) && outage2.atMs >= 0 && Number.isFinite(outage2.forMs) && outage2.forMs > 0) {
+      valid.push({ outage: outage2, itemPath });
+    }
+  }
+  valid.sort((first2, second) => first2.outage.atMs - second.outage.atMs);
+  for (let index = 1; index < valid.length; index += 1) {
+    const { atMs, forMs } = valid[index - 1].outage;
+    if (valid[index].outage.atMs < atMs + forMs) report(valid[index].itemPath, "Outages of one host must not overlap.");
+  }
 }
 function indexPorts(instances, types, hosts, report) {
   indexById(instances, report);
@@ -1946,6 +1976,7 @@ function indexPorts(instances, types, hosts, report) {
       report(`${path2}.mttfMs`, "Enter a mean time to failure above 0 ms, or leave it empty for a component that never crashes.");
     }
     if (instance.startupMs !== void 0 && !isTime(instance.startupMs, 0)) report(`${path2}.startupMs`, "Enter a startup time of 0 ms or more.");
+    if (instance.standby !== void 0 && instance.standby !== true) report(`${path2}.standby`, "Mark a warm spare with true, or leave the mark out.");
     const stream = instance.streamId ?? instance.id;
     if (instance.streamId !== void 0 && (typeof stream !== "string" || !stream || stream.length > 512)) {
       report(`${path2}.streamId`, "Use a stable routing or behavior stream identity up to 512 characters.");
@@ -2039,6 +2070,7 @@ function checkWorkloads(workloads2, ports, report, forRun, hasWatchdog) {
   for (const [workload2, path2] of workloads2) {
     checkEndpoint(ports.inputs, workload2.target, `${path2}.target`, "input", report, forRun);
     checkEndpoint(ports.outputs, workload2.completion, `${path2}.completion`, "output", report);
+    if (workload2.priority !== void 0) checkInteger(workload2.priority, 0, 9, `${path2}.priority`, report);
     if (workload2.requestClass !== void 0 && !isId2(workload2.requestClass)) {
       report(`${path2}.requestClass`, "Enter a valid request class identifier.");
     }
@@ -2529,7 +2561,7 @@ var Samples = class {
   }
   durations() {
     const n = this.#count;
-    this.#durations?.sort((first, second) => first - second);
+    this.#durations?.sort((first2, second) => first2 - second);
     return {
       n,
       minMs: n ? this.#min : null,
@@ -3115,7 +3147,8 @@ var tacticDefinitions = {
       { kind: "point-bindings-only", instance: template },
       { kind: "compatible-replica-ingress", instance: template, ingress: "ingressConnectionId" },
       { kind: "valid-replica-placement", ingress: "ingressConnectionId", placements: "replicas", distinctByDefault: true },
-      { kind: "no-self-binding", instance: template }
+      { kind: "no-self-binding", instance: template },
+      { kind: "watched-template", instance: template, placements: "replicas" }
     ],
     operations: [
       { kind: "copy-instances", source: template, placements: "replicas" },
@@ -3254,6 +3287,17 @@ function checkPredicate(model, args, predicate, namedBindings2) {
       }
       break;
     }
+    case "watched-template": {
+      const source = findInstance(model, args, predicate.instance);
+      const wantsSpare = args[predicate.placements]?.some((replica2) => replica2.standby === true);
+      if (source && wantsSpare && watchedAttachments(model, source.id).length === 0) {
+        return {
+          path: "instanceId",
+          message: "A warm spare takes over when a watchdog suspects the replica it stands in for. Watch the component with a watchdog first."
+        };
+      }
+      break;
+    }
     case "valid-capacity": {
       const instance = findInstance(model, args, predicate.instance);
       if (!instance) return { path: "capacity", message: "Choose an existing receiver for the waiting queue." };
@@ -3320,16 +3364,20 @@ function carryDispatchWeights(model, edits, original, copies) {
   routing.weights = { ...weights, ...Object.fromEntries(copies.map((link2) => [link2.to, weights[original.to]])) };
   edits.push({ kind: "replace", collection: "types", id: type.id, field: "routing weights", before: weights, after: routing.weights });
 }
-function copyMonitoringAttachments(model, edits, source, replicas) {
+function watchedAttachments(model, instanceId) {
   const connectorTypes = new Map((model.connectorTypes ?? []).map((type) => [type.id, type]));
-  for (const connector2 of model.connectorInstances ?? []) {
+  return (model.connectorInstances ?? []).flatMap((connector2) => {
     const type = connectorTypes.get(connector2.type);
     const roles = new Map(type?.roles.map((role3) => [role3.id, role3]));
     const watched = connector2.attachments.filter((binding2) => {
       const role3 = roles.get(binding2.role);
-      return instanceOwner(binding2.endpoint) === source.id && role3 !== void 0 && isWatchedAttachment(type.kind, role3);
+      return instanceOwner(binding2.endpoint) === instanceId && role3 !== void 0 && isWatchedAttachment(type.kind, role3);
     });
-    if (watched.length === 0) continue;
+    return watched.length ? [{ connector: connector2, watched }] : [];
+  });
+}
+function copyMonitoringAttachments(model, edits, source, replicas) {
+  for (const { connector: connector2, watched } of watchedAttachments(model, source.id)) {
     const before = connector2.attachments;
     connector2.attachments = [
       ...before,
@@ -3348,7 +3396,7 @@ function applyOperation(model, args, operation2, edits) {
         let streamId = preferredStream;
         for (let suffix = 2; streams.has(streamId); suffix += 1) streamId = `replica/${preferredStream}/${suffix}`;
         streams.add(streamId);
-        const instance = { ...source, id: replica2.id, host: replica2.host, streamId };
+        const instance = { ...source, id: replica2.id, host: replica2.host, streamId, ...replica2.standby === true && { standby: true } };
         model.instances.push(instance);
         edits.push({ kind: "add", collection: "instances", id: instance.id, after: instance, copiedFrom: { sourceId: source.id, replicaId: replica2.id } });
       }
@@ -4770,7 +4818,7 @@ function matchesBehavior(type, rule) {
   })));
   const matching = (pattern) => cases.filter((item) => (pattern.guarded === void 0 || item.guarded === pattern.guarded) && (pattern.assignsState === void 0 || item.assignsState === pattern.assignsState) && (pattern.emits === void 0 || item.emits === pattern.emits));
   const second = matching(rule.second);
-  return matching(rule.first).some((first) => second.some((item) => (rule.inputs === "same" ? first.input === item.input : first.input !== item.input) && (!rule.differentGuardStates || first.state !== item.state)));
+  return matching(rule.first).some((first2) => second.some((item) => (rule.inputs === "same" ? first2.input === item.input : first2.input !== item.input) && (!rule.differentGuardStates || first2.state !== item.state)));
 }
 function reachableMembers(start, edges, reverse) {
   const pending = [...start];
@@ -5066,8 +5114,8 @@ var EventPriority = /* @__PURE__ */ ((EventPriority2) => {
   EventPriority2[EventPriority2["Timeout"] = 4] = "Timeout";
   return EventPriority2;
 })(EventPriority || {});
-function earlier(first, second) {
-  const order = first.time - second.time || first.priority - second.priority || first.order - second.order;
+function earlier(first2, second) {
+  const order = first2.time - second.time || first2.priority - second.priority || first2.order - second.order;
   return order < 0;
 }
 var EventQueue = class {
@@ -6039,10 +6087,10 @@ var AvailabilityMeasurements = class {
   }
 };
 var PoolServing = class {
-  constructor(members2, window, anyServing) {
+  constructor(serving, window, anyServing) {
     this.window = window;
     this.anyServing = anyServing;
-    this.servingMembers = members2;
+    this.servingMembers = serving;
   }
   servingMembers;
   since = 0;
@@ -6064,14 +6112,26 @@ var PoolServing = class {
   }
 };
 var ComponentLifecycle = class {
-  /** `pool`: the pool of copies this component belongs to, when a tactic replicated it. */
-  constructor(measured2, window, { timeline, pool }) {
+  /** `pool`: the pool of copies this component belongs to, when a tactic replicated it. `standby`: a warm spare, off duty from the start. */
+  constructor(measured2, window, { timeline, pool, standby = false }) {
     this.measured = measured2;
     this.window = window;
     this.intervals = timeline ? [] : null;
     this.pool = pool;
+    if (standby) {
+      this.duty = "off";
+      this.phase = "standby";
+      this.shown = "standby";
+    }
   }
   phase = "serving";
+  /**
+   * A member of a pool with a warm spare is on duty or off duty. Off duty it stands by whenever it would start or
+   * serve: a spare pays its startup time when it takes over, not when it comes back.
+   */
+  duty = "on";
+  /** When the component last stopped serving; null while it serves or before it ever served. */
+  servingEndedAt = null;
   /** Changes with every phase change, so an event scheduled for an earlier phase can tell that it is stale. */
   epoch = 0;
   hostUp = true;
@@ -6084,6 +6144,22 @@ var ComponentLifecycle = class {
   lastState = null;
   omitted = 0;
   pool;
+  get standingBy() {
+    return this.phase === "standby";
+  }
+  /** A member standing by goes on duty: it starts and serves after its startup time, at once with startup time 0. */
+  takeOver(time, startup) {
+    this.duty = "on";
+    this.leaveShown(time);
+    this.enter(startup === 0 ? "serving" : "starting", time);
+  }
+  /** A member goes off duty: one that serves or starts stands by at once; one that is down stands by when it returns. */
+  standBy(time) {
+    this.duty = "off";
+    if (this.phase !== "serving" && this.phase !== "starting") return;
+    this.leaveShown(time);
+    this.enter("standby", time);
+  }
   get serving() {
     return this.phase === "serving";
   }
@@ -6100,7 +6176,7 @@ var ComponentLifecycle = class {
   hostFailed(time) {
     this.leaveShown(time);
     if (this.lostServing) this.endLostServing(time);
-    if (!this.outage) this.beginOutage(time);
+    if (!this.outage && this.phase !== "standby") this.beginOutage(time);
     this.hostUp = false;
     this.enter("failed", time);
   }
@@ -6112,7 +6188,7 @@ var ComponentLifecycle = class {
   }
   /** A restart starts a failed component, and aborts and starts a serving one. With startup time 0 it serves at once. */
   restart(time, startup) {
-    if (!this.hostUp || this.phase === "starting") return "ignored";
+    if (!this.hostUp || this.phase === "starting" || this.phase === "standby") return "ignored";
     const outcome2 = this.serving ? "unnecessary" : "restarted";
     this.leaveShown(time);
     if (outcome2 === "unnecessary") {
@@ -6144,17 +6220,20 @@ var ComponentLifecycle = class {
   leaveShown(time) {
     const { shown, shownSince } = this;
     if (shown === "serving") this.servingInWindow += this.window.overlap(shownSince, time);
-    else if (this.outage) this.outage.parts[shown] += time - shownSince;
+    else if (this.outage && shown !== "standby") this.outage.parts[shown] += time - shownSince;
     this.appendInterval(shown, shownSince, time);
     this.shownSince = time;
   }
-  enter(phase2, time) {
+  enter(requested, time) {
+    const phase2 = this.duty === "off" && (requested === "serving" || requested === "starting") ? "standby" : requested;
     const wasServing = this.shown === "serving";
     this.phase = phase2;
     this.epoch += 1;
     this.shown = this.hostUp ? phase2 : "host-down";
     if (wasServing !== (this.shown === "serving")) this.pool?.memberChanged(time, !wasServing);
-    if (phase2 !== "serving") return;
+    if (wasServing && this.shown !== "serving") this.servingEndedAt = time;
+    if (this.shown === "serving") this.servingEndedAt = null;
+    if (phase2 !== "serving" && phase2 !== "standby") return;
     if (this.outage) this.endOutage(time);
     if (this.lostServing) this.endLostServing(time);
   }
@@ -6380,6 +6459,21 @@ var WatchdogRuntime = class {
       this.env.schedule(0, "round", () => this.beat(routine, period));
     }
   }
+  /**
+   * A warm spare took over: every watchdog that watches it waits its startup time and one timeout before a missed
+   * check counts, as after a restart.
+   */
+  tookOver(instance) {
+    const now = this.env.now();
+    const startup = this.env.startupOf(instance);
+    for (const watchdog of this.watchdogs) {
+      if (!watchdog.period) continue;
+      for (const watch2 of watchdog.watches.filter((entry) => entry.legs.component === instance)) {
+        if (watch2.legs.ping) watch2.graceUntil = now + startup;
+        else this.setTimer(watchdog, watch2, now + startup + ticks(watchdog.plan.watch.timeoutMs));
+      }
+    }
+  }
   /** A component stopped serving: a watchdog forgets what it knew, and a Heartbeat routine falls silent. */
   stopped(instance) {
     for (const watchdog of this.byWatchdog.get(instance) ?? []) {
@@ -6455,7 +6549,7 @@ var WatchdogRuntime = class {
     const now = this.env.now();
     const { intervalMs, timeoutMs } = watchdog.plan.watch;
     for (const watch2 of watchdog.watches) {
-      if (now < watch2.graceUntil) continue;
+      if (now < watch2.graceUntil || this.env.condition(watch2.legs.component).state === "standing-by") continue;
       const counted = this.env.inWindow(now);
       const ping = new SentPing(now, watch2, period, counted);
       if (counted) watch2.measured.checksSent += 1;
@@ -6518,6 +6612,10 @@ var WatchdogRuntime = class {
   }
   /** The timer ran out: a missed check. A restart allows the startup time before the timeout counts again. */
   expire(watchdog, watch2) {
+    if (this.env.condition(watch2.legs.component).state === "standing-by") {
+      this.setTimer(watchdog, watch2, this.env.now() + ticks(watchdog.plan.watch.timeoutMs));
+      return;
+    }
     if (this.env.inWindow(this.env.now())) watch2.measured.checksMissed += 1;
     const restarted = this.suspect(watchdog, watch2);
     const startup = restarted ? this.env.startupOf(watch2.legs.component) : 0;
@@ -6543,6 +6641,7 @@ var WatchdogRuntime = class {
         watch2.measured.detection.add(milliseconds2(now - condition.since));
       }
     }
+    this.env.suspected(component2, watchdog.plan.watchdog);
     const restart = watchdog.plan.watch.onFailure === "restart";
     const outcome2 = restart ? this.env.restart(component2) : "ignored";
     if (outcome2 === "unnecessary" && counted) watch2.measured.unnecessaryRestarts += 1;
@@ -6794,6 +6893,74 @@ function appendExecutionMessage(sample2, message) {
   else sample2.truncated = true;
 }
 
+// js/architecture-studio/lane-scheduling.ts
+var first = (flag) => flag ? 0 : 1;
+function compareWaiting(policy2, a, b) {
+  return first(a.continuation) - first(b.continuation) || first(a.system) - first(b.system) || (policy2 === "priority" ? b.priority - a.priority : a.deadline - b.deadline) || a.order - b.order;
+}
+function offeredIndex(policy2, queue2) {
+  if (policy2 === "arrival") return 0;
+  let best = 0;
+  for (let index = 1; index < queue2.length; index += 1) {
+    if (compareWaiting(policy2, queue2[index], queue2[best]) < 0) best = index;
+  }
+  return best;
+}
+
+// js/architecture-studio/standby-pool.ts
+var SpareMeasurements = class {
+  takeovers = 0;
+  missed = 0;
+  /** From the replaced member's last moment of serving to the spare's first, per completed takeover. */
+  gap = new Samples({ quantiles: true });
+  summary() {
+    return { takeovers: this.takeovers, gap: this.gap.durations(), missed: this.missed };
+  }
+};
+var StandbyPool = class {
+  constructor(members2, measured2, inWindow) {
+    this.members = members2;
+    this.measured = measured2;
+    this.inWindow = inWindow;
+  }
+  /** The takeovers under way, by the member that took over: since when the pool had no serving replacement. */
+  pending = /* @__PURE__ */ new Map();
+  /** Per member, the outage for which a missed takeover was already counted. */
+  missedFor = /* @__PURE__ */ new Map();
+  has(id3) {
+    return this.members.some((member) => member.definition.id === id3);
+  }
+  /**
+   * A watchdog suspects member `id`. If it is on duty, the first member standing by on an up host takes over and its
+   * id is returned; with none, the pool counts one missed takeover for this outage and returns null.
+   */
+  suspected(id3, now) {
+    const member = this.members.find((candidate) => candidate.definition.id === id3);
+    if (!member || member.lifecycle.duty === "off") return null;
+    const spare = this.members.find((candidate) => candidate !== member && candidate.lifecycle.standingBy && candidate.host.up);
+    const { lifecycle } = member;
+    if (!spare) {
+      const outage2 = lifecycle.servingEndedAt === null ? `serving:${lifecycle.epoch}` : `down:${lifecycle.servingEndedAt}`;
+      if (this.missedFor.get(id3) !== outage2) {
+        this.missedFor.set(id3, outage2);
+        if (this.inWindow(now)) this.measured.missed += 1;
+      }
+      return null;
+    }
+    const counted = this.inWindow(now);
+    if (counted) this.measured.takeovers += 1;
+    this.pending.set(spare.definition.id, { since: lifecycle.servingEndedAt ?? now, counted });
+    return spare.definition.id;
+  }
+  /** Member `id` began serving; if it took over, the takeover is complete and its gap is measured. */
+  served(id3, now) {
+    const takeover = this.pending.get(id3);
+    if (!takeover) return;
+    this.pending.delete(id3);
+    if (takeover.counted) this.measured.gap.add(milliseconds2(now - takeover.since));
+  }
+};
+
 // js/architecture-studio/simulator.ts
 var MAX_EVENTS = 5e5;
 var MAX_TRACE_ENTRIES = 300;
@@ -6836,7 +7003,7 @@ function compile(model) {
     }
   }
   for (const input of inputs.values()) {
-    input.guards.sort((first, second) => specificity(second) - specificity(first));
+    input.guards.sort((first2, second) => specificity(second) - specificity(first2));
   }
   for (const connection of model.connections) {
     const outgoing = connections.get(connection.from) ?? [];
@@ -6867,7 +7034,12 @@ var HostRuntime = class {
     this.random = random2;
     this.window = window;
   }
+  /** Whether the host is up: its random failure process is up and no outage at a set time holds it down. */
   up = true;
+  /** The state of the random failure process, which keeps running and drawing during an outage at a set time. */
+  randomUp = true;
+  /** Inside an outage at a set time. */
+  plannedDown = false;
   busy = 0;
   energyJ = 0;
   observedWindowEnergyJ = 0;
@@ -6986,6 +7158,9 @@ var ControllerRuntime = class {
     return this.bindings.map((binding2) => {
       const id3 = binding2.link.to;
       const weight2 = weights[id3] ?? 1;
+      if (binding2.target.lifecycle.standingBy) {
+        return { id: id3, eligible: false, queueLength: null, weight: weight2, ...explain && { observation: { kind: "standing-by" } } };
+      }
       if (telemetry2.kind === "blind") {
         return { id: id3, eligible: true, queueLength: null, weight: weight2, ...explain && { observation: { kind: "blind" } } };
       }
@@ -7049,6 +7224,9 @@ var Readiness = class {
     return upTime / horizon;
   }
 };
+function outagesBefore(host2, horizonMs) {
+  return (host2.outages ?? []).filter((outage2) => outage2.atMs < horizonMs);
+}
 function isSystemWork(packet) {
   return packet.workload === void 0;
 }
@@ -7221,7 +7399,7 @@ var InstanceMeasurements = class {
     const blockedBy = Array.from(this.blockedBy, ([cause, samples]) => {
       const { n, meanMs } = samples.durations();
       return { id: cause, n, meanMs };
-    }).sort((first, second) => second.n * second.meanMs - first.n * first.meanMs || (first.id < second.id ? -1 : 1));
+    }).sort((first2, second) => second.n * second.meanMs - first2.n * first2.meanMs || (first2.id < second.id ? -1 : 1));
     return {
       id: id3,
       admitted: this.admitted,
@@ -7255,12 +7433,20 @@ function replicaGroups(instances, origins) {
   return [...groups.values()].filter((members2) => members2.length > 1);
 }
 var PoolMeasurements = class {
-  constructor(members2) {
+  constructor(members2, standby) {
     this.members = members2;
+    this.standby = standby;
+    this.spares = members2.some((member) => standby.has(member)) ? new SpareMeasurements() : null;
   }
   anyServing = new Samples();
+  /** Present when a member is a warm spare. */
+  spares;
   summary(sampling) {
-    return { members: [...this.members], anyServing: this.anyServing.interval(sampling, probabilityBounds) };
+    return {
+      members: [...this.members],
+      anyServing: this.anyServing.interval(sampling, probabilityBounds),
+      ...this.spares && { spares: this.spares.summary() }
+    };
   }
 };
 var Measurements = class {
@@ -7279,9 +7465,11 @@ var Measurements = class {
       energy: new Samples(),
       windowEnergy: new Samples(),
       availability: new Samples(),
-      utilization: new Samples()
+      utilization: new Samples(),
+      reordered: 0,
+      scheduling: host2.scheduling
     }]));
-    const failingHosts = new Set(model.hosts.flatMap((host2) => host2.mttfMs === null ? [] : [host2.id]));
+    const failingHosts = new Set(model.hosts.flatMap((host2) => host2.mttfMs === null && outagesBefore(host2, model.experiment.horizonMs).length === 0 ? [] : [host2.id]));
     const watched = plans.flatMap((plan) => plan.watched);
     const pinged = new Set(watched.flatMap((legs) => legs.ping ? [legs.component] : []));
     const restarted = new Set(watched.map((legs) => legs.component));
@@ -7290,7 +7478,8 @@ var Measurements = class {
       new InstanceMeasurements(canCrash(instance) || failingHosts.has(instance.host) || restarted.has(instance.id), pinged.has(instance.id))
     ]));
     this.watchdogs = watchdogMeasurements(plans, plans.length ? monitoringExpectations(model, namedConnectors) : []);
-    this.pools = replicaGroups(model.instances, origins).filter((members2) => members2.some((id3) => this.instances.get(id3).reportsAvailability)).map((members2) => new PoolMeasurements(members2));
+    const standbyMembers = new Set(model.instances.flatMap((instance) => instance.standby ? [instance.id] : []));
+    this.pools = replicaGroups(model.instances, origins).filter((members2) => members2.some((id3) => this.instances.get(id3).reportsAvailability)).map((members2) => new PoolMeasurements(members2, standbyMembers));
     this.connectors = new Map(namedConnectors.map((connector2) => [
       connector2.reference,
       new ConnectorMeasurements(connector2.elements)
@@ -7334,7 +7523,11 @@ var Measurements = class {
         energyJ: metrics.energy.interval(sampling),
         observedWindowEnergyJ: metrics.windowEnergy.interval(sampling),
         availability: metrics.availability.interval(sampling, probabilityBounds),
-        utilization: metrics.utilization.interval(sampling, probabilityBounds)
+        utilization: metrics.utilization.interval(sampling, probabilityBounds),
+        ...metrics.scheduling !== void 0 && metrics.scheduling !== "arrival" && {
+          scheduling: metrics.scheduling,
+          reordered: metrics.reordered
+        }
       })),
       instances: Array.from(this.instances, ([id3, metrics]) => metrics.summary(id3, sampling)),
       connectors: Array.from(this.connectors, ([id3, metrics]) => metrics.summary(id3)),
@@ -7367,7 +7560,7 @@ var SimulationRun = class {
     for (const host2 of model.hosts) this.hosts.set(host2.id, new HostRuntime(host2, randomFor(`host:${host2.id}`), this.window));
     const poolOf = /* @__PURE__ */ new Map();
     for (const pool of options.measurements.pools) {
-      const serving = new PoolServing(pool.members.length, this.window, pool.anyServing);
+      const serving = new PoolServing(pool.members.filter((member) => !pool.standby.has(member)).length, this.window, pool.anyServing);
       this.pools.push(serving);
       for (const member of pool.members) poolOf.set(member, serving);
     }
@@ -7377,7 +7570,7 @@ var SimulationRun = class {
       const lifecycle = new ComponentLifecycle(
         options.measurements.instances.get(instance.id).availability,
         this.window,
-        { timeline: options.replication === 0, pool: poolOf.get(instance.id) }
+        { timeline: options.replication === 0, pool: poolOf.get(instance.id), standby: instance.standby === true }
       );
       this.instances.set(instance.id, new InstanceRuntime(
         instance,
@@ -7387,6 +7580,11 @@ var SimulationRun = class {
         lifecycle,
         randomFor(`crash:${origin}`)
       ));
+    }
+    for (const pool of options.measurements.pools) {
+      if (!pool.spares) continue;
+      const standbyPool = new StandbyPool(pool.members.map((member) => this.instances.get(member)), pool.spares, (time) => this.window.contains(time));
+      for (const member of pool.members) this.standbyPools.set(member, standbyPool);
     }
     for (const controller of options.controllers) {
       const links = this.topology.connections.get(controller.output);
@@ -7428,6 +7626,8 @@ var SimulationRun = class {
   instances = /* @__PURE__ */ new Map();
   /** The pools of replicated components, whose members' life cycles report to them. */
   pools = [];
+  /** The pool with a warm spare of each of its members. */
+  standbyPools = /* @__PURE__ */ new Map();
   controllers = /* @__PURE__ */ new Map();
   departures = /* @__PURE__ */ new Map();
   /** Connectors waiting for room at a receiver, by the receiver's host. */
@@ -7450,8 +7650,13 @@ var SimulationRun = class {
   trace = [];
   traceTruncated = false;
   run() {
-    for (const host2 of this.hosts.values()) this.scheduleHostTransition(host2);
-    for (const instance of this.instances.values()) this.beginServing(instance);
+    for (const host2 of this.hosts.values()) {
+      this.scheduleHostTransition(host2);
+      this.scheduleOutages(host2);
+    }
+    for (const instance of this.instances.values()) {
+      if (instance.serving) this.beginServing(instance);
+    }
     for (const controller of this.controllers.values()) {
       if (controller.definition.telemetry.kind === "sampled") this.scheduleTelemetry(controller, 0);
     }
@@ -7475,7 +7680,10 @@ var SimulationRun = class {
       const timeline = instance.lifecycle.timeline();
       return timeline && (reports || role3 === "watchdog") ? [{ id: instance.definition.id, role: role3, ...timeline }] : [];
     });
-    return rows2.length > 0 ? availabilityTimeline(milliseconds2(this.horizon), rows2, this.marks ?? void 0) : void 0;
+    if (rows2.length === 0) return void 0;
+    const horizonMs = milliseconds2(this.horizon);
+    const outages = Array.from(this.hosts.values()).flatMap(({ definition }) => outagesBefore(definition, horizonMs).map(({ atMs, forMs }) => ({ host: definition.id, fromMs: atMs, toMs: Math.min(atMs + forMs, horizonMs) })));
+    return { ...availabilityTimeline(horizonMs, rows2, this.marks ?? void 0), ...outages.length > 0 && { outages } };
   }
   /**
    * A platform restart of a component occurrence, effective at once. It starts a failed component and aborts and starts
@@ -7496,6 +7704,31 @@ var SimulationRun = class {
     this.startInstance(instance);
     this.updateReadiness();
     return outcome2;
+  }
+  /**
+   * A watchdog suspects `id`: in a pool with a warm spare, the spare that the pool chooses takes over. The suspected
+   * member goes off duty and, if it still served, stops at once; the spare starts and serves after its startup time.
+   */
+  takeOverFrom(id3, watchdog) {
+    const spareId = this.standbyPools.get(id3)?.suspected(id3, this.now);
+    if (!spareId) return;
+    const replaced = this.instances.get(id3);
+    const spare = this.instances.get(spareId);
+    const wasServing = replaced.serving;
+    replaced.lifecycle.standBy(this.now);
+    if (wasServing) {
+      const { host: host2 } = replaced;
+      host2.advanceTo(this.now);
+      if (replaced.active?.phase === "processing") host2.busy -= 1;
+      this.stopInstance(replaced, "A warm spare took over before the job settled");
+      this.startAvailable(host2);
+    }
+    this.record("Spare takes over", spareId, `Takes over from ${id3}`);
+    spare.lifecycle.takeOver(this.now, spare.startup);
+    this.marks?.add({ timeMs: milliseconds2(this.now), watchdog, component: spareId, kind: "takeover" });
+    this.watchdogs?.tookOver(spareId);
+    this.startInstance(spare);
+    this.updateReadiness();
   }
   schedule(time, priority, callback) {
     if (time > this.horizon) return;
@@ -7558,9 +7791,26 @@ var SimulationRun = class {
     });
   }
   scheduleHostTransition(host2) {
-    const delay = host2.up ? host2.definition.mttfMs : host2.definition.mttrMs;
+    const delay = host2.randomUp ? host2.definition.mttfMs : host2.definition.mttrMs;
     if (delay === null) return;
-    this.schedule(this.now + exponential(delay, host2.random), 0 /* HostState */, () => this.changeHostState(host2));
+    this.schedule(this.now + exponential(delay, host2.random), 0 /* HostState */, () => {
+      host2.randomUp = !host2.randomUp;
+      this.setHostUp(host2, "random");
+      this.scheduleHostTransition(host2);
+    });
+  }
+  /** The host's outages at a set time: it goes down at each start and comes back, if its random process is up, at each end. */
+  scheduleOutages(host2) {
+    for (const { atMs, forMs } of host2.definition.outages ?? []) {
+      this.schedule(ticks(atMs), 0 /* HostState */, () => {
+        host2.plannedDown = true;
+        this.setHostUp(host2, "outage-begins");
+      });
+      this.schedule(ticks(atMs) + ticks(forMs), 0 /* HostState */, () => {
+        host2.plannedDown = false;
+        this.setHostUp(host2, "outage-ends");
+      });
+    }
   }
   scheduleTelemetry(controller, time) {
     const { telemetry: telemetry2 } = controller.definition;
@@ -7580,11 +7830,17 @@ var SimulationRun = class {
       this.scheduleTelemetry(controller, time + ticks(telemetry2.periodMs));
     });
   }
-  /** A host fails or is repaired. Its components stop with it, and start again when it is repaired. */
-  changeHostState(host2) {
+  /**
+   * The host fails or is repaired when its random process or an outage at a set time changes whether it is up. Its
+   * components stop with it, and start again when it is repaired. A change that leaves it as it was does nothing.
+   */
+  setHostUp(host2, cause) {
+    const up = host2.randomUp && !host2.plannedDown;
+    if (up === host2.up) return;
     host2.advanceTo(this.now);
-    host2.up = !host2.up;
-    this.record(host2.up ? "Host repaired" : "Host failed", host2.definition.id, host2.up ? "Host is available" : "Host is unavailable");
+    host2.up = up;
+    const detail = cause === "random" ? host2.up ? "Host is available" : "Host is unavailable" : `An outage at a set time ${cause === "outage-begins" ? "begins" : "ends"}`;
+    this.record(host2.up ? "Host repaired" : "Host failed", host2.definition.id, detail);
     if (!host2.up) {
       host2.busy = 0;
       for (const instance of host2.instances) {
@@ -7600,11 +7856,11 @@ var SimulationRun = class {
       this.notifyConnectorBuffers(host2);
     }
     this.updateReadiness();
-    this.scheduleHostTransition(host2);
   }
   /** The component began serving: at time 0, at the end of its startup, or at once on a start that needs no startup. */
   beginServing(instance) {
     this.watchdogs?.began(instance.definition.id);
+    this.standbyPools.get(instance.definition.id)?.served(instance.definition.id, this.now);
     if (!canCrash(instance.definition)) return;
     const epoch = instance.lifecycle.epoch;
     this.schedule(this.now + exponential(instance.definition.mttfMs, instance.crashRandom), 0 /* HostState */, () => {
@@ -7614,6 +7870,7 @@ var SimulationRun = class {
   /** After a restart or a host repair: serve now when the component needs no startup, else after its startup time. */
   startInstance(instance) {
     const { lifecycle } = instance;
+    if (lifecycle.standingBy) return;
     if (lifecycle.serving) {
       this.beginServing(instance);
       return;
@@ -7750,7 +8007,21 @@ var SimulationRun = class {
       settle?.("rejected");
       return false;
     }
-    const job = { input, instance, invocation: invocation2, address, settle, order: this.admitted++, admittedAt: this.now, continuation, phase: "waiting" };
+    const { packet } = invocation2;
+    const job = {
+      input,
+      instance,
+      invocation: invocation2,
+      address,
+      settle,
+      order: this.admitted++,
+      admittedAt: this.now,
+      continuation,
+      phase: "waiting",
+      system: isSystemWork(packet),
+      priority: packet.workload?.definition.priority ?? 0,
+      deadline: packet.deadline
+    };
     instance.enqueue(job);
     this.beginWork(invocation2.packet);
     const measured2 = this.windowed(instance, invocation2);
@@ -7768,21 +8039,46 @@ var SimulationRun = class {
     if (invocation2.packet.cohort) invocation2.packet.workload.counts.rejected += 1;
     this.record("Rejected", address, reason, invocation2, "rejected");
   }
+  /**
+   * Fill the host's free lanes. Each idle instance offers the job its host's policy picks from its queue, and the lane
+   * takes the offer that goes first: under first come, first served the oldest admitted job.
+   */
   startAvailable(host2) {
+    const policy2 = host2.definition.scheduling ?? "arrival";
     while (host2.up && host2.busy < host2.definition.slots) {
-      let oldest;
+      let chosen;
+      let chosenIndex = 0;
+      let earliestOffered = Infinity;
       for (const instance of host2.instances) {
-        const next = instance.queue[0];
-        if (!instance.active && next && (!oldest || next.order < oldest.order)) oldest = next;
+        if (instance.active || instance.queue.length === 0) continue;
+        const index = offeredIndex(policy2, instance.queue);
+        const next = instance.queue[index];
+        earliestOffered = Math.min(earliestOffered, next.order);
+        const goesFirst = !chosen || (policy2 === "arrival" ? next.order < chosen.order : compareWaiting(policy2, next, chosen) < 0);
+        if (goesFirst) {
+          chosen = next;
+          chosenIndex = index;
+        }
       }
-      if (!oldest) break;
-      this.startService(oldest);
+      if (!chosen) break;
+      if (policy2 !== "arrival") this.countReordering(host2, chosen, earliestOffered);
+      this.startService(chosen, chosenIndex);
     }
     this.notifyConnectorBuffers(host2);
   }
-  startService(job) {
+  /**
+   * Count a start of an observed request's job ahead of a job admitted earlier: one another instance offered, or one
+   * waiting in the same queue. A reply resuming its caller is not counted, because it goes first under every policy.
+   */
+  countReordering(host2, job, earliestOffered) {
+    if (job.continuation || !job.invocation.packet.cohort) return;
+    if (earliestOffered < job.order || job.instance.queue.some((waiting) => waiting.order < job.order)) {
+      this.options.measurements.hosts.get(host2.definition.id).reordered += 1;
+    }
+  }
+  startService(job, index) {
     const { instance, input, invocation: invocation2 } = job;
-    instance.queue.shift();
+    instance.queue.splice(index, 1);
     const requestClass = invocation2.packet.workload?.definition.requestClass;
     const guard = input.guards.find((candidate) => (candidate.state === void 0 || candidate.state === instance.state) && (candidate.requestClass === void 0 || candidate.requestClass === requestClass));
     if (!guard) {
@@ -8032,11 +8328,13 @@ var SimulationRun = class {
       condition: (id3) => {
         const instance = this.instances.get(id3);
         if (instance.serving) return { state: "serving" };
+        if (instance.lifecycle.standingBy) return { state: "standing-by" };
         const since = instance.lifecycle.crashedAt;
         return since === null ? { state: "unavailable" } : { state: "crashed", since };
       },
       startupOf: (id3) => this.instances.get(id3).startup,
       restart: (id3) => this.restartInstance(id3),
+      suspected: (id3, watchdog) => this.takeOverFrom(id3, watchdog),
       carry: (source, target, delayMs, arrive, onLink) => {
         const { event } = ports.get(source);
         const carry = () => this.carryMonitoring(source, target, event, arrive, onLink);
@@ -8090,12 +8388,12 @@ var SimulationRun = class {
     for (const wake of this.receiverWatchers.get(host2.definition.id) ?? []) wake();
   }
   send(links, parent, resume, fail4) {
-    const first = links[0];
-    const protocol2 = connectorProtocols[first.mode];
+    const first2 = links[0];
+    const protocol2 = connectorProtocols[first2.mode];
     if (protocol2.recipients === "policy") {
-      const controller = this.controllers.get(first.from);
+      const controller = this.controllers.get(first2.from);
       const sentAt = this.now;
-      const decisionTime = sentAt + ticks(controller.definition.implicit ? first.delayMs : 0);
+      const decisionTime = sentAt + ticks(controller.definition.implicit ? first2.delayMs : 0);
       const dispatch = this.asWork(parent.packet, () => this.dispatch(controller, parent, sentAt));
       if (decisionTime === sentAt) dispatch();
       else this.schedule(decisionTime, 3 /* Delivery */, dispatch);
@@ -8103,7 +8401,7 @@ var SimulationRun = class {
       return;
     }
     if (protocol2.release === "terminal") {
-      this.call(first, this.createInvocation(parent.packet, parent, first.id), resume, fail4);
+      this.call(first2, this.createInvocation(parent.packet, parent, first2.id), resume, fail4);
       return;
     }
     for (const link2 of links) this.offer(link2, this.createInvocation(parent.packet, parent, link2.id));
@@ -8306,6 +8604,7 @@ var rulePrimitives = {
   "compatible-replica-ingress": ["axiom:graph-members", "axiom:graph-binding", "protocol:dispatch"],
   "valid-replica-placement": ["axiom:graph-members", "axiom:fault"],
   "no-self-binding": ["axiom:graph-binding"],
+  "watched-template": ["axiom:graph-members", "axiom:graph-binding"],
   "valid-capacity": ["axiom:graph-members", "axiom:admission"],
   "blocking-branch": ["axiom:graph-binding", "protocol:call"],
   "observation-exists": ["axiom:graph-members", "axiom:workload"],
@@ -8736,7 +9035,13 @@ function analyzeServiceLaws(model, connectors, network) {
   const states = hostStates(faultable);
   const crashable = new Set(model.instances.flatMap(({ id: id3, mttfMs }) => typeof mttfMs === "number" ? [id3] : []));
   const withoutCrashable = (instance) => !crashable.has(instance);
+  const types = new Map(model.types.map((type) => [type.id, type]));
+  const spareInputs = model.instances.flatMap((instance) => instance.standby ? (types.get(instance.type)?.inputs ?? []).map((port2) => `${instance.id}.${port2.id}`) : []);
+  const allUp = () => true;
   return model.workloads.map(({ id: id3, target, completion, requestClass }) => {
+    if (spareInputs.some((input) => reachable(target, input, allUp, requestClass))) {
+      return { id: id3, ...absent, status: "warm-spare" };
+    }
     const ready = [];
     const down = [];
     let dependsOnCrashes = false;
@@ -9089,8 +9394,8 @@ function applyArchitectureDsl(model, view, source) {
 var ArchitectureModelError = class extends Error {
   issues;
   constructor(issues) {
-    const first = issues[0];
-    super(`${first.path}: ${first.message}`);
+    const first2 = issues[0];
+    super(`${first2.path}: ${first2.message}`);
     this.name = "ArchitectureModelError";
     this.issues = issues;
   }
@@ -9118,7 +9423,13 @@ function requireModel(model, forRun = false) {
   }
   const issues = validateModel(expansion.model, { forRun });
   if (issues.length) throw new ArchitectureModelError(issues.map((issue) => authoredModelIssue(issue, expansion)));
-  const rules = [...validateRouting(expansion.model), ...styleClaimIssues(authored2), ...networkIssues(expansion.model), ...reviewIssues(authored2.review)];
+  const rules = [
+    ...validateRouting(expansion.model),
+    ...styleClaimIssues(authored2),
+    ...networkIssues(expansion.model),
+    ...reviewIssues(authored2.review),
+    ...authoredSpareIssues(authored2)
+  ];
   const { active: namedConnectors, issues: connectorIssues } = compileNamedConnectors(authored2, expansion, forRun);
   rules.push(...connectorIssues);
   if (rules.length) throw new ArchitectureModelError(rules);
@@ -9129,6 +9440,9 @@ function requireModel(model, forRun = false) {
     if (paths.length) throw new ArchitectureModelError(paths);
   }
   return { ...expansion, namedConnectors, network };
+}
+function authoredSpareIssues(authored2) {
+  return authored2.instances.flatMap((instance, index) => instance.standby === void 0 ? [] : [{ path: `instances[${index}].standby`, message: "Only a replica that Replicate and distribute adds can be a warm spare." }]);
 }
 function authoredModelIssue(issue, { model, sourceMap }) {
   const match = /^(connections|instances)\[(\d+)\](.*)$/.exec(issue.path);

@@ -9,6 +9,7 @@ const names = new Map(Object.entries({
   intervalMs: 'Interval', untilMs: 'End time', startMs: 'Start time', count: 'Required count',
   observationStartMs: 'Observation start', observationEndMs: 'Observation end',
   probability: 'Outcome probability', threshold: 'Threshold', host: 'Deployment host',
+  scheduling: 'Scheduling', priority: 'Priority', outages: 'Outages at a set time', atMs: 'Starts at', forMs: 'Lasts', standby: 'Warm spare',
 }));
 
 // A dictionary key can be any user-supplied ID, even a field name such as "queue".

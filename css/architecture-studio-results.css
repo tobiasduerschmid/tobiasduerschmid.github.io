@@ -210,8 +210,9 @@ html.dark-mode .architecture-studio {
 }
 
 /* Availability over time: one band per element along the first run. Each state has its own pattern as well as its
-   own color (serving solid, failed striped, starting dotted, host down cross-hatched), a line separates neighboring
-   intervals, and a watchdog's restart is a mark with a sign under the band. The interval table repeats it in words. */
+   own color (serving solid, failed striped, starting dotted, host down cross-hatched, standing by a plain fill inside a
+   dotted outline), a line separates neighboring intervals, and a watchdog's restart or a spare's takeover is a mark
+   with a sign under the band. The interval table repeats it in words. */
 .architecture-studio .studio-availability > h4 { margin: 1em 0 .2em; font-size: 1.2em; }
 
 .architecture-studio :is(.studio-availability-segments > span, .studio-availability-swatch) { background: var(--studio-state-fill); }
@@ -227,6 +228,12 @@ html.dark-mode .architecture-studio {
     repeating-linear-gradient(45deg, var(--studio-text) 0 .1em, transparent .1em .45em),
     repeating-linear-gradient(-45deg, var(--studio-text) 0 .1em, transparent .1em .45em),
     var(--studio-surface);
+}
+/* A warm spare standing by: the page's surface inside a dotted outline in the text color, so it reads without color. */
+.architecture-studio .studio-availability .is-standby { --studio-state-fill: var(--studio-surface); }
+.architecture-studio :is(.studio-availability-segments > .is-standby, .studio-availability-swatch.is-standby) {
+  border: .15em dotted var(--studio-text);
+  box-sizing: border-box;
 }
 
 .architecture-studio .studio-availability-legend {
@@ -300,6 +307,9 @@ html.dark-mode .architecture-studio {
   color: var(--studio-risk);
   font-weight: 700;
 }
+/* A takeover: a double line and a diamond, where a restart has a single line and a triangle. */
+.architecture-studio .studio-availability-mark.is-takeover { border-inline-start: .3em double var(--studio-text); }
+.architecture-studio :is(.studio-availability-mark, .studio-availability-mark-sample).is-takeover::after { content: "\25C6"; }
 
 .architecture-studio .studio-availability-axis {
   margin: -.2em 0 .4em;

@@ -98,6 +98,12 @@ test('a host without a utilization sample says so', async () => {
   assert.equal(hostResultText({ id: 'Spare', utilization: null }), 'Utilization unavailable');
 });
 
+test('a host that scheduled jobs ahead of earlier arrivals says how many', async () => {
+  const { hostResultText } = await overlays;
+  assert.equal(hostResultText({ utilization: 0.5, reordered: 3 }), '50% busy · 3 ahead of earlier arrivals');
+  assert.equal(hostResultText({ utilization: 0.5, reordered: 0 }), '50% busy');
+});
+
 test('nested members show their results on the assembly that contains them', async () => {
   const model = await example('nested');
   const rows = await rowsFor(model, topology, new Set(['results']));

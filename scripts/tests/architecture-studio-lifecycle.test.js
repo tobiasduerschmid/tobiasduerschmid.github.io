@@ -141,3 +141,57 @@ test('only a crash time makes a run stochastic', async () => {
   assert.equal((await analyzed(single({ worker: { mttfMs: 1000 }, horizonMs: 2000 }))).stochastic, true);
   assert.equal((await analyzed(single({ horizonMs: 2000 }))).stochastic, false);
 });
+
+// ---- A warm spare's life cycle: standing by, taking over, and standing by again on return ----
+
+const { build } = require('esbuild');
+
+async function lifecycleModule() {
+  const result = await build({
+    entryPoints: [path.join(__dirname, '../../js/architecture-studio/component-lifecycle.ts')],
+    bundle: true, format: 'esm', logLevel: 'silent', write: false,
+  });
+  return import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString('base64')}`);
+}
+
+const ms = value => value * 1e6;
+/** A window over the whole run of 100 ms. */
+const fullWindow = { start: 0, end: ms(100), contains: time => time >= 0 && time < ms(100),
+  overlap: (from, to) => Math.max(0, Math.min(ms(100), to) - Math.max(0, from)) };
+
+async function spareLifecycle(options) {
+  const { AvailabilityMeasurements, ComponentLifecycle } = await lifecycleModule();
+  const measured = new AvailabilityMeasurements();
+  return { measured, lifecycle: new ComponentLifecycle(measured, fullWindow, { timeline: true, ...options }) };
+}
+
+test('a member standing by is neither up nor down', async () => {
+  const { measured, lifecycle } = await spareLifecycle({ standby: true });
+  lifecycle.finish(ms(100));
+  assert.deepEqual(lifecycle.timeline().intervals, [{ state: 'standby', fromMs: 0, toMs: 100 }]);
+  assert.equal(measured.uptime.durations().meanMs, 0);
+  assert.equal(measured.failures, 0);
+});
+
+test('a member that takes over serves after its startup time', async () => {
+  const { lifecycle } = await spareLifecycle({ standby: true });
+  lifecycle.takeOver(ms(40), ms(10));
+  lifecycle.started(ms(50));
+  lifecycle.finish(ms(100));
+  assert.deepEqual(lifecycle.timeline().intervals, [
+    { state: 'standby', fromMs: 0, toMs: 40 }, { state: 'starting', fromMs: 40, toMs: 50 }, { state: 'serving', fromMs: 50, toMs: 100 },
+  ]);
+});
+
+test('a member off duty stands by when its host comes back, and a restart leaves it standing by', async () => {
+  const { lifecycle } = await spareLifecycle({});
+  lifecycle.hostFailed(ms(20));
+  lifecycle.standBy(ms(30));
+  lifecycle.hostRepaired(ms(50), 0);
+  assert.equal(lifecycle.phase, 'standby');
+  assert.equal(lifecycle.restart(ms(60), 0), 'ignored');
+  lifecycle.finish(ms(100));
+  assert.deepEqual(lifecycle.timeline().intervals, [
+    { state: 'serving', fromMs: 0, toMs: 20 }, { state: 'host-down', fromMs: 20, toMs: 50 }, { state: 'standby', fromMs: 50, toMs: 100 },
+  ]);
+});

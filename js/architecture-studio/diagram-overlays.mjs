@@ -40,14 +40,15 @@ function connectorResultText(row) {
 }
 
 /**
- * What a component that can fail adds to its result row: its uptime and mean time to repair, from its row of
- * `availabilityRows`. Null while it has not failed, so a run without failures adds nothing.
+ * What a component that can fail adds to its result row: its uptime, mean time to repair and, with a warm spare, the
+ * mean takeover gap, from its row of `availabilityRows`. Null while it has not failed, so a run without failures adds nothing.
  */
 export function availabilityResultText(row) {
   if (!row.failures) return null;
   const parts = [];
   if (isNumber(row.uptime)) parts.push(`up ${percent(row.uptime)}`);
   if (isNumber(row.repairMs)) parts.push(`repaired in ${ms(row.repairMs)}`);
+  if (isNumber(row.spares?.gap.meanMs)) parts.push(`takeover in ${ms(row.spares.gap.meanMs)}`);
   return parts.length ? parts.join(' · ') : null;
 }
 
@@ -59,9 +60,13 @@ export function watchdogResultText(watches) {
   return `${grouped.format(detected)} detected · ${count(restarts, 'unnecessary restart')}`;
 }
 
-/** A host's share of busy lanes, rounded as the Host utilization table rounds it. */
+/**
+ * A host's share of busy lanes, rounded as the Host utilization table rounds it, and how many jobs its scheduling
+ * policy started ahead of earlier arrivals when it did.
+ */
 export function hostResultText(host) {
-  return isNumber(host.utilization) ? `${Math.round(host.utilization * 100)}% busy` : 'Utilization unavailable';
+  const busy = isNumber(host.utilization) ? `${Math.round(host.utilization * 100)}% busy` : 'Utilization unavailable';
+  return host.reordered > 0 ? `${busy} · ${grouped.format(host.reordered)} ahead of earlier arrivals` : busy;
 }
 
 /**

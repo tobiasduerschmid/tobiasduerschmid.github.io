@@ -82,7 +82,9 @@ function stimulusFields(record) {
     schedule: selectField('Arrival pattern', choices(arrivalPatternLabels), record.schedule),
     rate: numberField('Rate (requests/s)', ratePerSecond(record.intervalMs), { optional: true }),
     intervalMs: numberField('Interval (ms)', record.intervalMs),
+    priority: numberField('Priority', record.priority, { optional: true, integer: true, max: 9 }),
   };
+  explain(fields.priority, 'Leave it empty for 0, the lowest. It counts only on a host that schedules by fixed priority.');
   const arrivalWindow = {
     startMs: numberField('Start time (ms)', record.startMs),
     untilMs: numberField('Stop before (ms)', record.untilMs, { optional: true }),
@@ -108,7 +110,7 @@ function stimulusFields(record) {
   const timing = disclosure('Arrival window and request class');
   timing.append(fieldGrid(arrivalWindow), node('p', 'Stochastic arrivals use the interval as the mean time between arrivals. Leave the stop time empty to generate arrivals through the run horizon.', 'studio-help'));
   group.append(fieldGrid(fields), timing);
-  return { group, fields: { schedule: fields.schedule, intervalMs: fields.intervalMs, ...arrivalWindow } };
+  return { group, fields: { schedule: fields.schedule, intervalMs: fields.intervalMs, priority: fields.priority, ...arrivalWindow } };
 }
 
 function scenarioPart(label, fields) {
@@ -162,7 +164,10 @@ function arrivalProperties(form, record, endpoints, host) {
     const { onTime: percent, ...values } = readFields(scenario);
     // The share is stored only below 100%; an omitted share means every request.
     const onTimeTarget = percent < 100 ? Number((percent / 100).toPrecision(12)) : undefined;
-    return { ...values, intervalMs: values.schedule === 'once' ? null : values.intervalMs, requestClass: values.requestClass || undefined, onTimeTarget };
+    return {
+      ...values, intervalMs: values.schedule === 'once' ? null : values.intervalMs, requestClass: values.requestClass || undefined,
+      priority: values.priority ?? undefined, onTimeTarget,
+    };
   };
   followScenario(form, sentence, draft, address => inputs.find(input => input.value === address)?.event);
   return () => ({

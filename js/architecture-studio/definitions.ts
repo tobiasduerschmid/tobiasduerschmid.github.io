@@ -89,6 +89,7 @@ const rulePrimitives: Readonly<Record<ArchitectureRule['kind'], readonly string[
   'compatible-replica-ingress': ['axiom:graph-members', 'axiom:graph-binding', 'protocol:dispatch'],
   'valid-replica-placement': ['axiom:graph-members', 'axiom:fault'],
   'no-self-binding': ['axiom:graph-binding'],
+  'watched-template': ['axiom:graph-members', 'axiom:graph-binding'],
   'valid-capacity': ['axiom:graph-members', 'axiom:admission'],
   'blocking-branch': ['axiom:graph-binding', 'protocol:call'],
   'observation-exists': ['axiom:graph-members', 'axiom:workload'],

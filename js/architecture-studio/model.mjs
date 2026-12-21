@@ -10,6 +10,8 @@ const ID = /^[A-Za-z][A-Za-z0-9_-]{0,39}$/;
 const ADDRESS = /^[A-Za-z][A-Za-z0-9_-]{0,39}\.[A-Za-z][A-Za-z0-9_-]{0,39}$/;
 const MODES = ['queue', 'call', 'dispatch'];
 const SCHEDULES = ['once', 'periodic', 'poisson'];
+/** How a host's free lane picks its next waiting job; absent means `arrival`. */
+const SCHEDULING_POLICIES = ['arrival', 'priority', 'deadline'];
 /** The events a watchdog's Watch and a Heartbeat routine carry. */
 export const monitoringEvents = Object.freeze({ ping: 'Ping', echo: 'Echo', heartbeat: 'Heartbeat' });
 const WATCH_METHODS = ['ping-echo', 'heartbeat'];
@@ -226,6 +228,9 @@ function checkTypes(types, report) {
 function checkHosts(hosts, report) {
   for (const [host, path] of hosts) {
     checkInteger(host.slots, 1, 64, `${path}.slots`, report);
+    if (host.scheduling !== undefined && !SCHEDULING_POLICIES.includes(host.scheduling)) {
+      report(`${path}.scheduling`, 'Choose first come, first served, fixed priority or earliest deadline first.');
+    }
     if (host.mttfMs !== null || host.mttrMs !== null) {
       checkQuantity(host.mttfMs, `${path}.mttfMs`, report, { positive: true });
       checkQuantity(host.mttrMs, `${path}.mttrMs`, report, { positive: true });
@@ -233,8 +238,26 @@ function checkHosts(hosts, report) {
     for (const field of ['idleW', 'activeW', 'downW']) {
       checkQuantity(host[field], `${path}.${field}`, report, { max: 1e9 });
     }
+    if (host.outages !== undefined) checkOutages(host.outages, `${path}.outages`, report);
   }
   return indexById(hosts, report);
+}
+
+/** A host's outages at a set time: each starts at or after 0 and lasts a while; two may touch but not overlap. */
+function checkOutages(outages, path, report) {
+  const valid = [];
+  for (const [outage, itemPath] of rows(outages, path, report, 16)) {
+    checkQuantity(outage.atMs, `${itemPath}.atMs`, report);
+    checkQuantity(outage.forMs, `${itemPath}.forMs`, report, { positive: true });
+    if (Number.isFinite(outage.atMs) && outage.atMs >= 0 && Number.isFinite(outage.forMs) && outage.forMs > 0) {
+      valid.push({ outage, itemPath });
+    }
+  }
+  valid.sort((first, second) => first.outage.atMs - second.outage.atMs);
+  for (let index = 1; index < valid.length; index += 1) {
+    const { atMs, forMs } = valid[index - 1].outage;
+    if (valid[index].outage.atMs < atMs + forMs) report(valid[index].itemPath, 'Outages of one host must not overlap.');
+  }
 }
 
 function indexPorts(instances, types, hosts, report) {
@@ -251,6 +274,7 @@ function indexPorts(instances, types, hosts, report) {
       report(`${path}.mttfMs`, 'Enter a mean time to failure above 0 ms, or leave it empty for a component that never crashes.');
     }
     if (instance.startupMs !== undefined && !isTime(instance.startupMs, 0)) report(`${path}.startupMs`, 'Enter a startup time of 0 ms or more.');
+    if (instance.standby !== undefined && instance.standby !== true) report(`${path}.standby`, 'Mark a warm spare with true, or leave the mark out.');
     const stream = instance.streamId ?? instance.id;
     if (instance.streamId !== undefined && (typeof stream !== 'string' || !stream || stream.length > 512)) {
       report(`${path}.streamId`, 'Use a stable routing or behavior stream identity up to 512 characters.');
@@ -353,6 +377,7 @@ function checkWorkloads(workloads, ports, report, forRun, hasWatchdog) {
   for (const [workload, path] of workloads) {
     checkEndpoint(ports.inputs, workload.target, `${path}.target`, 'input', report, forRun);
     checkEndpoint(ports.outputs, workload.completion, `${path}.completion`, 'output', report);
+    if (workload.priority !== undefined) checkInteger(workload.priority, 0, 9, `${path}.priority`, report);
     if (workload.requestClass !== undefined && !isId(workload.requestClass)) {
       report(`${path}.requestClass`, 'Enter a valid request class identifier.');
     }

@@ -84,4 +84,19 @@ function watchedDesign({
   };
 }
 
-module.exports = { watchedDesign };
+/**
+ * A watched worker behind a gate (`gate`, on `Machine`) whose queued connection `handoff` is the ingress that
+ * Replicate and distribute distributes. `options` go to `watchedDesign`; by default the worker crashes about every 5 s.
+ */
+function gatedDesign(options = {}) {
+  const design = watchedDesign({ mttfMs: 5000, startupMs: 300, workload: true, horizonMs: 600000, ...options });
+  design.hosts[0].slots = 4;
+  design.types.push({ id: 'Gate', inputs: [{ id: 'receive', event: 'Job' }], outputs: [{ id: 'send', event: 'Job' }],
+    handlers: [{ input: 'receive', outcomes: [{ probability: 1, durationMs: 1, emit: ['send'] }] }] });
+  design.instances.push({ id: 'gate', type: 'Gate', host: 'Machine', queue: 8 });
+  design.connections.push({ id: 'handoff', from: 'gate.send', to: 'worker.receive', mode: 'queue', delayMs: 0 });
+  design.workloads[0].target = 'gate.receive';
+  return design;
+}
+
+module.exports = { gatedDesign, watchedDesign };

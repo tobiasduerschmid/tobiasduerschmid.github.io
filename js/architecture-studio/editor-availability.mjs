@@ -11,10 +11,10 @@ const tenth = new Intl.NumberFormat('en', { maximumFractionDigits: 1 });
 const tableMs = value => (isNumber(value) ? tenth.format(value) : 'Unavailable');
 const share = value => (isNumber(value) ? finePercent(value) : 'Unavailable');
 
-/** The four states of a band, in legend order, with the words the legend and the interval table use. */
-const stateWords = { serving: 'Serving', failed: 'Failed, not yet detected', starting: 'Starting', 'host-down': 'Host down' };
+/** The states of a band, in legend order, with the words the legend and the interval table use. */
+const stateWords = { serving: 'Serving', failed: 'Failed, not yet detected', starting: 'Starting', 'host-down': 'Host down', standby: 'Standing by' };
 /** The watchdog decisions a band marks; a suspicion that leads to no restart is left to the Watchdogs table. */
-const markWords = { restart: 'Restart', 'unnecessary-restart': 'Unnecessary restart' };
+const markWords = { restart: 'Restart', 'unnecessary-restart': 'Unnecessary restart', takeover: 'Takeover' };
 
 function heading(level, text, id) {
   const node = element(level, text);
@@ -23,7 +23,17 @@ function heading(level, text, id) {
 }
 
 function componentName(row) {
-  return row.replicas > 1 ? `${row.id} (${row.replicas} replicas)` : row.id;
+  if (!(row.replicas > 1)) return row.id;
+  const spares = row.spareCount ? `, ${row.spareCount === 1 ? '1 warm spare' : `${number(row.spareCount)} warm spares`}` : '';
+  return `${row.id} (${row.replicas} replicas${spares})`;
+}
+
+/** One row per pool with a warm spare: its takeovers, the mean gap they left, and suspicions no spare could answer. */
+function sparesTable(rows) {
+  const pools = rows.filter(row => row.spares);
+  if (!pools.length) return [];
+  return [table('Warm spares', ['Component', 'Replicas', 'Takeovers', 'Takeover gap (ms)', 'Missed takeovers'],
+    pools.map(row => [row.id, number(row.replicas), number(row.spares.takeovers), tableMs(row.spares.gap.meanMs), number(row.spares.missed)]))];
 }
 
 /** Uptime is the mean over the copies; a replica pool adds the share with at least one copy serving. */
@@ -126,10 +136,12 @@ function timelineContent(timeline) {
   axis.append(element('span', '0 ms'), element('span', `${tableMs(timeline.horizonMs)} ms`));
   const intervals = table('Availability intervals, first run', ['Element', 'State', 'From (ms)', 'To (ms)'],
     bands.rows.flatMap(row => row.segments.map(segment => [row.id, stateWords[segment.state], tableMs(segment.fromMs), tableMs(segment.toMs)])));
+  const outages = (timeline.outages ?? []).map(outage =>
+    element('p', `Outage of ${outage.host} from ${tableMs(outage.fromMs)} ms to ${tableMs(outage.toMs)} ms.`));
   return [
     heading('h4', 'Availability over time, first run', id),
     element('p', `Each band runs from 0 to ${tableMs(timeline.horizonMs)} ms of the first run. The table after the bands lists the same intervals.`, 'studio-help'),
-    legend(), list, axis,
+    ...outages, legend(), list, axis,
     ...(bands.omitted > 0 ? [element('p', omittedText(bands.omitted), 'studio-availability-omitted')] : []),
     intervals,
   ];
@@ -148,6 +160,6 @@ export function renderAvailabilitySection(result, context) {
   node.setAttribute('aria-labelledby', id);
   node.append(heading('h3', 'Availability', id),
     element('p', 'Uptime is the share of the run in which a component was serving. Time to repair runs from going down to serving again: the time until a watchdog decided to restart it, its startup time, and any time waiting for its host. Replicas are added onto the component they copy.', 'studio-help'),
-    availabilityTable(rows), ...watchdogContent(result, watches), ...timelineContent(result.availabilityTimeline));
+    availabilityTable(rows), ...sparesTable(rows), ...watchdogContent(result, watches), ...timelineContent(result.availabilityTimeline));
   return [node];
 }

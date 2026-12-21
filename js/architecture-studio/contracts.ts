@@ -75,11 +75,24 @@ export interface ComponentInstance {
   mttfMs?: number | null;
   /** Time from a start until the component serves. Absent means 0 ms. */
   startupMs?: number;
+  /** A warm spare: a replica that Replicate and distribute added, standing by until it takes over. */
+  standby?: true;
+}
+
+/** How a host's free lane picks its next waiting job. `arrival` (the default) takes the oldest admitted job. */
+export type SchedulingPolicy = 'arrival' | 'priority' | 'deadline';
+
+/** A planned outage of a host: down from `atMs` for `forMs`, the same in every run. */
+export interface HostOutage {
+  atMs: number;
+  forMs: number;
 }
 
 export interface Host {
   id: string;
   slots: number;
+  /** Absent means `arrival`. Non-preemptive: the choice is made only when a lane is free. */
+  scheduling?: SchedulingPolicy;
   mttfMs: number | null;
   mttrMs: number | null;
   idleW: number;
@@ -87,6 +100,8 @@ export interface Host {
   downW: number;
   /** Site of this device when the document has no networkLinks; omitted means the implicit site Local. */
   site?: string;
+  /** Outages at a set time, none overlapping; absent means none. */
+  outages?: HostOutage[];
 }
 
 export interface Connection {
@@ -110,6 +125,8 @@ export interface Workload {
   /** The share of requests that must finish within the deadline, in (0, 1]. Omitted means 1 (every request). */
   onTimeTarget?: number;
   requestClass?: string;
+  /** A whole number 0 to 9, higher served first on a host that schedules by fixed priority. Absent means 0. */
+  priority?: number;
   assertions?: WorkloadAssertion[];
   observations?: WorkloadObservation[];
 }
@@ -217,7 +234,7 @@ export interface ExactService {
   availability: number | null;
   mttfMs: number | null;
   mttrMs: number | null;
-  status: 'calculated' | 'exceeds-state-limit' | 'numerically-ill-conditioned' | 'covers-host-failures-only';
+  status: 'calculated' | 'exceeds-state-limit' | 'numerically-ill-conditioned' | 'covers-host-failures-only' | 'warm-spare';
 }
 
 export interface SimulatedHost {
@@ -226,6 +243,10 @@ export interface SimulatedHost {
   energyJ: MeanEstimate;
   observedWindowEnergyJ: MeanEstimate;
   utilization?: MeanEstimate;
+  /** Present only when the host does not schedule first come, first served. */
+  scheduling?: Exclude<SchedulingPolicy, 'arrival'>;
+  /** Starts of observed jobs taken ahead of a job admitted earlier; present with `scheduling`. */
+  reordered?: number;
 }
 
 /**
@@ -317,6 +338,8 @@ export interface SimulatedWatchdog {
 export interface SimulatedPool {
   members: string[];
   anyServing: MeanEstimate;
+  /** Present when a member is a warm spare: takeovers, the gap each left, and suspicions no spare could answer. */
+  spares?: { takeovers: number; gap: ObservedDuration; missed: number };
 }
 
 /** The first run's availability, as intervals per component that can fail and per watchdog, with watchdog decisions. */
@@ -325,11 +348,14 @@ export interface AvailabilityTimeline {
   rows: {
     id: string;
     role: 'component' | 'watchdog';
-    intervals: { state: 'serving' | 'failed' | 'starting' | 'host-down'; fromMs: number; toMs: number }[];
+    intervals: { state: 'serving' | 'failed' | 'starting' | 'host-down' | 'standby'; fromMs: number; toMs: number }[];
   }[];
-  marks: { timeMs: number; watchdog: string; component: string; kind: 'restart' | 'unnecessary-restart' | 'suspect' }[];
+  /** `takeover`: `component` is the warm spare that took over after `watchdog` suspected a member on duty. */
+  marks: { timeMs: number; watchdog: string; component: string; kind: 'restart' | 'unnecessary-restart' | 'suspect' | 'takeover' }[];
   /** Intervals and marks beyond the budget of 400 per row and 400 marks. */
   omitted: number;
+  /** The hosts' outages at a set time inside the horizon; absent when no host has one. */
+  outages?: { host: string; fromMs: number; toMs: number }[];
 }
 
 /** One named connector occurrence, identified by its scoped reference. Items count by the request's arrival in the window. */

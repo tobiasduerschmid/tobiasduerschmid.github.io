@@ -1,7 +1,7 @@
 import { diagramEndpoints } from './diagram-model.mjs';
 import { diagramScope } from './diagram-projection.mjs';
 import {
-  fieldGrid, idOptions, node, numberField, readFields, selectField, setOptions, subgroup, wrapField,
+  editRows, fieldGrid, idOptions, node, numberField, readFields, selectField, setOptions, subgroup, wrapField,
 } from './editor-forms.mjs';
 import { choices, disclosure, fieldValues, identifierField } from './diagram-properties-controls.mjs';
 import { typeUseCount } from './type-rules.mjs';
@@ -14,6 +14,7 @@ import { watchedComponentsGroup, watchGroup } from './diagram-properties-watch.m
 import { watchdogMethod } from './watch-edits.mjs';
 import { watchSentence } from './watch-summary.mjs';
 import { isAvailabilityView } from './monitoring-filter.mjs';
+import { schedulingLabels, schedulingOf, storedScheduling } from './scheduling-labels.mjs';
 
 function sharingSentence(model, type) {
   const users = typeUseCount(model, type.id);
@@ -140,6 +141,7 @@ function hostProperties(form, record, { model }) {
   const main = {
     id: identifierField('Host ID', record.id),
     slots: numberField('Processing lanes', record.slots, { min: 1, max: 64, integer: true }),
+    scheduling: selectField('Scheduling', choices(schedulingLabels), schedulingOf(record)),
     ...(usesSites(model) && { site: selectField('Site', [...siteTable(model).keys()].map(value => ({ value })), siteOf(record)) }),
   };
   const failure = disclosure('Failure and repair');
@@ -148,6 +150,7 @@ function hostProperties(form, record, { model }) {
     mttrMs: numberField('Mean time to repair (ms)', record.mttrMs, { optional: true }),
   };
   failure.append(fieldGrid(reliability), node('p', 'Leave both times empty for an always-up host.', 'studio-help'));
+  const outages = outageRows(failure, record.outages ?? []);
   const energy = disclosure('Power');
   const power = {
     idleW: numberField('Idle power (W)', record.idleW, { max: 1e9 }),
@@ -156,7 +159,25 @@ function hostProperties(form, record, { model }) {
   };
   energy.append(fieldGrid(power));
   form.append(fieldGrid(main), failure, energy);
-  return () => readFields({ ...main, ...reliability, ...power });
+  return () => {
+    const values = readFields({ ...main, ...reliability, ...power });
+    return { ...values, scheduling: storedScheduling(values.scheduling), outages: outages.read() };
+  };
+}
+
+/** The host's outages at a set time as editable rows; `read` returns them, or undefined when there are none. */
+function outageRows(parent, initial) {
+  parent.append(node('p', 'An outage at a set time is the same in every run.', 'studio-help'));
+  const { rows } = editRows(parent, {
+    label: 'outage at a set time', initial,
+    createDefault: () => ({ atMs: null, forMs: null }),
+    make(group, outage) {
+      const fields = { atMs: numberField('Starts at (ms)', outage.atMs), forMs: numberField('Lasts (ms)', outage.forMs) };
+      group.append(fieldGrid(fields));
+      return { read: () => readFields(fields) };
+    },
+  });
+  return { read: () => (rows.length ? rows.map(row => row.read()) : undefined) };
 }
 
 /** A line is a connector too: its two ends are the source and destination roles, its mode is its connector type. */

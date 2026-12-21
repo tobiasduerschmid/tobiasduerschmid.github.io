@@ -41,7 +41,7 @@ Many availability tactics start with the same problem: before a system can recov
 | Category | Question it answers | Tactics in this chapter | In Architecture Studio |
 | --- | --- | --- | --- |
 | Detect faults | How does the system notice that something failed? | [Monitor](#monitor), [Timeout](#timeout), [Ping-echo](#ping-echo), [Heartbeat](#heartbeat) | A watchdog of the ping/echo or heartbeat kind; a reply timeout on a call–return connector (labeled "Exception detection by timeout") |
-| Recover from faults | How does service continue or resume after a fault? | [Retry](#retry), [Degradation](#degradation), [Active redundancy](#active-redundancy), [Passive redundancy](#passive-redundancy), [Spare](#spare) | Active redundancy through the recorded tactic "Replicate and distribute"; the others are not expressible |
+| Recover from faults | How does service continue or resume after a fault? | [Retry](#retry), [Degradation](#degradation), [Active redundancy](#active-redundancy), [Passive redundancy](#passive-redundancy), [Spare](#spare) | Active and passive redundancy through the recorded tactic "Replicate and distribute"; the others are not expressible |
 | Prevent faults | How does the system keep faults from happening at all? | [Removal from service](#removal-from-service) | Not expressible |
 
 ## Detect Faults
@@ -159,7 +159,7 @@ Many systems use a looser form: replicas on separate machines each serve a share
 
 **When to reach for it:** when the system must recover within seconds but cannot afford to run every replica at full load all the time. The book places it between active redundancy and spares in both cost and recovery time.
 
-**Cost:** recovery is slower than with active redundancy because a backup must take over first, and work done since the last state update might be lost or need to be repeated. Architecture Studio cannot express this tactic, because every replica there serves at once.
+**Cost:** recovery is slower than with active redundancy because a backup must take over first, and work done since the last state update might be lost or need to be repeated. In Architecture Studio, a replica that "Replicate and distribute" adds as a warm spare stands by and takes over when a watchdog suspects the primary; the run reports the takeover gap.
 
 **Example:** a primary database sends its changes to a standby database every few seconds; when the primary fails, the standby is promoted to primary.
 
@@ -169,7 +169,7 @@ Many systems use a looser form: replicas on separate machines each serve a share
 
 **When to reach for it:** when an interruption of minutes is acceptable and paying for running backups is not. The book notes that cold spares suit systems in which how rarely failures happen matters more than how quickly service returns.
 
-**Cost:** recovery is slow, because the spare must be started, warmed up, or synchronized before it can serve. Architecture Studio cannot express this tactic, because its hosts are fixed.
+**Cost:** recovery is slow, because the spare must be started, warmed up, or synchronized before it can serve. Architecture Studio cannot express this tactic, because a host cannot stay off until it is needed; a warm spare with a long startup time comes closest.
 
 **Example:** a checkout service keeps a standby payment worker stopped until the active worker fails; the standby is then started and warmed up.
 
@@ -205,7 +205,7 @@ The two categories of performance tactics reduce these two contributors in diffe
 | --- | --- | --- |
 | Control resource demand | [Manage sampling rate](#manage-sampling-rate) | A workload's rate |
 | Control resource demand | [Limit event response](#limit-event-response) | A named connector's capacity and its rule for a full buffer |
-| Control resource demand | [Prioritize events](#prioritize-events) | Not expressible: requests are served first come, first served |
+| Control resource demand | [Prioritize events](#prioritize-events) | A workload's priority, on a host that schedules by fixed priority |
 | Control resource demand | [Reduce overhead](#reduce-overhead) | A component's assigned host |
 | Control resource demand | [Bound execution times](#bound-execution-times) | A handler's processing time |
 | Control resource demand | [Increase resource efficiency](#increase-resource-efficiency) | A handler's processing time |
@@ -214,7 +214,7 @@ The two categories of performance tactics reduce these two contributors in diffe
 | Manage resources | [Maintain multiple copies of computations](#maintain-multiple-copies-of-computations) | The recorded tactic "Replicate and distribute" |
 | Manage resources | [Maintain multiple copies of data](#maintain-multiple-copies-of-data) | Not expressible: the Studio models no data stores |
 | Manage resources | [Bound queue sizes](#bound-queue-sizes) | The recorded tactic "Increase waiting capacity" |
-| Manage resources | [Schedule resources](#schedule-resources) | The routing policy of a dispatch output |
+| Manage resources | [Schedule resources](#schedule-resources) | A host's scheduling policy, and the routing policy of a dispatch output |
 
 ## Control Resource Demand
 
@@ -246,7 +246,7 @@ These tactics reduce the demand placed on the resources. They usually buy speed 
 
 **When to reach for it:** when events differ clearly in importance and the important ones have tight response measures.
 
-**Cost:** the low-priority events. Their response times grow under load, and they can wait indefinitely if high-priority events keep arriving (starvation). Architecture Studio cannot express this tactic, because it serves requests first come, first served.
+**Cost:** the low-priority events. Their response times grow under load, and they can wait indefinitely if high-priority events keep arriving (starvation). In Architecture Studio, a workload's priority decides which of its requests a host that schedules by fixed priority serves first; starvation shows as a falling on-time share of the low-priority workload.
 
 **Example:** a building management system handles a fire alarm before a message that a room is too cold.
 
@@ -340,7 +340,7 @@ These tactics accept the demand as it is and make the resources handle it better
 
 **Cost:** each policy favors someone. First-in-first-out is fair but lets one long request hold up everything behind it; fixed priorities serve important requests well but can starve the others. A smarter policy is also more to build and to reason about.
 
-**Example:** a load balancer sends each new request to the replica with the fewest open requests rather than strictly taking turns, so one slow replica does not accumulate a backlog. In Architecture Studio, the routing policy of a dispatch output decides which target takes each request.
+**Example:** a load balancer sends each new request to the replica with the fewest open requests rather than strictly taking turns, so one slow replica does not accumulate a backlog. In Architecture Studio, a host's scheduling policy (first come, first served, fixed priority, or earliest deadline first) decides which waiting job a free processor lane takes next, and the routing policy of a dispatch output decides which target takes each request.
 
 # Performance Tactic: Caching
 

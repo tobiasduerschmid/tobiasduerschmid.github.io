@@ -146,7 +146,14 @@ const style = mapped(styleFields, ({ simpleScope, scope, roles, ...value }, note
   roles: Object.entries(roles).map(([role, members]) => ({ role, members })),
 }));
 
-const replica = record([id(), 'On', id('host', 'physicalHost')]);
+const replicaSignature = [id(), 'On', id('host', 'physicalHost')];
+const spareReplica = record(replicaSignature, [property('Standby', 'standby', alternatives(true))], { optionalBody: true });
+const plainReplica = record(replicaSignature);
+/** A replica reads with or without a block; it prints a block only for a warm spare, so a plain replica reads as before. */
+const replica = {
+  ...spareReplica,
+  write: (name, value) => (value.standby === undefined ? plainReplica : spareReplica).write(name, value),
+};
 const tacticFields = {
   'increase-waiting-capacity': [property('Instance', 'instanceId', symbolReference('instancePath'), required), property('Capacity', 'capacity', number, required)],
   'replicate-and-distribute': [

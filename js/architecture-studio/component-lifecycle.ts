@@ -4,8 +4,11 @@ import type { Ticks } from './simulation-time.ts';
 import { probabilityBounds, Samples } from './statistics.ts';
 import type { Sampling } from './statistics.ts';
 
-/** Serving admits and processes inputs; failed waits for a restart or a host repair; starting serves after its startup time. */
-export type Phase = 'serving' | 'failed' | 'starting';
+/**
+ * Serving admits and processes inputs; failed waits for a restart or a host repair; starting serves after its startup
+ * time; standby is a warm spare off duty, up but not serving, until it takes over.
+ */
+export type Phase = 'serving' | 'failed' | 'starting' | 'standby';
 /** What a restart did: started a failed component, aborted a serving one, or nothing (already starting, or host down). */
 export type RestartOutcome = 'restarted' | 'unnecessary' | 'ignored';
 
@@ -13,7 +16,7 @@ type TimelineRow = AvailabilityTimeline['rows'][number];
 type TimelineInterval = TimelineRow['intervals'][number];
 /** A phase as the timeline shows it: any phase on a down host is `host-down`. */
 type ShownState = TimelineInterval['state'];
-type DownState = Exclude<ShownState, 'serving'>;
+type DownState = Exclude<ShownState, 'serving' | 'standby'>;
 
 /** Intervals the first run keeps per timeline row; later ones are only counted. */
 export const TIMELINE_INTERVAL_BUDGET = 400;
@@ -49,15 +52,16 @@ export class AvailabilityMeasurements {
 
 /**
  * A replicated component and its copies in one run: the time in the window in which at least one member served, added
- * as one sample per run. Every member serves at time 0; each member's life cycle reports its changes.
+ * as one sample per run. `serving` members serve at time 0 (the others stand by); each member's life cycle reports its
+ * changes.
  */
 export class PoolServing {
   private servingMembers: number;
   private since: Ticks = 0;
   private servingInWindow: Ticks = 0;
 
-  constructor(members: number, private readonly window: LifecycleWindow, private readonly anyServing: Samples) {
-    this.servingMembers = members;
+  constructor(serving: number, private readonly window: LifecycleWindow, private readonly anyServing: Samples) {
+    this.servingMembers = serving;
   }
 
   memberChanged(time: Ticks, serving: boolean): void {
@@ -90,6 +94,13 @@ type LostServing = { since: Ticks; counted: boolean };
  */
 export class ComponentLifecycle {
   phase: Phase = 'serving';
+  /**
+   * A member of a pool with a warm spare is on duty or off duty. Off duty it stands by whenever it would start or
+   * serve: a spare pays its startup time when it takes over, not when it comes back.
+   */
+  duty: 'on' | 'off' = 'on';
+  /** When the component last stopped serving; null while it serves or before it ever served. */
+  servingEndedAt: Ticks | null = null;
   /** Changes with every phase change, so an event scheduled for an earlier phase can tell that it is stale. */
   epoch = 0;
   private hostUp = true;
@@ -104,11 +115,35 @@ export class ComponentLifecycle {
 
   private readonly pool: PoolServing | undefined;
 
-  /** `pool`: the pool of copies this component belongs to, when a tactic replicated it. */
+  /** `pool`: the pool of copies this component belongs to, when a tactic replicated it. `standby`: a warm spare, off duty from the start. */
   constructor(private readonly measured: AvailabilityMeasurements, private readonly window: LifecycleWindow,
-    { timeline, pool }: { timeline: boolean; pool?: PoolServing }) {
+    { timeline, pool, standby = false }: { timeline: boolean; pool?: PoolServing; standby?: boolean }) {
     this.intervals = timeline ? [] : null;
     this.pool = pool;
+    if (standby) {
+      this.duty = 'off';
+      this.phase = 'standby';
+      this.shown = 'standby';
+    }
+  }
+
+  get standingBy(): boolean {
+    return this.phase === 'standby';
+  }
+
+  /** A member standing by goes on duty: it starts and serves after its startup time, at once with startup time 0. */
+  takeOver(time: Ticks, startup: Ticks): void {
+    this.duty = 'on';
+    this.leaveShown(time);
+    this.enter(startup === 0 ? 'serving' : 'starting', time);
+  }
+
+  /** A member goes off duty: one that serves or starts stands by at once; one that is down stands by when it returns. */
+  standBy(time: Ticks): void {
+    this.duty = 'off';
+    if (this.phase !== 'serving' && this.phase !== 'starting') return;
+    this.leaveShown(time);
+    this.enter('standby', time);
   }
 
   get serving(): boolean {
@@ -130,8 +165,9 @@ export class ComponentLifecycle {
   hostFailed(time: Ticks): void {
     this.leaveShown(time);
     // A component already down stays in its outage; one serving, or starting after an unnecessary restart, begins one.
+    // A member standing by was not serving, so it begins none.
     if (this.lostServing) this.endLostServing(time);
-    if (!this.outage) this.beginOutage(time);
+    if (!this.outage && this.phase !== 'standby') this.beginOutage(time);
     this.hostUp = false;
     this.enter('failed', time);
   }
@@ -145,7 +181,7 @@ export class ComponentLifecycle {
 
   /** A restart starts a failed component, and aborts and starts a serving one. With startup time 0 it serves at once. */
   restart(time: Ticks, startup: Ticks): RestartOutcome {
-    if (!this.hostUp || this.phase === 'starting') return 'ignored';
+    if (!this.hostUp || this.phase === 'starting' || this.phase === 'standby') return 'ignored';
     const outcome = this.serving ? 'unnecessary' : 'restarted';
     this.leaveShown(time);
     if (outcome === 'unnecessary') {
@@ -181,18 +217,22 @@ export class ComponentLifecycle {
   private leaveShown(time: Ticks): void {
     const { shown, shownSince } = this;
     if (shown === 'serving') this.servingInWindow += this.window.overlap(shownSince, time);
-    else if (this.outage) this.outage.parts[shown] += time - shownSince;
+    else if (this.outage && shown !== 'standby') this.outage.parts[shown] += time - shownSince;
     this.appendInterval(shown, shownSince, time);
     this.shownSince = time;
   }
 
-  private enter(phase: Phase, time: Ticks): void {
+  private enter(requested: Phase, time: Ticks): void {
+    const phase = this.duty === 'off' && (requested === 'serving' || requested === 'starting') ? 'standby' : requested;
     const wasServing = this.shown === 'serving';
     this.phase = phase;
     this.epoch += 1;
     this.shown = this.hostUp ? phase : 'host-down';
     if (wasServing !== (this.shown === 'serving')) this.pool?.memberChanged(time, !wasServing);
-    if (phase !== 'serving') return;
+    if (wasServing && this.shown !== 'serving') this.servingEndedAt = time;
+    if (this.shown === 'serving') this.servingEndedAt = null;
+    // A member back on its feet, serving or standing by, ends its outage.
+    if (phase !== 'serving' && phase !== 'standby') return;
     if (this.outage) this.endOutage(time);
     if (this.lostServing) this.endLostServing(time);
   }

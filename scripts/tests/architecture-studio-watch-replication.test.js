@@ -4,7 +4,7 @@
 // tactic has an ingress to distribute.
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { watchedDesign } = require('./helpers/architecture-studio-watch-models.js');
+const { gatedDesign } = require('./helpers/architecture-studio-watch-models.js');
 
 const engine = import('../../js/architecture-studio/analysis.mjs');
 const dsl = import('../../js/architecture-studio/studio-dsl.mjs');
@@ -16,18 +16,6 @@ const replicate = {
 };
 const replicationRefusal = connector =>
   `The named connector ${connector} attaches to this instance. This tactic copies point bindings. Place and attach replicas explicitly for this protocol.`;
-
-/** A crashing watched worker behind a gate whose connection `handoff` is the ingress the tactic distributes. */
-function gatedDesign(options = {}) {
-  const design = watchedDesign({ mttfMs: 5000, startupMs: 300, workload: true, horizonMs: 600000, ...options });
-  design.hosts[0].slots = 4;
-  design.types.push({ id: 'Gate', inputs: [{ id: 'receive', event: 'Job' }], outputs: [{ id: 'send', event: 'Job' }],
-    handlers: [{ input: 'receive', outcomes: [{ probability: 1, durationMs: 1, emit: ['send'] }] }] });
-  design.instances.push({ id: 'gate', type: 'Gate', host: 'Machine', queue: 8 });
-  design.connections.push({ id: 'handoff', from: 'gate.send', to: 'worker.receive', mode: 'queue', delayMs: 0 });
-  design.workloads[0].target = 'gate.receive';
-  return design;
-}
 
 async function analyzed(document) {
   const { analyzeArchitecture, validateArchitecture } = await engine;
@@ -145,4 +133,38 @@ test('a watchdog cannot be replicated', async () => {
   const request = { ...replicate, instanceId: 'monitor', replicas: [{ id: 'monitor2', host: 'Machine' }] };
   assert.throws(() => planTactic(gatedDesign(), request),
     error => error.issues.some(issue => issue.path === 'instanceId' && issue.message === replicationRefusal('watch')));
+});
+
+const warmSpare = {
+  id: 'replicate-and-distribute', instanceId: 'worker', ingressConnectionId: 'handoff', requireDistinctHosts: false,
+  replicas: [{ id: 'spare', host: 'Machine', standby: true }],
+};
+
+test('a warm spare needs a watched template', async () => {
+  const { planTactic, TacticApplicationError } = await engine;
+  const unwatched = gatedDesign();
+  unwatched.instances = unwatched.instances.filter(instance => instance.id !== 'monitor');
+  unwatched.connectorInstances = [];
+  assert.throws(() => planTactic(unwatched, warmSpare), error => error instanceof TacticApplicationError
+    && error.issues.some(issue => issue.path === 'instanceId'
+      && issue.message === 'A warm spare takes over when a watchdog suspects the replica it stands in for. Watch the component with a watchdog first.'));
+});
+
+test('a warm spare is a copy that stands by, watched like its template', async () => {
+  const { planTactic, elaborateArchitecture } = await engine;
+  const design = gatedDesign({ method: 'heartbeat' });
+  assert.equal(planTactic(design, warmSpare).after.instances.find(instance => instance.id === 'spare').standby, true);
+  // Saved as a decision, the tactic generates the spare each time the design is elaborated.
+  const elaborated = elaborateArchitecture({ ...design, tacticApplications: [{ id: 'spare', request: warmSpare }] });
+  assert.deepEqual(elaborated.model.instances.filter(instance => instance.standby).map(instance => instance.id), ['spare']);
+  const watch = elaborated.namedConnectors.find(connector => connector.kind === 'heartbeat');
+  assert.ok(watch.attachments.some(binding => binding.endpoint === 'spare.heartbeat'), 'the spare is watched');
+});
+
+test('only a replica that Replicate and distribute adds can be a warm spare', async () => {
+  const { validateArchitecture } = await engine;
+  const design = gatedDesign();
+  design.instances[1].standby = true;
+  assert.deepEqual(validateArchitecture(design).filter(issue => issue.path === 'instances[1].standby'),
+    [{ path: 'instances[1].standby', message: 'Only a replica that Replicate and distribute adds can be a warm spare.' }]);
 });

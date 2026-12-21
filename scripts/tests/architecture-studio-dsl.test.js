@@ -435,3 +435,49 @@ test('complete files retain layout, empty maps and lists, and authored target pr
     assert.throws(() => parseDesignDsl('System "Incomplete" {}'), /complete System needs a Library/);
   }
 });
+
+test('a host\'s scheduling and a workload\'s priority round-trip as text', async () => {
+  const { printDesignDsl, parseDesignDsl } = await api();
+  const plain = await example('relay');
+  const printedPlain = printDesignDsl(plain);
+  assert.doesNotMatch(printedPlain, /\bScheduling\b/, 'an absent policy prints nothing');
+  assert.doesNotMatch(printedPlain, /\bPriority\b/, 'an absent priority prints nothing');
+
+  const design = structuredClone(plain);
+  design.hosts[0].scheduling = 'deadline';
+  design.workloads[0].priority = 4;
+  const source = printDesignDsl(design);
+  const block = keyword => source.match(new RegExp(`\\b${keyword} ${'\\S+'} \\{[^}]*\\}`))?.[0] ?? '';
+  assert.match(block('Host'), /Scheduling deadline;/);
+  assert.match(block('Workload'), /Priority 4;/);
+  assert.deepEqual(parseDesignDsl(source), design);
+  assert.throws(() => parseDesignDsl(source.replace('Scheduling deadline;', 'Scheduling fifo;')), /arrival.*priority.*deadline/);
+});
+
+test('outages at a set time round-trip as text', async () => {
+  const { printDesignDsl, parseDesignDsl } = await api();
+  const plain = await example('relay');
+  assert.doesNotMatch(printDesignDsl(plain), /\bOutage\b/, 'a host without outages prints none');
+
+  const design = structuredClone(plain);
+  design.hosts[0].outages = [{ atMs: 3000, forMs: 1000 }, { atMs: 9000, forMs: 500 }];
+  const source = printDesignDsl(design);
+  const first = source.indexOf('Outage At 3000 ms For 1000 ms;');
+  const second = source.indexOf('Outage At 9000 ms For 500 ms;');
+  assert.ok(first >= 0 && second > first, 'both outages print, in order');
+  assert.deepEqual(parseDesignDsl(source), design);
+});
+
+test('a warm spare round-trips as text, and a replica without one prints as before', async () => {
+  const { printDesignDsl, parseDesignDsl } = await api();
+  const { gatedDesign } = require('./helpers/architecture-studio-watch-models.js');
+  const design = gatedDesign({ method: 'heartbeat' });
+  design.tacticApplications = [{ id: 'scaleOut', request: {
+    id: 'replicate-and-distribute', instanceId: 'worker', ingressConnectionId: 'handoff', requireDistinctHosts: false,
+    replicas: [{ id: 'worker2', host: 'Machine' }, { id: 'spare', host: 'Machine', standby: true }],
+  } }];
+  const source = printDesignDsl(design);
+  assert.match(source, /Replica worker2 On Machine;/);
+  assert.match(source, /Replica spare On Machine \{\s*Standby true;\s*\}/);
+  assert.deepEqual(parseDesignDsl(source), design);
+});

@@ -545,8 +545,16 @@ const availability = {
     text: 'These figures say how often a component crashes and how long it needs to serve again after a restart. Only a component with a mean time to failure ever crashes in a run.',
   },
   'failure-and-repair': {
-    name: 'Failure and repair', parts: ['mean-time-to-failure', 'mean-time-to-repair'], at: [summary('Failure and repair')],
+    name: 'Failure and repair', parts: ['mean-time-to-failure', 'mean-time-to-repair', 'outage-at-a-set-time'], at: [summary('Failure and repair')],
     text: 'These figures say how often a host fails and how long its repair takes. While a host is down, every component on it rejects arrivals as host down.',
+  },
+  'warm-spare': {
+    name: 'Warm spare', at: [label('Warm spare')],
+    text: 'A replica that stands by instead of serving: it takes no work and is not checked. When a watchdog suspects a replica on duty, the first spare on an up host starts and serves after its startup time, and the suspected replica stands by once it is back. The run reports each takeover and the gap it left.',
+  },
+  'outage-at-a-set-time': {
+    name: 'Outage at a set time',
+    text: 'The host goes down at the start time and stays down for the stated time, in every run, so a fault can be studied at a known moment. Its random failures and repairs go on drawing as before; the host serves only when neither holds it down.',
   },
   'mean-time-to-failure': {
     name: 'Mean time to failure (ms)',
@@ -575,6 +583,23 @@ const deployment = {
   'processing-lanes': {
     name: 'Processing lanes', at: [label('Processing lanes')],
     text: 'How many jobs the host can process at the same time, like processor cores. A component processes one job at a time, but the components on one host compete for its lanes, and a job that finds no free lane waits. Utilization is the share of lane time in use.',
+  },
+  scheduling: {
+    name: 'Scheduling', at: [label('Scheduling')],
+    choices: { 'First come, first served': 'scheduling-arrival', 'Fixed priority': 'scheduling-priority', 'Earliest deadline first': 'scheduling-deadline' },
+    text: 'Which waiting job a free lane of the host takes next. The choice is made only when a lane becomes free; a running job is never interrupted. Under the two other policies, replies that resume their callers and pings go first, and equal jobs keep their arrival order.',
+  },
+  'scheduling-arrival': {
+    name: 'First come, first served',
+    text: 'A free lane takes the job admitted earliest, among all components on the host. It is fair and predictable, but an urgent request waits behind every request that arrived before it.',
+  },
+  'scheduling-priority': {
+    name: 'Fixed priority',
+    text: 'A free lane takes the job whose workload has the highest priority. Important requests stay fast under load, while requests of a low priority can wait without bound; their on-time share shows it.',
+  },
+  'scheduling-deadline': {
+    name: 'Earliest deadline first',
+    text: 'A free lane takes the job whose request must complete soonest: its arrival plus its workload’s completion deadline. It meets the most deadlines while the host keeps up, but once it falls behind, many requests miss together.',
   },
   power: {
     name: 'Power', parts: ['idle-power', 'lane-power', 'down-power'], at: [summary('Power')],
@@ -641,6 +666,10 @@ const workloads = {
   'stop-before': {
     name: 'Stop before (ms)',
     text: 'No request arrives at or after this time. Stopping well before the horizon gives the last requests time to complete, so fewer of them lack a full deadline window.',
+  },
+  priority: {
+    name: 'Priority', at: [label('Priority')],
+    text: 'How important the workload’s requests are, from 0 to 9, higher first. Every job a request causes carries it. Only a host that schedules by fixed priority reads it; any other host ignores it.',
   },
   'request-class': {
     name: 'Request class',

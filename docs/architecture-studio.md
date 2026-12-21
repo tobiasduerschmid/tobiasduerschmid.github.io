@@ -224,6 +224,22 @@ An executable input needs a handler for the event it receives. If one is missing
 
 **Deployment** places each component occurrence on a host, drawn as a UML device with its processing lanes, power, and failure and repair rates. Drag an occurrence or its **Allocation** label into another device, or choose **Assigned host** in Properties. A dashed device outline identifies the drop target. Dropping between devices keeps the original assignment. Undo restores both the assignment and its layout. Shared assemblies declare host roles; an occurrence binds those roles to hosts or to the enclosing assembly's roles. **Open assembly** edits the shared definition, while the selected occurrence's properties edit its own placement and bindings. The breadcrumb returns to the enclosing diagram. Hosts belong to sites, which set the network time between them; see [Model the network](#model-the-network).
 
+#### Take a host down at a set time
+
+A host's **Failure and repair** in Properties lists its outages at a set time. **Add outage at a set time** adds a row with **Starts at (ms)** and **Lasts (ms)**; the host is down from the start for that long, in every run. Outages of one host must not overlap; two may touch. A host is up only when its random failure process is up and no outage holds it down. The random process keeps running and drawing during an outage, so adding an outage changes no random draw: a host whose random process failed during the outage stays down until its repair, and one repaired during it comes back when the outage ends. The trace records an outage's start and end as *Host failed* and *Host repaired*, with the details *An outage at a set time begins* and *An outage at a set time ends*. Components on a host with an outage report availability, as on a host with a failure rate, and Results lists each outage of the first run, as *Outage of Compute from 2,000 ms to 3,000 ms.*, before the availability bands. The exact laws leave outages out, and Results says so. In text an outage is `Outage At 2000 ms For 1000 ms;` in a `Host` block.
+
+#### Schedule a host's lanes
+
+A host's **Scheduling** field, in its Properties and in *Deployment forms*, chooses which waiting job a free processor lane takes next, among the jobs waiting at every component on the host:
+
+- **First come, first served** (the default) takes the job admitted earliest.
+- **Fixed priority** takes the job whose workload has the highest **Priority**, a whole number from 0 to 9 in the workload's Stimulus (empty means 0). Every job a request causes carries its workload's priority, at every component it reaches.
+- **Earliest deadline first** takes the job whose request must complete soonest: its arrival plus its workload's completion deadline. Deadlines of observed milestones do not count.
+
+Under fixed priority and earliest deadline first, the rank is, first key first: a reply that resumes its caller; monitoring work (a watchdog's ping); then the priority, higher first, or the deadline, earlier first. Jobs of equal rank keep their admission order. Scheduling is non-preemptive: the choice is made only when a lane becomes free, and a running job is never interrupted. A component still processes one job at a time.
+
+When a host does not schedule first come, first served, *Simulated host metrics* in Results gains two columns: **Scheduling**, and **Started ahead of an earlier arrival**, the number of jobs of observed requests that started while a job admitted earlier waited on the same host (a reply resuming its caller is not counted, because it goes first under every policy). The host's results row on the diagram adds *N ahead of earlier arrivals*. In text the policy is `Scheduling arrival|priority|deadline;` in a `Host` block and the priority `Priority 4;` in a `Workload` block; absent, they mean first come, first served and priority 0.
+
 ### See other views on the diagram
 
 **Overlays**, in the canvas panel, adds rows from other views to the end of each card in Architecture and Deployment. The diagram stays one view; an overlay row is labeled and can be turned off. **Results** stays on once it is checked: while there are no current results (before a run, or after a change made them stale) its rows hide and the list says why, and the next run's results show again without checking it a second time.
@@ -565,7 +581,7 @@ Each of these opens the tactic form in Styles and tactics with the tactic and it
 
 An applied tactic shows on the element it changed as a row naming it, such as "tactic tactic-1", which opens it for editing. The element's Properties show the value in effect beside the authored one: "Effective with tactic-1: 32". **Applied tactics** lists every application with **Edit** and **Remove**. If a later edit removes a target or violates a precondition, the editor reports which application failed and keeps the last valid draft. Results for replicas are added onto the component they copy.
 
-The **Tactic catalog** at the top of Styles and tactics lists the performance and availability tactics of *Software Architecture in Practice* under their qualities and categories: control resource demand and manage resources for performance; detect faults, recover from faults, and prevent faults for availability. Each category is a disclosure that names how many tactics it holds. If you came from an element or a finding, opening the catalog opens the category that fits it: *Manage resources* for *Increase waiting capacity…*. Each card gives the approach, what the tactic promotes, what it inhibits, and how the Studio expresses it. A card offers **Use this tactic** for the three recorded tactics, or **Show where to change it** for a tactic that is a property of an element (a host's processing lanes for *Increase resources*, a dispatch output's routing policy for *Schedule resources*). The cards *Ping/echo* and *Heartbeat* offer *Add a ping/echo watchdog* and *Add a heartbeat watchdog*, and *Monitor* offers both, because a watchdog is the Studio's monitor; see [Watch components with a watchdog](#watch-components-with-a-watchdog). Any other card says "Not expressible" with the reason, as for *Prioritize events*: the Studio schedules first come, first served.
+The **Tactic catalog** at the top of Styles and tactics lists the performance and availability tactics of *Software Architecture in Practice* under their qualities and categories: control resource demand and manage resources for performance; detect faults, recover from faults, and prevent faults for availability. Each category is a disclosure that names how many tactics it holds. If you came from an element or a finding, opening the catalog opens the category that fits it: *Manage resources* for *Increase waiting capacity…*. Each card gives the approach, what the tactic promotes, what it inhibits, and how the Studio expresses it. A card offers **Use this tactic** for the three recorded tactics, or **Show where to change it** for a tactic that is a property of an element (a host's processing lanes for *Increase resources*, a host's scheduling policy for *Schedule resources*, a workload's priority for *Prioritize events*). The cards *Ping/echo* and *Heartbeat* offer *Add a ping/echo watchdog* and *Add a heartbeat watchdog*, and *Monitor* offers both, because a watchdog is the Studio's monitor; see [Watch components with a watchdog](#watch-components-with-a-watchdog). Any other card says "Not expressible" with the reason, as for *Spare*: hosts are fixed, and the Studio cannot bring a spare host into service.
 
 Changing a connector's type edits the design. Applying *Decouple a blocking branch* to the same connection records the change as a named decision that you can preview, compare, and remove. The replication rewrite copies and redistributes point bindings. It does not apply to an instance that a named connector feeds, except the monitoring connector of a watchdog; to scale such a design, place replicas and attach them to the connector's roles yourself so that its contract is visible. The waiting-capacity tactic can be applied to a component used by a named connector.
 
@@ -586,15 +602,16 @@ Every component has two properties for its life cycle. Both are in the fieldset 
 | Mean time to failure | The component crashes after a serving time drawn from an exponential distribution with this mean. | Never |
 | Startup time | How long the component takes from a start until it serves again. | 0 ms |
 
-A component is always in one of three states.
+A component is always in one of three states, and a warm spare in a fourth (see [Stand by with a warm spare](#stand-by-with-a-warm-spare)).
 
 | State | What the component does | How the state ends |
 | --- | --- | --- |
 | Serving | It admits and processes inputs. Every component is serving at time 0. | A crash, a restart, or a failure of its host. |
 | Failed | It crashed. It rejects every arrival. | A restart by a watchdog, or the repair of its host after a host failure. |
 | Starting | It was restarted, or its host was repaired. It rejects every arrival. | Its startup time has passed; it serves again. |
+| Standing by | A warm spare off duty. It rejects every arrival, takes no dispatch, is not checked, cannot crash, and draws only its host's power. | A takeover: it starts and serves after its startup time. |
 
-- **A crash** aborts the component's running and waiting jobs, discards its timers and resets its state to the initial state. A host failure does the same to every component on the host.
+- **A crash** aborts the component's running and waiting jobs, discards its timers and resets its state to the initial state. A host failure does the same to every component on the host. A host goes down by its failure rate or by an outage at a set time; see [Take a host down at a set time](#take-a-host-down-at-a-set-time).
 - **Crash times** come from the component's own random stream. The next crash time is drawn when the component begins serving. Adding or changing a watchdog therefore changes no other random draw.
 - **Arrivals while down.** A failed or starting component rejects every arrival with the cause *component down*. A blocking call to it fails, as a call to a component on a down host does. A ping is rejected like any other arrival.
 - **A component that no watchdog watches** stays failed after a crash. It starts again only when its host fails and is repaired.
@@ -652,6 +669,18 @@ Ports belong to the type, so every occurrence of the type has them. An occurrenc
 A watchdog is a component like any other. It runs on a host and is down while its host is down. It can have its own mean time to failure and startup time, and another watchdog can watch it. Several watchdogs may watch one component. Each connection uses a free pair of monitoring ports on the component, or creates one. A watchdog watches components of its own scope: the top-level design, or the assembly it is part of. It refuses an assembly occurrence; open the assembly and watch its parts. Watch work takes no processing time: the Watch element sends pings and takes in echoes and heartbeats itself, so these inputs need no handler and never wait in the watchdog's queue.
 
 *Replicate and distribute* accepts a watched component. Every replica gets the same monitoring attachments, so the same watchdogs watch it, and it keeps the mean time to failure and startup time of the component it copies. Each replica crashes on its own random stream. A watchdog cannot be replicated.
+
+### Stand by with a warm spare
+
+A warm spare is a replica that stands by instead of serving (passive redundancy). Add one with **Replicate and distribute**, from the tactic catalog's *Passive redundancy* card or from a component: check **Warm spare** on a replica row. The template must be watched by a watchdog, because the watchdog's suspicion is what makes a spare take over; an authored component cannot be a spare. In text a warm spare is `Replica spare On Spare { Standby true; }` in the tactic.
+
+- **Duty.** Every member of the pool is on duty or off duty. At time 0 the members that are not spares are on duty and serve; the spares are off duty and stand by.
+- **Takeover.** When any watchdog suspects a member on duty, the first member in model order that stands by on an up host goes on duty and starts; it serves after its startup time. The watchdogs that watch it allow it that startup time before a missed check counts. The suspected member goes off duty; if it was still serving (a wrong suspicion), it stops at once and its jobs are aborted. If no member stands by, nothing changes and the pool counts one **missed takeover** for that outage. A spare on the same host as the member it stands in for goes down with it, so it cannot take over.
+- **Return.** A member off duty that comes back (its host is repaired, or it is restarted) stands by at once; it pays its startup time only when it takes over. The roles stay swapped: nothing switches back.
+- **Gap.** The takeover gap runs from the replaced member's last moment of serving to the new member's first. It is measured for each completed takeover that began in the observation window.
+- **Dispatch.** A spare standing by is never a dispatch target, whatever the routing telemetry reports.
+
+Results show the spare's band with the state *Standing by* and a *Takeover* mark, a **Warm spares** table (replicas, takeovers, mean takeover gap, missed takeovers), the component as `worker (2 replicas, 1 warm spare)` in the Availability table, and *takeover in N ms* on the component's results row on the diagram. A workload whose requests can reach a spare has no exact readiness law: *Unavailable: exact laws do not cover a warm spare's takeover*. A cold spare, a host that stays off until it is needed, is not expressible; a warm spare with a long startup time comes closest.
 
 ### What a watchdog does
 
@@ -728,10 +757,10 @@ A watchdog cannot know why a check was missed. Two cases follow from the rules a
 
 - **Crash failures only.** A component either serves or is down. Hangs, slow answers and wrong answers are not modeled.
 - **Restart is instant and certain.** A restart takes effect at the moment the watchdog decides, and it always succeeds for a component whose host is up.
-- **No routing by watchdog belief.** A dispatch keeps its own health reports. It does not ask a watchdog which targets it suspects.
+- **No routing by watchdog belief.** A dispatch keeps its own health reports. It does not ask a watchdog which targets it suspects, except that a spare standing by is never a dispatch target.
 - **Simple failure detectors.** A single missed check is a suspicion. There is no count of misses before suspecting, no adaptive timeout and no voting between watchdogs.
 - **Free watch work.** The watchdog's own sending and receiving take no processing time.
-- **Other recovery tactics stay out.** Passive redundancy, spares, moving a component to another host, retry and degradation are not expressible.
+- **Other recovery tactics stay out.** Spares, moving a component to another host, retry and degradation are not expressible.
 
 ## Change a connector's type
 
@@ -940,14 +969,14 @@ A handler’s exact minimum, maximum, mean, range and population standard deviat
 
 - **Whole nanoseconds.** The simulator counts time in whole nanoseconds. Each authored duration and each random draw is rounded to a nanosecond once, where it enters, so sums of durations are exact and a request that finishes exactly at its deadline is on time. The horizon is at most 8,000,000,000 ms.
 - **Ties.** Events at the same time run in this order:
-  1. host failures and repairs, component crashes, and the end of a component's startup;
+  1. host failures and repairs (outages at a set time included), component crashes, and the end of a component's startup;
   2. service finishes;
   3. call settlements and routing feedback;
   4. deliveries and arrivals, a ping/echo watchdog's rounds, and the sending of heartbeats;
   5. timeouts, the judging of a ping, and the expiry of a heartbeat timer.
 
   A job that finishes therefore frees its waiting place before an arrival at the same time is admitted, and an echo that arrives exactly at the timeout is in time.
-- **A hand-off precedes the next start.** A job that finishes and hands its output on without delay offers it to the receiver at once, before any waiting job starts on the processor lane that the finish released. A router that shares lanes with its replicas therefore behaves as one central queue. A positive delay keeps the sender released at emission: the item travels while the sender works on.
+- **A hand-off precedes the next start.** A job that finishes and hands its output on without delay offers it to the receiver at once, before any waiting job starts on the processor lane that the finish released. The lane then takes the job its host's scheduling policy ranks first: the oldest under first come, first served; otherwise a resuming reply, then a ping, then the highest priority or the earliest deadline, then the oldest (see [Schedule a host's lanes](#schedule-a-hosts-lanes)). A router that shares lanes with its replicas therefore behaves as one central queue. A positive delay keeps the sender released at emission: the item travels while the sender works on.
 - **Observation window.** A workload counts a request that arrived inside the window. Per-component counts and durations (`admitted`, `waiting`, `execution`, `occupied`, `blocked`, rejections and aborts) and per-connector deliveries, drops and transit times count a job or item by the same rule, so they reconcile with the workload. Utilization and occupancy cover the time inside the window. A crash, an outage or a watchdog's check counts when it begins inside the window, and uptime is the share of the window in which a component served.
 - **Exact and estimated.** `result.stochastic` is true when any replication drew a random number. Without draws every replication repeats the first one, and every estimate is exact (`low` equals `high`). With draws, a share that every replication observed as 100% gets the one-sided 95% bound `0.05^(1/n)` to 100% over `n` replications, and a share of 0% the bound 0% to `1 − 0.05^(1/n)`.
 - **Random streams.** Each host, component, routing policy and workload in each replication draws from its own `xoshiro128**` generator, whose 128-bit state is the MurmurHash3 of the seed, the replication and the element. A component's crash times come from a stream of their own, so adding a watchdog changes no other draw.

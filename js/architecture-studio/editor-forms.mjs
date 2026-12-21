@@ -3,6 +3,7 @@ import { connectorMemberEndpoints } from './diagram-connectors.mjs';
 import { updateWorkloadReferences } from './diagram-references.mjs';
 import { renameNetworkHost } from './diagram-network.mjs';
 import { arrivalPatternLabels, defaultIntervalMs } from './workload-summary.mjs';
+import { schedulingLabels, schedulingOf, storedScheduling } from './scheduling-labels.mjs';
 
 const connectorModes = [
   { value: 'queue', label: 'Queue and fan out' },
@@ -11,6 +12,7 @@ const connectorModes = [
 ];
 
 const schedules = Object.entries(arrivalPatternLabels).map(([value, label]) => ({ value, label }));
+const schedulingPolicies = Object.entries(schedulingLabels).map(([value, label]) => ({ value, label }));
 
 const routingPolicies = [
   { value: 'capacity-aware', label: 'Capacity aware' },
@@ -389,6 +391,7 @@ function hostFields(form, record) {
   const fields = {
     id: textField('Host ID', record.id),
     slots: numberField('Processing lanes', record.slots, { min: 1, integer: true }),
+    scheduling: selectField('Scheduling', schedulingPolicies, schedulingOf(record)),
     mttfMs: numberField('Mean time to failure (ms)', record.mttfMs, { optional: true }),
     mttrMs: numberField('Mean time to repair (ms)', record.mttrMs, { optional: true }),
     idleW: numberField('Idle power (W)', record.idleW),
@@ -396,7 +399,13 @@ function hostFields(form, record) {
     downW: numberField('Power while down (W)', record.downW),
   };
   form.append(fieldGrid(fields), node('p', 'Leave both failure and repair times empty to model a host that stays up.', 'studio-help'));
-  return { read: () => readFields(fields) };
+  return {
+    read() {
+      const values = readFields(fields);
+      // The record's other properties, such as its site, are not on this form and are kept.
+      return { ...record, ...values, scheduling: storedScheduling(values.scheduling) };
+    },
+  };
 }
 
 function instanceFields(form, record, model) {
@@ -436,6 +445,7 @@ function workloadFields(form, record, model, inspection) {
     completion: selectField('Completes at', outputs, record.completion, 'Choose output'),
     schedule: selectField('Arrival pattern', schedules, record.schedule),
     requestClass: textField('Request class', record.requestClass, { optional: true }),
+    priority: numberField('Priority', record.priority, { optional: true, integer: true, max: 9 }),
     startMs: numberField('Start time (ms)', record.startMs),
     intervalMs: numberField('Interval (ms)', record.intervalMs),
     untilMs: numberField('Stop before (ms)', record.untilMs, { optional: true }),
@@ -452,7 +462,7 @@ function workloadFields(form, record, model, inspection) {
     refresh();
   });
   refresh();
-  form.append(fieldGrid(fields), node('p', 'For stochastic arrivals, the interval is the mean time between arrivals. Leave the stop time empty to generate arrivals through the run horizon.', 'studio-help'));
+  form.append(fieldGrid(fields), node('p', 'For stochastic arrivals, the interval is the mean time between arrivals. Leave the stop time empty to generate arrivals through the run horizon. Leave the priority empty for 0, the lowest; it counts only on a host that schedules by fixed priority.', 'studio-help'));
   const assertionGroup = subgroup('Output assertions');
   assertionGroup.append(node('p', 'Check how often this request emits an output. Use a count of zero to check that it stays absent. Leave the deadline empty to check through the run horizon.', 'studio-help'));
   const assertions = editRows(assertionGroup, {
@@ -480,7 +490,7 @@ function workloadFields(form, record, model, inspection) {
       const values = readFields(fields);
       if (values.schedule === 'once') values.intervalMs = null;
       return {
-        ...record, ...values, requestClass: values.requestClass || undefined,
+        ...record, ...values, requestClass: values.requestClass || undefined, priority: values.priority ?? undefined,
         assertions: assertions.rows.length ? assertions.rows.map(row => row.read()) : undefined,
       };
     },

@@ -98,7 +98,8 @@ function requireModel(model: unknown, forRun = false) {
   }
   const issues = validateModel(expansion.model, { forRun });
   if (issues.length) throw new ArchitectureModelError(issues.map(issue => authoredModelIssue(issue, expansion)));
-  const rules = [...validateRouting(expansion.model), ...styleClaimIssues(authored), ...networkIssues(expansion.model), ...reviewIssues(authored.review)];
+  const rules = [...validateRouting(expansion.model), ...styleClaimIssues(authored), ...networkIssues(expansion.model), ...reviewIssues(authored.review),
+    ...authoredSpareIssues(authored)];
   const { active: namedConnectors, issues: connectorIssues } = compileNamedConnectors(authored, expansion, forRun);
   rules.push(...connectorIssues);
   if (rules.length) throw new ArchitectureModelError(rules);
@@ -109,6 +110,12 @@ function requireModel(model: unknown, forRun = false) {
     if (paths.length) throw new ArchitectureModelError(paths);
   }
   return { ...expansion, namedConnectors, network };
+}
+
+/** A warm spare is only ever a copy the replication tactic made; an authored instance cannot stand by. */
+function authoredSpareIssues(authored: ArchitectureModel): ModelIssue[] {
+  return authored.instances.flatMap((instance, index) => instance.standby === undefined ? []
+    : [{ path: `instances[${index}].standby`, message: 'Only a replica that Replicate and distribute adds can be a warm spare.' }]);
 }
 
 /** A flat validation index can refer to a definition, an occurrence, or a tactic-generated record. */
