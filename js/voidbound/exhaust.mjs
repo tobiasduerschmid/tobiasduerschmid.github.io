@@ -7,11 +7,11 @@ float enginePower(float bank, float t) {
   if (amount == 0.) return .092;
   float burn = .72+.18*smoothstep(.14,3.9,t);
   if (phase==2.) {
-    // Iris opens the throttle on "Jumping now". The bells cut out in
-    // succession after the uncontrolled acceleration, just before blackout.
+    // Malik opens the throttle on "Jumping now". The bells cut out in
+    // succession when the impact interrupts the drive.
     float throttle = smoothstep(${ignition}-.16,${ignition}+.21,t);
-    float surge = .22+.81*throttle+.12*smoothstep(3.4,6.55,t);
-    burn = mix(surge,.025,smoothstep(${cutoff}-.7+bank*.1,${cutoff},t));
+    float surge = .22+.81*throttle;
+    burn = mix(surge,.025,smoothstep(6.+bank*.08,${cutoff},t));
   } else if (phase>1.5) {
     burn = (.96+.16*smoothstep(.8,5.9,t))*
            (1.-.98*smoothstep(6.36+bank*.22,8.26,t));

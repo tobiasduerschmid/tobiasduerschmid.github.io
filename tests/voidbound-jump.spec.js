@@ -6,7 +6,7 @@ test.use({
     ? ['--enable-gpu', '--use-angle=metal'] : ['--enable-unsafe-swiftshader'] },
 });
 
-test('space stretches on “now” and the ship keeps accelerating past the impact', async ({ page }) => {
+test('space stretches on “now” and the drive loses power at impact', async ({ page }) => {
   await page.goto('/games/stargazer/');
   const frames = await page.evaluate(async () => {
     const { createVista } = await import('/js/voidbound/vista.mjs');
@@ -35,10 +35,11 @@ test('space stretches on “now” and the ship keeps accelerating past the impa
       // The leading edge of the cyan exhaust tracks the nozzles even
       // when the trails lengthen. Ignore isolated stars at either edge.
       const xs = [], ys = [];
-      let throat = 0, edgeSky = 0, trails = 0;
+      let shift = 0, throat = 0, edgeSky = 0, trails = 0;
       for (let i = 0; i < data.length; i += 4) {
         const r = data[i], g = data[i + 1], b = data[i + 2];
         const x = (i / 4) % sample.width, y = Math.floor(i / 4 / sample.width);
+        if (x >= 740 && x < 860 && y >= 60 && y < 120) shift += b-r;
         if (x >= 752 && x < 848 && y >= 126 && y < 198) throat += (r + g) / 2;
         if (x >= 32 && x < 224 && y >= 54 && y < 126) edgeSky += (r + g + b) / 3;
         // In the dark sky below the bow, two bright samples along the
@@ -71,6 +72,7 @@ test('space stretches on “now” and the ship keeps accelerating past the impa
         return count;
       }
       return {
+        shift: shift / (120 * 60), exhaust: xs.length,
         nearBow: litColumns(692, 725), nearGate: litColumns(764, 797),
         x: xs.at(-1 - edge) / sample.width, height: (ys.at(-1 - edge) - ys[edge]) / sample.height,
         throat: throat / (96 * 72), edgeSky: edgeSky / (192 * 72), trails,
@@ -79,7 +81,7 @@ test('space stretches on “now” and the ship keeps accelerating past the impa
     const now = word(2, 'now');
     return [now - 1, now - .38, now, now + .45, zero + 1, zero + 3, zero + 10, impact + .25, impact + 2.4].map(snapshot);
   });
-  const [before, launch, now, entry, one, three, ten, strike, runaway] = frames;
+  const [before, launch, now, entry, one, three, ten, strike, drift] = frames;
   expect(before.nearBow, 'beam rests before the pilot gives the signal').toBeLessThan(7);
   expect(launch.nearBow, 'light travels out from the nose').toBeGreaterThan(26);
   expect(launch.nearGate, 'the beam has yet to reach the gate').toBeLessThan(7);
@@ -90,12 +92,13 @@ test('space stretches on “now” and the ship keeps accelerating past the impa
   expect(entry.trails, 'stars stretch as the ship enters warp').toBeGreaterThan(before.trails + 50);
   expect(entry.edgeSky, 'outer sky stays in normal space at first').toBeLessThan(before.edgeSky + 30);
   expect(three.edgeSky, 'the camera passes through the expanding opening').toBeGreaterThan(before.edgeSky + 10);
-  expect(one.x, 'advance in first second').toBeGreaterThan(now.x + .01);
+  expect(one.x, 'ship breaks away from the camera on entry').toBeGreaterThan(now.x + .14);
   expect(three.x, 'visible flight by +03').toBeGreaterThan(now.x + .055);
   expect(ten.x, 'cross mid-frame during the count').toBeGreaterThan(.5);
   expect(ten.height, 'receding engine cluster').toBeLessThan(one.height * .8);
   expect(strike.height, 'hull still readable at impact').toBeGreaterThan(.065);
   expect(strike.x, 'advance through the strike').toBeGreaterThan(ten.x);
-  expect(runaway.x, 'still pulling away after impact').toBeGreaterThan(strike.x + .075);
-  expect(runaway.height, 'shrinking toward the rift').toBeLessThan(strike.height * .85);
+  expect(drift.exhaust, 'engine trails die down after the strike').toBeLessThan(strike.exhaust * .3);
+  expect(ten.shift, 'forward light shifts blue during cruise').toBeGreaterThan(10);
+  expect(drift.shift, 'warm corridor returns as the drive fails').toBeLessThan(-10);
 });

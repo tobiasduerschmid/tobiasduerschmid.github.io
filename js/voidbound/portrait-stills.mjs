@@ -14,7 +14,6 @@ export function portraitStills(film, caption) {
       image.alt = '';
       image.className = 'flight';
       image.setAttribute('aria-hidden','true');
-      image.dataset.speaker = person;
       image.src = new URL('../../assets/voidbound/portraits/'+person+'.webp', import.meta.url).href;
       images.set(person,image);
     }
@@ -38,6 +37,15 @@ export function portraitStills(film, caption) {
     }
     for (const cut of active) {
       const image = portrait(cut.person);
+      // Preserve the primary subject of the cut while the narrator
+      // shares the frame. Sophia takes over again after the roll call.
+      if (!cut.listening && active.some(c => c.listening)) {
+        image.removeAttribute('data-speaker');
+        image.dataset.narrator = cut.person;
+      } else {
+        image.removeAttribute('data-narrator');
+        image.dataset.speaker = cut.person;
+      }
       const frame = film.getBoundingClientRect();
       const floor = speakerFloor(frame,caption.getBoundingClientRect());
       const { size, inset, top, visible:height } = speakerFrame(frame.width,frame.height,floor,cut);

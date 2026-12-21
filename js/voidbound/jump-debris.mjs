@@ -73,7 +73,7 @@ vec3 debrisAt(float id, float birth, float t, float impulse) {
   vec3 velocity = vec3((randomAt(id+5.)-.89)*353.,(randomAt(id+6.)-.39)*278.,
                        74.+119.*randomAt(id+7.));
   // Early splinters retain forward momentum from the strike. The later
-  // ones escape through the hole and drift aft as the ship accelerates.
+  // ones inherit less speed as the drive falls away.
   float carried = (1.-smoothstep(0.,.21,birth-6.))*randomAt(id+18.);
   vec3 eject = velocity*impulse - vec3(1010.,185.,0.)*carried;
   return launchFrame(birth)*(keelSpace(source)-keelSpace(centerline)+eject*age-vec3(2070.*lag,0.,0.));
@@ -106,9 +106,10 @@ void streak(vec3 tail, vec3 head, float width, vec3 tint) {
 
 void stars(float id, float t) {
   // Keep the same point in 3D throughout an exposure, even at the wrap.
-  float pass = randomAt(id) + tunnelTravel(t)/1.72;
+  // Nearby particles sweep outwards, independently of distant starlight.
+  float pass = randomAt(id) + particleRate*tunnelTravel(t)/1.72;
   float z = .115 + (1.-fract(pass))*1.72;
-  float farZ = z + tunnelTravel(t)-tunnelTravel(t-shutter);
+  float farZ = z + particleRate*(tunnelTravel(t)-tunnelTravel(t-shutter));
   id += 50000.*floor(pass);
   // Near the boundary the bundle of rays from each star is stretched
   // radially. Keep the far end pinned to the same projected direction.

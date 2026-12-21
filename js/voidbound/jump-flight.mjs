@@ -1,5 +1,5 @@
 import {
-  contact, cutoff, driveBeam, ignition, jumpApproach, jumpDistance, jumpTime, tunnelSpeed, tunnelTravel,
+  cameraBeta, frequencyRatio, particleRate, contact, cutoff, driveBeam, ignition, jumpApproach, jumpDistance, jumpTime, tunnelSpeed, tunnelTravel,
   warpEntry, warpRadius, warpStretch,
 } from './flight-time.mjs';
 
@@ -154,7 +154,7 @@ function starTrails(ctx, time, travel, drop) {
   // Project the head and tail at opposite ends of the shutter interval.
   // A star fades at the far plane before its depth wraps around.
   for (const star of dust) {
-    const z = 1.04 - wrap(star.offset + travel);
+    const z = 1.04 - wrap(star.offset + particleRate * travel);
     const far = z + shutter + z * stretch * (.18 + .54 * star.offset);
     const left = 1466 + star.x / far;
     const top = 209 + star.y / far;
@@ -262,8 +262,7 @@ function rupture(ctx, time, failure) {
   if (!failure) return;
   bloom(ctx, 961, 448, 144, 132, '#ff6025', failure * 0.89);
   bloom(ctx, 961, 448, 220, 4, '#ffc47c', failure * 0.71);
-  // Fragments retain the ship's velocity at release. Continuing acceleration
-  // leaves them farther behind with every frame, even in zero gravity.
+  // Fragments coast past the slowing hull at their release velocity.
   for (let i = 0; i < 130; i++) {
     const t = time - 6.05 - seed(i) * 2.81;
     if (t <= 0 || t >= 1.24) continue;
@@ -319,6 +318,14 @@ function nightSky() {
     ctx.globalAlpha = .14 + .64 * seed(i+1179);
     ctx.fillRect(x, y, size, size);
   }
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+  for (const [x,y] of [[1672,0],[0,1120]]) {
+    const edge = ctx.createLinearGradient(0,0,x,y);
+    for (const stop of [0,.08,.92,1]) edge.addColorStop(stop,stop===0 || stop===1 ? '#020611' : '#02061100');
+    ctx.fillStyle = edge;
+    ctx.fillRect(0,0,1672,1120);
+  }
   return sky;
 }
 
@@ -368,13 +375,17 @@ function lensEdge(ctx, rim, radius, stretch) {
 }
 
 function crossing(ctx, time, travel, failure, drop, layered) {
+  const beta = cameraBeta(time);
   const entry = warpEntry(time);
   const radius = warpRadius(time);
   const rim = entry > 0 && entry < 1 ? aperture(time) : null;
   if (!layered) ctx.clip(space, 'evenodd');
   if (entry < 1) {
     stars ??= nightSky();
-    ctx.drawImage(stars, 0, -179);
+    const scale = Math.sqrt((1-beta)/(1+beta));
+    ctx.fillStyle = '#020611';
+    ctx.fillRect(0,-drop,1672,941);
+    ctx.drawImage(stars,1466*(1-scale),209-388*scale,1672*scale,1120*scale);
     const charge = smooth(contact, ignition + .04, time);
     const halo = 48 + 150 * charge;
     ctx.save();
@@ -391,6 +402,20 @@ function crossing(ctx, time, travel, failure, drop, layered) {
     else ctx.clearRect(0, 0, 1672, 941);
     ctx.globalCompositeOperation = 'lighter';
     whirlpool(ctx, time, travel, failure);
+    if (beta > 0) {
+      // Approximate the shader with one radial color blend over the gas.
+      const grade = ctx.createRadialGradient(1466,209,0,1466,209,1800);
+      for (let i=0; i<=16; i++) {
+        const stops = Math.log2(frequencyRatio(beta,1800*i/16));
+        const alpha = stops > 0 ? smooth(0,2.55,stops) : smooth(0,.65,-stops);
+        const tint = stops > 0 ? '93,177,255' : '255,145,72';
+        grade.addColorStop(i/16, 'rgba('+tint+','+alpha+')');
+      }
+      ctx.globalCompositeOperation = 'color';
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = grade;
+      ctx.fillRect(0,-drop,1672,941);
+    }
     ctx.restore();
   }
   ctx.globalCompositeOperation = 'lighter';
@@ -495,7 +520,7 @@ export function jumpFlight(ctx, seconds, width = 1672) {
   ctx.save();
   if (layered) projectShip(ctx, scale);
   ctx.globalCompositeOperation = 'lighter';
-  const thrust = .3 + .68*smooth(.061, .68, velocity) - .58*smooth(cutoff-.28, cutoff+.22, time);
+  const thrust = .3 + .68*smooth(.061, .68, velocity) - .27*smooth(6, cutoff, time);
   reflections(ctx, time, travel, failure, thrust);
   rupture(ctx, time, failure);
   ctx.restore();

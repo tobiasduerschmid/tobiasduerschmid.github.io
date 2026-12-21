@@ -451,12 +451,14 @@
     line-height: 1.35;
   }
   .crew-name {
-    bottom: calc(100% + .9em);
+    /* Both corners are occupied during the introductions. Keep the
+       listener's label above the shoulder crop on narrow screens. */
+    bottom: calc(100% + min(37.72vw, 39.36svh) + .45em);
     max-width: 49%;
     left: 0;
   }
   .crew-name strong { display: block; color: #f5f9ff; font-size: 1.12em; }
-  .crew-name[data-side=left] { left: auto; right: 0; }
+  .crew-name[data-side=right] { left: auto; right: 0; }
   /* Project the star through the same 16:9 cover crop as the camera.
      Anchor the word, so adding a group never shifts earlier counts. */
   .star-frame {

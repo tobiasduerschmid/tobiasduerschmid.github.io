@@ -43,6 +43,24 @@ test('the visible hull strike coincides with the first impact sound and the jump
   }
 });
 
+test('equal seconds of the count cover equal distance until the drive is hit', async () => {
+  const { sceneTime, timing } = await import('../../js/voidbound/edit.mjs');
+  const { jumpTime, tunnelTravel, jumpDistance } = await import('../../js/voidbound/flight-time.mjs');
+  const { jumpCommand, impact } = await import('../../js/voidbound/flight-clock.mjs');
+  const at = time => jumpTime(sceneTime('crossing', timing('crossing').lead/1000+time));
+  const distance = time => tunnelTravel(at(time+1))-tunnelTravel(at(time));
+  const cruise = distance(jumpCommand+2);
+  const hit = impact-.42;
+  assert.ok(cruise > 0);
+  for (let t = jumpCommand+3; t <= hit-1; t += .25) {
+    assert.ok(Math.abs(distance(t)/cruise-1) < .02, 'cruise speed changed at '+t);
+  }
+  assert.ok(distance(hit) < cruise);
+  assert.ok(distance(hit+2) > 0 && distance(hit+2) < .3*cruise);
+  const separation = time => jumpDistance(at(time+1))-jumpDistance(at(time));
+  assert.ok(Math.abs(separation(hit+2)) < .1*separation(hit-1));
+});
+
 test('the published cut has a matching facial performance for each visible speaking turn', async () => {
   const { coverage, openingTracks } = await opening;
   const { openingAudio } = await import('../../js/voidbound/opening-cues.mjs');
@@ -166,6 +184,21 @@ test('Sophia holds the memory of being a kid through “one night” before reco
     assert.ok(distance(memory,at(t)) < .05, 'no second dart during the same thought');
   }
   assert.ok(distance(lens,at(words.changed/100+.35)) < .05, 'return to the listener');
+});
+
+test('Sophia speaks on the left throughout all three right-hand introductions', async () => {
+  const { portraitCuts, openingTracks } = await opening;
+  const archive = require('../../assets/voidbound/opening-cutaways.json');
+  const shot = (await story).prologue.find(s => s.id === 'preface');
+  const cuts = portraitCuts(shot,openingTracks(shot,{...bundle,...archive}));
+  const narrator = cuts.find(c => c.person === 'hana');
+  assert.equal(narrator.placement,'left');
+  for (const [i,person] of ['captain','pilot','engineer'].entries()) {
+    const listener = cuts.find(c => c.person === person && c.listening);
+    assert.equal(listener.placement,'right');
+    const line = narrator.lines.find(l => l.clip === 'preface-'+i);
+    assert.ok(line.track && listener.start >= line.start && listener.start < line.end && listener.end >= line.end,person);
+  }
 });
 
 test('Minho softens at “my father” without mouthing Sophia’s introduction', async () => {

@@ -131,6 +131,18 @@ vec3 homeSky(vec2 p, vec2 ray, float timeInShot) {
   return sky;
 }
 
+// Observer-frame Doppler factor. The plate has no spectrum, so approximate
+// continuum colors in RGB and compress bolometric gain for display.
+vec3 observedGas(vec3 rgb, float ratio) {
+  float stops = log2(ratio);
+  float blue = smoothstep(0.,2.55,stops);
+  float red = smoothstep(0.,.65,-stops);
+  float luma = dot(rgb,vec3(.299,.587,.114));
+  vec3 cold = luma*vec3(.48,.88,1.36) + .39*luma*luma;
+  vec3 warm = luma*vec3(1.23,.78,.54);
+  return mix(mix(rgb,cold,blue),warm,red)*exp2(.14*stops);
+}
+
 void main() {
   float t = time;
   float travel = tunnelTravel(t);
@@ -155,7 +167,13 @@ void main() {
   // Rays ahead of the boundary bend toward the image of the star.
   // Behind it the same lens magnifies the walls of the passage.
   vec3 outside = vec3(0.);
-  if (curve > -1.8) outside = homeSky(p-.24*ray*fold,ray,t);
+  float beta = cameraBeta(t);
+  if (curve > -1.8) {
+    // In stereographic sky coordinates radius is proportional to tan(θ/2).
+    // Inverse aberration samples farther out as stars crowd ahead.
+    float scale = sqrt((1.+beta)/(1.-beta));
+    outside = homeSky(p+ray*(scale-1.-.24*fold),ray,t);
+  }
   if (curve > 24. || opening == 0.) {
     color = vec4(outside,1.);
     return;
@@ -173,6 +191,7 @@ void main() {
               / (1.+.000049*rim*rim);
   float flare = exp2(-abs(ray.y)/2.3-abs(ray.x)/(231.+148.*speed));
   sky += vec3(1.,.49,.13)*(bloom+.25*flare)*(1.-sky*.61);
+  sky = observedGas(sky,frequencyRatio(beta,ray));
   if (curve > -24.) {
     // A single refracted front passes the camera, never a screen-wide
     // flash. The cold leading edge resolves into the hot gas behind it.

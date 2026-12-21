@@ -13,15 +13,29 @@ export function coast(seconds, mark, scale) {
 const lead = timing('crossing').lead/1000;
 export const contact = sceneTime('crossing', lead + jumpCommand);
 const drawIn = -.03;
-export const ignition = contact - drawIn, cutoff = 7.98;
+export const ignition = contact - drawIn, cutoff = 6.61;
 const impact = 6, dolly = .34;
 const coastSpeed = .061, ramp = .18, boost = .64;
-const acceleration = .07, runaway = .007;
-const separation = 300, lag = 335;
+const braking = cutoff - impact;
+const separation = 300;
 
 // Register the point where the light bends and the apparent aperture
 // overtakes the camera on both paths. These times use the retimed shot.
-const opening = .51, extent = 2150, peak = .15, settle = .65;
+const opening = .25, extent = 2150, peak = .115, settle = .345;
+// The hull clears the bow wave before the tracking camera catches up.
+// Depth is in scene units. Beta describes the camera relative to the
+// local gas only. Never substitute the fictional transit speed here.
+const release = .047, capture = .19, leadDistance = 525;
+const maxBeta = .96;
+export const particleRate = 2.8;
+const focalLength = 1470;
+export const cameraBeta = t => maxBeta * ease((t - ignition - release) / (opening - release))
+  * (1 - ease((t - impact) / braking));
+
+export function frequencyRatio(beta, radius) {
+  const cosine = focalLength / Math.hypot(focalLength, radius);
+  return Math.sqrt(1 - beta * beta) / (1 - beta * cosine);
+}
 function ease(value) {
   const x = Math.max(0, Math.min(1, value));
   return x * x * (3 - 2 * x);
@@ -40,14 +54,31 @@ export function driveBeam(t) {
   return { charge, power, reach: 1.4*travel/(1+.4*travel) };
 }
 
-// The hull hit in render_voidbound_foley.py leads the pilot's warning by
-// 420 ms. Bring all the jump layers to the same strike frame, easing back
-// onto the original camera path by cutoff. Both endpoints keep their speed.
-const strike = sceneTime('crossing', lead + pilotWarning - .42);
+// The edit accelerates its clock during the count. Invert it once at
+// equally spaced film instants so cruise covers equal distances per beat.
+// Preserve the short entry and hit the rock on the first audible thud.
+const hit = lead + pilotWarning - .42;
+const cruise = lead + jumpCommand + 1.3;
+const marks = Float64Array.from({ length:129 }, (_,i) =>
+  sceneTime('crossing',cruise + (hit-cruise)*i/128));
+const strike = marks.at(-1);
 export function jumpTime(seconds) {
-  const approach = ease((seconds-ignition)/(strike-ignition));
-  const recovery = ease((cutoff-seconds)/(cutoff-strike));
-  return coast(seconds, 8.7, 2) + (impact-strike)*approach*recovery;
+  if (seconds <= marks[0]) return seconds;
+  if (seconds >= strike) {
+    // Ease back onto the edit clock for the debris and blackout.
+    const age = seconds - strike;
+    const rate = (impact-marks[0]) / (128*(strike-marks[127]));
+    const offset = impact-strike + (rate-1)*Math.min(age,.5);
+    return coast(seconds,8.7,2) + offset * (1-ease(age/1.4));
+  }
+  let lo = 0, hi = 128;
+  while (hi-lo > 1) {
+    const mid = (hi+lo)>>1;
+    if (marks[mid] > seconds) hi = mid;
+    else lo = mid;
+  }
+  const beat = (lo+(seconds-marks[lo])/(marks[hi]-marks[lo]))/128;
+  return marks[0] + (impact-marks[0])*beat;
 }
 
 export const warpEntry = t => ease((t - ignition) / opening);
@@ -57,28 +88,24 @@ export function warpStretch(t) {
   return ease((age - drawIn) / (peak - drawIn)) * ease((settle - age) / (settle - peak));
 }
 
-// Integrate the launch ramp, then coast at cutoff velocity. The camera
-// follows most of the way until the impact throws it behind the ship.
-// Both renderers sample this trajectory directly, including on seeks.
+// Integral of a smoothstep velocity ramp. The rock interrupts the
+// drive, leaving a small residual drift. Fragments keep their launch speed.
+function distanceRamp(elapsed, duration) {
+  const x = Math.max(0,Math.min(1,elapsed/duration));
+  return duration*x*x*x*(1-.5*x) + Math.max(0,elapsed-duration);
+}
+
 export function tunnelSpeed(time) {
-  const burn = Math.max(0, Math.min(time, cutoff) - ignition);
-  return coastSpeed + boost * Math.min(1, burn / ramp)
-    + burn * (acceleration + runaway * burn * burn);
+  return coastSpeed + boost*(ease((time-ignition)/ramp)-ease((time-impact)/braking));
 }
 
 export function tunnelTravel(time) {
-  const powered = Math.min(time, cutoff);
-  const burn = Math.max(0, powered - ignition);
-  const rise = Math.min(burn, ramp);
-  const launch = boost * (rise * rise / (2 * ramp) + burn - rise);
-  return coastSpeed * powered + launch + burn * burn * (acceleration / 2 + runaway / 4 * burn * burn)
-    + (time - powered) * tunnelSpeed(cutoff);
+  return coastSpeed*time + boost*(distanceRamp(time-ignition,ramp)-distanceRamp(time-impact,braking));
 }
 
 export function jumpDistance(time) {
-  const overrun = Math.max(0, Math.min(time, cutoff) - impact);
-  return separation * (tunnelTravel(time) - coastSpeed * time)
-    + lag * overrun * (overrun + 2 * Math.max(0, time - cutoff));
+  return leadDistance * ease((time - ignition - release) / (capture - release))
+    + separation * (tunnelTravel(time) - coastSpeed*time);
 }
 
 export function jumpApproach(time) {
@@ -99,6 +126,17 @@ const float contact = ${contact};
 vec2 apertureCenter(float t) {
   return riftCenter - vec2(0.,43.)*(1.-smoothstep(ignition,ignition+.35,t));
 }
+const float particleRate = ${particleRate};
+float cameraBeta(float t) {
+  return ${maxBeta}*smoothstep(${release},${opening},t-ignition)*(1.-smoothstep(6.,cutoff,t));
+}
+float frequencyRatio(float beta, vec2 ray) {
+  float f = ${focalLength.toFixed(1)};
+  // The course is off axis. Match the pinhole in jumpClip.
+  vec3 course = vec3(riftCenter-vec2(836.,470.5),f);
+  float cosine = dot(normalize(course),normalize(course+vec3(ray,0.)));
+  return sqrt(1.-beta*beta)/(1.-beta*cosine);
+}
 float warpEntry(float t) { return smoothstep(0.,${opening},t-ignition); }
 float warpRadius(float t) { return ${extent.toFixed(1)}*warpEntry(t); }
 float warpStretch(float t) {
@@ -108,20 +146,17 @@ float warpStretch(float t) {
 float jumpApproach(float t) {
   return min(t,ignition)+${dolly}*atan(max(0.,t-ignition)/${dolly});
 }
+float distanceRamp(float elapsed, float duration) {
+  float x = clamp(elapsed/duration,0.,1.);
+  return duration*x*x*x*(1.-.5*x)+max(0.,elapsed-duration);
+}
 float tunnelSpeed(float t) {
-  float burn = max(0.,min(t,cutoff)-ignition);
-  return coastSpeed + boost*min(1.,burn/ramp) + burn*(${acceleration}+${runaway}*burn*burn);
+  return coastSpeed+boost*(smoothstep(ignition,ignition+ramp,t)-smoothstep(6.,cutoff,t));
 }
 float tunnelTravel(float t) {
-  float powered = min(t,cutoff);
-  float burn = max(0.,powered-ignition);
-  float rise = min(burn,ramp);
-  float launch = boost*(rise*rise/(2.*ramp)+burn-rise);
-  float d = coastSpeed*powered + launch + burn*burn*(${acceleration/2}+${runaway/4}*burn*burn);
-  return d + (t-powered)*tunnelSpeed(cutoff);
+  return coastSpeed*t+boost*(distanceRamp(t-ignition,ramp)-distanceRamp(t-6.,cutoff-6.));
 }
 float jumpDistance(float t) {
-  float overrun = max(0.,min(t,cutoff)-${impact.toFixed(1)});
-  return ${separation.toFixed(1)}*(tunnelTravel(t)-coastSpeed*t)
-       + ${lag.toFixed(1)}*overrun*(overrun+2.*max(0.,t-cutoff));
+  return ${leadDistance.toFixed(1)}*smoothstep(${release},${capture},t-ignition)
+       + ${separation.toFixed(1)}*(tunnelTravel(t)-coastSpeed*t);
 }`;
