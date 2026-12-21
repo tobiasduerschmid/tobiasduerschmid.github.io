@@ -127,6 +127,10 @@ function historyShortcut(event) {
 const shown = elements => elements.find(element => element.getClientRects().length > 0);
 
 function mountStudio(root, linked) {
+  // A game can embed the regular Studio with a separate, in-memory project.
+  const embeddedHost = linked || root.hasAttribute('data-studio-exercise') || root.hasAttribute('data-studio-tour')
+    ? undefined : window.frameElement?.studioExercise;
+  if (embeddedHost?.dark) document.documentElement.classList.add('dark-mode');
   mountStudioPageChrome(root);
   const menu = mountStudioMenu(root, { describeView: () => (shownDiagramView() ? diagram.description() : '') });
   const setTheme = mountStudioThemeButton(root, linked && (dark => linked.change('theme', { dark })));
@@ -171,7 +175,8 @@ function mountStudio(root, linked) {
   const unsaved = unsavedKind !== null;
   const session = !exercise ? studioSession : exercise.instructor ? memorySession() : exerciseSession(exercise);
   const withoutAssistant = unsaved || Boolean(exercise && !exercise.offer.assistant);
-  const draft = shared ? { project: structuredClone(shared.project) }
+  const initial = shared ?? embeddedHost;
+  const draft = initial ? { project: structuredClone(initial.project) }
     : unsaved ? { project: projectOf(exercise ? structuredClone(exercise.start.design) : blankModel()) }
     : readDraft(session, root.hasAttribute('data-assistant-demo'));
   let windows;
@@ -574,7 +579,8 @@ function mountStudio(root, linked) {
 
   function saveDraft(notice) {
     if (linked) return;
-    if (unsaved) {
+    if (unsaved || embeddedHost) {
+      if (embeddedHost) saveStatus.textContent = [notice, 'Kept in this exercise until you reload.'].filter(Boolean).join(' ');
       publish();
       return;
     }
@@ -597,7 +603,17 @@ function mountStudio(root, linked) {
   const hasSourceDraft = () => requirements.hasDraft() || diagram.hasUnappliedText() || tools.hasUnappliedSource();
   const hasOtherSourceDrafts = () => linked?.hasOtherDrafts() || windows?.hasDrafts();
 
-  function publish() { windows?.publish(); }
+  function embeddedState() {
+    return {
+      model, result: runState === 'current' ? latestRun?.result : null,
+      busy: Boolean(worker), unapplied: hasSourceDraft() || hasOtherSourceDrafts(),
+    };
+  }
+
+  function publish() {
+    windows?.publish();
+    embeddedHost?.update(embeddedState());
+  }
 
   function windowSnapshot() {
     return {
@@ -1280,6 +1296,7 @@ function mountStudio(root, linked) {
         return startJob('analyze-variant', { model: variant }, onResult);
       },
     });
+    embeddedHost?.report(model, result, results);
     updateResultsOverlayButton();
     refreshGuide();
     publish();
@@ -1545,6 +1562,26 @@ function mountStudio(root, linked) {
       if (exercise.start.view !== 'architecture') openView(studioViewOf[exercise.start.view]);
       mountStudioExercise(root, createExerciseHost(exerciseSeam(), exercise, { session, confirm, runDesigns }));
     } else if (exercisePage) showExerciseFault(root, exercisePage.fault);
+    if (embeddedHost) {
+      // Keep book navigation from replacing the in-memory exercise inside its frame.
+      for (const link of document.querySelectorAll('a[href]:not([href^="#"]):not([download])')) {
+        link.target = '_blank';
+        link.relList.add('noopener');
+      }
+      embeddedHost.connect({
+        openView: view => openView(view, { focus: true }),
+        snapshot() {
+          diagram.flushProperties();
+          return embeddedState();
+        },
+        apply(next) {
+          diagram.flushProperties();
+          if (hasSourceDraft() || hasOtherSourceDrafts()) return false;
+          return commit(structuredClone(next));
+        },
+      });
+      publish();
+    }
   }
 }
 

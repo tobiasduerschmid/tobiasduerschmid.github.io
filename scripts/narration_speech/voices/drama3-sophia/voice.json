@@ -1,0 +1,9 @@
+{
+  "engine": "drama3",
+  "name": "Fish Audio Drama 3, Sophia Ko",
+  "reference_audio": "reference.flac",
+  "reference_text": "Okay, so listen to this. I counted it again last night. Two, three, five, seven, eleven. It never misses one. I know how that sounds, but I really think somebody out there is doing arithmetic.",
+  "direction": "[warm, quick, conversational]",
+  "origin": "Zero-shot Drama 3 audition (pool A, take 7) from the casting direction of the Sophia recast, 2026-12-20, chosen by Tobias (\"I like A\"); pauses shortened and sped up 14 percent, pitch kept, as logged in tmp/voidbound-sophia-voice-2/README.txt",
+  "casting_direction": "[young woman, late twenties, warm mezzo voice, sincere, engaged, smiling, quick conversational pace, neutral international English, natural film acting]"
+}

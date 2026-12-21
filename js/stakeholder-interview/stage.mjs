@@ -64,8 +64,9 @@ export function createInterviewStage(root, media, ended, sceneChanged, actors) {
   sceneSize.observe(root.querySelector('.interview-stage__scene'));
   const bylineSize = new ResizeObserver(updateBylineFocus);
   bylineSize.observe(byline);
+  // Stills follow the same stage, dialogue and transport without mounting the animated actor.
   const picture = part('portrait');
-  const portrait = createPortrait(picture, audio);
+  const portrait = picture && createPortrait(picture, audio);
   // The scene's light leaves a rim on the figure's edge. A painted close-up carries its own.
   function lightPicture({material, lighting}) {
     picture.toggleAttribute('data-painted', Boolean(material));
@@ -80,7 +81,7 @@ export function createInterviewStage(root, media, ended, sceneChanged, actors) {
   let playbackState;
   const listeners = new AbortController();
   const options = { signal: listeners.signal };
-  const captions = createStageCaptions(root, audio, listeners.signal, portrait.read);
+  const captions = createStageCaptions(root, audio, listeners.signal, portrait?.read);
   bindSpeechSpeed(root, audio, listeners.signal, media.dialogueSpeed);
   let questionId;
   let questionAt;
@@ -128,6 +129,7 @@ export function createInterviewStage(root, media, ended, sceneChanged, actors) {
   const playback = createSpeechPlayback(audio, reflectPlayback);
 
   function updatePortrait(state) {
+    if (!portrait) return;
     // The face acts the reply while it is heard, and while it is read without sound. It listens to the
     // student's question, and settles back to listening once a spoken reply is over.
     const acting = state.speaker === 'stakeholder' || ['idle', 'failed'].includes(state.phase)
@@ -148,7 +150,7 @@ export function createInterviewStage(root, media, ended, sceneChanged, actors) {
   }
 
   function prepare(person, priority) {
-    return Promise.all([settings.prepare(person, priority), portrait.prepare(actors.get(person), priority)]);
+    return Promise.all([settings.prepare(person, priority), portrait?.prepare(actors.get(person), priority)]);
   }
 
   function preload(people, first) {
@@ -163,16 +165,19 @@ export function createInterviewStage(root, media, ended, sceneChanged, actors) {
       marks: media.words?.[recording] ?? [], sentences: media.sentences?.[recording] ?? [] };
     const ready = visibleScene?.person === person
       ? visibleScene
-      : {person, nodes:settings.ready(person), look:portrait.ready(actors.get(person))};
+      : {person, nodes:settings.ready(person), look:portrait?.ready(actors.get(person))};
     const request = {person, autoplay, student};
-    pendingScene = ready.nodes && ready.look ? undefined : request;
+    pendingScene = ready.nodes && (!portrait || ready.look) ? undefined : request;
 
     function present(nodes, look) {
       pendingScene = undefined;
       visibleScene = {person, nodes, look};
       const changed = settings.show(nodes);
-      lightPicture(actors.get(person));
-      portrait.show(actors.get(person), text, gesture, emotion, look, expression);
+      if (portrait) {
+        const actor = actors.get(person);
+        lightPicture(actor);
+        portrait.show(actor, text, gesture, emotion, look, expression);
+      } else root.dataset.person = person.id;
       part('name').textContent = person.name;
       part('role').textContent = person.role;
       selectDialogue(person, turnId, request.student, text);
@@ -183,7 +188,7 @@ export function createInterviewStage(root, media, ended, sceneChanged, actors) {
     }
     if (!pendingScene) return present(ready.nodes, ready.look);
     // Keep the transcript with its speaker. On first load it can be read before any face appears.
-    portrait.rest();
+    portrait?.rest();
     if (visibleScene) playback.stop();
     else selectDialogue(person, turnId, student, text);
     return prepare(person, 'auto').then(([nodes, look]) => {
@@ -215,7 +220,7 @@ export function createInterviewStage(root, media, ended, sceneChanged, actors) {
   replay.addEventListener('click', () => playback.replay({pressed:true}), options);
   function samplePaused() {
     if (pendingScene || playbackState.phase !== 'paused' || audio.seeking || !audio.paused) return;
-    portrait.seekPaused(playbackState.speaker === 'student', questionAt);
+    portrait?.seekPaused(playbackState.speaker === 'student', questionAt);
   }
   // A jump to the beginning of another recording can load at zero
   // without a separate seek event.
@@ -234,9 +239,9 @@ export function createInterviewStage(root, media, ended, sceneChanged, actors) {
     sceneSize.disconnect();
     bylineSize.disconnect();
     playback.destroy();
-    portrait.destroy();
+    portrait?.destroy();
   }
-  return { show, preload, setStudentVoice, setAmbientMotion: portrait.setAmbientMotion, stop, focusExchange,
+  return { show, preload, setStudentVoice, setAmbientMotion: portrait?.setAmbientMotion, stop, focusExchange,
     get loading() { return Boolean(pendingScene); },
     position:playback.position, seek:playback.seek, setSeekNotice, destroy };
 }

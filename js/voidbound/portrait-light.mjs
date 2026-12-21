@@ -1,0 +1,47 @@
+import { dimming } from './count.mjs';
+import { bridgeSun, directLoss, dockSun, skyLoss } from './scene-sun.mjs';
+
+// Positions in the 16:9 frame, measured from the top left. The face looks
+// into cabin fill. The stronger source behind it catches hair and shoulders.
+const lights = {
+  yard:      { x:dockSun[0]/1672, y:dockSun[1]/941, key:[1.1,.70,.32], fill:[.76,.75,.78] },
+  lost:      { x:1.1, y:.42, key:[.92,.68,.43], fill:[.79,.85,.94] },
+  departure: { x:.87, y:.42, key:[1,.71,.43], fill:[.83,.85,.89] },
+  signal:    { x:.25, y:.17, key:[1,.68,.38], fill:[.84,.81,.8] },
+  jump:      { x:.87, y:.31, key:[1,.49,.24], fill:[.85,.77,.95] },
+  bridge:    { x:bridgeSun[0]/1600, y:1-bridgeSun[1]/900, key:[1,.66,.37], fill:[.76,.82,.93] },
+  orders:    { x:.84, y:.37, key:[1,.66,.37], fill:[.8,.83,.9] },
+  blackout:  { x:.18, y:.1, key:[.96,.26,.12], fill:[.78,.63,.65] },
+  core:      { x:.48, y:.34, key:[.27,.82,1], fill:[.72,.84,.93] },
+};
+
+// Match the window crop, including the shorter camera above phone captions.
+// Calculate in portrait-local coordinates before the right-hand camera flips.
+export function portraitLight(shot, time, { width, height, inset, size, anchor, mirrored }) {
+  const scene = shot.scene;
+  const { x, y, key, fill } = lights[scene] ?? lights.bridge;
+  const vertical = width <= height;
+  const phone = width <= .75*height;
+  const dock = phone && (scene === 'yard' || scene === 'departure');
+  const framed = phone && (scene === 'lost' || scene === 'bridge');
+  const close = scene === 'signal' || scene === 'blackout';
+  const limit = dock ? .72*width : framed ? .96*width : height;
+  const gate = vertical ? Math.min(.55*height,limit) : height;
+  const scale = Math.max(width/16, gate/9);
+  const focus = close ? (vertical ? .84 : .68) : scene === 'lost' ? .36
+    : framed ? .53 : vertical && scene === 'jump' ? .71 : .5;
+  const top = dock ? Math.max(0,Math.min(.12*height,.29*height-.31*width))
+    : framed ? .20*width : vertical || close ? 0 : .4*(height-9*scale);
+  const sourceX = (width-16*scale)*focus + x*16*scale;
+  const dx = (mirrored ? width-sourceX : sourceX) - (inset+.51*size);
+  const dy = top + y*9*scale - (anchor-.55*size);
+  const distance = Math.max(1,Math.hypot(dx,dy));
+  // The distant signal in the Earth shot cannot light the crew. Only
+  // the bridge shares its sun with the shutters outside the window.
+  const shade = scene === 'bridge' ? dimming(shot,time) : 0;
+  return {
+    direction:[dx/distance,dy/distance],
+    key:shade ? key.map(c => c*(1-directLoss*shade)) : key,
+    fill:shade ? fill.map(c => c*(1-skyLoss*shade)) : fill,
+  };
+}

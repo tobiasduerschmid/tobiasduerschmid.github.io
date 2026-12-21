@@ -116,7 +116,8 @@ html.dark-mode:not(.print-light-mode) body.interview-page .interview .interview-
 }
 .interview-skip:focus { transform: translateY(.15em); }
 /* Keep the skip link readable through the site's global focus and visited styles. */
-html body.interview-page a.interview-skip:any-link {
+html body.interview-page a.interview-skip:link,
+html body.interview-page a.interview-skip:visited {
   color: var(--sebook-on-gold) !important;
   background-color: var(--sebook-gold) !important;
   text-decoration: underline;
@@ -153,7 +154,8 @@ html body.interview-page a.interview-skip:focus { outline: var(--focus-width) so
   border: 2px solid transparent; border-radius: var(--radius-pill); font-weight: 700; line-height: 1.3;
 }
 html.dark-mode .interview-theme__light, html:not(.dark-mode) .interview-theme__dark { display: none; }
-html body.interview-page .interview a.interview-exit:any-link { color: white !important; }
+html body.interview-page .interview a.interview-exit:link,
+html body.interview-page .interview a.interview-exit:visited { color: white !important; }
 .interview .interview-tools :is(button:enabled,.interview-autosave):hover,
 html body.interview-page .interview a.interview-exit:is(:hover,:focus-visible) {
   color: var(--sebook-on-gold) !important; background: var(--sebook-gold); border-color: var(--sebook-gold);

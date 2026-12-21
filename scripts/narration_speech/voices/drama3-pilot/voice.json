@@ -1,0 +1,9 @@
+{
+  "engine": "drama3",
+  "name": "Fish Audio Drama 3, Idris Bell",
+  "reference_audio": "reference.flac",
+  "reference_text": "Approach is clean. Fuel is good, engines are steady. Give me thirty seconds and I'll have us lined up with the dock. Nobody spill your coffee.",
+  "direction": "[calm, focused, conversational]",
+  "origin": "Original synthetic Drama 3 audition for Voidbound (tmp/voidbound-pilot-voice/a1.flac); silences shortened and time-compressed, pitch kept, to about 185 words per minute, since Drama 3 copies pace from the clip",
+  "casting_direction": "[man in his thirties, warm baritone voice, calm and precise, a dry sense of humour, neutral international English, very conversational, realistic film acting]"
+}

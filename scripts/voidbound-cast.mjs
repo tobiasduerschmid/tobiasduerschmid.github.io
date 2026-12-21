@@ -1,0 +1,272 @@
+/** Direction for the crew. Always take the spoken words from the playable story. */
+import { proposals, corrections } from '../js/voidbound/kite-lines.mjs';
+import { crewScenario } from '../js/voidbound/crew-dialogue.mjs';
+import { missions, stations, ending } from '../js/voidbound/voyage.mjs';
+
+import { questions, questionClip, studentVoices } from '../js/voidbound/interviewer.mjs';
+import { prologue, passages } from '../js/voidbound/narrative.mjs';
+import { deadAir, listenScenario } from '../js/voidbound/exercises/dead-air.mjs';
+import { guardLines, kiteClip } from '../js/voidbound/kite-clips.mjs';
+
+// The scenarios the crew plays in mission `index`: its own and each exercise's.
+const scenarios = index => index === 0 ? [crewScenario(0), listenScenario(crewScenario(0))] : [crewScenario(index)];
+
+const voices = {
+  engineer: 'drama3-mara', captain: 'drama3-jules', pilot: 'drama3-pilot',
+  hana: 'drama3-sophia', kite: 'drama3-ren', tower: 'drama3-male-a',
+};
+
+// Sophia's lines are written out as she says them: short tags, and at the
+// four moments that matter most, punctuation that forces the emphasis. The
+// captions keep the written words. The number is her pace in words per
+// minute in the finished film; an emphatic line favours the liveliest take.
+function said(spoken, pace = 0, emphatic = false) {
+  return { spoken, pace, emphatic };
+}
+// A line said plainly: takes with a laugh, a chuckle or a breath are passed over.
+function plainly(note) {
+  return { ...note, plainly: true };
+}
+// Two sentences of one caption line, each recorded and paced on its own.
+function joined(...parts) {
+  return { spoken: parts.map(part => part.spoken).join(' '), parts };
+}
+
+const ones = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven',
+  'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+const tens = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+// A number below a thousand, as she says it: 157 is one hundred and fifty-seven.
+function spell(n) {
+  if (n < 20) return ones[n];
+  if (n < 100) return tens[Math.floor(n / 10)] + (n % 10 ? '-' + ones[n % 10] : '');
+  return ones[Math.floor(n / 100)] + ' hundred' + (n % 100 ? ' and ' + spell(n % 100) : '');
+}
+
+// Keep directions out of subtitles. The second entry puts a change of
+// delivery on a particular phrase, even when it's mid-sentence.
+const opening = {
+  // Sophia narrates the opening: never a trailer voice, never a whisper.
+  lost: [
+    // The first sound of the film is her first word: no breath or laugh before it.
+    said('[remembering, wistful] I was a kid during the one night that changed our world forever.', 160),
+    said('[noticing, curious] During that night, I gazed at the stars and noticed that ONE star kept dimming and brightening over and over again.', 168),
+    said('[puzzled, intrigued] But even more interesting, the dimming had — patterns.', 152),
+    said('[thinking aloud, counting] The star dims twice and then stays bright for a while.', 155),
+    said('[counting along, curious] Then it dims three times, then five, [realising, intrigued] then seven, then eleven.', 178),
+    said('[realising, delighted] All of them are — prime numbers!', 140, true),
+    said('[intrigued, explaining] The star counts primes until one hundred and fifty-seven [wondering] and then starts again at two.', 170),
+  ],
+  shipyard: [
+    said('[thoughtful, certain] Nothing in nature produces the primes in order.', 168),
+    joined(said('[wondering aloud] So the whole world asked — who was counting.', 150, true),
+      said('[warm, determined] I became an astrophysicist to find out!', 165)),
+    said('[curious, relishing it] Telescopes told us that something, enormously large, opens and closes in front of that star.', 170),
+    said('[curious, a little uneasy] Curious and also scared by who might be able to dim a star, [warm, determined] we built an interstellar ship — to go and look!', 158, true),
+    said('[warm, proud] We assembled her on the lunar base and named her the Stargazer.', 150),
+  ],
+  preface: [
+    // She respects each person's belief: no laugh at anyone's reason for going.
+    // She describes her father's worry sincerely.
+    plainly(said('[earnest, fond concern] Our captain, my father, Minho, is concerned that there might be danger waiting for us near the star.', 158)),
+    plainly(said('[sincere, respectful] Malik, our pilot, believes God has shown us where we can find paradise.', 170)),
+    plainly(said('[sincere, warm] Mara, our chief engineer, thinks there are advanced aliens who are curious to meet other intelligent lifeforms.', 172)),
+    // The stress falls on “you”: the dash gives her a beat before it.
+    said('[direct, warm] And all of this would not be possible without — you, our software architect.', 155),
+    said('[earnest, trusting] Your software controls the ship that is the only barrier between us and outer space.', 148),
+    ['relaxed, inviting', { 'Isn’t it beautiful': 'soft, wistful' }],
+  ],
+  distress: [
+    said('[tactful, low, smiling] Captain, your daughter’s on the private channel.', 170),
+    said('[searching, wistful] Watching this star for half my life has not brought me closer to an answer. [quieter, curious] What might be waiting for us there?', 160),
+  ],
+  crossing: [
+    'low, warm, resolved',
+    ['raised voice, crisp, energised', { 'A quarter light-year': 'firm, quiet limit' }],
+    said('[fast, clipped, eager] Twelve light-years in twelve seconds. [sharp, quick] Jumping now.', 180),
+    // The jump clock follows each spoken number: keep the beat between them.
+    said('[loud, tense, counting] Ten seconds. Eleven. Twelve.'),
+    said('[shocked, shouting over noise] Captain, a rock just hit our ship!', 175),
+  ],
+  'arrival-dark': [
+    said('[out of breath, rattled] Drive’s off. The antenna’s gone. [uneasy, lost] I don’t know where we are.', 170),
+    'hushed, hopeful, unsure',
+    said('[barely breathing, counting] Seven. [sharp, intrigued] Wait. [certain, curious] Next is eleven.'),
+    said('[realising, delighted] Eleven! [warm, moved] We are finally here! [quieter, worried] But we’re too close.', 0, true),
+  ],
+  charter: [
+    ['quiet, urgent, alarmed', { 'The fans of our vents': 'grim, low' }],
+  ],
+  'air-loss': [
+    'engineer diagnosing a fault, clear and quick',
+    'wary, asking for confirmation, emphasize backup',
+    ['stunned, searching for an explanation', { 'I tested': 'under your breath, shaken' }],
+    'captain on an emergency channel, protective, keeping fear out of your voice',
+  ],
+  kite: [
+    ['practical, focused', { 'What if': 'sharply concerned' }],
+    ['purposeful, quick but clear', { 'Kite,': 'direct, asking a colleague' }],
+    ['precise, even computer voice, matter of fact', { 'but need': 'honest, asking for help' }],
+  ],
+  'your-watch': [
+    ['direct, trusting', { 'Keep us breathing.': 'firm, quiet plea', 'Then Malik,': 'brisk order' }],
+    'steady, fierce, warm',
+  ],
+  restored: [
+    ['listening with a friend, joy breaking through the relief', { 'Your fix': 'proud and grateful' }],
+    'alert, listening for a faint pattern under the fans',
+  ],
+  decoded: [
+    ['pointing at a scan, thrilled for a friend', { 'See the smaller': 'curious, rising inflection' }],
+    said('[intrigued, practical] Could be a lake. [all business] I’ll get two survey pods ready. We can sample both sites before dark.', 170),
+  ],
+  inbound: [
+    said('[quick, precise, relieved] The hangar caught the repeat. Two pods went down, four researchers in each. They’ve got their samples.', 172),
+    ['reassuring your friend', { 'Come down': 'concerned, personal, quieter' }],
+  ],
+  reunion: [
+    'a close friend quietly beckoning you closer, almost whispering',
+    said('[warm, teasing] Remember those empty bottles, Dad? [tender, proud] Here. One from the lake. One from the sea.'),
+    'wonder and pride in your daughter, gently, with a tiny pause',
+  ],
+  'safe-dock': ['relieved, a friend with a surprise for you, excited at the end'],
+  'voice-dock': ['intimate and warm, smiling, remembering something wonderful'],
+  'chart-dock': ['relieved, growing excitement, inviting a friend over to see a discovery'],
+};
+
+const directions = {
+  'bridge-0': 'quiet panic held in check, quick and close, radioing a trusted friend from engineering, lower your voice on reserve air',
+  'bridge-1': 'relieved at first, then alert, listening intently to a faint sound',
+  'bridge-2': 'stunned, then clipped, urgent',
+  'bridge-3': 'strained, urgent, commanding but in control, running out of time',
+  'intro-0-engineer': 'under your breath, puzzled, natural inflection, stress yesterday and this time, quick and conversational',
+  'intro-0-captain': 'authoritative, grave, keeping calm for the crew',
+  outage: 'quick and conversational, walking a friend through a problem, a spark of hope on the last line',
+  drill: 'thoughtful, regretful as the mistake sinks in',
+  wiring: 'confident, reporting a discovery over the radio',
+  deck: 'tense, remembering a frightening moment',
+  'air-need': 'firm, direct, calm under pressure',
+  budget: 'decisive, protective, low and clear',
+  'intro-1-captain': 'hushed surprise, almost afraid to hope',
+  'intro-1-engineer': 'brisk, practical, concentrating',
+  beacon: 'precise, then frustrated at a missed chance',
+  clock: 'clear, precise, explaining to a colleague',
+  deadline: 'insistent, stress the time limit',
+  queue: 'direct, clear, counting seconds',
+  timings: 'methodical, careful and clear with the numbers',
+  archive: 'quiet, serious, afraid of losing something precious',
+  'intro-2-pilot': 'fast, alert, incredulous',
+  'intro-2-engineer': 'focused, quietly confident, on task',
+  orders: 'insistent, worried, precise',
+  'lost-ack': 'puzzled, thinking aloud',
+  intent: 'firm, then calmer',
+  arrival: 'concerned, talking a colleague through the evidence',
+  retry: 'measured, a short pause between numbers, intent',
+  memory: 'matter of fact, then cautionary',
+  'intro-3-engineer': 'weary, pressed for time, still resolute',
+  'intro-3-captain': 'warm, a father asking a small personal favor',
+  collar: 'urgent but precise, controlled breath',
+  cut: 'quiet relief, then businesslike',
+  'air-limit': 'insistent and precise despite fatigue',
+  voice: 'very quietly, tender, struggling to hold composure',
+  window: 'composed again, firm on the deadlines, hopeful',
+  sizes: 'brisk and precise, grave on the last sentence',
+  coast: 'an engineer stating a fact she knows well, plain and sure',
+  'record-air': 'curious, hopeful, confiding',
+  'record-command': 'routine flight control clearance, then a hint of a smile',
+  'record-radio': 'warm, wondering',
+  home: 'exhausted relief, then rising wonder and joy',
+  voices: 'deeply moved, disbelieving, almost whispering the last sentence',
+  harbor: 'scientist at heart, satisfaction, then curiosity about the next test',
+};
+
+const lines = [];
+function line(id, person, words) {
+  if (!voices[person] || !directions[id]) throw new Error('Cast or direction missing for ' + id);
+  const direction = person === 'engineer' ? 'natural British English, warm lower register, ' + directions[id] : directions[id];
+  lines.push({ id, voice: voices[person], words, direction });
+}
+
+missions.forEach((mission, i) => line('bridge-' + i, mission.speaker.portrait, mission.dialogue));
+for (const plan of [{}, { voice: 'full' }, { charts: 'full' }]) {
+  const result = ending(plan, 3);
+  line(result.clip, result.speaker.portrait, result.dialogue);
+}
+for (const [id, station] of Object.entries(stations)) {
+  line('record-' + id, id === 'command' ? 'tower' : 'hana', station.message);
+}
+const recorded = new Set();
+missions.forEach((mission, i) => {
+  for (const member of scenarios(i).flatMap(scenario => scenario.stakeholders)) {
+    for (const [id, words] of [['intro-' + i + '-' + member.id, member.intro], ...member.turns.map(turn => [turn.id, turn.reply])]) {
+      if (recorded.has(id)) continue;
+      recorded.add(id);
+      line(id, member.id, words);
+    }
+  }
+});
+for (const { id, lines: script } of [...prologue, ...Object.values(passages)]) {
+  if (opening[id]?.length !== script.length) throw new Error('Missing direction for ' + id);
+  const cues = script.map(({ person, words, pause, narration }, i) => {
+    if (!voices[person]) throw new Error('Uncast role ' + person);
+    const note = opening[id][i];
+    if (note.spoken) {
+      const plain = text => text.replace(/\[[^\]]*\]/g, ' ').replace(/\d+/g, n => spell(+n)).toLowerCase()
+        .match(/[a-z’']+/g).join(' ');
+      if (plain(note.spoken) !== plain(words)) throw new Error(`Spoken form changes the words of ${id}-${i}`);
+      const cue = { voice: voices[person], words, spoken: note.spoken, pause, person };
+      // Pace counts the words as she says them: 157 is five spoken words.
+      if (/\d/.test(words)) cue.said = note.spoken.replace(/\[[^\]]*\]/g, ' ').replace(/\s+/g, ' ').trim();
+      if (note.pace) cue.pace = note.pace;
+      if (note.parts) cue.parts = note.parts;
+      if (note.emphatic) cue.emphatic = true;
+      if (note.plainly) cue.plainly = true;
+      if (narration) cue.narration = true;
+      return cue;
+    }
+    const [delivery, shifts = {}] = Array.isArray(note) ? note : [note];
+    const direction = (person === 'engineer' ? 'natural British English, warm lower register, ' : '') + delivery;
+    for (const phrase of Object.keys(shifts)) {
+      if (words.split(phrase).length !== 2) throw new Error(`Ambiguous direction in ${id}: ${phrase}`);
+    }
+    const phrasing = Object.fromEntries(Object.entries(shifts).map(([phrase, tag]) =>
+      [phrase, `[${tag}] ${phrase}`]));
+    const cue = { voice: voices[person], words, direction, phrasing, pause, person };
+    if (narration) cue.narration = true;
+    if (person === 'captain') {
+      cue.direction = 'brisk conversational pace, ' + direction;
+      const personal = id === 'reunion' || id === 'crossing' && i === 0;
+      cue.tempo = personal ? 172 : 188;
+    }
+    return cue;
+  });
+  lines.push({ id, cues });
+}
+for (const [index, words] of proposals.entries()) {
+  lines.push({ id: 'patch-' + index, voice: voices.kite, words,
+    direction: 'bright, precise shipboard artificial intelligence, quick and curious, lightly pleased with your work, ask the architect for guidance' });
+  lines.push({ id: 'verified-' + index, voice: voices.kite, words: corrections[index],
+    direction: 'calm and precise shipboard artificial intelligence, brisk acknowledgment, relieved and impressed, brief pause before the verdict' });
+}
+// Kite's Guard lines name the rails of the student's design: every wording is recorded.
+for (const { kind, words } of guardLines(deadAir.guard)) {
+  lines.push({ id: kiteClip(words), voice: voices.kite, words, direction: kind !== 'correction'
+    ? 'bright, precise shipboard artificial intelligence, quick and curious, lightly pleased with your work, ask the architect for guidance'
+    : 'calm and precise shipboard artificial intelligence, brisk acknowledgment, relieved and impressed, brief pause before the verdict' });
+}
+const interviewDirection = [
+  'brisk and alert, concerned, questioning a shipmate over the radio',
+  'attentive and analytical, looking for a clue, natural conversational pace',
+  'urgent, controlled, clear about the sequence of events',
+  'calm under pressure, focused and compassionate with the crew',
+];
+const prompts = new Set();
+missions.forEach((_, index) => {
+  for (const [prompt, words] of scenarios(index).flatMap(scenario => [...questions(scenario)])) {
+    if (prompts.has(prompt)) continue;
+    prompts.add(prompt);
+    for (const [name, voice] of Object.entries(studentVoices)) {
+      lines.push({ id: questionClip(name, prompt), voice, words, direction: interviewDirection[index] });
+    }
+  }
+});
+console.log(JSON.stringify(lines));

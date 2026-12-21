@@ -99,6 +99,9 @@ topics:
       icon: null
       url: /SEBook/architecture/connectors.html
 
+    - name: Stargazer (Architecture Game)
+      url: /games/stargazer/
+
     - name: Architectural Styles
       icon: null
       url: /SEBook/architectural_styles/index.html

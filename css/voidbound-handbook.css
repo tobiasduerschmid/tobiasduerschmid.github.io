@@ -1,0 +1,137 @@
+/* The handbook, its term popovers and the ship's quality sheet. Like the
+   rest of the game they keep the night palette in either reader theme (the
+   tokens in voidbound.css are shared by `:root, html.dark-mode`); print is
+   light, below. */
+
+.handbook-dialog {
+  width: min(48em, 96%);
+  max-width: none;
+  max-height: 94dvh;
+  padding: 0;
+  color: #f5f9ff;
+  background: var(--ink);
+  border: 1px solid #7598b4;
+  border-radius: .65em;
+  scrollbar-color: var(--line) var(--ink);
+  overscroll-behavior: contain;
+}
+.handbook-dialog::backdrop { background: #020917ba; backdrop-filter: blur(5px); }
+.handbook-top {
+  display: flex;
+  align-items: center;
+  gap: .65em;
+  padding: .75em clamp(1em, 2vw, 1.65em);
+  background: linear-gradient(100deg, #142d43, #0a1c2e);
+  border-bottom: 1px solid #345369;
+}
+.handbook-top h2 { margin-inline-end: auto; font-size: 1.5em; }
+.handbook-top form { margin: 0; }
+.handbook-body { padding: 1em clamp(1em, 2vw, 1.65em) 1.5em; }
+.handbook-body > * + * { margin-top: .9em; }
+.handbook-page-title { font-size: 1.4em; }
+.handbook-page-title:focus-visible { outline-offset: 4px; }
+.handbook-also { color: var(--muted); }
+.handbook-part h4 { font-family: var(--display); color: var(--gold); font-size: 1.15em; margin: 0 0 .25em; }
+.handbook-cards { list-style: none; padding: 0; margin: 0; display: grid; gap: .45em; }
+.handbook-cards button { width: 100%; justify-content: space-between; }
+.handbook-new {
+  color: #130e05;
+  background: var(--gold);
+  border-radius: 1em;
+  padding: 0 .55em;
+  font-size: .9em;
+}
+.handbook-record { display: grid; grid-template-columns: minmax(7em, 10em) minmax(0, 1fr); gap: .3em .8em; margin: .5em 0 0; }
+.handbook-record dt { font-weight: 700; }
+.handbook-body .actions { display: flex; flex-wrap: wrap; gap: .6em; }
+
+/* A term in a step's text and its card summary, opened in place */
+.term-button {
+  display: inline;
+  min-block-size: 0;
+  padding: 0 .1em;
+  font: inherit;
+  color: var(--cyan);
+  background: none;
+  border: 0;
+  border-bottom: .12em dotted currentColor;
+  border-radius: 0;
+}
+.term-button:not(:disabled):hover { background: #193c52; }
+.term-popover {
+  position: fixed;
+  inset: auto auto 1.5em 50%;
+  translate: -50% 0;
+  width: min(30em, 92vw);
+  margin: 0;
+  padding: .9em 1em;
+  color: #f5f9ff;
+  background: var(--surface);
+  border: 1px solid var(--cyan);
+  border-radius: .5em;
+  box-shadow: 0 1em 3em #010813cc;
+}
+.term-popover:popover-open { display: grid; gap: .5em; justify-items: start; }
+/* Beside its term where the browser can anchor it and the screen is wide enough; otherwise at the
+   bottom of the screen, below the term, which showPopover scrolls to the middle. */
+@supports (position-area: bottom) {
+  @media (min-width: 40em) {
+    .term-popover {
+      inset: auto;
+      translate: none;
+      margin: .4em 0;
+      position-area: bottom span-right;
+      position-try-fallbacks: flip-block, flip-inline;
+    }
+  }
+}
+.term-popover-title { font-family: var(--display); font-size: 1.15em; color: var(--gold); }
+
+/* The quality impact table in Decide and the ship's quality sheet */
+.quality-table, .quality-sheet {
+  width: 100%;
+  border-collapse: collapse;
+  background: #0b1b2d;
+}
+.quality-table caption, .quality-sheet caption { text-align: start; padding-block: .4em; color: var(--muted); }
+.quality-table th, .quality-table td, .quality-sheet th, .quality-sheet td {
+  padding: .5em .65em;
+  border: 1px solid #2b4560;
+  text-align: start;
+  vertical-align: top;
+}
+.quality-table thead th, .quality-sheet thead th { background: #10243a; }
+.quality-scenario, .quality-evidence { display: block; color: var(--muted); font-size: .9em; font-weight: 500; }
+.quality-table tr.is-yours > * { background: #133048; }
+.quality-table tr.is-yours > th { box-shadow: inset .3em 0 0 var(--gold); }
+.quality-mark { display: block; font-size: .9em; color: var(--gold); }
+.quality-mark--fails { color: #ffb4a8; }
+
+@media (max-width: 40em) {
+  .handbook-record { grid-template-columns: minmax(0, 1fr); }
+  .quality-table, .quality-sheet { display: block; overflow-x: auto; }
+}
+
+@media print {
+  /* Printing with the quality sheet open prints the sheet alone, on white paper. */
+  body:has(#quality-sheet[open]) > :not(#quality-sheet) { display: none !important; }
+  #quality-sheet[open] {
+    display: block !important;
+    position: static;
+    width: auto;
+    max-height: none;
+    overflow: visible;
+    border: 0;
+    color: #111;
+    background: white;
+  }
+  #quality-sheet::backdrop { background: none; backdrop-filter: none; }
+  #quality-sheet .handbook-top { background: white; border-bottom: 1px solid #555; padding-inline: 0; }
+  #quality-sheet .handbook-top button { display: none; }
+  #quality-sheet .handbook-body { padding-inline: 0; }
+  .quality-table, .quality-sheet { background: white; color: #111; }
+  .quality-table thead th, .quality-sheet thead th, .quality-table tr.is-yours > * { background: white; }
+  .quality-table th, .quality-table td, .quality-sheet th, .quality-sheet td { border-color: #555; }
+  .quality-table caption, .quality-sheet caption, .quality-scenario, .quality-evidence, .quality-mark, .quality-mark--fails { color: #111; }
+  .handbook-dialog:not(#quality-sheet), .term-popover { display: none !important; }
+}

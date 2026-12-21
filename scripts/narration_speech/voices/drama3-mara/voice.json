@@ -1,0 +1,9 @@
+{
+  "engine": "drama3",
+  "name": "Fish Audio Drama 3, Mara Voss",
+  "reference_audio": "reference.flac",
+  "reference_text": "Listen, I can still hear the fans turning down here. But if that second rail goes, we lose both controllers. How much time can you give me?",
+  "direction": "[brisk, grounded, conversational]",
+  "origin": "Original synthetic Drama 3 audition for Voidbound",
+  "casting_direction": "[female engineer, thirties, rich warm low voice with a slight texture, London English, very conversational, clipped, tense but professional, realistic film acting]"
+}

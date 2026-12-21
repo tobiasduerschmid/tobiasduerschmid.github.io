@@ -77,7 +77,9 @@ export function createStageCaptions(root, audio, signal, reading = () => {}) {
   const next = part('next-caption');
   const sound = root.querySelector('[data-sound]');
   const options = {signal};
+  const readReplyFirst = root.hasAttribute('data-read-reply-first');
   let cues = [];
+  let readingCues = [];
   let personName = '';
   let enabled = true;
   let ready = false;
@@ -92,7 +94,7 @@ export function createStageCaptions(root, audio, signal, reading = () => {}) {
       (phase === 'ended' && (!sound.checked || state.missing.length > 0));
     let cue;
     if (enabled && ready) {
-      if (manual) cue = cues[manualIndex];
+      if (manual) cue = readingCues[manualIndex];
       else if (phase === 'playing' || phase === 'paused') {
         const duration = Number.isFinite(audio.duration) ? audio.duration : Infinity;
         cue = findLast(cues, item => item.speaker === state.speaker && cueTime(item, duration) <= audio.currentTime);
@@ -104,14 +106,14 @@ export function createStageCaptions(root, audio, signal, reading = () => {}) {
     if (cue && manual) reading(cue.speaker === 'stakeholder' ? [cue.from, cue.to] : null);
     if ((!cue || !manual) && overlay.contains(document.activeElement)) cc.focus({preventScroll:true});
     overlay.hidden = !cue;
-    nav.hidden = !cue || !manual || cues.length <= 1;
+    nav.hidden = !cue || !manual || readingCues.length <= 1;
     transcript.setAttribute('aria-live', !enabled && manual ? 'polite' : 'off');
     line.setAttribute('aria-live', manual ? 'polite' : 'off');
     line.setAttribute('aria-hidden', String(!manual));
     if (cue && manual) line.tabIndex = -1;
     else line.removeAttribute('tabindex');
     prev.setAttribute('aria-disabled', String(manualIndex === 0));
-    next.setAttribute('aria-disabled', String(manualIndex >= cues.length - 1));
+    next.setAttribute('aria-disabled', String(manualIndex >= readingCues.length - 1));
     label.textContent = cue ? (cue.speaker === 'student' ? 'You' : personName) + ':' : '';
     words.textContent = cue?.text ?? '';
   }
@@ -121,7 +123,13 @@ export function createStageCaptions(root, audio, signal, reading = () => {}) {
     const student = recordings.find(cue => cue.speaker === 'student');
     cues = [...captionTrack('student', question, student?.timings),
       ...captionTrack('stakeholder', reply, recordings.at(-1).timings)];
-    manualIndex = 0;
+    // The game has short exchanges and room for the entire reply. Keep the
+    // timed phrases for playback and the book's step-by-step caption mode.
+    readingCues = readReplyFirst ? [
+      {speaker:'student', text:question},
+      {speaker:'stakeholder', text:reply, from:0, to:reply.length},
+    ].filter(cue => cue.text) : cues;
+    manualIndex = readReplyFirst ? readingCues.length - 1 : 0;
     part('student-line').hidden = !question;
     part('question').textContent = question;
     part('reply-speaker').textContent = name + ':';
@@ -131,14 +139,15 @@ export function createStageCaptions(root, audio, signal, reading = () => {}) {
   function retimeQuestion(timings) {
     cues = [...captionTrack('student', part('question').textContent, timings),
       ...cues.filter(cue => cue.speaker === 'stakeholder')];
-    manualIndex = Math.min(manualIndex, Math.max(0, cues.length - 1));
+    if (!readReplyFirst) readingCues = cues;
+    manualIndex = Math.min(manualIndex, Math.max(0, readingCues.length - 1));
     render();
   }
 
   function reflect(playback, sceneReady) {
     if (playback.phase !== state?.phase && ['failed', 'ended'].includes(playback.phase)) {
-      const missing = cues.findIndex(cue => playback.missing.includes(cue.speaker));
-      manualIndex = Math.max(0, missing);
+      const missing = readingCues.findIndex(cue => playback.missing.includes(cue.speaker));
+      manualIndex = missing < 0 && readReplyFirst ? readingCues.length - 1 : Math.max(0, missing);
     }
     state = playback;
     ready = sceneReady;

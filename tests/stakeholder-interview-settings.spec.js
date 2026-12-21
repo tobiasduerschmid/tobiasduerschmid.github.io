@@ -105,10 +105,12 @@ test('interview control help works on hover and keyboard focus without covering 
   await pinHelp.hover();
   await expect(pinHelp).toBeVisible();
 
-  const choice = page.getByRole('group', {name:'Your next turn'}).getByRole('button').first();
-  await choice.hover();
+  const choices = page.getByRole('group', {name:'Your next turn'}).getByRole('button');
+  await choices.first().hover();
   await expect(pinHelp).toBeHidden();
-  await expect(choice).toHaveAccessibleDescription('');
+  await expect(choices.first()).toHaveAccessibleDescription('Suggested next question.');
+  await choices.nth(1).hover();
+  await expect(choices.nth(1)).toHaveAccessibleDescription('');
 
   await page.getByRole('button', {name:'Notebook', exact:true}).click();
   const close = page.getByRole('button', {name:'Close notebook'});

@@ -1,0 +1,50 @@
+/* The game uses a night bridge in both reader themes. Keep patch changes legible without colour. */
+@media screen {
+  #console:has(.patch-review) { width: min(51em, 96%); }
+  .kite-channel {
+    display: grid;
+    grid-template-columns: 6em minmax(0,1fr);
+    align-items: center;
+    gap: 1em;
+  }
+  .kite-channel::before {
+    content: "";
+    width: 100%;
+    aspect-ratio: 1;
+    background: url('../assets/voidbound/core.webp') center 23% / 300% auto;
+    border: 1px solid var(--line);
+    box-shadow: inset 0 0 1em #050d1c;
+    border-radius: .4em;
+  }
+  .kite-channel strong { color: var(--cyan); margin-right: .75em; }
+  #panel-body .kite-channel p { margin: .45em 0; }
+  .review-source {
+    font: 1em/1.6 var(--mono);
+    background: #030d1b;
+    padding: .85em;
+    max-height: 18em;
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    tab-size: 2;
+  }
+  .review-source span { display: block; }
+  .review-source .added { color: #94efc5; background: #0b302f; }
+  .review-source .removed { color: #ffd4ca; background: #391e26; }
+  .test-options { display: grid; gap: .6em; }
+  .test-options button { text-align: start; justify-content: start; }
+  .test-options button[aria-pressed=true] { background: #14374a; border-color: var(--cyan); }
+  .test-evidence:not(:empty) { padding: .9em; margin-top: 1em; background: var(--surface); border-left: .25em solid var(--gold); }
+  .test-evidence[data-passed=true] { border-color: var(--cyan); }
+  #panel-body .test-evidence p { margin: .3em 0; }
+  #panel-body .patch-review summary { padding-block: .6em; }
+  #mission-brief [data-drill] { width: 100%; }
+  @media (max-width: 32em) {
+    .kite-channel { grid-template-columns: 3.3em minmax(0,1fr); align-items: start; gap: .65em; }
+    .kite-channel p { margin-left: -3.95em; }
+    .kite-channel::before { margin-top: .25em; }
+  }
+}
+@media print {
+  .patch-review { display: none; }
+}

@@ -321,10 +321,16 @@ export function mountStudioTopRow(root, popOutView) {
 
   // The row and its panels resize with the window and their contents; the controls change with the view, the crumbs
   // with the scope, the Version control when a project gains a second version.
-  const resizes = new window.ResizeObserver(entries => {
-    // A pass resizes these boxes itself; reported at the sizes it left them, they call for no new pass.
-    if (entries.every(({ target }) => settled.get(target) === sizeOf(target))) return;
-    update();
+  // A label changing width can wrap its parent row. Resizing that ancestor
+  // during delivery would leave its resize notification undelivered.
+  let resizeFrame;
+  const resizes = new window.ResizeObserver(() => {
+    if (resizeFrame !== undefined) return;
+    resizeFrame = window.requestAnimationFrame(() => {
+      resizeFrame = undefined;
+      // A content change may already have fitted the row in this frame.
+      if (resized.some(target => settled.get(target) !== sizeOf(target))) update();
+    });
   });
   for (const element of resized) resizes.observe(element, { box: 'border-box' });
   const changes = new window.MutationObserver(update);

@@ -253,6 +253,9 @@
   <link rel="stylesheet" href="{{ '/css/stakeholder-interview.css' | relative_url }}?v={{ asset_version }}">
   <link rel="stylesheet" href="{{ '/css/stakeholder-interview-stage.css' | relative_url }}?v={{ asset_version }}">
   <link rel="stylesheet" href="{{ '/css/stakeholder-interview-opening.css' | relative_url }}?v={{ asset_version }}">
+  {% if page.interview_embed.stylesheet %}
+  <link rel="stylesheet" href="{{ page.interview_embed.stylesheet | relative_url }}?v={{ asset_version }}">
+  {% endif %}
   {% endif %}
   {% if page.stakeholder_interview_index %}
   <link rel="stylesheet" href="{{ '/css/stakeholder-interview.css' | relative_url }}?v={{ asset_version }}" media="print">

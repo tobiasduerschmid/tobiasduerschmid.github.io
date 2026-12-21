@@ -13,13 +13,16 @@ import {createSeekAudio} from './seek-audio.mjs';
 import {findLastIndex} from './reverse-search.mjs';
 import {bindInterviewTheme} from './theme.mjs';
 import {bindOverlayFallback, closeOverlay, openOverlay} from './overlays.mjs';
-import {bindControlHelp, describeControl, toggleControlDescription} from './control-help.mjs';
+import {bindControlHelp} from './control-help.mjs';
 
-import {element, button} from './controls.mjs';
+import {showCastButtons, markSpeaker, showChoices, showLeads, showHistory} from './conversation-controls.mjs';
 import {bindNotebook} from './notebook.mjs';
 import {bindDebrief} from './debrief.mjs';
 
-export function mountInterview(root, {scenario, cast = {}, lighting = {}, clips = {}, sentences = {}, words = {}, rhythm = {}}) {
+/** An embedding exercise can supply a live session and own its lifetime instead of browser autosave. */
+export function mountInterview(root, {scenario, cast = {}, lighting = {}, clips = {}, sentences = {}, words = {}, rhythm = {}}, {
+  session: liveSession, canPin = () => true, onReply, focusAfterAsk,
+} = {}) {
   const part = key => root.querySelector('[data-' + key + ']');
   // An absent stylesheet matches no faces. A blocked font rejects the request.
   document.fonts?.load('900 1em "Font Awesome 6 Free"').then(faces => {
@@ -27,14 +30,15 @@ export function mountInterview(root, {scenario, cast = {}, lighting = {}, clips 
   }, () => {});
   bindOverlayFallback(root);
   bindControlHelp(root);
-  bindInterviewFullscreen(root);
+  if (!liveSession) bindInterviewFullscreen(root);
   bindInterviewTheme(part('interview-theme'));
   if (matchMedia('(max-width: 41em)').matches) {
     for (const panel of root.querySelectorAll('[data-compact-panel]')) panel.open = false;
   }
-  const storage = interviewProgress(scenario.id);
-  const saved = storage.read();
-  const session = new Interview(scenario, saved);
+  const storage = liveSession ? null : interviewProgress(scenario.id);
+  const saved = storage?.read();
+  const session = liveSession ?? new Interview(scenario, saved);
+  const studentVoice = part('student-voice');
   // Who plays each stakeholder: a character sheet or the scenario's own description, in that person's scene.
   const actors = castActors(scenario, cast, lighting);
   const media = {baseUrl:root.dataset.speechBase, dialogueSpeed:scenario.dialogueSpeed, clips, sentences, words, rhythm};
@@ -53,8 +57,8 @@ export function mountInterview(root, {scenario, cast = {}, lighting = {}, clips 
       preloader.stop();
       return;
     }
-    const voice = part('student-voice').value;
-    const recordings = (person, id) => exchangeRecordings(media, person.id, id, {voice, id}).map(cue => cue.src);
+    const recordings = (person, id) => exchangeRecordings(media, person.id, id,
+      studentVoice && {voice:studentVoice.value, id}).map(cue => cue.src);
     preloader.start();
     preloader.plan(session.upcoming(session.speaker).flatMap(({person, turn}) => recordings(person, turn?.id ?? 'intro')));
   }
@@ -83,7 +87,7 @@ export function mountInterview(root, {scenario, cast = {}, lighting = {}, clips 
   const autosave = part('interview-autosave');
   let pendingSave = false;
   function showStorageStatus(warning, announcement = '') {
-    autosave.checked = storage.enabled() === true && !warning;
+    if (autosave) autosave.checked = storage?.enabled() === true && !warning;
     const dockStatus = part('notes-warning');
     if (dockStatus.textContent !== warning) {
       dockStatus.hidden = !warning;
@@ -94,29 +98,30 @@ export function mountInterview(root, {scenario, cast = {}, lighting = {}, clips 
     if (debriefStatus) debriefStatus.textContent = warning;
   }
   function save(announcement = '') {
-    const warning = storage.write({...session.snapshot(), enteredInterview: entered});
+    const warning = storage?.write({...session.snapshot(), enteredInterview: entered}) ?? '';
     pendingSave = Boolean(warning);
     showStorageStatus(warning, warning ? '' : announcement);
   }
-  autosave.addEventListener('change', () => {
+  autosave?.addEventListener('change', () => {
     const warning = storage.setEnabled(autosave.checked);
     if (warning) showStorageStatus(warning);
     else if (autosave.checked) save('Notebook saved.');
     else showStorageStatus(storage.status());
   });
-  storage.observe(() => {
+  storage?.observe(() => {
     if (pendingSave && storage.enabled()) save();
     else showStorageStatus(storage.status());
   });
-  showStorageStatus(storage.status());
+  showStorageStatus(storage?.status() ?? '');
 
   function paintPin() {
     const pin = part('pin-current');
     const pinned = session.pins.has(current?.id);
-    pin.disabled = !current || stage.loading;
+    pin.disabled = !current || stage.loading || !canPin(current);
     pin.toggleAttribute('data-pinned', pinned);
     part('pin-label').textContent = pinned ? 'Unpin' : 'Pin';
     pin.setAttribute('aria-label', pinned ? 'Unpin quote from notebook' : 'Pin quote to notebook');
+    if (displayed) onReply?.(displayed);
   }
   function removePin(id) {
     session.unpin(id);
@@ -124,9 +129,10 @@ export function mountInterview(root, {scenario, cast = {}, lighting = {}, clips 
     save('Quote removed.');
   }
   function studentPrompt(exchange) {
+    if (!studentVoice) return null;
     return {id:exchange.prompt?.id ?? exchange.turn?.id ?? 'intro',
       label:exchange.prompt?.label ?? exchange.turn?.label ?? root.dataset.greeting,
-      voice:part('student-voice').value};
+      voice:studentVoice.value};
   }
   function updateReplyControls() {
     paintPin();
@@ -151,7 +157,7 @@ export function mountInterview(root, {scenario, cast = {}, lighting = {}, clips 
     liveQueue = undefined;
     review = undefined;
     stage.setSeekNotice('');
-    showReply({person, turn}, play);
+    return showReply({person, turn}, play);
   }
 
   function reviewQueue() {
@@ -246,37 +252,37 @@ export function mountInterview(root, {scenario, cast = {}, lighting = {}, clips 
     renderLeads();
     part('phrase').value = '';
     part('kind').value = '';
-    selectReply(person, turn, part('sound').checked);
+    const loading = selectReply(person, turn, part('sound').checked);
     renderChoices();
     renderHistory();
     save();
     planRecordings();
-    // The old button is gone. Keep focus in the same part of the question list.
+    focusAfterReply(turn, choiceIndex, loading);
+  }
+  function focusAfterReply(turn, choiceIndex, loading) {
+    // The next action can be disabled until the scene loads. Keep the visible
+    // question focused in the meantime and respect a learner who has tabbed away.
+    const question = loading && focusAfterAsk && choiceList.querySelector('[data-turn="' + turn.id + '"]');
+    if (question) {
+      question.focus({preventScroll:true});
+      loading.then(() => {
+        if (current === turn && document.activeElement === question) focusAfterAsk(turn)?.focus();
+      });
+      return;
+    }
+    const next = focusAfterAsk?.(turn);
+    if (next) {
+      next.focus();
+      return;
+    }
     const replacement = choiceList.children[Math.min(choiceIndex, choiceList.children.length - 1)] ?? part('repeat');
     replacement.focus({preventScroll:true});
   }
   function renderChoices() {
-    const phrase = part('phrase').value.trim();
-    const kind = part('kind').value;
-    const choices = session.choices(session.speaker, {phrase, kind});
-    const openLeadIds = new Set(session.leads().map(({turn}) => turn.id));
-    const previousScroll = choiceList.scrollTop;
-    const suggested = session.suggestion(session.speaker, {phrase, kind});
-    choiceList.replaceChildren(...choices.map((turn, index) => {
-      const choice = button(turn.label, () => ask(turn, index));
-      choice.dataset.turn = turn.id;
-      if (session.heard.has(turn.id)) choice.append(element('small', 'Asked'));
-      else if (openLeadIds.has(turn.id)) toggleControlDescription(choice, 'interview-open-lead', true);
-      if (turn === suggested) {
-        choice.dataset.suggested = '';
-        toggleControlDescription(choice, 'interview-next-question', true);
-      }
-      return choice;
-    }));
-    choiceList.scrollTop = previousScroll;
-    const count = part('choice-count');
-    if (choices.length) count.textContent = choices.length === 1 ? '1 choice' : choices.length + ' choices';
-    else count.textContent = phrase ? 'No matching lines. Try another phrase.' : 'No choices for this move yet.';
+    showChoices(session, {list: choiceList, count: part('choice-count'), ask}, {
+      phrase: part('phrase').value.trim(),
+      kind: part('kind').value,
+    });
   }
   function resetChoices() { choiceList.scrollTop = 0; renderChoices(); }
   function followLead({person, turn}) {
@@ -286,27 +292,13 @@ export function mountInterview(root, {scenario, cast = {}, lighting = {}, clips 
     prompt.scrollIntoView({block:'nearest'});
   }
   function renderLeads() {
-    const leads = session.leads();
-    const peopleWithLeads = new Set(leads.map(({person}) => person.id));
-    for (const tile of part('people').children) {
-      toggleControlDescription(tile, 'interview-open-lead', peopleWithLeads.has(tile.dataset.person));
-    }
-    part('lead-panel').hidden = !leads.length;
-    part('leads').replaceChildren(...leads.map(entry => {
-      const {person, turn} = entry;
-      const sourceNames = new Set(turn.requires.flat().filter(id => session.heard.has(id)).map(id => session.entries.get(id).person.name));
-      const clue = turn.lead || ('Follow up on what you heard from ' + [...sourceNames].join(' and ') + '.');
-      const item = element('li','');
-      const follow = button('Follow lead with ' + person.name, () => followLead(entry));
-      item.append(element('span', clue), describeControl(follow, 'Show the newly available question for ' + person.name + '.'));
-      return item;
-    }));
+    showLeads(session, {people: part('people'), panel: part('lead-panel'), list: part('leads')}, followLead);
   }
   function changePerson(person, turn = session.lastReply(person.id), play = false) {
     part('discovery').hidden = true;
     session.speaker = person.id;
     selectMusic(person.id);
-    for (const item of part('people').children) item.setAttribute('aria-pressed', String(item.dataset.person === person.id));
+    markSpeaker(part('people'), person.id);
     part('phrase').value = '';
     part('kind').value = '';
     selectReply(person, turn, play);
@@ -331,37 +323,15 @@ export function mountInterview(root, {scenario, cast = {}, lighting = {}, clips 
     stage.focusExchange(play);
   }
   function renderHistory() {
-    if (!part('transcript').open) return;
-    const items = session.history.map(id => {
-      const entry = session.entries.get(id);
-      const {person, turn} = entry;
-      const item = element('li','');
-      const recall = button('Revisit reply', () => revisitExchange(entry));
-      item.append(element('strong', turn.label), element('p', person.name + ' · ' + turn.reply),
-        describeControl(recall, 'Return to this exchange in the interview.'));
-      return item;
-    });
-    part('history').replaceChildren(...(items.length ? items : [element('li','Your first exchange will appear here.')]));
+    if (part('transcript').open) showHistory(session, part('history'), revisitExchange);
   }
   function showCast() {
-    for (const person of people.values()) {
-      const item = button('', () => {
+    showCastButtons(part('people'), scenario.stakeholders, {
+      siteRoot: root.dataset.siteRoot, actors,
+      select(person) {
         if (review || person.id !== session.speaker || !session.met.has(person.id)) meetPerson(person);
-      });
-      const thumbnail = person.portrait ?? actors.get(person).thumbnail;
-      if (thumbnail) {
-        const image = document.createElement('img');
-        image.className = 'interview-person__portrait';
-        image.alt = '';
-        image.width = image.height = 128;
-        image.decoding = 'async';
-        image.src = root.dataset.siteRoot.replace(/\/$/, '') + thumbnail;
-        item.append(image);
-      }
-      item.append(element('strong', person.name), element('span', person.role));
-      item.dataset.person = person.id;
-      part('people').append(describeControl(item, 'Show ' + person.name + '’s interview and available questions.'));
-    }
+      },
+    });
   }
   // Each answer moves focus to a fresh question. A held Enter must not ask it too.
   choiceList.addEventListener('keydown', event => {
@@ -379,7 +349,7 @@ export function mountInterview(root, {scenario, cast = {}, lighting = {}, clips 
     else liveQueue = undefined;
     showReply(exchange, part('sound').checked);
   });
-  bindStudentVoice(part('student-voice'), voice => {
+  if (studentVoice) bindStudentVoice(studentVoice, voice => {
     pendingSeek = undefined;
     liveQueue = undefined;
     if (review) review.timeline = undefined;
@@ -404,7 +374,7 @@ export function mountInterview(root, {scenario, cast = {}, lighting = {}, clips 
   }
   window.addEventListener('pagehide', () => { pendingSeek = undefined; }, {capture:true});
   part('pin-current').addEventListener('click', () => {
-    if (!current) return;
+    if (!current || stage.loading || !canPin(current)) return;
     if (session.pins.has(current.id)) {
       removePin(current.id);
       return;
@@ -430,8 +400,9 @@ export function mountInterview(root, {scenario, cast = {}, lighting = {}, clips 
   function enter(fromOpening) {
     opening?.close();
     workspace.hidden = false;
-    part('reset-interview').hidden = false;
+    if (resetDialog) part('reset-interview').hidden = false;
     if (skip) {
+      skip.hidden = false;
       skip.href = '#interview-ask';
       skip.textContent = 'Skip to conversation choices';
     }
@@ -466,9 +437,9 @@ export function mountInterview(root, {scenario, cast = {}, lighting = {}, clips 
     opening.open(narrate);
   }
   const resetDialog = part('reset-dialog');
-  part('reset-interview').addEventListener('click', () => resetDialog.showModal());
-  part('cancel-reset').addEventListener('click', () => resetDialog.close());
-  part('confirm-reset').addEventListener('click', () => {
+  part('reset-interview')?.addEventListener('click', () => resetDialog.showModal());
+  part('cancel-reset')?.addEventListener('click', () => resetDialog.close());
+  part('confirm-reset')?.addEventListener('click', () => {
     resetDialog.close();
     session.reset();
     greetPerson(people.get(session.speaker));
@@ -494,7 +465,7 @@ export function mountInterview(root, {scenario, cast = {}, lighting = {}, clips 
   stage.preload(people.values(), session.speaker);
 }
 
-for (const root of document.querySelectorAll('[data-interview]')) {
+for (const root of document.querySelectorAll('[data-interview][data-source]')) {
   try {
     const response = await fetch(root.dataset.source);
     if (!response.ok) throw new Error('Unable to load scenario (' + response.status + ')');
