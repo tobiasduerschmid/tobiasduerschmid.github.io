@@ -73,6 +73,8 @@ export function createOpening(root, beats, media, enterInterviews, showScenery) 
     part('script').setAttribute('aria-live', narrate && cue.src ? 'off' : 'polite');
     root.dataset.view = beat.artwork ? 'illustration' : (beat.view ?? 'wide');
     void art.show(beat, beats[index + 1]);
+    // A short landscape screen scrolls the text alongside the illustration.
+    part('script').parentElement.scrollTop = 0;
     part('count').textContent = `Scene ${index + 1} of ${beats.length}`;
     part('title').textContent = beat.title;
     captions.setText('narrator', part('caption'), beat.text, cue.timings);

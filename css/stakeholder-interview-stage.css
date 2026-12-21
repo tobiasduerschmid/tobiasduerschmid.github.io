@@ -1,4 +1,4 @@
-/* The dialogue plays over the picture; only the transport sits beneath it. */
+/* The mobile layout docks dialogue at the foot of the viewport. */
 .interview-stage {
   --stage-badge-inset: clamp(.52em, 1.15vw, 1.15em);
   min-width: 0; min-height: 0; display: grid; grid-template-rows: minmax(0,1fr) auto;
@@ -146,6 +146,7 @@
 .interview-speech-options, .interview-speech-options label { display: flex; align-items: center; flex-wrap: wrap; gap: .35em .55em; }
 .interview .interview-stage__actions :is(button,select) { min-height: 2em; font-size: 1em; padding: .16em .45em; }
 .interview-stage__controls button { white-space: nowrap; }
+.interview-seek-time { display: none; }
 .interview-stage__controls :is(.interview-stage__control-icon,.interview-stage__pinned-icon) { display: none; }
 /* At intermediate stage widths the two familiar transport icons leave enough
    room for voice, speed and the labeled pin action on the same row. */
@@ -196,11 +197,7 @@
   .interview-stage__scene {
     /* Keep enough horizontal scenery in the crop on unusually tall phones. */
     height: clamp(11.4em, 33vh - 1em, min(19em, 68vw));
-    height: calc(clamp(11.4em, 33svh - 1em, min(19em, 68vw)) + var(--caption-headroom, 0px));
-  }
-  /* Enlarge the art only when larger captions need more than the normal phone frame. */
-  .interview-stage:has([data-stage-cc][aria-pressed=true]) .interview-stage__scene {
-    --caption-headroom: calc((var(--vn-caption-scale, 1) - 1) * 1.55em);
+    height: clamp(11.4em, 33svh - 1em, min(19em, 68vw));
   }
   .interview-stage__picture { --portrait-top: 0%; --portrait-center: 75%; height: 145%; max-width: 52%; }
   /* The two corners each own half the phone width, even when a location or role wraps. */
@@ -256,19 +253,12 @@
 }
 /* Keep Olympus Mons and the relay hologram in Val’s shallow phone crop. */
 @media (max-width: 41em) {
-  /* A large caption can wrap to four lines on a narrow phone. Reserve
-     space for those lines without enlarging the speaker along with them. */
-  [data-source$="/mars-friends/scenario.json"] .interview-stage:has([data-stage-cc][aria-pressed=true]) .interview-stage__scene {
-    --caption-headroom: max(0px, (var(--vn-caption-scale, 1) - 1.25) * clamp(4em, 23em - 78vw, 8.25em));
-  }
-  /* Leave room above the captions for a hand at the chest. In off-centre
-     shots, open the palm towards the unoccupied part of the picture. */
+  /* In off-centre shots, open the palm towards the unoccupied part of the picture. */
   [data-source$="/mars-friends/scenario.json"] .interview-stage__picture {
-    --scene-height: calc(100% - var(--caption-headroom, 0px));
-    --portrait-top: calc(3.85em - var(--scene-height) * .145);
+    --portrait-top: calc(3.85em - 14.5%);
     --portrait-center: 69%;
     --open-palm-side: left;
-    height: min(var(--scene-height) * 1.16, var(--scene-height) * 2.5 - 14em);
+    height: min(116%, 250% - 14em);
   }
   /* Leave the upper right pane clear for the relay. Give both labels equal
      room, allowing the gap to close first on small screens or at large zoom. */

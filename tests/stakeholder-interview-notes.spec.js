@@ -258,9 +258,8 @@ test('a phone reader can write from the dock at the bottom of the question list'
   const quick = page.getByRole('textbox', {name:'Quick notes',exact:true});
   await expectBottomField(page, quick);
   const lastFilter = page.getByRole('combobox', {name:'Conversation move'});
-  await page.evaluate(() => window.scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'}));
-  const scrolled = await page.evaluate(() => window.scrollY);
-  expect(scrolled, 'the mobile question list has been scrolled').toBeGreaterThan(0);
+  await expect(lastFilter).not.toBeInViewport({ratio:1});
+  await lastFilter.scrollIntoViewIfNeeded();
   await expect(lastFilter).toBeInViewport({ratio:1});
   await lastFilter.selectOption('Probe');
   await expectBottomField(page, quick);

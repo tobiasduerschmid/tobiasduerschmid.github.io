@@ -12,6 +12,7 @@ import {exchangeRecordings} from './speech-media.mjs';
 import {createSeekAudio} from './seek-audio.mjs';
 import {findLastIndex} from './reverse-search.mjs';
 import {bindInterviewTheme} from './theme.mjs';
+import {bindMobileLayout} from './mobile-layout.mjs';
 import {bindOverlayFallback, closeOverlay, openOverlay} from './overlays.mjs';
 import {bindControlHelp} from './control-help.mjs';
 
@@ -32,7 +33,8 @@ export function mountInterview(root, {scenario, cast = {}, lighting = {}, clips 
   bindControlHelp(root);
   if (!liveSession) bindInterviewFullscreen(root);
   bindInterviewTheme(part('interview-theme'));
-  if (matchMedia('(max-width: 41em)').matches) {
+  if (root.hasAttribute('data-source')) bindMobileLayout(part);
+  else if (matchMedia('(max-width: 41em)').matches) {
     for (const panel of root.querySelectorAll('[data-compact-panel]')) panel.open = false;
   }
   const storage = liveSession ? null : interviewProgress(scenario.id);
@@ -420,7 +422,11 @@ export function mountInterview(root, {scenario, cast = {}, lighting = {}, clips 
       showScenery(part('interview-stage'));
     }
     if (fromOpening && !root.querySelector(openOverlay)) {
-      part('people').querySelector('[aria-pressed="true"]').focus();
+      // Leave the speaker in view even when the briefing was scrolled to its last line.
+      const selected = part('people').querySelector('[aria-pressed="true"]');
+      root.scrollIntoView({block:'start', behavior:'instant'});
+      selected.focus({preventScroll:true});
+      selected.scrollIntoView({block:'nearest', behavior:'instant'});
     }
   }
   function showOpening(narrate) {

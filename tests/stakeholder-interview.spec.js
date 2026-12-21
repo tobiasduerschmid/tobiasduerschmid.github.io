@@ -128,10 +128,10 @@ test('interview stays readable with keyboard, reduced motion, and narrow screens
   const lastLabel = await lines.last().innerText();
   const last = eligible.find(turn => turn.label === lastLabel);
   await lines.first().focus();
-  const firstScroll = await choices.evaluate(list => list.scrollTop);
+  await expect(lines.last()).not.toBeInViewport({ratio:1});
   for (let index = 1; index < eligible.length; index++) await page.keyboard.press('Tab');
   await expect(lines.last()).toBeFocused();
-  expect(await choices.evaluate(list => list.scrollTop)).toBeGreaterThan(firstScroll);
+  await expect(lines.last()).toBeInViewport({ratio:1});
   await page.keyboard.press('Enter');
   await expect(work.getByLabel('Reply transcript')).toContainText(last.reply);
   await expect(choices.getByRole('button').filter({hasText:last.label})).toContainText('Asked');

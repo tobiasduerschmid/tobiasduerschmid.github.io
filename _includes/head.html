@@ -253,6 +253,9 @@
   <link rel="stylesheet" href="{{ '/css/stakeholder-interview.css' | relative_url }}?v={{ asset_version }}">
   <link rel="stylesheet" href="{{ '/css/stakeholder-interview-stage.css' | relative_url }}?v={{ asset_version }}">
   <link rel="stylesheet" href="{{ '/css/stakeholder-interview-opening.css' | relative_url }}?v={{ asset_version }}">
+  {% unless page.interview_embed %}
+  <link rel="stylesheet" href="{{ '/css/stakeholder-interview-mobile.css' | relative_url }}?v={{ asset_version }}" media="screen and (max-width: 60.99em), screen and (max-height: 32.99em)">
+  {% endunless %}
   {% if page.interview_embed.stylesheet %}
   <link rel="stylesheet" href="{{ page.interview_embed.stylesheet | relative_url }}?v={{ asset_version }}">
   {% endif %}

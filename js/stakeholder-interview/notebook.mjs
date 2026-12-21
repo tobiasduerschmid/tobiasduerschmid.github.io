@@ -164,7 +164,9 @@ function bindDraft(part, session, save) {
     if (!event && editor === notes) updateButtons();
   }
 
-  bindVisualKeyboard(quick, part('notes-dock'));
+  const dock = part('notes-dock');
+  // The interview captions and the editor share the visible edge above the keyboard.
+  bindVisualKeyboard(quick, dock?.closest('.interview[data-source]') ?? dock);
   for (const editor of [notes, quick]) {
     richText.mount(editor, event => scheduleDraft(editor, event), announce);
     editor.addEventListener('compositionend', () => scheduleDraft(editor));

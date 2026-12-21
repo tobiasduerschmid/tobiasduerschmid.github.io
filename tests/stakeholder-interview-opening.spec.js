@@ -122,6 +122,9 @@ test.describe('briefing camera on a high-density display', () => {
   test.use({deviceScaleFactor:1.5, reducedMotion:'no-preference'});
 
   test('when the whole painting height is visible, scene two pans across the cropped sides without further zoom', async ({page}) => {
+    // At this size the stage takes the 6K painting, which has height to spare, so the camera pans down as authored.
+    // Data saver keeps the 4K painting, whose whole height the stage already shows.
+    await page.addInitScript(() => Object.defineProperty(navigator, 'connection', {value:{saveData:true}}));
     await page.setViewportSize({width:1024, height:1850});
     const frame = await breakfastPainting(page);
     await holdCamera(frame, false);
