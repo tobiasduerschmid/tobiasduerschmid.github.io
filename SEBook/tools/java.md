@@ -7,13 +7,13 @@ This is a **reference page** for Java, designed to be kept open alongside the [J
 
 For CS131, use [Java Concepts for CS131](/SEBook/tools/java-cs131-tutorial) to practice types, references, parameter passing, polymorphism, iterators, and exceptions. The [Java tutorial with UML](/SEBook/tools/java-tutorial) remains a separate practice path.
 
-> **New to Java?** Start with the [interactive tutorial](/SEBook/tools/java-tutorial) first — it teaches these concepts through practice with immediate feedback. This page is a reference, not a teaching resource.
+> **New to Java?** Start with the [interactive tutorial](/SEBook/tools/java-tutorial) first. It teaches these concepts through practice with immediate feedback. This page is a reference, not a teaching resource.
 
 # Basics
 
 ## Entry Point and Syntax
 
-Java forces everything into a class. There are no free functions. The entry point is a static method called `main` — the JVM looks for it by name:
+Java forces everything into a class. There are no free functions. The entry point is a static method called `main`, and the Java Virtual Machine (JVM) looks for it by name:
 
 ```java
 public class Hello {
@@ -38,9 +38,9 @@ Every word in the signature has a purpose:
 |---------|--------|-----|------|
 | Entry point | `if __name__ == "__main__":` | `int main()` (free function) | `public static void main(String[] args)` (class method) |
 | Typing | Dynamic (`x = 42`) | Static (`int x = 42;`) | Static (`int x = 42;`) |
-| Memory | GC + reference counting | Manual (`new`/`delete`) or RAII | GC (generational) |
-| Free functions | Yes | Yes | **No** — everything lives in a class |
-| Multiple inheritance | Yes (MRO) | Yes | **No** — single class inheritance + interfaces |
+| Memory | Garbage collection (GC) + reference counting | Manual (`new`/`delete`) or RAII (Resource Acquisition Is Initialization) | GC (generational) |
+| Free functions | Yes | Yes | **No** (everything lives in a class) |
+| Multiple inheritance | Yes (method resolution order, MRO) | Yes | **No** (single class inheritance + interfaces) |
 
 ```java
 // Variables — declare type like C++
@@ -62,7 +62,7 @@ for (int s : scores) {
 }
 ```
 
-> **Size inconsistency:** Arrays use `.length` (field). Strings use `.length()` (method). Collections use `.size()` (method). This is a well-known Java wart.
+> **Size inconsistency:** Arrays use `.length` (field). Strings use `.length()` (method). Collections use `.size()` (method). This is a well-known flaw in Java's design.
 
 ## The Dual Type System: Primitives and Wrappers
 
@@ -79,7 +79,7 @@ Java has **8 primitive types** that live on the stack (like C++ value types), an
 | `char` | 16-bit | `'\u0000'` | `Character` |
 | `boolean` | 1-bit | false | `Boolean` |
 
-**Why wrappers exist:** Java generics only work with objects, not primitives. You cannot write `ArrayList<int>` — you must write `ArrayList<Integer>`.
+**Why wrappers exist:** Java generics only work with objects, not primitives. You cannot write `ArrayList<int>`; you must write `ArrayList<Integer>`.
 
 **Autoboxing** is the automatic conversion between primitive and wrapper:
 
@@ -91,14 +91,14 @@ int first = numbers.get(0);   // unboxing: Integer → int
 
 ### Autoboxing Traps
 
-**Trap 1 — Null unboxing causes `NullPointerException`:**
+**Trap 1. Null unboxing causes `NullPointerException`:**
 
 ```java
 Integer count = null;
 int n = count;    // NullPointerException! Can't unbox null.
 ```
 
-**Trap 2 — Boxing in loops is slow:**
+**Trap 2. Boxing in loops is slow:**
 
 ```java
 // BAD — unboxes and reboxes on every iteration; can allocate wrappers
@@ -203,7 +203,7 @@ Java has **four** access levels. The default (no keyword) is different from C++:
 | `protected` | ✓ | ✓ | ✓ | ✗ |
 | `public` | ✓ | ✓ | ✓ | ✓ |
 
-> **⚠ False Friend from C++:** In C++, the default access in a `class` is `private`. In Java, the default is **package-private** — accessible to any class in the same package. Always be explicit.
+> **⚠ False Friend from C++:** In C++, the default access in a `class` is `private`. In Java, the default is **package-private**: accessible to any class in the same package. Always be explicit.
 
 In UML class diagrams: `-` means private, `+` means public, `#` means protected, `~` means package-private.
 
@@ -211,15 +211,15 @@ In UML class diagrams: `-` means private, `+` means public, `#` means protected,
 
 Encapsulation (using `private` fields) is a mechanism. Information hiding is a design principle.
 
-A module **hides its secrets** — design decisions that are likely to change. When a secret is properly hidden, changing that decision modifies exactly one class. When a secret leaks, a single change cascades across many classes.
+A module **hides its secrets**: design decisions that are likely to change. When a secret is properly hidden, changing that decision modifies exactly one class. When a secret leaks, a single change cascades across many classes.
 
 | Secret to Hide | Example | Why |
 |---|---|---|
-| Data representation | `int[]` vs `ArrayList` vs database | Storage format may change |
-| Algorithm | Bubble sort vs quicksort | Optimization may change |
-| Business rules | Grading thresholds, capacity limits | Policy may change |
-| Output format | CSV vs JSON vs text | Reporting needs may change |
-| External dependency | Which API or library to call | Vendor may change |
+| Data representation | `int[]` vs `ArrayList` vs database | Storage format might change |
+| Algorithm | Bubble sort vs quicksort | Optimization might change |
+| Business rules | Grading thresholds, capacity limits | Policy might change |
+| Output format | CSV vs JSON vs text | Reporting needs might change |
+| External dependency | Which API or library to call | Vendor might change |
 
 ### The Getter/Setter Fallacy
 
@@ -236,7 +236,7 @@ class Book {
 
 When the spec changes to support international ISBNs with hyphens (`String`), every caller of `getIsbn()` breaks. The module is encapsulated but hides nothing.
 
-**Better design** — expose behavior, not data:
+**Better design.** Expose behavior, not data:
 
 ```java
 // Hides the representation; callers depend on behavior only
@@ -334,7 +334,7 @@ public class Car extends Vehicle {
 }
 ```
 
-**Polymorphism** — a parent reference can point to any subclass:
+**Polymorphism.** A parent reference can point to an object of any subclass:
 
 ```java
 Vehicle[] fleet = {
@@ -349,8 +349,8 @@ for (Vehicle v : fleet) {
 ```
 
 **Key differences from C++:**
-- Java methods are **virtual by default** — no `virtual` keyword needed
-- `@Override` annotation is optional but the compiler validates it catches typos
+- Java methods are **virtual by default**, so no `virtual` keyword is needed
+- The `@Override` annotation is optional, but when you use it, the compiler checks that the method really overrides a parent method, which catches typos
 - Under Java 17 rules, `super(args)` must be the **first statement** in a constructor. Java 25 and later permit a restricted prologue before it. (C++ uses initializer lists.)
 
 **When to use interface vs abstract class:**
@@ -372,9 +372,9 @@ Java generics look like C++ templates but work completely differently:
 | Feature | C++ Templates | Java Generics |
 |---------|--------------|---------------|
 | Mechanism | Code generation (monomorphization) | Type erasure (single shared implementation) |
-| Runtime type info | Yes — `vector<int>` ≠ `vector<string>` | No — `List<String>` = `List<Integer>` at runtime |
-| Primitive types | Yes — `vector<int>` works | **No** — must use `List<Integer>` |
-| `new T()` | Yes | **No** — type is unknown at runtime |
+| Runtime type info | Yes (`vector<int>` ≠ `vector<string>`) | No (`List<String>` = `List<Integer>` at runtime) |
+| Primitive types | Yes (`vector<int>` works) | **No** (must use `List<Integer>`) |
+| `new T()` | Yes | **No** (the type is unknown at runtime) |
 
 ```java
 // A generic class — T is a type parameter
@@ -402,7 +402,7 @@ public static <X, Y> Pair<Y, X> swap(Pair<X, Y> pair) {
 }
 ```
 
-**Bounded type parameters** — restrict what types are allowed:
+**Bounded type parameters** restrict what types are allowed:
 
 ```java
 // T must implement Comparable<T> — like C++20 concepts
@@ -426,9 +426,9 @@ String first = (String) names.get(0);  // cast inserted by compiler
 ```
 
 **Consequences:**
-- `ArrayList<int>` is **illegal** — use `ArrayList<Integer>` instead
-- `new T()` is **illegal** — type is unknown at runtime
-- `if (list instanceof List<String>)` is **illegal** — generic type is erased
+- `ArrayList<int>` is **illegal**; use `ArrayList<Integer>` instead
+- `new T()` is **illegal**, because the type is unknown at runtime
+- `if (list instanceof List<String>)` is **illegal**, because the generic type is erased
 
 # Collections Framework
 
@@ -500,7 +500,7 @@ for (Map.Entry<String, Integer> entry : scores.entrySet()) {
 
 > **⚠ NullPointerException trap:** `HashMap.get(key)` returns `null` for missing keys. If you assign the result directly to a primitive (`int val = map.get("missing")`), auto-unboxing `null` throws `NullPointerException`. For a map with non-null values, use `containsKey()` first or `getOrDefault()`. Neither handles an explicitly stored null automatically; check that value before unboxing.
 
-**Declare as the interface type** — this lets you swap implementations without changing callers:
+**Declare as the interface type.** This lets you swap implementations without changing callers:
 
 ```java
 // ✓ Interface type — can swap to TreeMap later with no other changes
@@ -520,7 +520,7 @@ Java is unique in dividing exceptions into two categories:
 |----------|---------|---------------------|---------|
 | **Checked** | `Exception` (but not `RuntimeException`) | Must catch or declare `throws` | Recoverable external failures (file not found, network error) |
 | **Unchecked** | `RuntimeException` | No enforcement | Programming errors (null pointer, bad index, bad argument) |
-| **Error** | `Error` | No enforcement | JVM failures — never catch these |
+| **Error** | `Error` | No enforcement | JVM failures; never catch these |
 
 ```java
 // Checked: compiler forces handling
@@ -545,8 +545,8 @@ public int divide(int a, int b) {
 
 | Aspect | Python | C++ | Java |
 |---|---|---|---|
-| Philosophy | EAFP — catch freely | Exceptions are expensive; prefer error codes | Checked exceptions = compiler-enforced contract |
-| Enforcement | None — errors discovered at runtime | `noexcept` exists but rarely enforced | Compiler rejects unhandled checked exceptions |
+| Philosophy | EAFP ("easier to ask forgiveness than permission"): catch freely | Exceptions are expensive; prefer error codes | Checked exceptions = compiler-enforced contract |
+| Enforcement | None (errors are discovered at runtime) | `noexcept` exists but rarely enforced | Compiler rejects unhandled checked exceptions |
 
 ## Custom Exceptions
 
@@ -573,7 +573,7 @@ public boolean withdraw(double amount) throws InsufficientFundsException {
 }
 ```
 
-**Multiple catch blocks** — catch specific exceptions before general ones:
+**Multiple catch blocks.** Catch specific exceptions before general ones:
 
 ```java
 try {
@@ -708,7 +708,7 @@ if (scores.containsKey("Alice")) {
 
 ### 9. Hide design decisions behind stable interfaces (Parnas 1972)
 
-Each class should hide a **secret** — a design decision likely to change. When something changes, exactly one class changes:
+Each class should hide a **secret**: a design decision that is likely to change. When something changes, exactly one class changes:
 
 ```java
 // ✓ Secret (grading policy) is hidden — change thresholds by editing one method
@@ -730,7 +730,7 @@ if (score >= 90) letter = "A";  // in main, not in GradeReport
 | Fast membership testing | `HashSet<T>` |
 | Key-to-value mapping with fast lookup | `HashMap<K,V>` |
 | Sorted elements | `TreeSet<T>` or `TreeMap<K,V>` |
-| Deduplication | `HashSet<T>` — add freely, duplicates are ignored |
+| Deduplication | `HashSet<T>` (add freely; duplicates are ignored) |
 
 {% include flashcards.html id="java_syntax_explain" %}
 

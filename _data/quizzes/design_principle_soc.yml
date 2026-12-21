@@ -22,13 +22,13 @@ questions:
       3: |
         The GoF catalog documents design patterns. It did not introduce the phrase separation of
         concerns.
-    explanation: "Dijkstra coined the phrase in EWD 447, describing it as 'the only available technique for effective ordering of one's thoughts'. He framed SoC first as a *thinking* technique, and the software-engineering usage followed. Parnas's paper is about **information hiding** — a related but distinct principle that tells you *how* to encapsulate one of those concerns."
+    explanation: "Dijkstra coined the phrase in EWD 447, describing it as 'the only available technique for effective ordering of one's thoughts'. He framed separation of concerns (SoC) first as a *thinking* technique, and the software-engineering usage followed. Parnas's paper is about **information hiding**, a related but distinct principle that tells you *how* to encapsulate one of those concerns."
 
   - id: 2
     difficulty: intermediate
     type: single
     question: |
-      Look at this Python snippet. Which Separation-of-Concerns violation is it guilty of?
+      Look at this Python snippet. Which Separation of Concerns violation does it contain?
 
       ```python
       def render_user_profile(user_id):
@@ -40,14 +40,14 @@ questions:
       - "It violates the Open/Closed Principle because you cannot extend it"
       - "It mixes data access (SQL), domain lookup, and presentation (HTML rendering) into one function"
       - "It violates the Liskov Substitution Principle"
-      - "It has no SoC violation — the function does exactly one thing: 'render a user profile'"
+      - "It has no SoC violation, because the function does exactly one thing: 'render a user profile'"
     correct_index: 1
     option_feedback:
       0: |
-        The code may also be hard to extend, but the clearest issue is mixed responsibilities inside one
+        The code might also be hard to extend, but the clearest issue is mixed responsibilities inside one
         function.
       2: |
-        LSP concerns substituting subtypes safely. This snippet has no subtype contract problem.
+        The Liskov Substitution Principle (LSP) concerns substituting subtypes safely. This snippet has no subtype contract problem.
       3: |
         The function name hides three reasons to change. Rendering, querying, and database connection
         logic are separate concerns even if the function has one high-level label.
@@ -57,7 +57,7 @@ questions:
     difficulty: advanced
     type: single
     question: |
-      A Monopoly game separates its **Application Layer** (game logic) from its **Presentation Layer** (UI). The Application Layer exposes three kinds of interaction to the Presentation Layer. Which of the following is NOT one of them?
+      A Monopoly game separates its **Application Layer** (game logic) from its **Presentation Layer** (UI). The Application Layer exposes three kinds of interaction to the Presentation Layer. Which of the following is **NOT** one of them?
     options:
       - "Getters, e.g., getCurrentBalance()"
       - "Commands, e.g., buyProperty(name, user)"
@@ -73,7 +73,7 @@ questions:
       2: |
         Callbacks let presentation learn that state changed without the application layer rendering UI
         directly.
-    explanation: "The whole point of the separation is that the Application Layer **doesn't know a UI exists**. Calling into the UI directly would destroy the separation — you'd no longer be able to run the same game engine in a terminal, on mobile, and in a 3D live-stream simultaneously. Instead, the Application Layer exposes getters, commands, and callbacks; the Presentation Layer does the rendering itself."
+    explanation: "The whole point of the separation is that the Application Layer **doesn't know a UI exists**. Calling into the UI directly would destroy the separation, and you'd no longer be able to run the same game engine in a terminal, on mobile, and in a 3D live-stream simultaneously. Instead, the Application Layer exposes getters, commands, and callbacks; the Presentation Layer does the rendering itself."
 
   - id: 4
     difficulty: intermediate
@@ -82,7 +82,7 @@ questions:
       Why is **logging** almost always considered a *crosscutting concern*?
     options:
       - "Because logging is slow, and it crosses the performance budget of most modules"
-      - "Logging code appears across many modules, causing tangling and scattering"
+      - "Because logging code appears across many modules, causing tangling and scattering"
       - "Because logging requires network access, which cuts across the application boundary"
       - "Because logs must be written in a specific format that crosses language boundaries"
     correct_index: 1
@@ -91,12 +91,12 @@ questions:
         Logging can affect performance, but that is not why it is crosscutting. It appears across many
         modules regardless of the main decomposition.
       2: |
-        Some logging may use a network sink, but crosscutting is about scattering across module
+        Some logging can use a network sink, but crosscutting is about scattering across module
         boundaries, not network access.
       3: |
         A log format can be standardized, but the concern cuts across the system because many unrelated
         modules need to log.
-    explanation: "A crosscutting concern is one that **does not fit** within a single module in the main decomposition of the system. Logging is the textbook example: every service, every handler, every data layer wants to log something. If you put logging calls directly inside each of these, you get **tangling** (business code mixed with logging) and **scattering** (the same pattern copy-pasted everywhere). AOP, decorators, and middleware are common mechanisms to pull logging out into one place."
+    explanation: "A crosscutting concern is one that **does not fit** within a single module in the main decomposition of the system. Logging is the textbook example: every service, every handler, every data layer needs to log something. If you put logging calls directly inside each of these, you get **tangling** (business code mixed with logging) and **scattering** (the same pattern copy-pasted everywhere). Aspect-oriented programming (AOP), decorators, and middleware are common mechanisms to pull logging out into one place."
 
   - id: 5
     difficulty: advanced
@@ -105,10 +105,10 @@ questions:
       A teammate argues: *"We don't need a Presentation/Application separation. We only have one UI, and we never plan to have another. Let's just put the rules inside the buttons."*
       When is this argument **most reasonable**?
     options:
-      - "Always — YAGNI (You Aren't Gonna Need It) forbids layering"
+      - "Always, because YAGNI (You Aren't Gonna Need It) forbids layering"
       - "For a true throwaway script or prototype with trivial rules"
       - "Whenever the business logic is simpler than 100 lines of code"
-      - "Never — separation is always worth the cost"
+      - "Never, because separation is always worth the cost"
     correct_index: 1
     option_feedback:
       0: |
@@ -118,15 +118,15 @@ questions:
         Line count alone is not the deciding factor. A short rule can still become important domain
         logic that deserves a stable home.
       3: |
-        Separation has costs. For genuinely throwaway trivial code, a full layered design can be more
-        ceremony than value.
-    explanation: "SoC is a *judgment call*, not a law. For a true throwaway — a 30-line automation script, a one-off data cleanup — the cost of a full layered architecture exceeds the benefit, and 'rules inside buttons' is fine. But the argument fails as soon as the code outlives its expected lifetime, multiple people touch it, or a second UI/API surface is requested. In practice, 'we'll never need another UI' is one of the most commonly falsified predictions in software engineering."
+        Separation has costs. For genuinely throwaway trivial code, a full layered design can cost more
+        than it returns.
+    explanation: "SoC is a *judgment call*, not a law. For a true throwaway program (e.g., a 30-line automation script or a one-off data cleanup), the cost of a full layered architecture exceeds the benefit, and 'rules inside buttons' is fine. However, the argument fails as soon as the code outlives its expected lifetime, multiple people touch it, or a second UI/API surface is requested. In practice, 'we'll never need another UI' is a prediction that often turns out wrong."
 
   - id: 6
     difficulty: intermediate
     type: single
     question: |
-      The iOS anti-pattern known as **Massive View Controller** (MVC where controllers balloon into 2,000-line monsters that handle networking, parsing, caching, validation, navigation, and view layout) is best described as:
+      The iOS anti-pattern known as **Massive View Controller** (a Model-View-Controller, or MVC, design whose controllers grow into 2,000-line classes that handle networking, parsing, caching, validation, navigation, and view layout) is best described as:
     options:
       - "A violation of the Liskov Substitution Principle because the controller cannot be substituted for its parent class"
       - "A violation of Separation of Concerns: multiple independent concerns have been collapsed into a single module"
@@ -143,7 +143,7 @@ questions:
       3: |
         Public fields are not the stated problem. The issue is collapsed concerns, even if all fields
         were private.
-    explanation: "Massive View Controller is the canonical mobile-development SoC failure. MVC is supposed to *separate* Model, View, and Controller, but when developers treat 'Controller' as a dumping ground for everything not-obviously-Model-or-View, the Controller re-absorbs all the concerns MVC was designed to split apart. The fix is to extract Coordinating Controllers, view-models, and services — each handling a single concern."
+    explanation: "Massive View Controller is the canonical mobile-development SoC failure. MVC is supposed to *separate* Model, View, and Controller, but when developers treat 'Controller' as the place for everything that is not obviously Model or View, the Controller re-absorbs all the concerns MVC was designed to split apart. The fix is to extract Coordinating Controllers, view-models, and services, each handling a single concern."
 
   - id: 7
     difficulty: intermediate
@@ -151,7 +151,7 @@ questions:
     question: |
       Which statement best captures the **difference** between Separation of Concerns and Information Hiding?
     options:
-      - "They are synonyms — both are slogans meaning 'write modular code with small classes'"
+      - "They are synonyms; both are slogans meaning 'write modular code with small classes'"
       - "SoC decides *which* aspects belong in separate modules; Information Hiding decides *how* to encapsulate each"
       - "Information Hiding is a 1972 principle and SoC is a 2000s principle that has since superseded it"
       - "SoC applies to code organization, while Information Hiding only applies to data fields"
@@ -175,7 +175,7 @@ questions:
       You are designing a new service. Which decomposition shows the BEST Separation of Concerns?
     options:
       - "Module A: 'handles everything about users including login, profile, orders, and reports'"
-      - "Modules for `authentication`, `profile`, `order processing`, and `reporting` — each with narrow interfaces"
+      - "Modules for `authentication`, `profile`, `order processing`, and `reporting`, each with narrow interfaces"
       - "One module per file, where each file contains exactly one function, no matter how trivial"
       - "Split by file type: all `.py` files in one module, all `.js` files in another, all `.sql` in a third"
     correct_index: 1
@@ -189,7 +189,7 @@ questions:
       3: |
         Programming language or file type is rarely the domain reason code changes. Splitting `.py`,
         `.js`, and `.sql` does not separate business concerns.
-    explanation: "Separating concerns along axes that plausibly change for different reasons (security rules, UX, business rules, analytics) — each with a narrow interface to the others — is what effective SoC looks like in practice."
+    explanation: "Separating concerns along axes that plausibly change for different reasons (security rules, UX, business rules, analytics), each with a narrow interface to the others, is what effective SoC looks like in practice."
 
   - id: 9
     difficulty: advanced
@@ -198,9 +198,9 @@ questions:
       Why might splitting an internal helper function into its own class *reduce* rather than increase the quality of a system?
     options:
       - "Because smaller classes are always harder for the compiler to optimize"
-      - "If the two pieces always change together, the split is artificial and adds cost"
+      - "Because the split adds cost if the two pieces always change together"
       - "Because Python does not support inheritance well across files"
-      - "Because the SRP principle explicitly forbids extracting helper classes"
+      - "Because the Single Responsibility Principle (SRP) explicitly forbids extracting helper classes"
     correct_index: 1
     option_feedback:
       0: |
@@ -212,7 +212,7 @@ questions:
       3: |
         SRP does not forbid extracting classes. It asks whether the extracted responsibility has its own
         reason to change.
-    explanation: "A split is only valuable if the separated pieces change **independently**, for different reasons, on different timelines. If they always change together, the boundary is a fiction that adds coordination and maintenance overhead with no benefit. This is the 'premature abstraction' trap — SoC is a *direction*, not a target score on a file-count metric."
+    explanation: "A split is only valuable if the separated pieces change **independently**, for different reasons, on different timelines. If they always change together, the boundary is artificial and adds coordination and maintenance overhead with no benefit. This is the 'premature abstraction' trap. SoC is a *direction*, not a target score on a file-count metric."
 
   - id: 10
     difficulty: intermediate
@@ -220,10 +220,10 @@ questions:
     question: |
       Which benefit of SoC most directly explains why a team of five developers can work in parallel on one system?
     options:
-      - "Testability — each developer can write their own unit tests in isolation"
-      - "Local reasoning and narrow interfaces — each concern can change in isolation"
-      - "Performance — separated code naturally runs faster in parallel"
-      - "Security — developers cannot accidentally see each other's source code"
+      - "Testability: each developer can write their own unit tests in isolation"
+      - "Local reasoning and narrow interfaces: each concern can change in isolation"
+      - "Performance: separated code naturally runs faster in parallel"
+      - "Security: developers cannot accidentally see each other's source code"
     correct_index: 1
     option_feedback:
       0: |
@@ -234,8 +234,8 @@ questions:
         reasoning, not runtime speed.
       3: |
         Separation does not mean developers cannot see each other’s code. It means they can work through
-        narrow contracts instead of shared tangles.
-    explanation: "Parallel work is really a consequence of *local reasoning* plus *narrow interfaces*. When concerns are separated, Alice working on the UI doesn't need to understand Bob's database optimizer, because their code only meets at a small, well-defined contract. This is SoC's biggest practical payoff in teams — and it's why **Conway's Law** says team structure and system architecture tend to mirror each other."
+        narrow contracts instead of tangled shared code.
+    explanation: "Parallel work is a consequence of *local reasoning* plus *narrow interfaces*. When concerns are separated, Alice working on the UI doesn't need to understand Bob's database optimizer, because their code only meets at a small, well-defined contract. This is an important practical payoff of SoC in teams. It is related to **Conway's Law**, which says that team structure and system architecture tend to mirror each other."
 
   - id: 11
     difficulty: intermediate
@@ -291,11 +291,11 @@ questions:
     correct_index: 1
     option_feedback:
       0: |
-        A customer complaint may point to a concern, but the concern is the aspect of the system that
-        may need reasoning or change.
+        A customer complaint can point to a concern, but the concern is the aspect of the system that
+        might need reasoning or change.
       2: |
         Feature flags are one possible concern, not the definition. Many concerns are not
         feature-flagged.
       3: |
         Private fields can help encapsulate a concern, but a concern is broader than a class structure.
-    explanation: "A concern is a *unit of reasoning and change*: rendering, validation, authorization, caching, logging, the billing rule, the retry policy. SoC asks you to give each such aspect its own place in the code, so that thinking about, changing, or testing any one of them does not require entangling with the others."
+    explanation: "A concern is a *unit of reasoning and change*: rendering, validation, authorization, caching, logging, the billing rule, the retry policy. SoC asks you to give each such aspect its own place in the code, so that thinking about, changing, or testing any one of them does not require understanding or changing the others."

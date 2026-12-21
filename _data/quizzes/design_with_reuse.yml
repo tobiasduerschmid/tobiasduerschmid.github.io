@@ -15,14 +15,14 @@ questions:
     correct_index: 3
     option_feedback:
       0: |
-        Productivity is a documented benefit — implementation and testing time both shrink when you don't
+        Productivity is a documented benefit, because implementation and testing time both shrink when you don't
         rewrite from scratch.
       1: |
-        Quality is a documented benefit — a library with many users has had more chances for bugs to be
+        Quality is a documented benefit, because a library with many users has had more chances for bugs to be
         surfaced and fixed than fresh code.
       2: |
-        Inheriting fixes is real — when you update, you get security and stability work for free.
-    explanation: "The *vision* of a catalog of perfectly compatible, snap-together components is exactly that — a vision. Garlan's *Architectural Mismatch* documents how real modules make undocumented assumptions about threading, ownership, lifecycle, and error handling that force glue code at every seam."
+        Inheriting fixes is a real benefit, because when you update, you get security and stability work for free.
+    explanation: "The *vision* of a catalog of perfectly compatible, snap-together components remains only a vision. Garlan's *Architectural Mismatch* documents how real modules make undocumented assumptions about threading, ownership, lifecycle, and error handling that force glue code wherever two modules meet."
 
   - id: 2
     difficulty: intermediate
@@ -37,14 +37,14 @@ questions:
     correct_index: 1
     option_feedback:
       0: |
-        This is *internal* reuse — the producer and consumer of the code are in the same organization.
+        This is *internal* reuse, because the producer and consumer of the code are in the same organization.
       2: |
-        Heritage reuse within NASA is internal — the same organization owns both the producing mission's
+        Heritage reuse within NASA is internal, because the same organization owns both the producing mission's
         code and the consuming one.
       3: |
-        A product line is the textbook internal-reuse arrangement — code shared across products inside
+        A product line is the textbook internal-reuse arrangement: code shared across products inside
         one organization.
-    explanation: "External reuse = the producer of the code is a third party (an open-source maintainer, a vendor, an unrelated company). Internal reuse = same developer / team / organization. The distinction matters because external reuse cannot easily access the original author or unit-test suite, must treat the module as a partially-known black box, and faces supply-chain risks that internal reuse usually doesn't."
+    explanation: "In external reuse, the producer of the code is a third party (e.g., an open-source maintainer, a vendor, or an unrelated company). In internal reuse, the producer is the same developer, team, or organization. The distinction matters, because with external reuse you cannot easily ask the original author or run their unit-test suite, you must treat the module as a partially known black box, and you face supply-chain risks that internal reuse usually doesn't have."
 
   - id: 3
     difficulty: intermediate
@@ -59,21 +59,21 @@ questions:
     correct_index: 1
     option_feedback:
       0: |
-        Fewer dependencies might have reduced the *blast radius*, but the immediate failure is that a
+        Fewer dependencies might have reduced the number of packages that can break the build, but the immediate failure is that a
         version that was implicitly current at install time has now changed underneath the project.
       2: |
-        Popularity is irrelevant here — well-maintained packages still ship breaking changes on major
-        version bumps; the defense is pinning, not popularity.
+        Popularity is irrelevant here, because well-maintained packages still ship breaking changes in major
+        version releases. The defense is pinning, not popularity.
       3: |
-        That principle is about *internal* reuse — checking whether a module's internal assumptions hold
-        in a new context, not about transitive version drift.
+        That principle is about *internal* reuse: checking whether a module's internal assumptions hold
+        in a new context. It is not about transitive version drift.
     explanation: "This is exactly the `urllib3` 2.0.0 / `requests` / `docker` situation from the chapter. A lock file (`Pipfile.lock`, `package-lock.json`, `Cargo.lock`, …) pins every direct *and* transitive dependency to specific versions, so a clone six months later resolves identically. Pinning is the defense against silent upstream drift."
 
   - id: 4
     difficulty: intermediate
     type: single
     question: |
-      The Heartbleed bug (CVE-2014-0160) sat in OpenSSL for two years before public disclosure, and was still on tens of thousands of devices five years after a patch was available. Which two principles does this story most directly support?
+      The Heartbleed bug (CVE-2014-0160) remained in OpenSSL for two years before public disclosure, and was still on tens of thousands of devices five years after a patch was available. Which two principles does this story most directly support?
     options:
       - "(1) Strive for fewer dependencies, and (2) Identify violated assumptions"
       - "(1) Reuse inherits the package's bugs, and (2) Update dependencies regularly"
@@ -82,14 +82,14 @@ questions:
     correct_index: 1
     option_feedback:
       0: |
-        Heartbleed was not about trivial code or runtime assumptions — OpenSSL is hard, important code,
+        Heartbleed was not about trivial code or runtime assumptions. OpenSSL is hard, important code,
         used everywhere. The lesson is about inherited vulnerabilities and slow patching.
       2: |
-        Pinning is good, but the Heartbleed lesson is about *failing to update* — if you pin and never
-        update, you also never get the fix. Popularity is mostly orthogonal.
+        Pinning is good, but the Heartbleed lesson is about *failing to update*. If you pin and never
+        update, you also never get the fix. Popularity is mostly unrelated.
       3: |
-        These are general design-decision habits, not the principles Heartbleed dramatizes.
-    explanation: "Heartbleed has two interlocking lessons: reusing a package means inheriting its bugs (so reuse is not a one-time investment), *and* the only way to clear those bugs is to actually apply upstream patches on a real cadence. The tension with the keep-versions-fixed principle is resolved by pinning *intentionally* and updating *intentionally* — never letting either happen by accident."
+        These are general design-decision habits, not the principles Heartbleed illustrates.
+    explanation: "Heartbleed has two connected lessons: reusing a package means inheriting its bugs (so reuse is not a one-time investment), *and* the only way to clear those bugs is to actually apply upstream patches on a regular schedule. The tension with the keep-versions-fixed principle is resolved by pinning *intentionally* and updating *intentionally*, never letting either happen by accident."
 
   - id: 5
     difficulty: intermediate
@@ -97,28 +97,28 @@ questions:
     question: |
       You're considering adding a 12-line npm dependency that capitalizes the first letter of each word in a string. The package has 7 GitHub stars and one maintainer with no commits in the last year. Which course of action best follows sound principles for reusing external code?
     options:
-      - "Add it — reuse is always better than reinventing the wheel"
+      - "Add it, because reuse is always better than reinventing the wheel"
       - "Add it, but pin the version exactly to today's release"
-      - "Reimplement the 12 lines yourself — supply-chain risk outweighs the implementation cost"
-      - "Refuse the task — without a popular, well-maintained library, the feature cannot be built safely"
+      - "Reimplement the 12 lines yourself, because supply-chain risk outweighs the implementation cost"
+      - "Refuse the task, because without a popular, well-maintained library, the feature cannot be built safely"
     correct_index: 2
     option_feedback:
       0: |
-        The chapter explicitly contradicts this slogan — trivial code from unreliable sources is exactly
+        The chapter explicitly contradicts this slogan, because trivial code from unreliable sources is exactly
         where reuse goes wrong. The left-pad incident is the canonical example.
       1: |
         Pinning helps against version drift, but does not help if the maintainer unpublishes, the
-        package is taken over by a malicious actor, or the package simply rots.
+        package is taken over by a malicious actor, or the package simply becomes outdated.
       3: |
         Refusing to build the feature is disproportionate. The feature can be implemented in-line in
         twelve lines of straightforward code.
-    explanation: "This is the *left-pad* / *isArray* shape of decision. The principle *strive for fewer package dependencies* applies most strongly when the code is trivial *and* the source is unreliable. The implementation cost of twelve lines is far less than the long-tail cost of monitoring, auditing, and replacing an abandoned dependency."
+    explanation: "This is the same kind of decision as in the *left-pad* and *isArray* incidents. The principle *strive for fewer package dependencies* applies most strongly when the code is trivial *and* the source is unreliable. The implementation cost of twelve lines is far less than the ongoing cost of monitoring, auditing, and replacing an abandoned dependency."
 
   - id: 6
     difficulty: intermediate
     type: single
     question: |
-      The Ariane 5 maiden-flight failure involved reused inertial-reference software whose horizontal-bias alignment value overflowed a conversion to a 16-bit signed integer under Ariane 5's trajectory. The ESA inquiry's Recommendation R5 generalizes this into a single design principle. Which one?
+      The failure of Ariane 5's first flight involved reused inertial-reference software whose horizontal-bias alignment value overflowed a conversion to a 16-bit signed integer under Ariane 5's trajectory. The European Space Agency (ESA) inquiry's Recommendation R5 generalizes this into a single design principle. Which one?
     options:
       - "Always rewrite safety-critical software from scratch for each new vehicle"
       - "Identify the reused code's implicit assumptions and re-check them in the new context"
@@ -131,11 +131,11 @@ questions:
         deliberate verification of assumptions in the new context.
       2: |
         Pinning is a defense against external version drift. The Ariane 5 software was the same code
-        the team owned — pinning is not the lever here.
+        the team owned, so pinning does not help here.
       3: |
-        The library-vs-framework decision is orthogonal to the assumption-checking failure that caused
+        The library-vs-framework decision is unrelated to the assumption-checking failure that caused
         the loss.
-    explanation: "Software that worked in one context might not work in another. The R5 recommendation is *Identify Violated Assumptions* — read documentation and code to surface what the module assumes about its inputs, environment, and timing, then verify those assumptions hold under the new conditions. This is the central design principle for internal reuse."
+    explanation: "Software that worked in one context might not work in another. The R5 recommendation is *Identify Violated Assumptions*: read documentation and code to surface what the module assumes about its inputs, environment, and timing, then verify those assumptions hold under the new conditions. This is the central design principle for internal reuse."
 
   - id: 7
     difficulty: intermediate
@@ -154,9 +154,9 @@ questions:
       Which statement about Snippet A vs. Snippet B is **correct**?
     options:
       - "Both follow the Hollywood Principle (Inversion of Control), because both pass data over HTTP"
-      - "Snippet A is a library — your code calls it. Snippet B is a framework — it calls your callback"
+      - "Snippet A is a library that your code calls; Snippet B is a framework that calls your callback"
       - "Snippet B is a library call because it uses an arrow function; Snippet A is a framework because it uses await"
-      - "Snippet B violates the Hollywood Principle — frameworks should never call user-supplied callbacks"
+      - "Snippet B violates the Hollywood Principle, because frameworks should never call user-supplied callbacks"
     correct_index: 1
     option_feedback:
       0: |
@@ -167,7 +167,7 @@ questions:
         the direction of control flow.
       3: |
         Calling user-supplied callbacks is *exactly* what frameworks do. That's the Hollywood Principle.
-    explanation: "A *library* is code you call (Snippet A: you call `axios.get` whenever you need it). A *framework* calls you (Snippet B: you register a handler, and Express invokes it when a matching HTTP request arrives — that's the Hollywood Principle, *Don't call us, we'll call you*). The reuse trade-off: frameworks hide more complexity but constrain your application's shape, and walking away from them later costs more."
+    explanation: "A *library* is code you call (Snippet A: you call `axios.get` whenever you need it). A *framework* calls you (Snippet B: you register a handler, and Express invokes it when a matching HTTP request arrives). That's the Hollywood Principle: *Don't call us, we'll call you*. The reuse trade-off is that frameworks hide more complexity but constrain your application's shape, and replacing them later costs more."
 
   - id: 8
     difficulty: advanced
@@ -175,22 +175,22 @@ questions:
     question: |
       A team is choosing whether to rewrite an old internal `BatchScheduler` for use in a new low-latency streaming service. Which course of action best reflects sound principles for design with reuse?
     options:
-      - "Reuse it as-is — internal code is always safe to reuse because the team owns it"
+      - "Reuse it as-is, because the team owns it and internal code is always safe to reuse"
       - "Reuse it after identifying its implicit assumptions and verifying they still hold; otherwise adapt or replace"
-      - "Always rewrite — old code is by definition outdated"
+      - "Always rewrite, because old code is by definition outdated"
       - "Adopt a popular external scheduling framework instead, since popularity is the strongest signal of fit"
     correct_index: 1
     option_feedback:
       0: |
-        Owning the code is not the same as being safe to reuse it. Ariane 5 dramatizes exactly this
-        failure: the team owned the SRI software.
+        Owning the code is not the same as being safe to reuse it. Ariane 5 shows exactly this
+        failure: the team owned the inertial reference system (SRI) software.
       2: |
         Rewriting old code by default discards the value of years of bug-fixing and validation.
-        Reuse-with-verification beats reflexive rewriting.
+        Reuse with verification is better than rewriting by default.
       3: |
         Popularity is only a heuristic. A popular framework still has to fit the streaming service's
         latency, concurrency, and back-pressure assumptions.
-    explanation: "The internal-reuse principle *Identify Violated Assumptions* compresses to: (1) make assumptions explicit, (2) check them against the new context, (3) don't assume correctness — test in the new context. Batch and streaming differ on at least latency tolerance, concurrency, and back-pressure semantics; each is an assumption to verify before reuse."
+    explanation: "The internal-reuse principle *Identify Violated Assumptions* comes down to three steps: (1) make assumptions explicit, (2) check them against the new context, (3) don't assume correctness; test in the new context. Batch and streaming differ on at least latency tolerance, concurrency, and back-pressure semantics; each is an assumption to verify before reuse."
 
   - id: 9
     difficulty: intermediate
@@ -216,19 +216,19 @@ questions:
         A dependency brings a worldview with it: APIs, data models, extension points, and constraints. The
         more central it becomes, the more future design choices have to fit that worldview.
       3: |
-        Reused code is not, in general, slower than hand-written code — often it is faster because
+        Reused code is not, in general, slower than hand-written code. It is often faster, because
         popular libraries get aggressive optimization. Performance is not on the cost side of the
         external-reuse scale in the chapter.
       4: |
         Choosing a dependency is itself work. Teams must compare alternatives, inspect maintenance health,
         read licenses, and judge fit before adding the module.
-    explanation: "The chapter's cost-benefit scale for external reuse names: integration effort, finding & evaluating the module, ongoing updating effort, and limits on changeability — counterbalanced by saved implementation effort, saved testing effort, and the benefit of update propagation."
+    explanation: "The chapter's cost-benefit scale for external reuse names four costs (integration effort, finding and evaluating the module, ongoing updating effort, and limits on changeability) and weighs them against three benefits (saved implementation effort, saved testing effort, and update propagation)."
 
   - id: 10
     difficulty: intermediate
     type: single
     question: |
-      Tofan, Galster, and Avgeriou (2013) surveyed architects about decisions they judged good or bad. Good decisions were associated with considering more alternatives. Which takeaway respects this study's evidence?
+      Tofan, Galster, and Avgeriou (2013) surveyed architects about decisions they judged good or bad. Good decisions were associated with considering more alternatives. Which conclusion respects this study's evidence?
     options:
       - "Generate as many alternatives as possible; each extra option guarantees a better design."
       - "Generate plausible alternatives and evaluate their fit; the survey shows an association."
@@ -250,21 +250,21 @@ questions:
     question: |
       Which of the following is **not** typically a section in a Design Doc as practiced at Google?
     options:
-      - "Context & Scope — background facts the reader needs to understand the document"
-      - "Goals & Non-Goals — requirements, quality attributes, and what is out of scope"
-      - "Cost-Benefit Spreadsheet — line-by-line dollar amounts for every design alternative"
-      - "Alternatives — other designs considered, their trade-offs, and why this one was chosen"
+      - "Context & Scope: background facts the reader needs to understand the document"
+      - "Goals & Non-Goals: requirements, quality attributes, and what is out of scope"
+      - "Cost-Benefit Spreadsheet: line-by-line dollar amounts for every design alternative"
+      - "Alternatives: other designs considered, their trade-offs, and why this one was chosen"
     correct_index: 2
     option_feedback:
       0: |
-        Context & Scope is the standard first section — it brings the reader up to speed.
+        Context & Scope is the standard first section, which gives the reader the background they need.
       1: |
-        Goals & Non-Goals is standard — explicit scope decisions are part of what makes Design Docs
+        Goals & Non-Goals is standard, because explicit scope decisions are part of what makes Design Docs
         useful.
       3: |
-        The Alternatives section is the bookend — it motivates the chosen design by contrast with
+        The Alternatives section is standard, because it motivates the chosen design by contrast with
         rejected ones.
-    explanation: "Design Docs are *unstructured text* artifacts, not financial models. Their goal is early identification of design issues, consensus, knowledge transfer, and organizational memory — captured in prose, models, and trade-offs, not in line-item dollar figures."
+    explanation: "Design Docs are *unstructured text* artifacts, not financial models. Their goal is early identification of design issues, consensus, knowledge transfer, and organizational memory. They capture these in prose, models, and trade-offs, not in line-item dollar figures."
 
   - id: 12
     difficulty: advanced
@@ -272,24 +272,24 @@ questions:
     question: |
       Your team is choosing between two CSV-parsing libraries:
 
-      - **Library X** has 50,000 GitHub stars, is downloaded 10M times/week, and is actively maintained — but does not stream rows from disk, so it loads the full file into memory.
+      - **Library X** has 50,000 GitHub stars, is downloaded 10M times/week, and is actively maintained, but it does not stream rows from disk, so it loads the full file into memory.
       - **Library Y** has 800 GitHub stars and one active maintainer, and *does* support streaming from disk.
 
       Your service routinely parses 2 GB CSV files on memory-constrained containers.
 
       Which principle most directly resolves the choice?
     options:
-      - "Prefer well-maintained, popular modules — Library X"
-      - "Strive for fewer package dependencies — neither, write your own CSV parser"
-      - "Fit to your context is more important than popularity — Library Y, despite lower stars"
-      - "Identify violated assumptions — both libraries are equally good"
+      - "Prefer well-maintained, popular modules (Library X)"
+      - "Strive for fewer package dependencies (neither; write your own CSV parser)"
+      - "Fit to your context is more important than popularity (Library Y, despite lower stars)"
+      - "Identify violated assumptions (both libraries are equally good)"
     correct_index: 2
     option_feedback:
       0: |
-        Popularity is one heuristic, but it has a ceiling. The chapter explicitly warns: "fit to your
+        Popularity is one heuristic, but it has limits. The chapter explicitly warns: "fit to your
         context is more important than popularity."
       1: |
-        CSV parsing is not trivial code — it is a long tail of quoting, encoding, line-ending, and
+        CSV parsing is not trivial code. It involves many quoting, encoding, line-ending, and
         escape-sequence edge cases. Reimplementing a serious parser is exactly the kind of work where
         reuse is correct.
       3: |

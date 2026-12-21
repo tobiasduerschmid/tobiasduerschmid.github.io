@@ -7,16 +7,16 @@ questions:
     type: single
     question: "A module directly calls its single fixed dependent. Neither side needs independent reuse, and there is no subscription or notification policy to vary. What is the best assessment of replacing this call with an Observer registry?"
     options:
-      - "Good idea — it future-proofs the design for when more observers are needed"
-      - "Bad idea — the pattern adds unnecessary complexity without addressing a real problem"
-      - "Good idea — design patterns should always be applied to improve code quality"
+      - "Good idea, because it future-proofs the design for when more observers are needed"
+      - "Bad idea, because the pattern adds unnecessary complexity without addressing a real problem"
+      - "Good idea, because design patterns should always be applied to improve code quality"
       - "It depends on whether the programming language supports interfaces"
     correct_index: 1
     option_feedback:
       0: "The scenario gives no concrete variation or decoupling need to justify the extra registry."
-      2: "A pattern is useful when its benefits address actual design forces."
+      2: "A pattern is useful only when its benefits address an actual design problem."
       3: "Callbacks can implement Observer without explicit interfaces. The question is whether the extra notification mechanism solves a problem here."
-    explanation: "A direct call is sufficient under these assumptions. Observer can be useful with even one current observer when independent reuse or lifecycle management matters; neither multiple subscribers nor a Rule of Three is a prerequisite."
+    explanation: "A direct call is sufficient under these assumptions. Observer can be useful with even one current observer when independent reuse or lifecycle management matters; neither multiple subscribers nor a Rule of Three (waiting for three uses before abstracting) is a prerequisite."
   - id: 2
     difficulty: advanced
     type: single
@@ -25,7 +25,7 @@ questions:
     options:
       - "The code has a bug because reflection is not allowed in Java"
       - "Reaching into private state defeats the loose coupling Observer exists for"
-      - "There is no problem — the code works correctly"
+      - "There is no problem, because the code works correctly"
       - "The Observer should use the Push model instead of the Pull model"
     correct_index: 1
     option_feedback:
@@ -42,64 +42,64 @@ questions:
     question: |
       You have a `Document` class whose behavior depends on its state (Draft, Review, Published, Archived). Currently, every method contains a large `switch` statement checking `this.status`. Which pattern best addresses this?
     options:
-      - "Observer — the document should notify other objects of state changes"
-      - "Strategy — the client should choose the behavior at runtime"
-      - "State — behavior changes implicitly as the document transitions"
-      - "Factory Method — creation of documents should be deferred to subclasses"
+      - "Observer, because the document should notify other objects of state changes"
+      - "Strategy, because the client should choose the behavior at runtime"
+      - "State, because behavior changes implicitly as the document transitions"
+      - "Factory Method, because creation of documents should be deferred to subclasses"
     correct_index: 2
     option_feedback:
       0: "Observer notifies other objects; it does not organize this object’s repeated state-dependent behavior."
       1: "Strategy encapsulates alternative algorithms. The defining concern here is behavior associated with document lifecycle states, not who calls the selector."
       3: "Factory Method varies object creation; the problem arises after the document already exists."
-    explanation: "Repeated behavior dispatch on lifecycle status makes State a candidate. It localizes state-specific behavior; transitions may be requested by clients or implemented by the context and state objects. Selection syntax alone does not distinguish it from Strategy."
+    explanation: "Repeated behavior dispatch on lifecycle status makes the State pattern a candidate. The State pattern localizes state-specific behavior; transitions can be requested by clients or implemented by the context and state objects. Selection syntax alone does not distinguish it from Strategy."
   - id: 4
     difficulty: advanced
     type: single
     question: |
       A system uses the Singleton pattern for a database connection pool. A new requirement arrives: the system must support multi-tenant deployments where each tenant has its own database. What happens to the Singleton?
     options:
-      - "Add a parameter to `getInstance(tenantId)` — simple fix"
+      - "Add a parameter to `getInstance(tenantId)`, which is a simple fix"
       - "The 'exactly one instance' assumption no longer holds, so the design needs to change"
-      - "Create a Singleton for each tenant — the pattern still works"
+      - "Create a Singleton for each tenant, and the pattern still works"
       - "Use the Adapter pattern to wrap the existing Singleton for each tenant"
     correct_index: 1
     option_feedback:
       0: |
-        `getInstance(tenantId)` changes the pattern into a registry or cache of instances. That may be a redesign direction, but it is not a simple preservation of one global instance.
+        `getInstance(tenantId)` changes the pattern into a registry or cache of instances. That can be a redesign direction, but it is not a simple preservation of one global instance.
       2: |
         "A singleton for each tenant" contradicts the original process-wide one-instance premise. The design needs scoped lifetime management, not several globals with the same problem.
       3: |
-        Adapter can translate an interface, but it cannot turn one shared pool into separate tenant pools. The cardinality assumption has to change.
+        Adapter can translate an interface, but it cannot turn one shared pool into separate tenant pools. The assumption about how many pools exist has to change.
     explanation: "The original global pool cannot serve the new per-tenant requirement unchanged. A registry or explicit per-tenant lifetime management can supply separate pools. Dependency injection makes this lifetime policy replaceable; it need not involve a framework, and a single global container scope would still be the wrong scope."
   - id: 5
     difficulty: intermediate
     type: single
     question: |
-      You need to create objects from a family of related types (Dough, Sauce, Cheese) that must always be used together consistently (e.g., NY-style ingredients vs. Chicago-style). Which creational pattern is most appropriate?
+      You need to create objects from a family of related types (Dough, Sauce, Cheese) that must always be used together consistently (e.g., New York-style ingredients vs. Chicago-style). Which creational pattern is most appropriate?
     options:
-      - "Factory Method — create one product type with subclass override"
-      - "Abstract Factory — create families of related products"
-      - "Builder — construct a complex product step by step"
-      - "Singleton — ensure only one ingredient factory exists"
+      - "Factory Method: create one product type with subclass override"
+      - "Abstract Factory: create families of related products"
+      - "Builder: construct a complex product step by step"
+      - "Singleton: ensure only one ingredient factory exists"
     correct_index: 1
     option_feedback:
       0: |
         Factory Method is a good fit for varying one created product through subclassing. The requirement is about keeping several product types from the same family consistent.
       2: |
-        Builder assembles one complex product through steps. Here the central force is choosing compatible objects across a product family.
+        Builder assembles one complex product through steps. Here the central concern is choosing compatible objects across a product family.
       3: |
         One ingredient factory instance would not by itself guarantee family consistency. The pattern needed is an interface that creates related products together.
-    explanation: "Abstract Factory exposes creation operations for related product types. A correctly implemented concrete factory can supply a compatible family when clients consistently use it. The pattern does not prevent clients from mixing factories or manually constructed products; Factory Method may implement the individual creation operations."
+    explanation: "Abstract Factory exposes creation operations for related product types. A correctly implemented concrete factory can supply a compatible family when clients consistently use it. The pattern does not prevent clients from mixing factories or manually constructed products; Factory Method can implement the individual creation operations."
   - id: 6
     difficulty: intermediate
     type: single
     question: |
       An existing third-party library provides a `LegacyPrinter` class with methods `printText(String s)` and `printImage(byte[] data)`. Your system expects a `ModernPrinter` interface with `render(Document d)`. Which pattern is most appropriate?
     options:
-      - "Facade — simplify the complex printing subsystem"
-      - "Adapter — convert the incompatible LegacyPrinter interface to match ModernPrinter"
-      - "Decorator — add rendering capability to LegacyPrinter"
-      - "Mediator — coordinate communication between the legacy and modern systems"
+      - "Facade: simplify the complex printing subsystem"
+      - "Adapter: convert the incompatible LegacyPrinter interface to match ModernPrinter"
+      - "Decorator: add rendering capability to LegacyPrinter"
+      - "Mediator: coordinate communication between the legacy and modern systems"
     correct_index: 1
     option_feedback:
       0: |
@@ -108,7 +108,7 @@ questions:
         Decorator keeps the same interface while adding behavior. Here the interface itself is the mismatch: `printText` and `printImage` need to satisfy `render`.
       3: |
         Mediator coordinates several peers through shared rules. This is a translation problem between a legacy API and the interface your system expects.
-    explanation: "Adapter fits an existing class whose interface you cannot change but must make compatible with what your system expects. The Adapter implements `ModernPrinter` and wraps `LegacyPrinter`, translating `render(Document)` into the right `printText()` / `printImage()` calls — the interface itself is what changes, which is what separates Adapter from Facade (simplifies a subsystem), Decorator (adds behavior through the same interface), and Mediator (coordinates peers)."
+    explanation: "Adapter fits an existing class whose interface you cannot change but must make compatible with what your system expects. The Adapter implements `ModernPrinter` and wraps `LegacyPrinter`, translating `render(Document)` into the right `printText()` / `printImage()` calls. The interface itself is what changes, and that separates Adapter from Facade (simplifies a subsystem), Decorator (adds behavior through the same interface), and Mediator (coordinates peers)."
 
   - id: 7
     difficulty: intermediate
@@ -116,10 +116,10 @@ questions:
     question: |
       In the Composite pattern, a `Menu` can contain both `MenuItem` objects (leaves) and other `Menu` objects (composites). A developer declares `add(MenuComponent)` and `remove(MenuComponent)` on the abstract `MenuComponent` class. What design trade-off does this represent?
     options:
-      - "The Safe Composite approach — only composites expose child management"
-      - "The Transparent Composite approach — uniformity at the cost of meaningless leaves"
-      - "A violation of the pattern — these methods should only be on Composite"
-      - "The Observer approach — leaves subscribe to composites"
+      - "The Safe Composite approach: only composites expose child management"
+      - "The Transparent Composite approach: uniformity at the cost of meaningless leaves"
+      - "A violation of the pattern, because these methods should only be on Composite"
+      - "The Observer approach: leaves subscribe to composites"
     correct_index: 1
     option_feedback:
       0: |
@@ -128,7 +128,7 @@ questions:
         Putting child-management methods on the component is a recognized Composite variation. It is a trade-off, not automatically a pattern violation.
       3: |
         Observer is about subjects notifying observers of changes. Child-management methods on a tree component belong to Composite design.
-    explanation: "Putting the full child-management interface on the Component base class is the **Transparent Composite** design: clients treat every component uniformly, but leaves inherit methods that are meaningless for them (what does `add()` mean for a `MenuItem`?). The alternative, **Safe Composite**, puts those methods only on `Composite` — gaining type safety but forcing clients to distinguish leaf from composite."
+    explanation: "Putting the full child-management interface on the Component base class is the **Transparent Composite** design: clients treat every component uniformly, but leaves inherit methods that are meaningless for them (what does `add()` mean for a `MenuItem`?). The alternative, **Safe Composite**, puts those methods only on `Composite`. It gains type safety but forces clients to distinguish leaf from composite."
 
   - id: 8
     difficulty: intermediate
@@ -136,10 +136,10 @@ questions:
     question: |
       A smart home system has an alarm clock, coffee maker, calendar, and sprinkler that need to coordinate: "When the alarm rings on a weekday, brew coffee and skip watering." Where should the rule "only on weekdays" live?
     options:
-      - "In the AlarmClock — it should check the calendar before notifying others"
-      - "In the CoffeeMaker — it should check the calendar before brewing"
-      - "In a Mediator (SmartHomeHub) — it centralizes coordination rules"
-      - "In an Observer — the calendar observes the alarm and decides"
+      - "In the AlarmClock, which should check the calendar before notifying others"
+      - "In the CoffeeMaker, which should check the calendar before brewing"
+      - "In a Mediator (SmartHomeHub), which centralizes coordination rules"
+      - "In an Observer, where the calendar observes the alarm and decides"
     correct_index: 2
     option_feedback:
       0: |
@@ -147,8 +147,8 @@ questions:
       1: |
         The coffee maker can decide how to brew, but the weekday rule depends on calendar state and sprinkler coordination. That rule belongs in the coordination layer.
       3: |
-        "An Observer" names a notification role, not a place for multi-object policy by itself. If the calendar decides what several devices should do, it is effectively acting as a coordinator.
-    explanation: "The rule depends on several objects (alarm event, calendar state, coffee maker, sprinkler), so it belongs in a coordinator rather than any one device. The Mediator (SmartHomeHub) receives the 'alarm rang' event, checks the calendar, and commands the coffee maker — keeping each device reusable and the rules in one maintainable place. Lodging the rule in the AlarmClock or CoffeeMaker would force those devices to know about each other."
+        "An Observer" names a notification role, not a place for multi-object policy by itself. If the calendar decides what several devices should do, it effectively becomes a coordinator.
+    explanation: "The rule depends on several objects (alarm event, calendar state, coffee maker, sprinkler), so it belongs in a coordinator rather than any one device. The Mediator (SmartHomeHub) receives the 'alarm rang' event, checks the calendar, and commands the coffee maker. That keeps each device reusable and the rules in one maintainable place. Putting the rule in the AlarmClock or CoffeeMaker would force those devices to know about each other."
 
   - id: 9
     difficulty: advanced
@@ -165,17 +165,17 @@ questions:
       0: |
         Hidden global access keeps dependencies out of constructors and method signatures. That makes ordinary test substitution harder than with injected collaborators.
       1: |
-        Many "only one" assumptions later become per-tenant, per-thread, or per-test requirements. That is a valid reason to avoid hardcoding global cardinality too early.
+        Many "only one" assumptions later become per-tenant, per-thread, or per-test requirements. That is a valid reason to avoid hardcoding a single global instance too early.
       2: |
         Lifetime management can be legitimate on its own. The risk is bundling it with global access, which spreads hidden coupling through the codebase.
       3: |
         Singleton is not primarily a performance pattern. It can be faster, slower, or irrelevant depending on initialization and access costs; performance alone is not the general critique here.
-    explanation: "Three substantive criticisms apply: (1) `getInstance()` is a hardcoded dependency with no seam for test doubles; (2) many singletons later need per-tenant, per-thread, or per-test instances; (3) POSA5 argues Singleton conflates lifetime management (legitimate) with global access (harmful). Performance is not part of the standard critique — Singleton controls instance count, not speed."
+    explanation: "Three substantive criticisms apply: (1) `getInstance()` is a hardcoded dependency with no place to substitute a test double; (2) many singletons later need per-tenant, per-thread, or per-test instances; (3) *Pattern-Oriented Software Architecture, Volume 5* (POSA5) argues Singleton conflates lifetime management (legitimate) with global access (harmful). Performance is not part of the standard critique, because Singleton controls instance count, not speed."
 
   - id: 10
     difficulty: intermediate
     type: single
-    question: "The GoF discussion of classic Smalltalk MVC highlights which three collaborating patterns?"
+    question: "The Gang of Four (GoF) discussion of classic Smalltalk Model-View-Controller (MVC) highlights which three collaborating patterns?"
     options:
       - "Singleton + Factory Method + Adapter"
       - "Observer + Strategy + Composite"
@@ -186,7 +186,7 @@ questions:
       0: |
         MVC does not require a single model or revolve around object creation and interface adaptation. Its classic compound explanation is notification, input delegation, and UI composition.
       2: |
-        MVC may include stateful models and coordinating controllers, but the standard pattern compound taught here is Observer, Strategy, and Composite.
+        MVC can include stateful models and coordinating controllers, but the standard pattern compound taught here is Observer, Strategy, and Composite.
       3: |
         Iteration, command objects, and decorators can appear in UI systems, but they are not the classic trio that explains MVC's model-view-controller separation.
     explanation: "In classic Smalltalk MVC, Observer propagates model changes, Strategy varies input handling through controllers, and Composite supports nested views. This describes that design; adaptations called MVC do not have to implement all three explicitly."
@@ -199,7 +199,7 @@ questions:
       - "State uses interfaces; Strategy uses abstract classes"
       - "State models lifecycle behavior; Strategy varies an algorithm"
       - "State is a behavioral pattern; Strategy is a structural pattern"
-      - "There is no meaningful difference — they are the same pattern with different names"
+      - "There is no meaningful difference; they are the same pattern with different names"
     correct_index: 1
     option_feedback:
       0: |
@@ -214,10 +214,10 @@ questions:
     difficulty: advanced
     type: single
     question: |
-      A developer writes a `TurkeyAdapter` that implements the `Duck` interface. The `quack()` method calls `turkey.gobble()`, and the `fly()` method calls `turkey.fly()` in a loop five times (a `Duck.fly()` flies a long distance, but a `Turkey.fly()` only goes a short burst). Which aspect of this adapter introduces the most design risk?
+      A developer writes a `TurkeyAdapter` that implements the `Duck` interface. The `quack()` method calls `turkey.gobble()`, and the `fly()` method calls `turkey.fly()` in a loop five times (a `Duck.fly()` flies a long distance, but a `Turkey.fly()` only flies a short distance). Which aspect of this adapter introduces the most design risk?
     options:
       - "The `quack()`-to-`gobble()` mapping, because it changes the method name across types"
-      - "The looped `fly()` simulation — behavioral adaptation beyond simple interface translation"
+      - "The looped `fly()` simulation, because it adapts behavior beyond simple interface translation"
       - "The fact that the adapter wraps the turkey via composition rather than inheritance"
       - "The adapter should use multiple inheritance instead of composition"
     correct_index: 1
@@ -228,4 +228,4 @@ questions:
         Wrapping an adaptee via composition is a standard object-adapter implementation. The concern is the logic inside the wrapper, not the fact that it wraps.
       3: |
         Multiple inheritance is not required for Adapter and is unavailable or discouraged in many languages. Composition is a normal implementation route.
-    explanation: "An Adapter may perform substantial behavioral translation, but it must satisfy the target contract. Five short flights do not automatically meet a long-flight requirement: validate distance, continuity, and relevant side effects. The risk is an unproved contract mapping, not a rule that adapters may only rename methods."
+    explanation: "An Adapter can perform substantial behavioral translation, but it must satisfy the target contract. Five short flights do not automatically meet a long-flight requirement: validate distance, continuity, and relevant side effects. The risk is an unproved contract mapping; no rule says that adapters can only rename methods."

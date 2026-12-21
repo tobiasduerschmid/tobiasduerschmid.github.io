@@ -17,7 +17,7 @@ Try a pattern with Python's `re` engine, inspect each match and captured group, 
 
 ## Choose your own test cases
 
-In **Test your own examples**, start with a string you expect to match and one you expect to reject. Add a near miss and the empty string, then explain any surprise before changing the pattern. Change one feature at a time so you can tell what caused the result. A passing suite supports your current examples; it does not prove that the pattern handles every possible input.
+In **Test your own examples**, start with a string you expect to match and one you expect to reject. Add a near miss (a string that almost matches) and the empty string, then explain any surprise before changing the pattern. Change one feature at a time so you can tell what caused the result. A passing suite supports your current examples; it does not prove that the pattern handles every possible input.
 
 Choose the operation that matches your question: **Search for first match** can find a matching substring anywhere; **Match whole string** requires the pattern to cover the entire input. A successful substring search does not establish that the whole input has the intended form.
 

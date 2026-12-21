@@ -5,17 +5,17 @@ layout: sebook
 
 # A Motivating Story
 
-Imagine you have been hired to build a digital version of **Monopoly**. You start cheerfully: you model players, the board, properties, dice rolls, and community-chest cards — all in one sprawling `Game` class. The UI calls into `Game`. `Game` calls back into the UI. Players are drawn directly from inside the turn logic.
+Imagine you have been hired to build a digital version of **Monopoly**. You start cheerfully: you model players, the board, properties, dice rolls, and community-chest cards, all in one sprawling `Game` class. The UI calls into `Game`. `Game` calls back into the UI. Players are drawn directly from inside the turn logic.
 
 Two weeks in, the designer comes by and says:
 
-> *"Actually, some customers want to play in the terminal. Others on a tablet. And the live-casino team wants a glitzy 3D wheel-of-fortune version — running the exact same game logic."*
+> *"Actually, some customers want to play in the terminal. Others on a tablet. And the live-casino team wants a glitzy 3D wheel-of-fortune version that runs the exact same game logic."*
 
 You open your editor, and your heart sinks. The rules for landing on a property are buried inside the code that draws the board. The dice-roll logic directly pops up a JavaScript dialog. Removing the UI would remove the game. Adding a second UI means rewriting the entire game engine twice.
 
-This is not a programming skill problem. This is a **design principle problem**. The code conflates things that should be independent: *what the game is* (rules, state, transitions) and *how the game is shown* (buttons, colors, animations). Because they are tangled, neither can change without breaking the other.
+This is a **design principle problem**, not a programming skill problem. The code mixes together things that should be independent: *what the game is* (rules, state, transitions) and *how the game is shown* (buttons, colors, animations). Because they are tangled, neither can change without breaking the other.
 
-The principle you need is called **Separation of Concerns**.
+The principle you need is called **Separation of Concerns** (SoC).
 
 # The Principle
 
@@ -23,7 +23,7 @@ The principle you need is called **Separation of Concerns**.
 
 A **concern** is any single aspect of a system's functionality or behavior that a developer might reason about independently: how data is stored, how a user clicks a button, how a password is hashed, how errors are logged, how a network packet is parsed. Separation of Concerns says: **give each such aspect its own dedicated place in the code, and keep the places from knowing more about each other than they absolutely must**.
 
-This is the **single most important general design principle** in software engineering. Almost every other principle you will meet — modularity, information hiding, SOLID, MVC, layered architecture, microservices — is a more specific refinement of this one idea.
+This is the **single most important general design principle** in software engineering. Almost every other principle you will meet is a more specific refinement of this one idea: modularity, information hiding, the SOLID principles, Model-View-Controller (MVC), layered architecture, and microservices.
 
 ## Where the Name Comes From
 
@@ -33,20 +33,20 @@ The term was coined by **Edsger W. Dijkstra** in his 1974 note *["On the Role of
 
 Two things are worth noticing about this quote:
 
-1. **Dijkstra admits it is never perfect.** There is no magic decomposition where every concern is hermetically sealed. SoC is a *direction of travel*, not a binary state.
-2. **He frames it as a thinking tool, not a coding tool.** The reason SoC matters in code is that code has to be reasoned about — by you, by your teammates, by your future self at 2am with a bug report. Working memory is a brutal bottleneck (humans can hold only ~4 interacting elements at once). If everything depends on everything, no one can ever hold "the part that matters" in their head.
+1. **Dijkstra admits it is never perfect.** No decomposition separates every concern completely. SoC is a matter of degree, not a property that a system either has or lacks.
+2. **He frames it as a thinking tool, not a coding tool.** The reason SoC matters in code is that code has to be reasoned about by you, by your teammates, and by your future self at 2am with a bug report. Working memory is small (humans can hold only ~4 interacting elements at once). If everything depends on everything, no one can ever hold "the part that matters" in their head.
 
 # Why It Matters
 
 Separation of Concerns is not a style preference. It directly changes outcomes a team cares about.
 
-1. **Local reasoning.** You can understand one concern without paging in the others. When you read the `render()` function, you don't need to simultaneously remember how the database schema works.
-2. **Parallel work.** If three developers can pick three concerns, they can work without constantly stepping on each other. Conway's Law is kinder when concerns are well-factored.
-3. **Independent evolution.** When a concern changes (new UI framework, new database, new auth provider), only that concern's code needs to change — *if* the seams were drawn well.
+1. **Local reasoning.** You can understand one concern without keeping the others in mind. When you read the `render()` function, you don't need to simultaneously remember how the database schema works.
+2. **Parallel work.** If three developers can pick three concerns, they can work without constantly interfering with each other's changes. Conway's Law (a system's structure tends to mirror the communication structure of the team that builds it) causes fewer problems when concerns are well separated.
+3. **Independent evolution.** When a concern changes (e.g., a new UI framework, a new database, or a new authentication provider), only that concern's code needs to change, *if* the seams (the boundaries between concerns) were drawn well.
 4. **Testability.** Concerns with clean interfaces can be tested in isolation, often with fakes/stubs for the rest.
-5. **Reusability.** A concern with no hidden dependencies can be lifted out and used elsewhere. The Monopoly game engine above, once separated from its UI, can power a CLI, a web app, and a casino live-stream simultaneously — from a single source of truth.
+5. **Reusability.** A concern with no hidden dependencies can be lifted out and used elsewhere. The Monopoly game engine above, once separated from its UI, can power a command-line interface (CLI), a web app, and a casino live-stream at the same time, all from one shared copy of the game logic.
 
-Conversely, the symptoms of poor SoC are predictable and painful: the *God Class* that grows indefinitely; the *Shotgun Surgery* where one change forces edits in ten files; the "fragile base class" where touching anything breaks something unrelated. Industry studies have found that these modularity problems are a major source of **technical debt** and future maintenance cost — the price is paid months to years after the bad decomposition, which is why students often underappreciate it the first time around *(Cai et al., 2013, CSEE&T)*.
+In contrast, the symptoms of poor SoC are predictable and painful: the *God Class* that grows indefinitely; the *Shotgun Surgery* where one change forces edits in ten files; the "fragile base class" where touching anything breaks something unrelated. Industry studies have found that these modularity problems are a major source of **technical debt** (the extra future work caused by shortcuts taken now) and future maintenance cost. The price is paid months to years after the bad decomposition, which is why students often underappreciate it the first time around *(Cai et al., 2013, CSEE&T)*.
 
 # Canonical Examples
 
@@ -54,7 +54,7 @@ SoC shows up at every level of abstraction. Spotting it in familiar places makes
 
 ## Example 1 — Web Pages: HTML, CSS, JavaScript
 
-The web's most ubiquitous example:
+The most familiar example on the web:
 
 | Language   | Concern               | Question it answers                           |
 |------------|-----------------------|-----------------------------------------------|
@@ -62,13 +62,13 @@ The web's most ubiquitous example:
 | **CSS**    | Presentation / style  | *How* should it look?                         |
 | **JavaScript** | Behavior / interaction | *What should happen* when the user acts? |
 
-A page is easier to restyle (swap CSS file) than to rewrite. A page is easier to accessibility-audit (focus on HTML semantics) than to debug. Each language specializes; together they compose.
+Because of this split, you can restyle a page by swapping its CSS file instead of rewriting the page. You can audit a page's accessibility by focusing on its HTML semantics alone. Each language specializes, and together they compose.
 
-**Violation:** Inline `style="color: red"` attributes, `<font>` tags, and `onclick="lots of logic here"` jam presentation and behavior back into structure. They *work*, but they undo the entire value of the separation.
+**Violation:** Inline `style="color: red"` attributes, `<font>` tags, and `onclick="lots of logic here"` mix presentation and behavior back into structure. They *work*, but they undo the benefits of the separation.
 
 ## Example 2 — The Monopoly Game (Two Layers)
 
-From the lecture's motivating example, the fix for the Monopoly tangle is to split into two distinct layers:
+For the motivating story at the top of this chapter, the fix for the Monopoly tangle is to split the code into two distinct layers:
 
 <div class="uml-class-diagram-container" data-uml-type="class" data-uml-spec='@startuml
 layout portrait
@@ -104,8 +104,8 @@ note right of Game
 end note
 @enduml'></div>
 
-* **Presentation Layer** — *displays* information and *collects* input. Positions on the board, dice animations, buttons, fonts.
-* **Application Layer** — *implements* rules and behavior. What happens when Mohamed lands on Royce Hall; what a community-chest card does; whose turn it is.
+* **Presentation Layer**: *displays* information and *collects* input (e.g., positions on the board, dice animations, buttons, and fonts).
+* **Application Layer**: *implements* rules and behavior (e.g., what happens when Mohamed lands on Royce Hall, what a community-chest card does, and whose turn it is).
 
 The Application Layer **doesn't even know a UI exists**. It just exposes three kinds of interaction:
 
@@ -176,7 +176,7 @@ game.onBalanceChanged((player, newBalance) => {
   </div>
 </div>
 
-With this split, three UIs can drive the *same* engine. And a headless test suite can drive the engine too — by registering a fake "UI" that records what it was told. The payoff is enormous.
+With this split, three UIs can drive the *same* engine. A *headless* test suite (one without any real UI) can drive the engine too, by registering a fake "UI" that records what the engine told it. That means you can test the game rules without clicking through a UI.
 
 ## Example 3 — Model–View–Controller (MVC)
 
@@ -190,7 +190,7 @@ With this split, three UIs can drive the *same* engine. And a headless test suit
 
 The Model does not know who is rendering it. The View does not know where the data came from. The Controller does not know how the View paints pixels. Each can change without dragging the others with it.
 
-**Famous violation:** The "Massive View Controller" anti-pattern on iOS, where `UIViewController` subclasses grow into 2,000-line monsters that do networking, parsing, caching, validation, navigation, *and* view layout. This is one of the most common architectural smells in mobile codebases — and it happens precisely because developers forget that MVC is a *separation*, not just a naming convention *(Dobrean & Dioşan, 2019)*.
+**Famous violation:** The "Massive View Controller" anti-pattern on iOS, where `UIViewController` subclasses grow into 2,000-line monsters that do networking, parsing, caching, validation, navigation, *and* view layout. This is one of the most common architectural smells in mobile codebases. It happens because developers forget that MVC is a *separation* of concerns and not only a naming convention *(Dobrean & Dioşan, 2019)*.
 
 ## Example 4 — Layered Architecture
 
@@ -238,57 +238,57 @@ Each layer depends only on the one below it. This means you can swap Postgres fo
 
 A compiler is one of the cleanest real-world examples:
 
-* **Lexer** — turns raw source text into tokens. Concern: *"what characters cluster into a meaningful word?"*
-* **Parser** — turns tokens into an abstract syntax tree. Concern: *"what grammatical structure do these tokens form?"*
-* **Semantic analyzer** — checks types and scopes.
-* **Code generator** — emits target machine code from the AST.
+* **Lexer**: turns raw source text into tokens. Concern: *"what characters cluster into a meaningful word?"*
+* **Parser**: turns tokens into an abstract syntax tree (AST). Concern: *"what grammatical structure do these tokens form?"*
+* **Semantic analyzer**: checks types and scopes.
+* **Code generator**: emits target machine code from the AST.
 
 Each stage receives a data structure, does one job, and emits a new data structure. You can replace the code generator (x86 → ARM) without rewriting the lexer. You can reuse the lexer in a syntax-highlighting IDE plugin without shipping the code generator.
 
 ## Example 6 — Operating Systems
 
-Modern OSes separate *kernel-space* concerns (memory management, scheduling, device drivers) from *user-space* concerns (your apps) with a hard protection boundary. Your text editor does not — and cannot — decide how CPU cycles are scheduled. This separation is enforced by hardware.
+Modern operating systems separate *kernel-space* concerns (memory management, scheduling, device drivers) from *user-space* concerns (your apps) with a hard protection boundary. Your text editor does not (and cannot) decide how CPU cycles are scheduled. This separation is enforced by hardware.
 
 ## Example 7 — Microservices
 
-A microservice architecture separates concerns into independent deployable services, each owning its data and responsibilities *(Zhong et al., 2024, IEEE TSE)*. Refactoring microservices to better match concerns (e.g., when a single service implements two unrelated concerns) is a common and non-trivial design task — evidence that getting SoC right is still hard at the architectural level.
+A microservice architecture separates concerns into independently deployable services, each owning its data and responsibilities *(Zhong et al., 2024, IEEE TSE)*. Refactoring microservices to better match concerns (e.g., when a single service implements two unrelated concerns) is a common and non-trivial design task. This suggests that getting SoC right is still hard at the architectural level.
 
 # Related Concepts
 
-Students often confuse SoC with its close cousins. Clarifying the differences builds a sharper mental model.
+Students often confuse SoC with closely related concepts. The table below shows how they differ.
 
 | Concept                  | What it says                                                                                      | Relationship to SoC                                                                 |
 |--------------------------|---------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------|
 | **Modularity**           | Split a system into independent work units (modules).                                              | SoC tells you *on what axis* to split; modularity is the physical splitting.         |
-| **[Information Hiding](/SEBook/designprinciples/informationhiding.html)** | Hide each design decision likely to change behind a stable interface.                              | SoC identifies *which* concerns to isolate; Information Hiding protects *how* to encapsulate them. |
+| **[Information Hiding](/SEBook/designprinciples/informationhiding.html)** | Hide each design decision likely to change behind a stable interface.                              | SoC identifies *which* concerns to isolate; Information Hiding says *how* to encapsulate them. |
 | **[Single Responsibility (SRP)](/SEBook/designprinciples/solid.html)**    | A class should have one reason to change (serve one actor).                                        | SRP is SoC applied at the *class* level.                                              |
 | **High Cohesion**        | Elements within a module should belong together functionally.                                      | SoC promotes cohesion: a well-separated concern is by definition cohesive.            |
 | **Low Coupling**         | Different modules should depend on each other as little as possible.                                | SoC promotes low coupling: separate concerns share only a narrow interface.           |
 
-A memorable framing: **cohesion and coupling are the metrics; SoC is the principle that drives you toward good values of those metrics.**
+**Cohesion and coupling are the metrics; SoC is the principle that drives you toward good values of those metrics.**
 
 # Achieving SoC
 
-Knowing the principle is not the same as knowing the moves. Here are the recurring mechanisms that enforce separation in real code:
+Knowing the principle does not yet tell you how to apply it. These recurring mechanisms enforce separation in real code:
 
-1. **Modules, namespaces, packages.** The crudest and most fundamental tool — put things in different files and folders and you already get something.
+1. **Modules, namespaces, packages.** The crudest and most basic tool: putting things in different files and folders already gives you some separation.
 2. **Interfaces and abstract types.** Define *what* one layer needs from another as a contract, not a concrete class. Pure SoC.
 3. **Dependency inversion.** The high-level concern depends on an abstraction it *owns*; the low-level detail implements the abstraction. This lets you swap implementations.
 4. **[Layered architecture](/SEBook/architectural_styles/layers.html).** Strict "depends-only-downward" rules between layers.
-5. **Events and callbacks.** The Application Layer doesn't call the UI; instead the UI *subscribes* ([Observer pattern](/SEBook/designpatterns/observer.html)). The Subject never knows the concrete subscriber.
-6. **[MVC](/SEBook/designpatterns/mvc.html) / MVVM / MVP family.** Structural patterns that formalize common UI-domain separations.
+5. **Events and callbacks.** The Application Layer doesn't call the UI; instead, the UI *subscribes* ([Observer pattern](/SEBook/designpatterns/observer.html)). The Subject (the observed object, here the Application Layer) never knows the concrete subscriber.
+6. **[MVC](/SEBook/designpatterns/mvc.html) / MVVM / MVP family.** Structural patterns (Model-View-Controller, Model-View-ViewModel, and Model-View-Presenter) that formalize common UI-domain separations.
 7. **Aspect-oriented programming (AOP).** For **crosscutting concerns** (logging, security, transactions) that naturally touch every module, AOP lets you declare them in one place and weave them across the codebase *(Marin et al., 2009)*.
 
 ## Crosscutting Concerns
 
-Some concerns stubbornly refuse to fit in one module. **Logging** happens in every service. **Authorization** happens on every request. **Transactions** wrap many different operations. These are called **crosscutting concerns** and they are SoC's hardest case.
+Some concerns do not fit into any single module. **Logging** happens in every service. **Authorization** happens on every request. **Transactions** wrap many different operations. These are called **crosscutting concerns** and they are SoC's hardest case.
 
-The symptom is **tangling** (logging code mixed into business logic) and **scattering** (the same logging code copy-pasted across every module) *(Marin et al., 2009, AutoSwEng)*. Traditional OO decomposition can't cleanly express these concerns because classes don't cut across each other.
+The symptoms are **tangling** (logging code mixed into business logic) and **scattering** (the same logging code copy-pasted across every module) *(Marin et al., 2009, AutoSwEng)*. Traditional object-oriented (OO) decomposition can't cleanly express these concerns because classes don't cut across each other.
 
 Solutions include:
 
-* **Decorators / middleware** (e.g., Express middleware, Python decorators, Java filters) — wrap a function in orthogonal concerns.
-* **Aspect-oriented programming** — declare "every method matching pattern X gets logged" in one aspect file.
+* **Decorators / middleware** (e.g., Express middleware, Python decorators, and Java filters): wrap a function in code for an independent concern.
+* **Aspect-oriented programming**: declare "every method matching pattern X gets logged" in one aspect file.
 * **Dependency injection containers** that transparently inject concerns.
 
 Don't let the existence of crosscutting concerns convince you SoC has failed. It only means some axes cut *perpendicular* to the module axis. Good systems handle both.
@@ -297,12 +297,12 @@ Don't let the existence of crosscutting concerns convince you SoC has failed. It
 
 Learning to *see* poor SoC is half the skill. Some of the most common violations:
 
-* **God Class / Large Class.** One class with 50+ methods that touches everything. A flashing red light that no decomposition is happening.
-* **Massive View Controller.** Specific to iOS/UIKit — controllers that do networking, parsing, view configuration, and navigation all at once. Generalizes to any UI framework *(Dobrean & Dioşan, 2019)*.
-* **Business logic in templates.** `<% if (user.getDiscount() > 0.3 && user.subscription.isActive()) %>` embedded in HTML — the view now makes business decisions.
+* **God Class / Large Class.** One class with 50+ methods that touches everything. A clear warning sign that no decomposition is happening.
+* **Massive View Controller.** Specific to iOS/UIKit: controllers that do networking, parsing, view configuration, and navigation all at once. Generalizes to any UI framework *(Dobrean & Dioşan, 2019)*.
+* **Business logic in templates.** `<% if (user.getDiscount() > 0.3 && user.subscription.isActive()) %>` embedded in HTML. The view now makes business decisions.
 * **SQL in UI code.** The button's click handler runs raw `SELECT * FROM...`. The moment the database changes, so does the button.
 * **Stored-procedure monoliths.** All business logic lives in the database as stored procedures. The application becomes a thin UI-shell, but now the database is a single point of contention and cannot be swapped.
-* **Feature envy.** Class A constantly reads and writes Class B's fields — it's "envious" of B because the concern really belongs to B.
+* **Feature envy.** Class A constantly reads and writes Class B's fields. It is "envious" of B, because the concern really belongs to B.
 * **Scattered crosscutting.** Every method starts with 5 lines of logging and 10 lines of permission checks.
 
 ## Predict-Before-You-Read
@@ -339,9 +339,9 @@ button?.addEventListener("click", async () => {
   }
 });
 ```
-> *Analysis:* This click handler does networking, a business rule ("premium users can see >100"), and DOM rendering. Three concerns. If tomorrow the rule changes to "premium users can see >200", you have to find this click handler — it is not where anyone would look.
+> *Analysis:* This click handler does networking, a business rule ("premium users can see >100"), and DOM (Document Object Model) rendering. Three concerns. If tomorrow the rule changes to "premium users can see >200", you have to find this click handler, and it is not where anyone would look.
 
-**Snippet C (clean):**
+**Snippet C:**
 ```python
 # Presentation
 def render_user_profile(user_id, user_service, renderer):
@@ -352,9 +352,9 @@ def render_user_profile(user_id, user_service, renderer):
 
 ## Common Misconceptions
 
-* **"Just make everything private."** Visibility modifiers are a tool, not the principle. Private fields in a God Class are still a God Class.
-* **"SoC means one file per class."** File count is not a proxy for separation. A folder of 50 tightly coupled classes is still one giant tangle.
-* **"SoC is the same as SRP."** SRP is SoC applied specifically to classes and the actors that change them. SoC is broader — it applies at every scale: functions, classes, modules, services, architectures, even disciplines (UX vs. backend teams).
+* **"Just make everything private."** Visibility modifiers are a tool, not the principle. A God Class with private fields is still a God Class.
+* **"SoC means one file per class."** File count is not a measure of separation. A folder of 50 tightly coupled classes is still one giant tangle.
+* **"SoC is the same as SRP."** SRP is SoC applied specifically to classes and the actors that change them. SoC is broader. It applies at every scale: functions, classes, modules, services, architectures, and even disciplines (e.g., user-experience designers vs. backend teams).
 * **"SoC means no dependencies."** Concerns always interact at their boundary. The principle is about *narrow, intentional* interaction, not *no* interaction.
 
 # When NOT to Apply SoC
@@ -362,18 +362,18 @@ def render_user_profile(user_id, user_service, renderer):
 Applied mindlessly, SoC *creates* complexity instead of managing it:
 
 * **Throwaway scripts.** A 30-line automation script doesn't need a Presentation Layer.
-* **Single-variant systems.** If there will only ever be one UI and one database for all time, some of the seams are wasted ceremony.
-* **Premature abstraction.** Splitting `Game` into seven interfaces before you know the domain will usually split along the *wrong* lines. Wait until change pressure tells you where the joints actually are.
-* **Performance-critical inner loops.** Sometimes the indirection between concerns has measurable cost. In a hot loop, you may deliberately fuse concerns for speed (and comment *loudly* about why).
+* **Single-variant systems.** If there will only ever be one UI and one database for all time, some of the seams add work without any benefit.
+* **Premature abstraction.** Splitting `Game` into seven interfaces before you know the domain will usually split along the *wrong* lines. Wait until real change requests show you where the seams belong.
+* **Performance-critical inner loops.** Sometimes the indirection between concerns has measurable cost. In a hot loop (a loop that runs very often), you can deliberately merge concerns for speed (and comment *loudly* about why).
 * **Artificial splits.** If two "concerns" always change together, they are really one concern with a misleading name. Splitting them can add coordination and maintenance overhead to each change.
 
-The SE maxim applies: **the right number of abstractions is the smallest number that lets the system change gracefully.** Beyond that, every extra layer is tax.
+A useful rule: **the right number of abstractions is the smallest number that lets the system change gracefully.** Beyond that, every extra layer adds cost without benefit.
 
 # A Five-Step Method
 
 When you look at code you need to structure (or restructure), this is the working procedure:
 
-1. **Enumerate the concerns.** What distinct aspects does this code address? Don't stop at two — try for five. Be suspicious of words like "and" in your descriptions ("parses the input **and** logs it **and** updates the cache").
+1. **Enumerate the concerns.** What distinct aspects does this code address? Don't stop at two; try for five. Be suspicious of words like "and" in your descriptions ("parses the input **and** logs it **and** updates the cache").
 2. **Identify axes of change.** Which concerns change for different reasons, on different timelines, because of different stakeholders?
 3. **Draw the seams.** Where is the narrowest interface you could draw between two concerns? The ideal seam passes through a small number of method signatures, not many shared fields.
 4. **Name the boundary.** `UserService`, `ReportRenderer`, `PaymentGateway`. Good names make good seams visible.
@@ -386,9 +386,9 @@ When you look at code you need to structure (or restructure), this is the workin
 * Benefits: local reasoning, parallel work, independent evolution, testability, reusability.
 * Universal examples: HTML/CSS/JS, MVC, layered architectures, compilers, operating systems, microservices.
 * Achieve it via modules, interfaces, layers, events, decorators, and AOP.
-* Beware **crosscutting concerns** — they need special mechanisms.
+* Beware **crosscutting concerns**, because they need special mechanisms.
 * Don't over-apply it; premature or artificial separation creates its own pain.
-* Related to — but distinct from — modularity, information hiding, SRP, and high cohesion / low coupling.
+* Related to, but distinct from, modularity, information hiding, SRP, and high cohesion / low coupling.
 
 ## Further Reading
 
@@ -401,7 +401,7 @@ When you look at code you need to structure (or restructure), this is the workin
 
 # Practice
 
-Test your understanding below. If you find these challenging, it's a good sign — effortful retrieval is exactly what builds durable mental models. Come back tomorrow for the spacing benefit.
+Test your understanding below. Answer from memory before you scroll back up, so you can see what you have forgotten. If you get stuck, reread the matching section and try again tomorrow.
 
 ## Reflection Questions
 
@@ -418,4 +418,4 @@ Test your understanding below. If you find these challenging, it's a good sign �
 
 {% include flashcards.html id="design_principle_soc" %}
 
-*Pedagogical tip: If you're stuck, try to explain each concept out loud to an imaginary friend before peeking at the answer. That "generation effect" strengthens memory more than re-reading ever will.*
+*Tip: If you're stuck, explain each concept out loud to an imaginary friend before you look at the answer, because producing an explanation yourself helps you remember it better than rereading.*

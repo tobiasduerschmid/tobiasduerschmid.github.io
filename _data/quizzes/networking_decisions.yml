@@ -6,10 +6,10 @@ questions:
     difficulty: intermediate
     question: "You are building a **collaborative coding interview platform** where the candidate and the interviewer edit the same file at the same time, character by character. The candidate types `def foo():`, then immediately replaces it with `def bar():`. If those two edits arrive at the interviewer in the **wrong order**, the interviewer's screen ends up showing `def foo():` even though the candidate's screen shows `def bar():`. Which transport protocol should the editing channel use?"
     options:
-      - "UDP — interactive editors need the lowest latency to feel responsive."
-      - "TCP — the two edits must arrive, in the order they were typed."
-      - "UDP — the next keystroke will overwrite any earlier one that got lost."
-      - "Either one — the front-end can sort edits by their timestamp before applying them."
+      - "UDP, because interactive editors need the lowest latency to feel responsive."
+      - "TCP, because both edits must arrive, and in the order they were typed."
+      - "UDP, because the next keystroke will overwrite any earlier one that got lost."
+      - "Either one, because the front-end can sort edits by their timestamp before applying them."
     correct_index: 1
     option_feedback:
       0: |
@@ -21,21 +21,21 @@ questions:
         the full state, not a delta.
       3: |
         Timestamps can sort edits at the receiver, but a *missing* edit never arrives at all. Sorting cannot
-        fix a hole — the receiver still ends up with a different file than the sender.
-    explanation: "Collaborative editors send each keystroke as a small `insert` or `delete` operation, so if a `delete` arrives before its preceding `insert` — or never arrives — the two screens drift apart. TCP's ordering and retransmission rule this out, and the handshake/ACK overhead is negligible for tiny keystroke payloads, which is why interactive workloads like web apps and SSH run over TCP cleanly."
+        fill in a missing edit, so the receiver still ends up with a different file than the sender.
+    explanation: "Collaborative editors send each keystroke as a small `insert` or `delete` operation, so if a `delete` arrives before its preceding `insert` (or never arrives), the two screens end up showing different code. TCP's ordering and retransmission rule this out, and the overhead of the handshake and acknowledgments (ACKs) is negligible for tiny keystroke payloads. That is why interactive workloads like web apps and SSH run well over TCP."
 
   - id: 2
     difficulty: intermediate
     question: "You're building a **smart doorbell with a live camera feed**. When a visitor presses the button, the homeowner's phone displays the camera in real time so the homeowner can see who's there before deciding to answer. Which transport protocol should carry the **camera video stream**?"
     options:
-      - "TCP — the homeowner needs to see every frame of the visitor."
-      - "UDP — a brief glitch is less disruptive than waiting for a re-sent frame to arrive."
-      - "TCP — TCP's ordering guarantee prevents frames from displaying out of sequence."
-      - "Neither — live video runs at the application layer and bypasses the transport layer."
+      - "TCP, because the homeowner needs to see every frame of the visitor."
+      - "UDP, because a brief glitch is less disruptive than waiting for a re-sent frame to arrive."
+      - "TCP, because TCP's ordering guarantee prevents frames from displaying out of sequence."
+      - "Neither, because live video runs at the application layer and bypasses the transport layer."
     correct_index: 1
     option_feedback:
       0: |
-        A single missing frame is replaced within milliseconds by the next one — the visitor's face stays
+        A single missing frame is replaced within milliseconds by the next one, so the visitor's face stays
         visible. Waiting to retransmit it instead causes a visible stall right when the homeowner is trying to act.
       2: |
         Frames are displayed in order, but a re-sent frame from a moment ago shows a moment that has already
@@ -43,16 +43,16 @@ questions:
       3: |
         Live video still travels over the transport layer. Real-time media commonly uses UDP-based protocols
         (RTP, WebRTC); it does not skip the transport layer.
-    explanation: "In an interactive camera feed a re-sent frame arrives too late to be useful. A dropped UDP packet is a tiny, often imperceptible glitch — the next frame lands within milliseconds — whereas TCP's retransmission can *pause the stream* to redeliver a moment that has already passed, exactly when the homeowner needs the present view. This is why low-latency interactive video commonly uses UDP-based media protocols like RTP/WebRTC; buffered broadcast streaming is a different trade-off that may use HTTP-based delivery."
+    explanation: "In an interactive camera feed, a re-sent frame arrives too late to be useful. A dropped UDP packet is a tiny, often imperceptible glitch, because the next frame arrives within milliseconds. In contrast, TCP's retransmission can *pause the stream* to redeliver a moment that has already passed, exactly when the homeowner needs the present view. This is why low-latency interactive video commonly uses UDP-based media protocols like the Real-time Transport Protocol (RTP) and WebRTC; buffered broadcast streaming is a different trade-off that can use HTTP-based delivery."
 
   - id: 3
     difficulty: intermediate
     question: "An indie team is building an **online multiplayer racing game**. Each player's car position and speed update **60 times per second** so all players see each other accurately on the track. The game also records **lap completion events**, awards **podium finishes**, and lets players spend earned currency on **car cosmetic upgrades** that persist between matches. What transport-protocol strategy fits best?"
     options:
-      - "TCP for everything — losing a single position update would cause cars to teleport on screen."
-      - "UDP for everything — racing is a real-time game, and lap and purchase events are short messages anyway."
+      - "TCP for everything, because losing a single position update would cause cars to teleport on screen."
+      - "UDP for everything, because racing is a real-time game, and lap and purchase events are short messages anyway."
       - "UDP for car positions and speeds; TCP for lap completion, podium finishes, and cosmetic purchases."
-      - "HTTP for everything — HTTP is the standard application-layer protocol and fits all game data."
+      - "HTTP for everything, because HTTP is the standard application-layer protocol and fits all game data."
     correct_index: 2
     option_feedback:
       0: |
@@ -64,40 +64,40 @@ questions:
       3: |
         HTTP uses request-response semantics; HTTP/1.1 and HTTP/2 use TCP, while HTTP/3 uses QUIC over UDP. The
         transport choice should match each data type's tolerance for loss, not default to one application protocol.
-    explanation: "Position updates and progression events have opposite requirements. Car positions arrive at 60 Hz as absolute coordinates — a missed snapshot is replaced within ~17 ms, so UDP is ideal — but a lost lap completion or purchase would corrupt persistent state and needs reliable, ordered delivery plus application-level transaction safeguards. This is the same hybrid pattern used for live stock-trading platforms: UDP for the high-frequency stream of values that supersede each other, TCP for durable events whose bytes must arrive intact and in order."
+    explanation: "Position updates and progression events have opposite requirements. Car positions arrive at 60 Hz as absolute coordinates, and a missed snapshot is replaced within about 17 ms, so UDP is ideal. However, a lost lap completion or purchase would corrupt persistent state, so these events need reliable, ordered delivery plus application-level transaction safeguards. This is the same hybrid pattern used for live stock-trading platforms: UDP for the high-frequency stream of values that supersede each other, TCP for durable events whose bytes must arrive intact and in order."
 
   - id: 4
     difficulty: intermediate
     question: "You are building a cloud file storage service. A 200 MB upload must arrive intact and in order. Choosing between TCP and raw UDP, with no custom reliability layer, which transport supplies the needed delivery mechanisms?"
     options:
-      - "Raw UDP — it automatically retransmits corrupt or missing chunks."
-      - "TCP — it supplies ordered delivery, retransmission, and error detection."
-      - "Raw UDP — its checksum also restores any lost data."
-      - "Either — both transports guarantee delivery and order."
+      - "Raw UDP, because it automatically retransmits corrupt or missing chunks."
+      - "TCP, because it supplies ordered delivery, retransmission, and error detection."
+      - "Raw UDP, because its checksum also restores any lost data."
+      - "Either, because both transports guarantee delivery and order."
     correct_index: 1
     option_feedback: {"0": "Raw UDP does not retransmit lost data.", "2": "A checksum detects some corruption; it cannot restore missing data.", "3": "TCP and UDP provide different delivery contracts."}
-    explanation: "TCP supplies ordered delivery, retransmission, and checksums, making it a suitable transport without inventing a reliability layer over raw UDP. Checksums are not an absolute guarantee against every corruption; end-to-end file hashes can verify fidelity. Reliable protocols over UDP, such as QUIC used by HTTP/3, are another valid design. The keyed choice is TCP versus raw UDP for this upload."
+    explanation: "TCP supplies ordered delivery, retransmission, and checksums, making it a suitable transport without inventing a reliability layer over raw UDP. Checksums are not an absolute guarantee against every corruption; end-to-end file hashes can verify fidelity. Reliable protocols over UDP, such as QUIC used by HTTP/3, are another valid design. This question asks only about TCP versus raw UDP for this upload."
 
   - id: 5
     difficulty: intermediate
     question: "A startup is launching an **online concert ticketing platform**. Fans browse upcoming shows, **pay** with a credit card, and receive a unique QR-code ticket. The platform must prevent **two fans buying the same seat**, and it must keep an **immutable record** of every sale for tax and refunds. Should the backend be **client-server** or **peer-to-peer**?"
     options:
-      - "Peer-to-peer — fans and venues can negotiate independently without coordinating reservations."
-      - "Client-server — an authoritative service can coordinate inventory and record sales."
-      - "Peer-to-peer — no coordination or backend resources are needed."
-      - "It does not matter — independent booking decisions cannot conflict."
+      - "Peer-to-peer, because fans and venues can negotiate independently without coordinating reservations."
+      - "Client-server, because an authoritative service can coordinate inventory and record sales."
+      - "Peer-to-peer, because no coordination or backend resources are needed."
+      - "It does not matter, because independent booking decisions cannot conflict."
     correct_index: 1
     option_feedback: {"0": "Uncoordinated peers can both sell the same seat. A distributed alternative needs an explicit agreement and transaction protocol.", "2": "Removing dedicated servers does not remove the need for coordination, durable records, or payment processing.", "3": "The architecture must explain who authorizes a booking and how concurrent requests avoid double-booking."}
-    explanation: "Client-server is a straightforward fit: an authoritative service coordinates seat reservations, payment processing, and an audit trail. A single physical server is not the only possible design; replicated services or peer protocols can coordinate through consensus and transactions. Merely connecting peers without such coordination does not enforce the booking invariant."
+    explanation: "Client-server is a straightforward fit: an authoritative service coordinates seat reservations, payment processing, and an audit trail. A single physical server is not the only possible design; replicated services or peer protocols can coordinate through consensus and transactions. Merely connecting peers without such coordination does not enforce the booking invariant (each seat is sold only once)."
 
   - id: 6
     difficulty: intermediate
     question: "A research consortium is designing a **distributed scientific data archive**: each participating university hosts a copy of selected genome datasets and serves them directly to other universities that request a copy. There must be **no single institution** that controls or can take down the archive, and the system should keep functioning even if **several universities go offline at once**. Which architecture fits these requirements best?"
     options:
-      - "Client-server — running one central archive server is simpler to operate."
-      - "Client-server — a central index makes lookup fastest and most reliable."
-      - "Peer-to-peer — every university is both a supplier and a consumer of datasets, with no single controlling institution."
-      - "Hybrid — a single university hosts the master index server, with raw data transfer happening directly between peers."
+      - "Client-server, because one central archive server is simpler to operate."
+      - "Client-server, because a central index makes lookup fastest and most reliable."
+      - "Peer-to-peer, because every university is both a supplier and a consumer of datasets, with no single controlling institution."
+      - "Hybrid, with a single university hosting the master index server and raw data moving directly between peers."
     correct_index: 2
     option_feedback:
       0: |
@@ -108,42 +108,42 @@ questions:
         institution goes offline or revokes access, the whole archive becomes unreachable.
       3: |
         Even if raw data transfer is peer-to-peer, a single central index is still a single point of control
-        and failure. The requirement here is about *control*, not just bandwidth.
-    explanation: "Here decentralization is an explicit requirement, not just a preference, and any central server — even a bare central index — creates the single point of control and failure the requirements forbid. True P2P systems use a Distributed Hash Table or similar peer discovery so participants find each other with no central coordinator, the idea behind BitTorrent's trackerless mode and IPFS. Each peer is both supplier and consumer, exactly the P2P property the scenario demands."
+        and failure. The requirement here is about *control*, not only bandwidth.
+    explanation: "Here decentralization is an explicit requirement rather than a preference, and any central server (even a bare central index) creates the single point of control and failure that the requirements forbid. True peer-to-peer (P2P) systems use a Distributed Hash Table or similar peer discovery so participants find each other with no central coordinator. That is the idea behind BitTorrent's trackerless mode and the InterPlanetary File System (IPFS). Each peer is both supplier and consumer, exactly the P2P property the scenario demands."
 
   - id: 7
     difficulty: intermediate
-    question: "You are building a **walkie-talkie style voice app** for outdoor crews — a hiker holds the talk button, speaks for a few seconds, and any teammate within range hears the audio in real time. The audio must feel **immediate**, and a brief audio gap is far less disruptive than a hesitation in the middle of a sentence. Which transport protocol should carry the voice audio?"
+    question: "You are building a **walkie-talkie style voice app** for outdoor crews: a hiker holds the talk button, speaks for a few seconds, and any teammate within range hears the audio in real time. The audio must feel **immediate**, and a brief audio gap is far less disruptive than a hesitation in the middle of a sentence. Which transport protocol should carry the voice audio?"
     options:
-      - "TCP — losing voice packets degrades the listener's understanding."
-      - "UDP — a brief audio gap is less disruptive than waiting for a re-sent packet to arrive."
-      - "TCP — TCP's ordering guarantees prevent the audio from sounding garbled."
-      - "Neither — voice audio is encoded at the application layer and bypasses the transport layer."
+      - "TCP, because losing voice packets degrades the listener's understanding."
+      - "UDP, because a brief audio gap is less disruptive than waiting for a re-sent packet to arrive."
+      - "TCP, because TCP's ordering guarantees prevent the audio from sounding garbled."
+      - "Neither, because voice audio is encoded at the application layer and bypasses the transport layer."
     correct_index: 1
     option_feedback:
       0: |
         Losing a tiny slice of live audio sounds like a brief crackle. Waiting to retransmit it produces a
-        noticeable hesitation right when the speaker is mid-sentence — far more disruptive than the original gap.
+        noticeable hesitation right when the speaker is mid-sentence, which is far more disruptive than the original gap.
       2: |
         Ordering an old audio packet correctly is not useful after its playback moment has passed. Real-time
         voice prefers timely packets over late perfect ones.
       3: |
-        Voice audio still uses transport-layer protocols. Real-time voice typically rides on UDP (often via
+        Voice audio still uses transport-layer protocols. Real-time voice typically runs over UDP (often via
         RTP or WebRTC); it does not skip the transport layer.
-    explanation: "In real-time voice a re-sent packet often arrives too late to be useful: TCP's retransmission can stall the audio waiting for a moment the listener has already passed, producing audible jitter mid-word. A dropped UDP packet leaves a brief gap that codecs can usually conceal better than a playback stall. Real-time voice commonly rides on UDP-based media protocols such as RTP or WebRTC, with fallbacks for restrictive networks."
+    explanation: "In real-time voice, a re-sent packet often arrives too late to be useful. TCP's retransmission can stall the audio while it waits for a moment the listener has already passed, which produces audible jitter in the middle of a word. A dropped UDP packet leaves a brief gap that audio codecs can usually hide better than a playback stall. Real-time voice commonly runs over UDP-based media protocols such as RTP or WebRTC, with fallbacks for restrictive networks."
 
   - id: 8
     difficulty: intermediate
-    question: "A smart-home product ships a phone app that **refreshes every 5 seconds** to show the current state of the user's connected devices — lights on/off, thermostat temperature, door-lock status. The phone app sends a request to the company's **central hub server**, which responds with the latest readings collected from devices in the home. Which architecture pattern is this?"
+    question: "A smart-home product ships a phone app that **refreshes every 5 seconds** to show the current state of the user's connected devices (lights on or off, thermostat temperature, and door-lock status). The phone app sends a request to the company's **central hub server**, which responds with the latest readings collected from devices in the home. Which architecture pattern is this?"
     options:
-      - "Peer-to-peer — both the phone and the smart devices send and receive data, so they are peers."
-      - "Hybrid — the periodic polling combined with the server's responses combines two architectures."
-      - "Client-server — the phone (client) initiates each request; the company's central server responds."
-      - "Peer-to-peer — the smart devices push updates directly to the phone, bypassing any server."
+      - "Peer-to-peer, since the phone and the smart devices both send and receive data and are therefore peers."
+      - "Hybrid, because periodic polling plus the server's responses combines two architectures."
+      - "Client-server, because the phone (client) initiates each request and the company's central server responds."
+      - "Peer-to-peer, because the smart devices push updates directly to the phone, bypassing any server."
     correct_index: 2
     option_feedback:
       0: |
-        Sending and receiving data is not what defines an architecture — every networked node does both. The
+        Sending and receiving data does not define an architecture, because every networked node does both. The
         relevant question is whether peers coordinate **directly** or always through a central service.
       1: |
         Polling is just a *way of using* a client-server connection, not a separate architecture. Repeating
@@ -172,13 +172,13 @@ questions:
         still needs idempotency keys or transaction logic to prevent duplicate charges, but the transport
         should not expose raw loss or reordering.
       1: |
-        Interactive calls prize low latency. A late packet from half a second ago is often less useful
+        Interactive calls value low latency. A late packet from half a second ago is often less useful
         than keeping the current conversation moving, so UDP-based media protocols are common.
       2: |
         Email content must arrive complete and uncorrupted. A missing or reordered byte in the message
-        body or the PDF attachment would render the text as gibberish or break the attached file when the
+        body or the PDF attachment would make the text unreadable or break the attached file when the
         recipient tries to open it.
       3: |
-        A software update must arrive byte-for-byte intact — a single corrupted byte can break installation
+        A software update must arrive byte-for-byte intact. A single corrupted byte can break installation
         or fail the package's signature verification.
     explanation: "Orders, emails, and software downloads require complete ordered data. Raw UDP does not provide retransmission or ordering; TCP does. A protocol such as QUIC can add reliability over UDP, so an HTTPS download does not necessarily use TCP. TCP checksums are not cryptographic integrity proofs: software packages still need cryptographic verification. Interactive media often prefers newer packets over waiting for missing stale packets."

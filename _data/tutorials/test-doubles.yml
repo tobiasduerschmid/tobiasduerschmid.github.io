@@ -1,4 +1,4 @@
-title: "Test Doubles — Stubs, Spies, and Mocks"
+title: "Test Doubles: Stubs, Spies, and Mocks"
 description: "Learn to test code that depends on a clock, an HTTP service, a database, or a notification system — without actually hitting them. Concepts first; the Python+pytest syntax is provided so you can focus on the test-design decisions."
 
 # Authoring-time Bloom-verb objectives. Not yet rendered to students.

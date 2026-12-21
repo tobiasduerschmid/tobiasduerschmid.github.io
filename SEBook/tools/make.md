@@ -16,7 +16,7 @@ Imagine you are building a small C program. It just has one file, `main.c`. To c
 
 Easy enough, right? 
 
-> **Want to practice?** Try the [Interactive Makefile Tutorial](/SEBook/tools/makefile-tutorial.html) — 10 hands-on exercises that build from basic rules to automatic variables and pattern rules, with real-time feedback.
+> **Want to practice?** Try the [Interactive Makefile Tutorial](/SEBook/tools/makefile-tutorial.html). It has 10 hands-on exercises that build from basic rules to automatic variables and pattern rules, with real-time feedback.
 
 Now, imagine your project grows. You add `utils.c`, `math.c`, and `network.c`. Your command grows too:
 
@@ -29,8 +29,8 @@ Still manageable. But what happens when you join a real-world software team? An 
 To solve this, you might write a simple shell script (`build.sh`) that just compiles everything in the directory:
 `gcc *.c -o myapp`
 
-This works, but it introduces a massive new problem: **Time.**
-Compiling a massive codebase from scratch can take minutes or even hours. If you fix a single typo in `math.c`, your shell script will blindly recompile all 9,999 other files that *didn't* change. That is incredibly inefficient and will destroy your productivity as a developer.
+This works, but it introduces a big new problem: **Time.**
+Compiling a large codebase from scratch can take minutes or even hours. If you fix a single typo in `math.c`, your shell script will blindly recompile all 9,999 other files that *didn't* change. That is inefficient and wastes much of your time as a developer.
 
 
 ## The "Aha!" Moment: Incremental Builds
@@ -41,7 +41,7 @@ What you actually need is a smart tool that asks two questions before doing any 
 If `math.c` was saved at 10:05 AM, but `math.o` (its compiled object file) was created at 9:00 AM, the tool knows `math.c` has changed and *must* be recompiled. If `utils.c` hasn't been touched since yesterday, the tool completely skips recompiling it and just reuses the existing `utils.o`. 
 
 
-This is exactly why **`make`** was created by Stuart Feldman at Bell Labs in 1976 {% cite Feldman1979Make %}, and why it remains a staple of software engineering today. Modern development primarily relies on **GNU Make**, a powerful and widely-extended implementation that reads a configuration file called a **Makefile**. 
+This is exactly why **`make`** was created by Stuart Feldman at Bell Labs in 1976 {% cite Feldman1979Make %}, and why it remains a standard tool in software engineering today. Modern development primarily relies on **GNU Make**, a widely used implementation with many extensions that reads a configuration file called a **Makefile**. 
 
 So GNU **`make`** is the project's *engine* that reads recipes from **Makefiles** to build complex products.
 
@@ -54,23 +54,23 @@ Inside a Makefile, you define three main components:
 When you type `make` in your terminal, the tool analyzes the dependency graph and checks file modification timestamps. It then executes the bare minimum number of commands required to bring your program up to date.
 
 ### The Dual Purpose
-Makefiles are incredibly powerful—but their design can be confusing at first glance because they serve two distinct purposes:
+Makefiles can do a lot, but their design can be confusing at first glance, because they serve two distinct purposes:
 1. **Building Artifacts:** Their primary, traditional use is for compiling languages (like C and C++), where they manage the complex process of turning source code into executable files.
 2. **Running Tasks:** In modern development, they are frequently used with interpreted languages (like Python) as a convenient shortcut for common project tasks (e.g., `make install`, `make test`, `make lint`, `make deploy`). 
 
 ### Why We Need Makefiles
-Ultimately, Makefiles are heavily relied upon because they:
-1. **Save massive amounts of time** by enabling incremental builds (only recompiling the specific files that have changed).
+Developers rely on Makefiles because they:
+1. **Save a lot of time** by enabling incremental builds (only recompiling the specific files that have changed).
 2. **Automate complex processes** so developers don't have to memorize long or tedious terminal commands.
 3. **Standardize workflows** across teams by providing predictable, universal commands (like `make test` to run all tests or `make clean` to delete generated files).
-4. **Document dependencies**, making it perfectly clear how all the individual pieces of a software system fit together.
+4. **Document dependencies**, so that it is clear how the individual pieces of a software system fit together.
 
 
 ## The Cake Analogy
 
 Think of Makefiles as a recipe book for baking a complex, multi-layered cake. 
 Let's make a spectacular three-tier chocolate cake with raspberry filling and buttercream frosting. 
-A **Makefile** is your ultimate, highly-efficient kitchen manager and master recipe combined.
+A **Makefile** is your efficient kitchen manager and master recipe combined.
 
 Here is how the concepts map together:
 ## Concepts 
@@ -82,7 +82,7 @@ If we know how to bake each individual component and we know how to combine each
 Makefiles allow you to define the targets and the dependencies in a structured, isolated way that describes each component individually.
 
 ### 2. The Dependencies (What you need to make it)
-Every target in a Makefile has **dependencies**—the things required to build it. 
+Every target in a Makefile has **dependencies**: the things required to build it. 
 * **Raw Source Code (Source Files):** These are your raw ingredients: flour, sugar, cocoa powder, eggs, butter, and fresh raspberries. 
 * **Chain of Dependencies:** The *Final Cake* depends on the *chocolate layers*, *filling*, and *frosting*. The *chocolate layers* depend on *flour, sugar, eggs, and cocoa powder*. 
 
@@ -112,7 +112,7 @@ Note: *If you run this now (i.e., ask the kitchen manager to bake the cake), `ma
 
 **The Need:** We need to teach `make` how to create the missing intermediate ingredients so it can satisfy the requirements of the final `cake`.
 
-**The Syntax:** We simply add more rules. The order of rules in the Makefile does not matter for execution — `make` reads all the rules, builds a dependency graph from them, and then traverses that graph from the goal target down to the leaves, building each prerequisite before the target that needs it. The first non-special rule in the file is used as the *default goal* if no target is given on the command line.
+**The Syntax:** We simply add more rules. The order of rules in the Makefile does not matter for execution. `make` reads all the rules, builds a dependency graph from them, and then traverses that graph from the goal target down to the leaves, building each prerequisite before the target that needs it. The first non-special rule in the file is used as the *default goal* if no target is given on the command line.
 
 ```makefile
 # Step 2: Adding the Chain
@@ -166,7 +166,7 @@ buttercream: butter.txt powdered_sugar.txt
 
 **The Need:** Look at the `chocolate_layers` rule. We list all the ingredients in the dependencies, but in a real C++ program, you also have to list all those exact same files again in the compiler command. Typing things twice causes typos.
 
-**The Syntax:** Makefiles have built-in "Automatic Variables" that act as shortcuts:
+**The Syntax:** Makefiles have built-in shortcuts called "Automatic Variables":
 * `$@` automatically means **"The name of the current target"**.
 * `$^` automatically means **"The names of ALL the dependencies"**.
 
@@ -214,7 +214,7 @@ clean:
 	rm -f cake chocolate_layers raspberry_filling buttercream
 ```
 
-By typing `make clean` in your terminal, the kitchen is reset. By typing `make cake` (or just `make`, as it defaults to the first rule), your fully automated bakery springs to life.
+When you type `make clean` in your terminal, `make` resets the kitchen. When you type `make cake` (or just `make`, which defaults to the first rule), your fully automated bakery builds the whole cake.
 
 Now we get this complete Makefile:
 
@@ -273,47 +273,47 @@ clean:
 ```
 
 ### 3. The Rules (The Recipe/Commands)
-A *rule* in a Makefile pairs a target with its prerequisites and a *recipe*: the sequence of shell commands `make` runs to turn those prerequisites into the target. The recipe doesn't have to call a compiler — it's just shell commands, so `make` can drive any tool (linter, packager, doc generator, deployer).
+A *rule* in a Makefile pairs a target with its prerequisites and a *recipe*: the sequence of shell commands `make` runs to turn those prerequisites into the target. The recipe doesn't have to call a compiler. It is only shell commands, so `make` can run any tool (linter, packager, doc generator, deployer).
 * **Compiling:** The rule to turn flour, sugar, and eggs into a chocolate layer is: *"Mix ingredients in bowl A, pour into a 9-inch pan, and bake at 350°F for 30 minutes."*
 * **Linking:** The rule to turn the individual layers, filling, and frosting into the Final Cake is: *"Stack layer, spread filling, stack layer, cover entirely with frosting."*
 
 This can be visualized as a dependency graph:
 
-![Dependency graph: the final cake depends on chocolate layers, raspberry filling, and buttercream; chocolate layers depend on flour, sugar, and eggs; raspberry filling depends on raspberries and sugar; buttercream depends on butter and powdered sugar.](/img/cake_dependency_graph.svg)
+![Dependency graph: the final cake depends on chocolate layers, raspberry filling, and buttercream; chocolate layers depend on flour, cocoa, eggs, and sugar; raspberry filling depends on raspberries, lemon juice, and sugar; buttercream depends on butter, powdered sugar, and vanilla.](/img/cake_dependency_graph.svg)
 
 ### The Real Magic: Incremental Baking (Why we use Makefiles)
 
-The true power of a Makefile isn't just knowing *how* to bake the cake; it's knowing **what doesn't need to be baked again**. `Make` looks at the "timestamps" of your files to save time.
+A Makefile knows *how* to bake the cake, but its main benefit is that it also knows **what doesn't need to be baked again**. `Make` looks at the "timestamps" of your files to save time.
 
 Imagine you are halfway through assembling your cake. You have your baked chocolate layers sitting on the counter, your buttercream whipped, and your raspberry filling ready. Suddenly, you realize someone mislabeled the sugar. It's actually salt! Oh no! You need to remake everything that included sugar and everything that included these intermediate targets.
 
-* **Without a Makefile:** You would throw away *everything*. You would re-bake the chocolate layers, re-whip the buttercream, and remake the raspberry filling from scratch. This takes hours (like recompiling a massive codebase from scratch).
+* **Without a Makefile:** You would throw away *everything*. You would re-bake the chocolate layers, re-whip the buttercream, and remake the raspberry filling from scratch. This takes hours (like recompiling a large codebase from scratch).
 * **With a Makefile:** The kitchen manager (`make`) looks at the counter. It sees that the *buttercream* is already finished and its raw ingredients haven't changed. However, it sees your new packet of sugar (a source file was updated). The manager says: **"Only remake the raspberry filling and the chocolate layers, and then reassemble the final cake. Leave the buttercream as is."**
 
 
-If you look closely at the arrows of the dependency graph above and focus on the arrows leaving `[sugar.txt]`, you can immediately see the brilliance of `make`:
+If you look closely at the arrows of the dependency graph above and focus on the arrows leaving `[sugar.txt]`, you can see how `make` decides what to rebuild:
 
 1.  **The Split Path:** The arrow from `sugar.txt` forks into two different directions: one goes to the `Chocolate_Layers` and the other goes to the `Raspberry_Filling`. 
 2.  **The Safe Zone:** Notice there is absolutely no arrow connecting `sugar.txt` to the `Buttercream` (which uses powdered sugar instead). 
-3.  **The Chain Reaction:** When `make` detects that `sugar.txt` has changed (because you fixed the salty sugar), it travels along those two specific arrows. It forces the Chocolate Layers and Raspberry filling to be remade. Those updates then trigger the double-lined arrows `══▶`, forcing the Final Cake to be reassembled.
+3.  **The Chain Reaction:** When `make` detects that `sugar.txt` has changed (because you fixed the salty sugar), it travels along those two specific arrows. It forces the Chocolate Layers and Raspberry filling to be remade. Those updates then travel along the thick arrows (`══▶`) into the Final Cake, which forces it to be reassembled.
 
 Because no arrow carried the "sugar update" to the Buttercream, the Buttercream is completely ignored during the rebuild!
 
 ## See it in action: how `make` decides what to rebuild
 
-The cake metaphor is helpful — but software engineers reason about *files*, *timestamps*, and *the dependency graph*. The five interactive demos below let you watch `make` make its decisions on a small C project. Each demo uses the same simple graph: `app` is built from `main.o` and `util.o`, which in turn come from `main.c` and `util.c`. Some demos add a shared header. Click the command to apply it; click again to undo. Multi-step demos have **Back** and **Auto-play** controls; you can also use ← → arrow keys when the demo has focus.
+The cake metaphor is helpful, but software engineers reason about *files*, *timestamps*, and *the dependency graph*. The five interactive demos below let you watch `make` make its decisions on a small C project. Each demo uses the same simple graph: `app` is built from `main.o` and `util.o`, which in turn come from `main.c` and `util.c`. Some demos add a shared header. Click the command to apply it; click again to undo. Multi-step demos have **Back** and **Auto-play** controls; you can also use ← → arrow keys when the demo has focus.
 
 A reading guide for each diagram (these conventions are the same ones the [interactive Makefile tutorial](/SEBook/tools/makefile-tutorial.html) uses):
 
-* **Solid green stripe + ✓ glyph** — the file is up to date.
-* **Diagonal-hatched red stripe + ● glyph (pulsing)** — the target is *stale*; `make` would rebuild it.
-* **Dashed border + ⌖ glyph** — the target is *phony* (not a file). `make` always runs it.
-* **Italic, no border** — the file is a *source*. `make` never rebuilds these; you (or your editor) do.
-* **Dashed edge** — an *order-only* prerequisite. The arrow says "must exist before me", not "rebuild me when newer."
+* **Solid green stripe + ✓ glyph**: the file is up to date.
+* **Diagonal-hatched red stripe + ● glyph (pulsing)**: the target is *stale*; `make` would rebuild it.
+* **Dashed border + ⌖ glyph**: the target is *phony* (not a file). `make` always runs it.
+* **Italic, no border**: the file is a *source*. `make` never rebuilds these; you (or your editor) do.
+* **Dashed edge**: an *order-only* prerequisite. The arrow says "must exist before me", not "rebuild me when newer."
 
 ### Demo 1 — What `make` checks
 
-<div data-make-graph-spec aria-label="Sample dependency graph for a small C project — app depends on main.o and util.o, which depend on main.c and util.c respectively, all sharing shared.h.">
+<div data-make-graph-spec aria-label="Sample dependency graph for a small C project: app depends on main.o and util.o, which depend on main.c and util.c respectively, all sharing shared.h.">
 <script type="application/json">
 {
   "topology": "app: main.o util.o\nmain.o: main.c shared.h\nutil.o: util.c shared.h",
@@ -323,7 +323,7 @@ A reading guide for each diagram (these conventions are the same ones the [inter
 </script>
 </div>
 
-When you run `make`, it walks this graph from the top. For each target, it asks one simple question: *is any of my prerequisites newer than me?* If yes, rebuild this target. If no, skip it. Phony targets bypass the comparison entirely (they're always considered "needs running"). That's the entire algorithm.
+When you run `make`, it walks this graph from the top. For each target, it asks one simple question: *is any of my prerequisites newer than me?* If yes, rebuild this target. If no, skip it. A target file that does not exist yet is always built. Phony targets bypass the comparison entirely (they're always considered "needs running"). That's the entire algorithm.
 
 ### Demo 2 — Touching a source file → cascade of staleness
 
@@ -354,7 +354,7 @@ When you run `make`, it walks this graph from the top. For each target, it asks 
 </script>
 </div>
 
-A common student misconception: *"if anything changes, `make` recompiles everything."* That's not how it works — only nodes downstream of the change in the dependency graph are rebuilt. The graph is the contract that lets `make` skip work safely.
+A common student misconception: *"if anything changes, `make` recompiles everything."* That's not how it works. Only the nodes downstream of the change in the dependency graph are rebuilt. The graph is the contract that lets `make` skip work safely.
 
 ### Demo 3 — Phony targets always run
 
@@ -372,7 +372,7 @@ A common student misconception: *"if anything changes, `make` recompiles everyth
 </script>
 </div>
 
-The contrast that makes this concept stick: a non-phony target with no prerequisites would be considered "up to date as long as the file exists." The `.PHONY` declaration is what flips the switch. Common phony targets include `clean`, `install`, `test`, `run`, `dist`, `docs`. They're verbs (actions) rather than nouns (files).
+Compare this with a non-phony target that has no prerequisites. `make` considers such a target "up to date as long as the file exists." The `.PHONY` declaration is what turns off that check. Common phony targets include `clean`, `install`, `test`, `run`, `dist`, `docs`. They're verbs (actions) rather than nouns (files).
 
 ### Demo 4 — Order-only prerequisites
 
@@ -389,11 +389,11 @@ The contrast that makes this concept stick: a non-phony target with no prerequis
 </script>
 </div>
 
-Order-only is the answer to one of the most painful "why does my build keep redoing everything?" mysteries. It separates the two distinct ideas that students often conflate: *"X must come before Y"* vs. *"X being newer means Y is out of date."* The first is *ordering*, the second is *staleness propagation* — and Makefiles let you choose.
+Order-only prerequisites solve one of the most painful "why does my build keep redoing everything?" mysteries. They separate the two distinct ideas that students often mix up: *"X must come before Y"* vs. *"X being newer means Y is out of date."* The first is *ordering*, and the second is *staleness propagation*. Makefiles let you choose between them.
 
 ### Demo 5 — Putting it together: edit → build → clean → rebuild
 
-<div data-make-command-lab-multi aria-label="Multi-step demo: a full development cycle — edit a header, build, clean, build from scratch — showing how each command interacts with the dependency graph.">
+<div data-make-command-lab-multi aria-label="Multi-step demo: a full development cycle (edit a header, build, clean, build from scratch) showing how each command interacts with the dependency graph.">
 <script type="application/json">
 {
   "title": "A full edit / build / clean / rebuild cycle",
@@ -432,7 +432,7 @@ Order-only is the answer to one of the most painful "why does my build keep redo
 </script>
 </div>
 
-If you can predict, before clicking, what each step will change in the graph — you have a working mental model of `make`. (Editor headers cascade widely, phony targets always run, missing targets are stale.) That mental model is the single biggest payoff of learning Make: it transfers directly to every other build tool you'll meet later (Bazel, Gradle, Ninja, esbuild's incremental mode), because they all reduce to "what's stale, in topological order."
+If you can predict, before clicking, what each step will change in the graph, you have a working mental model of `make`. (Edited headers cascade widely, phony targets always run, missing targets are stale.) That mental model is the main payoff of learning Make: it transfers directly to the other build tools you'll meet later (Bazel, Gradle, Ninja, esbuild's incremental mode), because they all reduce to "what's stale, in topological order."
 
 ### A Recipe as a Makefile
 
@@ -469,22 +469,22 @@ target: prerequisites
 * **Prerequisites (Dependencies)**: The files that are required to build the target. 
 * **Commands (Recipe)**: The shell commands that `make` executes to build the target. *(Note: Commands MUST be indented with a Tab character, not spaces!)*
 
-When you run `make`, it looks at the target. If any of the prerequisites have a newer modification timestamp than the target, `make` executes the commands to update the target. The dependency relationships you declare matter immensely; for example, if you remove the object files (`$(OBJS)`) prerequisite from your main executable rule (e.g., `$(TARGET): $(OBJS)`), `make` will no longer trigger a re-link when the object files change, because the dependency relationship has been removed.
+When you run `make`, it looks at the target. If any of the prerequisites have a newer modification timestamp than the target, `make` executes the commands to update the target. The dependency relationships you declare are important. For example, if you remove the object files (`$(OBJS)`) prerequisite from your main executable rule (e.g., `$(TARGET): $(OBJS)`), `make` will no longer trigger a re-link when the object files change, because the dependency relationship has been removed.
 
 ### Syntax Basics
 
 To write flexible and scalable Makefiles, you will use a few specific syntactic features:
 
-* **Variables (Macros)**: Variables act as placeholders for command-line options, making the build rules cleaner and easier to modify. For example, you can define a variable for your compiler (`CC = clang`) and your compiler flags (`CFLAGS = -Wall -g`). When you want to use the variable, you wrap it in parentheses and a dollar sign: `$(CC)`.
+* **Variables (Macros)**: Variables are placeholders for command-line options, which make the build rules cleaner and easier to modify. For example, you can define a variable for your compiler (`CC = clang`) and your compiler flags (`CFLAGS = -Wall -g`). When you want to use the variable, you wrap it in parentheses and a dollar sign: `$(CC)`.
 * **String Substitution**: You can easily transform lists of files. For example, to generate a list of `.o` object files from a list of `.c` source files, you can use the syntax: `OBJS = $(SRCS:.c=.o)`.
 * **Automatic Variables**: `make` provides special variables to make rules more concise.
     * `$@` represents the target name.
     * `$<` represents the first prerequisite.
     * `$^` represents all prerequisites.
-* **Pattern Rules**: Pattern rules serve as templates for creating many rules with the identical structure. For instance, `%.o : %.c` defines a generic rule for creating a `.o` (object) file from a corresponding `.c` (source) file.
+* **Pattern Rules**: Pattern rules are templates for creating many rules with the same structure. For example, `%.o : %.c` defines a generic rule for creating a `.o` (object) file from a corresponding `.c` (source) file.
 
 ### A Worked Example
-Let's tie all of these concepts together into a stereotypical, robust Makefile for a C program.
+Let's combine all of these concepts into a typical Makefile for a C program.
 
 ```makefile
 # Variables

@@ -18,7 +18,7 @@ A tactic is aimed at one quality attribute response: the response and response m
 
 | Concept | Scope | Example | Main question |
 | --- | --- | --- | --- |
-| Architectural style | Shapes the gross structure of a subsystem or whole system | publish-subscribe, layered, pipe-and-filter | What element types, connector types, and constraints dominate this design? |
+| Architectural style | Shapes the overall structure of a subsystem or whole system | publish-subscribe, layered, pipe-and-filter | What element types, connector types, and constraints dominate this design? |
 | Architectural tactic | Improves a target quality attribute through a reusable design move | heartbeat, ping-echo, caching, redundancy | Which quality scenario improves, and what qualities does the tactic trade away? |
 
 A system usually combines both. A robot might use publish-subscribe as its communication style, then apply heartbeat to detect failed components and caching to avoid repeatedly recomputing expensive map data.
@@ -139,11 +139,11 @@ Once a fault is detected, the system must keep serving or resume serving. Recove
 
 **Category:** recover from faults.
 
-Redundancy improves availability by ensuring that another component can take over when one component fails. The book distinguishes three tactics by how ready the backup is when the failure happens {% cite Bass2012 %}. Ready backups recover faster; idle backups cost less.
+Redundancy improves availability, because another component can take over when one component fails. The book distinguishes three tactics by how ready the backup is when the failure happens {% cite Bass2012 %}. Ready backups recover faster; idle backups cost less.
 
 ### Active Redundancy
 
-**What it does:** several replicas (also called a **hot spare**) receive and process the same inputs at the same time, so each one has the same state. When one fails, another already-running replica continues service quickly.
+**What it does:** several replicas (the backups among them are called **hot spares**) receive and process the same inputs at the same time, so each one has the same state. When one fails, another already-running replica continues service quickly.
 
 **When to reach for it:** when the response measure allows almost no recovery time, for example a few milliseconds of interruption.
 
@@ -159,7 +159,7 @@ Many systems use a looser form: replicas on separate machines each serve a share
 
 **When to reach for it:** when the system must recover within seconds but cannot afford to run every replica at full load all the time. The book places it between active redundancy and spares in both cost and recovery time.
 
-**Cost:** recovery is slower than with active redundancy because a backup must take over first, and work done since the last state update may be lost or need to be repeated. Architecture Studio cannot express this tactic, because every replica there serves at once.
+**Cost:** recovery is slower than with active redundancy because a backup must take over first, and work done since the last state update might be lost or need to be repeated. Architecture Studio cannot express this tactic, because every replica there serves at once.
 
 **Example:** a primary database sends its changes to a standby database every few seconds; when the primary fails, the standby is promoted to primary.
 
@@ -167,7 +167,7 @@ Many systems use a looser form: replicas on separate machines each serve a share
 
 **What it does:** a backup, also called a **cold spare**, stays out of service until a failure occurs. Only then is it started, configured, and loaded with the state it needs.
 
-**When to reach for it:** when an interruption of minutes is acceptable and paying for running backups is not. The book notes that cold spares suit systems whose main concern is how rarely failures happen more than how quickly service returns.
+**When to reach for it:** when an interruption of minutes is acceptable and paying for running backups is not. The book notes that cold spares suit systems in which how rarely failures happen matters more than how quickly service returns.
 
 **Cost:** recovery is slow, because the spare must be started, warmed up, or synchronized before it can serve. Architecture Studio cannot express this tactic, because its hosts are fixed.
 
@@ -196,7 +196,7 @@ Performance tactics aim to produce a response to an arriving event within a time
 * **processing:** doing the work, which consumes CPU, memory, network, and storage, or
 * **blocked:** waiting, because the resource it needs is busy (contention), unavailable, or because it is waiting for the result of another computation, such as a call to a remote service.
 
-The two categories of performance tactics attack these two contributors from different sides:
+The two categories of performance tactics reduce these two contributors in different ways:
 
 * **Control resource demand** makes less work arrive or makes each piece of work smaller.
 * **Manage resources** makes the available resources handle the work that does arrive more effectively.
@@ -236,7 +236,7 @@ These tactics reduce the demand placed on the resources. They usually buy speed 
 
 **When to reach for it:** when discrete events (not a stream that can be sampled) sometimes arrive faster than they can be handled, and predictable response times for the processed events matter more than handling every single one.
 
-**Cost:** completeness. Events beyond the limit are delayed or lost. If none may be lost, the queues must be large enough for the worst case. If events are dropped, the team must decide whether to log the drops and whom to notify.
+**Cost:** completeness. Events beyond the limit are delayed or lost. If no event is allowed to be lost, the queues must be large enough for the worst case. If events are dropped, the team must decide whether to log the drops and whom to notify.
 
 **Example:** an API accepts at most 100 requests per second from each client and answers further requests with "429 Too Many Requests".
 
@@ -262,11 +262,11 @@ These tactics reduce the demand placed on the resources. They usually buy speed 
 
 ### Bound Execution Times
 
-**What it does:** caps how long the system may spend computing a response, for example by limiting the number of iterations of an algorithm whose running time depends on the data.
+**What it does:** caps how long the system can spend computing a response, for example by limiting the number of iterations of an algorithm whose running time depends on the data.
 
 **When to reach for it:** when a computation can run long for some inputs and an approximate answer on time is worth more than an exact answer late.
 
-**Cost:** result quality. A capped computation may stop with a less accurate answer, so the team has to check whether that answer is good enough for the scenario.
+**Cost:** result quality. A capped computation might stop with a less accurate answer, so the team has to check whether that answer is good enough for the scenario.
 
 **Example:** a route planner stops improving its route after 200 ms and returns the best route found so far.
 
@@ -320,15 +320,15 @@ These tactics accept the demand as it is and make the resources handle it better
 
 **When to reach for it:** when the same data is read often and reading it from its source is slow or overloads the source.
 
-**Cost:** consistency. The system must keep the copies up to date, or decide how stale a copy may be, and someone must decide which data is worth copying. [Caching](#performance-tactic-caching), the most common form, is explained in detail in the next section. Architecture Studio cannot express this tactic, because it models no data stores.
+**Cost:** consistency. The system must keep the copies up to date, or decide how stale a copy can be, and someone must decide which data is worth copying. [Caching](#performance-tactic-caching), the most common form, is explained in detail in the next section. Architecture Studio cannot express this tactic, because it models no data stores.
 
 ### Bound Queue Sizes
 
-**What it does:** sets how many requests may wait for a resource. With the limit set, the team also has to decide what happens to requests that arrive when the queue is full: reject them, drop them, or block the sender.
+**What it does:** sets how many requests can wait for a resource. With the limit set, the team also has to decide what happens to requests that arrive when the queue is full: reject them, drop them, or block the sender.
 
 **When to reach for it:** when waiting requests must not consume unlimited memory, or when a long wait is worse than a quick rejection. It is often paired with [limit event response](#limit-event-response).
 
-**Cost:** this tactic is a dial with two ends. A small queue keeps waiting times short but turns more requests away; a large queue turns fewer away but lets them wait longer. Architecture Studio's recorded tactic "Increase waiting capacity" turns the dial toward the large end.
+**Cost:** the queue size trades waiting time against rejected requests. A small queue keeps waiting times short but rejects more requests; a large queue rejects fewer but lets them wait longer. Architecture Studio's recorded tactic "Increase waiting capacity" moves the queue size toward the large end.
 
 **Example:** a print server holds at most 50 jobs; a 51st job is refused with "printer busy, try again later".
 
@@ -353,7 +353,7 @@ These tactics accept the demand as it is and make the resources handle it better
 **Quality impact:**
 
 * **Promotes performance:** repeated requests can avoid slow network calls, database reads, file-system access, or expensive computation.
-* **May improve availability:** cached data can sometimes let a system keep serving degraded responses when the source is temporarily unavailable.
+* **Can improve availability:** cached data can sometimes let a system keep serving degraded responses when the source is temporarily unavailable.
 * **Inhibits consistency and modifiability:** the system now has to decide when cached data is stale, how invalidation works, and which components are responsible for cache correctness.
 * **Consumes memory or storage:** a cache trades space for time.
 
@@ -387,7 +387,7 @@ Tactics also need to be written down where others can check them. Record in the 
 
 Tactics do not remove trade-offs. They make trade-offs inspectable.
 
-To practice this sequence on a system that misses its scenarios, work through the Architecture Studio exercise [Deadline Night at the Autograder](/SEBook/architecture/autograder-exercise). You find what blocks each response measure from a simulation run, and choose among allocation, more copies of a computation and waiting capacity within given constraints.
+To practice this sequence on a system that misses its scenarios, work through the Architecture Studio exercise [Deadline Night at the Autograder](/SEBook/architecture/autograder-exercise). You find what blocks each response measure from a simulation run, and choose among allocation, more copies of a computation, and waiting capacity within given constraints.
 
 # Architectural Tactics Quiz and Flashcards
 {: #architectural-tactics-review-and-practice }

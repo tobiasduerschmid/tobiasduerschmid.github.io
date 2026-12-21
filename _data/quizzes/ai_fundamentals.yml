@@ -29,7 +29,7 @@ questions:
       0: "Novices can get help from AI, but they often have less background knowledge for judging whether an answer is correct or appropriate. The benefit depends heavily on being able to guide and verify the output."
       1: "Skipping productive practice can make the work look easier while weakening learning. AI is most useful when it removes peripheral friction, not when it replaces the reasoning the student is trying to develop."
       3: "AI support is not equally useful in every learner's hands. People with stronger foundations are usually better able to ask precise questions, detect errors, and adapt the result."
-    explanation: "AI acts as an **amplifier** of existing skill. Developers with stronger foundations can ask more precise questions, catch errors, and adapt the output, so they get a larger productivity boost than novices do."
+    explanation: "AI **amplifies** existing skill. Developers with stronger foundations can ask more precise questions, catch errors, and adapt the output, so they get a larger productivity boost than novices do."
   - id: 3
     difficulty: intermediate
     question: "Which of these is an example of **'Beneficial Offloading'** for a CS student?"
@@ -40,13 +40,13 @@ questions:
       - "Copying AI code without understanding how it works."
     correct_index: 1
     option_feedback:
-      0: "The core algorithm is usually the part of the assignment meant to build understanding. Offloading it removes the very practice that makes the concept stick."
-      2: "Architecture and edge cases are central design reasoning, not just busywork. AI can help surface possibilities, but the student still needs to make and justify those decisions."
+      0: "The core algorithm is usually the part of the assignment meant to build understanding. Offloading it removes the very practice that helps students remember and understand the concept."
+      2: "Architecture and edge cases are central design reasoning, not busywork. AI can help surface possibilities, but the student still needs to make and justify those decisions."
       3: "Copying code without understanding can create a false sense of fluency and hide defects. Beneficial offloading should leave the learner able to explain, test, and revise the result."
     explanation: "**Beneficial offloading** involves delegating 'extraneous load' (tedious, non-core tasks) to AI so you can focus on the 'intrinsic load' (the actual concepts you need to learn)."
   - id: 4
     difficulty: basic
-    question: "What is the **'desirable difficulty'** in the context of learning?"
+    question: "What is a **'desirable difficulty'** in the context of learning?"
     options:
       - "Any difficulty that makes a student want to give up."
       - "Difficulties that appear during learning but actually trigger deeper processing."
@@ -73,4 +73,4 @@ questions:
       1: "Spacing often feels less efficient than cramming because some forgetting happens between sessions. Reconstructing the material after a delay is what makes it more durable."
       2: "Interleaving can feel messier than studying one topic at a time, but it helps learners choose between ideas instead of only repeating a known procedure."
       3: "A quiet, familiar place can help attention, but it is not one of the core desirable difficulties here. The learning benefit comes from effortful retrieval, spacing, or discrimination among related ideas."
-    explanation: "Retrieval practice (testing yourself), spacing, and interleaving are the validated **desirable difficulties** — each adds effort that strengthens long-term learning. A quiet, familiar environment may help focus, but it adds no such productive difficulty."
+    explanation: "Retrieval practice (testing yourself), spacing, and interleaving are validated **desirable difficulties**: each adds effort that strengthens long-term learning. A quiet, familiar environment can help focus, but it adds no such productive difficulty."

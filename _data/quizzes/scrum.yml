@@ -1,10 +1,10 @@
 title: "Scrum Quiz"
-description: "Recalling what you just learned is the best way to form lasting memory. Use this quiz to test your understanding of the Scrum framework — its empirical pillars, accountabilities, artifacts, and events."
+description: "Answer from memory before you look back at the chapter, because recalling what you just learned helps you remember it. Use this quiz to test your understanding of the Scrum framework: its empirical pillars, accountabilities, artifacts, and events."
 active: true
 questions:
   - id: 1
     difficulty: intermediate
-    question: "Two days into a Sprint, analytics from a beta cohort show users are abandoning a newly shipped checkout flow. The team immediately stops the planned roadmap and reworks the flow. Which **pillar** of Scrum's empirical process does this most directly enact?"
+    question: "Two days into a Sprint, analytics from a group of beta users show that users are abandoning a newly shipped checkout flow. The team immediately stops the planned roadmap and reworks the flow. Which **pillar** of Scrum's empirical process does this most directly put into practice?"
     options:
       - "Transparency"
       - "Inspection"
@@ -13,12 +13,12 @@ questions:
     correct_index: 2
     option_feedback:
       0: |
-        Transparency means the work — and the data about it — is visible to the people responsible. Visibility is a precondition for the change described, but seeing the data is not the act of changing course.
+        Transparency means the work (and the data about it) is visible to the people responsible. Visibility is a precondition for the change described, but seeing the data is not the act of changing course.
       1: |
-        Inspection is the act of *examining* progress against the Sprint Goal. The behavior described — stopping the roadmap and reworking — is the *response* to inspection, not inspection itself. Inspection without adaptation is theater.
+        Inspection is the act of *examining* progress against the Sprint Goal. The behavior described (stopping the roadmap and reworking the flow) is the *response* to inspection, not inspection itself. Inspection without adaptation changes nothing.
       3: |
         Time-boxing is a Scrum mechanism (each event has a fixed maximum duration), not one of the three pillars. It supports empiricism but does not name it.
-    explanation: "**Acting on evidence by changing course is adaptation — the third pillar of Scrum's empirical process.** The three pillars are *Transparency* (the work is visible), *Inspection* (frequent checks against the Sprint Goal), and *Adaptation* (course-correct as soon as inspection demands it). Adaptation is the pillar that turns visibility and observation into actual change."
+    explanation: "**Acting on evidence by changing course is adaptation, the third pillar of Scrum's empirical process.** The three pillars are *Transparency* (the work is visible), *Inspection* (frequent checks against the Sprint Goal), and *Adaptation* (course-correct as soon as inspection demands it). Adaptation is the pillar that turns visibility and observation into actual change."
 
   - id: 2
     difficulty: basic
@@ -42,25 +42,25 @@ questions:
     difficulty: intermediate
     question: "The Developers are blocked because they lack access to a third-party API needed for the current Sprint. Who on the Scrum Team is primarily accountable for getting the impediment removed?"
     options:
-      - "The Product Owner — by rewriting the requirement to avoid the API."
-      - "The Scrum Master — by causing the impediment to be removed."
-      - "The external stakeholders — by extending the Sprint's deadline."
-      - "The Developers — by re-estimating the work to fit around the blocker."
+      - "The Product Owner, by rewriting the requirement to avoid the API."
+      - "The Scrum Master, by causing the impediment to be removed."
+      - "The external stakeholders, by extending the Sprint's deadline."
+      - "The Developers, by re-estimating the work to fit around the blocker."
     correct_index: 1
     option_feedback:
       0: |
-        The Product Owner can clarify value and adjust priorities, but rewriting requirements to dodge every external dependency is not their Scrum accountability. The blocker should be made visible and removed, not engineered around.
+        The Product Owner can clarify value and adjust priorities, but rewriting requirements to avoid every external dependency is not their Scrum accountability. The blocker should be made visible and removed, not worked around.
       2: |
         Sprint length is fixed once a Sprint starts. Stretching the deadline hides the impediment rather than removing it, and breaks the cadence stakeholders rely on.
       3: |
-        Developers can certainly help diagnose a blocker, but the Scrum Master is the one accountable for *causing its removal* — often by engaging people outside the team, which Developers usually cannot.
-    explanation: "**Removing impediments to the team's progress is one of the Scrum Master's core services.** The Scrum Master serves the team by causing impediments to be removed, often by working outside the team with the organization — something Developers and the Product Owner are not positioned to do alone."
+        Developers can help diagnose a blocker, but the Scrum Master is the one accountable for *causing its removal*, often by engaging people outside the team, which Developers usually cannot do.
+    explanation: "**Removing impediments to the team's progress is one of the Scrum Master's core services.** The Scrum Master serves the team by causing impediments to be removed, often by working with the wider organization outside the team. Developers and the Product Owner are not positioned to do this alone."
 
   - id: 4
     difficulty: basic
     question: "Who is accountable for ordering the Product Backlog so the team is always working on the most valuable items first?"
     options:
-      - "The Developers — they understand the technical risk of each item best."
+      - "The Developers, because they understand the technical risk of each item best."
       - "The Product Owner."
       - "The Scrum Master."
       - "A consensus vote among all stakeholders at the Sprint Review."
@@ -71,7 +71,7 @@ questions:
       2: |
         The Scrum Master facilitates Scrum and serves the team and Product Owner. That is different from owning what gets built next.
       3: |
-        Stakeholder input is valuable, but Product Backlog ordering is the accountability of one person — the Product Owner — so the team always has a single, unambiguous answer to *'what is next?'*.
+        Stakeholder input is valuable, but Product Backlog ordering is the accountability of one person (the Product Owner), so the team always has a single, unambiguous answer to *'what is next?'*.
     explanation: "**The Product Owner is the single person accountable for ordering the Product Backlog to maximize the value of the product.** Splitting that accountability across a committee, the Scrum Master, or the Developers tends to produce competing priorities and slows the team down."
 
   - id: 5
@@ -87,10 +87,10 @@ questions:
       0: |
         Scrum does not put the Scrum Master in the sign-off path for completed work. Completion is judged against the Definition of Done, not against a role's approval.
       2: |
-        A team's Definition of Done *may* include production deployment, but Scrum itself does not require it. Items can be part of the Increment without yet being released, as long as the agreed quality bar is met.
+        A team's Definition of Done *can* include production deployment, but Scrum itself does not require it. Items can be part of the Increment without yet being released, as long as the agreed quality bar is met.
       3: |
-        Demonstration is the *Sprint Review's* job. An item that has not yet met the Definition of Done is not part of the Increment in the first place — there is nothing to legitimately demonstrate.
-    explanation: "**An item belongs to the Increment only when it meets every item on the team's Definition of Done.** The Definition of Done is the team's shared checklist of quality measures — without it, *'done'* becomes negotiable and the Sprint Review loses its ability to give honest feedback on a working product."
+        Demonstration is the *Sprint Review's* job. An item that has not yet met the Definition of Done is not part of the Increment in the first place, so there is nothing to legitimately demonstrate.
+    explanation: "**An item belongs to the Increment only when it meets every item on the team's Definition of Done.** The Definition of Done is the team's shared checklist of quality measures. Without it, *'done'* becomes negotiable, and the Sprint Review cannot give honest feedback on a working product."
 
   - id: 6
     difficulty: basic
@@ -107,8 +107,8 @@ questions:
       2: |
         Demonstrating completed work to stakeholders belongs to the Sprint Review, not the Daily Scrum.
       3: |
-        Refining and estimating future Product Backlog items is *Product Backlog refinement* — an ongoing activity that happens outside the Daily Scrum.
-    explanation: "**The Daily Scrum is a 15-minute planning event for the Developers** — they inspect progress toward the Sprint Goal and produce an actionable plan for the next day of work. Anything that pulls it away from those two activities is a sign the event has been miscast."
+        Refining and estimating future Product Backlog items is *Product Backlog refinement*: an ongoing activity that happens outside the Daily Scrum.
+    explanation: "**The Daily Scrum is a 15-minute planning event for the Developers.** They inspect progress toward the Sprint Goal and produce an actionable plan for the next day of work. Anything that pulls it away from those two activities is a sign that the event is being misused."
 
   - id: 7
     difficulty: basic
@@ -126,11 +126,11 @@ questions:
         The Daily Scrum adapts the *next day's* plan toward the Sprint Goal. It is too frequent and too narrow for the cross-Sprint process improvement described here.
       2: |
         The Sprint Review inspects the *product Increment* with stakeholders. Process and collaboration improvement is the Retrospective, deliberately kept separate so the harder conversation about how the team works does not get crowded out by product feedback.
-    explanation: "**The Sprint Retrospective is the Scrum event where the team inspects its own process and commits to improvements** for the next Sprint. Scrum separates *product* inspection (Review) from *process* inspection (Retrospective) on purpose — combining them tends to drown out the process conversation, which is harder and more uncomfortable."
+    explanation: "**The Sprint Retrospective is the Scrum event where the team inspects its own process and commits to improvements** for the next Sprint. Scrum separates *product* inspection (Review) from *process* inspection (Retrospective) on purpose, because combining them tends to push aside the process conversation, which is harder and more uncomfortable."
 
   - id: 8
     difficulty: advanced
-    question: "A large enterprise adopts SAFe (Scaled Agile Framework) to coordinate dozens of teams on one product. Critics often label SAFe *'Scrum-but-for-managers'*. What is the most substantive critique their label points at?"
+    question: "A large enterprise adopts SAFe (Scaled Agile Framework) to coordinate dozens of teams on one product. Some critics call SAFe *'Scrum-but-for-managers'*. What is the most substantive critique their label points at?"
     options:
       - "SAFe replaces working software with documentation as the primary measure of progress."
       - "SAFe trades team autonomy for heavy cross-team planning and synchronization."
@@ -141,10 +141,10 @@ questions:
       0: |
         SAFe still produces working software each Program Increment; documentation is not its primary progress measure. The critique is about *how* the work gets coordinated, not what gets shipped.
       2: |
-        Team-level retrospectives still exist in SAFe (Iteration Retrospectives). The critique is not that improvement is forbidden but that overall direction is set further from the team.
+        Team-level retrospectives still exist in SAFe (Iteration Retrospectives). The critique is that overall direction is set further from the team; improvement is not forbidden.
       3: |
         Developers do not become managers in SAFe. The concern is the *amount* of planning and synchronization, not a change in individual job titles.
-    explanation: "**SAFe trades team autonomy for cross-team predictability — that is the trade-off the *'Scrum-but-for-managers'* label is pointing at.** SAFe's Program Increment planning, fixed cadences, and Agile Release Train ceremonies do produce alignment across many teams, but they also compress local decision-making in ways Scrum's self-management principle is designed to protect. Whether the trade is worth it depends on how tightly coupled the teams actually are."
+    explanation: "**SAFe trades team autonomy for cross-team predictability. That trade-off is what the *'Scrum-but-for-managers'* label points at.** SAFe's Program Increment planning, fixed cadences, and Agile Release Train ceremonies do produce alignment across many teams, but they also reduce the decisions each team makes for itself, which Scrum's self-management principle is designed to protect. Whether the trade is worth it depends on how tightly coupled the teams actually are."
 
   - id: 9
     difficulty: basic
@@ -173,23 +173,23 @@ questions:
       4: |
         Cross-functionality is a property of the *Scrum Team* (the team holds all skills needed to ship), not a pillar of the empirical *process*.
       5: |
-        Commitment is one of Scrum's five *values* (Commitment, Focus, Openness, Respect, Courage). Values and pillars are deliberately separated — the values guide behavior, the pillars structure the empirical process.
+        Commitment is one of Scrum's five *values* (Commitment, Focus, Openness, Respect, Courage). Values and pillars are deliberately separate. The values guide behavior; the pillars structure the empirical process.
     explanation: "**Scrum's empirical process rests on three pillars: Transparency, Inspection, and Adaptation.** Transparency makes the work visible to everyone responsible; Inspection means checking progress against the Sprint Goal frequently; Adaptation means changing course as soon as inspection reveals the current direction is unacceptable. Remove any one and the empirical loop breaks."
 
   - id: 10
     difficulty: intermediate
     question: "What is the **Sprint Review** primarily for, and how is it different from the Sprint Retrospective?"
     options:
-      - "Inspecting the Increment with stakeholders and adapting the Product Backlog — distinct from the Retrospective, which inspects the team's process."
-      - "Inspecting the team's internal collaboration and committing to a process improvement — the same purpose as the Retrospective, with stakeholders present."
-      - "Demonstrating slides about what the team plans to build next Sprint — distinct from the Retrospective, which reviews completed work."
-      - "Approving Developers' time-off and managing personnel issues — distinct from the Retrospective, which is purely about engineering practices."
+      - "Inspecting the Increment with stakeholders and adapting the Product Backlog (distinct from the Retrospective, which inspects the team's process)."
+      - "Inspecting the team's internal collaboration and committing to a process improvement (the same purpose as the Retrospective, with stakeholders present)."
+      - "Demonstrating slides about what the team plans to build next Sprint (distinct from the Retrospective, which reviews completed work)."
+      - "Approving Developers' time-off and managing personnel issues (distinct from the Retrospective, which is purely about engineering practices)."
     correct_index: 0
     option_feedback:
       1: |
         Stakeholders are deliberately absent from the Retrospective so the team can speak openly about its own process. Merging the two events crowds out the harder process conversation and signals that team-internal issues are stakeholder business.
       2: |
-        A Sprint Review is not a slide deck about future plans — it is a working session built around the *actual Increment* the Sprint produced. Demos that replace the Increment with slides usually mean the team did not produce a real Increment.
+        A Sprint Review is not a slide deck about future plans. It is a working session built around the *actual Increment* the Sprint produced. Demos that replace the Increment with slides usually mean the team did not produce a real Increment.
       3: |
         No Scrum event is a personnel-management meeting. Scrum has no manager role at all; people-management decisions sit outside the framework.
-    explanation: "**The Sprint Review inspects the *product Increment* with stakeholders and uses their feedback to adapt the Product Backlog; the Sprint Retrospective inspects the *team's process* and commits to a process improvement.** Review asks *'are we building the right thing?'* — a product question, with stakeholders in the room; Retrospective asks *'are we building it the right way?'* — a process question, behind closed doors."
+    explanation: "**The Sprint Review inspects the *product Increment* with stakeholders and uses their feedback to adapt the Product Backlog; the Sprint Retrospective inspects the *team's process* and commits to a process improvement.** The Review asks *'are we building the right thing?'*, a product question, with stakeholders in the room. The Retrospective asks *'are we building it the right way?'*, a process question, discussed within the Scrum Team only."

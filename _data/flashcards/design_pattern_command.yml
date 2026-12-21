@@ -12,15 +12,15 @@ cards:
     difficulty: basic
     question: "What are the core roles in the Command pattern?"
     answer: "Command, ConcreteCommand, Invoker, Receiver, and Client."
-    explanation: "The Client typically builds a ConcreteCommand with a Receiver. The Invoker stores and executes the Command. GoF also permits a command to perform its own work without a separate Receiver."
+    explanation: "The Client typically builds a ConcreteCommand with a Receiver. The Invoker stores and executes the Command. The Gang of Four (GoF) book also permits a command to perform its own work without a separate Receiver."
 
   - id: 3
     hint: >-
       Add two new actions to the current dispatcher, then ask for one action to be queued for later. Which existing code would need to change?
     difficulty: intermediate
-    question: "When does Refactoring to Patterns recommend moving from a conditional dispatcher to Command?"
-    answer: "When the dispatcher is bloated or needs runtime flexibility that hard-coded branches cannot provide."
-    explanation: "A small stable conditional can stay simple. Command earns its keep when actions need to be added, removed, configured, queued, logged, or tested independently."
+    question: "When does the book *Refactoring to Patterns* recommend moving from a conditional dispatcher to Command?"
+    answer: "When the dispatcher has grown too large or needs runtime flexibility that hard-coded branches cannot provide."
+    explanation: "A small stable conditional can stay simple. Command is worth its extra classes when actions need to be added, removed, configured, queued, logged, or tested independently."
 
   - id: 4
     hint: >-
@@ -28,7 +28,7 @@ cards:
     difficulty: intermediate
     question: "How does the Command design pattern support undo?"
     answer: "Each command stores enough information to reverse its own effect, either by calling an inverse operation or restoring previous state."
-    explanation: "Undo is not automatic. A value-setting command saves the prior value; simply calling the opposite operation may not restore it. Multi-step history needs a separate record for each execution."
+    explanation: "Undo is not automatic. A value-setting command saves the prior value; simply calling the opposite operation might not restore it. Multi-step history needs a separate record for each execution."
 
   - id: 5
     difficulty: basic
@@ -74,10 +74,10 @@ cards:
     difficulty: intermediate
     question: "What is the constructor-argument style of the Command pattern?"
     answer: "The command receives its receiver and request data when it is created."
-    explanation: "This can make deferred execution simpler. Durable queues also need serializable data and stable receiver identifiers; retries need a policy that prevents duplicate effects."
+    explanation: "This can make deferred execution simpler. Durable queues (queues that survive a restart) also need serializable data and stable receiver identifiers; retries need a policy that prevents duplicate effects."
 
   - id: 12
     difficulty: basic
     question: "What is the main cost of the Command pattern?"
-    answer: "Extra indirection and extra types around what may otherwise be a simple method call."
-    explanation: "Command is a strong fit when request lifecycle matters. If no queuing, undo, logging, runtime configuration, or extension pressure exists, simpler code may be better."
+    answer: "Extra indirection and extra types around what could otherwise be a simple method call."
+    explanation: "Command is a strong fit when the lifecycle of a request matters. If the code needs no queuing, undo, logging, runtime configuration, or new kinds of actions, simpler code might be better."

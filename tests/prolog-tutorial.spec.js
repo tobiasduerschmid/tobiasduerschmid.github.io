@@ -131,7 +131,7 @@ for (const id of COURSES) {
 
     test('print views include every lesson and keep code solutions instructor-only', async ({ page }) => {
       await page.goto(`/SEBook/tools/${id}-tutorial/print`);
-      await expect(page).toHaveTitle(`${config.title} — Print View`);
+      await expect(page).toHaveTitle(`${config.title} (Print View)`);
       for (const step of config.steps) {
         await expect(page.getByRole('heading', { name: new RegExp(step.title) })).toBeVisible();
         await expect(page.getByRole('heading', { name: step.quiz.title, exact: true })).toBeVisible();

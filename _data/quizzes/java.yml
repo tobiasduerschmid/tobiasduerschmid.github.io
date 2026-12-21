@@ -1,5 +1,5 @@
 title: "Java Concepts Quiz"
-description: "Test your deeper understanding of Java's type system, OOP model, and design idioms. Covers false friends with C++/Python, encapsulation vs information hiding, generics, collections, and exception handling. Includes Parsons problems, technique-selection questions, and spaced interleaving across all concepts."
+description: "Test your deeper understanding of Java's type system, object-oriented programming (OOP) model, and design idioms. Covers false friends with C++ and Python (features that look the same but behave differently), encapsulation versus information hiding, generics, collections, and exception handling. Includes code-ordering (Parsons) problems, questions that ask you to choose the right technique, and questions that mix all concepts."
 active: true
 questions:
 
@@ -17,7 +17,7 @@ questions:
       - "true, true"
       - "false, true"
       - "false, false"
-      - "true, false — == uses the interned pool so it's true, but equals() checks identity"
+      - "true, false (`==` uses the interned pool, but `equals()` checks identity)"
     correct_index: 1
     option_feedback:
       0: |
@@ -29,7 +29,7 @@ questions:
       3: |
         `==` compares references for objects; it does not use string interning to make two explicit `new
         String(...)` objects equal. `.equals()` is the content comparison.
-    explanation: "`new String(\"hello\")` forces a fresh heap object each time, bypassing the string intern pool. So `a` and `b` are different objects: `==` compares references and returns `false`, while `.equals()` compares character content and returns `true`. Never compare strings with `==` — always use `.equals()`."
+    explanation: "`new String(\"hello\")` forces a fresh heap object each time, bypassing the string intern pool. Therefore, `a` and `b` are different objects: `==` compares references and returns `false`, while `.equals()` compares character content and returns `true`. Never compare strings with `==`; always use `.equals()`."
 
   - id: 2
     difficulty: advanced
@@ -42,11 +42,11 @@ questions:
       System.out.println(x.equals(y));
       ```
     options:
-        ["true, true — autoboxing always reuses the same object","The first line may be true or false; the second is always true","Compile error — == cannot be applied to Integer","true, false — == compares values for boxed integers"]
+        ["true, true, because autoboxing always reuses the same object","The first line can be true or false; the second is always true","Compile error, because == cannot be applied to Integer","true, false, because == compares values for boxed integers"]
     correct_index: 1
     option_feedback:
         {"0":"Java guarantees caching for -128 through 127 and permits additional cached values; 200 is not guaranteed to share an object.","2":"Both operands are Integer references, so == is legal and compares identity.","3":"Both wrappers contain 200, so equals returns true regardless of object identity."}
-    explanation: "Java guarantees cached Integer values from -128 to 127 and allows a wider cache. Autoboxed 200 values may therefore share an object or be distinct. The first output depends on that cache; x.equals(y) is true in either case. Use equals for numeric value equality between wrappers."
+    explanation: "Java guarantees cached Integer values from -128 to 127 and allows a wider cache. Therefore, autoboxed 200 values might share an object or be distinct objects. The first output depends on that cache; `x.equals(y)` is true in either case. Use `equals` for numeric value equality between wrappers."
 
   - id: 3
     difficulty: intermediate
@@ -57,10 +57,10 @@ questions:
       int n = count;
       ```
     options:
-      - "n is assigned 0 — the default value for int"
-      - "NullPointerException — auto-unboxing calls `.intValue()` on null"
-      - "Compile error — you cannot assign Integer to int"
-      - "n is assigned -1 — Java uses -1 as a null sentinel for int"
+      - "`n` is assigned `0`, the default value for `int`"
+      - "`NullPointerException`, because auto-unboxing calls `.intValue()` on `null`"
+      - "Compile error, because you cannot assign `Integer` to `int`"
+      - "`n` is assigned `-1`, because Java uses `-1` as a null sentinel for `int`"
     correct_index: 1
     option_feedback:
       0: |
@@ -72,12 +72,12 @@ questions:
       3: |
         Java has no `-1` null sentinel for primitive `int`. The unboxing operation throws before any
         primitive value can be assigned.
-    explanation: "Auto-unboxing is syntactic sugar for `.intValue()`, so assigning a `null` `Integer` to an `int` calls `.intValue()` on `null` and throws `NullPointerException`. This is a common production bug: it works in testing with small non-null values and explodes when a database returns null. Always check for null before unboxing."
+    explanation: "Auto-unboxing is syntactic sugar for `.intValue()`, so assigning a `null` `Integer` to an `int` calls `.intValue()` on `null` and throws `NullPointerException`. This is a common production bug: it works in testing with small non-null values and fails when a database returns null. Always check for null before unboxing."
 
   - id: 4
     difficulty: advanced
     question: |
-      A teammate writes this Java code in a hot loop:
+      A teammate writes this Java code in a hot loop (a loop that runs very often):
       ```java
       Integer sum = 0;
       for (int i = 0; i < 1_000_000; i++) {
@@ -86,11 +86,11 @@ questions:
       ```
       You suggest changing `Integer sum` to `int sum`. What is the precise reason?
     options:
-        ["There is never any difference because the JIT always eliminates boxing","Each update unboxes and reboxes; int avoids that work and potential allocations","Integer is 64-bit but int is 32-bit","Integer does not support the += compound operator"]
+        ["There is never any difference because the just-in-time (JIT) compiler always eliminates boxing","Each update unboxes and reboxes; int avoids that work and potential allocations","Integer is 64-bit but int is 32-bit","Integer does not support the += compound operator"]
     correct_index: 1
     option_feedback:
       0: |
-        The JIT may optimize some cases, but relying on it hides the real cost model. `Integer`
+        The JIT compiler can optimize some cases, but relying on it hides the real cost model. `Integer`
         arithmetic can create boxing and unboxing overhead that primitive `int` avoids.
       2: |
         `Integer` wraps a 32-bit `int`, not a 64-bit value. The performance issue is boxing, not integer
@@ -98,28 +98,28 @@ questions:
       3: |
         The compound operator is legal with `Integer` because Java unboxes and reboxes. That automatic
         conversion is exactly the cost being avoided.
-    explanation: "On an Integer, sum += i performs the equivalent of sum = Integer.valueOf(sum.intValue() + i). Primitive int avoids those boxing conversions and potential allocations. Caching and JIT optimization mean there is no fixed allocation count; measure performance in context."
+    explanation: "On an `Integer`, `sum += i` performs the equivalent of `sum = Integer.valueOf(sum.intValue() + i)`. Primitive `int` avoids those boxing conversions and potential allocations. Caching and JIT optimization mean there is no fixed allocation count; measure performance in context."
 
   - id: 5
     difficulty: advanced
     question: "In Java, what is the default access level when no access modifier is specified on a field or method?"
     options:
-      - "private — only accessible within the class (same as C++ class default)"
-      - "package-private — accessible to any class in the same package"
-      - "public — accessible from anywhere"
-      - "protected — accessible to subclasses and the same package"
+      - "private: only accessible within the class (same as the C++ class default)"
+      - "package-private: accessible to any class in the same package"
+      - "public: accessible from anywhere"
+      - "protected: accessible to subclasses and the same package"
     correct_index: 1
     option_feedback:
       0: |
         `private` is the default in a C++ `class`, not in Java. Java's no-modifier access is
-        package-private — wider than `private`.
+        package-private, which is wider than `private`.
       2: |
         Java does not make unmarked members public. Public access requires the explicit `public`
         modifier.
       3: |
         Protected access includes subclasses and package access, but default Java access is
         package-private only.
-    explanation: "Java's default (no modifier) is package-private — any class in the same package can read or write the member. This is a false friend from C++, where the default in a `class` is `private`, and a common source of accidental data exposure on transition. Always be explicit with Java access modifiers."
+    explanation: "Java's default (no modifier) is package-private, so any class in the same package can read or write the member. This is a false friend (same look, different meaning) from C++, where the default in a `class` is `private`, and a common source of accidental data exposure for programmers who move from C++ to Java. Always be explicit with Java access modifiers."
 
   - id: 6
     difficulty: advanced
@@ -130,10 +130,10 @@ questions:
       ```
       All fields are `private`. Has information hiding (Parnas) been achieved?
     options:
-      - "Yes — the field is `private`, so the internal representation is fully hidden"
-      - "No — the return type `ArrayList<Integer>` leaks the storage decision."
-      - "Yes — information hiding and encapsulation are the same concept"
-      - "Partially — the ArrayList is hidden, but the Integer type is exposed"
+      - "Yes, because the field is `private`, which fully hides the internal representation"
+      - "No, because the return type `ArrayList<Integer>` leaks the storage decision"
+      - "Yes, because information hiding and encapsulation are the same concept"
+      - "Partially, because the ArrayList is hidden, but the Integer type is exposed"
     correct_index: 1
     option_feedback:
       0: |
@@ -145,17 +145,17 @@ questions:
       3: |
         The `ArrayList` itself is not hidden when it appears in the method signature. Callers can now
         depend on list-specific behavior.
-    explanation: "Encapsulation (private fields) and information hiding are orthogonal: the field is encapsulated, but the return type `ArrayList<Integer>` leaks the *secret* — the storage choice — through the public API, so switching to `int[]` or a database breaks every caller. A properly hidden design exposes behavior instead — `getAverage()`, `getLetterGrade(int score)`, `formatReport()` — so callers never see how scores are stored."
+    explanation: "Encapsulation (private fields) and information hiding are orthogonal (one can exist without the other). The field is encapsulated, but the return type `ArrayList<Integer>` leaks the *secret* (the storage choice) through the public API, so switching to `int[]` or a database breaks every caller. A properly hidden design exposes behavior instead (`getAverage()`, `getLetterGrade(int score)`, `formatReport()`), so callers never see how scores are stored."
 
   - id: 7
     difficulty: intermediate
     question: |
       `Dog`, `Car`, and `Printer` each need a `serialize()` method. They share no fields or common behavior. Which Java construct is the right fit?
     options:
-      - "An abstract class `Serializable` that all three extend — abstract classes define shared contracts"
-      - "An interface `Serializable` that all three implement — unrelated classes share a contract, not state"
-      - "A concrete base class `Serializable` with a default serialize() body that each class can override"
-      - "Generics — `class Serializable<T>` allows serialize() to be parameterized"
+      - "An abstract class `Serializable` that all three extend, because abstract classes define shared contracts"
+      - "An interface `Serializable` that all three implement, because unrelated classes share a contract, not state"
+      - "A concrete base class `Serializable` with a default `serialize()` body that each class can override"
+      - "Generics, because `class Serializable<T>` allows `serialize()` to be parameterized"
     correct_index: 1
     option_feedback:
       0: |
@@ -167,7 +167,7 @@ questions:
       3: |
         Generics parameterize types; they do not by themselves define a shared method contract for
         unrelated classes.
-    explanation: "Interfaces define a contract for unrelated classes that share behavior but no state — exactly the case for `Dog`, `Car`, and `Printer`, using a custom interface declaring `serialize()`. Java's `java.io.Serializable` is a marker interface and declares no such method. An abstract class fits only when related classes also share fields and concrete methods; if these three shared, say, a `createdAt` field and a `log()` implementation, an abstract class would be appropriate."
+    explanation: "Interfaces define a contract for unrelated classes that share behavior but no state. That is exactly the case for `Dog`, `Car`, and `Printer`, using a custom interface that declares `serialize()`. Java's own `java.io.Serializable` is a marker interface (an interface without methods), so it declares no such method. An abstract class fits only when related classes also share fields and concrete methods; if these three shared, say, a `createdAt` field and a `log()` implementation, an abstract class would be appropriate."
 
   - id: 8
     difficulty: advanced
@@ -176,7 +176,7 @@ questions:
       - "ArrayList only supports String and Object types"
       - "Type erasure requires type parameters to be reference types"
       - "You need to import `java.util.primitives` to use int with generics"
-      - "ArrayList<int> is valid — it is equivalent to ArrayList<Integer>"
+      - "ArrayList<int> is valid, because it is equivalent to ArrayList<Integer>"
     correct_index: 1
     option_feedback:
       0: |
@@ -188,7 +188,7 @@ questions:
       3: |
         Java does not silently rewrite `ArrayList<int>` into `ArrayList<Integer>`. The source type
         argument must already be a reference type.
-    explanation: "C++ templates generate separate code per instantiation, so `vector<int>` and `vector<string>` are distinct compiled types. Java instead uses type erasure: there is **one** compiled `ArrayList` class and type parameters become `Object` after compilation. Since `int` is not an `Object` subtype it cannot be a type parameter — wrap it with `Integer`, and autoboxing handles the conversion."
+    explanation: "C++ templates generate separate code per instantiation, so `vector<int>` and `vector<string>` are distinct compiled types. Java instead uses type erasure: there is **one** compiled `ArrayList` class and type parameters become `Object` after compilation. Because `int` is not an `Object` subtype, it cannot be a type parameter. Wrap it with `Integer`, and autoboxing handles the conversion."
 
   - id: 9
     difficulty: advanced
@@ -200,10 +200,10 @@ questions:
       }
       ```
     options:
-      - "instanceof requires an interface, not a class"
+      - "`instanceof` requires an interface, not a class"
       - "Type erasure makes `List<String>` and `List<Integer>` indistinguishable"
-      - "You need a cast before using instanceof on a generic type"
-      - "instanceof doesn't work on interface types like List"
+      - "You need a cast before using `instanceof` on a generic type"
+      - "`instanceof` doesn't work on interface types like `List`"
     correct_index: 1
     option_feedback:
       0: |
@@ -215,7 +215,7 @@ questions:
       3: |
         `instanceof List<?>` is valid. The issue is asking about the erased element type, not checking
         an interface.
-    explanation: "After type erasure the JVM cannot distinguish `List<String>` from `List<Integer>` — both are just `List` — so `instanceof List<String>` is an unsound check the compiler rejects. You can write `instanceof List<?>` (unbounded wildcard) to test whether something is *any* list, but you lose the element-type information."
+    explanation: "After type erasure, the Java Virtual Machine (JVM) cannot distinguish `List<String>` from `List<Integer>` (both are just `List`), so `instanceof List<String>` is an unsound check that the compiler rejects. You can write `instanceof List<?>` (unbounded wildcard) to test whether something is *any* list, but you lose the element-type information."
 
   - id: 10
     difficulty: intermediate
@@ -253,9 +253,9 @@ questions:
       ```
     options:
       - "HashMap does not support String keys"
-      - "NullPointerException — `get()` returns `null` and unboxing `null` to `int` throws"
-      - "Compile error — `get()` returns `Object`, which cannot be assigned to `int`"
-      - "Nothing — the default value `0` is returned for missing keys"
+      - "NullPointerException, because `get()` returns `null`, and unboxing `null` to `int` throws"
+      - "Compile error, because `get()` returns `Object`, which cannot be assigned to `int`"
+      - "Nothing, because the default value `0` is returned for missing keys"
     correct_index: 1
     option_feedback:
       0: |
@@ -273,9 +273,9 @@ questions:
     difficulty: basic
     question: "Which exceptions does the Java compiler force you to explicitly catch or declare with `throws`?"
     options:
-      - "All exceptions — Java always enforces handling"
-      - "Checked exceptions — `Exception` subclasses outside `RuntimeException`"
-      - "Unchecked exceptions — `RuntimeException` and its subclasses (e.g., `NullPointerException`)"
+      - "All exceptions, because Java always enforces handling"
+      - "Checked exceptions: `Exception` subclasses outside `RuntimeException`"
+      - "Unchecked exceptions: `RuntimeException` and its subclasses (e.g., `NullPointerException`)"
       - "Only exceptions you define yourself"
     correct_index: 1
     option_feedback:
@@ -288,15 +288,15 @@ questions:
       3: |
         Compiler enforcement is based on exception type hierarchy, not whether the exception was
         user-defined.
-    explanation: "The compiler enforces only checked exceptions — subclasses of `Exception` excluding `RuntimeException` (`IOException`, `SQLException`). These model **recoverable external failures** the caller must decide how to handle. Unchecked exceptions (`NullPointerException`, `IllegalArgumentException`) model **programming errors** that shouldn't occur if the code is correct, so the compiler doesn't force handling."
+    explanation: "The compiler enforces only checked exceptions: subclasses of `Exception` excluding `RuntimeException` (e.g., `IOException` and `SQLException`). These model **recoverable external failures** the caller must decide how to handle. Unchecked exceptions (`NullPointerException`, `IllegalArgumentException`) model **programming errors** that shouldn't occur if the code is correct, so the compiler doesn't force handling."
 
   - id: 13
     difficulty: advanced
     question: |
       In Java 17, where must `super(args)` appear, and what happens if you omit it?
     options:
-      - "Anywhere in the constructor — Java inserts it last if omitted"
-      - "First statement; Java implicitly inserts `super()` if omitted, failing without a no-arg parent."
+      - "Anywhere in the constructor; Java inserts it last if omitted"
+      - "First statement; if omitted, Java inserts `super()`, which needs a no-arg parent constructor"
       - "After field initializations (`this.field = value`) so the parent doesn't overwrite them"
       - "`super()` is optional and only needed if you want to pass arguments to the parent"
     correct_index: 1
@@ -322,10 +322,10 @@ questions:
       ```
       `Vehicle` is abstract with abstract `describe()`. `Car` overrides it. Which `describe()` runs?
     options:
-      - "`Vehicle.describe()` — the reference type is `Vehicle`, so the compiler uses Vehicle's version"
-      - "`Car.describe()` — Java's dynamic dispatch uses the runtime type, not the reference type"
-      - "Compile error — you cannot call an abstract method through a reference"
-      - "A `ClassCastException` at runtime — the abstract method cannot be invoked"
+      - "`Vehicle.describe()`, since the reference type is `Vehicle` and the compiler uses Vehicle's version"
+      - "`Car.describe()`, because Java's dynamic dispatch uses the runtime type, not the reference type"
+      - "Compile error, because you cannot call an abstract method through a reference"
+      - "A `ClassCastException` at runtime, because the abstract method cannot be invoked"
     correct_index: 1
     option_feedback:
       0: |
@@ -337,7 +337,7 @@ questions:
       3: |
         No cast is needed to dispatch an overridden method. Dynamic dispatch is the normal Java method
         call behavior.
-    explanation: "Java methods are **virtual by default** — unlike C++, which needs the `virtual` keyword — so the JVM dispatches on the actual object type (`Car`) at runtime, not the declared reference type (`Vehicle`). That is polymorphism: one line, `v.describe()`, calls the right implementation for each object in a heterogeneous collection. `@Override` confirms the intent at compile time."
+    explanation: "Java methods are **virtual by default** (unlike C++, which needs the `virtual` keyword), so the JVM dispatches on the actual object type (`Car`) at runtime, not the declared reference type (`Vehicle`). That is polymorphism: one line, `v.describe()`, calls the right implementation for each object in a heterogeneous collection. `@Override` confirms the intent at compile time."
 
   - id: 15
     difficulty: advanced
@@ -391,7 +391,7 @@ questions:
       - "public class Circle extends Shape {"
       - "public abstract class Shape {"
       - "    double getArea() { return 0; }  // default implementation"
-    explanation: "A class uses `implements` for an interface (`extends` is for class inheritance), interface methods are signatures with no body, and the class must provide all of them. `@Override` is optional but recommended — the compiler verifies a real method is being overridden, catching typos. The abstract-class distractor compiles but is wrong for a pure contract with no shared state."
+    explanation: "A class uses `implements` for an interface (`extends` is for class inheritance), interface methods are signatures with no body, and the class must provide all of them. `@Override` is optional but recommended, because the compiler then verifies that a real method is being overridden and catches typos. The abstract-class distractor compiles but is wrong for a pure contract with no shared state."
 
   - id: 17
     difficulty: advanced
@@ -418,7 +418,7 @@ questions:
     distractors:
       - "class InsufficientFundsException extends RuntimeException {"
       - "public boolean withdraw(double amount) {"
-    explanation: "A checked exception extends `Exception` (not `RuntimeException`), and the method's `throws` declaration is mandatory — callers that neither catch nor re-throw it won't compile. The `RuntimeException` distractor would make it unchecked, removing that enforcement. Omitting `throws` is itself a compile error once the body contains `throw new InsufficientFundsException(...)`."
+    explanation: "A checked exception extends `Exception` (not `RuntimeException`), and the method's `throws` declaration is mandatory. Callers that neither catch nor re-throw it won't compile. The `RuntimeException` distractor would make it unchecked, removing that enforcement. Omitting `throws` is itself a compile error once the body contains `throw new InsufficientFundsException(...)`."
 
   - id: 18
     difficulty: expert
@@ -431,8 +431,8 @@ questions:
         Exposing `getStudents()` leaks the storage decision and makes duplicate prevention a caller
         problem. It also gives `List` lookup costs.
       2: |
-        A `HashMap` may support lookup, but public fields destroy the information-hiding requirement and
-        expose representation directly.
+        A `HashMap` does support fast lookup, but public fields violate the information-hiding requirement
+        and expose the representation directly.
       3: |
         Returning the full `ArrayList` makes callers depend on the internal collection and gives linear
         lookup plus manual duplicate checks.

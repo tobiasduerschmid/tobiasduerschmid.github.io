@@ -8,15 +8,15 @@ static_uml: true
 
 Several unrelated websites suddenly return an error page. Their shared infrastructure is Cloudflare. You join the investigation with a symptom, competing explanations, and a need to restore service. **Which observation should you collect next, and what would it actually establish?**
 
-This chapter follows Cloudflare's **2 July 2019 outage**. You will choose investigative actions, predict diagram states, explain a performance failure, and challenge a proposed repair. Familiarity with conditions, repeated work, and software tests is sufficient. Networking, regular-expression syntax, and experience responding to outages are not prerequisites.
+This chapter follows Cloudflare's **2 July 2019 outage**. You will choose investigative actions, predict diagram states, explain a performance failure, and challenge a proposed repair. Familiarity with conditions, loops, and software tests is sufficient. Networking, regular-expression syntax, and experience responding to outages are not prerequisites.
 
 ## The system you are investigating
 
-**Cloudflare** provides infrastructure that handles traffic for many websites. When a visitor opens a page, the browser sends a **request** asking a server for a resource. For a website using Cloudflare's proxy, that request reaches Cloudflare before it may reach the website's own server, called the **origin**. The response returns through the service to the visitor. A fault in shared infrastructure can therefore affect otherwise unrelated websites.
+**Cloudflare** provides infrastructure that handles traffic for many websites. When a visitor opens a page, the browser sends a **request** asking a server for a resource. For a website using Cloudflare's proxy, that request first reaches Cloudflare, which might then pass it on to the website's own server, called the **origin**. The response returns through the service to the visitor. A fault in shared infrastructure can therefore affect otherwise unrelated websites.
 
 A **web application firewall (WAF)** examines requests for patterns associated with attacks. A **rule** specifies what to inspect and how to respond. Evaluating the rule and acting on its result are separate operations. A **regular expression**, or **regex**, describes a text pattern; a **matcher** is the program that decides whether supplied text fits it. You can reason about the matcher's work without reading the pattern's syntax.
 
-A **CPU**, the central processing unit, performs computation. A service has finite processing capacity. If one operation occupies that capacity for too long, other requests can wait or fail even while the computer keeps executing instructions. **502 Bad Gateway** is a response indicating that a gateway could not obtain a usable upstream response. It is a symptom, not an identification of the defective component.
+A **CPU**, the central processing unit, performs computation. A service has finite processing capacity. If one operation occupies that capacity for too long, other requests can wait or fail even while the computer keeps executing instructions. **502 Bad Gateway** is a response indicating that a gateway could not obtain a usable response from the server behind it (the upstream server). It is a symptom, not an identification of the defective component.
 
 The diagrams distinguish the **request path**, where a visitor's request is processed, from the **deployment path**, where a changed rule reaches the machines processing future requests. Boxes represent responsibilities; they are not recovered source-code classes. Cloudflare's earlier architecture account describes rules compiled into Lua programs and evaluated during request processing {% cite GrahamCumming2013CloudflareLua %}.
 
@@ -42,13 +42,13 @@ The following milestones use **Coordinated Universal Time (UTC) on 2 July 2019**
 | 13:37 | Build and tests passed. |
 | 13:42 | Rule rollout began. |
 | 13:45 | First synthetic-test alert. |
-| 14:00 | CPU observations, strace, and logs implicated the WAF. |
+| 14:00 | CPU observations, strace (a Linux tool that traces system calls), and logs implicated the WAF. |
 | 14:02 | Global WAF termination proposed. |
 | 14:07 | WAF terminated globally. |
 | 14:09 | Traffic and CPU recovered. |
 | 14:52 | WAF re-enabled after isolated causal and rollback checks. |
 
-The existing tests covered matching and nonmatching requests, but not runaway CPU consumption. A CPU safeguard had been removed. Global rule distribution enlarged the impact; recovery-system access was obstructed. Restoration checks used a subset of traffic in one city, excluding paying customers. Other protections continued during WAF termination {% cite GrahamCumming2019CloudflareDetails %}.
+The existing tests covered matching and nonmatching requests, but not runaway CPU consumption. A CPU safeguard had been removed. Distributing the rule to all locations at once enlarged the impact, and access to the systems needed for recovery was obstructed. Restoration checks used a subset of traffic in one city, excluding paying customers. Other protections continued during WAF termination {% cite GrahamCumming2019CloudflareDetails %}.
 
 ## What the system diagrams explain
 
@@ -64,15 +64,15 @@ A state diagram answers a different question: what condition permits the next tr
 
 The result can be logically correct while the amount of work is unacceptable. This is not necessarily an infinite loop, a corrupted value, or a mistaken Boolean answer. For a service, correct behavior also requires acceptable resource use and progress. State that requirement before calling an execution faulty; high CPU use alone is not proof of a defect.
 
-Davis's analysis of the complete published expression identifies overlapping repetitions and input-dependent growth. Under the analyzed backtracking model, its worst case is quartic for full matches and quintic for partial matches; other inputs yield weaker quadratic behavior. The exact input requests responsible for the outage are not established by that analysis. **Superlinear** means the work can grow faster than input length; it is the useful introductory description here {% cite Davis2020RegexDissertation %}.
+Davis's analysis of the complete published expression identifies overlapping repetitions and input-dependent growth. Under the analyzed backtracking model, its worst case is quartic (the work grows with the fourth power of the input length) for full matches and quintic (fifth power) for partial matches; other inputs yield weaker quadratic (second power) behavior. The exact input requests responsible for the outage are not established by that analysis. **Superlinear** means the work can grow faster than input length; it is the useful introductory description here {% cite Davis2020RegexDissertation %}.
 
-The adventure's small allocation trace exposes a mechanism. Its tokens, order, and work units are a teaching model, not captured production instructions. Reducing an example can preserve the relevant failure while changing its complete language or asymptotic complexity. Explain what the model preserves before generalizing from it.
+The narration's small allocation trace exposes a mechanism. Its tokens, order, and work units are a teaching model, not captured production instructions. A reduced example can preserve the relevant failure even though it matches a different set of strings or has a different growth rate (asymptotic complexity). Explain what the model preserves before generalizing from it.
 
 ## From symptom to diagnosis
 
 A CPU observation can identify where to investigate. A recent change gives a candidate cause. Neither alone explains why the behavior violates a requirement. A useful diagnosis connects **cause and incorrectness**: identify how the candidate produces excessive work, and which service obligation that work defeats.
 
-The adventure uses [The Debugging Book's terminology](https://www.debuggingbook.org/html/Intro_Debugging.html). The parent [Debugging chapter](/SEBook/development_practices/debugging.html#fault-error-failure) uses another common convention:
+The narration uses [The Debugging Book's terminology](https://www.debuggingbook.org/html/Intro_Debugging.html). The parent [Debugging chapter](/SEBook/development_practices/debugging.html#fault-error-failure) uses another common convention:
 
 | What is wrong? | Parent chapter | This case and The Debugging Book |
 |---|---|---|
@@ -90,9 +90,9 @@ System boundaries matter. A gateway can correctly generate an error response whi
 
 **Containment** limits current damage. **Restoration** returns a required function. A **repair** changes the condition responsible for failure. Preventive measures reduce recurrence or its impact. These can require different actions and different evidence.
 
-The postmortem marked CPU-protection restoration and inspection of 3,868 rules complete. Performance profiling, engine migration, and staged deployment appeared among further actions; their publication-time status must remain distinct from subsequent completion {% cite GrahamCumming2019CloudflareDetails %}.
+The postmortem marked CPU-protection restoration and inspection of 3,868 rules complete. Performance profiling, engine migration, and staged deployment were listed as further actions. At the time of publication these were plans, so do not read them as completed work {% cite GrahamCumming2019CloudflareDetails %}.
 
-A 2020 engineering report confirms that Cloudflare migrated in July 2019 from PCRE (Perl Compatible Regular Expressions) to an engine inspired by RE2. RE2 is a matching engine designed to avoid the backtracking cost problem for its supported patterns. High-percentile execution-time outliers decreased; edge CPU consumption did not measurably change. Its separate 40% optimization is not the measured benefit of that migration alone {% cite DeMoura2020WAF %}.
+A 2020 engineering report confirms that Cloudflare migrated in July 2019 from PCRE (Perl Compatible Regular Expressions) to an engine inspired by RE2. RE2 is a matching engine designed to avoid the backtracking cost problem for its supported patterns. High-percentile execution-time outliers decreased; edge CPU consumption did not measurably change. The report's separate 40% optimization is not the measured benefit of that migration alone {% cite DeMoura2020WAF %}.
 
 ## What would convince you a repair works?
 
@@ -100,11 +100,11 @@ Use two independent **oracles**, meaning criteria for deciding whether a result 
 
 Test the original failure, nearby inputs, ordinary successful use, and the target runtime. State engine version, matching operation, relevant options, and input assumptions. A small bounded experiment supports a narrow claim; it cannot establish the correctness of an entire protection system.
 
-For a timeout, specify what happens when the limit is reached. For an engine migration, check supported patterns and matching behavior as well as cost. For a staged deployment, specify what observation stops promotion and how recovery remains accessible. Each proposed measure needs an obligation it enforces, not just a reassuring name.
+For a timeout, specify what happens when the limit is reached. For an engine migration, check supported patterns and matching behavior as well as cost. For a staged deployment, specify what observation stops promotion and how recovery remains accessible. Each proposed measure needs an obligation that it enforces; a reassuring name is not enough.
 
 # Your Debugging Method
 
-The four stages organize this investigation; they are an instructional synthesis, not a verbatim four-item quotation from Zeller. Evidence can send you back to an earlier stage.
+The four stages organize this investigation; they are an instructional synthesis, not a verbatim four-item quotation from Andreas Zeller, the author of The Debugging Book. Evidence can send you back to an earlier stage.
 
 | Stage | Work to do | Evidence to leave behind |
 |---|---|---|
@@ -115,7 +115,7 @@ The four stages organize this investigation; they are an instructional synthesis
 
 [Debugging Performance Issues](https://www.debuggingbook.org/html/PerformanceDebugger.html) develops measurement-based localization. [Reducing Failure-Inducing Inputs](https://www.debuggingbook.org/html/DeltaDebugger.html) develops smaller experiments. [Isolating Failure-Inducing Changes](https://www.debuggingbook.org/html/ChangeDebugger.html) connects repeatable tests to change isolation. These are methods to apply retrospectively, not claims about tools the historical team used.
 
-After the adventure, write an investigation note for a different service that becomes slow after a configuration update. Give two plausible explanations, one discriminating observation, a proposed bounded reproducer, and a functional and resource test for a repair. Then identify what your evidence still cannot establish. Compare with the [Therac-25 investigation](/SEBook/development_practices/therac-25.html): which reasoning steps transfer despite the different failure mechanisms?
+After the narration, write an investigation note for a different service that becomes slow after a configuration update. Give two plausible explanations, one discriminating observation, a proposed small test that reproduces the failure within a fixed bound, and a functional and resource test for a repair. Then identify what your evidence still cannot establish. Compare with the [Therac-25 investigation](/SEBook/development_practices/therac-25.html): which reasoning steps transfer despite the different failure mechanisms?
 
 For practice with source code and debugger controls, continue to the [Python Debugging Tutorial](/SEBook/tools/python-debugging.html). Use the [Git chapter](/SEBook/tools/git.html) when your next question is which change introduced a reproducible failure.
 

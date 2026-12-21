@@ -8,12 +8,12 @@ static_uml: true
 
 The Model-View-Controller (MVC) architectural pattern decomposes an interactive application into three distinct components: a model that encapsulates the core application data and business logic, a view that renders this information to the user, and a controller that translates user inputs into corresponding state updates.
 
-MVC was first formulated by Trygve Reenskaug in 1978–79 while he was visiting the Learning Research Group at Xerox PARC, and it took its enduring shape in the Smalltalk-80 class library. His initial sketch was actually called *Thing-Model-View-Editor*; the name *Model-View-Controller* appeared in his note of December 10, 1979. POSA Vol. 1 {% cite Buschmann1996 %} later codified MVC as one of the canonical architectural patterns.
+MVC was first formulated by Trygve Reenskaug in 1978–79 while he was visiting the Learning Research Group at Xerox PARC, and it took its enduring shape in the Smalltalk-80 class library. His initial sketch was actually called *Thing-Model-View-Editor*; the name *Model-View-Controller* appeared in his note of December 10, 1979. *Pattern-Oriented Software Architecture* (POSA) Vol. 1 {% cite Buschmann1996 %} later codified MVC as one of the canonical architectural patterns.
 
 # Problem 
 
-User interface software is typically the most frequently modified portion of an interactive application. As systems evolve, menus are reorganized, graphical presentations change, and customers often demand to look at the same underlying data from multiple perspectives—such as simultaneously viewing a spreadsheet, a bar graph, and a pie chart. All of these representations must immediately and consistently reflect the current state of the data.
-A core architectural challenge thus arises: **How can multiple, simultaneous user interface functionality be kept completely separate from application functionality while remaining highly responsive to user inputs and underlying data changes?** Furthermore, porting an application to another platform with a radically different "look and feel" standard (or simply upgrading windowing systems) should absolutely not require modifications to the core computational logic of the application.
+User interface software is typically the most frequently modified portion of an interactive application. As systems evolve, menus are reorganized, graphical presentations change, and customers often demand to look at the same underlying data from multiple perspectives (e.g., simultaneously viewing a spreadsheet, a bar graph, and a pie chart). All of these representations must immediately and consistently reflect the current state of the data.
+A core architectural challenge therefore arises: **How can multiple, simultaneous user interface functionality be kept completely separate from application functionality while remaining responsive to user inputs and underlying data changes?** Furthermore, porting an application to another platform with a radically different "look and feel" standard (or simply upgrading windowing systems) should not require modifications to the core computational logic of the application.
 
 # Context
 
@@ -23,14 +23,14 @@ The MVC pattern is applicable when developing software that features a graphical
 
 To resolve these forces, the MVC pattern divides an interactive application into three distinct logical areas: processing, output, and input.
 
-* **The Model**: The model encapsulates the application's state, core data, and domain-specific functionality. It represents the underlying application domain and remains completely independent of any specific output representations or input behaviors. The model provides methods for other components to access its data, but it is entirely blind to the visual interfaces that depict it.
+* **The Model**: The model encapsulates the application's state, core data, and domain-specific functionality. It represents the underlying application domain and remains completely independent of any specific output representations or input behaviors. The model provides methods for other components to access its data, but it does not know about the visual interfaces that depict it.
 * **The View**: The view component defines and manages how data is presented to the user. A view obtains the necessary data directly from the model and renders it on the screen. A single model can have multiple distinct views associated with it.
-* **The Controller**: The controller manages user interaction. It receives inputs from the user—such as mouse movements, button clicks, or keyboard strokes—and translates these events into specific service requests sent to the model or instructions for the view.
+* **The Controller**: The controller manages user interaction. It receives inputs from the user (e.g., mouse movements, button clicks, or keyboard strokes) and translates these events into specific service requests sent to the model or instructions for the view.
 
 The following description is **classic Smalltalk MVC**. Its change propagation and input handling can be understood through lower-level design patterns {% cite Gamma1995 %}. Frameworks also use the name MVC for adaptations; the same dependencies are not mandatory in every adaptation.
 
-* First, the relationship between the Model and the View utilizes the *[Observer](/SEBook/designpatterns/observer.html)* pattern. The model acts as the subject, and the views (and sometimes controllers) register as *Observers*. When the model undergoes a state change, it broadcasts a notification, prompting the views to query the model for updated data and redraw themselves.
-* Second, the relationship between the View and the Controller utilizes the [Strategy](/SEBook/designpatterns/strategy.html) pattern. The controller encapsulates the strategy for handling user input, allowing the view to delegate all input response behavior. This allows software engineers to easily swap controllers at runtime if different behavior is required (e.g., swapping a standard controller for a read-only controller).
+* First, the relationship between the Model and the View uses the *[Observer](/SEBook/designpatterns/observer.html)* pattern. The model is the subject, and the views (and sometimes controllers) register as *Observers*. When the model undergoes a state change, it broadcasts a notification, prompting the views to query the model for updated data and redraw themselves.
+* Second, the relationship between the View and the Controller uses the [Strategy](/SEBook/designpatterns/strategy.html) pattern. The controller encapsulates the strategy for handling user input, allowing the view to delegate all input response behavior. This allows software engineers to easily swap controllers at runtime if different behavior is required (e.g., swapping a standard controller for a read-only controller).
 * Third, the view often employs the *[Composite](/SEBook/designpatterns/composite.html)* pattern to manage complex, nested user interface elements, such as windows containing panels, which in turn contain buttons.
 
 ## CRC Cards
@@ -149,7 +149,7 @@ callout right of text "showTasks(tasks)" : The view redraws itself, the controll
 
 # Consequences
 
-Applying the MVC pattern yields profound architectural advantages, but it also introduces notable liabilities that an engineer must carefully mitigate.
+Applying the MVC pattern yields important architectural advantages, but it also introduces liabilities that an engineer must carefully mitigate.
 
 ## Benefits
 
@@ -162,26 +162,26 @@ Applying the MVC pattern yields profound architectural advantages, but it also i
 ## Liabilities
 
 * **Increased Complexity**: The strict division of responsibilities requires designing and maintaining three distinct kinds of components and their interactions. For relatively simple user interfaces, the MVC pattern can be heavy-handed and over-engineered. The GoF {% cite Gamma1995 %} argue that using separate model, view, and controller components for menus and simple text elements increases complexity without gaining much flexibility.
-* **Potential for Excessive Updates**: Because changes to the model are blindly published to all subscribing views, minor data manipulations can trigger an excessive cascade of notifications, potentially causing severe performance bottlenecks. For example, a view with an iconized window may not need an update until the window is restored. This is the same "notification storm" problem that plagues the Observer pattern—MVC inherits it directly.
-* **Inefficiency of Data Access in View**: A view may need several model queries to refresh its display. Querying after a notification is **pull**, not periodic polling. Coarser queries, snapshots, or carefully invalidated caches can reduce expensive repeated reads.
-* **Intimate Connection Between View and Controller**: In classic MVC, a view and its controller may depend closely on each other, limiting their individual reuse. A passive display can use a controller that ignores input; a read-only view may still need input handling for scrolling or selection.
+* **Potential for Excessive Updates**: Because the model publishes every change to all subscribing views, minor data manipulations can trigger an excessive cascade of notifications, potentially causing severe performance bottlenecks. For example, a view with a minimized (iconized) window might not need an update until the window is restored. This is the same "notification storm" problem that affects the Observer pattern; MVC inherits it directly.
+* **Inefficiency of Data Access in View**: A view might need several model queries to refresh its display. Querying after a notification is **pull**, not periodic polling. Coarser queries, snapshots, or carefully invalidated caches can reduce expensive repeated reads.
+* **Intimate Connection Between View and Controller**: In classic MVC, a view and its controller can depend closely on each other, which limits their individual reuse. A passive display can use a controller that ignores input; a read-only view might still need input handling for scrolling or selection.
 * **Close Coupling of Views and Controllers to the Model**: Both view and controller components make direct calls to the model. This implies that changes to the model's interface are likely to break the code of both view and controller. This problem is magnified if the system uses a multitude of views and controllers. Applying the [Command Processor](/SEBook/designpatterns/command.html) pattern (or another means of indirection) can address this.
-* **Inevitability of Change to View and Controller When Porting**: All dependencies on the user-interface platform are encapsulated within view and controller. However, both components also contain code that is independent of a specific platform. A port of an MVC system thus requires the separation of platform-dependent code before rewriting.
-* **Overlap with UI Toolkit Responsibilities**: Toolkits often handle low-level input and widget behavior already. A second controller layer that merely repeats this work may add little value. Keep domain decisions separate from presentation, but adapt the division of view and controller responsibilities to the toolkit.
+* **Inevitability of Change to View and Controller When Porting**: All dependencies on the user-interface platform are encapsulated within view and controller. However, both components also contain code that is independent of a specific platform. A port of an MVC system therefore requires the separation of platform-dependent code before rewriting.
+* **Overlap with UI Toolkit Responsibilities**: Toolkits often handle low-level input and widget behavior already. A second controller layer that merely repeats this work might add little value. Keep domain decisions separate from presentation, but adapt the division of view and controller responsibilities to the toolkit.
 
 # MVC as a Pattern Compound
 
-MVC is one of the most important examples of a **pattern compound**—a combination of patterns where the whole is greater than the sum of its parts. Understanding MVC at the compound level reveals why it works:
+MVC is an important example of a **pattern compound**: a combination of patterns where the whole is greater than the sum of its parts. Understanding MVC at the compound level reveals why it works:
 
 1. [**Observer**](/SEBook/designpatterns/observer.html) (Model ↔ View): The model broadcasts change notifications; views subscribe and update themselves. This enables multiple synchronized views of the same data without the model knowing anything about the views.
-2. [**Strategy**](/SEBook/designpatterns/strategy.html) (View ↔ Controller): The view delegates input handling to a controller object. Because the controller is a Strategy, it can be swapped at runtime—for example, replacing a standard editing controller with a read-only controller.
+2. [**Strategy**](/SEBook/designpatterns/strategy.html) (View ↔ Controller): The view delegates input handling to a controller object. Because the controller is a Strategy, it can be swapped at runtime (e.g., replacing a standard editing controller with a read-only controller).
 3. [**Composite**](/SEBook/designpatterns/composite.html) (View internals): The view itself is often a tree of nested UI components (windows containing panels containing buttons). The Composite pattern allows operations like `render()` to propagate through this tree uniformly.
 
-These patterns support different aspects of classic MVC: Observer propagates changes, Strategy varies input handling, and Composite structures nested views. They do not make every component independent: views and controllers still depend on the model's public contract, and may depend closely on each other. A small MVC application can separate domain and presentation without needing a Composite view tree.
+These patterns support different aspects of classic MVC: Observer propagates changes, Strategy varies input handling, and Composite structures nested views. They do not make every component independent: views and controllers still depend on the model's public contract, and they can depend closely on each other. A small MVC application can separate domain and presentation without needing a Composite view tree.
 
 # Variants and Known Uses
 
-POSA1 {% cite Buschmann1996 %} documents one classical variant, **Document-View**, which relaxes the separation of view and controller. In several GUI platforms (notably the X Window System) window display and event handling are closely interwoven, so the responsibilities of view and controller are combined into a single component while the document corresponds to the model. This sacrifices exchangeability of controllers but matches the underlying platform more naturally. The Document-View variant is the architecture used by Microsoft Foundation Class Library (MFC) and the ET++ application framework. The original known use, of course, is the Smalltalk-80 user-interface framework where MVC was first formulated.
+POSA1 {% cite Buschmann1996 %} documents one classical variant, **Document-View**, which relaxes the separation of view and controller. In several GUI platforms (notably the X Window System) window display and event handling are closely interwoven, so the responsibilities of view and controller are combined into a single component while the document corresponds to the model. This sacrifices exchangeability of controllers but matches the underlying platform more naturally. The Document-View variant is the architecture used by Microsoft Foundation Class Library (MFC) and the ET++ application framework. The original known use is the Smalltalk-80 user-interface framework where MVC was first formulated.
 
 # MVC in Modern Frameworks
 
@@ -190,7 +190,7 @@ Distinguish **classic Smalltalk MVC**, whose views observe model changes, from *
 Django uses **MTV (Model-Template-View)** terminology. Its view function selects data and normally delegates presentation to a template; its documentation identifies the framework's request-routing machinery as a controller role. This is more precise than equating each Django component one-to-one with a classic MVC component ([Django FAQ](https://docs.djangoproject.com/en/5.2/faq/general/#django-appears-to-be-a-mvc-framework-but-you-call-the-controller-the-view-and-the-view-the-template-how-come-you-don-t-use-the-standard-names)).
 
 Modern client-side frameworks have evolved further variants:
-* **MVP (Model-View-Presenter)**: Popularised in late-1990s/2000s GUI toolkits and the early Android UI stack. The Presenter mediates between Model and View; in Fowler's *Passive View* variant the View is a dumb shell exposing setters and forwarding events, and the Presenter contains all UI logic, which makes the Presenter highly testable.
+* **MVP (Model-View-Presenter)**: Popularized in late-1990s/2000s GUI toolkits and the early Android UI stack. The Presenter mediates between Model and View; in Fowler's *Passive View* variant the View is a passive shell that only exposes setters and forwards events, and the Presenter contains all UI logic, which makes the Presenter easy to test.
 * **MVVM (Model-View-ViewModel)**: The ViewModel exposes presentation state and commands for the View. Binding or observation connects them; automatic updates depend on that connection being configured. Unlike a Passive View presenter, the ViewModel need not issue calls to a particular View's setters.
 * **Reactive/Component-Based**: React, for example, provides state updates that request rendering. This supplies a change-propagation mechanism, not a complete application architecture: developers still choose where domain logic, presentation state, and event handling belong ([React: Render and Commit](https://react.dev/learn/render-and-commit)).
 
@@ -200,7 +200,7 @@ Despite these variations, the core principle remains: **separate what the system
 
 This console example keeps task state in the model, rendering in the view, and user-intent translation in the controller. The model uses Observer-style notifications to refresh the view. `main` simulates user input by calling the controller directly; there is no GUI input adapter, swappable controller strategy, or Composite view tree. The example diagram shows this smaller collaboration. Subscriptions last for the whole demo; a longer-lived UI needs removal when a view closes, and C++ subscribers must remain alive while registered. The Java version uses Java 10 or later for `List.copyOf`.
 
-> **Teaching example:** These snippets are intentionally small. They show one reasonable mapping of the pattern roles, not a drop-in architecture. In production, always tailor the pattern to the concrete context: lifecycle, ownership, error handling, concurrency, dependency injection, language idioms, and team conventions.
+> **Teaching example:** These snippets are intentionally small. They show one reasonable mapping of the pattern roles, not a finished architecture to copy unchanged. In production, always tailor the pattern to the concrete context: lifecycle, ownership, error handling, concurrency, dependency injection, language idioms, and team conventions.
 
 <div class="inline-language-switcher" data-language-switcher data-default-language="java">
   <div class="inline-language-tabs" role="tablist" aria-label="MVC code language">

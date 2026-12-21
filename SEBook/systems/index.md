@@ -5,13 +5,13 @@ layout: sebook
 
 # Systems
 
-Real software does not run as one program on one machine. It runs across processes, machines, data centers, and continents; it stores state that must survive restarts and concurrent access; it communicates through networks that can delay, reorder, or lose messages. **Systems** is the study of the concepts every software engineer needs to reason about programs in this larger setting — not to become a distributed-systems researcher, but to make sound choices about the parts of the stack that sit below your application.
+Real software does not run as one program on one machine. It runs across processes, machines, data centers, and continents; it stores state that must survive restarts and concurrent access; it communicates through networks that can delay, reorder, or lose messages. **Systems** is the study of the concepts every software engineer needs to reason about programs in this larger setting. The goal is to make sound choices about the parts of the stack that sit below your application, not to become a distributed-systems researcher.
 
-This section covers three foundational topics:
+This section covers three foundational topics: networking, data management, and security.
 
 # Practice Across Systems
 
-Use the master deck when you want a mixed review of networking, data management, and security vocabulary. Use the master quiz to practice choosing systems mechanisms under realistic trade-offs.
+Use the master flashcard deck when you want a mixed review of networking, data management, and security vocabulary. Use the master quiz to practice choosing systems mechanisms under realistic trade-offs.
 
 {% include flashcards.html id="systems" %}
 
@@ -28,6 +28,6 @@ How software stores data reliably: why we use a **DBMS** at all, the **relationa
 [Read the article](/SEBook/systems/data_management.html)
 
 # Security and Authentication
-How to reason about whether a system *is* secure and what *kind* of failure it is when it isn't: the **CIA triad** (Confidentiality, Integrity, Availability), the two most common web vulnerabilities (**SQL injection** and **cross-site scripting**), the **cryptographic primitives** every web app eventually leans on (symmetric and public-key encryption, digital signatures), **authentication** mechanisms (session cookies, JSON Web Tokens), and the design principles — **Zero Trust**, **Open Design**, **Principle of Least Privilege** — that shape secure systems. Closes with a four-question template for building a **security plan**.
+How to reason about whether a system *is* secure and what *kind* of failure it is when it isn't: the **CIA triad** (Confidentiality, Integrity, Availability), the two most common web vulnerabilities (**SQL injection** and **cross-site scripting**), the **cryptographic primitives** every web app eventually relies on (symmetric and public-key encryption, digital signatures), **authentication** mechanisms (session cookies, JSON Web Tokens), and the design principles that shape secure systems (**Zero Trust**, **Open Design**, and the **Principle of Least Privilege**). Closes with a four-question template for building a **security plan**.
 
 [Read the article](/SEBook/systems/security.html)

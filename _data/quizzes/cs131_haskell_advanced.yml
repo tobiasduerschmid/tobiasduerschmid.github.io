@@ -31,7 +31,7 @@ questions:
     correct_index: 0
     option_feedback:
       1: '`scale` uses the `rate` that was in scope where `scale` was defined. The inner `let` creates a different `rate` that only later expressions can see.'
-      2: Nested `let` expressions may reuse a name. The inner binding hides the outer one instead of conflicting with it.
+      2: Nested `let` expressions can reuse a name. The inner binding hides the outer one instead of conflicting with it.
     explanation: Haskell scope is lexical, and bindings never change. The inner `rate = 10` is a new binding, so `scale 2` still computes `2 * 3`.
 
   # Lecture: intro_to_functional_programming_and_haskell_td.pptx, slides 106–107 (free and bound variables)
@@ -69,7 +69,7 @@ questions:
     bloom: analyze
     estimated_seconds: 60
     question: What does this program print?
-    explanation: '`boost 2 10` returns `\x -> x * 10`, a closure that captures only `y`. Applying it to 3 gives 30.'
+    explanation: '`boost 2 10` returns `\x -> x * 10`. The lambda''s own parameter `x` hides the outer `x`, so the closure captures only `y`. Applying it to 3 gives 30.'
     program:
       language: haskell
       file: Main.hs
@@ -198,7 +198,7 @@ questions:
     difficulty: intermediate
     bloom: apply
     estimated_seconds: 75
-    question: Arrange the Haskell fragments after `decorate =` to rewrite `decorate f x suffix = f x ++ suffix` as nested single-argument lambdas. Preserve the argument order `f`, `x`, then `suffix`. You may assume `f x` and `suffix` are strings.
+    question: Arrange the Haskell fragments after `decorate =` to rewrite `decorate f x suffix = f x ++ suffix` as nested single-argument lambdas. Preserve the argument order `f`, `x`, then `suffix`. Assume `f x` and `suffix` are strings.
     display: inline
     lines:
       - '\f -> '
@@ -407,7 +407,7 @@ questions:
       - Unchanged parts can be shared between the versions.
       - Keeping `old` allows the program to recover that version.
       - Constructing `new` takes constant time for every update.
-      - Garbage collection may reclaim `old` while it is still needed.
+      - Garbage collection can reclaim `old` while it is still needed.
     correct_indices:
       - 0
       - 1
@@ -418,7 +418,7 @@ questions:
       2: An earlier version remains available while the program retains it.
       3: Appending to a linked list rebuilds a path whose length grows with the input.
       4: Garbage collection reclaims unreachable data, not values that the program still needs.
-    explanation: Persistent immutable structures preserve earlier versions and may share unchanged parts. Update cost
+    explanation: Persistent immutable structures preserve earlier versions and can share unchanged parts. Update cost
       depends on the path that must be rebuilt; reachable old versions remain available.
 
   # Lecture: intro_to_functional_programming_and_haskell_td.pptx, slides 91–95, 143–145 (folds and recursive constructors)
@@ -444,7 +444,7 @@ questions:
     correct_index: 0
     option_feedback:
       1: A zero seed sums descendants but omits the current node's own weight.
-      2: A zero-weight node may have nonzero descendants, and the nonzero case still omits the current weight.
+      2: A zero-weight node can have nonzero descendants, and the nonzero case still omits the current weight.
     explanation: The seed contributes the current weight once. Each fold step adds the recursive total of one child;
       a leaf returns its own weight because folding an empty child list returns the seed.
 

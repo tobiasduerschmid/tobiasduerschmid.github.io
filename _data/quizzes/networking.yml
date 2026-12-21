@@ -36,18 +36,18 @@ questions:
         P2P can improve resilience, but it does not guarantee better speed. Peer availability, upload
         capacity, and routing all affect performance.
       2: |
-        P2P is often harder to implement because discovery, trust, NAT traversal, and consistency move
+        P2P is often harder to implement because discovery, trust, network address translation (NAT) traversal, and consistency move
         into the application design.
       3: |
         P2P can produce more coordination messages than client-server. Its main advantage here is
         avoiding one central failure point.
-    explanation: "P2P has no central server whose failure would bring down the whole system — peers keep communicating with each other when one drops out. The catch is that resources unique to an offline peer become temporarily unavailable: P2P removes the single point of failure at the infrastructure level, but individual peers are still fallible."
+    explanation: "P2P has no central server whose failure would bring down the whole system, so peers keep communicating with each other when one drops out. However, resources that only an offline peer holds become temporarily unavailable. P2P removes the single point of failure at the infrastructure level, but individual peers can still fail."
 
   - id: 3
     difficulty: basic
     question: "What is the difference between throughput and latency?"
     options:
-      - "They are the same thing — both measure how fast a system responds."
+      - "They are the same thing, because both measure how fast a system responds."
       - "Throughput is volume per unit time; latency is how long one request takes to complete."
       - "Latency measures how many servers are active; throughput measures how many clients are connected."
       - "Throughput is only relevant for UDP connections; latency is only relevant for TCP connections."
@@ -57,12 +57,12 @@ questions:
         A system can have high throughput and still make one user wait a long time. Volume per second
         and delay per request are different measurements.
       2: |
-        Server count and client count may influence performance, but they are not the definitions of
+        Server count and client count can influence performance, but they are not the definitions of
         latency and throughput.
       3: |
         Both latency and throughput matter for TCP, UDP, and higher-level protocols. They are general
         performance concepts, not protocol-exclusive metrics.
-    explanation: "Throughput is volume per unit time (e.g., 500 requests/second); latency is the time for a single request to complete (e.g., a 40 ms query). They move independently — adding servers raises throughput without necessarily lowering latency, while caching lowers latency and may also raise throughput."
+    explanation: "Throughput is volume per unit time (e.g., 500 requests/second); latency is the time for a single request to complete (e.g., a 40 ms query). They change independently: adding servers raises throughput without necessarily lowering latency, while caching lowers latency and can also raise throughput."
 
   - id: 4
     difficulty: basic
@@ -83,7 +83,7 @@ questions:
       3: |
         HTTP is an application-layer protocol. It uses transport services rather than being provided by
         the transport layer itself.
-    explanation: "The Transport Layer (TCP, UDP) provides end-to-end communication between specific *applications* — identified by ports — not just between machines. That is what distinguishes it from the Internet Layer, which routes packets between machines; the Link Layer below handles physical transmission and the Application Layer above carries protocols like HTTP."
+    explanation: "The Transport Layer (TCP, UDP) provides end-to-end communication between specific *applications* (identified by ports), not only between machines. That is what distinguishes it from the Internet Layer, which routes packets between machines. The Link Layer below handles physical transmission, and the Application Layer above carries protocols like HTTP."
 
   - id: 5
     difficulty: basic
@@ -99,21 +99,21 @@ questions:
         Headers are removed when data moves upward at the receiver. Moving downward adds each layer’s
         header around the higher-layer payload.
       1: |
-        Encryption may happen in some protocols, but encapsulation is the normal layer-by-layer
+        Encryption can happen in some protocols, but encapsulation is the normal layer-by-layer
         operation being tested here.
       3: |
         Fragmentation or segmentation can happen, but the general per-layer operation is wrapping data
         with layer-specific metadata.
-    explanation: "Each layer wraps the higher-layer message as its payload and adds its own header — *encapsulation* — like sealing a letter in successively larger envelopes. The HTTP message goes inside a TCP envelope (port numbers), then an IP envelope (IP addresses), then an Ethernet envelope (MAC addresses); each carries only the metadata its own delivery step needs. The receiver reverses this as decapsulation."
+    explanation: "Each layer wraps the higher-layer message as its payload and adds its own header. This is *encapsulation*, like sealing a letter in successively larger envelopes. The HTTP message goes inside a TCP envelope (port numbers), then an IP envelope (IP addresses), then an Ethernet envelope (hardware addresses, called MAC addresses); each carries only the metadata its own delivery step needs. The receiver reverses this process, which is called decapsulation."
 
   - id: 6
     difficulty: basic
     question: "A student runs `node server.js` and their terminal shows: `Server listening on http://localhost:5000`. They open a browser on the same machine. Which URL should they visit?"
     options:
-      - "http://localhost:5000 — the exact loopback URL printed by the server"
-      - "http://0.0.0.0:5000 — the universal interface address"
+      - "http://localhost:5000, the exact loopback URL printed by the server"
+      - "http://0.0.0.0:5000, the universal interface address"
       - "They cannot connect without a public IP address and port-forwarding."
-      - "http://mymachine.local:5000 — the local DNS hostname"
+      - "http://mymachine.local:5000, the local DNS hostname"
     correct_index: 0
     option_feedback:
       1: |
@@ -122,7 +122,7 @@ questions:
       2: |
         A browser on the same machine can reach a loopback server without public IPs or port forwarding.
       3: |
-        A local hostname may work if local name resolution is configured, but it is not the URL the
+        A local hostname might work if local name resolution is configured, but it is not the URL the
         server printed. Start with the shown `localhost` URL.
     explanation: "`localhost` is the loopback name, resolving on most systems to `127.0.0.1` or `::1`, so a browser on the same machine reaches the server with no public IP or port forwarding. The most direct answer is the URL the terminal already printed, `http://localhost:5000`; `127.0.0.1:5000` usually works too for IPv4 loopback."
 
@@ -150,10 +150,10 @@ questions:
     difficulty: intermediate
     question: "Your Express route handler queries the database for a course by ID, but no matching course exists. Which HTTP status code should the handler return?"
     options:
-      - "200 OK — the server processed the request without crashing."
-      - "201 Created — a new resource will be created to fill the gap."
-      - "404 Not Found — the server processed the request but the resource does not exist."
-      - "500 Internal Server Error — the missing data constitutes a server failure."
+      - "200 OK, because the server processed the request without crashing."
+      - "201 Created, because a new resource will be created to fill the gap."
+      - "404 Not Found, because the server processed the request, but the resource does not exist."
+      - "500 Internal Server Error, because the missing data is a server failure."
     correct_index: 2
     option_feedback:
       0: |
@@ -178,7 +178,7 @@ questions:
     correct_index: 1
     option_feedback:
       0: |
-        HTTPS may have performance optimizations in practice, but its defining addition is TLS security,
+        HTTPS can come with performance optimizations in practice, but its defining addition is TLS security,
         not compression.
       2: |
         Adding HTTPS does not mean the protocol simply swaps TCP for UDP. HTTP/1.1 and HTTP/2 over
@@ -187,7 +187,7 @@ questions:
       3: |
         Caching is an HTTP/application concern. HTTPS protects traffic in transit rather than adding
         server-side caching.
-    explanation: "HTTPS wraps HTTP in TLS, adding confidentiality, integrity, and server authentication so an interceptor cannot read or modify the traffic — critical for passwords, personal data, and payments. The defining idea is security in transit, not caching or compression, and not a fixed transport: HTTPS classically ran over TCP, but HTTP/3 carries the same semantics over QUIC on UDP."
+    explanation: "HTTPS wraps HTTP in Transport Layer Security (TLS), which adds confidentiality, integrity, and server authentication so an interceptor cannot read or modify the traffic. That protection is essential for passwords, personal data, and payments. The defining idea is security in transit, not caching or compression, and not a fixed transport: HTTPS classically ran over TCP, but HTTP/3 carries the same semantics over QUIC on UDP."
 
   - id: 10
     difficulty: basic
@@ -202,7 +202,7 @@ questions:
     distractors:
       - "Security Layer"
       - "Performance Layer"
-    explanation: "Bottom to top: **Link** (physical hardware — Ethernet, Wi-Fi), **Internet** (IP addressing and routing between networks), **Transport** (TCP/UDP end-to-end communication between applications), **Application** (HTTP, HTTPS, DNS, SSH — the protocols your code uses directly). Each layer uses only the one immediately below it, which is what gives the stack its clean separation of concerns."
+    explanation: "Bottom to top: **Link** (physical hardware such as Ethernet and Wi-Fi), **Internet** (IP addressing and routing between networks), **Transport** (TCP/UDP end-to-end communication between applications), and **Application** (the protocols your code uses directly, such as HTTP, HTTPS, DNS, and SSH). Each layer uses only the one immediately below it, which gives the stack its clean separation of concerns."
 
   - id: 11
     difficulty: intermediate
@@ -229,4 +229,4 @@ questions:
       3: |
         TCP’s guarantees require acknowledgments, sequencing, and retransmission machinery. Those
         mechanisms add overhead rather than eliminating it. UDP is lower-overhead, not zero-overhead.
-    explanation: "TCP delivers a reliable, in-order byte stream using sequence numbers, checksums, acknowledgments, and retransmission to recover from loss or corruption. UDP provides only a minimal datagram service and leaves reliability to the application; it is lighter and better for latency-sensitive traffic, but it gives no ordering, no duplicate protection, and no automatic retransmission — and it is low-overhead, not zero-overhead."
+    explanation: "TCP delivers a reliable, in-order byte stream using sequence numbers, checksums, acknowledgments, and retransmission to recover from loss or corruption. UDP provides only a minimal datagram service and leaves reliability to the application. It is lighter and better for latency-sensitive traffic, but it gives no ordering, no duplicate protection, and no automatic retransmission. UDP is low-overhead, not zero-overhead."

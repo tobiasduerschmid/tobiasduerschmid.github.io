@@ -24,7 +24,7 @@ questions:
       1: "Private access belongs to Device's methods; inheritance does not grant Sensor direct access."
       2: "Public inheritance preserves start() in Sensor's public interface."
       3: "Protected access does not extend to ordinary client code."
-    explanation: "Sensor's methods may use inherited public and protected members. Clients may use its public interface, including start()."
+    explanation: "Sensor's methods can use inherited public and protected members. Clients can use its public interface, including start()."
 
   # Lecture: [06] OOP Palooza (Public).docx — Implementation Inheritance
   # Assessment: [Final] F22 (Public).pdf P16 p.9
@@ -143,7 +143,7 @@ questions:
     option_feedback:
       0: "Base& is the reference's static type. The virtual call uses the actual Child object's implementation."
       2: "Overriding selects a method; it does not automatically run both bodies."
-    explanation: "b refers to a Child object, and value() is virtual, so the call runs Child::value() and prints 7."
+    explanation: "`b` refers to a Child object, and `value()` is virtual, so the call runs `Child::value()` and prints 7."
 
   # Lecture: [06] OOP Palooza (Public).docx — Dynamic Dispatch in Statically-typed Languages
   # Assessment: [Final] F23 (Public).pdf P6(b) pp.16-17
@@ -236,7 +236,7 @@ questions:
     bloom: apply
     estimated_seconds: 60
     question: |
-      A statically checked generic uses this pseudocode. `T` has no universal base class. Which bound is sufficient for every operation in send?
+      A statically checked generic uses this pseudocode. `T` has no universal base class. Which bound is sufficient for every operation in `send`?
 
       ```text
       function send<T>(x: T):
@@ -251,7 +251,7 @@ questions:
     option_feedback:
       0: "The bound must justify transmit() as well as encode()."
       1: "The bound must justify encode() as well as transmit()."
-    explanation: "A bounded generic may use the operations guaranteed by its bound. Both called methods must be part of that guarantee."
+    explanation: "A bounded generic can use the operations guaranteed by its bound. Both called methods must be part of that guarantee."
 
   # Lecture: [06] OOP Palooza (Public).docx — Shallow Dive into Inheritance: Construction and Destruction
   # Assessment: [Final] F22 (Public).pdf P15 p.8 (constructor/destructor effects; inheritance order from lecture)
@@ -300,14 +300,14 @@ questions:
       c = Child(8)
       ```
     options:
-      - "Base()"
-      - "self.__init__(score)"
-      - "super().__init__()"
+      - "`Base()`"
+      - "`self.__init__(score)`"
+      - "`super().__init__()`"
     correct_index: 2
     option_feedback:
       0: "Constructing a separate Base object does not initialize the Base fields on self."
       1: "This calls the same Child initializer again and recurses instead of initializing the base part."
-    explanation: "Child defines its own __init__, so it must explicitly call the base initializer to set name on this object. super().__init__() does that."
+    explanation: "Child defines its own `__init__`, so it must explicitly call the base initializer to set `name` on this object. `super().__init__()` does that."
 
   # Lecture: [06] OOP Palooza (Public).docx — Dynamic Dispatch in Statically-typed Languages
   # Assessment: [Final] F23 (Public).pdf P6(b) pp.16-17
@@ -345,7 +345,7 @@ questions:
       0: "The public operation and its seconds-based result match the contract."
       1: "A valid number alone is insufficient: the client expects seconds, so the units must match."
       2: "Clients promised a public operation cannot use a private one."
-      3: "Internal storage units may differ if the public result still meets the contract."
+      3: "Internal storage units can differ if the public result still meets the contract."
     explanation: "Substitution requires both the promised public operation and its meaning. Storing milliseconds is compatible with the contract if elapsed() converts them to seconds."
 
   # Lecture: [06] OOP Palooza (Public).docx — Subclassing Inheritance: Pros and Cons; Classify That Language: Dynamic Dispatch

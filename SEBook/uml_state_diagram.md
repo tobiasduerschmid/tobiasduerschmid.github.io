@@ -35,7 +35,7 @@ callout right of edge 7 end : Final state: this region has completed
 ---
 
 ## 🧠 Activating Prior Knowledge
-Before we dive into the formal UML syntax, let's connect this to something you already know. Think about a standard vending machine. You can't just press the "Dispense" button and expect a snack if you haven't inserted money first. The machine has different *conditions of being*—it is either "Waiting for Money", "Waiting for Selection", or "Dispensing". 
+Before we dive into the formal UML syntax, let's connect this to something you already know. Think about a standard vending machine. You can't just press the "Dispense" button and expect a snack if you haven't inserted money first. The machine is always in one of several *conditions*: "Waiting for Money", "Waiting for Selection", or "Dispensing". 
 
 In software engineering, we call these conditions **States**. The rules that dictate how the machine moves from one condition to another are called **Transitions**. If you have ever written a `switch` statement or a complex `if-else` block to manage what an application should do based on its current status, you have informally programmed a state machine.
 
@@ -51,7 +51,7 @@ UML State Machine diagrams provide a visual, rigorous way to model this lifecycl
 * Game entities and AI behaviors.
 * Complex business objects (e.g., an Order that moves from *Pending* -> *Paid* -> *Shipped*).
 
-To manage cognitive load, we will break down the state machine into its smallest atomic parts before looking at a complete, complex system.
+We first break the state machine down into its smallest parts and then look at a complete system.
 
 ---
 
@@ -88,9 +88,9 @@ callout right of edge 3 end : Final state: this region has completed
 
 States can have **internal activities** that execute at specific points during the state's lifetime. These are written inside the state rectangle:
 
-- **`entry /`** --- An action that executes every time the state is entered.
-- **`exit /`** --- An action that executes every time the state is exited.
-- **`do /`** --- An activity that starts after entry, may complete while the state remains active, and is aborted if still running when the state exits.
+- **`entry /`**: An action that executes every time the state is entered.
+- **`exit /`**: An action that executes every time the state is exited.
+- **`do /`**: An activity that starts after entry, can complete while the state remains active, and is aborted if still running when the state exits.
 
 <div class="uml-class-diagram-container" data-uml-type="state" data-uml-spec='@startuml
 [*] --> Idle
@@ -114,27 +114,27 @@ callout right of text "exit / stopTimer()" : Exit: runs whenever the state is ex
 
 Internal activities are particularly useful for modeling embedded systems, UI components, and any object that needs to perform setup/teardown when entering or leaving a state.
 
-> **Quick Check (Retrieval Practice):** What is the difference between an `entry/` action and an effect on a transition (the `/ action` part of `Event [Guard] / Effect`)? Think about *when* each executes. The entry action runs every time the state is entered regardless of which transition was taken, while the transition effect runs only during that specific transition.
+> **Quick Check:** What is the difference between an `entry/` action and an effect on a transition (the `/ action` part of `Event [Guard] / Effect`)? Think about *when* each executes. The entry action runs every time the state is entered regardless of which transition was taken, while the transition effect runs only during that specific transition.
 
 ### 2.4 Composite States (Advanced)
 
-A **composite state** is a state that contains a nested state machine inside it. Hierarchical (composite) states originate in Harel's statecharts {% cite Harel1987 %} and were already present in UML 1.x; UML 2 formalized and extended their semantics to avoid the "spaghetti" of a flat state machine with dozens of transitions. When an object is in a composite state, it is simultaneously in *exactly one* of the nested substates.
+A **composite state** is a state that contains a nested state machine inside it. Hierarchical (composite) states originate in Harel's statecharts {% cite Harel1987 %} and were already present in UML 1.x; UML 2 formalized and extended their semantics to avoid the "spaghetti" (a tangle of crossing transitions) of a flat state machine with dozens of transitions. When an object is in a composite state, it is simultaneously in *exactly one* of the nested substates.
 
 **Example:** A downloadable video has a high-level `Active` state that contains substates `Buffering`, `Playing`, and `Paused`. From any substate, a `stop()` event exits the entire composite state.
 
-This avoids drawing `stop` transitions from every leaf state separately — one transition at the composite level covers all of them. *The Unified Modeling Language Reference Manual* describes composite states as the primary tool for managing state-machine complexity {% cite Rumbaugh2004 %}.
+This avoids drawing a separate `stop` transition from every substate. One transition at the composite level covers all of them. *The Unified Modeling Language Reference Manual* describes composite states as the primary tool for managing state-machine complexity {% cite Rumbaugh2004 %}.
 
 ### 2.5 Choice Pseudostate (Advanced)
 
 A **choice pseudostate** (drawn as a small diamond, `<>`) is a branch point where the next state depends on a runtime condition evaluated *inside the transition*. Use it when a single event could lead to several outcomes and the decision belongs on the transition rather than in the state itself.
 
-**Compare to guards:** A guard is evaluated *before* the transition fires; a choice pseudostate is evaluated *during* the transition, after some computation has happened. In most introductory models, guards are sufficient — reach for the choice pseudostate only when the branching logic is non-trivial.
+**Compare to guards:** A guard is evaluated *before* the transition fires; a choice pseudostate is evaluated *during* the transition, after some computation has happened. In most introductory models, guards are sufficient. Use the choice pseudostate only when the branching logic is non-trivial.
 
 ---
 
 ## 3. Case Study: Modeling an Advanced Exosuit
 
-To see how these pieces fit together, let's model the core power and combat systems of an advanced, reactive robotic exosuit (akin to something you might see flying around in a cinematic universe). 
+To see how these pieces fit together, let's model the core power and combat systems of an advanced, reactive robotic exosuit (like something you might see flying around in a superhero movie). 
 
 When the suit is powered on, it enters an *Idle* state. If its sensors detect a threat, it shifts into *Combat Mode*, deploying repulsors. However, if the suit's arc reactor drops below 5% power, it must immediately override all systems and enter *Emergency Power* mode to preserve life support, regardless of whether a threat is present.
 
@@ -166,7 +166,7 @@ The exosuit above introduces the syntax. Now let's see state machines applied to
 
 ### Example 1: Spotify — Music Player States
 
-**Scenario:** A track player has distinct states that determine how it responds to the same button press. Pressing play does nothing when you are *already* playing — but it transitions correctly from `Paused` or `Idle`. This context-dependence is exactly what state machines model.
+**Scenario:** A track player has distinct states that determine how it responds to the same button press. Pressing play does nothing when you are *already* playing, but it does cause a transition when the player is `Paused` or `Idle`. This context-dependence is exactly what state machines model.
 
 <div class="uml-class-diagram-container" data-uml-type="state" data-uml-spec='@startuml
 layout square
@@ -185,16 +185,16 @@ callout left of text "loadError / showErrorMessage()" : Transition label: event,
 
 **Reading the diagram:**
 
-1. **`Buffering` as a transitional state:** When a track is requested, the player cannot play immediately — it must buffer first. The `bufferReady` event arrives once enough data has loaded and triggers the transition to `Playing`; until it (or `loadError`) arrives, the player stays in `Buffering`.
-2. **Error handling via effect:** If loading fails, `loadError` fires and the effect `/ showErrorMessage()` executes before returning to `Idle`. One transition handles the rollback and the user feedback.
+1. **`Buffering` as a transitional state:** When a track is requested, the player cannot play immediately, because it must buffer first. The `bufferReady` event arrives once enough data has loaded and triggers the transition to `Playing`; until it (or `loadError`) arrives, the player stays in `Buffering`.
+2. **Error handling via effect:** If loading fails, `loadError` fires and the effect `/ showErrorMessage()` executes before returning to `Idle`. One transition models both the return to `Idle` and the error message for the user.
 3. **`skipTrack` resets the buffer:** Skipping while playing triggers `/ clearBuffer()` as a transition effect, moving back to `Buffering` for the new track. Making side effects explicit in the diagram (rather than hiding them in code comments) is a key UML best practice.
-4. **No final state:** A music player runs indefinitely — there is no lifecycle end for this object. Omitting the final state is the correct choice here, not an oversight.
+4. **No final state:** A music player runs indefinitely, so this object's lifecycle has no end. Omitting the final state is the correct choice here, not an oversight.
 
 ---
 
 ### Example 2: GitHub — Pull Request Lifecycle
 
-**Scenario:** A pull request moves through a well-defined set of states from creation to merge or closure. Guards prevent premature merging — merging broken code has real consequences in a real system.
+**Scenario:** A pull request (PR) moves through a well-defined set of states from creation to merge or closure. Guards prevent premature merging, because merging broken code has real consequences in a real system.
 
 <div class="uml-class-diagram-container" data-uml-type="state" data-uml-spec='@startuml
 [*] --> Open
@@ -214,16 +214,16 @@ callout right of edge 8 end : Final state: this region has completed
 
 **Reading the diagram:**
 
-1. **Guards on the same event:** Both `Open → ChangesRequested` and `Open → Approved` are triggered by `reviewSubmitted`. The guards `[hasRejection]` and `[allApproved]` select which transition fires. The same event can lead to different states — the guard is the deciding factor.
-2. **Cyclic path (ChangesRequested → Open):** After a reviewer requests changes, the author pushes new commits, sending the PR back to `Open`. State machines can loop — objects do not always progress linearly.
-3. **Guard on merge (`[ciPassed]`):** When `mergePR` occurs, this guard must be true for the transition to `Merged`. Passing CI alone does not trigger the transition.
+1. **Guards on the same event:** Both `Open → ChangesRequested` and `Open → Approved` are triggered by `reviewSubmitted`. The guards `[hasRejection]` and `[allApproved]` select which transition fires. The same event can lead to different states; the guard decides which one.
+2. **Cyclic path (ChangesRequested → Open):** After a reviewer requests changes, the author pushes new commits, sending the PR back to `Open`. State machines can loop. Objects do not always progress linearly.
+3. **Guard on merge (`[ciPassed]`):** When `mergePR` occurs, this guard must be true for the transition to `Merged`. Passing the continuous integration (CI) checks alone does not trigger the transition.
 4. **Two final states:** Both `Merged` and `Closed` are terminal states. Every PR ends one of these two ways. Multiple final states are valid and common in business process models.
 
 ---
 
 ### Example 3: Food Delivery — Order Lifecycle
 
-**Scenario:** Once placed, an order moves through a sequence of states from the restaurant's kitchen to the customer's door. Unlike the PR lifecycle, this flow is mostly linear — the diagram below shows the simplest case where the only cancellation path fires when the restaurant declines a freshly placed order. (A production system would also model customer-initiated cancellation from `Confirmed` and `Preparing`; we omit those arrows here to keep the happy path readable, but see the *Self-Correction* exercise below.)
+**Scenario:** Once placed, an order moves through a sequence of states from the restaurant's kitchen to the customer's door. Unlike the PR lifecycle, this flow is mostly linear. The diagram below shows the simplest case, in which the only cancellation path fires when the restaurant declines a freshly placed order. (A production system would also model customer-initiated cancellation from `Confirmed` and `Preparing`; we omit those arrows here to keep the happy path, the normal flow in which everything succeeds, readable.)
 
 <div class="uml-class-diagram-container" data-uml-type="state" data-uml-spec='@startuml
 [*] --> Placed
@@ -246,7 +246,7 @@ callout right of edge 8 end : Final state: this region has completed
 1. **Early exit with effect:** `Placed → Cancelled` fires if the restaurant declines, triggering `/ refundPayment()`. The effect makes the business rule explicit: every cancellation must trigger a refund.
 2. **The happy path is visually obvious:** `Placed → Confirmed → Preparing → ReadyForPickup → InTransit → Delivered` flows in a clear left-to-right, top-to-bottom reading. A new engineer on the team can understand the order lifecycle in 30 seconds.
 3. **Effect on delivery (`/ notifyCustomer()`):** The customer gets a push notification the moment the driver marks the order delivered. Transition effects tie business actions to the precise moment a state change occurs.
-4. **Two terminal states:** `Delivered` and `Cancelled` both lead to `[*]`. An order always ends — there is no indefinitely running lifecycle for a delivery order, unlike a server or a music player.
+4. **Two terminal states:** `Delivered` and `Cancelled` both lead to `[*]`. An order always ends. Unlike a server or a music player, a delivery order has no indefinitely running lifecycle.
 
 ---
 
@@ -254,28 +254,28 @@ callout right of edge 8 end : Final state: this region has completed
 
 | # | Mistake | Fix |
 |---|---|---|
-| 1 | **Conflating event and guard** — writing `powerLow` as a state or as a guard instead of as an event trigger | An *event* is something that happens externally (`powerLow()` was received); a *guard* is a condition evaluated when the event fires (`[battery < 5%]`). The label syntax is `Event [Guard] / Effect` — in that order. |
-| 2 | **No initial state** — forgetting the solid black circle and entry transition | For these simple machines, show the default starting point. UML permits at most one initial pseudostate per region; regions entered through other explicit paths need not have one. |
-| 3 | **Dangling states** — states that cannot be reached or cannot be left | Trace every state: is there a path from the initial transition to it? Is there a way out (or is it a final state)? Both directions must be answered. |
-| 4 | **Overlapping guards** — two transitions on the same event with guards that can be simultaneously true | Guards on the same event must be mutually exclusive (e.g., `[x > 0]` and `[x <= 0]`). Otherwise the machine is non-deterministic. |
-| 5 | **Using a state machine for something that is not stateful** — modeling a sequence of steps with no branching based on past events | If the object reacts the same way to the same input regardless of history, it does not need a state machine — use an activity or sequence diagram instead. |
+| 1 | **Confusing event and guard**: writing `powerLow` as a state or as a guard instead of as an event trigger | An *event* is something that happens externally (`powerLow()` was received); a *guard* is a condition evaluated when the event fires (`[battery < 5%]`). The label syntax is `Event [Guard] / Effect`, in that order. |
+| 2 | **No initial state**: forgetting the solid black circle and entry transition | For these simple machines, show the default starting point. UML permits at most one initial pseudostate per region; regions entered through other explicit paths need not have one. |
+| 3 | **Dangling states**: states that cannot be reached or cannot be left | Trace every state: is there a path from the initial transition to it? Is there a way out (or is it a final state)? Both directions must be answered. |
+| 4 | **Overlapping guards**: two transitions on the same event with guards that can be simultaneously true | Guards on the same event must be mutually exclusive (e.g., `[x > 0]` and `[x <= 0]`). Otherwise the machine is non-deterministic. |
+| 5 | **Using a state machine for something that is not stateful**: modeling a sequence of steps with no branching based on past events | If the object reacts the same way to the same input regardless of history, it does not need a state machine. Use an activity or sequence diagram instead. |
 
 ## 🛠️ Retrieval Practice
 
-To ensure these concepts are transferring from working memory to long-term retention, take a moment to answer these questions without looking back at the text:
+To help these concepts move from working memory into long-term memory, answer these questions without looking back at the text:
 
 1. What is the difference between an **Event** and a **Guard** on a transition line?
 2. In our exosuit example, what would happen if `threatDetected` occurs, but the guard `[sysCheckOK]` evaluates to `false`? What state does the system remain in?
 3. *Challenge:* Sketch a simple state machine on a piece of paper for a standard turnstile (which can be either *Locked* or *Unlocked*, responding to the events *insertCoin* and *push*). 
 
-*Self-Correction Check:* If you struggled with question 2, revisit Section 2.2 to review how Guards act as gatekeepers for transitions.
+*Self-Correction Check:* If you struggled with question 2, revisit Section 2.2 to review how Guards decide whether a transition fires.
 
 ## Practice
 
-Test your knowledge with these retrieval practice exercises.
+Test your knowledge with these exercises, and answer each one from memory before you look back at the chapter.
 
 {% include flashcards.html id="uml_state_diagram_examples" %}
 
 {% include quiz.html id="uml_state_diagram_examples" %}
 
-*Pedagogical Tip: If you find these challenging, it's a good sign! Effortful retrieval is exactly what builds durable mental models. Try coming back to these tomorrow to benefit from [spacing and interleaving](/blog/evidence-based-study-tips-for-college-students/).*
+*Pedagogical Tip: If you find these questions hard, that is a good sign. Recalling an answer with effort is what makes your understanding last. Come back to them tomorrow, because [spacing out practice and mixing topics](/blog/evidence-based-study-tips-for-college-students/) helps you remember more.*

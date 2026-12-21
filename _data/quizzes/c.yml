@@ -1,5 +1,5 @@
 title: "C Programming Quiz"
-description: "Test your understanding of C — what's different from C++, how memory and the compilation pipeline actually work, and the design tradeoffs that motivate the language."
+description: "Test your understanding of C: what's different from C++, how memory and the compilation pipeline actually work, and the design tradeoffs that motivate the language."
 active: true
 questions:
 
@@ -7,28 +7,28 @@ questions:
     difficulty: basic
     question: "In C, what is the difference between `'a'` and `\"a\"`?"
     options:
-          ["They are identical — both create a `char` value, and C uses single and double quotes interchangeably like Python.","'a' is an int character constant; \"a\" is a two-byte char array containing a and the null terminator.","`'a'` is a `char`. `\"a\"` is a Unicode string object — C's only built-in string type.","`'a'` is a one-character pointer. `\"a\"` is a `char` array of one byte; both end with no terminator."]
+          ["They are identical; both create a `char` value, and C uses single and double quotes interchangeably like Python.","`'a'` is an `int` character constant; `\"a\"` is a two-byte `char` array containing `a` and the null terminator.","`'a'` is a `char`. `\"a\"` is a Unicode string object, which is C's only built-in string type.","`'a'` is a one-character pointer. `\"a\"` is a `char` array of one byte; both end with no terminator."]
     correct_index: 1
     option_feedback:
       0: |
         Python lets you swap quote styles freely, but C distinguishes them: single quotes produce a
         character constant of type `int`, double quotes produce a null-terminated `char` array.
       2: |
-        C has no built-in string object — `"a"` is just memory containing the byte `'a'` followed by
+        C has no built-in string object. `"a"` is just memory containing the byte `'a'` followed by
         `'\0'`. String functions in `<string.h>` walk that array until they hit the terminator.
       3: |
         Every C string literal ends with the null byte `'\0'`. Library functions like `strlen` and
         `strcmp` rely on it; without the terminator they would read past the array.
-    explanation: "**`'a'` has type `int` in C (unlike C++);  `\"a\"` is a two-byte `char` array — the letter plus the null terminator `'\\0'`.** This distinction is enforced by the type system: passing `'a'` to a function expecting `char*` is a type error, and the string-library functions in `<string.h>` rely on the trailing `'\\0'` to know where the string ends."
+    explanation: "**`'a'` has type `int` in C (unlike C++); `\"a\"` is a two-byte `char` array (the letter plus the null terminator `'\\0'`).** This distinction is enforced by the type system: passing `'a'` to a function expecting `char*` is a type error, and the string-library functions in `<string.h>` rely on the trailing `'\\0'` to know where the string ends."
 
   - id: 2
     difficulty: basic
     question: "C does not support function overloading. If you want both `int` and `float` versions of a `print` function, what does the standard C convention look like?"
     options:
-      - "Write `void print(int)` and `void print(float)` — C resolves overloads using the same name-mangling C++ uses, just less visibly."
-      - "Write two functions with distinct names — `printInt(int)` and `printFloat(float)`."
+      - "Write `void print(int)` and `void print(float)`; C resolves overloads using the same name-mangling C++ uses, just less visibly."
+      - "Write two functions with distinct names: `printInt(int)` and `printFloat(float)`."
       - "Write one `print(void*)` that takes any pointer; the function inspects the bytes at runtime to determine the type."
-      - "Use macros — `#define print(x) _Generic((x), int: printInt, float: printFloat)(x)` is required for every C call site."
+      - "Use macros; `#define print(x) _Generic((x), int: printInt, float: printFloat)(x)` is required for every C call site."
     correct_index: 1
     option_feedback:
       0: |
@@ -46,36 +46,36 @@ questions:
     difficulty: basic
     question: "A C++ programmer wants to translate this swap function to C:\n\n```cpp\nvoid swap(int& a, int& b) {\n    int t = a; a = b; b = t;\n}\n// call site:\nswap(x, y);\n```\n\nWhat is the correct C version, including the call site?"
     options:
-      - "`void swap(int a, int b) { ... }` and call site `swap(x, y);` — C passes everything by reference automatically."
+      - "`void swap(int a, int b) { ... }` and call site `swap(x, y);`, because C passes everything by reference automatically."
       - "`void swap(int* a, int* b) { int t = *a; *a = *b; *b = t; }` and call site `swap(&x, &y);`."
-      - "`void swap(int& a, int& b) { ... }` and call site `swap(x, y);` — C added references in C99."
-      - "`void swap(int** a, int** b) { ... }` and call site `swap(&&x, &&y);` — C requires double indirection because the values must be modifiable."
+      - "`void swap(int& a, int& b) { ... }` and call site `swap(x, y);`, because C added references in C99."
+      - "`void swap(int** a, int** b) { ... }` and call site `swap(&&x, &&y);`, because C needs double indirection to modify the values."
     correct_index: 1
     option_feedback:
       0: |
         C is pass-by-value: a function gets a copy of every argument it receives. To let it mutate a
         caller's variable, the caller must pass a pointer and the function must dereference it.
       2: |
-        C99 added many features but not references. The `&` symbol in C means "address-of" at a
-        use site and bitwise-AND as an operator — never the pass-by-reference declarator.
+        C99 added many features but not references. The `&` symbol in C means "address-of" as a
+        unary operator and bitwise-AND as a binary operator. It is never a pass-by-reference declarator.
       3: |
-        Single indirection is enough — a single pointer lets the function read and write the caller's
+        Single indirection is enough, because a single pointer lets the function read and write the caller's
         `int`. Double indirection is only needed to change what the caller's pointer itself points to.
-    explanation: "**C has no references — the function takes `int*` parameters and the caller writes `&x`, `&y` at the call site.** Every signature in C therefore tells you whether a function can mutate its argument: a value parameter cannot; a pointer parameter might. C++ references hide this at the call site, which is more convenient but less explicit about who can change what."
+    explanation: "**C has no references. The function takes `int*` parameters, and the caller writes `&x`, `&y` at the call site.** Every signature in C therefore tells you whether a function can mutate its argument: a value parameter cannot; a pointer parameter might. C++ references hide this at the call site, which is more convenient but less explicit about who can change what."
 
   - id: 4
     difficulty: intermediate
     question: "A C function `int safe_divide(int num, int den, int* result)` returns 0 on success and -1 on division by zero. Which call site uses this contract correctly?"
     options:
-      - "`int z = safe_divide(10, 2, NULL);` — the result is returned directly, and passing `NULL` discards it."
-      - "`int z; safe_divide(10, 2, &z); printf(\"%d\", z);` — pass `&z` and ignore the return value because divide-by-zero is rare."
+      - "`int z = safe_divide(10, 2, NULL);`, because the result is returned directly and passing `NULL` discards it."
+      - "`int z; safe_divide(10, 2, &z); printf(\"%d\", z);`, which passes `&z` and ignores the return value because divide-by-zero is rare."
       - "`int z; if (safe_divide(10, 2, &z) != 0) { /* handle error */ } else { printf(\"%d\", z); }`."
-      - "`int z = safe_divide(10, 2, &z);` — capture the result by storing the return value into the same variable whose address you also pass in."
+      - "`int z = safe_divide(10, 2, &z);`, which captures the result by storing the return value into the same variable whose address it also passes in."
     correct_index: 2
     option_feedback:
       0: |
         `safe_divide` writes the quotient through the pointer; passing `NULL` would cause it to
-        dereference a null pointer, which is undefined behavior and may segfault.
+        dereference a null pointer, which is undefined behavior and can segfault.
       1: |
         Ignoring the return value of an error-coded C function defeats the entire convention. On
         division by zero `z` is left uninitialized and the `printf` reads garbage.
@@ -83,37 +83,37 @@ questions:
         The call writes the quotient into `z` through the pointer, and then the initialization
         overwrites `z` with the return code (0 or -1). The quotient is lost, and the error code can
         no longer be checked separately.
-    explanation: "**The output-pointer convention requires passing the address of a result variable *and* checking the integer return code on every call.** Functions that report errors through return codes only work when callers actually check them. Forgetting the check is one of the most common bugs in C code — it leaves the program running on uninitialized memory after a silent failure."
+    explanation: "**The output-pointer convention requires passing the address of a result variable *and* checking the integer return code on every call.** Functions that report errors through return codes only work when callers actually check them. Forgetting the check is one of the most common bugs in C code. It leaves the program running on uninitialized memory after a silent failure."
 
   - id: 5
     difficulty: advanced
     question: "Consider this C code:\n\n```c\nint* arr = malloc(10 * sizeof(int));\nfree(arr);\narr[0] = 42;        // Line A\nfree(arr);          // Line B\n```\n\nWhat is the most likely consequence?"
     options:
-      - "Both Line A and Line B are harmless — `free` does not actually release memory until the program exits, so `arr` is still valid."
+      - "Both Line A and Line B are harmless; `free` does not actually release memory until the program exits, so `arr` is still valid."
       - "Line A is undefined behavior (use-after-free); Line B is undefined behavior (double-free). Both can segfault or, worse, silently corrupt unrelated allocations."
-      - "Line A is fine because `arr` still holds the same address. Line B is a compile error — the compiler tracks freed pointers and rejects a second `free`."
-      - "Both lines are fine — `free` zeroes the memory and resets the pointer to `NULL`, so subsequent operations are safe no-ops."
+      - "Line A is fine because `arr` still holds the same address. Line B is a compile error, because the compiler tracks freed pointers and rejects a second `free`."
+      - "Both lines are fine; `free` zeroes the memory and resets the pointer to `NULL`, so subsequent operations are safe no-ops."
     correct_index: 1
     option_feedback:
       0: |
         `free` immediately returns the block to the allocator; the program does not wait until exit.
-        After `free` the address may be reused by the next `malloc`.
+        After `free`, the next `malloc` can reuse the address.
       2: |
-        The C compiler does not track freed pointers — that would require runtime bookkeeping the
+        The C compiler does not track freed pointers. That would require runtime bookkeeping the
         language deliberately avoids. Both errors slip past the compiler and surface at runtime.
       3: |
         `free` does not modify the pointer variable or zero the released memory. The pointer keeps
-        pointing at the (now invalid) address — which is exactly what makes use-after-free dangerous.
-    explanation: "**Use-after-free and double-free are both undefined behavior — they can crash, corrupt other allocations, or appear to work and fail later.** A common defensive habit is to write `free(arr); arr = NULL;` after every free. `free(NULL)` is safe, but dereferencing NULL is still undefined behavior and is not guaranteed to crash. Setting one pointer to NULL also does not invalidate other aliases to the freed allocation."
+        pointing at the (now invalid) address, which is exactly what makes use-after-free dangerous.
+    explanation: "**Use-after-free and double-free are both undefined behavior. They can crash, corrupt other allocations, or appear to work and fail later.** A common defensive habit is to write `free(arr); arr = NULL;` after every free. `free(NULL)` is safe, but dereferencing NULL is still undefined behavior and is not guaranteed to crash. Setting one pointer to NULL also does not invalidate other aliases to the freed allocation."
 
   - id: 6
     difficulty: basic
     question: "What is the role of libc (the C standard library) in a typical C program?"
     options:
-      - "libc is a runtime virtual machine that interprets C bytecode at execution time — analogous to the JVM for Java."
+      - "libc is a runtime virtual machine that interprets C bytecode at execution time, like the JVM for Java."
       - "libc wraps OS syscalls in a portable API (`fopen`, `malloc`, `printf`, ...) shared across platforms."
       - "libc is the in-browser sandbox that lets JavaScript safely invoke C functions through a foreign-function interface."
-      - "libc is a build tool that converts `.c` files into `.o` object files — equivalent to `gcc -c`."
+      - "libc is a build tool that converts `.c` files into `.o` object files, equivalent to `gcc -c`."
     correct_index: 1
     option_feedback:
       0: |
@@ -121,11 +121,11 @@ questions:
         is an ordinary library linked into your executable, not a runtime engine.
       2: |
         Browser JavaScript is sandboxed precisely so it cannot call into native C. libc has no role
-        here — for browser code you would compile C to WebAssembly instead.
+        here. For browser code, you would compile C to WebAssembly instead.
       3: |
         Compiling source to object files is the compiler's job, not the library's. libc is the
         collection of functions the *linker* binds your object files against.
-    explanation: "**libc is the portability layer between your C source and the OS — same API everywhere, different syscalls underneath.** Each operating system ships its own implementation (glibc on Linux, libSystem on macOS, MSVCRT on Windows). The linker selects the right one for your target platform at build time, which is what makes a single C source compile to working executables on three different operating systems."
+    explanation: "**libc is the portability layer between your C source and the OS. It offers the same API everywhere, with different syscalls underneath.** Each operating system ships its own implementation (glibc on Linux, libSystem on macOS, MSVCRT on Windows). The linker selects the right one for your target platform at build time, which is what makes a single C source compile to working executables on three different operating systems."
 
   - id: 7
     difficulty: expert
@@ -138,55 +138,55 @@ questions:
     correct_index: 1
     option_feedback:
       0: |
-        Crossing loop boundaries with `goto` makes the control flow exactly the kind of jungle gym
-        Dijkstra warned about. Refactoring the inner loop into its own function is cleaner.
+        Crossing loop boundaries with `goto` makes the control flow hard to follow, which is exactly
+        what Dijkstra warned about. Refactoring the inner loop into its own function is cleaner.
       2: |
-        C's `goto` only targets labels in the *same* function — the language does not let you jump
+        C's `goto` only targets labels in the *same* function; the language does not let you jump
         across function boundaries. Inter-function jumps are what function calls are for.
       3: |
         C has `while`, `for`, and `do`/`while` for structured looping. Hand-rolled loops via `goto`
         bypass the readability the structured-programming movement was built around.
-    explanation: "**Forward `goto` to a single per-function cleanup label is the accepted idiom — every error path frees resources by jumping to one place, avoiding nested `if` pyramids or duplicated cleanup code.** This is what the Linux kernel does throughout. The pattern stays structured because every jump goes forward to one label; it never simulates loops, cross-function jumps, or unbounded control flow."
+    explanation: "**Forward `goto` to a single per-function cleanup label is the accepted idiom. Every error path frees resources by jumping to one place, which avoids nested `if` pyramids and duplicated cleanup code.** This is what the Linux kernel does throughout. The pattern stays structured because every jump goes forward to one label; it never simulates loops, cross-function jumps, or unbounded control flow."
 
   - id: 8
     difficulty: expert
-    question: "A safety-critical project permits C and a restricted C++ subset that excludes exceptions and virtual dispatch. What verification rationale could justify those explicit project rules?"
+    question: "A safety-critical aerospace project permits C and a restricted C++ subset that excludes exceptions and virtual dispatch. What verification rationale could justify those explicit project rules?"
     options:
         ["Restricting exceptional paths and possible dispatch targets can simplify control-flow analysis.","C++ compilers produce slower executables than C compilers; aerospace code has tight performance budgets.","C++ source files are larger than C source files and would exceed the storage capacity of flight computers.","C++ has no mature compilers, so the project's tooling cannot build it reliably."]
     correct_index: 0
     option_feedback:
       1: |
         Modern C++ compilers can match C performance on the same code path. The verification problem
-        is the binding constraint — predictability of *control flow*, not raw speed.
+        is the real constraint: the predictability of *control flow*, not raw speed.
       2: |
         Source-file size is not the relevant constraint. Flight computers run compiled machine code,
         and many modern aerospace platforms have ample storage for either language's source.
       3: |
         C++ has been mature for decades and has multiple production-grade compilers. The restriction
         is about the language's *semantics*, not the compilers' maturity.
-    explanation: "This is a hypothetical project constraint, not a claim about all NASA software. Potentially throwing operations add exceptional control-flow paths, and a virtual call may have several possible targets depending on the object type. Restricting those features can simplify a particular analysis toolchain. Not every statement can throw; virtual targets can sometimes be resolved statically. C also needs restrictions and analysis: function pointers, unbounded loops and allocation can complicate control flow and timing."
+    explanation: "This is a hypothetical project constraint, not a claim about all NASA software. Potentially throwing operations add exceptional control-flow paths, and a virtual call can have several possible targets depending on the object type. Restricting those features can simplify a particular analysis toolchain. Not every statement can throw; virtual targets can sometimes be resolved statically. C also needs restrictions and analysis: function pointers, unbounded loops, and allocation can complicate control flow and timing."
 
   - id: 9
     difficulty: expert
-    question: "Almost every mainstream language can call into a C library — Python, Java, C#, Rust, Go, Ruby — but **browser JavaScript cannot directly call C functions on the user's machine**. What is the strongest reason?"
+    question: "Almost every mainstream language (e.g., Python, Java, C#, Rust, Go, and Ruby) can call into a C library, but **browser JavaScript cannot directly call C functions on the user's machine**. What is the strongest reason?"
     options:
-        ["JavaScript has no foreign-function interface — its language specification omits the feature entirely.","The browser sandbox denies pages arbitrary access to host-native libraries and their capabilities.","C functions return data in a binary layout that JavaScript engines cannot decode.","JavaScript is interpreted and C is compiled, and interpreters cannot make function calls into compiled code."]
+        ["JavaScript has no foreign-function interface; its language specification omits the feature entirely.","The browser sandbox denies pages arbitrary access to host-native libraries and their capabilities.","C functions return data in a binary layout that JavaScript engines cannot decode.","JavaScript is interpreted and C is compiled, and interpreters cannot make function calls into compiled code."]
     correct_index: 1
     option_feedback:
       0: |
         Server-side JavaScript (Node.js) does have FFI options (N-API, `ffi-napi`). The constraint is
         specific to the browser sandbox, not to the language.
       2: |
-        Engines can describe ABIs and decode binary returns — Wasm and Node FFI both do this. The
+        Engines can describe application binary interfaces (ABIs) and decode binary returns; WebAssembly and Node FFI both do this. The
         blocker is the security boundary, not the data layout.
       3: |
-        Interpreters routinely call into compiled native code — every JavaScript engine itself does
+        Interpreters routinely call into compiled native code; every JavaScript engine itself does
         this constantly. The browser blocks JS→C calls by design, not because it can't make them.
     explanation: "Browser JavaScript cannot load and call arbitrary native libraries installed on the host. Such libraries could expose host-process capabilities beyond the page's browser sandbox, subject to operating-system permissions. C compiled to WebAssembly instead runs within the browser sandbox and receives only capabilities that the host environment exposes. This boundary is a browser-platform policy, not a difference between interpreted and compiled languages."
 
   - id: 10
     difficulty: advanced
-    question: "You are shipping a CLI tool that depends on `libssl`. Compare static and dynamic linking — which statement is correct?"
+    question: "You are shipping a command-line (CLI) tool that depends on `libssl`. Compare static and dynamic linking. Which statement is correct?"
     options:
       - "Static linking produces a larger self-contained executable; dynamic linking produces a smaller binary that depends on `libssl.so` being present at run time."
       - "Static linking links at run time; dynamic linking links at build time. Static linking is therefore always slower at startup."
@@ -202,7 +202,7 @@ questions:
         binary contains references that are resolved at load time against shared libraries on the
         system.
       3: |
-        It is the other way around — static linking copies library code into the executable, and
+        It is the other way around. Static linking copies library code into the executable, and
         dynamic linking is what splits responsibility between the executable and external `.so` /
         `.dll` files.
-    explanation: "**Static linking trades binary size for portability and update independence; dynamic linking trades a runtime dependency for smaller executables and shared security updates.** A pure-static binary will run on any compatible OS without external libraries. A dynamic binary needs the right shared libraries present at startup, but a single `libssl` update on the system fixes every dynamically-linked program — you don't have to recompile each one."
+    explanation: "**Static linking trades binary size for portability and update independence; dynamic linking trades a runtime dependency for smaller executables and shared security updates.** A pure-static binary will run on any compatible OS without external libraries. A dynamic binary needs the right shared libraries present at startup, but a single `libssl` update on the system fixes every dynamically-linked program, so you don't have to recompile each one."

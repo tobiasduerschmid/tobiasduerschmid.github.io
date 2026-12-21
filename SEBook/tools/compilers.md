@@ -130,7 +130,7 @@ Before leaving, distinguish three failures: an unsupported character, an operato
 <details markdown="1">
 <summary>Check the phase boundaries</summary>
 
-These require lexical analysis, syntax analysis, and semantic analysis respectively. A syntax tree establishes structure; it does not prove that names and types are valid.
+These failures are detected by lexical analysis, syntax analysis, and semantic analysis, respectively. A syntax tree establishes structure; it does not prove that names and types are valid.
 
 </details>
 

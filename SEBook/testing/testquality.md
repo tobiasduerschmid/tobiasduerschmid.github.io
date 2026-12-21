@@ -27,9 +27,9 @@ The danger in teaching and practice is simple: once coverage becomes the goal, s
 
 The strongest definition of a good suite is simple: it catches faults that matter. In real projects we usually do not know the complete set of real faults, so researchers and tools use approximations.
 
-**Mutation testing** creates many small faulty versions of the program and asks whether the tests detect them. The idea goes back to DeMillo, Lipton, and Sayward's mutation-based view of test data selection {% cite DeMillo1978Mutation %}. Later empirical work compared mutants with real faults and found that mutant detection correlates with real-fault detection independently of code coverage, while still having limits {% cite Just2014Mutants %}.
+**Mutation testing** creates many small faulty versions of the program (mutants) and asks whether the tests detect them. The idea goes back to DeMillo, Lipton, and Sayward's mutation-based view of test data selection {% cite DeMillo1978Mutation %}. Later empirical work compared mutants with real faults and found that mutant detection correlates with real-fault detection independently of code coverage, while still having limits {% cite Just2014Mutants %}.
 
-Mutation score should still be treated as a diagnostic signal, not a moral scoreboard. Surviving mutants often ask useful questions:
+Mutation score should still be treated as a diagnostic signal, not as a score to maximize. Surviving mutants (mutants that no test detects) often raise useful questions:
 
 * Is an assertion too weak?
 * Did we forget a boundary or invalid input?
@@ -38,7 +38,7 @@ Mutation score should still be treated as a diagnostic signal, not a moral score
 
 # Oracle Strength
 
-A test is not just input plus execution. It also needs an **oracle**: a way to decide whether the observed behavior is correct. Weyuker showed that the oracle assumption is often unrealistic for complex systems, and later work describes the oracle problem as a central bottleneck in software testing {% cite Weyuker1982 Barr2015Oracle %}.
+A test needs more than input and execution. It also needs an **oracle**: a way to decide whether the observed behavior is correct. Weyuker showed that the oracle assumption is often unrealistic for complex systems, and later work describes the oracle problem as a central bottleneck in software testing {% cite Weyuker1982 Barr2015Oracle %}.
 
 For everyday unit and integration tests, use the strongest oracle you can afford:
 
@@ -54,13 +54,13 @@ Property-based testing is especially useful when one exact expected value is les
 
 A test suite must be repeatable. If the same code sometimes passes and sometimes fails, developers learn to ignore the suite. Luo et al.'s empirical analysis of flaky tests found recurring causes such as asynchronous waiting, concurrency, test-order dependencies, time assumptions, randomness, and external resources {% cite Luo2014Flaky %}.
 
-Flakiness is not just annoying. It damages the social contract of testing: a red test should mean "investigate this behavior", not "rerun the job and hope". Good suites therefore isolate state, control clocks and randomness, avoid real networks in fast tests, and make asynchronous waits depend on observable conditions rather than fixed sleeps.
+Flakiness is more than annoying. It breaks the team's shared agreement about what a failure means: a red test should mean "investigate this behavior", not "rerun the job and hope". Good suites therefore isolate state, control clocks and randomness, avoid real networks in fast tests, and make asynchronous waits depend on observable conditions rather than fixed sleeps.
 
 # Maintainability
 
-Test code is production code for confidence. It needs design care because it changes as the system changes. The classic test-smell catalog identified recurring problems such as excessive setup, assertion roulette, eager tests, mystery guests, and indirect testing {% cite vanDeursen2001RefactoringTestCode %}. Meszaros systematized these patterns for xUnit-style tests, including the four phases of fixture setup, exercise, verification, and teardown {% cite Meszaros2007 %}.
+Test code deserves the same design care as production code, because the team's confidence depends on it and because it changes as the system changes. The classic test-smell catalog identified recurring problems such as excessive setup, assertion roulette, eager tests, mystery guests, and indirect testing {% cite vanDeursen2001RefactoringTestCode %}; the Writing Good Tests and Test Doubles chapters explain several of them. Meszaros systematized these patterns for xUnit-style tests, including the four phases of fixture setup, exercise, verification, and teardown {% cite Meszaros2007 %}.
 
-Empirical work supports the intuition that test smells are not merely aesthetic. Bavota et al. found high diffusion of test smells and evidence that their presence harms comprehension and maintenance {% cite Bavota2015TestSmells %}.
+Empirical work supports the intuition that test smells are more than a matter of style. Bavota et al. showed that test smells are widespread and found evidence that their presence harms comprehension and maintenance {% cite Bavota2015TestSmells %}.
 
 Signs of maintainable tests:
 
@@ -96,7 +96,7 @@ No single metric captures test quality. A healthier dashboard combines several s
 * **Bug regression rate:** escaped bugs should become tests.
 * **Review findings:** repeated test smells point to design or teaching gaps.
 
-The goal is not to worship metrics. The goal is to keep asking whether the suite would fail if the system broke in a way users, maintainers, or operators care about.
+Instead of worshipping metrics, keep asking whether the suite would fail if the system broke in a way that users, maintainers, or operators care about.
 
 ## Practice
 

@@ -5,20 +5,20 @@ mermaid: true
 program_output_labs: true
 ---
 
-> **Want to practice?** Work through the [Python Essentials interactive tutorial](/SEBook/tools/python-tutorial) — run Python in your browser, repair programs, and check your reasoning with tests and quizzes.
+> **Want to practice?** Work through the [Python Essentials interactive tutorial](/SEBook/tools/python-tutorial). You run Python in your browser, repair programs, and check your reasoning with tests and quizzes.
 
 For a brief file-parsing exercise, try [Regex in Python](/SEBook/tools/regex-python-tutorial): three steps on patterns, named capture groups, and extracted values.
 
-Compare these reference diagrams with value copies, aliases, pointer parameters,
+Compare this chapter's reference diagrams with the value copies, aliases, pointer parameters,
 and macros in the [C++ Parameter Passing Lab](/SEBook/tools/cpp-parameter-passing-lab.html){: .sebook-reading-link}.
 
 # Python from C++
 
-You already know variables, functions, loops, and classes from C++. Python lets you use those ideas with less declaration syntax, but similar-looking code can behave differently. The durable rule is this: **names, collection elements, and object attributes hold references to objects; assignment and mutation are different operations**.
+You already know variables, functions, loops, and classes from C++. Python lets you use those ideas with less declaration syntax, but similar-looking code can behave differently. The rule to remember is this: **names, collection elements, and object attributes hold references to objects; assignment and mutation are different operations**.
 
-The observatory examples establish that model; later examples use work queues, inventory, and recursive data to practice transferring it. By the end, you should be able to trace shared objects, choose a copying boundary, explain calls and defaults, and use Python's functions, classes, iteration, and error handling in a larger program. When you meet a prediction prompt, commit to an answer before opening its explanation.
+The observatory examples establish that model; later examples use work queues, inventory, and recursive data to practice applying it to new programs. By the end, you should be able to trace shared objects, choose a copying boundary, explain calls and defaults, and use Python's functions, classes, iteration, and error handling in a larger program. When you meet a prediction prompt, commit to an answer before opening its explanation.
 
-For CS131, read in three passes: **Objects through Calls & Inheritance** for reference semantics; **Functions & Iteration** for closures, recursive programs, and lazy traversal; then **Scripting** for environments, modules, exceptions, and concurrency. The examples practice the kinds of reasoning used in the course's lectures, homework, and assessments with new programs. The [course practice](#practice) includes both output prediction and writing small repairs.
+For CS131, read in three passes: **Objects through Calls & Inheritance** for reference semantics; **Functions & Iteration** for closures, recursive programs, and lazy traversal; then **Scripting** for environments, modules, exceptions, and concurrency. The examples use new programs to practice the kinds of reasoning that the course's lectures, homework, and assessments use. The [course practice](#practice) includes both output prediction and writing small repairs.
 
 ## The Execution Model: Scripts vs. Binaries
 
@@ -57,7 +57,7 @@ for exposure in [4, 8, 12]:
 print(last_exposure)  # 12
 ```
 
-The names belong to the surrounding function, or to the module if there is no surrounding function. If the loop never executes, it does not create those bindings.
+The names assigned in the loop (`exposure` and `last_exposure`) belong to the surrounding function, or to the module if there is no surrounding function. If the loop never executes, it does not create those bindings.
 
 For ordinary name lookup inside functions, **LEGB** means **Local → Enclosing function → Global module → Built-in**:
 
@@ -97,7 +97,7 @@ except UnboundLocalError:
     print("The local quota has no value yet")
 ```
 
-Removing the assignment makes the read use the global `quota`. Adding `global quota` explicitly permits rebinding the module name; returning a new quota is often a clearer interface. A Python 3 comprehension also has its own iteration-variable scope: after `n = 9; squares = [n * n for n in range(3)]`, the outer `n` is still 9. This differs from an ordinary `for` statement.
+Removing the assignment makes the read use the global `quota`. Adding `global quota` explicitly permits rebinding the module name; returning a new quota is often a clearer interface. A Python 3 list comprehension (covered in the section "List Comprehensions" below) also has its own iteration-variable scope: after `n = 9; squares = [n * n for n in range(3)]`, the outer `n` is still 9. This differs from an ordinary `for` statement.
 
 ## Defining Functions with `def`
 
@@ -175,7 +175,7 @@ flowchart TB
   remainingName["name:<br/>remaining"] --> eleven("int object: 11")
 ```
 
-Integers are immutable, so subtraction cannot edit the integer object holding 12. It computes the new value and the assignment rebinds `remaining`. `original` retains its earlier reference. Literal evaluation and immutable-value operations may reuse existing objects, so do not assume every expression allocates a fresh object.
+Integers are immutable, so subtraction cannot edit the integer object holding 12. It computes the new value and the assignment rebinds `remaining`. `original` retains its earlier reference. Literal evaluation and immutable-value operations can reuse existing objects, so do not assume every expression allocates a fresh object.
 
 The [Python data model](https://docs.python.org/3/reference/datamodel.html#objects-values-and-types) specifies these observable relationships. CPython manages objects in its runtime heap, but Python source does not offer C++'s choice between an automatic local object and `new`-allocated storage. The portable reasoning tool is object identity and reachability, not a guessed physical address or stack layout.
 
@@ -209,7 +209,7 @@ It prints `['M31', 'M13']`. Only `pending` was rebound. `saved` still reaches th
 
 ## Memory Management: Automatic Cleanup {#memory-management-raii-vs-garbage-collection}
 
-Python manages object memory, but “a name went away” does not imply “the object was destroyed”. When an object becomes unreachable, it **may be garbage-collected**. Neither assignment to `None` nor `del name` guarantees immediate destruction; `del` removes the binding, not every reference to its object.
+Python manages object memory, but “a name went away” does not imply “the object was destroyed”. When an object becomes unreachable, it **can be garbage-collected**. Neither assignment to `None` nor `del name` guarantees immediate destruction; `del` removes the binding, not every reference to its object.
 
 CPython uses reference counting together with machinery for collecting reference cycles. That is an implementation detail, not a requirement that all Python implementations share. Cycles, runtime optimizations, and references retained by debuggers complicate simplistic lifetime predictions. Do not use the moment a local name disappears as your resource-cleanup policy.
 
@@ -287,7 +287,7 @@ print("infra" in "infrared")                # True
 print("north dome".replace("north", "south"))  # south dome
 ```
 
-`strip()` removes whitespace at **both ends**, not just a line terminator. Use `rstrip("\n")` if spaces in the data must be preserved. For a real comma-separated data format with quoted fields, use the `csv` module rather than assuming every comma separates fields.
+`strip()` removes whitespace at **both ends**, not only a line terminator. Use `rstrip("\n")` if spaces in the data must be preserved. For a real comma-separated data format with quoted fields, use the `csv` module rather than assuming every comma separates fields.
 
 ## Division Operators: `/` vs `//`
 
@@ -388,7 +388,7 @@ again. Printing the same contents twice does not establish that there are two
 inner objects.
 
 Use **Forward** and **Back** to inspect recorded states. After predicting the
-variation under **Try one change**, edit the code. It retraces automatically
+variation under **Try one change**, edit the code. The lab retraces the edited code automatically
 and returns to the same step number (or the last available step). Each object
 has its own card, including strings and numbers: a name and a list slot can
 point to the same value object. **Restart** returns to step 1 with your code;
@@ -506,7 +506,7 @@ for target, seconds in {"M31": 20, "M13": 8}.items():
     print(f"{target}: {seconds} seconds")
 ```
 
-Index-based loops are appropriate when positions are actually part of the algorithm; they are unnecessary ceremony when only the elements matter.
+Index-based loops are appropriate when positions are actually part of the algorithm; they add unnecessary code when only the elements matter.
 
 ## `enumerate()` — Index and Value Together
 
@@ -538,7 +538,7 @@ print(filename[::2])   # fae02ft
 print(filename[::-1])  # stif.240_emarf
 ```
 
-Built-in lists, strings, and tuples support slicing. A list slice creates a new **shallow** list: its element references are retained. Immutable sequence implementations may reuse the original object for some slices, so do not depend on a string slice producing a distinct identity.
+Built-in lists, strings, and tuples support slicing. A list slice creates a new **shallow** list: its element references are retained. Immutable sequence implementations can reuse the original object for some slices, so do not depend on a string slice producing a distinct identity.
 
 ## Tuple Unpacking and Variable Swapping
 
@@ -566,13 +566,13 @@ print(long_exposures)  # [9000, 12000]
 
 The general form is `[expression for name in iterable if condition]`. Prefer it for a simple transformation. Use a regular loop when several steps, side effects, or complicated branches would make the comprehension harder to read.
 
-**Transfer check:** compare `rows = [[0]] * 2`, `rows = [row for _ in range(2)]`
+**Apply it:** compare `rows = [[0]] * 2`, `rows = [row for _ in range(2)]`
 after `row = [0]`, and `rows = [[0] for _ in range(2)]`. Before running them,
 predict each result after `rows[0].append(1)`. Does using a comprehension by
 itself guarantee separate inner objects?
 
 <details markdown="1">
-<summary>Check the construction, not just the syntax</summary>
+<summary>Check the construction, not only the syntax</summary>
 
 The first two print `[[0, 1], [0, 1]]`. They keep references to one inner list;
 the second evaluates the same name twice. Only the third prints `[[0, 1], [0]]`,
@@ -628,7 +628,7 @@ camera.set_exposure(400)
 print(camera.seconds())  # 0.4
 ```
 
-There is no `new` keyword. The dot operator works through the object reference. Python supplies the receiving instance as the first argument to an ordinary bound instance method; the parameter is conventionally named `self`. Thus `camera.set_exposure(400)` corresponds to `Camera.set_exposure(camera, 400)` for this method.
+There is no `new` keyword. The dot operator works through the object reference. Python supplies the receiving instance as the first argument to an ordinary bound instance method; the parameter is conventionally named `self`. Therefore, `camera.set_exposure(400)` corresponds to `Camera.set_exposure(camera, 400)` for this method.
 
 `self.exposure_ms = exposure_ms` stores a reference in the instance. A bare `exposure_ms = ...` inside the method only changes a local binding. Python does not silently prefix member accesses with `self`.
 
@@ -694,7 +694,7 @@ flowchart TB
 <details markdown="1">
 <summary>Check the ownership decision</summary>
 
-The Observation initializer stores a reference to the supplied camera, so both calls can receive the same object. Constructing a new Camera inside each initializer would give each observation a separate instance. Whether that is correct depends on the model: two observations may intentionally share one physical instrument. Copying by default would erase that intended relationship.
+The Observation initializer stores a reference to the supplied camera, so both calls can receive the same object. Constructing a new Camera inside each initializer would give each observation a separate instance. Whether that is correct depends on the model: two observations might intentionally share one physical instrument. Copying by default would erase that intended relationship.
 
 </details>
 
@@ -826,7 +826,7 @@ reading = Reading.from_text("2.5")
 print(reading.value, Reading.valid(reading.value))  # 2.5 True
 ```
 
-`cls(...)` lets an inherited alternate constructor create an instance of the calling subclass, provided its initializer accepts that argument. A static method is a namespaced function; it does not receive class state implicitly. Decorators transform the definition they precede—these three method forms express different receiver contracts.
+`cls(...)` lets an inherited alternate constructor create an instance of the calling subclass, provided its initializer accepts that argument. A static method is a namespaced function; it does not receive class state implicitly. Decorators transform the definition they precede. The three method forms differ in what they receive automatically: the instance, the class, or nothing.
 
 ## Shared Counters, Individual Identifiers
 
@@ -903,7 +903,7 @@ it is not a substitute for each instance's own state.
 
 ## Assignment, Shallow Copy, and Deep Copy
 
-Use copying when the program needs a new object, not just a new route to an existing one. In this example, `Camera` and `Observation` are the classes from [Instances](#instances):
+Use copying when the program needs a new object, rather than another reference to an existing one. In this example, `Camera` and `Observation` are the classes from [Instances](#instances):
 
 ```python
 import copy
@@ -968,7 +968,7 @@ Try replacing the shallow copy's slot instead of mutating its referent.
 
 {% include object-reference-lab.html example="shallow_copy" editor="inline" %}
 
-A deep copy is **not** a promise that every reachable value is physically duplicated or that every resource can be cloned. Immutable objects may be reused, classes can customize copying, and files or external resources require their own policies. Deep copying also remembers objects already visited, supporting cycles and preserving repeated references within the copied graph. See the [copy module's contract](https://docs.python.org/3/library/copy.html).
+A deep copy is **not** a promise that every reachable value is physically duplicated or that every resource can be cloned. Immutable objects can be reused, classes can customize copying, and files or external resources require their own policies. Deep copying also remembers objects already visited, supporting cycles and preserving repeated references within the copied graph. See the [copy module's contract](https://docs.python.org/3/library/copy.html).
 
 ### Copy Depth Across a Dictionary, List, and Tuple
 
@@ -1085,7 +1085,7 @@ print(first_target == "M31")          # False
 
 The value definition here includes both the catalog identifier and the band. Defining `__eq__` without a compatible `__hash__` normally makes instances unhashable, which prevents accidental use as dictionary keys under an inconsistent equality policy.
 
-**Recall the earlier string example:** should you compare two target identifiers with `is` or `==`? Use `==` for their text. Python may reuse some equal immutable objects; observing identity once is not a guarantee for future values. Use `is` when sharing itself matters, especially for `None`.
+**Recall the earlier string example:** should you compare two target identifiers with `is` or `==`? Use `==` for their text. Python can reuse some equal immutable objects; observing identity once is not a guarantee for future values. Use `is` when sharing itself matters, especially for `None`.
 
 # Calls & Inheritance
 
@@ -1371,7 +1371,7 @@ afresh for each call. The function retains its default list, and calls omitting
 that argument receive the same object. Dictionaries, sets, and mutable custom
 objects follow the same rule. Returning the object does not freeze its state.
 
-Use a sentinel when omitted input should create a fresh container:
+Use a sentinel (a special marker value, here `None`) when omitted input should create a fresh container:
 
 ```python
 def remember_target(target, targets=None):
@@ -1387,7 +1387,7 @@ print(remember_target("M57", provided))  # ['M57']
 print(provided)                           # ['M57']
 ```
 
-The function's contract now distinguishes omitted/`None` input from an explicitly supplied list, which it deliberately mutates. `if not targets` would also replace a caller-supplied empty list, breaking that contract. The `is None` test is an ownership decision, not just a style preference. The [Python tutorial on defaults](https://docs.python.org/3/tutorial/controlflow.html#default-argument-values) documents the definition-time evaluation rule.
+The function's contract now distinguishes omitted/`None` input from an explicitly supplied list, which it deliberately mutates. `if not targets` would also replace a caller-supplied empty list, breaking that contract. The `is None` test is an ownership decision, not only a style preference. The [Python tutorial on defaults](https://docs.python.org/3/tutorial/controlflow.html#default-argument-values) documents the definition-time evaluation rule.
 
 ### Default Evaluation, Mutation, and Explicit Arguments
 
@@ -1551,7 +1551,7 @@ print([cls.__name__ for cls in Parcel.__mro__])
 # ['Parcel', 'Stamped', 'Insured', 'Shipment', 'object']
 ```
 
-For this Parcel, `super()` inside Stamped reaches Insured before Shipment. Swapping Parcel's base order swaps the two prefixes. Directly calling `Shipment.describe(self)` would bypass the cooperative chain. Methods participating in such a chain need compatible argument contracts and deliberate use of `super()`; inconsistent ordering constraints can make class creation fail with `TypeError`.
+For this Parcel, `super()` inside Stamped reaches Insured before Shipment. Swapping Parcel's base order swaps the two prefixes, giving `insure>stamp>base`. Directly calling `Shipment.describe(self)` would bypass the cooperative chain. Methods participating in such a chain need compatible argument contracts and deliberate use of `super()`; inconsistent ordering constraints can make class creation fail with `TypeError`.
 
 A **mixin** is a class used to contribute a focused behavior through inheritance. Python uses ordinary multiple inheritance for this pattern, without a separate `mixin` keyword. An object can instead delegate to a helper stored in an attribute when inheritance is not the right relationship.
 
@@ -1644,7 +1644,7 @@ print(east(2), alias(3), west(1))  # 12 15 11
 
 `east` and `alias` name one function with one captured `total`; `west` comes from a separate factory call and has a separate binding. `nonlocal` permits rebinding the enclosing name. Merely reading it, or mutating a captured list without rebinding that name, needs no such declaration. A closure retains the bindings it needs, not a deep-copied snapshot of every object in the surrounding scope.
 
-This also explains the [functions-in-a-loop puzzle](#puzzle-3-functions-defined-in-a-loop): a free name is looked up when the body executes. A default such as `lambda value, factor=factor: value * factor` instead saves the current factor object when the lambda is defined. Saving a mutable object that way still shares it.
+This also explains the [functions-in-a-loop puzzle](#puzzle-3-functions-defined-in-a-loop): a free name (a name the function body uses but does not bind itself) is looked up when the body executes. A default such as `lambda value, factor=factor: value * factor` instead saves the current factor object when the lambda is defined. Saving a mutable object that way still shares it.
 
 **Currying** represents a multi-argument computation as a chain of one-argument functions. **Partial application** fixes some arguments of an existing function:
 
@@ -1674,9 +1674,9 @@ def total_leaves(tree):
 print(total_leaves([2, [4, [7]], []]))  # 13
 ```
 
-The integer case is the base case; an empty list contributes zero. The contract excludes other types and cycles. Each call has its own locals, while referenced input objects may be shared. CPython does not eliminate tail calls, so an iterative approach is safer for very deep input. Recursive slicing, such as repeatedly passing `items[1:]`, also allocates new shallow lists.
+The integer case is the base case; an empty list contributes zero. The contract excludes other types and cycles. Each call has its own locals, while referenced input objects can be shared. CPython does not eliminate tail calls, so an iterative approach is safer for very deep input. Recursive slicing, such as repeatedly passing `items[1:]`, also allocates new shallow lists.
 
-For project work, separate **the Python program's rules** from **the rules of the language or data format it processes**. An environment might be a dictionary mapping names to values; a parsed node might expose a kind plus child references. Reading a missing key can raise a Python `KeyError`, but the project may require a particular language-level error instead. Translate errors at that boundary deliberately, and distinguish `name in environment` from a truthiness check: stored values such as `0`, `False`, or `""` are still present.
+For project work, separate **the Python program's rules** from **the rules of the language or data format it processes**. An environment might be a dictionary mapping names to values; a parsed node might expose a kind plus child references. Reading a missing key can raise a Python `KeyError`, but the project might require a particular language-level error instead. Translate errors at that boundary deliberately, and distinguish `name in environment` from a truthiness check: stored values such as `0`, `False`, or `""` are still present.
 
 If environments are stored in a list of dictionaries, lookup order is a language-design decision. Searching inner scopes before outer scopes implements shadowing, but searching every active caller's locals would accidentally expose names outside a function's lexical environment. Python data structures make either algorithm possible; they do not automatically enforce the interpreted language's scope rules.
 
@@ -1838,7 +1838,7 @@ python -m pip --version
 
 The activation command above is for a POSIX-style shell. In Windows PowerShell, use `.venv\Scripts\Activate.ps1`. Activation changes command lookup for that shell; it does not change Python's object semantics. See the [virtual environment documentation](https://docs.python.org/3/library/venv.html).
 
-Python files can serve as modules. `import math` binds a module object; `from math import sqrt` binds an exported object in the importing scope. Import does not paste a second copy of the module's classes into the caller. Top-level module code normally executes on first import in a process, and subsequent imports reuse the cached module.
+Python files can be imported as modules. `import math` binds a module object; `from math import sqrt` binds an exported object in the importing scope. Import does not paste a second copy of the module's classes into the caller. Top-level module code normally executes on first import in a process, and subsequent imports reuse the cached module.
 
 ```python
 def main():
@@ -2034,7 +2034,7 @@ asyncio.run(main())  # EAST WEST
 
 Both tasks are scheduled before either is awaited. Writing `left = await fetch_label("east")` followed by the second await instead waits sequentially. A blocking `time.sleep(...)` or CPU-heavy loop inside a coroutine blocks that event-loop thread. `await` does not promise a context switch when the result is already available. Await the tasks you start so their results and exceptions are handled; this driver belongs in a script, not inside an event loop that is already running. See the [coroutine and task reference](https://docs.python.org/3/library/asyncio-task.html).
 
-**Transfer check:** can two async tasks lose an update even on one thread? Yes: if each reads a shared count, then suspends before writing its computed result, both can write from the same stale value. Cooperative scheduling changes where interleaving occurs, not the need to reason about shared state.
+**Apply it:** can two async tasks lose an update even on one thread? Yes: if each reads a shared count, then suspends before writing its computed result, both can write from the same stale value. Cooperative scheduling changes where interleaving occurs, not the need to reason about shared state.
 
 ## Top 10 Python Best Practices
 
@@ -2058,7 +2058,7 @@ Keep position and element together without maintaining a separate counter.
 
 ### 5. Follow PEP 8 Naming Conventions
 
-Use `snake_case` for functions and variables, `PascalCase` for classes, and `UPPER_SNAKE_CASE` for constants. A leading underscore communicates internal-use intent.
+PEP 8 is Python's official style guide. Use `snake_case` for functions and variables, `PascalCase` for classes, and `UPPER_SNAKE_CASE` for constants. A leading underscore communicates internal-use intent.
 
 ### 6. Use List Comprehensions for Simple Transformations
 
@@ -2066,7 +2066,7 @@ Choose a comprehension for a short mapping or filter. Prefer a loop when it make
 
 ### 7. Catch Specific Exceptions
 
-Catch errors you can handle meaningfully, and avoid swallowing unrelated bugs inside an oversized `try` block.
+Catch errors you can handle meaningfully, and avoid hiding unrelated bugs inside an oversized `try` block.
 
 ### 8. Use `None` as a Sentinel for Mutable Default Arguments
 
@@ -2279,7 +2279,7 @@ Type the program's output before you press **Run**. Each program prints only the
 
 # Practice
 
-First predict without running the code. Then explain the reference path or execution rule that determines the answer. Return later for a mixed workout: recognizing whether a problem is about copy depth, a binding, or suspended execution is part of the skill.
+First predict without running the code. Then explain the reference path or execution rule that determines the answer. Return later to practice a mix of problems: recognizing whether a problem is about copy depth, a binding, or suspended execution is part of the skill.
 
 Before opening the cards, explain three contrasts without looking back: rebinding versus mutation; a shallow copy versus a deep copy; and class state versus instance state. Then trace one function call in which a mutable argument **does not** change. Return to these questions after a break, and use the [interactive Python tutorial](/SEBook/tools/python-tutorial) to test the same ideas with different examples.
 

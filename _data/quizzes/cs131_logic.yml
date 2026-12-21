@@ -61,7 +61,7 @@ questions:
     correct_index: 0
     option_feedback:
       1: "Color occupies the argument inside bike(...), so it receives green, not the whole compound term."
-      2: "owns is the outer functor. P aligns with the first argument lee."
+      2: "`owns` is the outer functor. P aligns with the first argument lee."
     explanation: "Matching functors expose corresponding arguments: P matches lee, and the Color inside bike matches green."
 
   # Lecture: [08] Logic Palooza (Public).docx — Matching a Goal and a Fact/Rule
@@ -81,7 +81,7 @@ questions:
     option_feedback:
       0: "X remains oak, and this alternative binds Y to pine."
       1: "An existing binding cannot change from oak to pine while continuing the same proof."
-      2: "Different variables may have the same value; Y may also be oak."
+      2: "Different variables can have the same value; Y can also be oak."
       3: "The functor's arity must match: edge/1 and edge/2 are different predicates."
     explanation: "Applying X = oak gives edge(oak, Y). Matching requires the same functor, two arguments, and oak in the first position."
 

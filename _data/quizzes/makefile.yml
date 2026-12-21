@@ -34,7 +34,7 @@ questions:
     correct_index: 2 
     option_feedback:
       0: |
-        Spaces may look like indentation in an editor, but traditional Make syntax requires a tab for
+        Spaces can look like indentation in an editor, but traditional Make syntax requires a tab for
         recipe lines.
       1: |
         Four spaces are still spaces. Make is looking for a tab character, not a particular visual
@@ -42,7 +42,7 @@ questions:
       3: |
         The colon belongs on the target/prerequisite line. Recipe lines are identified by tab
         indentation on the following lines.
-    explanation: "**A Tab character is strictly required; spaces cause a 'missing separator' error.** Makefile syntax strictly requires command lines (recipes) to be indented with a single Tab character. Using spaces will result in a 'missing separator' error."
+    explanation: "**A Tab character is strictly required; spaces cause a 'missing separator' error.** Makefile syntax requires each command line (recipe line) to start with a Tab character."
   
   - id: 3 
     difficulty: basic
@@ -61,7 +61,7 @@ questions:
       3: |
         The compiler convention is usually `CC`. `$@` is an automatic variable whose value changes for
         each rule invocation.
-    explanation: "**`$@` evaluates to the target name of the current rule.** It is heavily used in compilation commands (e.g., `gcc ... -o $@`) to specify the output file name without hardcoding it."
+    explanation: "**`$@` evaluates to the target name of the current rule.** It is often used in compilation commands (e.g., `gcc ... -o $@`) to specify the output file name without hardcoding it."
   
   - id: 4
     difficulty: basic
@@ -108,7 +108,7 @@ questions:
     difficulty: basic
     question: "You have a Makefile pattern rule: `%.o: %.c`. What does the `%` symbol do?" 
     options: 
-      - "It is a wildcard — `%.o: %.c` matches every `.c` file to its `.o` counterpart."
+      - "It is a wildcard: `%.o: %.c` matches every `.c` file to its `.o` counterpart."
       - "It tells `make` to execute the command silently." 
       - "It substitutes the current working directory path into the command." 
       - "It performs an integer modulo operation on the file timestamps." 
@@ -123,14 +123,14 @@ questions:
       3: |
         In Make pattern rules, `%` is not modulo. It matches a filename stem so one rule can cover many
         files.
-    explanation: "**`%` is a wildcard that creates a generic pattern rule matching any `.c` file to its corresponding `.o` file.** The `%` symbol is a wildcard in pattern rules. `%.o: %.c` acts as a generic template, avoiding the need to write individual rules for every single source file in a project."
+    explanation: "**`%` is a wildcard that creates a generic pattern rule matching any `.c` file to its corresponding `.o` file.** The `%` symbol is a wildcard in pattern rules. `%.o: %.c` is a generic template, so you do not need to write an individual rule for every source file in a project."
 
   - id: 7 
     difficulty: intermediate
     type: multiple 
     question: "Which of the following are primary benefits of using a Makefile instead of a standard procedural Bash script (`build.sh`)? (Select all that apply)" 
     options: 
-      - "Makefiles enable incremental builds, saving massive amounts of time by only recompiling what changed." 
+      - "Makefiles enable incremental builds, which save a lot of time by only recompiling what changed." 
       - "Makefiles execute compiler commands 10x faster natively than Bash." 
       - "Makefiles construct a dependency graph to figure out the exact correct order of execution automatically." 
       - "Makefiles standardize workflows across teams (e.g., `make test`, `make clean`)." 
@@ -152,7 +152,7 @@ questions:
       4: |
         Make orchestrates commands; it does not synthesize missing C or C++ code. Missing dependencies
         are build inputs, not source-generation instructions by default.
-    explanation: "**Makefiles win over shell scripts by providing incremental builds, automatic dependency ordering, and standardized commands.** Makefiles save time via incremental compilation, manage complex dependency graphs automatically (declarative vs procedural), and provide standardized commands. They do not run the compiler faster, nor do they write code for you."
+    explanation: "**Makefiles improve on shell scripts by providing incremental builds, automatic dependency ordering, and standardized commands.** A Makefile is declarative (it states targets and their prerequisites), while a shell script is procedural (it lists steps in a fixed order). Makefiles do not run the compiler faster, nor do they write code for you."
 
   - id: 8 
     difficulty: advanced
@@ -201,7 +201,7 @@ questions:
       3: |
         `MAKE_IT_FAST` has no standard meaning. A Make variable matters only if rules or included
         makefiles actually use it.
-    explanation: "**`CC`, `CFLAGS`, and `LDFLAGS` are standard Makefile conventions; `MAKE_IT_FAST` is not.** Because tools and built-in rules recognize these names, developers can swap compilers or add flags from the command line (e.g., `make CC=clang`) without editing the Makefile. `MAKE_IT_FAST` is invented — a variable only does something if a rule actually reads it."
+    explanation: "**`CC`, `CFLAGS`, and `LDFLAGS` are standard Makefile conventions; `MAKE_IT_FAST` is not.** Because tools and built-in rules recognize these names, developers can swap compilers or add flags from the command line (e.g., `make CC=clang`) without editing the Makefile. `MAKE_IT_FAST` is invented. A variable only does something if a rule actually reads it."
 
   - id: 10
     difficulty: intermediate
@@ -226,4 +226,4 @@ questions:
       3: |
         Make does not run every rule blindly. Timestamp checks are specifically how it skips up-to-date
         targets.
-    explanation: "**Makefiles are declarative: they build a dependency graph top-down from the goal, then execute only necessary commands bottom-up.** Unlike a Bash script, they do not run top-to-bottom or rebuild blindly — prerequisites are built before the targets that need them, and anything already up to date is skipped."
+    explanation: "**Makefiles are declarative: they build a dependency graph top-down from the goal, then execute only necessary commands bottom-up.** Unlike a Bash script, they do not run top-to-bottom or rebuild blindly. Prerequisites are built before the targets that need them, and anything already up to date is skipped."

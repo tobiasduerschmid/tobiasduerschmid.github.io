@@ -50,7 +50,7 @@ questions:
     bloom: apply
     estimated_seconds: 40
     question: |-
-      The toy language uses left-to-right short circuit for `&&`. `check(tag, result)` prints tag and returns result. What is printed?
+      A toy language uses left-to-right short-circuit evaluation for `&&`. `check(tag, result)` prints `tag` and returns `result`. What is printed?
 
       ```text
       if check("A", true) && check("B", false) && check("C", true):
@@ -162,8 +162,8 @@ questions:
     correct_index: 1
     option_feedback:
       0: The first call consumed 4 even though its result was not printed.
-      2: hasNext checks availability without consuming an item.
-    explanation: The discarded first next returns 4. hasNext does not move the iterator, so the second next returns 7.
+      2: "`hasNext()` checks availability without consuming an item."
+    explanation: "The first `next()` returns 4, and that value is discarded. `hasNext()` does not move the iterator, so the second `next()` returns 7."
 
   # Lecture: [07] Control Palooza (Public).docx — The Separation of Responsibilities
   # Assessment: CS131 Fall 25 Quiz 4 (with solutions).docx P2(d)
@@ -208,9 +208,9 @@ questions:
     - ready, 5, start
     correct_index: 1
     option_feedback:
-      0: The generator body starts on next, not when values() creates the object.
-      2: Statements before yield execute before the yielded value is returned.
-    explanation: Calling values creates a generator without running its body. next begins the body, prints start, and yields 5.
+      0: "The generator body starts at the first `next(g)` call, not when `values()` creates the object."
+      2: "Statements before `yield` execute before the yielded value is returned."
+    explanation: "Calling `values()` creates a generator without running its body. `next(g)` begins the body, prints `start`, and yields 5."
 
   # Lecture: [07] Control Palooza (Public).docx — How Generators Work
   # Assessment: [Final] F24 Solutions (Public).pdf P6(B) p.20
@@ -219,9 +219,9 @@ questions:
     difficulty: intermediate
     bloom: analyze
     estimated_seconds: 40
-    question: What values do the two calls to next produce? Type the output in order.
-    explanation: The first next pauses at yield with n = 3. The second resumes after that yield, increments n, and
-      yields 5.
+    question: "What values do the two calls to `next(g)` produce? Type the output in order."
+    explanation: "The first `next(g)` pauses at `yield` with n = 3. The second resumes after that `yield`, adds 2 to n, and
+      yields 5."
     program:
       language: python
       file: control.py
@@ -300,7 +300,7 @@ questions:
     distractors:
     - '        return n'
     - '        n += 1'
-    explanation: yield suspends while preserving the counter. On resumption, decrement before checking the loop again. return ends the generator, and incrementing moves away from termination.
+    explanation: "`yield` suspends the generator while preserving the counter. On resumption, decrement before checking the loop again. A `return n` line would end the generator early, and `n += 1` would move away from termination."
 
   # Lecture: [07] Control Palooza (Public).docx — Asyncronous Programming: spawn_scheduled
   # Assessment: CS131 Fall 25 Quiz 4 (with solutions).docx P3(a)
@@ -329,7 +329,7 @@ questions:
     option_feedback:
       0: Scheduled spawn queues job; it does not run job before returning to main.
       2: Awaiting an unfinished job prevents main from printing D before J.
-    explanation: main prints M before yielding at await. The runtime then runs job; only after job finishes can main print D.
+    explanation: "`main` prints M before yielding at `await`. The runtime then runs `job`; only after `job` finishes can `main` print D."
 
   # Lecture: [07] Control Palooza (Public).docx — Asyncronous Programming: spawn_inline
   # Assessment: CS131 Fall 25 Quiz 4 (with solutions).docx P3(a)
@@ -362,7 +362,7 @@ questions:
     option_feedback:
       0: Inline spawning returns control when the child suspends; it does not implicitly await the child’s completion.
       1: Inline spawn begins the child immediately, before the caller’s next statement.
-    explanation: Inline spawn prints J1, then job suspends on the timer. main prints M and awaits job. The timer permits J2, then main can print D.
+    explanation: "Inline spawn starts `job`, which prints J1 and then suspends on the timer. `main` prints M and awaits `job`. When the timer finishes, `job` prints J2, and then `main` can print D."
 
   # Lecture: [07] Control Palooza (Public).docx — Asyncronous Programming: await
   # Assessment: CS131 Fall 25 Quiz 4 (with solutions).docx P3(b)

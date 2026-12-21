@@ -6,13 +6,13 @@ questions:
     difficulty: basic
     type: single
     question: >
-      What does the **solid black circle** represent in a state machine diagram?
+      What does the **solid black circle** represent in a UML state machine diagram?
 
       <div data-uml-type="state" data-uml-spec="[*] --> Idle&#10;Idle --> Active : start()"></div>
     options:
       - "A regular state named 'Start'."
-      - "The initial pseudostate — the entry point of the state machine."
-      - "A final state — completion of its enclosing region."
+      - "The initial pseudostate: the entry point of the state machine."
+      - "A final state: completion of its enclosing region."
       - "A choice point for conditional branching."
     correct_index: 1
     option_feedback:
@@ -22,13 +22,13 @@ questions:
         The final state uses the bullseye symbol: a filled circle inside a hollow circle. The solid black circle marks entry, not termination.
       3: |
         A choice point is a branching pseudostate, usually shown as a diamond. The solid black circle has one initial transition into the first real state.
-    explanation: "**The solid black circle (<span class=\"uml-sym\" data-diagram=\"state\" data-sym=\"[*]\"></span>) is the initial pseudostate marking where the machine begins.** It has one outgoing, trigger-free transition. The final state is a different symbol — a bullseye (◎), a solid circle inside a hollow one."
+    explanation: "**The solid black circle (<span class=\"uml-sym\" data-diagram=\"state\" data-sym=\"[*]\"></span>) is the initial pseudostate marking where the machine begins.** It has one outgoing, trigger-free transition. The final state is a different symbol: a bullseye (◎), a solid circle inside a hollow one."
 
   - id: 2
     difficulty: basic
     type: single
     question: >
-      Given the UML state-machine transition label `buttonPressed [isEnabled] / playSound()`, which part is the **guard condition**?
+      Given the UML state-machine transition label `buttonPressed [isEnabled] / playSound()`, which part is the **guard condition**? (The diagram below uses the same label syntax with other names.)
 
       <div data-uml-type="state" data-uml-spec="@startuml&#10;[*] --> Idle&#10;Idle --> Running : startButton [isReady] / initDisplay()&#10;Running --> Idle : stopButton / saveState()&#10;@enduml"></div>
     options:
@@ -44,7 +44,7 @@ questions:
         The action after `/` is the effect executed when the transition fires. A guard appears in square brackets.
       3: |
         This combines the event and guard. In the syntax `Event [Guard] / Effect`, only the bracketed part is the guard condition.
-    explanation: "**In `Event [Guard] / Effect`, the guard is `[isEnabled]` — the bracketed boolean that must be true for the transition to fire.** `buttonPressed` is the event (trigger) and `/ playSound()` is the effect (action run during the transition)."
+    explanation: "**In `Event [Guard] / Effect`, the guard is `[isEnabled]`: the bracketed boolean that must be true for the transition to fire.** `buttonPressed` is the event (trigger) and `/ playSound()` is the effect (action run during the transition)."
 
   - id: 3
     difficulty: intermediate
@@ -55,13 +55,13 @@ questions:
       <div data-uml-type="state" data-uml-spec="[*] --> Idle&#10;Idle --> CombatMode : threatDetected [sysCheckOK] / deployUI()&#10;CombatMode --> Idle : threatNeutralized / retractWeapons()"></div>
     options:
       - "The system transitions to CombatMode anyway, but without calling deployUI()."
-      - "The system remains in the Idle state — the transition does not fire."
+      - "The system remains in the Idle state, because the transition does not fire."
       - "The system enters an error state."
       - "The system transitions to the final state."
     correct_index: 1
     option_feedback:
       0: |
-        A false guard prevents the transition itself, not just the effect. Since the transition is not taken, `deployUI()` does not run either.
+        A false guard prevents the whole transition, including its effect. Since the transition is not taken, `deployUI()` does not run either.
       2: |
         UML does not imply an error state just because a guard is false. If no transition is enabled, the object remains in its current state.
       3: |
@@ -76,24 +76,24 @@ questions:
 
       Syntax: `Event [Guard] / Effect`
     options:
-      - "Event — the trigger that causes the transition"
-      - "Guard — a boolean condition in square brackets"
-      - "Effect — an action executed during the transition"
-      - "State — the name of the target state"
-      - "Priority — a number indicating transition precedence"
+      - "Event: the trigger that causes the transition"
+      - "Guard: a boolean condition in square brackets"
+      - "Effect: an action executed during the transition"
+      - "State: the name of the target state"
+      - "Priority: a number indicating transition precedence"
     correct_indices: [0, 1, 2]
     option_feedback:
       0: |
         The event is the trigger portion of a transition label. Omitting it means missing what causes the transition to be considered.
       1: |
-        Guards are valid transition-label parts and are written in square brackets. They decide whether a triggered transition may fire.
+        Guards are valid transition-label parts and are written in square brackets. They decide whether a triggered transition can fire.
       2: |
         Effects are valid transition-label parts and appear after `/`. They run as part of taking that transition.
       3: |
         The target state is shown by the arrow's destination, not by the transition label. The label describes trigger, guard, and effect.
       4: |
         Priority is not part of the basic transition-label syntax. Ambiguous overlapping guards should be fixed by making the model deterministic, not by adding an informal priority field.
-    explanation: "**A transition label has three optional parts — Event (trigger), Guard (`[]`), and Effect (after `/`).** The target state is shown by where the arrow points, not in the label, and UML has no transition-priority field."
+    explanation: "**A transition label has three optional parts: Event (trigger), Guard (`[]`), and Effect (after `/`).** The target state is shown by where the arrow points, not in the label, and UML has no transition-priority field."
 
   - id: 5
     difficulty: basic
@@ -103,10 +103,10 @@ questions:
 
       <div data-uml-type="state" data-uml-spec="[*] --> Active&#10;Active --> [*] : destroy()"></div>
     options:
-      - "The initial pseudostate — where the state machine starts."
-      - "A history state — remembers the last active substate."
-      - "A final state — completion of its enclosing region."
-      - "A choice pseudostate — a conditional branch point."
+      - "The initial pseudostate: where the state machine starts."
+      - "A history state: remembers the last active substate."
+      - "A final state: completion of its enclosing region."
+      - "A choice pseudostate: a conditional branch point."
     correct_index: 2
     option_feedback:
       0: |
@@ -115,7 +115,7 @@ questions:
         A history pseudostate is a different symbol used with composite states to remember a prior substate. The bullseye means the lifecycle path is complete.
       3: |
         Choice branching is usually shown with a diamond. The bullseye is not a decision point.
-    explanation: "**The bullseye ◎ (<span class='uml-sym' data-diagram='state' data-sym='final'></span>) is the final state, marking completion of its enclosing region.** Do not confuse it with the initial pseudostate — a plain solid black circle ● — which marks where the machine begins."
+    explanation: "**The bullseye ◎ (<span class='uml-sym' data-diagram='state' data-sym='final'></span>) is the final state, marking completion of its enclosing region.** Do not confuse it with the initial pseudostate (a plain solid black circle ●), which marks where the machine begins."
 
   - id: 6
     difficulty: intermediate
@@ -137,7 +137,7 @@ questions:
         `doPayment` describes work being performed, not a stable condition. State names should read like situations, not commands.
       3: |
         `check_status` is an action-style name. A state would be something like `CheckingStatus` if the object can meaningfully remain in that condition.
-    explanation: "**A state names a condition of being, so use a present-participial phrase (`WaitingForInput`, `Processing`) or noun phrase (`Active`, `Idle`).** `Login`, `doPayment`, and `check_status` are action verbs — they describe work being done, not a condition the object rests in."
+    explanation: "**A state names a condition of being, so use a present-participial phrase (`WaitingForInput`, `Processing`) or an adjective (`Active`, `Idle`).** `Login`, `doPayment`, and `check_status` name actions. They describe work being done, not a condition the object stays in."
 
   - id: 7
     difficulty: intermediate
@@ -179,7 +179,7 @@ questions:
         `deployUI()` belongs to the Idle-to-CombatMode transition. The question asks about the transition from CombatMode back to Idle.
       3: |
         `manualOverride()` labels a different transition from EmergencyPower to the final state. It is not on the CombatMode-to-Idle arrow.
-    explanation: "**The effect is `retractWeapons()` — the action after the `/` in `threatNeutralized / retractWeapons()`.** In `Event [Guard] / Effect`, `threatNeutralized` is the event (trigger) and the effect runs as the transition occurs."
+    explanation: "**The effect is `retractWeapons()`, the action after the `/` in `threatNeutralized / retractWeapons()`.** In `Event [Guard] / Effect`, `threatNeutralized` is the event (trigger) and the effect runs as the transition occurs."
 
   - id: 9
     difficulty: intermediate
@@ -223,13 +223,13 @@ questions:
         `CombatMode` to `EmergencyPower` also has an event and an effect, but no bracketed guard condition.
       3: |
         The initial-to-Idle transition has only the event label `powerOn()` in this diagram. It has no guard and no effect.
-    explanation: "**Idle → CombatMode (`threatDetected [sysCheckOK] / deployUI()`) is the only transition with all three parts — event, guard, and effect.** The others carry an event and an effect but no bracketed guard."
+    explanation: "**Idle → CombatMode (`threatDetected [sysCheckOK] / deployUI()`) is the only transition with all three parts: event, guard, and effect.** The other labeled transitions carry an event and an effect but no bracketed guard."
 
   - id: 11
     difficulty: advanced
     type: multiple
     question: >
-      Which of the following are **true** about the initial pseudostate (<span class="uml-sym" data-diagram="state" data-sym="[*]"></span>) in a state machine diagram? (Select all that apply.)
+      Which of the following are **true** about the initial pseudostate (<span class="uml-sym" data-diagram="state" data-sym="[*]"></span>) in a UML state machine diagram? (Select all that apply.)
     options:
       - "It represents the starting point of the state machine."
       - "It can have multiple outgoing transitions."
@@ -248,7 +248,7 @@ questions:
         The object does not wait in the initial pseudostate. It immediately follows the initial transition into a regular state.
       4: |
         UML permits at most one initial pseudostate per region. It is used for default entry, rather than being mandatory in every region.
-    explanation: "**The initial pseudostate (<span class=\"uml-sym\" data-diagram=\"state\" data-sym=\"[*]\"></span>) marks default entry and has at most one outgoing transition, without a trigger or guard.** It is not a regular state — the object passes straight through it into the first real state, at most one such default entry point per region."
+    explanation: "**The initial pseudostate (<span class=\"uml-sym\" data-diagram=\"state\" data-sym=\"[*]\"></span>) marks default entry and has at most one outgoing transition, without a trigger or guard.** It is not a regular state. The object passes straight through it into the first real state, and each region has at most one such default entry point."
 
   - id: 12
     difficulty: advanced
@@ -260,8 +260,8 @@ questions:
     options:
       - "There is no difference; they are the same thing."
       - "`entry/` fires on every entry into the state; an effect fires only on one transition."
-      - "The entry/ action runs before the transition, while the effect runs after."
-      - "The entry/ action is optional, while transition effects are mandatory."
+      - "The `entry/` action runs before the transition, while the effect runs after."
+      - "The `entry/` action is optional, while transition effects are mandatory."
     correct_index: 1
     option_feedback:
       0: |
@@ -276,14 +276,14 @@ questions:
     difficulty: intermediate
     type: single
     question: >
-      Does every state machine diagram need a **final state**?
+      Does every UML state machine diagram need a **final state**?
 
       <div data-uml-type="state" data-uml-spec="@startuml&#10;[*] --> Listening&#10;Listening --> Processing : requestReceived&#10;Processing --> Listening : requestHandled&#10;@enduml"></div>
     options:
-      - "Yes — every state machine must have both an initial and a final state."
-      - "No — it marks region completion; some machines run indefinitely."
-      - "No — state machines never have final states."
-      - "Yes — but only if the state machine has more than 3 states."
+      - "Yes, every state machine must have both an initial and a final state."
+      - "No, it marks region completion; some machines run indefinitely."
+      - "No, state machines never have final states."
+      - "Yes, but only if the state machine has more than 3 states."
     correct_index: 1
     option_feedback:
       0: |

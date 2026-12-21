@@ -1,11 +1,11 @@
 title: 'AADL Architecture and Timing'
-description: 'Apply interface, deployment, and timing reasoning to new model fragments.'
+description: 'Apply interface, deployment, and timing reasoning to new fragments of Architecture Analysis and Design Language (AADL) models.'
 active: true
 questions:
   - id: aadl-compatible-endpoints
     type: single
     difficulty: intermediate
-    question: 'In an AADL model, a sensor has an out data port named temperature and a controller has an in data port named measured. Both use the same data classifier. What establishes communication between these sibling components?'
+    question: 'In an Architecture Analysis and Design Language (AADL) model, a sensor has an out data port named temperature and a controller has an in data port named measured. Both use the same data classifier. What establishes communication between these sibling components?'
     options:
       - 'An explicit port connection from temperature to measured.'
       - 'Matching feature names on the sensor and the controller.'
@@ -70,12 +70,12 @@ questions:
     option_feedback:
       0: 'The original claim requires the controller contribution. A successful comparison using less evidence does not establish it.'
       1: 'Deleting a model property supplies no measurement or argument that the component takes zero time.'
-    explanation: 'The modeler must check completeness independently of the tool’s completed calculation and diagnostic severity. Restore or justify every required contribution before interpreting satisfaction as evidence.'
+    explanation: 'The modeler must check completeness independently. A completed calculation without warnings does not show that every required contribution is in the model. Restore or justify every required contribution before you treat a satisfied result as evidence.'
 
   - id: aadl-fixed-requirement
     type: multiple
     difficulty: intermediate
-    question: 'An AADL latency analysis violates a fixed stakeholder requirement. Which proposed changes preserve that requirement while offering a candidate design to reanalyze? Select all that apply.'
+    question: 'An AADL latency analysis shows that a design violates a fixed stakeholder requirement. Which proposed changes preserve that requirement while offering a candidate design to reanalyze? Select all that apply.'
     options:
       - 'Reduce computation with an implementation change and new evidence.'
       - 'Change deployment and account for its timing and communication effects.'

@@ -12,7 +12,7 @@ layout: sebook
 * Alan Kay pictured objects that only talk through **messages**.
 * The same message gets **different moves**, down to the C++ vtable that makes it work.
 * A square is a rectangle in math but not a safe subclass in code (**Liskov**).
-* Objects have a **price**.
+* Objects have a **price**: some changes get more expensive.
 
 It ends with a five-question "red flag or green flag?" quiz that pauses before each answer. Captions are on by default.
 
@@ -25,10 +25,10 @@ Before you press play, predict: a city simulation stores every vehicle as a tabl
 The song collects five rules on its rule card. Each one comes with the condition that keeps it true:
 
 1. **State and code inside.** An object bundles the data that describes one thing with the code that acts on it. Other code uses its public methods, not its fields.
-2. **Send a message.** Ask the object to act (`car->brake()`) instead of reaching in and changing its state (`car->speed = 0`). A getter and a setter for every field is a struct in a trench coat: callers still depend on the representation.
+2. **Send a message.** Ask the object to act (`car->brake()`) instead of reaching in and changing its state (`car->speed = 0`). A getter and a setter for every field is a struct in a trench coat (a struct disguised as an object): callers still depend on the representation.
 3. **The object decides.** The receiver's class picks which code runs, so a loop over `Vehicle*` runs each vehicle's own `move()`. In C++ this is true for `virtual` methods: the call looks up the object's vtable at run time. For a non-virtual method, the compiler picks the code from the static type.
-4. **Keep the promise.** A subclass may decide *how* to respond, but it must keep what the parent promises, with the same messages and the same meaning (the Liskov substitution principle). If it cannot, don't inherit. Share an interface, or hold an object inside and delegate to it.
-5. **Use where it fits.** Objects suit things with state that act. A plain calculation can stay a plain function. With objects, a new kind of thing is one new class, but a new operation touches every class.
+4. **Keep the promise.** A subclass can decide *how* to respond, but it must keep what the parent promises, with the same messages and the same meaning (the Liskov substitution principle). If it cannot, don't inherit. Share an interface, or hold an object inside and delegate to it.
+5. **Use where it fits.** Objects suit things that have state and behavior. A plain calculation can stay a plain function. With objects, a new kind of thing is one new class, but a new operation touches every class.
 
 # Try It Without the Music
 
@@ -38,7 +38,7 @@ Answer these without replaying the song, then check your reasoning.
 >
 > <details>
 > <summary><i>Reveal Answer</i></summary>
-> Any caller can bypass the account's rules, such as an overdraft check or logging, and each caller may repeat those rules inconsistently. Send a message instead, <code>account.withdraw(100)</code>, so <code>Account</code> enforces its rules in one place.
+> Any caller can bypass the account's rules, such as an overdraft check or logging, and each caller might repeat those rules inconsistently. Send a message instead, <code>account.withdraw(100)</code>, so <code>Account</code> enforces its rules in one place.
 > </details>
 
 > **2.** A drawing app stores shapes as structs with a `kind` field, and `area()`, `draw()`, and `save()` each switch on `kind`. Redesign it with objects. Then compare both designs when you (a) add a `Triangle` and (b) add an `exportSvg()` operation.

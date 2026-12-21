@@ -9,17 +9,17 @@ questions:
       - "To expose only the executable logic while hiding personally-identifiable user data for security purposes."
       - "To maximize execution speed by placing all related components into a single file"
       - "To define an interface that reveals what a module does and isolates callers from changes to its internals"
-      - "Ensure that module decomposition follows the chronological steps outlined in a processing flowchart."
+      - "To ensure that module decomposition follows the chronological steps outlined in a processing flowchart."
     correct_index: 2
     option_feedback:
-      0: "Information hiding is about design decisions and module boundaries, not only secrecy or privacy. Security may hide sensitive data, but this principle is mainly about limiting how far implementation changes spread."
+      0: "Information hiding is about design decisions and module boundaries, not only secrecy or privacy. Security measures can hide sensitive data, but this principle is mainly about limiting how far implementation changes spread."
       1: "Putting related code in one file can actually expose more implementation detail to the rest of the program. Information hiding uses stable interfaces so internals can change without forcing other modules to change."
       3: "A processing flowchart describes the order of steps in a procedure. Information hiding instead asks which design details should be isolated behind a module interface."
     explanation: "Information hiding limits the impact of changes. By defining a stable interface and concealing implementation details, a program ensures that modifying the internal logic of one module does not necessitate changes in other modules that depend on it."
 
   - id: 2
     difficulty: intermediate
-    question: "Which software construction practice is least likely, by itself, to increase a team's bus factor?"
+    question: "Which software construction practice is **least** likely, by itself, to increase a team's bus factor?"
     options:
       - "Always conducting a code review before merging changes into main"
       - "Following all clean code guidelines taught in this course"
@@ -90,7 +90,7 @@ questions:
       0: "Assertions check whether the observed result matches the expected result. A stub instead supplies controlled input or behavior from a collaborator so the test can exercise a specific path."
       1: "Recording calls or event order is closer to a spy or mock. A stub's main role is to return predetermined data or behavior to the system under test."
       3: "User validation checks whether the product satisfies real needs. A test stub is a technical test double used inside automated tests."
-    explanation: "A test stub acts as a controlled replacement for a system component. It supplies predetermined indirect inputs (such as hardcoded responses) to the system under test so specific behaviors or edge cases can be reliably verified without depending on external systems."
+    explanation: "A test stub is a controlled replacement for a system component. It supplies predetermined indirect inputs (such as hardcoded responses) to the system under test so specific behaviors or edge cases can be reliably verified without depending on external systems."
 
   - id: 7
     difficulty: basic
@@ -118,13 +118,13 @@ questions:
     correct_index: 2
     option_feedback:
       0: "Delaying a choice until runtime can be useful, and Strategy is one way to implement alternatives. The Single Choice Principle is narrower: keep the complete list of alternatives in one place."
-      1: "A user story may describe what value a user needs, but it does not centralize knowledge of all supported technical alternatives. The principle is about where that knowledge lives in the code."
+      1: "A user story can describe what value a user needs, but it does not centralize knowledge of all supported technical alternatives. The principle is about where that knowledge lives in the code."
       3: "Single purpose belongs to the Single Responsibility Principle. Single Choice is about isolating the list of alternatives so adding one alternative does not require edits throughout the system."
     explanation: "The Single Choice Principle dictates that whenever a software system must support a set of alternatives, one and only one module should know the exhaustive list of those alternatives. This isolates the knowledge so that adding a new alternative requires changes in only that single location."
 
   - id: 9
     difficulty: intermediate
-    question: "When integrating LLM-based generative AI into the development workflow for complex tasks, which approach is specifically recommended to improve the quality of the generated code?"
+    question: "When integrating generative AI based on large language models (LLMs) into the development workflow for complex tasks, which approach is specifically recommended to improve the quality of the generated code?"
     options:
       - "Minimize the number of design decisions you share with the AI to keep the prompt concise"
       - "Rely on the AI to solve the complex design problem entirely, since its context window is large enough for most programs"
@@ -135,7 +135,7 @@ questions:
       0: "Concise prompts help only when they still include the constraints that matter. With complex work, hiding design decisions often leaves the model guessing about architecture, trade-offs, and acceptance criteria."
       1: "A large context window does not remove the need for decomposition, review, and steering. Complex design work still benefits from smaller steps with explicit checks."
       2: "Commit history organization is useful for collaboration, but it is not what improves an LLM's generated code during the task. The quality gain comes from bounded instructions and iterative feedback."
-    explanation: "Large Language Models perform best when complex problems are decomposed. Instead of relying on the AI to solve a massive design problem all at once, developers should break the task into small, bounded instructions and provide continuous, incremental guidance."
+    explanation: "Large Language Models perform best when complex problems are decomposed. Instead of relying on the AI to solve a large design problem all at once, developers should break the task into small, bounded instructions and provide continuous, incremental guidance."
 
   - id: 10
     difficulty: intermediate
@@ -150,7 +150,7 @@ questions:
       0: "Operating systems need tight control over memory, hardware, and low-level execution. C is commonly chosen for that kind of systems programming, while Python is better suited to higher-level automation and analysis."
       2: "Drone firmware often has hardware, timing, memory, and reliability constraints that favor C or similar systems languages. Python can be useful around the workflow, but it is usually not the core firmware choice."
       3: "Database engines are performance-critical systems that manage storage, memory, and concurrency directly. Python is excellent for scripting and analysis around data, but not usually for the core DBMS engine."
-    explanation: "Python features an extensive ecosystem of libraries for data processing and scientific computing, making it highly effective for data analysis. Conversely, C and related systems languages provide fine-grained control over hardware and memory, which is why they are common choices for low-level firmware, operating systems, and performance-critical database engines."
+    explanation: "Python features an extensive ecosystem of libraries for data processing and scientific computing, which makes it effective for data analysis. In contrast, C and related systems languages provide fine-grained control over hardware and memory, which is why they are common choices for low-level firmware, operating systems, and performance-critical database engines."
 
   - id: 11
     difficulty: advanced
@@ -180,7 +180,7 @@ questions:
       0: "Many frameworks include libraries, but a bundle alone is not what makes something a framework. The defining difference is that a framework shapes the application's flow and invokes the code supplied to it."
       1: "Licensing and vendor size do not define the technical distinction. Open-source projects maintained by small teams can still be frameworks."
       3: "Frameworks and libraries can both support reuse and interoperability. The useful distinction is control flow: library code is called by the application, while framework code often calls into the application."
-    explanation: "The defining characteristic of a framework is the Inversion of Control. While a developer's code calls functions from a library, a framework dictates the overall application flow and architecture, making calls to the custom code plugged into it."
+    explanation: "The defining characteristic of a framework is inversion of control. While a developer's code calls functions from a library, a framework dictates the overall application flow and architecture and calls the custom code plugged into it."
 
   - id: 13
     difficulty: intermediate
@@ -193,13 +193,13 @@ questions:
     correct_index: 1
     option_feedback:
       0: "CAP does not rank specific products for all data-intensive systems. It describes trade-offs distributed systems face when partitions occur."
-      2: "A non-error response containing the most recent write is a consistency guarantee. CAP says that during a partition, a distributed system may have to trade that guarantee against availability."
+      2: "A non-error response containing the most recent write is a consistency guarantee. CAP says that during a partition, a distributed system might have to trade that guarantee against availability."
       3: "ATM behavior is a design and policy choice, not a universal theorem result. Some systems preserve availability with limits or reconciliation; others reject operations to protect consistency."
     explanation: "CAP states that in distributed data stores, it is impossible to simultaneously guarantee Consistency, Availability, and Partition Tolerance. Systems must make architectural trade-offs, often sacrificing either consistency or availability during network partitions."
 
   - id: 14
     difficulty: intermediate
-    question: "Which of these systems is most prone to cross-site scripting attacks?"
+    question: "Which of these systems is most prone to cross-site scripting (XSS) attacks?"
     options:
       - "A web app that allows users to book flights"
       - "A web app that allows users to upload photos (without any meta data) to a shared drive"
@@ -210,13 +210,13 @@ questions:
       0: "A flight-booking site can have web security bugs, but the option does not clearly involve one user publishing script-like content for other users to render. Stored XSS risk is especially direct when user-written text is displayed back to other users."
       1: "File upload features have serious security risks, but plain photos without rendered metadata are not the clearest XSS path. XSS centers on untrusted content being interpreted by a browser as script or markup."
       2: "Messaging apps can have injection problems, especially if they render rich content, but the option is not specifically a web page displaying shared user text. XSS is a browser-side web vulnerability."
-    explanation: "Cross-Site Scripting (XSS) occurs when untrusted user input is rendered directly in a web application without proper sanitization. Applications that display user-generated text to other users are highly vulnerable, as malicious scripts can be injected and executed in victims' browsers."
+    explanation: "Cross-Site Scripting (XSS) occurs when untrusted user input is rendered directly in a web application without proper sanitization. Applications that display user-generated text to other users are especially vulnerable, as malicious scripts can be injected and executed in victims' browsers."
 
   - id: 15
     difficulty: intermediate
     question: "What is a primary benefit of employing rational decision making (as opposed to intuitive decision making) in software engineering?"
     options:
-      - "It enables quicker decision-making when the problem is ill-defined or highly uncertain"
+      - "It enables quicker decision-making when the problem is ill-defined or very uncertain"
       - "It results in better decisions, because it uses UML diagrams to visualize the architecture"
       - "It usually guides non-expert designers to better design outcomes & documents decisions"
       - "It results in cleaner architectures, because it prioritizes information hiding over algorithmic optimization"
@@ -225,12 +225,12 @@ questions:
       0: "Intuitive decisions are often faster, especially under uncertainty or time pressure. Rational decision making is valued here because it makes criteria, trade-offs, and reasoning explicit."
       1: "UML can help communicate a design, but diagrams do not automatically make a decision rational or better. The benefit comes from structured evaluation and documented reasoning."
       3: "Rational decision making does not always rank information hiding above performance. It helps teams compare criteria explicitly, including maintainability, performance, risk, and cost."
-    explanation: "Rational decision making uses structured, logical processes rather than relying solely on intuition. This systematic approach documents the reasoning behind architectural choices, making the design process transparent and helping non-experts achieve robust design outcomes."
+    explanation: "Rational decision making uses structured, logical processes rather than relying solely on intuition. This systematic approach documents the reasoning behind architectural choices. That makes the design process transparent and helps non-experts achieve better design outcomes."
 
   - id: 16
     difficulty: intermediate
     type: multiple
-    question: Which Git commands can rewrite existing commits or forcibly replace remote branch history, creating coordination problems when applied to work teammates share? Select all that apply.
+    question: Which Git commands can rewrite existing commits or forcibly replace remote branch history, creating coordination problems when applied to work that teammates share? Select all that apply.
     options:
     - '`git rebase -i`'
     - '`git cherry-pick`'
@@ -240,7 +240,7 @@ questions:
     - 0
     - 3
     option_feedback:
-      0: Interactive rebase can rewrite commit history. That is useful on private branches, but dangerous once other teammates may have based work on the same commits.
+      0: Interactive rebase can rewrite commit history. That is useful on private branches, but dangerous once other teammates might have based work on the same commits.
       1: Cherry-pick can create duplicate changes or conflicts if used carelessly, but it does not inherently rewrite existing shared history. The major team risk in this question is history rewriting.
       2: Revert adds a new commit that undoes earlier changes while preserving the branch history. That property makes it much safer for shared branches than rewriting commands.
       3: A force push can replace the remote branch history with local history. On a shared branch, that can discard or strand teammates' commits.
@@ -256,7 +256,7 @@ questions:
       - "Developing software for a start-up"
     correct_indices: [2]
     option_feedback:
-      0: "Safety-critical medical software can still use iterative practices inside a disciplined process, but compared with a startup it usually needs stronger upfront requirements, traceability, documentation, and verification."
+      0: "Safety-critical medical software can still use iterative practices inside a disciplined process, but compared with a startup, it usually needs stronger upfront requirements, traceability, documentation, and verification."
       1: "Space-probe software has high cost of failure and limited ability to patch after deployment. Those constraints usually favor more plan-driven assurance than a lightweight agile process."
       2: "Startups often face changing requirements, uncertain markets, and a need for rapid feedback. Those conditions are where agile practices tend to fit best."
-    explanation: "Agile methodologies excel in environments with high uncertainty and rapidly evolving requirements, such as startups. In contrast, mission-critical systems like medical devices or space probes require strict, plan-driven documentation and rigorous upfront verification to ensure safety."
+    explanation: "Agile methodologies excel in environments with high uncertainty and frequently changing requirements, such as startups. In contrast, mission-critical systems like medical devices or space probes require strict, plan-driven documentation and rigorous upfront verification to ensure safety."

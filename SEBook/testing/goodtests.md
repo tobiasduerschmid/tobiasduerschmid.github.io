@@ -5,7 +5,7 @@ layout: sebook
 
 A good test is a small, executable claim about behavior. It says: given this situation, when this action happens, this observable result should follow. The best tests are boring in the right way: easy to read, hard to misinterpret, and quick to run.
 
-The examples below are language-independent in intent. Python is shown by default, with equivalent Java, C++, and TypeScript for Node.js versions available beside it. The snippets use common test-runner idioms: pytest-style Python, JUnit-style Java, Catch2-style C++, and Node.js `node:test` with `node:assert/strict` for TypeScript.
+The examples below are language-independent in intent. Python is shown by default, with equivalent Java, C++, and TypeScript for Node.js versions in the other tabs. The snippets use common test-runner idioms: pytest-style Python, JUnit-style Java, Catch2-style C++, and Node.js `node:test` with `node:assert/strict` for TypeScript.
 
 # Start with Behavior
 
@@ -16,7 +16,7 @@ Good starting questions:
 * What promise does this function, object, endpoint, or workflow make?
 * What would a caller observe if that promise were broken?
 * What input examples represent the ordinary case, the boundary, and the invalid case?
-* What is the simplest observable oracle for the expected behavior?
+* What is the simplest observable oracle (the check that decides whether a result is correct) for the expected behavior?
 
 This is why test design begins with specification and test-data selection rather than with line coverage. Classic testing theory treats test data as evidence for a behavioral claim, not as a way to merely traverse statements {% cite GoodenoughGerhart1975 %}.
 
@@ -24,12 +24,12 @@ This is why test design begins with specification and test-data selection rather
 
 Most readable tests follow the same shape, even when the framework uses different names:
 
-1. **Arrange:** build the relevant fixture.
+1. **Arrange:** build the relevant fixture (the objects and data that the test needs).
 2. **Act:** execute one behavior.
 3. **Assert:** check the observable result.
 4. **Clean up:** release external resources if needed.
 
-Meszaros describes this structure as fixture setup, exercise, result verification, and teardown in the xUnit pattern language {% cite Meszaros2007 %}. The value is not ceremony. The value is separation: readers can see what was prepared, what happened, and what was checked.
+Meszaros describes this structure as fixture setup, exercise, result verification, and teardown in the xUnit pattern language {% cite Meszaros2007 %}. The value of this shape is separation: readers can see what was prepared, what happened, and what was checked.
 
 <div class="inline-language-switcher" data-language-switcher data-default-language="python">
   <div class="inline-language-tabs" role="tablist" aria-label="Discount test code language">
@@ -260,7 +260,7 @@ When exact answers are hard to know, do not give up on oracles. Use partial orac
 
 # Choose Inputs Systematically
 
-Happy-path examples are necessary but not enough. For each behavior, ask what input classes matter:
+Examples of the normal, error-free case (the "happy path") are necessary but not enough. For each behavior, ask what input classes matter:
 
 * **Representative valid values:** the normal case.
 * **Boundaries:** empty, one, many; minimum, maximum, just below, just above.
@@ -268,7 +268,7 @@ Happy-path examples are necessary but not enough. For each behavior, ask what in
 * **Exceptional states:** unavailable dependency, duplicate request, permission failure.
 * **Regression examples:** inputs that once broke the system.
 
-Coverage can help find missed code, but it cannot tell you whether these behavioral classes were chosen well. Empirical work shows that coverage is not a strong standalone proxy for effectiveness {% cite InozemtsevaHolmes2014Coverage %}.
+Coverage can help find missed code, but it cannot tell you whether these behavioral classes were chosen well. Empirical work shows that coverage alone is not a strong indicator of how effective a test suite is {% cite InozemtsevaHolmes2014Coverage %}.
 
 # Keep Tests Independent and Deterministic
 
@@ -283,11 +283,11 @@ Common repairs:
 * Replace external services with controlled fakes for fast tests.
 * Wait for observable conditions instead of sleeping for fixed time.
 
-Flaky tests are not a minor nuisance. They undermine regression testing because developers can no longer treat a failure as reliable evidence {% cite Luo2014Flaky %}.
+Flaky tests (tests that pass or fail without any change to the code) are not a minor nuisance. They undermine regression testing because developers can no longer treat a failure as reliable evidence {% cite Luo2014Flaky %}.
 
 # Prefer One Behavior, Not One Assertion
 
-"One assertion per test" is too rigid. A single behavior may need several assertions to describe one coherent outcome. The better rule is **one reason to fail**.
+"One assertion per test" is too rigid. A single behavior can need several assertions to describe one coherent outcome. The better rule is **one reason to fail**.
 
 This is cohesive:
 
@@ -432,11 +432,11 @@ Prefer assertions at stable boundaries:
 * Messages sent to real collaborators at architectural boundaries.
 * Domain events or logs when those are part of the contract.
 
-Interaction checks are useful when the interaction itself is the behavior, such as "send exactly one receipt email after payment succeeds". They are harmful when they merely freeze how the current implementation happens to collaborate internally. Use the [Test Doubles](/SEBook/testing/testdoubles.html) vocabulary to distinguish stubs, spies, and mocks before reaching for a mock by habit.
+Interaction checks are useful when the interaction itself is the behavior, such as "send exactly one receipt email after payment succeeds". They are harmful when they merely freeze how the current implementation happens to collaborate internally. Use the [Test Doubles](/SEBook/testing/testdoubles.html) vocabulary to distinguish stubs, spies, and mocks before you use a mock out of habit.
 
 # Refactor Tests Too
 
-Test suites decay when every new test copies a large setup block. Refactor test code with the same seriousness as production code. The classic test-smell literature calls out problems such as excessive setup, eager tests, assertion roulette, and mystery guests {% cite vanDeursen2001RefactoringTestCode %}; empirical work finds that test smells can hurt comprehension and maintenance {% cite Bavota2015TestSmells %}.
+Test suites decay when every new test copies a large setup block. Refactor test code with the same seriousness as production code. The classic test-smell literature (a *test smell* is a sign of a design problem in test code) calls out problems such as excessive setup, eager tests (one test checks many behaviors), assertion roulette (many assertions without explanations, so a failure does not say which check failed), and mystery guests (the test depends on external data that the reader cannot see) {% cite vanDeursen2001RefactoringTestCode %}. Empirical work finds that test smells can hurt comprehension and maintenance {% cite Bavota2015TestSmells %}.
 
 Good helper extraction follows one rule: hide noise, not intent.
 
@@ -509,7 +509,7 @@ Test-driven development is most helpful when it keeps feedback small:
 
 Beck's original TDD text emphasizes tiny steps and refactoring after green {% cite Beck2002TDD %}. Industrial case studies found large reductions in pre-release defect density in teams using TDD, with an initial development-time increase {% cite Nagappan2008TDD %}. Later process research complicates the slogan: Fucci et al. found quality and productivity were primarily associated with fine granularity and uniform rhythm, not simply with test-first ordering {% cite Fucci2017TDD %}. Qualitative work also shows that developers often skip refactoring, even though refactoring is where much of TDD's design value lives {% cite Romano2017TDD %}.
 
-So the teaching point is not "chant red-green-refactor". The point is: make one behavioral claim, get fast feedback, improve the design, and keep the suite trustworthy.
+Therefore, practice TDD as more than a chant of "red-green-refactor": make one behavioral claim, get fast feedback, improve the design, and keep the suite trustworthy.
 
 # A Short Checklist
 

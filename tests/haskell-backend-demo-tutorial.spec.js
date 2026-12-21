@@ -117,7 +117,7 @@ test.describe('Haskell backend demo tutorial', () => {
   test('the print view renders the step and starter Haskell source', async ({ page }) => {
     await page.goto(PRINT_URL);
 
-    await expect(page).toHaveTitle('Haskell Backend Demo — Print View');
+    await expect(page).toHaveTitle('Haskell Backend Demo (Print View)');
     await expect(page.getByRole('heading', { level: 1, name: 'Haskell Backend Demo' })).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: 'A Pure List Transformation' })).toBeVisible();
     await expect(page.locator('pre').filter({ hasText: 'module Main where' }).first()).toBeVisible();

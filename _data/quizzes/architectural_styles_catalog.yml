@@ -19,8 +19,8 @@ questions:
       2: |
         Three physically separate tiers requires that no machine runs components of two different tiers. Here the application and data tiers share one.
       3: |
-        N-tier tiers are logical groupings of runtime components; they may share a machine. Only the physically separate variant forbids that.
-    explanation: "**N-tier** restricts which components may talk to each other. **Three physically separate tiers** adds that each tier runs on its own hosts, which this design does not do."
+        N-tier tiers are logical groupings of runtime components; they can share a machine. Only the physically separate variant forbids that.
+    explanation: "**N-tier** restricts which components can talk to each other. **Three physically separate tiers** adds that each tier runs on its own hosts, which this design does not do."
 
   - id: 2
     difficulty: intermediate

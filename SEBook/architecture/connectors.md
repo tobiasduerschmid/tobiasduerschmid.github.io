@@ -8,17 +8,17 @@ layout: sebook
 
 A component-and-connector view shows a running system as components (the principal computational elements and data stores) and the **connectors** between them. A connector is a runtime pathway of interaction between two or more components {% cite Clements2010 %}. A procedure call, a pipe, a message queue, and an event bus are all connectors.
 
-Beginners tend to draw connectors as plain arrows and to treat them as unimportant wiring. That hides some of the most consequential decisions in a design. "The order service sends the order to the inventory service" can mean that the order service waits for an answer, or that it drops the order into a queue and moves on, or that every interested service gets a copy. Those three designs differ in response time, in what happens when the inventory service is down, and in how easily a new service can be added. The connector is where that difference lives, which is why architects treat connectors as **first-class elements** with types, properties, and their own documentation, just like components.
+Beginners tend to draw connectors as plain arrows and to treat them as unimportant wiring. That hides some of the most consequential decisions in a design. "The order service sends the order to the inventory service" can mean that the order service waits for an answer, or that it drops the order into a queue and moves on, or that every interested service gets a copy. Those three designs differ in response time, in what happens when the inventory service is down, and in how easily a new service can be added. The connector determines that difference, which is why architects treat connectors as **first-class elements** with types, properties, and their own documentation, just like components.
 
 ## Ports, Roles, and Attachments
 
 Components and connectors meet at their interfaces {% cite Clements2010 %}:
 
 * A **port** is an interface of a component: a point where it can interact with its environment, such as a "requests" port on a client or an "input" port on a filter. A component can have several ports, even several of the same type.
-* A **role** is an interface of a connector: it says how a component may take part in the interaction. A pipe has a *writer* role and a *reader* role; a call has a *caller* and a *callee*; a publish-subscribe connector can have many *publisher* and many *subscriber* roles.
+* A **role** is an interface of a connector: it says how a component can take part in the interaction. A pipe has a *writer* role and a *reader* role; a call has a *caller* and a *callee*; a publish-subscribe connector can have many *publisher* and many *subscriber* roles.
 * An **attachment** binds a component's port to a connector's role. An attachment is only valid when the port fits the role, for example when the port sends the kind of data the role expects.
 
-A connector need not be binary. A publish-subscribe connector can connect any number of publishers to any number of subscribers, even if the infrastructure underneath uses many point-to-point messages. A connector can also hide a lot of machinery: a call between two machines involves timeouts, error handling, data conversion, and finding the receiver, all of which belong to the connector, not to the components {% cite Clements2010 %}.
+A connector need not be binary (connecting exactly two components). A publish-subscribe connector can connect any number of publishers to any number of subscribers, even if the infrastructure underneath uses many point-to-point messages. A connector can also hide a lot of machinery: a call between two machines involves timeouts, error handling, data conversion, and finding the receiver, all of which belong to the connector, not to the components {% cite Clements2010 %}.
 
 ## What a Connector Decides
 
@@ -51,7 +51,7 @@ These connectors carry an item from a sender to receivers and return nothing. Th
 * **What it does:** hands each item to the receiver and lets the sender continue immediately. The connector itself holds nothing; the item waits in the receiver's own queue until the receiver is ready.
 * **Sender and receiver:** the sender never waits and never learns the outcome. The receiver works through its queue at its own pace.
 * **Promotes and costs:** the sender's response time no longer includes the receiver's work, so bursts are absorbed and the sender stays responsive. If the receiver's queue is full, the item is rejected and the sender is not told, so items can be lost silently.
-* **Use it when:** the sender must not wait and can live without confirmation, such as sending a notification or a log record.
+* **Use it when:** the sender must not wait and does not need a confirmation, such as sending a notification or a log record.
 * **In the Studio:** a *line* rather than a catalog connector. Every connection from the same output gets its own copy of each item, and the receiver's waiting capacity is the only buffer.
 
 ### Dispatch
@@ -92,7 +92,7 @@ These connectors hold items in a buffer of their own. The buffer decouples the s
 * **What it does:** carries a stream of items from one writer to one reader, in order, through a bounded buffer. It is the connector of the [pipes and filters](/SEBook/architectural_styles/pipes_and_filters.html) style.
 * **Sender and receiver:** the writer continues as soon as the pipe accepts an item; when the pipe is full, the writer waits. The reader takes items in the order they were written.
 * **Promotes and costs:** no item is lost and order is preserved, and the writer and reader can work in parallel. Because a full pipe blocks its writer, a slow reader slows down every stage before it (back pressure).
-* **Use it when:** no item may be lost and order matters, as between the stages of a processing pipeline.
+* **Use it when:** items must not be lost and order matters, as between the stages of a processing pipeline.
 * **In the Studio:** the Pipe catalog connector, with exactly one writer and one reader and a buffer of 8 items by default. A pipe always blocks its writer when full; to drop items instead, use a message queue.
 
 ### Message Queue
@@ -109,14 +109,14 @@ These connectors hold items in a buffer of their own. The buffer decouples the s
 
 * **What it does:** one queue shared by several consumers; each message goes to exactly one of them, whichever is ready next.
 * **Sender and receiver:** producers behave as with a message queue. Each consumer receives a share of the messages, and no message is processed twice.
-* **Promotes and costs:** throughput and availability: adding consumers adds capacity without any change to producers, and a failed consumer simply stops taking messages. Messages leave the queue in order, but consumers may *finish* them in any order, so the design must not rely on ordering of results.
+* **Promotes and costs:** throughput and availability: adding consumers adds capacity without any change to producers, and a failed consumer simply stops taking messages. Messages leave the queue in order, but consumers can *finish* them in any order, so the design must not rely on ordering of results.
 * **Use it when:** many independent work items should be spread over a pool of workers, as in the [brokered worker](/SEBook/architectural_styles/catalog.html#brokered-worker) style.
 * **In the Studio:** the Competing consumers catalog connector, with the same buffer settings as the message queue. A message is bound to a consumer only when that consumer admits it; if it cannot, the message returns to the head of the queue and the next ready consumer is tried.
 
 # Request-Reply Connectors
 {: #request-reply-connectors }
 
-These connectors carry a request to a callee and a result back to the caller, the connectors of the call-return styles. They differ in whether and how long the caller waits.
+These connectors, which the call-return styles use, carry a request to a callee and a result back to the caller. They differ in whether and how long the caller waits.
 
 ### Blocking Call
 {: #blocking-call }
@@ -177,7 +177,7 @@ In the Studio, both monitoring connectors are created by connecting a watchdog t
 # Choosing a Connector
 {: #choosing-a-connector }
 
-Start from what the sender needs, then from what may happen to an item:
+Start from what the sender needs, then from what can happen to an item:
 
 | The sender needs... | ...and the receivers are | Consider |
 | --- | --- | --- |

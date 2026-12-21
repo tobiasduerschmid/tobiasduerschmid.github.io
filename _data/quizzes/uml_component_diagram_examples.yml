@@ -6,11 +6,11 @@ questions:
     difficulty: basic
     type: single
     question: >
-      What level of abstraction do component diagrams operate at, compared to class diagrams?
+      What level of abstraction do UML component diagrams operate at, compared to UML class diagrams?
     options:
-      - "Lower — component diagrams show more implementation detail than class diagrams."
-      - "The same — both show classes and their relationships."
-      - "Higher — they show deployable modules and their interfaces, not classes."
+      - "Lower, because component diagrams show more implementation detail than class diagrams."
+      - "The same, because both show classes and their relationships."
+      - "Higher, because they show deployable modules and their interfaces, not classes."
       - "Component diagrams are only used for hardware, not software."
     correct_index: 2
     option_feedback:
@@ -19,8 +19,8 @@ questions:
       1: |
         Class diagrams and component diagrams answer different questions. A class diagram shows internal types and relationships; a component diagram shows deployable pieces and their interface connections.
       3: |
-        UML component diagrams are very much for software architecture. Hardware placement belongs more naturally in deployment diagrams.
-    explanation: "**Component diagrams operate at a higher level of abstraction than class diagrams.** They show deployable units — services, libraries, subsystems — and how they connect through interfaces, whereas class diagrams show internal code-level structure (attributes, methods, inheritance)."
+        UML component diagrams describe software architecture. Hardware placement belongs more naturally in deployment diagrams.
+    explanation: "**Component diagrams operate at a higher level of abstraction than class diagrams.** They show deployable units (e.g., services, libraries, and subsystems) and how they connect through interfaces, whereas class diagrams show internal code-level structure (attributes, methods, inheritance)."
 
   - id: 2
     difficulty: basic
@@ -33,16 +33,16 @@ questions:
       - "The component requires this interface from another component."
       - "The component implements and offers this interface to other components."
       - "The component has a dependency on this interface."
-      - "The interface is optional and may not be implemented."
+      - "The interface is optional and might not be implemented."
     correct_index: 1
     option_feedback:
       0: |
         A required interface is shown with the socket notation. The lollipop/ball means the component provides the service to others.
       2: |
-        A dependency says one element uses another. A provided interface is stronger and more specific: the component offers an interface that clients may connect to.
+        A dependency says one element uses another. A provided interface is stronger and more specific: the component offers an interface that clients can connect to.
       3: |
         "Provided" does not mean optional. It means this component is responsible for implementing and offering that interface.
-    explanation: "**A provided interface (lollipop/ball) means the component implements and offers this service to others.** Its opposite, a required interface (socket), means the component needs that service from somewhere else — the ball fits into the socket."
+    explanation: "**A provided interface (lollipop/ball) means the component implements and offers this service to others.** Its opposite, a required interface (socket), means the component needs that service from somewhere else. When the two are connected, the ball fits into the socket."
 
   - id: 3
     difficulty: basic
@@ -53,7 +53,7 @@ questions:
       <div data-uml-type="component" data-uml-spec="@startuml&#10;component NotificationService {&#10;  portin &quot;requests&quot; as ns_in&#10;  portout &quot;email&quot; as ns_email&#10;  portout &quot;sms&quot; as ns_sms&#10;}&#10;@enduml"></div>
     options:
       - "They represent individual methods on the component."
-      - "Named interaction points that group the component's interfaces."
+      - "They are named interaction points that group the component's interfaces."
       - "They indicate that the component is abstract and cannot be deployed."
       - "They show the number of instances of the component."
     correct_index: 1
@@ -70,7 +70,7 @@ questions:
     difficulty: intermediate
     type: single
     question: >
-      When would you choose a component diagram over a class diagram?
+      When would you choose a UML component diagram over a UML class diagram?
     options:
       - "When you need to show the inheritance hierarchy of classes."
       - "When you need to show attribute types and method signatures."
@@ -84,7 +84,7 @@ questions:
         Attributes and method signatures are class-level details. A component diagram should keep attention on architectural pieces and interfaces.
       3: |
         Lifecycle behavior belongs in a state machine diagram. Component diagrams describe structural architecture, not state transitions of one object.
-    explanation: "**Use a component diagram to show high-level deployable modules and their interface connections.** Class diagrams cover code-level detail (attributes, methods, inheritance); state machines cover a single object's lifecycle — each answers a different question."
+    explanation: "**Use a component diagram to show high-level deployable modules and their interface connections.** Class diagrams cover code-level detail (attributes, methods, inheritance), and state machines cover a single object's lifecycle. Each diagram type answers a different question."
 
   - id: 5
     difficulty: intermediate
@@ -95,8 +95,8 @@ questions:
       <div data-uml-type="component" data-uml-spec="@startuml&#10;component OrderService {&#10;  portout &quot;log&quot; as os_log&#10;}&#10;component LoggingService {&#10;  portin &quot;write&quot; as ls_in&#10;}&#10;os_log ..> ls_in&#10;@enduml"></div>
     options:
       - "An assembly connector between provided and required interfaces."
-      - "A dependency — one component uses or depends on another."
-      - "A generalization — one component inherits from another."
+      - "A dependency: one component uses or depends on another."
+      - "A generalization: one component inherits from another."
       - "A bidirectional communication link."
     correct_index: 1
     option_feedback:
@@ -134,7 +134,7 @@ questions:
         Lifelines are sequence-diagram elements. They show participants over time, not component-level architecture.
       5: |
         Assembly connectors are valid; they show a required interface being connected to a compatible provided interface.
-    explanation: "**Component diagrams contain components, provided/required interfaces, ports, and assembly connectors.** Lifelines are the one item that does not belong — they are sequence-diagram elements showing participants over time."
+    explanation: "**Component diagrams contain components, provided/required interfaces, ports, and assembly connectors.** Lifelines are the one item that does not belong, because they are sequence-diagram elements that show participants over time."
 
   - id: 7
     difficulty: intermediate
@@ -156,7 +156,7 @@ questions:
         Sharing a database might be shown as both components depending on or connecting to a database component. The ball-and-socket specifically means a required interface is satisfied.
       3: |
         Deployment on servers is modeled with deployment diagrams and nodes. This connector is about interface compatibility between components.
-    explanation: "**The ball-and-socket (assembly connector) links one component's required interface to another's matching provided interface, showing the dependency is satisfied.** This enables loose coupling — components depend on interfaces, not on specific implementations."
+    explanation: "**The ball-and-socket (assembly connector) links one component's required interface to another's matching provided interface, showing the dependency is satisfied.** This enables loose coupling: components depend on interfaces, not on specific implementations."
 
   - id: 8
     difficulty: advanced
@@ -166,14 +166,14 @@ questions:
 
       <div data-uml-type="component" data-uml-spec="@startuml&#10;component ShoppingCart {&#10;  require &quot;IPayment&quot; as r1&#10;}&#10;component StripeGateway {&#10;  provide &quot;IPayment&quot; as p1&#10;}&#10;component PayPalGateway {&#10;  provide &quot;IPayment&quot; as p2&#10;}&#10;r1 --> p1&#10;@enduml"></div>
     options:
-      - "Generalization — PayPalGateway inherits from StripeGateway."
-      - "Provided/required interfaces — any `IPayment` provider can substitute."
-      - "Dependency — add a dashed arrow from ShoppingCart to PayPalGateway."
-      - "Composition — embed PayPalGateway inside ShoppingCart."
+      - "Generalization: `PayPalGateway` inherits from `StripeGateway`."
+      - "Provided/required interfaces: any `IPayment` provider can substitute."
+      - "Dependency: add a dashed arrow from `ShoppingCart` to `PayPalGateway`."
+      - "Composition: embed `PayPalGateway` inside `ShoppingCart`."
     correct_index: 1
     option_feedback:
       0: |
-        Substitutability here does not require payment gateways to inherit from each other. They can be separate components that provide the same required interface.
+        Substitutability here does not require payment gateways to inherit from each other. They can be separate components that each provide the `IPayment` interface that the cart requires.
       2: |
         A dependency arrow would show that one component uses another, but it would tie the cart to a particular provider. Depending on `IPayment` keeps the provider replaceable.
       3: |

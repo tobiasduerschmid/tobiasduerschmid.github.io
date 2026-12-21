@@ -6,21 +6,21 @@ cards:
     difficulty: basic
     bloom: remember
     question: "What is a code beacon?"
-    answer: "A beacon is a recognizable, familiar point in code that gives the reader a hint about the code's purpose. It acts as evidence for a larger mental model."
-    explanation: "Beacons let readers avoid tracing every statement when a reliable clue can activate an existing schema."
+    answer: "A beacon is a recognizable, familiar point in code that gives the reader a hint about the code's purpose. It is evidence that supports a larger mental model."
+    explanation: "Beacons let readers avoid tracing every statement when a reliable clue can activate an existing schema (a pattern of knowledge stored in memory)."
 
   - id: 2
     difficulty: basic
     bloom: understand
     question: "Why are full-word identifiers powerful lexical beacons?"
     answer: "A name like `isPrimeNumber` communicates domain intent immediately, while a name like `pn` forces the reader to infer meaning from surrounding code."
-    explanation: "Good names move information from working-memory reconstruction into immediate recognition."
+    explanation: "Good names let readers recognize the meaning immediately instead of reconstructing it in working memory."
 
   - id: 3
     difficulty: basic
     bloom: apply
     question: "In code comprehension, what is a structural beacon?"
-    answer: "A structural beacon is a recognizable code shape, such as an accumulator loop, a sorting swap, or a standard request-validation-controller sequence that triggers a familiar programming plan."
+    answer: "A structural beacon is a recognizable code shape that triggers a familiar programming plan, such as an accumulator loop, a sorting swap, or a standard request-validation-controller sequence."
     explanation: "The reader recognizes the plan first, then only inspects details that might differ from the expected pattern."
 
   - id: 4
@@ -28,14 +28,14 @@ cards:
       Read a test’s setup and expected result before its implementation. What prediction about the feature can you now check in the production code?
     difficulty: basic
     bloom: apply
-    question: "How do tests act as code beacons?"
+    question: "How do tests work as code beacons?"
     answer: "Tests document intended behavior in executable form. A reviewer can read tests first to build a top-down expectation before reading the production implementation."
     explanation: "Tests are especially valuable beacons during code review because they expose the author's specification layer."
 
   - id: 5
     difficulty: basic
     bloom: understand
-    question: "How do assertions act as code beacons?"
+    question: "How do assertions work as code beacons?"
     answer: "Assertions make assumptions explicit at the exact point where they matter. They tell readers what state the author believes must hold."
     explanation: "The assertion is both a runtime check and a comprehension cue."
 
@@ -45,15 +45,15 @@ cards:
     difficulty: advanced
     bloom: evaluate
     question: "What is the Singleton naming paradox for code beacons?"
-    answer: "Including `Singleton` in a class name can help readers recognize the design, but it may also leak an implementation decision clients should not depend on."
+    answer: "Including `Singleton` in a class name can help readers recognize the design, but it can also leak an implementation decision clients should not depend on."
     explanation: "The trade-off is beacon visibility versus information hiding. Not every helpful cue belongs in a public name."
 
   - id: 7
     difficulty: advanced
     bloom: analyze
     question: "How do contextual beacons extend beyond source code during review?"
-    answer: "PR titles, descriptions, issue links, commit messages, file names, tests, and ownership boundaries all help reviewers build the specification layer before reading the diff."
-    explanation: "Modern code review is not just source reading. It is hypothesis formation across the whole change artifact."
+    answer: "Pull request titles, descriptions, issue links, commit messages, file names, tests, and ownership boundaries all help reviewers build the specification layer before reading the diff."
+    explanation: "In modern code review, reviewers form and test hypotheses across the whole change, not only by reading the source code."
 
   - id: 8
     hint: >-

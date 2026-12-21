@@ -6,7 +6,7 @@ questions:
     difficulty: basic
     type: single
     question: >
-      In a use case diagram, what does an **actor** represent?
+      In a UML use case diagram, what does an **actor** represent?
 
       <div data-uml-type="usecase" data-uml-spec="@startuml&#10;actor Customer&#10;actor &quot;Payment System&quot; as PS&#10;usecase &quot;Place Order&quot; as UC1&#10;usecase &quot;Process Payment&quot; as UC2&#10;rectangle &quot;Online Store&quot; {&#10;  UC1&#10;  UC2&#10;}&#10;Customer -- UC1&#10;PS -- UC2&#10;@enduml"></div>
     options:
@@ -17,12 +17,12 @@ questions:
     correct_index: 1
     option_feedback:
       0: |
-        Actors abstract away from individuals. The same person can act as different roles in different scenarios, and many people can share one actor role.
+        Actors abstract away from individuals. The same person can play different roles in different scenarios, and many people can share one actor role.
       2: |
         Classes belong inside design models such as class diagrams. A use case actor is external to the system being modeled.
       3: |
-        A database can be an external system actor if it interacts with the subject, but an actor is not defined as a data store. It represents a role or external system participating in a use case.
-    explanation: "**An actor represents a role, not a specific person.** One person can play multiple roles (a professor who is also a student), and many people can share the same role; an actor can also be an external system, not just a human."
+        A database can be an external system actor if it interacts with the system being modeled, but an actor is not defined as a data store. It represents a role or external system participating in a use case.
+    explanation: "**An actor represents a role, not a specific person.** One person can play multiple roles (a professor who is also a student), and many people can share the same role. An actor can also be an external system rather than a human."
 
   - id: 2
     difficulty: basic
@@ -65,7 +65,7 @@ questions:
       1: |
         Include and extend are relationships between use cases. Actor associations are the lines between actors and use cases.
       3: |
-        The arrow directions are easy to reverse: include points from the base use case to the included use case, while extend points from the extension to the base.
+        The arrow directions are easy to confuse: include points from the base use case to the included use case, while extend points from the extension to the base.
     explanation: "**With `<<include>>`, the included behavior always runs as part of the including use case. `<<extend>>` runs when its condition is true; a missing condition counts as true.** Both use dashed arrows, but they point in opposite directions: include from the including use case to the included one, extend from the extension to the base."
 
   - id: 4
@@ -94,12 +94,12 @@ questions:
     difficulty: basic
     type: single
     question: >
-      What does the **rectangle** (system boundary) represent in a use case diagram?
+      What does the **rectangle** (system boundary) represent in a UML use case diagram?
 
       <div data-uml-type="usecase" data-uml-spec="@startuml&#10;actor Student&#10;actor Admin&#10;usecase &quot;Enroll in Course&quot; as UC1&#10;usecase &quot;Drop Course&quot; as UC2&#10;usecase &quot;Manage Courses&quot; as UC3&#10;rectangle &quot;University Portal&quot; {&#10;  UC1&#10;  UC2&#10;  UC3&#10;}&#10;Student -- UC1&#10;Student -- UC2&#10;Admin -- UC3&#10;@enduml"></div>
     options:
       - "A package of related classes."
-      - "The system's scope — use cases inside, actors outside."
+      - "The system's scope: use cases inside, actors outside."
       - "A composite state containing substates."
       - "A container for related sequence diagrams."
     correct_index: 1
@@ -110,7 +110,7 @@ questions:
         Composite states belong to state machine diagrams. The use case boundary separates system functionality from external actors.
       3: |
         Sequence diagrams can elaborate use case flows elsewhere, but the boundary rectangle is not a sequence-diagram container. It defines system scope.
-    explanation: "**The rectangle defines the system's scope — use cases (functionality) go inside, actors (external roles) go outside.** The system name appears at the top of the boundary."
+    explanation: "**The rectangle defines the system's scope: use cases (functionality) go inside, and actors (external roles) go outside.** The system name appears at the top of the boundary."
 
   - id: 6
     difficulty: intermediate
@@ -127,7 +127,7 @@ questions:
     correct_indices: [0, 1, 2, 5]
     option_feedback:
       0: |
-        Actors are valid use case elements; they represent external roles or systems interacting with the subject.
+        Actors are valid use case elements; they represent external roles or systems interacting with the system being modeled.
       1: |
         Use cases are valid and are usually drawn as ovals naming user-visible goals or services.
       2: |
@@ -138,7 +138,7 @@ questions:
         Lifelines belong in sequence diagrams, where they show participants over time.
       5: |
         Associations between actors and use cases are valid; they show which external roles participate in which system functions.
-    explanation: "**Use case diagrams contain actors (stick figures), use cases (ovals), system boundaries (rectangles), and associations (lines).** Three-compartment classes belong in class diagrams and lifelines in sequence diagrams — neither appears here."
+    explanation: "**Use case diagrams contain actors (stick figures), use cases (ovals), system boundaries (rectangles), and associations (lines).** Three-compartment classes belong in class diagrams, and lifelines belong in sequence diagrams. Neither appears in a use case diagram."
 
   - id: 7
     difficulty: intermediate
@@ -149,7 +149,7 @@ questions:
       <div data-uml-type="usecase" data-uml-spec="@startuml&#10;actor User&#10;usecase &quot;Pay Online&quot; as UC1&#10;usecase &quot;Pay by Credit Card&quot; as UC2&#10;usecase &quot;Pay by PayPal&quot; as UC3&#10;rectangle &quot;Payment System&quot; {&#10;  UC1&#10;  UC2&#10;  UC3&#10;}&#10;User -- UC1&#10;UC2 --|> UC1&#10;UC3 --|> UC1&#10;@enduml"></div>
     options:
       - "A dashed arrow labeled `<<generalize>>`."
-      - "Solid line with a hollow triangle on the parent."
+      - "A solid line with a hollow triangle on the parent."
       - "A dotted line with no arrowhead."
       - "A solid line with a filled diamond."
     correct_index: 1
@@ -173,7 +173,7 @@ questions:
       - "Verify Identity can sometimes include both Enroll and Drop (optional behavior)."
       - "Enroll and Drop both always verify identity (mandatory shared behavior)."
       - "Verify Identity is a specialized version of both Enroll and Drop."
-      - "No relationship needed --- just connect the actor to all three use cases."
+      - "No relationship is needed; just connect the actor to all three use cases."
     correct_index: 1
     option_feedback:
       0: |
@@ -182,4 +182,4 @@ questions:
         Identity verification is shared sub-behavior, not a specialized kind of enrollment or drop. Generalization would say "is a kind of," which does not fit.
       3: |
         Connecting the actor to `Verify Identity` would make it look like a separate user goal. In this scenario it is reused internally by both top-level use cases.
-    explanation: "**Because identity verification always happens, both Enroll and Drop `<<include>>` Verify Identity.** The include arrows point from each including use case toward the shared Verify Identity — one behavior maintained in one place."
+    explanation: "**Because identity verification always happens, both Enroll and Drop `<<include>>` Verify Identity.** The include arrows point from each including use case toward the shared Verify Identity, so the behavior is maintained in one place."

@@ -20,7 +20,7 @@ questions:
         into a parser for nested structure.
       3: |
         Catastrophic backtracking is a performance problem in some regexes, but the deeper issue here is
-        language shape: nested HTML is not regular.
+        the kind of language: nested HTML is not a regular language.
     explanation: "**RegEx fails on nested structures because it is backed by Finite State Machines, which lack the stack memory needed to track balanced nesting.** Regular expressions correspond to *regular languages*; arbitrarily nested HTML is context-free, which needs a stack-based parser to count opening and closing pairs."
   
   - id: 2 
@@ -28,7 +28,7 @@ questions:
     question: "Using Python's `re` module, a developer writes a regex to parse a log file: `^.*error.*$`. They notice that while it works, it runs much slower than expected on very long log lines. What underlying behavior of the `.*` token is causing this inefficiency?"
     options: 
       - "The engine evaluates the string character-by-character from the end of the line backwards."
-      - "`.*` is greedy: it swallows the whole line, then backtracks character by character to find 'error'."
+      - "`.*` is greedy: it consumes the whole line, then backtracks character by character to find 'error'."
       - "The `.*` is lazy; it pauses execution at every single character to check for the word 'error'."
       - "The `.*` command forces the regex engine to cache the entire file into memory before evaluating the line."
     correct_index: 1 
@@ -42,7 +42,7 @@ questions:
       3: |
         The engine does not need to cache the entire file because of `.*`. The waste is repeated trial
         and backtracking within the candidate line.
-    explanation: "**`.*` is greedy — it consumes the whole string first, then backtracks character by character, which is expensive on long lines.** Greedy quantifiers grab as much as possible immediately, so `.*` swallows the line, discovers it overshot 'error', and steps backward one character at a time until the rest of the pattern fits."
+    explanation: "**`.*` is greedy: it consumes the whole string first, then backtracks character by character, which is expensive on long lines.** Greedy quantifiers grab as much as possible immediately, so `.*` consumes the line, discovers it overshot 'error', and steps backward one character at a time until the rest of the pattern fits."
   
   - id: 3 
     difficulty: advanced
@@ -63,7 +63,7 @@ questions:
       3: |
         Word boundaries assert positions around word characters. They do not test for multiple required
         character categories.
-    explanation: "**Lookaheads are the right tool because they assert conditions without consuming characters, enabling multiple requirements to be chained at the same position.** Being zero-width, several lookaheads can sit at the start of a pattern and each check the whole string independently — acting like a logical AND across unordered requirements."
+    explanation: "**Lookaheads are the right tool, because they assert conditions without consuming characters, so several requirements can be checked at the same position.** Because lookaheads are zero-width, several of them can sit at the start of a pattern, and each checks the whole string independently. Together they act like a logical AND across unordered requirements."
   
   - id: 4
     difficulty: advanced
@@ -71,7 +71,7 @@ questions:
     options:
       - "Only by its positional index (e.g., group 2), because named groups are just syntactic sugar that the engine discards."
       - "Only by its name (e.g., `match.group('month')`), because named groups replace positional indexing."
-      - "By name (`match.group('month')`) or position (`match.group(2)`) — named groups also keep a numeric index."
+      - "By name (`match.group('month')`) or position (`match.group(2)`), because named groups also keep a numeric index."
       - "By referencing the original regex string at runtime, since named groups are not stored in the match object."
     correct_index: 2
     option_feedback:
@@ -84,7 +84,7 @@ questions:
       3: |
         The captured month is stored in the match object. Inspecting the original regex string cannot
         recover what the input matched.
-    explanation: "**Named groups can be accessed by both name and positional index because they are a strict superset of numbered groups.** Naming a group adds a readable label (`match.group('month')`) but does not remove its position — it is still capturing group 2, reachable as `match.group(2)`."
+    explanation: "**Named groups can be accessed by both name and positional index, because a named group is still a numbered group with an extra name.** Naming a group adds a readable label (`match.group('month')`) but does not remove its position. It is still capturing group 2, reachable as `match.group(2)`."
 
   - id: 5
     difficulty: intermediate
@@ -131,19 +131,19 @@ questions:
   - id: 7 
     difficulty: advanced
     type: multiple 
-    question: "Which of the following scenarios are highly appropriate use cases for Regular Expressions? (Select all that apply)" 
+    question: "Which of the following scenarios are appropriate use cases for regular expressions? (Select all that apply)" 
     options: 
       - "Scraping text to find universally formatted IP addresses (e.g., IPv4)." 
       - "Parsing a deeply nested JSON payload to extract a specific key." 
       - "Validating that a user's date input matches a strict 'YYYY-MM-DD' format." 
-      - "Sanitizing HTML input to prevent XSS attacks by perfectly stripping all `<script>` tags regardless of formatting." 
+      - "Sanitizing HTML input to prevent cross-site scripting (XSS) attacks by perfectly stripping all `<script>` tags regardless of formatting." 
       - "Performing a bulk find-and-replace operation to change US date formats to European date formats in a text document." 
     correct_indices: [0, 2, 4] 
     option_feedback:
       0: |
         IPv4-like text is a bounded, mostly flat pattern, so regex can describe useful candidates well.
       1: |
-        Deep JSON has nested structure and escaping rules that need a parser. Regex may find snippets,
+        Deep JSON has nested structure and escaping rules that need a parser. Regex can find snippets,
         but it should not be trusted to parse the payload.
       2: |
         A strict date shape such as `YYYY-MM-DD` is a good regex-sized constraint, especially before
@@ -154,7 +154,7 @@ questions:
       4: |
         Capture groups are well suited for rearranging flat text formats, such as swapping date fields
         in a document.
-    explanation: "**RegEx is appropriate for flat pattern matching and format validation, but not for tree-structured data like JSON or HTML.** RegEx excels at pattern matching flat strings, validating strict formats, and doing structural find-and-replace operations. It should NOT be used to parse complex, tree-like structures like JSON or HTML, as it cannot handle infinite nesting and is prone to security bypasses."
+    explanation: "**RegEx is appropriate for flat pattern matching and format validation, but not for tree-structured data like JSON or HTML.** RegEx excels at pattern matching flat strings, validating strict formats, and doing structural find-and-replace operations. It should NOT be used to parse complex, tree-like structures like JSON or HTML, as it cannot handle arbitrarily deep nesting and is prone to security bypasses."
 
   - id: 8 
     difficulty: advanced
@@ -179,11 +179,11 @@ questions:
       3: |
         A syntax error means the pattern did not execute. False positives and false negatives describe
         outcomes of a running matcher.
-    explanation: "**A False Positive is an unwanted match (regex too loose); a False Negative is a missed match (regex too strict).** Tightening a pattern to kill false positives tends to introduce false negatives, and loosening it does the reverse — balancing the two is the core tension when writing patterns."
+    explanation: "**A False Positive is an unwanted match (regex too loose); a False Negative is a missed match (regex too strict).** Tightening a pattern to remove false positives tends to introduce false negatives, and loosening it does the reverse. Writing a pattern means balancing the two."
 
   - id: 9
     difficulty: advanced
-    question: "In Python, you use `re.search()` with `<.*>` to extract a single HTML tag from `<b>bold</b> text`, but it matches the entire string `<b>bold</b>` instead of just `<b>`. What is the simplest fix?"
+    question: "In Python, you use `re.search()` with `<.*>` to extract a single HTML tag from `<b>bold</b> text`, but it matches `<b>bold</b>` instead of just `<b>`. What is the simplest fix?"
     options:
       - "Change `.*` to `.+` to require at least one character inside the tag."
       - "Add a `?` after `*` to make the quantifier lazy: `<.*?>`."
@@ -242,7 +242,7 @@ questions:
     distractors:
       - "\\d{3}"
       - "\\s+"
-    explanation: "**The email pattern uses anchors, a local-part character class, a literal `@`, a domain character class, and a TLD pattern.** Python anchors `\\A` and `\\Z` require the full string, including any final newline, to match. `[a-zA-Z0-9._%+-]+` matches the local part (username), `@` is the literal at-sign, `[a-zA-Z0-9.-]+` matches the domain name, and `\\.[a-zA-Z]{2,}` matches the dot followed by a TLD of at least 2 letters. The distractors `\\d{3}` (three digits) and `\\s+` (whitespace) have no place in an email pattern."
+    explanation: "**The email pattern uses anchors, a local-part character class, a literal `@`, a domain character class, and a top-level-domain (TLD) pattern.** Python anchors `\\A` and `\\Z` require the full string, including any final newline, to match. `[a-zA-Z0-9._%+-]+` matches the local part (username), `@` is the literal at-sign, `[a-zA-Z0-9.-]+` matches the domain name, and `\\.[a-zA-Z]{2,}` matches the dot followed by a TLD of at least 2 letters. The distractors `\\d{3}` (three digits) and `\\s+` (whitespace) have no place in an email pattern."
 
   - id: 12
     difficulty: intermediate
@@ -264,7 +264,7 @@ questions:
 
   - id: 13
     difficulty: advanced
-    question: "**Arrange** the Python regex fragments to match the protocol (matching only `http` or `https`) and hostname from a simple URL with no credentials, port, query, or fragment from a URL like `https://www.example.com/path`. Use a capturing group for the domain."
+    question: "**Arrange** the Python regex fragments to match the protocol (only `http` or `https`) and the hostname of a simple URL such as `https://www.example.com/path` (no credentials, port, query, or fragment). Use a capturing group for the domain."
     type: parsons
     display: inline
     lines:
@@ -275,4 +275,4 @@ questions:
     distractors:
       - "\\w+://"
       - "[a-z]"
-    explanation: "**`https?://` handles both protocols and `([^/]+)` captures the domain by matching everything up to the first slash.** `https?://` matches both `http://` and `https://` (the `s` is optional via `?`). The capturing group `([^/]+)` matches one or more characters that are NOT a forward slash — i.e., the domain name. `\\w+://` is a distractor that would also match things like `ftp://` which wasn't the intent, and `[a-z]` matches only a single lowercase letter."
+    explanation: "**`https?://` handles both protocols and `([^/]+)` captures the domain by matching everything up to the first slash.** `https?://` matches both `http://` and `https://` (the `s` is optional via `?`). The capturing group `([^/]+)` matches one or more characters that are NOT a forward slash (i.e., the domain name). `\\w+://` is a distractor that would also match schemes like `ftp://`, which the task excludes, and `[a-z]` matches only a single lowercase letter."

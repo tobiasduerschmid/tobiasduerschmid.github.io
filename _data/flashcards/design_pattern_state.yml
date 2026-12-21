@@ -6,12 +6,12 @@ cards:
     difficulty: basic
     question: "What problem does the State pattern solve?"
     answer: "Eliminates complex conditional logic that checks an object's state, replacing it with polymorphic state objects that encapsulate state-specific behavior."
-    explanation: "Each state becomes its own class. A new state gets its own behavior class; incoming transitions and construction code may still change. The Context's delegating operations can stay stable."
+    explanation: "Each state becomes its own class. A new state gets its own behavior class; incoming transitions and construction code might still need changes. The Context's delegating operations can stay stable."
   - id: 2
     difficulty: basic
     question: "What principle does the State pattern embody?"
-    answer: "**Polymorphism over conditions** — replacing `if/else` chains with polymorphic objects that each implement the behavior for one state."
-    explanation: "Adding a new state adds a class and may require edits to incoming transitions or wiring; it avoids scattering state-specific behavior through the context. A typed interface checks required methods, but correct transition rules still need tests."
+    answer: "**Polymorphism over conditions**: replacing `if/else` chains with polymorphic objects that each implement the behavior for one state."
+    explanation: "Adding a new state adds a class and can require edits to incoming transitions or wiring; it avoids scattering state-specific behavior through the context. A typed interface checks required methods, but correct transition rules still need tests."
   - id: 3
     hint: >-
       Compare a game object changing behavior after an event with a client selecting a different sorting algorithm. What causes the variation in each case?
@@ -29,5 +29,5 @@ cards:
       Put all transition rules in one place, then try putting each rule beside the behavior it leaves. Compare how you would find and change the complete lifecycle.
     difficulty: advanced
     question: "In the State design pattern, who should define state transitions?"
-    answer: "**Context-driven**: all transitions visible in one place. **State-driven**: each state knows its successors, more flexible but harder to see the full machine."
+    answer: "**Context-driven**: all transitions visible in one place. **State-driven**: each state knows its successors, which is more flexible, but the full state machine is harder to see."
     explanation: "State-driven is preferred for well-defined, local transitions. Context-driven works better when transitions depend on complex external conditions."

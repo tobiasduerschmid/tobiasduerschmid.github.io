@@ -7,9 +7,9 @@ layout: sebook
 
 This is a **reference page** for networking concepts that are essential for building web applications. It covers network architectures, the TCP/IP protocol stack, HTTP, and the key trade-offs you need to understand when designing networked systems.
 
-> **How to use this page:** Keep it open as a reference while working on your projects. The concepts here underpin everything you build with Node.js and React — every time your browser talks to a server, it relies on these protocols.
+> **How to use this page:** Keep it open as a reference while working on your projects. The concepts here underpin everything you build with Node.js and React. Every time your browser talks to a server, it relies on these protocols.
 
-**Start with the song.** *Unbox the Stack* is a five-minute music video that previews this page's core mental model: what each of the four layers is for, how a request is wrapped on the way down and unboxed on the way up, why TCP plays it safe while UDP plays it fast (and what each choice costs), how IP addresses find the machine and ports find the app, and why HTTP needs HTTPS. The video follows one running example, your laptop at `192.168.1.42` loading `ucla.edu`, and ends with a short pop quiz. Every idea gets its own section below. Captions are on by default.
+**Start with the song.** *Unbox the Stack* is a five-minute music video that previews this page's core mental model: what each of the four layers is for, how a request is wrapped on the way down and unboxed on the way up, why TCP chooses reliability while UDP chooses speed (and what each choice costs), how IP addresses find the machine and ports find the app, and why HTTP needs HTTPS. The video follows one running example, your laptop at `192.168.1.42` loading `ucla.edu`, and ends with a short pop quiz. Every idea gets its own section below. Captions are on by default.
 
 {% include song-video.html song=site.data.songs.unbox_the_stack id="network-song" %}
 
@@ -29,7 +29,7 @@ The **client-server** model is the most common architecture for web-based system
 Key characteristics:
 * **Multiple clients** can connect to the same server simultaneously
 * Connections are always **initiated by the client**, never the server
-* It is a **centralized architecture** — all communication flows through the server
+* It is a **centralized architecture**: all communication flows through the server
 
 When you build a web app, you are building both sides: a *server* (Node.js/Express) that provides data and a *client* (React) that runs in the user's browser.
 
@@ -38,17 +38,17 @@ When you build a web app, you are building both sides: a *server* (Node.js/Expre
 In a **peer-to-peer** architecture, there is no dedicated server. Every node in the network is both a supplier and a consumer of resources.
 
 Key characteristics:
-* **Decentralized** — no single point of control
+* **Decentralized**: no single point of control
 * Peers are **equally privileged** participants
 * Each peer is both a **supplier and consumer** of resources
 
-P2P is rare in pure form. **BitTorrent** is a well-known example: when you download a file via BitTorrent, your client receives chunks directly from other peers who already have parts of the file — no central file server is involved.
+P2P is rare in pure form. **BitTorrent** is a well-known example: when you download a file via BitTorrent, your client receives chunks directly from other peers who already have parts of the file, and no central file server is involved.
 
 ## Hybrid Architectures
 
 In practice, most systems that need P2P benefits use a **hybrid** approach: some communication goes through a central server, while some happens directly between peers.
 
-**Example — Apple FaceTime:** For 1-on-1 calls, FaceTime attempts a direct peer-to-peer connection between devices for the lowest possible latency. If that fails (e.g., due to NAT or firewall restrictions), it routes communication through Apple's relay servers. For **Group FaceTime** calls, all participants connect to Apple's servers, since each device sending a separate video stream to every other participant would overwhelm its upload bandwidth.
+**Example: Apple FaceTime.** For 1-on-1 calls, FaceTime attempts a direct peer-to-peer connection between devices for the lowest possible latency. If that fails (e.g., due to network address translation (NAT) or firewall restrictions), it routes communication through Apple's relay servers. For **Group FaceTime** calls, all participants connect to Apple's servers, since each device sending a separate video stream to every other participant would overwhelm its upload bandwidth.
 
 ### Comparing Architectures
 
@@ -61,7 +61,7 @@ In practice, most systems that need P2P benefits use a **hybrid** approach: some
 
 ## Throughput and Latency
 
-Two critical **quality attributes** for any networked system:
+Two important **quality attributes** for any networked system:
 
 **Throughput** measures the *volume* of work processed per unit of time.
 *Example: "The API server handles 500 requests per second during peak load."*
@@ -71,9 +71,9 @@ Two critical **quality attributes** for any networked system:
 
 These are related but **not the same**:
 * **Duplicating servers** increases throughput (more requests handled in parallel) without necessarily reducing latency.
-* **Implementing caching** reduces latency (individual requests are faster) and may also increase throughput.
+* **Implementing caching** reduces latency (individual requests are faster) and can also increase throughput.
 
-> **Analogy:** Think of a highway between two cities. **Latency** is the speed limit — it determines how fast a single truck makes the journey. **Throughput** is the number of lanes — adding lanes lets you move more total cargo per hour, but it doesn't make any individual truck arrive faster. Scaling horizontally (more servers) adds lanes; optimizing code or adding caches raises the speed limit.
+> **Analogy:** Think of a highway between two cities. **Latency** is the speed limit, which determines how fast a single truck makes the journey. **Throughput** is the number of lanes. Adding lanes lets you move more total cargo per hour, but it doesn't make any individual truck arrive faster. Scaling horizontally (more servers) adds lanes; optimizing code or adding caches raises the speed limit.
 
 # The TCP/IP Protocol Stack
 
@@ -88,11 +88,11 @@ The internet uses a **layered architecture** called the TCP/IP stack. Each layer
 | **Internet Layer** | Enables communication between networks through addressing and routing | IPv4, IPv6, ICMP |
 | **Link Layer** | Handles the physical transmission of data over local network hardware | Ethernet, Wi-Fi, ARP |
 
-> **Where does TLS fit?** TLS (and its predecessor SSL, now deprecated) sits *between* the transport and application layers — it wraps a TCP connection and exposes an encrypted channel that an application protocol like HTTP runs on top of. HTTPS is "HTTP over TLS over TCP."
+> **Where does TLS fit?** TLS (Transport Layer Security) and its predecessor SSL (Secure Sockets Layer, now deprecated) sit *between* the transport and application layers. TLS wraps a TCP connection and exposes an encrypted channel that an application protocol like HTTP runs on top of. HTTPS is "HTTP over TLS over TCP."
 
 ## Encapsulation (Package Wrapping)
 
-Higher-layer protocols use the protocols directly below them to send messages. Each layer **wraps** the higher-layer message as its payload and adds its own header — like sealing a letter inside successively larger envelopes, each addressed for a different step of the journey:
+Higher-layer protocols use the protocols directly below them to send messages. Each layer **wraps** the higher-layer message as its payload and adds its own header, like sealing a letter inside successively larger envelopes, each addressed for a different step of the journey:
 
 <table class="encapsulation-diagram">
   <thead>
@@ -122,20 +122,20 @@ Each message consists of a **header** (meta information like destination, origin
 Every device on the internet needs a unique address. **IP addresses** solve this by having two parts: a **network** portion (like a city) and a **host** portion (like a street address within that city). Routers use the network portion to forward packets toward the right destination network; once there, the host portion identifies the specific device.
 
 * **IPv4** addresses are 32-bit numbers written as four decimal octets: `0.0.0.0` to `255.255.255.255` (about 4 billion possible addresses)
-* **IPv6** was created because the world ran out of IPv4 addresses — it uses 128-bit addresses, providing vastly more unique values
+* **IPv6** was created because the world was running out of IPv4 addresses. It uses 128-bit addresses, which provide vastly more unique values
 
 ### Localhost and the Loopback Interface
 
-`127.0.0.1` (or its alias `localhost`) is a special address called the **loopback address**. Unlike a normal IP address that routes packets out through your network hardware, loopback traffic never leaves your machine — the operating system short-circuits it internally.
+`127.0.0.1` (or its alias `localhost`) is a special address called the **loopback address**. Unlike a normal IP address that routes packets out through your network hardware, loopback traffic never leaves your machine, because the operating system delivers it internally.
 
 This is why it is indispensable for local development:
 
 * When you run `node server.js`, your server listens on `localhost:3000` (or whichever port you choose)
-* Your browser — also running on the same machine — sends an HTTP request to `localhost:3000`
+* Your browser, also running on the same machine, sends an HTTP request to `localhost:3000`
 * The OS intercepts the request before it ever touches Wi-Fi or Ethernet and routes it directly to your server process
 * No internet connection is required; the traffic is entirely internal to your computer
 
-> **Practical consequence:** A server listening on `localhost` is *only* reachable from the same machine. If a classmate tries to connect to your laptop's `localhost:3000` from their machine, it will fail — `localhost` on their machine refers to *their* machine, not yours.
+> **Practical consequence:** A server listening on `localhost` is *only* reachable from the same machine. If a classmate tries to connect to your laptop's `localhost:3000` from their machine, it will fail, because `localhost` on their machine refers to *their* machine, not yours.
 
 ### Public vs. Private IP Addresses
 
@@ -147,13 +147,13 @@ Not all IP addresses are reachable from the internet:
 | `192.168.x.x`, `10.x.x.x`, `172.16–31.x.x` | Private (local network only) | `192.168.1.42` |
 | Everything else | Public (internet-reachable) | `142.250.80.46` |
 
-Your laptop typically has a private IP address assigned by your router (e.g. `192.168.1.42`). Your router holds the single public IP address that the internet sees. When you deploy a server to the cloud, it gets a public IP — that is what makes it reachable by anyone.
+Your laptop typically has a private IP address assigned by your router (e.g., `192.168.1.42`). Your router holds the single public IP address that the internet sees. When you deploy a server to the cloud, it gets a public IP, which makes it reachable by anyone.
 
 ## Ports
 
 An IP address identifies a *machine*, but a single machine can run many networked applications simultaneously (a web server, a database, an SSH daemon…). **Ports** identify which *application* on that machine should receive a given message.
 
-The combination of an IP address and a port — written `IP:port` — is called a **socket address** and uniquely identifies a communication endpoint:
+The combination of an IP address and a port (written `IP:port`) is called a **socket address** and uniquely identifies a communication endpoint:
 
 ```
 192.168.1.42:3000   →  your Node.js server
@@ -161,38 +161,38 @@ The combination of an IP address and a port — written `IP:port` — is called 
 ```
 
 * Port numbers range from **0 to 65535**
-* **Well-known ports** (0–1023) are reserved for standard services: **80** (HTTP), **443** (HTTPS), **22** (SSH), **5432** (PostgreSQL)
-* **Ephemeral ports** (typically 49152–65535) are assigned automatically by the OS for the *client* side of a connection — you never type these in, but every outgoing TCP connection uses one
+* **Well-known ports** (0–1023) are reserved for standard services: **80** (HTTP), **443** (HTTPS), **22** (SSH). Registered ports (1024–49151) include **5432** (PostgreSQL)
+* **Ephemeral ports** (typically 49152–65535) are assigned automatically by the OS for the *client* side of a connection. You never type these in, but every outgoing TCP connection uses one
 * When developing locally, you pick an unprivileged port like **3000** or **5000** to avoid needing administrator privileges (ports below 1024 require root/admin on most systems)
 
 ## DNS (Domain Name System)
 
-Humans use names like `github.com`; computers use IP addresses like `140.82.121.4`. **DNS** is the distributed directory that translates one into the other — effectively the phone book of the internet.
+Humans use names like `github.com`; computers use IP addresses like `140.82.121.4`. **DNS** is the distributed directory that translates one into the other. It is effectively the phone book of the internet.
 
 When you type `github.com` into your browser:
 
-1. Your OS checks its local DNS cache — if it recently resolved this name, it reuses the answer
-2. If not cached, it sends a **DNS query** (over UDP, port 53) to a DNS resolver — typically provided by your ISP or configured manually (e.g. Google's `8.8.8.8`)
+1. Your OS checks its local DNS cache; if it recently resolved this name, it reuses the answer
+2. If not cached, it sends a **DNS query** (over UDP, port 53) to a DNS resolver, typically provided by your Internet service provider (ISP) or configured manually (e.g., Google's `8.8.8.8`)
 3. The resolver works through a hierarchy of DNS servers to find the authoritative answer
-4. Your OS receives the IP address, caches it for a configurable time (the **TTL**), and the browser proceeds with the HTTP request
+4. Your OS receives the IP address, caches it for a configurable time (the **TTL**, short for "time to live"), and the browser proceeds with the HTTP request
 
-This is why DNS uses UDP: each lookup is a single independent question-and-answer pair. If the response is lost, the client simply retries — no persistent connection is needed.
+DNS uses UDP because each lookup is a single, independent question-and-answer pair. If the response is lost, the client simply retries; no persistent connection is needed.
 
 # Transport Layer Protocols: TCP vs. UDP
 
-The transport layer offers two protocols with fundamentally different trade-offs. Choosing between them is one of the most important networking decisions you will make.
+The transport layer offers two protocols with very different trade-offs. Choosing between them is one of the most important networking decisions you will make.
 
 ## UDP (User Datagram Protocol)
 
 UDP simply "throws" messages at the receiver without establishing a connection first.
 
-* **Fast** and **lightweight** — no connection setup overhead
-* **Connectionless** — just sends the data
+* **Fast** and **lightweight**: no connection setup overhead
+* **Connectionless**: just sends the data
 * **Does not guarantee** delivery or order
-* Includes a **checksum** for error detection (mandatory in IPv6), but does not recover from errors — corrupted packets are silently discarded
+* Includes a **checksum** for error detection (mandatory in IPv6), but does not recover from errors; corrupted packets are silently discarded
 * If a message is lost, it is simply gone
 
-**UDP is ideal when speed matters more than reliability:** DNS name resolution (a fast, independent lookup where a retry is cheap — though DNS falls back to TCP when a response is too large for a single UDP packet), live GPS position broadcasts in navigation apps, and live financial-market tick streams pushed to traders' dashboards (where a stale price is no longer worth waiting for).
+**UDP is ideal when speed matters more than reliability:** DNS name resolution (a fast, independent lookup where a retry is cheap; DNS falls back to TCP when a response is too large for a single UDP packet), live GPS position broadcasts in navigation apps, and live financial-market tick streams pushed to traders' dashboards (where a stale price is no longer worth waiting for).
 
 ```uml-sequence
 @startuml
@@ -228,7 +228,7 @@ note over client, server: Connection established
 @enduml
 ```
 
-**Data Transfer:** Messages are sent in order, each with a **checksum** for error detection (like UDP, but TCP goes further). The receiver sends **ACKs** to confirm receipt. If the sender doesn't receive an ACK within a **timeout**, it retransmits the message — this error *recovery* is what distinguishes TCP from UDP.
+**Data Transfer:** Messages are sent in order, each with a **checksum** for error detection (like UDP, but TCP goes further). The receiver sends **ACKs** (acknowledgments) to confirm receipt. If the sender doesn't receive an ACK within a **timeout**, it retransmits the message. This error *recovery* is what distinguishes TCP from UDP.
 
 ```uml-sequence
 @startuml
@@ -260,7 +260,7 @@ note over client, server: Connection closed
 @enduml
 ```
 
-**The cost of reliability:** For N data messages, TCP sends significantly more total messages than UDP — the handshake, ACKs, and teardown all add overhead. UDP would send just N messages.
+**The cost of reliability:** For N data messages, TCP sends more total messages than UDP, because the handshake, ACKs, and teardown all add overhead. UDP would send just N messages.
 
 ## TCP vs. UDP — Trade-Offs at a Glance
 
@@ -276,9 +276,9 @@ note over client, server: Connection closed
 | Protocol | Best For | Examples |
 |----------|----------|----------|
 | **TCP** | Data that must arrive completely and in order | Pushing code to a Git repository, submitting an online tax return, transferring files via SFTP, web browsing |
-| **UDP** | Real-time data where speed beats reliability | DNS queries (primarily), live GPS updates, live screen sharing during remote presentations, live IoT sensor telemetry |
+| **UDP** | Real-time data where speed beats reliability | DNS queries (primarily), live GPS updates, live screen sharing during remote presentations, live Internet of Things (IoT) sensor telemetry |
 
-**Live online stock-trading platforms** use a hybrid: **UDP** for high-frequency price-tick broadcasts (often hundreds of updates per second per symbol), since a missed tick is harmless — the next one carries the *current* price milliseconds later. **TCP** handles trade orders, account balance updates, and trade confirmations, where a lost or reordered message would corrupt the user's account state. UDP ticks include the **absolute current price** of each symbol, so a single dropped packet never causes lasting inconsistency.
+**Live online stock-trading platforms** use a hybrid: **UDP** for high-frequency price-tick broadcasts (often hundreds of updates per second per symbol), since a missed tick is harmless. The next one carries the *current* price milliseconds later. **TCP** handles trade orders, account balance updates, and trade confirmations, where a lost or reordered message would corrupt the user's account state. UDP ticks include the **absolute current price** of each symbol, so a single dropped packet never causes lasting inconsistency.
 
 # HTTP (Hypertext Transfer Protocol)
 
@@ -286,9 +286,9 @@ note over client, server: Connection closed
 
 ## Key Property: Stateless
 
-HTTP is a **stateless** protocol — each request is independent, and the server does not remember anything about previous requests from the same client. Every request must contain all the information the server needs to respond. (Real applications layer state on top of HTTP using mechanisms like cookies, sessions, or bearer tokens such as JWTs.)
+HTTP is a **stateless** protocol: each request is independent, and the server does not remember anything about previous requests from the same client. Every request must contain all the information the server needs to respond. (Real applications layer state on top of HTTP using mechanisms like cookies, sessions, or bearer tokens such as JSON Web Tokens (JWTs).)
 
-> **HTTP versions.** HTTP/1.1 (1997) introduced persistent connections and pipelining. HTTP/2 (2015) added binary framing and multiplexing over a single TCP connection. HTTP/3 (standardized 2022) replaces TCP with **QUIC**, which runs over UDP and integrates TLS — so an HTTP/3 connection avoids head-of-line blocking and can establish in fewer round trips.
+> **HTTP versions.** HTTP/1.1 (1997) introduced persistent connections and pipelining. HTTP/2 (2015) added binary framing and multiplexing over a single TCP connection. HTTP/3 (standardized 2022) replaces TCP with **QUIC**, which runs over UDP and integrates TLS. Therefore, an HTTP/3 connection avoids head-of-line blocking (one lost packet delaying every request on the connection) and can be established in fewer round trips.
 >
 > **HTTPS** is HTTP wrapped in **TLS** (the successor to the now-deprecated SSL). It provides confidentiality (no eavesdropping), integrity (no tampering), and server authentication (you really are talking to `ucla.edu`).
 
@@ -296,8 +296,8 @@ HTTP is a **stateless** protocol — each request is independent, and the server
 
 | Verb | Purpose | Response Contains |
 |------|---------|-------------------|
-| **GET** | Retrieve a resource (web page, data, image, file). Safe and idempotent. | The resource content + status code |
-| **POST** | Send data for processing — typically to create a new resource (form submission, file upload). Not idempotent. | Status code (and often the new resource or its location) |
+| **GET** | Retrieve a resource (web page, data, image, file). Safe (it changes nothing on the server) and idempotent (sending it twice has the same effect as sending it once). | The resource content + status code |
+| **POST** | Send data for processing, typically to create a new resource (form submission, file upload). Not idempotent. | Status code (and often the new resource or its location) |
 | **PUT** | Create or replace the resource at a specific URI. Idempotent. | Status code |
 | **PATCH** | Apply a partial update to an existing resource. | Status code |
 | **DELETE** | Delete a resource on the server. Idempotent. | Status code |
@@ -327,17 +327,17 @@ Every HTTP response includes a **status code** that tells the client what happen
 
 | Category | Meaning | Common Codes |
 |----------|---------|-------------|
-| **2xx** | Success | `200 OK` — request succeeded; `201 Created` — new resource created |
-| **4xx** | Client error | `400 Bad Request` — malformed syntax; `401 Unauthorized`; `403 Forbidden`; `404 Not Found` — resource doesn't exist |
-| **5xx** | Server error | `500 Internal Server Error` — generic server failure; `502 Bad Gateway`; `503 Service Unavailable` |
+| **2xx** | Success | `200 OK` (request succeeded); `201 Created` (new resource created) |
+| **4xx** | Client error | `400 Bad Request` (malformed syntax); `401 Unauthorized`; `403 Forbidden`; `404 Not Found` (resource doesn't exist) |
+| **5xx** | Server error | `500 Internal Server Error` (generic server failure); `502 Bad Gateway`; `503 Service Unavailable` |
 
 **Rule of thumb:** 2xx = you did it right, 4xx = *you* messed up, 5xx = the *server* messed up.
 
 ## HTTP Headers
 
-Each HTTP message includes **headers** with metadata about the request or response. A critical header:
+Each HTTP message includes **headers** with metadata about the request or response. An important header:
 
-**Content-Type** — tells the receiver what kind of data is in the body:
+**Content-Type** tells the receiver what kind of data is in the body:
 
 | Content-Type | Used For |
 |-------------|----------|

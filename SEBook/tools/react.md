@@ -9,11 +9,11 @@ This is a **reference page** for React, designed to be kept open alongside the [
 
 {% include narration.html topic="react" %}
 
-Welcome to the world of Frontend Development! Since you already have experience with Node.js, you actually have a massive head start.
+Welcome to the world of Frontend Development! Since you already have experience with Node.js, you have a head start.
 
-You already know how to build the "brain" of an application—the server that crunches data, talks to a database, and serves APIs. But right now, your Express server only speaks in raw data (like JSON). UI (User Interface) development is about building the "face" of your application. It’s how your users will interact with the data your Node.js server provides.
+You already know how to build the "brain" of an application: the server that processes data, talks to a database, and serves Application Programming Interfaces (APIs). But right now, your Express server only returns raw data (e.g., JSON). User Interface (UI) development is about building the "face" of your application. It’s how your users will interact with the data your Node.js server provides.
 
-To help you learn React, we are going to bridge what you already know (functions, state, and servers) to how React thinks about the screen.
+To help you learn React, we are going to connect what you already know (functions, state, and servers) to React's model of the screen.
 
 
 ## The Core Paradigm Shift: Declarative vs. Imperative
@@ -32,12 +32,12 @@ Think of it like an Express route. In Express, you take a `Request`, process it,
 
 $$UI = f(Data)$$
 
-When the data changes, React automatically re-runs your function and efficiently updates the screen for you. You never manually touch the screen; you only update the data.
+When the data changes, React automatically re-runs your function and efficiently updates the screen for you. You never change the screen directly; you only update the data.
 
 
 ## The Building Blocks: Components
 
-In Python or C++, you don't write your entire program in one massive `main()` function. You break it down into smaller, reusable functions or classes. 
+In Python or C++, you don't write your entire program in one large `main()` function. You break it down into smaller, reusable functions or classes. 
 
 React does the exact same thing for user interfaces using **Components**. A component is just a JavaScript function that returns a piece of the UI.
 
@@ -60,7 +60,7 @@ function UserProfile() {
 ```
 
 ### What is that HTML doing inside JavaScript?!
-You are looking at **JSX** (JavaScript XML). It is a special syntax extension for React. Under the hood, a compiler (Babel, SWC, or esbuild) transforms those HTML-like tags into plain JavaScript function calls:
+You are looking at **JSX** (JavaScript XML). It is a special syntax extension for React. Before your code runs, a compiler (Babel, SWC, or esbuild) transforms those HTML-like tags into plain JavaScript function calls:
 
 ```jsx
 // JSX (what you write):
@@ -74,9 +74,9 @@ _jsx('button', { className: 'btn-primary', disabled: false, children: 'Save' });
 React.createElement('button', { className: 'btn-primary', disabled: false }, 'Save');
 ```
 
-Either form returns a lightweight JavaScript object — the **Virtual DOM** node. React then compares these object trees to determine the minimal set of real DOM changes needed.
+Either form returns a lightweight JavaScript object: a **Virtual DOM** node (DOM stands for Document Object Model, the browser's tree of page elements). React then compares these object trees to determine the minimal set of real DOM changes needed.
 
-Notice the `{username}` syntax? Just like f-strings in Python (`f"Hello {username}"`), JSX allows you to seamlessly inject JavaScript variables directly into your UI using curly braces `{}`.
+Notice the `{username}` syntax? Just like f-strings in Python (`f"Hello {username}"`), JSX allows you to insert JavaScript variables directly into your UI using curly braces `{}`.
 
 ## Adding Memory: State
 
@@ -84,7 +84,7 @@ A UI isn't very useful if it can't change. In a C++ class, you use member variab
 
 State is simply a component's memory. When a component's state changes, React says, *"Ah! The data changed. I need to re-run this function to see what the new UI should look like."*
 
-Let's build a component that tracks how many times a user clicked a "Like" button—something you might eventually connect to an Express backend.
+Let's build a component that tracks how many times a user clicked a "Like" button. You might eventually connect such a counter to an Express backend.
 
 ```jsx
 import { useState } from 'react';
@@ -113,7 +113,7 @@ function LikeButton() {
 ### Breaking down `useState`:
 `useState` is a special React function (called a "Hook"). It returns an array with two things:
 1. `likes`: The current value (like a standard variable).
-2. `setLikes`: A setter function. **Crucial rule:** You cannot just do `likes++` like you would in C++. You *must* use the setter function (`setLikes`). Calling the setter is what alerts React to re-render the UI with the new data.
+2. `setLikes`: A setter function. **Important rule:** You cannot just do `likes++` like you would in C++. You *must* use the setter function (`setLikes`). Calling the setter is what alerts React to re-render the UI with the new data.
 
 ### Functional updates — the `prev` pattern
 
@@ -127,11 +127,11 @@ setLikes(likes + 1);
 setLikes(prev => prev + 1);
 ```
 
-A **stale closure** occurs when an event handler closes over a value that was current when the component rendered but has since been superseded by newer state. The `prev =>` pattern sidesteps this because React resolves the function at the moment the update is applied, not at the moment the handler was created.
+A **stale closure** occurs when an event handler closes over a value that was current when the component rendered but has since been superseded by newer state. The `prev =>` pattern avoids this problem, because React calls the function with the latest state at the moment the update is applied, not at the moment the handler was created.
 
 ### State batching
 
-React 18 and later use **automatic batching**: multiple `setState` calls that happen in the same synchronous tick — whether inside event handlers, promises, `setTimeout` callbacks, or `async` functions — are merged into a single re-render. This is an optimisation; you will not see intermediate states. If you call `setA(1); setB(2);` in one click handler, the component re-renders once with both changes applied.
+React 18 and later use **automatic batching**: multiple `setState` calls that happen in the same synchronous tick (whether inside event handlers, promises, `setTimeout` callbacks, or `async` functions) are merged into a single re-render. This is an optimisation; you will not see intermediate states. If you call `setA(1); setB(2);` in one click handler, the component re-renders once with both changes applied.
 
 
 
@@ -204,16 +204,16 @@ function ProductCard({ name, price }) {
 ```
 
 Key props rules:
-- **One-way flow** — props flow from parent to child, never the reverse
-- **Read-only** — props are immutable inside the component (like `const` parameters)
-- **Any JS value** — strings, numbers, booleans, objects, arrays, functions can all be props
+- **One-way flow:** props flow from parent to child, never the reverse
+- **Read-only:** props are immutable inside the component (like `const` parameters)
+- **Any JS value:** strings, numbers, booleans, objects, arrays, and functions can all be props
 
 String props can use quotes (`title="Hello"`); all other types need braces (`price={99.99}`, `active={true}`).
 
 
 ## JSX Rules — Where HTML Instincts Break
 
-JSX looks like HTML but is actually JavaScript. These rules catch most beginners:
+JSX looks like HTML but is actually JavaScript. Beginners often get these rules wrong:
 
 | Rule | Wrong (HTML instinct) | Correct (JSX) |
 |---|---|---|
@@ -240,9 +240,9 @@ const taskList = tasks.map(task =>
 return <ul>{taskList}</ul>;
 ```
 
-**Keys** tell React which items are stable across re-renders. Without stable keys, React compares by position — causing bugs when items are reordered or deleted. Never use array index as a key for dynamic lists; use a stable ID from your data.
+**Keys** tell React which items are stable across re-renders. Without stable keys, React compares by position, which causes bugs when items are reordered or deleted. Never use the array index as a key for dynamic lists; use a stable ID from your data.
 
-Beyond `.map()`, two other array methods appear constantly in React:
+Beyond `.map()`, two other array methods often appear in React:
 
 ```jsx
 // .filter() — keep only items that match a condition
@@ -252,7 +252,7 @@ const doneTasks = tasks.filter(task => task.done);
 const total = cartItems.reduce((sum, item) => sum + item.price, 0);
 ```
 
-These are plain JavaScript — React adds nothing special — but they are the idiomatic way to derive display data from state without storing redundant copies.
+These are plain JavaScript methods (React adds nothing special), but they are the usual way to derive display data from state without storing redundant copies.
 
 **Conditional rendering** uses plain JavaScript inside JSX:
 
@@ -269,7 +269,7 @@ These are plain JavaScript — React adds nothing special — but they are the i
 
 ## Composition Over Inheritance
 
-In C++ and Java, you reuse code via inheritance (`class Dog : Animal`). React uses **composition** — building complex UIs by combining small, generic components:
+In C++ and Java, you reuse code via inheritance (`class Dog : Animal`). React uses **composition**, which builds complex UIs by combining small, generic components:
 
 ```jsx
 // Generic container — accepts anything as children
@@ -288,22 +288,22 @@ function ProfileCard({ user }) {
 }
 ```
 
-The `children` prop lets any content be nested inside a component, making it a composable container — analogous to C++ templates or Python's `*args`.
+The `children` prop lets any content be nested inside a component, so the component becomes a reusable container. This is similar to C++ templates or Python's `*args`.
 
 ### Prop drilling
 
-When a value must pass through several intermediate components that don't use it themselves — only to reach a deeply nested child — the pattern is called **prop drilling**. It works, but it couples every layer in between to data it doesn't care about, making refactoring painful. For small trees, prop drilling is fine. When it becomes unwieldy, the typical solutions are lifting state to a closer ancestor or using a context/state-management library.
+When a value must pass through several intermediate components that don't use it themselves (only to reach a deeply nested child), the pattern is called **prop drilling**. It works, but it couples every layer in between to data it doesn't use, which makes refactoring painful. For small trees, prop drilling is fine. When it becomes hard to manage, the typical solutions are lifting state to a closer ancestor or using React's built-in Context or a state-management library.
 
 
 ## Thinking in React
 
 React's official methodology for building a new UI:
 
-1. **Break the UI into a component hierarchy** — each component does one job (single-responsibility)
-2. **Build a static version first** — props only, no state
-3. **Identify the minimal state** — don't duplicate data that can be derived
-4. **Determine where state lives** — the lowest common ancestor that needs it
-5. **Add inverse data flow** — children call callback functions passed as props
+1. **Break the UI into a component hierarchy:** each component does one job (single-responsibility)
+2. **Build a static version first:** props only, no state
+3. **Identify the minimal state:** don't duplicate data that can be derived
+4. **Determine where state lives:** in the lowest common ancestor of the components that need it
+5. **Add inverse data flow:** children call callback functions passed as props
 
 ## Lifting State Up
 
@@ -321,17 +321,17 @@ function Parent() {
 }
 ```
 
-`SearchBar` calls `onChange(e.target.value)` to notify the parent. The parent updates state, which triggers a re-render of both components. This is "inverse data flow" — data flows down via props, notifications flow up via callbacks.
+`SearchBar` calls `onChange(e.target.value)` to notify the parent. The parent updates state, which triggers a re-render of both components. This is "inverse data flow": data flows down via props, and notifications flow up via callbacks.
 
 
 ## Top 10 React Best Practices
 
-These are the most important habits to build early. Every one of them prevents real bugs that trip up beginners — and professionals.
+These are the most important habits to build early. Every one of them prevents real bugs that beginners (and professionals) make.
 
-**1. Use `useState` for component memory — never bare variables.**
+**1. Use `useState` for component memory, never bare variables.**
 A `let` variable inside a component resets to its initial value on every render. Only `useState` persists data and triggers re-renders when it changes.
 
-**2. Keep state minimal — derive what you can.**
+**2. Keep state minimal; derive what you can.**
 If a value can be computed from existing state or props, compute it during render instead of storing a second copy. Two copies can drift out of sync.
 ```jsx
 // Good — filter is the only state; visibleTasks is derived
@@ -339,7 +339,7 @@ const [filter, setFilter] = useState('all');
 const visibleTasks = tasks.filter(t => filter === 'all' || t.status === filter);
 ```
 
-**3. Never mutate state — always create new arrays and objects.**
+**3. Never mutate state; always create new arrays and objects.**
 React compares state values with `Object.is`. `array.push()` mutates the existing array and returns its new length. Passing the same mutated array to a setter can skip a re-render; passing the return value would replace the array state with a number. Spread into a new array instead.
 ```jsx
 // Bad — mutates in place, React sees no change
@@ -350,7 +350,7 @@ setItems(items);
 setItems([...items, newItem]);
 ```
 
-**4. Use stable, unique keys for lists — never the array index.**
+**4. Use stable, unique keys for lists, never the array index.**
 Keys tell React which element is which across re-renders. If items are reordered or deleted, index-based keys cause state to attach to the wrong element (e.g., checked checkboxes shifting). Use a unique ID from your data.
 
 **5. Destructure props in the function signature.**
@@ -364,13 +364,13 @@ function ProductCard(props) { return <h3>{props.name}</h3>; }
 ```
 
 **6. Lift state to the lowest common ancestor.**
-When two sibling components need the same data, move the state up to their nearest shared parent and pass it down as props. The child notifies the parent through a callback prop — never by reaching into siblings directly.
+When two sibling components need the same data, move the state up to their nearest shared parent and pass it down as props. The child notifies the parent through a callback prop, never by accessing siblings directly.
 
 **7. One component, one job.**
 If a component handles product display *and* cart management *and* filtering, it is doing too much. Split it into focused pieces (`ProductCard`, `CartSummary`, `FilterBar`). Small components are easier to read, test, and reuse.
 
 **8. Name event handlers `handle*`, callback props `on*`.**
-Inside a component, the function that handles a click is `handleClick`. When you pass it to a child as a prop, call the prop `onClick`. This convention makes it immediately clear which end owns the logic and which end fires the event.
+Inside a component, the function that handles a click is `handleClick`. When you pass it to a child as a prop, call the prop `onClick`. This convention makes it immediately clear which component owns the logic and which component fires the event.
 ```jsx
 function App() {
   const handleDelete = (id) => { /* ... */ };
@@ -383,8 +383,8 @@ function App() {
 
 **10. Follow the two Rules of Hooks.**
 React tracks hooks by their *call order*. Two rules are non-negotiable:
-1. **Only call hooks at the top level** — never inside `if`, loops, or nested functions. If a `useState` call is skipped on one render, every hook after it shifts position, causing crashes or silent data corruption.
-2. **Only call hooks inside React function components** (or custom hooks) — never in plain JavaScript utility functions, class methods, or event listeners outside of a component.
+1. **Only call hooks at the top level**, never inside `if`, loops, or nested functions. If a `useState` call is skipped on one render, every hook after it shifts position, causing crashes or silent data corruption.
+2. **Only call hooks inside React function components** (or custom hooks), never in plain JavaScript utility functions, class methods, or event listeners outside of a component.
 
 
 ## Glossary
@@ -392,7 +392,7 @@ React tracks hooks by their *call order*. Two rules are non-negotiable:
 | Term | Definition |
 |------|-----------|
 | **Component** | A JavaScript function that returns JSX. The building block of React UIs. |
-| **JSX** | A syntax extension that lets you write HTML-like markup inside JavaScript. A compiler (Babel, SWC, or esbuild) transforms it into JavaScript function calls — historically `React.createElement()`, and since React 17 the automatic transform calls `jsx()` from `react/jsx-runtime`. |
+| **JSX** | A syntax extension that lets you write HTML-like markup inside JavaScript. A compiler (Babel, SWC, or esbuild) transforms it into JavaScript function calls: historically `React.createElement()`, and since React 17 the automatic transform calls `jsx()` from `react/jsx-runtime`. |
 | **Props** | Read-only data passed from a parent component to a child, like function arguments. |
 | **State** | Data managed inside a component via `useState`. Changing state triggers a re-render. |
 | **Hook** | A special function (prefixed with `use`) that lets components use React features. Must be called at the top level. |
@@ -420,7 +420,7 @@ React tracks hooks by their *call order*. Two rules are non-negotiable:
 8. **Integration:** React runs in the user's browser, acting as the client that makes HTTP requests to your Node.js/Express server.
 
 ## Ready to Practice?
-Head to the [React Tutorial](/SEBook/tools/react-tutorial) for hands-on exercises with immediate feedback — no setup required.
+Head to the [React Tutorial](/SEBook/tools/react-tutorial) for hands-on exercises with immediate feedback. No setup is required.
 
 ## Practice
 

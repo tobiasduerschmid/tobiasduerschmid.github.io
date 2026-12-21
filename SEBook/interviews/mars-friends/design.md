@@ -27,7 +27,7 @@ Use these fictional incidents to compare two plausible designs. For each one, wr
 
 | Incident | Decision for the product team |
 | --- | --- |
-| Ari has put an ending under the virtual mug. The greenhouse takes Noor’s whole week, and by her next breakfast she has written nothing. | Who may open what now? Compare holding both endings until both are written with sealing each one until its reader’s breakfast. Who can call a tin week, and what does the other friend see? |
+| Ari has put an ending under the virtual mug. The greenhouse takes Noor’s whole week, and by her next breakfast she has written nothing. | Who can open what now? Compare holding both endings until both are written with sealing each one until its reader’s breakfast. Who can call a tin week, and what does the other friend see? |
 | The ending has reached the habitat, and its delivery receipt is still waiting at the station. In a second run, the ending itself is still waiting for a pass. Ari has exactly the same evidence on Earth in both runs. | What can the service truthfully tell Ari in both cases? What new evidence would justify changing those words, and how old is that evidence when it arrives? |
 | The story ending arrives after Noor’s breakfast. A photo of burnt toast arrives just as late. | Which should stay sealed, which can appear as soon as she is up, and who marks the difference? What must never appear on a lock screen? |
 
@@ -35,7 +35,7 @@ One design gives the reader a sealed message to open at a breakfast she chooses.
 
 ## Turn a decision into an acceptance test
 
-Write two quality attribute scenarios. For each, specify who or what triggers the event, what happens, the operating conditions, the part of the system involved, the observable response and its measure.
+Write two quality attribute scenarios. For each, specify who or what triggers the event, what happens, the operating conditions, the part of the system involved, the observable response, and its measure.
 
 The first is Noor’s quiet morning. She and Val gave you its numbers, so say who set each one. Name the clock that starts the measurement, its unit, and which mornings count. A deadline measured on Noor’s tablet can start when a message is already at the habitat. A deadline measured from Ari pressing send includes the crossing and the wait for a pass, and the cooperative controls neither.
 

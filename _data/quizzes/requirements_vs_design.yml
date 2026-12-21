@@ -80,7 +80,7 @@ questions:
       3: |
         The statement is related to cart persistence, but it states the implementation rather than the user need.
     explanation: |
-      This is a design decision because it names Redis and a specific expiration policy. Those may be good engineering choices, but they should not be confused with the requirement that cart contents remain available.
+      This is a design decision because it names Redis and a specific expiration policy. Those might be good engineering choices, but they should not be confused with the requirement that cart contents remain available.
 
   - id: 5
     difficulty: basic
@@ -107,7 +107,7 @@ questions:
     question: |
       A dashboard implementation plan says: "Use OAuth 2.0 for third-party login and issue JSON Web Tokens for user sessions." Should this statement be classified as a requirement or a design decision?
     options:
-      - "Requirement: it states who may access the dashboard."
+      - "Requirement: it states who can access the dashboard."
       - "Design decision: it chooses authentication and session mechanisms."
       - "Requirement: naming a standard protocol makes the statement user-centered."
       - "Design decision: it says the dashboard does not need access control."
@@ -118,7 +118,7 @@ questions:
       2: |
         A standard protocol can be a good design choice, but standardization does not turn implementation detail into a user need.
       3: |
-        The statement assumes access control is needed. Its classification turns on the named mechanisms.
+        The statement assumes access control is needed. Its classification depends on the named mechanisms.
     explanation: |
       This is a design decision because it chooses specific authentication and session technologies. A requirement would describe the access policy those technologies must satisfy.
 
@@ -154,7 +154,7 @@ questions:
     correct_index: 1
     option_feedback:
       0: |
-        The design may help produce useful routes, but it is still a technical method rather than the user-facing need.
+        The design can help produce useful routes, but it is still a technical method rather than the user-facing need.
       2: |
         Graph search is common, but not every valid requirement should force that approach before design work begins.
       3: |
@@ -198,6 +198,6 @@ questions:
       2: |
         Users experience fast shared editing, not WebSockets directly. The protocol is implementation detail unless an external integration truly requires it.
       3: |
-        These mechanisms may support collaboration. The issue is not that they are harmful, but that they are design choices.
+        These mechanisms can support collaboration, so they do not prevent it. They are design choices, which is why the statement is a design decision.
     explanation: |
       This is a design decision because it selects a communication protocol and conflict-resolution strategy. The requirement should preserve the outcome while leaving room to evaluate alternative designs.

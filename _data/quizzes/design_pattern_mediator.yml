@@ -5,12 +5,12 @@ questions:
   - id: 1
     difficulty: advanced
     type: single
-    question: "A smart home should brew coffee after the alarm rings, but only on weekdays. In a proposed design, the alarm always announces that it rang. CoffeeMaker directly observes that event and owns the decision to brew; Calendar only answers date queries. Where must the weekday check go?"
+    question: "A smart home should brew coffee after the alarm rings, but only on weekdays. In a proposed design, the AlarmClock always announces that it rang. CoffeeMaker directly observes that event and owns the decision to brew; Calendar only answers date queries. Where must the weekday check go?"
     options:
-      - "In the AlarmClock — it would only notify on weekdays"
-      - "In the CoffeeMaker — it would check the Calendar before brewing"
-      - "In the Calendar — it would filter notifications"
-      - "Nowhere — Observer cannot implement conditional rules"
+      - "In the AlarmClock, which would only notify on weekdays"
+      - "In the CoffeeMaker, which would check the Calendar before brewing"
+      - "In the Calendar, which would filter notifications"
+      - "Nowhere, because Observer cannot implement conditional rules"
     correct_index: 1
     option_feedback:
       0: |
@@ -19,7 +19,7 @@ questions:
         The calendar can answer questions about dates, but it is not naturally in the path of an alarm notification. Making it filter notifications turns it into a coordinator without naming that responsibility.
       3: |
         Observer can implement conditional behavior; the issue is where that condition lives. Without a mediator, observers tend to pull in the extra collaborators they need to decide how to react.
-    explanation: "Under these stated responsibilities, CoffeeMaker must query Calendar before brewing. Moving that rule to SmartHomeHub changes the responsibility allocation and lets the device remain independent of household policy. Observer itself does not require the original allocation."
+    explanation: "Under these stated responsibilities, CoffeeMaker must query Calendar before brewing. Moving that rule to a mediator such as a SmartHomeHub changes the responsibility allocation and lets CoffeeMaker remain independent of household policy. The Observer pattern itself does not force the rule into CoffeeMaker; the proposed design's allocation of responsibilities does."
   - id: 2
     difficulty: intermediate
     type: single
@@ -38,7 +38,7 @@ questions:
         Either pattern can be implemented with interfaces, abstract classes, or language-specific callbacks. The implementation mechanism does not define the pattern's intent.
       3: |
         Both patterns can appear in UI code, backend code, or embedded systems. The domain matters less than whether objects should react independently or be coordinated centrally.
-    explanation: "The distinction is **where the intelligence lives**. In Observer it is *distributed* — each observer holds its own reaction logic and observers are independent of each other. In Mediator it is *centralized* — the mediator holds all coordination rules and tells objects how to respond. Hence Observer excels at extensibility (adding observers); Mediator excels at changeability (modifying coordination rules)."
+    explanation: "The distinction is **where the intelligence lives**. In Observer it is *distributed*: each observer holds its own reaction logic and observers are independent of each other. In Mediator it is *centralized*: the mediator holds all coordination rules and tells objects how to respond. Hence Observer excels at extensibility (adding observers); Mediator excels at changeability (modifying coordination rules)."
 
   - id: 3
     difficulty: intermediate
@@ -56,12 +56,12 @@ questions:
       2: |
         A Facade simplifies access to a subsystem; it does not coordinate peer objects reacting to each other's events. Replacing a bloated mediator with a facade usually changes the problem rather than solving the bloat.
       3: |
-        Observer may spread the same coordination rules across many observers. That can make each class smaller while making the overall behavior harder to trace.
+        Moving the rules back into the devices spreads the same coordination rules across many classes, as a plain Observer design does. That can make each class smaller while making the overall behavior harder to trace.
     explanation: "Unrelated reasons to change and interference between areas indicate low cohesion. Separate cohesive coordination responsibilities while making their interactions explicit. Line count alone would not prove a god class."
   - id: 4
     difficulty: advanced
     type: single
-    question: "Colleagues publish events through Observer-style subscriptions. A mediator subscribes and coordinates their response. What does combining these patterns provide?"
+    question: "Colleagues (the objects that a mediator coordinates) publish events through Observer-style subscriptions. A mediator subscribes and coordinates their response. What does combining these patterns provide?"
     options:
       - "It eliminates the need for an Observer interface"
       - "It combines Observer's loose coupling with Mediator's centralized rules"
@@ -70,7 +70,7 @@ questions:
     correct_index: 1
     option_feedback:
       0: |
-        A managed observer may still use an observer-style notification contract. The value is not eliminating the interface; it is routing notifications through a coordinator that owns the rules.
+        The combination still uses an observer-style notification contract. Its value is that notifications go through a coordinator that owns the rules.
       2: |
         The mediator is the part that manages the reaction rules. Removing it would leave observers to coordinate with each other or duplicate policy locally.
       3: |
@@ -84,12 +84,12 @@ questions:
     options:
       - "Mediator for the internal coordination; Façade for the external entry point"
       - "Façade for the internal coordination; Mediator for the external entry point"
-      - "Mediator for both — Mediator subsumes Façade"
-      - "Façade for both — Façade can coordinate peers when it forwards calls"
+      - "Mediator for both, because Mediator subsumes Façade"
+      - "Façade for both, because Façade can coordinate peers when it forwards calls"
     correct_index: 0
     option_feedback:
       1: |
-        Façade is one-way: outside clients call into it and it forwards into the subsystem, whose classes do not know the façade exists. Internal peers that must react to each other's state changes need a coordinator both sides talk to — that is Mediator.
+        Façade is one-way: outside clients call into it and it forwards into the subsystem, whose classes do not know the façade exists. Internal peers that must react to each other's state changes need a coordinator that both sides talk to. That coordinator is a Mediator.
       2: |
         Mediator coordinates peers that know they are using a mediator; it is not designed to be the public face of a subsystem for outside clients. The two patterns address different directions (peer-to-peer vs. outside-in), so one does not subsume the other.
       3: |
@@ -99,7 +99,7 @@ questions:
   - id: 5
     difficulty: advanced
     type: single
-    question: "A Mediator reduces direct peer dependencies. Why might the coordination still be difficult to understand?"
+    question: "A Mediator reduces direct peer dependencies (N-to-N links between peers become N-to-1 links to the mediator). Why might the coordination still be difficult to understand?"
     options:
       - "Because N-to-1 is always more complex than N-to-N"
       - "Because the coordination logic is displaced into the Mediator, not eliminated"
@@ -112,5 +112,5 @@ questions:
       2: |
         A mediator normally reduces colleague-to-colleague dependencies by making colleagues depend on the mediator abstraction instead. The trade-off is concentrated coordination logic, not new peer dependencies.
       3: |
-        N-to-1 can be less tangled than N-to-N because each colleague has fewer direct relationships. The cost is that the central object may now carry a lot of behavior.
-    explanation: "This is **complexity displacement**: the coordination logic among five interacting objects exists regardless of the pattern. Without Mediator it is *scattered* across five classes (hard to find, but each piece is small); with Mediator it is *concentrated* in one class (easy to find, but potentially overwhelming). Mediator gives that complexity a structure to live in — it cannot make inherent complexity disappear."
+        N-to-1 can be less tangled than N-to-N, because each colleague has fewer direct relationships. The cost is that the central object might now carry a lot of behavior.
+    explanation: "This is **complexity displacement**: the coordination logic among the interacting objects exists regardless of the pattern. Without Mediator it is *scattered* across the colleague classes (hard to find, but each piece is small); with Mediator it is *concentrated* in one class (easy to find, but potentially overwhelming). Mediator gives that complexity a structure to live in, but it cannot make inherent complexity disappear."

@@ -52,7 +52,7 @@ By the end of this chapter, you will be able to:
 
 ## 1. Introduction: Zooming Out from Code
 
-So far, we have worked at the level of individual classes (class diagrams) and object interactions (sequence diagrams). But real software systems are made up of larger building blocks---services, libraries, modules, and subsystems---that are assembled together. How do you show that your system has a web frontend that talks to an API gateway, which in turn connects to authentication and data services?
+So far, we have worked at the level of individual classes (class diagrams) and object interactions (sequence diagrams). But real software systems are made up of larger building blocks (services, libraries, modules, and subsystems) that are assembled together. How do you show that your system has a web frontend that talks to an API gateway, which in turn connects to authentication and data services?
 
 This is the role of **UML Component Diagrams**. They operate at a **higher level of abstraction** than class diagrams, showing the major deployable units of a system and how they connect through well-defined interfaces.
 
@@ -62,7 +62,7 @@ This is the role of **UML Component Diagrams**. They operate at a **higher level
 | **Component Diagram** | High (architecture-level) | Deployable modules, provided/required interfaces, assembly |
 | **Deployment Diagram** | Physical (infrastructure) | Hardware nodes, artifacts, network topology |
 
-> **Quick Check (Prior Knowledge Activation):** Think about a web application you have used or built. What are the major "pieces" of the system? (e.g., frontend, backend, database, authentication service). These pieces are what component diagrams model.
+> **Quick Check:** Think about a web application you have used or built. What are the major "pieces" of the system? (e.g., frontend, backend, database, authentication service). These pieces are what component diagrams model.
 
 ---
 
@@ -128,14 +128,14 @@ Reading this diagram: `PaymentService` has an incoming port `processPayment` (wh
 
 ### 2.4 Connectors
 
-**Connectors** are the lines between components (or between ports) that show communication pathways. The UML specification defines two kinds of connectors (*ConnectorKind* — `assembly` or `delegation`) {% cite OMG2017UML %}:
+**Connectors** are the lines between components (or between ports) that show communication pathways. The UML specification defines two kinds of connectors (*ConnectorKind*: `assembly` or `delegation`) {% cite OMG2017UML %}:
 
-- **Assembly Connector** <span class="uml-sym" data-diagram="component" data-sym="-->"></span> Joins a **required** interface (socket, §2.2) on one component to a matching **provided** interface (ball) on another — see §4 for the ball-and-socket "snap". This is the canonical way to wire two components together in UML. In a simplified diagram (no ball-and-socket drawn), authors often use a plain solid arrow between components or ports as shorthand for the same idea.
+- **Assembly Connector** <span class="uml-sym" data-diagram="component" data-sym="-->"></span> Joins a **required** interface (socket, §2.2) on one component to a matching **provided** interface (ball) on another (see §4 for the ball-and-socket "snap"). This is the standard way to connect two components in UML. In a simplified diagram (no ball-and-socket drawn), authors often use a plain solid arrow between components or ports as shorthand for the same idea.
 - **Delegation Connector** A connector inside a *composite* component that forwards an external port to a port on an internal sub-component (used in white-box views, not shown in this chapter).
-- **Dependency** <span class="uml-sym" data-diagram="component" data-sym="..>"></span> A dashed arrow indicating a "uses" or "depends on" relationship — *not* a connector in the strict UML sense, but commonly drawn on component diagrams for cross-cutting uses.
+- **Dependency** <span class="uml-sym" data-diagram="component" data-sym="..>"></span> A dashed arrow indicating a "uses" or "depends on" relationship. It is *not* a connector in the strict UML sense, but it is commonly drawn on component diagrams for cross-cutting uses (such as logging, which many components need).
 - **Plain Link** <span class="uml-sym" data-diagram="component" data-sym="--"></span> An undirected association between components.
 
-> **Quick Check (Retrieval Practice):** Without looking back, name the two types of interfaces in component diagrams and their visual symbols. What is the difference between a provided and required interface?
+> **Quick Check:** Without looking back, name the two types of interfaces in component diagrams and their visual symbols. What is the difference between a provided and required interface?
 >
 > <details>
 > <summary><i>Reveal Answer</i></summary>
@@ -146,7 +146,7 @@ Reading this diagram: `PaymentService` has an incoming port `processPayment` (wh
 
 ## 3. Building a Component Diagram Step by Step
 
-Let's build a component diagram for an online bookstore, one piece at a time. This worked-example approach lets you see how each element is added.
+Let's build a component diagram for an online bookstore, one piece at a time. Building it step by step lets you see how each element is added.
 
 ### Step 1: Identify the Components
 
@@ -209,7 +209,7 @@ callout top of text "WebApp" : Component: replaceable part; offers and needs ser
 
 ## 4. Provided and Required Interfaces (Ball-and-Socket)
 
-The ball-and-socket notation makes dependencies between components explicit. When one component's **required interface** (socket) connects to another component's **provided interface** (ball), this forms an **assembly connector**---the two pieces "snap together" like a ball fitting into a socket.
+The ball-and-socket notation makes dependencies between components explicit. When one component's **required interface** (socket) connects to another component's **provided interface** (ball), this forms an **assembly connector**: the two pieces "snap together" like a ball fitting into a socket.
 
 <div class="uml-class-diagram-container" data-uml-type="component" data-uml-spec='@startuml
 component ShoppingCart {
@@ -222,7 +222,7 @@ r1 --> p1
 callout bottom of edge 1 middle : Assembly: joins a required interface to a provided one
 @enduml'></div>
 
-Reading this diagram: `ShoppingCart` requires the `IPayment` interface, and `PaymentGateway` provides it. The connector shows the dependency is satisfied---the shopping cart can use the payment gateway. If you wanted to swap in a different payment provider, you would only need to provide a component that satisfies the same `IPayment` interface.
+Reading this diagram: `ShoppingCart` requires the `IPayment` interface, and `PaymentGateway` provides it. The connector shows that the dependency is satisfied: the shopping cart can use the payment gateway. If you wanted to swap in a different payment provider, you would only need to provide a component that satisfies the same `IPayment` interface.
 
 This is the essence of **loose coupling**: components depend on interfaces, not on specific implementations.
 
@@ -242,17 +242,17 @@ Students sometimes confuse when to use which diagram. Here is a comparison:
 
 **Rule of thumb:** If you can deploy it, containerize it, or replace it independently, it belongs in a component diagram. If it is an internal implementation detail (a class, a method), it belongs in a class diagram.
 
-> **Note on UML 2 changes:** In UML 1.x, a *component* was defined narrowly as a physical, replaceable part of a system — often modeled as a deployed file (DLL, JAR, EXE). UML 2 generalized the concept: a component is now a **modular unit with contractually specified provided and required interfaces**, and the spec covers both *logical* components (business or process components) and *physical* components (EJB, CORBA, COM+, .NET, WSDL components). The physical *files* that implement a component are now modeled separately as **artifacts** and shown on deployment diagrams {% cite OMG2017UML %}. Older textbooks and diagrams you encounter in the wild may still mix component and artifact — be aware of the distinction when reading legacy UML.
+> **Note on UML 2 changes:** In UML 1.x, a *component* was defined narrowly as a physical, replaceable part of a system, often modeled as a deployed file (DLL, JAR, EXE). UML 2 generalized the concept: a component is now a **modular unit with contractually specified provided and required interfaces**, and the spec covers both *logical* components (business or process components) and *physical* components (EJB, CORBA, COM+, .NET, WSDL components). The physical *files* that implement a component are now modeled separately as **artifacts** and shown on deployment diagrams {% cite OMG2017UML %}. Older textbooks and diagrams you encounter in practice might still mix component and artifact. Be aware of the distinction when reading legacy UML.
 
 ## ⚠ Common Component Diagram Mistakes
 
 | # | Mistake | Fix |
 |---|---|---|
-| 1 | **Drawing internal classes as components** — putting every class in a rectangle with the component icon | Components are *architectural modules* (services, libraries, subsystems). Classes belong in class diagrams. A rule of thumb: if you'd never deploy it separately, it's not a component. |
-| 2 | **Confusing lollipop and socket** — putting the ball on the consumer and the socket on the provider | Ball (lollipop) = **provided** ("I offer this"). Socket (half-circle) = **required** ("I need this"). The ball fits *into* the socket. |
-| 3 | **Omitting protocol labels** on connectors | Labels like `HTTPS`, `gRPC`, `SQL` turn a generic "arrow" into a concrete architectural statement — a reviewer can spot sync-vs-async and firewall concerns at a glance. |
+| 1 | **Drawing internal classes as components**: putting every class in a rectangle with the component icon | Components are *architectural modules* (services, libraries, subsystems). Classes belong in class diagrams. A rule of thumb: if you'd never deploy it separately, it's not a component. |
+| 2 | **Confusing lollipop and socket**: putting the ball on the consumer and the socket on the provider | Ball (lollipop) = **provided** ("I offer this"). Socket (half-circle) = **required** ("I need this"). The ball fits *into* the socket. |
+| 3 | **Omitting protocol labels** on connectors | Labels like `HTTPS`, `gRPC`, `SQL` turn a generic "arrow" into a concrete architectural statement. A reviewer can spot synchronous-versus-asynchronous and firewall concerns at a glance. |
 | 4 | **Mixing deployment nodes with components** | Components live on nodes; they are not the same thing. Use a deployment diagram when you want to show *where* things run. |
-| 5 | **Too many components on one diagram** | Apply the 7±2 rule of working memory {% cite Miller1956 %}, discussed in *UML Distilled* as a diagram-readability heuristic {% cite Fowler2003 %}. If you need more than ~9 components, split into multiple diagrams by subsystem. Architecture diagrams are for overview — not exhaustive cataloguing. |
+| 5 | **Too many components on one diagram** | Apply the 7±2 rule of working memory {% cite Miller1956 %}, discussed in *UML Distilled* as a diagram-readability heuristic {% cite Fowler2003 %}. If you need more than ~9 components, split into multiple diagrams by subsystem. Architecture diagrams give an overview; they are not exhaustive catalogs. |
 
 > **Terminology note:** In the [C4 model](/SEBook/architecture/c4#abstractions), a separately deployed component such as a service or a database is a *container*, and a C4 *component* is a part of one container that is never deployed on its own.
 
@@ -271,7 +271,7 @@ OrderService ..> MetricsCollector : reports to
 callout right of edge 1 middle : Dependency: the client relies on the supplier
 @enduml'></div>
 
-Here, `OrderService` depends on `Logger` and `MetricsCollector` for cross-cutting concerns, but these are not core architectural connections---they are auxiliary dependencies.
+Here, `OrderService` depends on `Logger` and `MetricsCollector` for cross-cutting concerns, but these are not core architectural connections; they are auxiliary dependencies.
 
 ---
 
@@ -283,7 +283,7 @@ These three examples show component diagrams for well-known architectures. Notic
 
 ### Example 1: Netflix — Streaming Service Architecture
 
-**Scenario:** When you open Netflix and press play, your browser hits an API gateway that routes requests to three specialized backend services. This diagram shows the high-level communication structure of that system.
+**Scenario:** When you open Netflix and press play, your browser sends requests to an API gateway, which routes them to three specialized backend services. This diagram shows a simplified model of the high-level communication structure of that system.
 
 <div class="uml-class-diagram-container" data-uml-type="component" data-uml-spec='@startuml
 component "WebClient" {
@@ -315,16 +315,16 @@ callout top of text "WebClient" : Component: replaceable part; offers and needs 
 
 **Reading the diagram:**
 
-1. **Ports organize communication surfaces:** `APIGateway` has one incoming port (`https`) and three outgoing ports (`auth`, `content`, `recs`). The ports make explicit that the gateway *routes* — one input, three outputs.
-2. **`APIGateway` as a hub:** All external traffic enters through a single point. The gateway authenticates the request, then routes to the right backend service. The component diagram makes this routing topology visible at a glance — no code reading required.
+1. **Ports organize communication surfaces:** `APIGateway` has one incoming port (`https`) and three outgoing ports (`auth`, `content`, `recs`). The ports make explicit that the gateway *routes*: one input, three outputs.
+2. **`APIGateway` as a hub:** All external traffic enters through a single point. The gateway authenticates the request, then routes to the right backend service. The component diagram makes this routing topology visible at a glance, without reading any code.
 3. **Protocol labels (`HTTPS`, `gRPC`):** Labels communicate the *type of coupling*. The browser uses HTTPS (human-readable, firewall-friendly); internal service-to-service calls use gRPC (binary, low-latency). Different protocols communicate different architectural decisions.
-4. **What is deliberately NOT shown:** How `ContentService` stores video, how `AuthService` checks tokens, what database `RecommendationEngine` uses. Component diagrams show the *seams* between modules, not the internals. This is the right level of abstraction for architectural communication.
+4. **What is deliberately NOT shown:** How `ContentService` stores video, how `AuthService` checks tokens, what database `RecommendationEngine` uses. Component diagrams show the *boundaries* between modules, not the internals. This is the right level of abstraction for architectural communication.
 
 ---
 
 ### Example 2: E-Commerce — Microservices Backend
 
-**Scenario:** A mobile app communicates through an API gateway to the `OrderService`. The `OrderService` depends on an internal `PaymentService` through a formal `IPayment` interface — enabling the payment provider to be swapped without touching `OrderService`.
+**Scenario:** A mobile app communicates through an API gateway to the `OrderService`. The `OrderService` depends on an internal `PaymentService` through a formal `IPayment` interface, so the payment provider can be swapped without changing `OrderService`.
 
 <div class="uml-class-diagram-container" data-uml-type="component" data-uml-spec='@startuml
 component "MobileApp" {
@@ -357,8 +357,8 @@ callout bottom of text "HTTPS" : Protocol: the rules this connector uses
 
 **Reading the diagram:**
 
-1. **Provided interface (ball, `IPayment`):** `PaymentService` declares that it *provides* the `IPayment` interface. The implementation — Stripe, PayPal, or an in-house processor — is hidden behind the interface.
-2. **Required interface (socket, `IPayment`):** `OrderService` declares it *requires* `IPayment`. The `os_req --> ps_prov` connector is the **assembly connector** — the socket snaps into the ball, satisfying the dependency.
+1. **Provided interface (ball, `IPayment`):** `PaymentService` declares that it *provides* the `IPayment` interface. The implementation (Stripe, PayPal, or an in-house processor) is hidden behind the interface.
+2. **Required interface (socket, `IPayment`):** `OrderService` declares it *requires* `IPayment`. The connector from the socket to the ball (`os_req --> ps_prov` in the diagram source) is the **assembly connector**: the socket snaps into the ball, satisfying the dependency.
 3. **Substitutability:** Because `OrderService` depends on an *interface*, you could swap `PaymentService` for a `MockPaymentService` in tests, or switch from Stripe to PayPal in production, without changing a single line in `OrderService`. The diagram makes this architectural quality *visible*.
 4. **`OrderDB` is a component:** Databases are deployable units and belong in component diagrams. The `SQL` label distinguishes this connection from REST/gRPC connections at a glance.
 
@@ -366,7 +366,7 @@ callout bottom of text "HTTPS" : Protocol: the rules this connector uses
 
 ### Example 3: CI/CD Pipeline — GitHub Actions Architecture
 
-**Scenario:** A developer pushes code; GitHub triggers a build; the build pushes an artifact and optionally deploys it. Slack notifications are a cross-cutting concern — modeled with a dependency (dashed arrow), not a port-based connector.
+**Scenario:** In this continuous integration and continuous delivery (CI/CD) pipeline, a developer pushes code; GitHub triggers a build; the build pushes an artifact and optionally deploys it. Slack notifications are a cross-cutting concern, so they are modeled with a dependency (dashed arrow), not a port-based connector.
 
 <div class="uml-class-diagram-container" data-uml-type="component" data-uml-spec='@startuml
 component "GitHub" {
@@ -398,10 +398,10 @@ callout top of text "push image" : Connector label: what this link carries
 
 **Reading the diagram:**
 
-1. **Primary connectors (solid arrows):** The core data flow — GitHub triggers builds, builds push artifacts, builds trigger deployments. These are the main communication pathways of the pipeline.
-2. **Dependency (dashed arrow, `BuildService ..> SlackNotifier`):** Slack is a *cross-cutting concern* — the build reports status, but Slack is not part of the core build pipeline. A dashed arrow signals "I use this, but it is not a primary architectural interface." If Slack is down, the pipeline still builds and deploys.
+1. **Primary connectors (solid arrows):** The core data flow: GitHub triggers builds, builds push artifacts, and builds trigger deployments. These are the main communication pathways of the pipeline.
+2. **Dependency (dashed arrow, `BuildService ..> SlackNotifier`):** Slack is a *cross-cutting concern*: the build reports status to it, but Slack is not part of the core build pipeline. A dashed arrow signals "I use this, but it is not a primary architectural interface." If Slack is down, the pipeline still builds and deploys.
 3. **Ports vs. no ports:** `SlackNotifier` has a `portin`, but `BuildService` reaches it via a dependency arrow without a named port. This is a modeling choice: the diagram records a dependency without showing the required/provided interface connection. It does not imply that the integration lacks a contract.
-4. **The whole pipeline in 30 seconds:** Push → build → artifact + deploy → notify. A new engineer can read the complete CI/CD flow from this diagram without opening a YAML config file. That is the core value proposition of component diagrams.
+4. **The whole pipeline in 30 seconds:** Push → build → artifact + deploy → notify. A new engineer can read the complete CI/CD flow from this diagram without opening a YAML config file. That is the main benefit of component diagrams.
 
 ---
 
@@ -424,10 +424,10 @@ After drawing, review your diagram:
 
 ## 8. Practice
 
-Test your knowledge with these retrieval practice exercises.
+Test your knowledge with these exercises.
 
 {% include flashcards.html id="uml_component_diagram_examples" %}
 
 {% include quiz.html id="uml_component_diagram_examples" %}
 
-*Pedagogical Tip: Try to answer each question from memory before revealing the answer. Effortful retrieval is exactly what builds durable mental models. Come back to these tomorrow to benefit from [spacing and interleaving](/blog/evidence-based-study-tips-for-college-students/).*
+*Tip: Answer each question from memory before revealing the answer, so you can see what you have forgotten. Then try the questions again tomorrow, as these [study tips](/blog/evidence-based-study-tips-for-college-students/) recommend.*

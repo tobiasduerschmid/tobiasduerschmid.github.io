@@ -5,7 +5,7 @@ cards:
   - id: 1
     difficulty: basic
     question: "What problem does the Mediator pattern solve?"
-    answer: "It centralizes coordination among colleagues and can replace dense peer-to-peer dependencies with links through a mediator. It reorganizes the coordination work rather than eliminating it."
+    answer: "It centralizes coordination among colleagues (the objects that the mediator coordinates) and can replace dense peer-to-peer dependencies with links through a mediator. It reorganizes the coordination work rather than eliminating it."
     explanation: "Instead of objects talking directly, they report events to the mediator. The mediator contains the coordination rules and tells objects how to respond."
   - id: 2
     difficulty: intermediate
@@ -18,14 +18,14 @@ cards:
     difficulty: intermediate
     question: "When to use the Observer vs. the Mediator pattern?"
     answer: "Observer when objects need to react **independently** to a change. Mediator when objects need to be **coordinated** (the response depends on collective state)."
-    explanation: "If each observer does its own thing, use Observer. If the response requires checking multiple objects' states, use Mediator."
+    explanation: "If each observer reacts on its own, use Observer. If the response requires checking multiple objects' states, use Mediator."
   - id: 4
     hint: >-
       Move every interaction rule out of the devices into one coordinator. Then count how many distinct reasons that coordinator could have to change.
     difficulty: intermediate
     question: "What is the 'god class' risk of the Mediator pattern?"
     answer: "The mediator centralizes all coordination logic, so complex systems produce complex mediators. The pattern displaces complexity rather than removing it."
-    explanation: "Without careful design, the Mediator can become an unmaintainable monolith. Consider splitting into multiple mediators for different subsystem aspects."
+    explanation: "Without careful design, the Mediator can become a god class (one class that knows and does too much) that is hard to maintain. Consider splitting it into multiple mediators for different aspects of the subsystem."
   - id: 5
     hint: >-
       Separate the job of announcing that an appliance changed from the job of deciding what the whole home should do next.

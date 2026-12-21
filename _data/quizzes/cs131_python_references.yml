@@ -177,8 +177,9 @@ questions:
     type: write-in
     difficulty: intermediate
     question: What does this program print? Separate the values with spaces.
-    explanation: The integer parameter is rebound to 8, the shared Meter receives an attribute update to 8, and the return
-      supplies 8 separately.
+    explanation: The caller's `number` stays 11, because only the local parameter `value` is rebound to 8. The shared `Meter`
+      receives an attribute update to 8; rebinding the local `meter` to a new `Meter` afterward does not affect the caller's
+      object. The return supplies 8 separately.
     program:
       language: python
       file: holder-rebinding.py
@@ -211,7 +212,7 @@ questions:
         label += "!"
         print(len(saved), len(label))
     answer: 5 6
-    explanation: Strings are immutable. Concatenation creates a new string and rebinds label; saved still refers to the
+    explanation: Strings are immutable. Concatenation creates a new string and rebinds `label`; `saved` still refers to the
       original five-character string.
 
   # Taught / practice evidence: Essential Python handout pp. 22–24; Function Palooza, Exception Handling; Homework PYTHON5 B.1 (exception recovery).

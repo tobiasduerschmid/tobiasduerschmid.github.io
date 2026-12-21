@@ -20,9 +20,9 @@ By the end of this chapter, you will be able to:
 
 Before diving into the internal design of a system (class diagrams, sequence diagrams), we need to answer a fundamental question: **What should the system do?** Use case diagrams capture the requirements of a system **from the user's perspective**. They show the functionality a system must provide and which types of users interact with each piece of functionality.
 
-A *use case* refers to a particular piece of functionality that the system must provide to a user---similar to a user story. Use cases are at a **higher level of abstraction** than other UML elements. While class diagrams model the code structure and sequence diagrams model object interactions, use case diagrams model the system's goals from the outside looking in.
+A *use case* refers to a particular piece of functionality that the system must provide to a user, similar to a user story. Use cases are at a **higher level of abstraction** than other UML elements. While class diagrams model the code structure and sequence diagrams model object interactions, use case diagrams model the system's goals from the outside looking in.
 
-> **Concept Check (Generation):** Before reading further, try to list 4-5 things a user might want to do with an online bookstore. What types of users might there be? Write your answers down, then compare them to the examples below.
+> **Concept Check:** Before reading further, try to list 4-5 things a user might want to do with an online bookstore. What types of users might there be? Write your answers down, then compare them to the examples below.
 
 ---
 
@@ -30,16 +30,16 @@ A *use case* refers to a particular piece of functionality that the system must 
 
 ### 2.1 Actors
 
-An **actor** represents a role played by a user, or any other system, that interacts with the *subject* of a use case (UML 2.5.1 §18.2.1) {% cite OMG2017UML %}. The most common notation is a stick figure with the role name below, but the spec defines **three** equivalent notations: a stick figure (Figure 18.6), a class rectangle with the keyword `«actor»` (Figure 18.7), or a custom icon that conveys the kind of actor — for example a screen-and-keyboard icon for a non-human external system (Figure 18.8). Any of the three may be used for any actor; the choice is stylistic, not semantic.
+An **actor** represents a role played by a user, or any other system, that interacts with the *subject* of a use case (UML 2.5.1 §18.2.1) {% cite OMG2017UML %}. The most common notation is a stick figure with the role name below, but the spec defines **three** equivalent notations: a stick figure (Figure 18.6), a class rectangle with the keyword `«actor»` (Figure 18.7), or a custom icon that conveys the kind of actor (for example, a screen-and-keyboard icon for a non-human external system, Figure 18.8). Any of the three can be used for any actor; the choice is stylistic, not semantic.
 
 Key points about actors:
 - An actor is a **role**, not a specific person. One person can play multiple roles (e.g., a university professor might be both an "Instructor" and a "Student" in a course system).
-- A single user may be represented by **multiple actors** if they interact with different parts of the system in different capacities.
-- Actors are always **external** to the subject — they interact with it but are not part of it.
+- A single user can be represented by **multiple actors** if they interact with different parts of the system in different capacities.
+- Actors are always **external** to the subject. They interact with it but are not part of it.
 
-> **⚠ Roles, not job titles.** Name actors for the *role* they play in this system, not for their position in a company (guideline G65) {% cite Ambler2005 %}. *"Customer"*, *"Instructor"*, *"Support Agent"* — good. *"Senior VP of Sales"*, *"Junior CSR"* — bad. Job titles change when HR reorganises; roles describe what the system cares about. The same rule applies to our auto-memory guidance: **user-story actors must always be real users, never "As a system".**
+> **⚠ Roles, not job titles.** Name actors for the *role* they play in this system, not for their position in a company (guideline G65) {% cite Ambler2005 %}. Good names: *"Customer"*, *"Instructor"*, *"Support Agent"*. Bad names: *"Senior VP of Sales"*, *"Junior CSR"* (customer service representative). Job titles change when the human resources (HR) department reorganizes; roles describe what the system cares about. The same rule applies to user stories: **user-story actors must always be real users, never "As a system".**
 
-> **Non-human actors exist.** An actor can be an *external system* (a payment gateway, an email provider) or even *Time itself* — modeling guidelines recommend introducing a *Time* actor for use cases triggered on a schedule (payroll, monthly statements, nightly batch jobs) {% cite Ambler2005 Seidl2015 %}. The actor convention keeps the diagram honest: *something* initiates every use case.
+> **Non-human actors exist.** An actor can be an *external system* (a payment gateway, an email provider) or even *Time itself*. Modeling guidelines recommend introducing a *Time* actor for use cases triggered on a schedule (e.g., payroll, monthly statements, and nightly batch jobs) {% cite Ambler2005 Seidl2015 %}. With this convention, the diagram shows what initiates every use case.
 
 ### 2.2 Use Cases
 
@@ -50,7 +50,7 @@ A **use case** is behavior the system performs with its actors that yields a res
 
 ### 2.3 Subject (System Boundary)
 
-The rectangle drawn around the use cases is called the **subject** in the UML 2.5.1 specification — though "system boundary" is the term most textbooks and tools use, and the spec acknowledges it (§18.1.4: "A subject (sometimes called a *system boundary*)...") {% cite OMG2017UML %}. The subject represents the system (or component, or class) that *realizes* the contained use cases. The subject's name appears at the top of the rectangle. Actors are placed **outside** the subject, and use cases are placed **inside**.
+The rectangle drawn around the use cases is called the **subject** in the UML 2.5.1 specification. However, "system boundary" is the term most textbooks and tools use, and the spec acknowledges it (§18.1.4: "A subject (sometimes called a *system boundary*)...") {% cite OMG2017UML %}. The subject represents the system (or component, or class) that *realizes* the contained use cases. The subject's name appears at the top of the rectangle. Actors are placed **outside** the subject, and use cases are placed **inside**.
 
 ### 2.4 Associations
 
@@ -110,7 +110,7 @@ A use case diagram shows *what* functionality exists, but not *how* it works. To
 7. Doors open at the final stop.
 8. Passenger exits the train.
 
-> **Concept Check (Self-Explanation):** Look at the event flow above. What would a *non-functional* requirement for this system look like? (Hint: Think about timing, safety, or capacity.) Non-functional requirements are not captured in use case diagrams---they are typically captured as Quality Attribute Scenarios.
+> **Concept Check:** Look at the event flow above. What would a *non-functional* requirement for this system look like? (Hint: Think about timing, safety, or capacity.) Non-functional requirements are not captured in use case diagrams. They are typically captured as Quality Attribute Scenarios (see the Requirements chapter).
 
 ---
 
@@ -118,7 +118,7 @@ A use case diagram shows *what* functionality exists, but not *how* it works. To
 
 Use cases rarely exist in isolation. UML defines three types of relationships between use cases: **inclusion**, **extension**, and **generalization**. Each is drawn as a dashed or solid arrow between use cases.
 
-**Notation Rule:** For include and extend arrows, the arrows are **dashed with an open arrowhead** (UML 2.5.1 §18.1.4) {% cite OMG2017UML %} and point in the **reading direction** of the verb. The relationship label is written in **guillemets** — the spec uses `«include»` and `«extend»`; the ASCII shorthand `<<include>>` / `<<extend>>` used throughout this chapter is universally accepted by tools and equivalent. Use the **base form** of the verb (e.g., `«include»`, not `«includes»`).
+**Notation Rule:** For include and extend arrows, the arrows are **dashed with an open arrowhead** (UML 2.5.1 §18.1.4) {% cite OMG2017UML %} and point in the **reading direction** of the verb. The relationship label is written in **guillemets** (the quotation marks « and »). The spec uses `«include»` and `«extend»`; the ASCII shorthand `<<include>>` / `<<extend>>` used throughout this chapter is universally accepted by tools and equivalent. Use the **base form** of the verb (e.g., `«include»`, not `«includes»`).
 
 ### 4.1 Inclusion (`<<include>>`)
 
@@ -143,13 +143,13 @@ callout bottom of text "&lt;&lt;include&gt;&gt;" occurrence 2 : Include: the inc
 
 Reading this diagram: Whenever a customer **Purchases an Item**, they **always** Login. Whenever they **Track Packages**, they also **always** Login. The Login behavior is shared, so it is factored out into its own use case and included by both.
 
-**Key insight:** The arrow points **from the including use case to the included use case** (from "Purchase Item" to "Login").
+**Arrow direction:** The arrow points **from the including use case to the included use case** (from "Purchase Item" to "Login").
 
 ### 4.2 Extension (`<<extend>>`)
 
 An `<<extend>>` relationship inserts extra behavior into a base use case at an extension point. The insertion happens when the extend condition is true. If no condition is shown, UML treats that condition as true, so the extension runs. A written condition is what makes the extra behavior optional.
 
-**Extension points (optional).** A base use case can declare specific named *points* inside its flow where extensions may plug in — the `<<extend>>` relationship can name which point it attaches to, and an optional `{condition}` note on a dashed comment line states when the extension fires. Guideline G83 advises skipping extension points on diagrams unless the flow is genuinely ambiguous {% cite Ambler2005 %} — the detail usually fits better inside the textual use case description than on the picture.
+**Extension points (optional).** A base use case can declare specific named *points* inside its flow where extensions can plug in. The `<<extend>>` relationship can name which point it attaches to, and an optional `{condition}` note on a dashed comment line states when the extension fires. Guideline G83 advises skipping extension points on diagrams unless the flow is genuinely ambiguous {% cite Ambler2005 %}. The detail usually fits better inside the textual use case description than on the picture.
 
 <div class="uml-class-diagram-container" data-uml-type="usecase" data-uml-spec='@startuml
 actor Customer
@@ -166,7 +166,7 @@ callout right of text "&lt;&lt;extend&gt;&gt;" : Extend: inserted when its condi
 
 Reading this diagram: No condition is written on `<<extend>>`, so debug logging is inserted whenever a purchase reaches the extension point. To make logging optional, add a condition; the extension then runs only when that condition is true. The base use case does not mention the extension. The arrow points from the extension to the base.
 
-**Key insight:** The arrow points **from the extending use case to the base use case** (from "Log Debug Info" to "Purchase Item"). This is the opposite direction from `<<include>>`.
+**Arrow direction:** The arrow points **from the extending use case to the base use case** (from "Log Debug Info" to "Purchase Item"). This is the opposite direction from `<<include>>`.
 
 ### 4.3 Generalization
 
@@ -188,7 +188,7 @@ callout left of shape polygon occurrence 2 : Generalization: a more specific kin
 
 Reading this diagram: "Synchronize Wirelessly" and "Synchronize Serially" are both specialized versions of "Synchronize Data". Either can be used wherever the general "Synchronize Data" use case is expected.
 
-> **Concept Check (Retrieval Practice):** Without looking at the diagrams above, answer: Which direction does the `<<include>>` arrow point? Which direction does the `<<extend>>` arrow point? What arrowhead style does generalization use?
+> **Concept Check:** Without looking at the diagrams above, answer: Which direction does the `<<include>>` arrow point? Which direction does the `<<extend>>` arrow point? What arrowhead style does generalization use?
 >
 > <details>
 > <summary><i>Reveal Answer</i></summary>
@@ -206,7 +206,7 @@ Students often confuse `<<include>>` and `<<extend>>`. Here is a direct comparis
 | **When it happens** | The included behavior always runs as part of the including use case | **When its condition is true.** No condition means the extension runs |
 | **Arrow direction** | From base (including) use case **to** included use case | From extending use case **to** base (extended) use case |
 | **Analogy** | Like a function call that always executes | Like a hook that runs when its condition is true |
-| **Example** | "Purchase Item" always includes "Login" | "Purchase Item" may be extended by "Apply Coupon" |
+| **Example** | "Purchase Item" always includes "Login" | "Purchase Item" can be extended by "Apply Coupon" |
 
 ---
 
@@ -241,19 +241,19 @@ callout bottom of text "&lt;&lt;include&gt;&gt;" occurrence 2 : Include: the inc
 3. **Associations:** The Customer can Loan a Book or Borrow a Book.
 4. **Inclusion:** Both Loan Book and Borrow Book **always** include checking the customer's identity. This shared behavior is factored out rather than duplicated.
 
-> **Think-Pair-Share:** In English, describe what this use case diagram says. What would happen if we added an `<<extend>>` relationship from a new use case "Charge Late Fee" to "Loan Book"?
+> **Think, then discuss with a classmate:** In plain English, describe what this use case diagram says. What would happen if we added an `<<extend>>` relationship from a new use case "Charge Late Fee" to "Loan Book"?
 
 ---
 
 ## Real-World Examples
 
-These three examples show use case diagrams applied to modern platforms. Pay close attention to the direction of arrows and the distinction between `<<include>>` (always happens) and `<<extend>>` (sometimes happens) — this is the most commonly confused aspect of use case diagrams.
+These three examples show use case diagrams applied to modern platforms. Pay close attention to the direction of arrows and the distinction between `<<include>>` (always happens) and `<<extend>>` (sometimes happens). This is the most commonly confused aspect of use case diagrams.
 
 ---
 
 ### Example 1: GitHub — Repository Collaboration
 
-**Scenario:** A shared codebase has three types of actors: contributors who submit code, maintainers who review and merge, and an automated CI bot. CI checks are mandatory before merging — this is an `<<include>>`, not an `<<extend>>`.
+**Scenario:** A shared codebase has three types of actors: contributors who submit code, maintainers who review and merge, and an automated continuous integration (CI) bot. CI checks are mandatory before merging, so this is an `<<include>>`, not an `<<extend>>`.
 
 <div class="uml-class-diagram-container" data-uml-type="usecase" data-uml-spec='@startuml
 actor Contributor
@@ -285,17 +285,17 @@ callout right of text "&lt;&lt;include&gt;&gt;" occurrence 2 : Include: the incl
 
 **Reading the diagram:**
 
-1. **`CI Bot` as a non-human actor:** Actors don't have to be people. Any external role that interacts with the system qualifies — automated services, payment providers, external APIs. The CI bot initiates the `Run CI Checks` use case just as a human would trigger any other.
-2. **`<<include>>` (Create PR → Authenticate):** You cannot create a PR without being logged in. This is mandatory, unconditional behavior — `<<include>>` is correct. The arrow points *from the base* toward the included behavior.
-3. **`<<include>>` (Merge PR → Run CI Checks):** A maintainer cannot merge without CI passing. The checks run automatically as part of every merge — they are not optional. This is another `<<include>>`.
+1. **`CI Bot` as a non-human actor:** Actors don't have to be people. Any external role that interacts with the system qualifies (e.g., automated services, payment providers, and external APIs). The CI bot initiates the `Run CI Checks` use case just as a human would trigger any other.
+2. **`<<include>>` (Create PR → Authenticate):** You cannot create a pull request (PR) without being logged in. This is mandatory, unconditional behavior, so `<<include>>` is correct. The arrow points *from the base* toward the included behavior.
+3. **`<<include>>` (Merge PR → Run CI Checks):** A maintainer cannot merge without CI passing. The checks run automatically as part of every merge, so they are not optional. This is another `<<include>>`.
 4. **What is NOT shown:** There is no `<<extend>>` here. Use `<<extend>>` when extra behavior is inserted only under a condition. This workflow has no such conditional addition.
-5. **Modeling simplification:** In reality every GitHub action requires authentication, so `Review Code` and `Merge Pull Request` would each `<<include>>` `Authenticate` too. We show authentication only on `Create Pull Request` to keep the diagram readable — don't read this as "review and merge are unauthenticated". Real diagrams often face the same trade-off between completeness and clarity.
+5. **Modeling simplification:** In reality, every action in this diagram requires authentication on GitHub, so `Review Code` and `Merge Pull Request` would each `<<include>>` `Authenticate` too. We show authentication only on `Create Pull Request` to keep the diagram readable. Do not read this as "review and merge are unauthenticated". Real diagrams often face the same trade-off between completeness and clarity.
 
 ---
 
 ### Example 2: Airbnb — Accommodation Booking
 
-**Scenario:** Guests search and book; hosts list properties; payment is handled by an external service. Leaving a review extends the booking flow when the guest chooses to write one — an `<<extend>>` with that condition.
+**Scenario:** Guests search and book; hosts list properties; payment is handled by an external service. Leaving a review extends the booking flow when the guest chooses to write one. This is an `<<extend>>` with that condition.
 
 <div class="uml-class-diagram-container" data-uml-type="usecase" data-uml-spec='@startuml
 actor Guest
@@ -329,16 +329,16 @@ callout left of text "Search Listings" : Use case: valued behavior the system pe
 
 **Reading the diagram:**
 
-1. **`<<include>>` (Booking → Payment):** Every booking always processes payment. There is no booking without payment — the arrow points *from* `Book Accommodation` *toward* `Process Payment`.
-2. **`<<extend>>` (Review → Booking):** A review is inserted into booking when its condition holds — here, when the guest chooses to write one. The diagram omits that condition text. The arrow points *from* `Leave Review` *toward* `Book Accommodation`, the opposite direction from `<<include>>`.
+1. **`<<include>>` (Booking → Payment):** Every booking always processes payment. There is no booking without payment. The arrow points *from* `Book Accommodation` *toward* `Process Payment`.
+2. **`<<extend>>` (Review → Booking):** A review is inserted into booking when its condition holds (here, when the guest chooses to write one). The diagram omits that condition text. The arrow points *from* `Leave Review` *toward* `Book Accommodation`, the opposite direction from `<<include>>`.
 3. **`Payment Service` as an external actor:** The payment provider lives outside the Airbnb platform boundary. Showing it as an actor with an association to `Process Payment` makes the external dependency visible in the requirements model.
-4. **Arrow direction summary:** `<<include>>` points *toward* the included behavior, which always runs as part of the including use case. `<<extend>>` points *toward* the base use case that receives the extension when the condition is true. Both use dashed arrows — only the direction differs.
+4. **Arrow direction summary:** `<<include>>` points *toward* the included behavior, which always runs as part of the including use case. `<<extend>>` points *toward* the base use case that receives the extension when the condition is true. Both use dashed arrows; only the direction differs.
 
 ---
 
 ### Example 3: University LMS — Canvas-Style Learning Platform
 
-**Scenario:** Students submit assignments and view grades; instructors grade and post announcements. Both roles require authentication for sensitive operations. An email notification extends the announcement flow when the instructor chooses to send one.
+**Scenario:** In a learning management system (LMS), students submit assignments and view grades; instructors grade and post announcements. Both roles require authentication for sensitive operations. An email notification extends the announcement flow when the instructor chooses to send one.
 
 <div class="uml-class-diagram-container" data-uml-type="usecase" data-uml-spec='@startuml
 actor Student
@@ -373,10 +373,10 @@ callout left of text "Submit Assignment" : Use case: valued behavior the system 
 
 **Reading the diagram:**
 
-1. **Multiple use cases sharing one `<<include>>` target:** Both `Submit Assignment` and `Grade Submission` include `Authenticate`. This is the real value of `<<include>>` — one shared behavior, referenced from many places, maintained in one spot. If authentication changes, you update it once.
+1. **Multiple use cases sharing one `<<include>>` target:** Both `Submit Assignment` and `Grade Submission` include `Authenticate`. This is the real value of `<<include>>`: one shared behavior, referenced from many places and maintained in one spot. If authentication changes, you update it once.
 2. **`<<extend>>` for a conditional notification:** `Send Email Notification` extends `Post Announcement`. The email is inserted when the instructor chooses to send one. That choice is the condition; the diagram does not spell the condition out.
 3. **Role separation:** Students and Instructors have distinct, non-overlapping primary interactions. A student cannot grade; an instructor is not shown submitting assignments. The diagram communicates the access control model at a glance.
-4. **`Authenticate` has no actor association:** `Authenticate` is never triggered directly by an actor — it is always triggered by another use case (`<<include>>`). This is correct — actors initiate top-level use cases, not shared sub-behaviors.
+4. **`Authenticate` has no actor association:** `Authenticate` is never triggered directly by an actor. It is always triggered by another use case (`<<include>>`). This is correct, because actors initiate top-level use cases, not shared sub-behaviors.
 
 ---
 
@@ -386,9 +386,9 @@ callout left of text "Submit Assignment" : Use case: valued behavior the system 
 |---|---|---|
 | 1 | **`<<include>>` and `<<extend>>` arrows pointing the wrong way** | Remember (UML 2.5.1 §18.1.4) {% cite OMG2017UML %}: `<<include>>` points *from base (including) → included*; `<<extend>>` points *from extension → base (extended)*. They are opposite directions. |
 | 2 | **Actors named with job titles instead of roles** (*"VP of Sales"*) | Name the *role* (*"Sales Rep"*). Roles describe what the system cares about; titles change with HR. |
-| 3 | **Missing actor on use cases** — a use case with no initiator | Every top-level use case must be triggered *by someone* (actor, external system, or `Time`). If nobody triggers it, why is it in the diagram? |
-| 4 | **Functional decomposition via `<<include>>`** — breaking every internal step into its own use case | Use cases are *user-visible goals*, not functions. If your diagram contains "validate input" or "query database" as use cases, you have slipped into design. |
-| 5 | **Modeling the GUI** — use cases like *"Click Save button"* or *"Open menu"* | Use cases describe *what* the user wants to achieve, not *how* they click through the UI. "Save draft" is a use case; "click the floppy-disk icon" is not. |
+| 3 | **Missing actor on use cases**: a use case with no initiator | Every top-level use case must be triggered *by someone* (actor, external system, or `Time`). If nobody triggers it, why is it in the diagram? |
+| 4 | **Functional decomposition via `<<include>>`**: breaking every internal step into its own use case | Use cases are *user-visible goals*, not functions. If your diagram contains "validate input" or "query database" as use cases, you are modeling the design instead of the requirements. |
+| 5 | **Modeling the graphical user interface (GUI)**: use cases like *"Click Save button"* or *"Open menu"* | Use cases describe *what* the user wants to achieve, not *how* they click through the UI. "Save draft" is a use case; "click the floppy-disk icon" is not. |
 
 ## 7. Active Recall Challenge
 
@@ -405,7 +405,7 @@ After drawing, review your diagram against the rules in sections 2-4. Check: Are
 
 ## 8. Interactive Practice
 
-Test your knowledge with these retrieval practice exercises.
+Test your knowledge with these exercises, and answer each one from memory before you look back at the chapter.
 
 ### Knowledge Quiz
 {% include quiz.html id="uml_use_case_diagram_examples" %}
@@ -413,4 +413,4 @@ Test your knowledge with these retrieval practice exercises.
 ### Retrieval Flashcards
 {% include flashcards.html id="uml_use_case_diagram_examples" %}
 
-*Pedagogical Tip: If you find these challenging, it's a good sign! Effortful retrieval is exactly what builds durable mental models. Try coming back to these tomorrow to benefit from [spacing and interleaving](/blog/evidence-based-study-tips-for-college-students/).*
+*Pedagogical Tip: If you find these questions hard, that is a good sign. Recalling an answer with effort is what makes your understanding last. Come back to them tomorrow, because [spacing out practice and mixing topics](/blog/evidence-based-study-tips-for-college-students/) helps you remember more.*

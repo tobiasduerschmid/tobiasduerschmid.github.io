@@ -8,7 +8,7 @@ permalink: /SEBook/tutorials
 
 Hands-on, in-browser tutorials covering languages, tools, design patterns,
 testing, and other software-engineering topics. Each tutorial runs in your
-browser — no install required — and saves your progress locally.
+browser (no installation required) and saves your progress locally.
 
 <div class="tutorials-index">
   {% comment %}

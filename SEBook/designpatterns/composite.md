@@ -23,7 +23,7 @@ The **Composite Pattern** introduces a common `Component` abstraction shared by 
 
 ## Participants
 
-* **Component** (e.g., `Graphic`, `MenuComponent`): declares the interface for objects in the composition; implements default behavior for the interface common to all classes; may declare an interface for accessing and managing children in the transparent variant; optionally defines an interface for accessing a component's parent.
+* **Component** (e.g., `Graphic`, `MenuComponent`): declares the interface for objects in the composition; implements default behavior for the interface common to all classes; can declare an interface for accessing and managing children in the transparent variant; optionally defines an interface for accessing a component's parent.
 * **Leaf** (e.g., `Rectangle`, `Line`, `Text`, `MenuItem`): represents leaf objects in the composition. A leaf has no children and defines behavior for primitive objects.
 * **Composite** (e.g., `Picture`, `Menu`): defines behavior for components having children; stores child components; implements child-related operations, declared either on `Component` or only on the composite type.
 * **Client**: manipulates objects in the composition through the `Component` interface.
@@ -120,7 +120,7 @@ This is the fundamental design trade-off of the Composite pattern:
 
 * **Safe composite:** Only `Composite` exposes `add()` and `remove()`, preventing these operations on leaves at compile time in a statically typed language. Clients that manage children need a composite reference; they can obtain one during construction rather than necessarily downcasting. Clients that only call shared operations such as `print()` still treat leaves and composites uniformly.
 
-Neither approach is universally better—the choice depends on whether **uniformity** (transparent) or **type safety** (safe) is more important in your context.
+Neither approach is universally better. The choice depends on whether **uniformity** (transparent) or **type safety** (safe) is more important in your context.
 
 ## Child Ownership
 
@@ -128,7 +128,7 @@ Choose ownership separately from the recursive interface. The filled diamonds ab
 
 ## Parent References
 
-Adding a parent reference to `Component` enables upward traversal (e.g., "which menu does this item belong to?") but complicates `add()` and `remove()` operations, which must now maintain bidirectional consistency. The usual place to define the parent reference is in the `Component` class so leaves and composites can inherit it. The invariant to maintain is that all children of a composite have that composite as their parent — the simplest way to enforce this is to set the parent only inside the composite's `add()` and `remove()`.
+Adding a parent reference to `Component` enables upward traversal (e.g., "which menu does this item belong to?") but complicates `add()` and `remove()` operations, which must now maintain bidirectional consistency. The usual place to define the parent reference is in the `Component` class so leaves and composites can inherit it. The invariant to maintain is that all children of a composite have that composite as their parent. The simplest way to enforce this is to set the parent only inside the composite's `add()` and `remove()`.
 
 ## Sharing Components
 
@@ -139,16 +139,16 @@ Sharing components is useful for reducing storage requirements, but a component 
 Several smaller decisions arise once you commit to a Composite design:
 
 * **Where to store the children:** Putting the child collection in the `Component` base class is convenient but pays a per-leaf storage cost for a list that leaves never use. It is only worthwhile when there are relatively few leaves in the structure.
-* **Child ordering:** Many domains require an ordering on children (front-to-back rendering, the order of statements in a parse tree, the order of items on a menu). Design `add()`, `remove()`, and traversal carefully when order matters; an explicit Iterator often pays for itself here.
+* **Child ordering:** Many domains require an ordering on children (front-to-back rendering, the order of statements in a parse tree, the order of items on a menu). Design `add()`, `remove()`, and traversal carefully when order matters; an explicit Iterator is often worth its cost here.
 * **Caching:** A composite that is traversed or searched frequently can cache aggregated information about its children (e.g., a bounding box of all child shapes). Any change to a child must invalidate the caches of its ancestors, which is easiest to coordinate when components hold parent references.
-* **Choice of data structure:** There is no single right collection — linked lists, arrays, hash tables, even per-child fields are all reasonable depending on access patterns and child count.
+* **Choice of data structure:** There is no single right collection: linked lists, arrays, hash tables, and even per-child fields are all reasonable, depending on access patterns and child count.
 
 # Consequences
 
 * **Defines class hierarchies of primitive and composite objects.** Primitive objects can be composed into more complex objects, which in turn can be composed recursively. Wherever client code uses the common `Component` contract, it can accept either a leaf or a composite. This does not make a composite a subtype of a particular concrete leaf.
-* **Makes the client simple.** Clients can treat composite structures and individual objects uniformly and need not write tag-and-case-statement-style logic over the classes that define the composition.
+* **Makes the client simple.** Clients can treat composite structures and individual objects uniformly and need not write tag-and-case-statement-style logic (checking a type tag and branching on it) over the classes that define the composition.
 * **Makes it easier to add new kinds of components.** New `Composite` or `Leaf` subclasses work automatically with existing structures and existing client code.
-* **Can make your design overly general.** It becomes harder to restrict which components a composite may contain. The unrestricted `add(Component)` interface accepts every component subtype. Domain-specific child restrictions need additional validation or a more restrictive type design.
+* **Can make your design overly general.** It becomes harder to restrict which components a composite can contain. The unrestricted `add(Component)` interface accepts every component subtype. Domain-specific child restrictions need additional validation or a more restrictive type design.
 
 # Composite in Pattern Compounds
 
@@ -165,7 +165,7 @@ These compounds are so common that recognizing the Composite pattern is often th
 
 This example uses a transparent composite: both `Menu` and `MenuItem` share `print()` and `add()`, but a leaf rejects `add()`. It implements only the child-management operation needed by the example; `remove()` and `getChild()` in the role diagram are optional extensions, not requirements to add unused methods. Kerievsky makes this same scope decision in *Replace Implicit Tree with Composite* (Kerievsky's 2001 draft, pp. 31–34).
 
-> **Teaching example:** These snippets are intentionally small. They show one reasonable mapping of the pattern roles, not a drop-in architecture. In production, always tailor the pattern to the concrete context: lifecycle, ownership, error handling, concurrency, dependency injection, language idioms, and team conventions.
+> **Teaching example:** These snippets are intentionally small. They show one reasonable mapping of the pattern roles, not a finished architecture to copy unchanged. In production, always tailor the pattern to the concrete context: lifecycle, ownership, error handling, concurrency, dependency injection, language idioms, and team conventions.
 
 <div class="inline-language-switcher" data-language-switcher data-default-language="java">
   <div class="inline-language-tabs" role="tablist" aria-label="Composite code language">
