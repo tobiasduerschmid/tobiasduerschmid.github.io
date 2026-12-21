@@ -69,6 +69,8 @@ the rule holds for the canvas, Properties, the forms, applied text, tactics, und
 Nothing else needs an edit: the Studio's Help menu, `/SEBook/tutorials` and the storage inventory at `/cookies/` list
 every exercise file that has a page.
 
+A page that embeds the Studio in a frame can narrow it the same way without an exercise file: its mission's `given` key has the meaning it has here, and its `show` key lists the component kinds, connectors and tactics with the ids of this file's `studio` block (see *Embed the Studio in a page* in docs/architecture-studio.md).
+
 ## The file
 
 ```yaml

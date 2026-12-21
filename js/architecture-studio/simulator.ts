@@ -26,6 +26,8 @@ import { compareWaiting, offeredIndex } from './lane-scheduling.ts';
 import { SpareMeasurements, StandbyPool } from './standby-pool.ts';
 import type { Waiting } from './lane-scheduling.ts';
 import type { RestartOutcome } from './component-lifecycle.ts';
+import { DepthRecorder } from './queue-depth.ts';
+import { CompletionGaps } from './completion-gaps.ts';
 
 export { analyzeExact } from './statistics.ts';
 
@@ -138,6 +140,8 @@ class HostRuntime {
   randomUp = true;
   /** Inside an outage at a set time. */
   plannedDown = false;
+  /** A lane choice is scheduled for the end of this tick's deliveries (scheduling by priority or deadline). */
+  choicePending = false;
   busy = 0;
   energyJ = 0;
   observedWindowEnergyJ = 0;
@@ -171,6 +175,8 @@ class HostRuntime {
 class InstanceRuntime {
   active: Job | null = null;
   queue: Job[] = [];
+  /** Arrivals refused because every waiting place was taken. */
+  refusedFull = 0;
   state: string | undefined;
   /** Time in the observation window while this instance held a job. */
   occupiedWindowTime = 0;
@@ -215,10 +221,14 @@ class InstanceRuntime {
     this.queue.splice(position < 0 ? this.queue.length : position, 0, job);
   }
 
+  /**
+   * Whether an arrival finds room: a waiting place, or, with no job running and a lane free, the one job about to start.
+   * A host that chooses its next job at the end of the tick holds that job in the queue until then, so it counts here.
+   */
   canAccept(): boolean {
     if (!this.serving) return false;
     const canStart = !this.active && this.host.busy < this.host.definition.slots;
-    return canStart || this.queue.length < this.definition.queue;
+    return this.queue.length < this.definition.queue + (canStart ? 1 : 0);
   }
 }
 
@@ -362,6 +372,8 @@ type RunWorkload = {
   readiness: Readiness;
   injections: number;
   completionsInWindow: number;
+  /** When this run's completions inside the observation window happened. */
+  completionTimes: Ticks[];
   /** Latency of this run's completed requests that arrived inside the observation window. */
   latency: Samples;
   pendingAssertions: Packet[];
@@ -391,6 +403,11 @@ type Packet = {
   observedMilestones?: Set<string>;
   sequence?: ExecutionSample;
 };
+
+/** A component's crashes at a set time that begin before the horizon. */
+function crashesBefore(instance: Instance, horizonMs: number): NonNullable<Instance['crashes']> {
+  return (instance.crashes ?? []).filter(crash => crash.atMs < horizonMs);
+}
 
 /** A host's outages at a set time that begin before the horizon. */
 function outagesBefore(host: Host, horizonMs: number): NonNullable<Host['outages']> {
@@ -465,7 +482,10 @@ class AssertionMeasurements {
 function markSuccessful(packet: Packet, window: ObservationWindow): void {
   if (packet.matchedAt === null) return;
   const workload = packet.workload!;
-  if (window.contains(packet.matchedAt)) workload.completionsInWindow += 1;
+  if (window.contains(packet.matchedAt)) {
+    workload.completionsInWindow += 1;
+    workload.completionTimes.push(packet.matchedAt);
+  }
   if (!packet.cohort) return;
   workload.counts.successful += 1;
   if (packet.eligible && packet.matchedAt <= packet.deadline) workload.counts.successfulOnTime += 1;
@@ -480,6 +500,7 @@ class WorkloadMeasurements {
   successfulDeadlineProbability = new ReplicationRatio();
   completionRateFraction = new ReplicationRatio();
   throughput = new Samples();
+  gaps = new CompletionGaps();
   offered = new Samples();
   availability = new Samples();
   missionReliability = new Samples();
@@ -522,6 +543,7 @@ class WorkloadMeasurements {
     this.completionRateFraction.add(workload.completionsInWindow, counts.arrivals);
     this.offered.add(window.rate(counts.arrivals));
     this.throughput.add(window.rate(workload.completionsInWindow));
+    this.gaps.addRun(workload.completionTimes);
     const { meanMs } = workload.latency.durations();
     if (meanMs !== null) this.meanLatency.add(meanMs);
     this.availability.add(readiness.availableFraction(horizon));
@@ -544,6 +566,7 @@ class WorkloadMeasurements {
       successfulDeadlineProbability: this.successfulDeadlineProbability.interval(sampling, probabilityBounds),
       completionRateFraction: this.completionRateFraction.interval(sampling, { minimum: 0 }),
       offeredPerSecond: this.offered.interval(sampling), throughputPerSecond: this.throughput.interval(sampling),
+      longestGap: this.gaps.summary(),
       availability: this.availability.interval(sampling, probabilityBounds), mttfMs: this.firstFailure.interval(sampling),
       missionReliability: this.missionReliability.interval(sampling, probabilityBounds),
       firstFailures: this.firstFailures, censoredFirstFailures: this.censoredFirstFailures,
@@ -679,7 +702,8 @@ class Measurements {
     const pinged = new Set(watched.flatMap(legs => legs.ping ? [legs.component] : []));
     const restarted = new Set(watched.map(legs => legs.component));
     this.instances = new Map(model.instances.map(instance => [instance.id,
-      new InstanceMeasurements(canCrash(instance) || failingHosts.has(instance.host) || restarted.has(instance.id), pinged.has(instance.id))]));
+      new InstanceMeasurements(canCrash(instance) || crashesBefore(instance, model.experiment.horizonMs).length > 0
+        || failingHosts.has(instance.host) || restarted.has(instance.id), pinged.has(instance.id))]));
     this.watchdogs = watchdogMeasurements(plans, plans.length ? monitoringExpectations(model, namedConnectors) : []);
     const standbyMembers = new Set(model.instances.flatMap(instance => instance.standby ? [instance.id] : []));
     this.pools = replicaGroups(model.instances, origins)
@@ -749,6 +773,8 @@ type RunOptions = {
   namedConnectors: readonly ResolvedConnector[];
   watchPlans: readonly WatchPlan[];
   network: { specification: PhysicalNetwork; ports: PhysicalPorts };
+  /** Records the waiting places' depth over time (the first run only, when asked for). */
+  depth?: DepthRecorder;
 };
 
 class SimulationRun {
@@ -767,6 +793,8 @@ class SimulationRun {
   private readonly horizon: Ticks;
   private readonly window: ObservationWindow;
   private readonly transport: NetworkTransport;
+  /** The network's links, which may have outages at a set time: the device links, or else the site links. */
+  private readonly links: readonly { id: string; outages?: { atMs: number; forMs: number }[] }[];
   /** The watchdogs and Heartbeat routines, when the design has a watchdog. */
   private readonly watchdogs: WatchdogRuntime | null = null;
   /** The first run's watchdog decisions for the timeline. */
@@ -792,6 +820,7 @@ class SimulationRun {
     };
     this.horizon = ticks(horizonMs);
     this.window = new ObservationWindow(ticks(observationStartMs ?? 0), ticks(observationEndMs ?? horizonMs));
+    this.links = model.networkLinks ?? model.siteLinks ?? [];
     this.transport = new NetworkTransport(options.network.specification, this.window,
       (time, callback) => this.schedule(time, EventPriority.Delivery, callback), host => this.hosts.get(host)!.up);
 
@@ -830,6 +859,12 @@ class SimulationRun {
       const counts = options.measurements.connectors.get(connector.reference)!;
       for (const [endpoint, sender] of mountConnector(connector, connectors, counts)) this.departures.set(endpoint, sender);
     }
+    if (options.depth) {
+      for (const instance of this.instances.values()) {
+        options.depth.place(instance.definition.id, 'component', instance.definition.queue,
+          () => instance.queue.length, () => instance.refusedFull);
+      }
+    }
     if (options.watchPlans.length > 0) {
       this.marks = options.replication === 0 ? new MarkLog() : null;
       this.watchdogs = new WatchdogRuntime(options.watchPlans, options.measurements.watchdogs, this.watchdogEnvironment(), this.marks);
@@ -840,8 +875,8 @@ class SimulationRun {
       return {
         definition, random: randomFor(`workload:${definition.id}`), counts: emptyCounts(),
         readiness: new Readiness(this.isReachable(definition)),
-        injections: 0, completionsInWindow: 0, latency: new Samples(), pendingAssertions: [], cohortPackets: [],
-        ...(observations.length > 0 && { observations: new ObservationRun(observations, definition.requestClass, this.horizon) }),
+        injections: 0, completionsInWindow: 0, completionTimes: [], latency: new Samples(), pendingAssertions: [], cohortPackets: [],
+        ...(observations.length > 0 && { observations: new ObservationRun(observations, definition.requestClass, this.horizon, time => this.window.contains(time)) }),
       };
     });
   }
@@ -851,8 +886,15 @@ class SimulationRun {
       this.scheduleHostTransition(host);
       this.scheduleOutages(host);
     }
+    for (const link of this.links) {
+      for (const { atMs, forMs } of link.outages ?? []) {
+        this.schedule(ticks(atMs), EventPriority.HostState, () => this.transport.setLinkUp(link.id, false, this.now));
+        this.schedule(ticks(atMs) + ticks(forMs), EventPriority.HostState, () => this.transport.setLinkUp(link.id, true, this.now));
+      }
+    }
     for (const instance of this.instances.values()) {
       if (instance.serving) this.beginServing(instance);
+      this.scheduleCrashes(instance);
     }
     for (const controller of this.controllers.values()) {
       if (controller.definition.telemetry.kind === 'sampled') this.scheduleTelemetry(controller, 0);
@@ -862,6 +904,7 @@ class SimulationRun {
     for (let event = this.calendar.next(); event; event = this.calendar.next()) {
       this.now = event.time;
       event.run();
+      this.options.depth?.sample(this.now);
     }
     this.watchdogs?.finish(this.horizon, this.window.end - this.window.start);
     for (const pool of this.pools) pool.finish(this.horizon);
@@ -884,7 +927,17 @@ class SimulationRun {
     const horizonMs = milliseconds(this.horizon);
     const outages = Array.from(this.hosts.values()).flatMap(({ definition }) => outagesBefore(definition, horizonMs)
       .map(({ atMs, forMs }) => ({ host: definition.id, fromMs: atMs, toMs: Math.min(atMs + forMs, horizonMs) })));
-    return { ...availabilityTimeline(horizonMs, rows, this.marks ?? undefined), ...(outages.length > 0 && { outages }) };
+    const crashes = Array.from(this.instances.values()).flatMap(({ definition }) => crashesBefore(definition, horizonMs)
+      .map(({ atMs, forMs }) => ({ component: definition.id, fromMs: atMs, toMs: Math.min(atMs + forMs, horizonMs) })));
+    return { ...availabilityTimeline(horizonMs, rows, this.marks ?? undefined), ...(outages.length > 0 && { outages }),
+      ...(crashes.length > 0 && { crashes }) };
+  }
+
+  /** The links' outages at a set time that begin before the horizon. */
+  linkOutages(): { link: string; fromMs: number; toMs: number }[] {
+    const horizonMs = milliseconds(this.horizon);
+    return this.links.flatMap(link => (link.outages ?? []).filter(outage => outage.atMs < horizonMs)
+      .map(({ atMs, forMs }) => ({ link: link.id, fromMs: atMs, toMs: Math.min(atMs + forMs, horizonMs) })));
   }
 
   /**
@@ -1001,6 +1054,25 @@ class SimulationRun {
     });
   }
 
+  /**
+   * A component's crashes at a set time: it crashes at each start if it is serving or starting, and at each end it is
+   * restarted if it is still down from that crash (a watchdog may have restarted it sooner).
+   */
+  private scheduleCrashes(instance: InstanceRuntime): void {
+    for (const { atMs, forMs } of instance.definition.crashes ?? []) {
+      let epoch = -1;
+      this.schedule(ticks(atMs), EventPriority.HostState, () => {
+        const { phase } = instance.lifecycle;
+        if (!instance.host.up || (phase !== 'serving' && phase !== 'starting')) return;
+        this.crash(instance, 'A crash at a set time: the component is unavailable until it is restarted');
+        epoch = instance.lifecycle.epoch;
+      });
+      this.schedule(ticks(atMs) + ticks(forMs), EventPriority.HostState, () => {
+        if (epoch === instance.lifecycle.epoch && instance.lifecycle.phase === 'failed') this.restartInstance(instance.definition.id);
+      });
+    }
+  }
+
   /** The host's outages at a set time: it goes down at each start and comes back, if its random process is up, at each end. */
   private scheduleOutages(host: HostRuntime): void {
     for (const { atMs, forMs } of host.definition.outages ?? []) {
@@ -1096,9 +1168,9 @@ class SimulationRun {
     });
   }
 
-  private crash(instance: InstanceRuntime): void {
+  private crash(instance: InstanceRuntime, detail = 'The component is unavailable until it is restarted'): void {
     const { host, lifecycle } = instance;
-    this.record('Component crashed', instance.definition.id, 'The component is unavailable until it is restarted');
+    this.record('Component crashed', instance.definition.id, detail);
     host.advanceTo(this.now);
     if (instance.active?.phase === 'processing') host.busy -= 1;
     lifecycle.crash(this.now);
@@ -1232,6 +1304,7 @@ class SimulationRun {
     else {
       const measured = this.windowed(at.instance, invocation);
       if (measured) measured.rejectedBy[at.cause] += 1;
+      if (at.cause === 'queueFull') at.instance.refusedFull += 1;
     }
     if (invocation.packet.cohort) invocation.packet.workload!.counts.rejected += 1;
     this.record('Rejected', address, reason, invocation, 'rejected');
@@ -1243,6 +1316,21 @@ class SimulationRun {
    */
   private startAvailable(host: HostRuntime): void {
     const policy = host.definition.scheduling ?? 'arrival';
+    if (policy !== 'arrival') {
+      // The lane chooses once every job released at this tick is in: one choice per host and tick.
+      if (!host.choicePending) {
+        host.choicePending = true;
+        this.schedule(this.now, EventPriority.LaneChoice, () => {
+          host.choicePending = false;
+          this.fillLanes(host, policy);
+        });
+      }
+      return;
+    }
+    this.fillLanes(host, policy);
+  }
+
+  private fillLanes(host: HostRuntime, policy: NonNullable<Host['scheduling']>): void {
     while (host.up && host.busy < host.definition.slots) {
       let chosen: Job | undefined;
       let chosenIndex = 0;
@@ -1483,6 +1571,7 @@ class SimulationRun {
     return {
       now: () => this.now,
       schedule: (delay, action, kind = 'delivery') => this.schedule(this.now + delay, priority[kind], action),
+      holdsItems: (reference, capacity, depth, losses) => this.options.depth?.place(reference, 'connector', capacity, depth, losses),
       derive: (parent, connector) => this.createInvocation(parent.packet, parent, `connector-instance:${connector}`),
       transfer: (source, target, item, delayMs, arrive, options) => this.transfer(source, target, item, delayMs, arrive, options),
       transmit: (source, target, item, arrive, control = false) => this.transmit(source, target, control ? null : event(source), arrive, item),
@@ -1675,7 +1764,8 @@ function unreachableOutputs(model: ArchitectureModel, summaries: AnalysisResult[
 
 /** Execute a validated snapshot. An exhausted budget throws without returning partial results. */
 export function simulate(model: ArchitectureModel, elaborated: ElaboratedArchitecture,
-  namedConnectors: readonly ResolvedConnector[], network: PhysicalNetwork, origins?: InstanceOrigins): AnalysisResult {
+  namedConnectors: readonly ResolvedConnector[], network: PhysicalNetwork, origins?: InstanceOrigins,
+  { queueDepth = false }: { queueDepth?: boolean } = {}): AnalysisResult {
   const { model: executable, controllers } = elaborated;
   const topology = compile(executable);
   const reachable = compileReachability(executable, namedConnectors, network);
@@ -1689,12 +1779,15 @@ export function simulate(model: ArchitectureModel, elaborated: ElaboratedArchite
   let trace: TraceEntry[] = [];
   let traceTruncated = false;
   let timeline: AnalysisResult['availabilityTimeline'];
+  let linkOutages: NonNullable<AnalysisResult['linkOutages']> = [];
   const networkSamples: NetworkSamples[] = [];
+  const depth = queueDepth ? new DepthRecorder(ticks(experiment.observationStartMs ?? 0),
+    ticks(experiment.observationEndMs ?? experiment.horizonMs)) : undefined;
 
   for (let replication = 0; replication < experiment.replications; replication += 1) {
     const run = new SimulationRun(executable, topology, {
       replication, measurements, executions, reachable, controllers, namedConnectors, watchPlans: plans, network: transport,
-      eventLimit: MAX_EVENTS - processedEvents,
+      eventLimit: MAX_EVENTS - processedEvents, ...(replication === 0 && depth && { depth }),
     });
     run.run();
     networkSamples.push(run.networkSamples());
@@ -1702,6 +1795,7 @@ export function simulate(model: ArchitectureModel, elaborated: ElaboratedArchite
     if (replication === 0) {
       ({ trace, traceTruncated } = run);
       timeline = run.availabilityTimeline();
+      linkOutages = run.linkOutages();
     }
   }
 
@@ -1712,6 +1806,8 @@ export function simulate(model: ArchitectureModel, elaborated: ElaboratedArchite
   const unreachable = unreachableOutputs(executable, simulated.workloads, reachable);
   return { experiment: { ...experiment }, stochastic: measurements.stochastic, exact: analyzeExact(model), simulated, trace, traceTruncated, processedEvents,
     executionSequences: executions.result(),
+    ...(depth && { queueDepth: depth.result() }),
+    ...(linkOutages.length > 0 && { linkOutages }),
     ...(timeline && { availabilityTimeline: timeline }),
     ...(unreachable.length > 0 && { unreachableOutputs: unreachable }) };
 }

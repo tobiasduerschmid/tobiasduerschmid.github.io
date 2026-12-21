@@ -1141,12 +1141,14 @@ var many3 = { required: true, repeat: true };
 var repeated = (empty) => ({ repeat: true, empty });
 var required3 = { required: true };
 var typedId = (key, domain) => [id(), ":", id(key, domain)];
+var crash = record(["At", ["atMs", milliseconds], "For", ["forMs", milliseconds]]);
 var component = record(typedId("type", "componentType"), [
   property("Host", "host", symbolReference("host")),
   property("WaitingCapacity", "queue", number),
   property("Stream", "streamId", text),
   property("MeanFailure", "mttfMs", nullable(milliseconds, "never")),
-  property("Startup", "startupMs", milliseconds)
+  property("Startup", "startupMs", milliseconds),
+  slot("Crash", "crashes", crash, repeated("Crashes"))
 ], { optionalBody: true });
 var binding = record([id("role", "assemblyHostRole"), "To", id("host", "host")]);
 var occurrence = mapped(
@@ -1356,7 +1358,8 @@ var link = record([id()], [
   property("To", "to", symbolReference("networkDestination"), required4),
   property("Latency", "latencyMs", milliseconds, required4),
   property("Bandwidth", "bandwidthMbps", measured(number, "Mbps"), required4),
-  property("Bidirectional", "bidirectional", alternatives(true, false))
+  property("Bidirectional", "bidirectional", alternatives(true, false)),
+  slot("Outage", "outages", outage, repeat2("Outages"))
 ]);
 var bandwidth = measured(number, "Mbps");
 var site = record([id()], [
@@ -1367,7 +1370,8 @@ var siteLink = record([id()], [
   property("From", "from", symbolReference("site"), required4),
   property("To", "to", symbolReference("siteDestination"), required4),
   property("Latency", "latencyMs", milliseconds, required4),
-  property("Bandwidth", "bandwidthMbps", bandwidth, required4)
+  property("Bandwidth", "bandwidthMbps", bandwidth, required4),
+  slot("Outage", "outages", outage, repeat2("Outages"))
 ]);
 var eventSize = record([id("event", "event"), ["bytes", measured(number, "B")]]);
 var deploymentFields = record([], [
@@ -1943,11 +1947,11 @@ function checkHosts(hosts, report) {
     for (const field2 of ["idleW", "activeW", "downW"]) {
       checkQuantity(host2[field2], `${path2}.${field2}`, report, { max: 1e9 });
     }
-    if (host2.outages !== void 0) checkOutages(host2.outages, `${path2}.outages`, report);
+    if (host2.outages !== void 0) checkSetTimes(host2.outages, `${path2}.outages`, report, "Outages of one host must not overlap.");
   }
   return indexById(hosts, report);
 }
-function checkOutages(outages, path2, report) {
+function checkSetTimes(outages, path2, report, overlap) {
   const valid = [];
   for (const [outage2, itemPath] of rows(outages, path2, report, 16)) {
     checkQuantity(outage2.atMs, `${itemPath}.atMs`, report);
@@ -1959,7 +1963,7 @@ function checkOutages(outages, path2, report) {
   valid.sort((first2, second) => first2.outage.atMs - second.outage.atMs);
   for (let index = 1; index < valid.length; index += 1) {
     const { atMs, forMs } = valid[index - 1].outage;
-    if (valid[index].outage.atMs < atMs + forMs) report(valid[index].itemPath, "Outages of one host must not overlap.");
+    if (valid[index].outage.atMs < atMs + forMs) report(valid[index].itemPath, overlap);
   }
 }
 function indexPorts(instances, types, hosts, report) {
@@ -1977,6 +1981,7 @@ function indexPorts(instances, types, hosts, report) {
     }
     if (instance.startupMs !== void 0 && !isTime(instance.startupMs, 0)) report(`${path2}.startupMs`, "Enter a startup time of 0 ms or more.");
     if (instance.standby !== void 0 && instance.standby !== true) report(`${path2}.standby`, "Mark a warm spare with true, or leave the mark out.");
+    if (instance.crashes !== void 0) checkSetTimes(instance.crashes, `${path2}.crashes`, report, "Crashes of one component must not overlap.");
     const stream = instance.streamId ?? instance.id;
     if (instance.streamId !== void 0 && (typeof stream !== "string" || !stream || stream.length > 512)) {
       report(`${path2}.streamId`, "Use a stable routing or behavior stream identity up to 512 characters.");
@@ -2685,6 +2690,26 @@ function serializationMs(bytes, bandwidthMbps) {
 }
 
 // js/architecture-studio/network.ts
+function linkOutageIssues(outages, path2, report) {
+  if (outages === void 0) return;
+  if (!Array.isArray(outages) || outages.length > 16) {
+    report(path2, "Enter up to 16 outages at a set time.");
+    return;
+  }
+  const valid = [];
+  for (const [index, outage2] of outages.entries()) {
+    const at = outage2?.atMs;
+    const length = outage2?.forMs;
+    if (!amount(at, 0, 1e12)) report(`${path2}[${index}].atMs`, "Enter a start of 0 ms or more.");
+    if (!amount(length, Number.MIN_VALUE, 1e12)) report(`${path2}[${index}].forMs`, "Enter a duration above 0 ms.");
+    if (amount(at, 0, 1e12) && amount(length, Number.MIN_VALUE, 1e12)) valid.push({ atMs: at, forMs: length, index });
+  }
+  valid.sort((first2, second) => first2.atMs - second.atMs);
+  for (let position = 1; position < valid.length; position += 1) {
+    const before = valid[position - 1];
+    if (valid[position].atMs < before.atMs + before.forMs) report(`${path2}[${valid[position].index}]`, "Outages of one link must not overlap.");
+  }
+}
 var hopHosts = (hop) => [hop.device, hop.receiver].filter((host2) => host2 !== void 0);
 var pairKey = (from, to) => `${from}>${to}`;
 var defaultBytes = defaultSizeClass.bytes;
@@ -2736,6 +2761,7 @@ function siteIssues({ hosts, sites, siteLinks }, report) {
     ids.add(link2.id);
     if (!amount(link2.latencyMs, 0, 1e12)) report(`${path2}.latencyMs`, "Use a delay from zero to one trillion milliseconds.");
     if (!amount(link2.bandwidthMbps, 1e-3, 1e9)) report(`${path2}.bandwidthMbps`, "Use a bandwidth from 0.001 to one billion megabits per second.");
+    linkOutageIssues(link2.outages, `${path2}.outages`, report);
     if (!known(link2.from)) report(`${path2}.from`, "Choose a site.");
     if (!known(link2.to) || link2.to === link2.from) report(`${path2}.to`, "Choose a different site.");
     else if (known(link2.from)) {
@@ -2789,6 +2815,7 @@ function networkIssues(model) {
     if (link2.bidirectional !== void 0 && typeof link2.bidirectional !== "boolean") {
       report(`${path2}.bidirectional`, "Choose one-way or bidirectional delivery.");
     }
+    linkOutageIssues(link2.outages, `${path2}.outages`, report);
     if (!hostIds.has(link2.from)) report(`${path2}.from`, "Choose a source device.");
     if (!hostIds.has(link2.to) || link2.to === link2.from) report(`${path2}.to`, "Choose a different destination device.");
     if (hostIds.has(link2.from) && hostIds.has(link2.to) && link2.from !== link2.to) {
@@ -2802,7 +2829,10 @@ var PhysicalNetwork = class _PhysicalNetwork {
   /** Site ids and host ids may coincide, so only connections between sites enter the routing graph in site mode. */
   constructor(links = [], sizes = {}, sites) {
     this.sizes = sizes;
-    const graph = sites?.connections ?? links.flatMap(({ bidirectional, ...link2 }) => bidirectional ? [{ ...link2, device: link2.from, receiver: link2.to }, { ...link2, from: link2.to, to: link2.from, device: link2.to, receiver: link2.from }] : [{ ...link2, device: link2.from, receiver: link2.to }]);
+    const graph = sites?.connections ?? links.flatMap(({ bidirectional, outages: _outages, ...link2 }) => bidirectional ? [
+      { ...link2, device: link2.from, receiver: link2.to, link: link2.id },
+      { ...link2, from: link2.to, to: link2.from, device: link2.to, receiver: link2.from, link: link2.id }
+    ] : [{ ...link2, device: link2.from, receiver: link2.to, link: link2.id }]);
     this.directions = sites ? [...sites.egress.values(), ...graph] : graph;
     if (sites) this.#sites = { of: sites.of, egress: sites.egress };
     for (const direction2 of graph) {
@@ -2834,8 +2864,8 @@ var PhysicalNetwork = class _PhysicalNetwork {
       }];
     }));
     const connections = (model.siteLinks ?? []).flatMap(({ id: id3, from, to, latencyMs, bandwidthMbps }) => [
-      { id: `${id3}:${from}>${to}`, from, to, latencyMs, bandwidthMbps },
-      { id: `${id3}:${to}>${from}`, from: to, to: from, latencyMs, bandwidthMbps }
+      { id: `${id3}:${from}>${to}`, from, to, latencyMs, bandwidthMbps, link: id3 },
+      { id: `${id3}:${to}>${from}`, from: to, to: from, latencyMs, bandwidthMbps, link: id3 }
     ]);
     return new _PhysicalNetwork([], model.eventSizes, { connections, of, egress });
   }
@@ -2905,10 +2935,16 @@ var NetworkTransport = class {
     }
   }
   #lanes = /* @__PURE__ */ new Map();
-  /** Frames wait in the link FIFO while their sending device is down; an in-flight frame finishes its hop. */
+  /** Links inside an outage at a set time. */
+  #downLinks = /* @__PURE__ */ new Set();
+  /**
+   * Frames wait in the link FIFO while their sending device is down or the link is inside an outage at a set time; an
+   * in-flight frame finishes its hop.
+   */
   #startWaiting(direction2, now) {
     const lane = this.#lanes.get(direction2);
     if (lane.wakeScheduled || direction2.device !== void 0 && !this.isHostUp(direction2.device)) return;
+    if (direction2.link !== void 0 && this.#downLinks.has(direction2.link)) return;
     while (lane.head < lane.waiting.length) {
       if (lane.nextFree > now) {
         const freeAt = lane.nextFree;
@@ -2927,6 +2963,17 @@ var NetworkTransport = class {
     }
     lane.waiting.length = 0;
     lane.head = 0;
+  }
+  /** A link's outage at a set time begins or ends; at its end the frames waiting on it start crossing. */
+  setLinkUp(link2, up, now) {
+    if (!up) {
+      this.#downLinks.add(link2);
+      return;
+    }
+    this.#downLinks.delete(link2);
+    for (const direction2 of this.network.directions) {
+      if (direction2.link === link2) this.#startWaiting(direction2, now);
+    }
   }
   deviceRepaired(host2, now) {
     for (const direction2 of this.network.directions) {
@@ -5111,7 +5158,8 @@ var EventPriority = /* @__PURE__ */ ((EventPriority2) => {
   EventPriority2[EventPriority2["ServiceFinish"] = 1] = "ServiceFinish";
   EventPriority2[EventPriority2["Terminal"] = 2] = "Terminal";
   EventPriority2[EventPriority2["Delivery"] = 3] = "Delivery";
-  EventPriority2[EventPriority2["Timeout"] = 4] = "Timeout";
+  EventPriority2[EventPriority2["LaneChoice"] = 4] = "LaneChoice";
+  EventPriority2[EventPriority2["Timeout"] = 5] = "Timeout";
   return EventPriority2;
 })(EventPriority || {});
 function earlier(first2, second) {
@@ -5515,6 +5563,10 @@ var ConnectorBuffer = class {
   offer(item) {
     this.consider({ ...item, offeredAt: item.offeredAt ?? this.operations.now() });
   }
+  /** How many items it holds, those in transfer included. */
+  get depth() {
+    return this.held.length;
+  }
   /** Whether an offer now would be accepted without blocking or dropping. */
   hasRoom() {
     return this.held.length < this.policy.capacity;
@@ -5757,6 +5809,7 @@ var MountedConnector = class {
       }
     });
     if (this.pipeline.deliver.whenBusy === "wait") env.watchReceiver(receiver2.endpoint, () => buffer.receiverChanged());
+    env.holdsItems?.(this.reference, policy2.capacity, () => buffer.depth, () => this.counts.dropped);
     return buffer;
   }
   bufferAccounting(measured2, released2) {
@@ -5828,6 +5881,7 @@ var MountedConnector = class {
       handOver: this.pipeline.distribute.to === "one-ready" ? direct ? this.readyReceiver() : this.readyLane(lanes) : this.everyLane(lanes)
     });
     const buffer = front;
+    env.holdsItems?.(this.reference, shared.capacity, () => buffer.depth, () => this.counts.dropped);
     if (direct && this.pipeline.deliver.whenBusy === "wait") {
       for (const receiver2 of this.receivers) env.watchReceiver(receiver2.endpoint, () => buffer.receiverChanged());
     }
@@ -6768,6 +6822,22 @@ function scenarioChecks(model, result) {
   }));
 }
 
+// js/architecture-studio/completion-gaps.ts
+var CompletionGaps = class {
+  longest = null;
+  /** One run's completion times inside the window, in any order. */
+  addRun(times) {
+    const sorted = [...times].sort((first2, second) => first2 - second);
+    for (let index = 1; index < sorted.length; index += 1) {
+      const gap = sorted[index] - sorted[index - 1];
+      if (!this.longest || gap > this.longest.gap) this.longest = { gap, from: sorted[index - 1] };
+    }
+  }
+  summary() {
+    return this.longest && { ms: milliseconds2(this.longest.gap), fromMs: milliseconds2(this.longest.from) };
+  }
+};
+
 // js/architecture-studio/observation-measurements.ts
 var histogramBins = 8;
 var tally = () => ({ eligible: 0, onTime: 0, late: 0, duplicates: 0, earlyObservations: 0 });
@@ -6782,8 +6852,10 @@ var ObservationMeasurements = class {
   count = tally();
   offered = 0;
   applicable = 0;
-  addRun(offered, count) {
+  gaps = new CompletionGaps();
+  addRun(offered, count, times = []) {
     this.offered += offered;
+    this.gaps.addRun(times);
     if (!count) return;
     this.applicable += offered;
     for (const key of Object.keys(this.count)) this.count[key] += count[key];
@@ -6805,15 +6877,17 @@ var ObservationMeasurements = class {
       censored: this.applicable - eligible - earlyObservations,
       deadlineProbability: this.proportion.interval(sampling, probabilityBounds),
       latency: this.latency.durations(),
-      latencyDistribution: this.latency.histogram(histogramBins)
+      latencyDistribution: this.latency.histogram(histogramBins),
+      longestGap: this.gaps.summary()
     };
   }
 };
 var ObservationRun = class {
   /** Times are simulation ticks. */
-  constructor(measures, requestClass, horizon) {
+  constructor(measures, requestClass, horizon, inWindow = () => true) {
     this.measures = measures;
     this.horizon = horizon;
+    this.inWindow = inWindow;
     for (const measure2 of measures) {
       const { requestClasses, output } = measure2.definition;
       if (requestClasses !== void 0 && (requestClass === void 0 || !requestClasses.includes(requestClass))) continue;
@@ -6826,6 +6900,8 @@ var ObservationRun = class {
   }
   active = /* @__PURE__ */ new Map();
   outputs = /* @__PURE__ */ new Map();
+  /** Each milestone's first observations inside the observation window. */
+  times = /* @__PURE__ */ new Map();
   offered = 0;
   offer(time) {
     this.offered += 1;
@@ -6843,6 +6919,7 @@ var ObservationRun = class {
       if (duplicate) count.duplicates += 1;
       else {
         seen.add(id3);
+        if (this.inWindow(time)) this.times.set(measure2, [...this.times.get(measure2) ?? [], time]);
         const deadline = request.arrival + ticks(measure2.deadline);
         if (deadline > this.horizon) count.earlyObservations += 1;
         else if (time <= deadline) count.onTime += 1;
@@ -6853,7 +6930,7 @@ var ObservationRun = class {
     });
   }
   finish() {
-    for (const measure2 of this.measures) measure2.addRun(this.offered, this.active.get(measure2));
+    for (const measure2 of this.measures) measure2.addRun(this.offered, this.active.get(measure2), this.times.get(measure2));
   }
 };
 
@@ -6961,6 +7038,87 @@ var StandbyPool = class {
   }
 };
 
+// js/architecture-studio/queue-depth.ts
+var DEPTH_BUCKETS = 50;
+var DepthRecorder = class {
+  constructor(start, end) {
+    this.start = start;
+    this.end = end;
+    this.bucket = (end - start) / DEPTH_BUCKETS;
+  }
+  places = /* @__PURE__ */ new Map();
+  bucket;
+  /**
+   * A waiting place: `depth()` reads how many items wait in it, `losses()` how many it has lost so far. A place
+   * registered again under the same id (a connector with a buffer per receiver) adds its capacity, depth and losses.
+   */
+  place(id3, kind2, capacity, depth, losses) {
+    const known = this.places.get(id3);
+    if (known) {
+      const [before, lostBefore] = [known.depth, known.losses];
+      known.capacity += capacity;
+      known.depth = () => before() + depth();
+      known.losses = () => lostBefore() + losses();
+      return;
+    }
+    this.places.set(id3, {
+      id: id3,
+      kind: kind2,
+      capacity,
+      depth,
+      losses,
+      seenLosses: 0,
+      firstLoss: null,
+      maxDepth: 0,
+      maxAt: this.start,
+      series: new Array(DEPTH_BUCKETS).fill(-1),
+      ends: new Array(DEPTH_BUCKETS).fill(-1)
+    });
+  }
+  /** Read every place at `now`, after an event. */
+  sample(now) {
+    if (now < this.start || now > this.end) return;
+    const index = Math.min(DEPTH_BUCKETS - 1, Math.floor((now - this.start) / this.bucket));
+    for (const place of this.places.values()) {
+      const depth = place.depth();
+      if (depth > place.maxDepth) {
+        place.maxDepth = depth;
+        place.maxAt = now;
+      }
+      if (depth > place.series[index]) place.series[index] = depth;
+      place.ends[index] = depth;
+      const losses = place.losses();
+      if (losses > place.seenLosses) {
+        place.seenLosses = losses;
+        if (place.firstLoss === null) place.firstLoss = now;
+      }
+    }
+  }
+  result() {
+    return {
+      fromMs: milliseconds2(this.start),
+      bucketMs: milliseconds2(this.bucket),
+      places: Array.from(this.places.values(), (place) => {
+        let carry = 0;
+        const series = place.series.map((value, index) => {
+          const shown = Math.max(carry, value);
+          if (place.ends[index] >= 0) carry = place.ends[index];
+          return shown;
+        });
+        return {
+          id: place.id,
+          kind: place.kind,
+          capacity: place.capacity,
+          maxDepth: place.maxDepth,
+          maxAtMs: milliseconds2(place.maxAt),
+          firstLossMs: place.firstLoss === null ? null : milliseconds2(place.firstLoss),
+          series
+        };
+      })
+    };
+  }
+};
+
 // js/architecture-studio/simulator.ts
 var MAX_EVENTS = 5e5;
 var MAX_TRACE_ENTRIES = 300;
@@ -7040,6 +7198,8 @@ var HostRuntime = class {
   randomUp = true;
   /** Inside an outage at a set time. */
   plannedDown = false;
+  /** A lane choice is scheduled for the end of this tick's deliveries (scheduling by priority or deadline). */
+  choicePending = false;
   busy = 0;
   energyJ = 0;
   observedWindowEnergyJ = 0;
@@ -7080,6 +7240,8 @@ var InstanceRuntime = class {
   }
   active = null;
   queue = [];
+  /** Arrivals refused because every waiting place was taken. */
+  refusedFull = 0;
   state;
   /** Time in the observation window while this instance held a job. */
   occupiedWindowTime = 0;
@@ -7112,10 +7274,14 @@ var InstanceRuntime = class {
     const position = this.queue.findIndex((queued) => !queued.continuation);
     this.queue.splice(position < 0 ? this.queue.length : position, 0, job);
   }
+  /**
+   * Whether an arrival finds room: a waiting place, or, with no job running and a lane free, the one job about to start.
+   * A host that chooses its next job at the end of the tick holds that job in the queue until then, so it counts here.
+   */
   canAccept() {
     if (!this.serving) return false;
     const canStart = !this.active && this.host.busy < this.host.definition.slots;
-    return canStart || this.queue.length < this.definition.queue;
+    return this.queue.length < this.definition.queue + (canStart ? 1 : 0);
   }
 };
 function admissionRefusal(instance) {
@@ -7224,6 +7390,9 @@ var Readiness = class {
     return upTime / horizon;
   }
 };
+function crashesBefore(instance, horizonMs) {
+  return (instance.crashes ?? []).filter((crash2) => crash2.atMs < horizonMs);
+}
 function outagesBefore(host2, horizonMs) {
   return (host2.outages ?? []).filter((outage2) => outage2.atMs < horizonMs);
 }
@@ -7266,7 +7435,10 @@ var AssertionMeasurements = class {
 function markSuccessful(packet, window) {
   if (packet.matchedAt === null) return;
   const workload2 = packet.workload;
-  if (window.contains(packet.matchedAt)) workload2.completionsInWindow += 1;
+  if (window.contains(packet.matchedAt)) {
+    workload2.completionsInWindow += 1;
+    workload2.completionTimes.push(packet.matchedAt);
+  }
   if (!packet.cohort) return;
   workload2.counts.successful += 1;
   if (packet.eligible && packet.matchedAt <= packet.deadline) workload2.counts.successfulOnTime += 1;
@@ -7280,6 +7452,7 @@ var WorkloadMeasurements = class {
   successfulDeadlineProbability = new ReplicationRatio();
   completionRateFraction = new ReplicationRatio();
   throughput = new Samples();
+  gaps = new CompletionGaps();
   offered = new Samples();
   availability = new Samples();
   missionReliability = new Samples();
@@ -7318,6 +7491,7 @@ var WorkloadMeasurements = class {
     this.completionRateFraction.add(workload2.completionsInWindow, counts.arrivals);
     this.offered.add(window.rate(counts.arrivals));
     this.throughput.add(window.rate(workload2.completionsInWindow));
+    this.gaps.addRun(workload2.completionTimes);
     const { meanMs } = workload2.latency.durations();
     if (meanMs !== null) this.meanLatency.add(meanMs);
     this.availability.add(readiness.availableFraction(horizon));
@@ -7343,6 +7517,7 @@ var WorkloadMeasurements = class {
       completionRateFraction: this.completionRateFraction.interval(sampling, { minimum: 0 }),
       offeredPerSecond: this.offered.interval(sampling),
       throughputPerSecond: this.throughput.interval(sampling),
+      longestGap: this.gaps.summary(),
       availability: this.availability.interval(sampling, probabilityBounds),
       mttfMs: this.firstFailure.interval(sampling),
       missionReliability: this.missionReliability.interval(sampling, probabilityBounds),
@@ -7475,7 +7650,7 @@ var Measurements = class {
     const restarted = new Set(watched.map((legs) => legs.component));
     this.instances = new Map(model.instances.map((instance) => [
       instance.id,
-      new InstanceMeasurements(canCrash(instance) || failingHosts.has(instance.host) || restarted.has(instance.id), pinged.has(instance.id))
+      new InstanceMeasurements(canCrash(instance) || crashesBefore(instance, model.experiment.horizonMs).length > 0 || failingHosts.has(instance.host) || restarted.has(instance.id), pinged.has(instance.id))
     ]));
     this.watchdogs = watchdogMeasurements(plans, plans.length ? monitoringExpectations(model, namedConnectors) : []);
     const standbyMembers = new Set(model.instances.flatMap((instance) => instance.standby ? [instance.id] : []));
@@ -7551,6 +7726,7 @@ var SimulationRun = class {
     };
     this.horizon = ticks(horizonMs);
     this.window = new ObservationWindow(ticks(observationStartMs ?? 0), ticks(observationEndMs ?? horizonMs));
+    this.links = model.networkLinks ?? model.siteLinks ?? [];
     this.transport = new NetworkTransport(
       options.network.specification,
       this.window,
@@ -7600,6 +7776,17 @@ var SimulationRun = class {
       const counts = options.measurements.connectors.get(connector2.reference);
       for (const [endpoint, sender] of mountConnector(connector2, connectors, counts)) this.departures.set(endpoint, sender);
     }
+    if (options.depth) {
+      for (const instance of this.instances.values()) {
+        options.depth.place(
+          instance.definition.id,
+          "component",
+          instance.definition.queue,
+          () => instance.queue.length,
+          () => instance.refusedFull
+        );
+      }
+    }
     if (options.watchPlans.length > 0) {
       this.marks = options.replication === 0 ? new MarkLog() : null;
       this.watchdogs = new WatchdogRuntime(options.watchPlans, options.measurements.watchdogs, this.watchdogEnvironment(), this.marks);
@@ -7614,10 +7801,11 @@ var SimulationRun = class {
         readiness: new Readiness(this.isReachable(definition)),
         injections: 0,
         completionsInWindow: 0,
+        completionTimes: [],
         latency: new Samples(),
         pendingAssertions: [],
         cohortPackets: [],
-        ...observations.length > 0 && { observations: new ObservationRun(observations, definition.requestClass, this.horizon) }
+        ...observations.length > 0 && { observations: new ObservationRun(observations, definition.requestClass, this.horizon, (time) => this.window.contains(time)) }
       };
     });
   }
@@ -7636,6 +7824,8 @@ var SimulationRun = class {
   horizon;
   window;
   transport;
+  /** The network's links, which may have outages at a set time: the device links, or else the site links. */
+  links;
   /** The watchdogs and Heartbeat routines, when the design has a watchdog. */
   watchdogs = null;
   /** The first run's watchdog decisions for the timeline. */
@@ -7654,8 +7844,15 @@ var SimulationRun = class {
       this.scheduleHostTransition(host2);
       this.scheduleOutages(host2);
     }
+    for (const link2 of this.links) {
+      for (const { atMs, forMs } of link2.outages ?? []) {
+        this.schedule(ticks(atMs), 0 /* HostState */, () => this.transport.setLinkUp(link2.id, false, this.now));
+        this.schedule(ticks(atMs) + ticks(forMs), 0 /* HostState */, () => this.transport.setLinkUp(link2.id, true, this.now));
+      }
+    }
     for (const instance of this.instances.values()) {
       if (instance.serving) this.beginServing(instance);
+      this.scheduleCrashes(instance);
     }
     for (const controller of this.controllers.values()) {
       if (controller.definition.telemetry.kind === "sampled") this.scheduleTelemetry(controller, 0);
@@ -7664,6 +7861,7 @@ var SimulationRun = class {
     for (let event = this.calendar.next(); event; event = this.calendar.next()) {
       this.now = event.time;
       event.run();
+      this.options.depth?.sample(this.now);
     }
     this.watchdogs?.finish(this.horizon, this.window.end - this.window.start);
     for (const pool of this.pools) pool.finish(this.horizon);
@@ -7683,7 +7881,17 @@ var SimulationRun = class {
     if (rows2.length === 0) return void 0;
     const horizonMs = milliseconds2(this.horizon);
     const outages = Array.from(this.hosts.values()).flatMap(({ definition }) => outagesBefore(definition, horizonMs).map(({ atMs, forMs }) => ({ host: definition.id, fromMs: atMs, toMs: Math.min(atMs + forMs, horizonMs) })));
-    return { ...availabilityTimeline(horizonMs, rows2, this.marks ?? void 0), ...outages.length > 0 && { outages } };
+    const crashes = Array.from(this.instances.values()).flatMap(({ definition }) => crashesBefore(definition, horizonMs).map(({ atMs, forMs }) => ({ component: definition.id, fromMs: atMs, toMs: Math.min(atMs + forMs, horizonMs) })));
+    return {
+      ...availabilityTimeline(horizonMs, rows2, this.marks ?? void 0),
+      ...outages.length > 0 && { outages },
+      ...crashes.length > 0 && { crashes }
+    };
+  }
+  /** The links' outages at a set time that begin before the horizon. */
+  linkOutages() {
+    const horizonMs = milliseconds2(this.horizon);
+    return this.links.flatMap((link2) => (link2.outages ?? []).filter((outage2) => outage2.atMs < horizonMs).map(({ atMs, forMs }) => ({ link: link2.id, fromMs: atMs, toMs: Math.min(atMs + forMs, horizonMs) })));
   }
   /**
    * A platform restart of a component occurrence, effective at once. It starts a failed component and aborts and starts
@@ -7799,6 +8007,24 @@ var SimulationRun = class {
       this.scheduleHostTransition(host2);
     });
   }
+  /**
+   * A component's crashes at a set time: it crashes at each start if it is serving or starting, and at each end it is
+   * restarted if it is still down from that crash (a watchdog may have restarted it sooner).
+   */
+  scheduleCrashes(instance) {
+    for (const { atMs, forMs } of instance.definition.crashes ?? []) {
+      let epoch = -1;
+      this.schedule(ticks(atMs), 0 /* HostState */, () => {
+        const { phase: phase2 } = instance.lifecycle;
+        if (!instance.host.up || phase2 !== "serving" && phase2 !== "starting") return;
+        this.crash(instance, "A crash at a set time: the component is unavailable until it is restarted");
+        epoch = instance.lifecycle.epoch;
+      });
+      this.schedule(ticks(atMs) + ticks(forMs), 0 /* HostState */, () => {
+        if (epoch === instance.lifecycle.epoch && instance.lifecycle.phase === "failed") this.restartInstance(instance.definition.id);
+      });
+    }
+  }
   /** The host's outages at a set time: it goes down at each start and comes back, if its random process is up, at each end. */
   scheduleOutages(host2) {
     for (const { atMs, forMs } of host2.definition.outages ?? []) {
@@ -7885,9 +8111,9 @@ var SimulationRun = class {
       this.updateReadiness();
     });
   }
-  crash(instance) {
+  crash(instance, detail = "The component is unavailable until it is restarted") {
     const { host: host2, lifecycle } = instance;
-    this.record("Component crashed", instance.definition.id, "The component is unavailable until it is restarted");
+    this.record("Component crashed", instance.definition.id, detail);
     host2.advanceTo(this.now);
     if (instance.active?.phase === "processing") host2.busy -= 1;
     lifecycle.crash(this.now);
@@ -8035,6 +8261,7 @@ var SimulationRun = class {
     else {
       const measured2 = this.windowed(at.instance, invocation2);
       if (measured2) measured2.rejectedBy[at.cause] += 1;
+      if (at.cause === "queueFull") at.instance.refusedFull += 1;
     }
     if (invocation2.packet.cohort) invocation2.packet.workload.counts.rejected += 1;
     this.record("Rejected", address, reason, invocation2, "rejected");
@@ -8045,6 +8272,19 @@ var SimulationRun = class {
    */
   startAvailable(host2) {
     const policy2 = host2.definition.scheduling ?? "arrival";
+    if (policy2 !== "arrival") {
+      if (!host2.choicePending) {
+        host2.choicePending = true;
+        this.schedule(this.now, 4 /* LaneChoice */, () => {
+          host2.choicePending = false;
+          this.fillLanes(host2, policy2);
+        });
+      }
+      return;
+    }
+    this.fillLanes(host2, policy2);
+  }
+  fillLanes(host2, policy2) {
     while (host2.up && host2.busy < host2.definition.slots) {
       let chosen;
       let chosenIndex = 0;
@@ -8275,11 +8515,12 @@ var SimulationRun = class {
   }
   /** The services a mounted connector uses; it reaches the simulation only through these. */
   connectorEnvironment() {
-    const priority = { delivery: 3 /* Delivery */, timeout: 4 /* Timeout */ };
+    const priority = { delivery: 3 /* Delivery */, timeout: 5 /* Timeout */ };
     const event = (address) => this.options.network.ports.get(address).event;
     return {
       now: () => this.now,
       schedule: (delay, action, kind2 = "delivery") => this.schedule(this.now + delay, priority[kind2], action),
+      holdsItems: (reference2, capacity, depth, losses) => this.options.depth?.place(reference2, "connector", capacity, depth, losses),
       derive: (parent, connector2) => this.createInvocation(parent.packet, parent, `connector-instance:${connector2}`),
       transfer: (source, target, item, delayMs, arrive, options) => this.transfer(source, target, item, delayMs, arrive, options),
       transmit: (source, target, item, arrive, control = false) => this.transmit(source, target, control ? null : event(source), arrive, item),
@@ -8323,7 +8564,7 @@ var SimulationRun = class {
     const { ports, specification } = this.options.network;
     return {
       now: () => this.now,
-      schedule: (delay, kind2, action) => this.schedule(this.now + delay, kind2 === "round" ? 3 /* Delivery */ : 4 /* Timeout */, action),
+      schedule: (delay, kind2, action) => this.schedule(this.now + delay, kind2 === "round" ? 3 /* Delivery */ : 5 /* Timeout */, action),
       inWindow: (time) => this.window.contains(time),
       condition: (id3) => {
         const instance = this.instances.get(id3);
@@ -8490,7 +8731,7 @@ function unreachableOutputs(model, summaries, reachable) {
   }
   return unreachable;
 }
-function simulate(model, elaborated, namedConnectors, network, origins) {
+function simulate(model, elaborated, namedConnectors, network, origins, { queueDepth = false } = {}) {
   const { model: executable, controllers } = elaborated;
   const topology = compile(executable);
   const reachable = compileReachability(executable, namedConnectors, network);
@@ -8504,7 +8745,12 @@ function simulate(model, elaborated, namedConnectors, network, origins) {
   let trace = [];
   let traceTruncated = false;
   let timeline;
+  let linkOutages = [];
   const networkSamples = [];
+  const depth = queueDepth ? new DepthRecorder(
+    ticks(experiment2.observationStartMs ?? 0),
+    ticks(experiment2.observationEndMs ?? experiment2.horizonMs)
+  ) : void 0;
   for (let replication = 0; replication < experiment2.replications; replication += 1) {
     const run = new SimulationRun(executable, topology, {
       replication,
@@ -8515,7 +8761,8 @@ function simulate(model, elaborated, namedConnectors, network, origins) {
       namedConnectors,
       watchPlans: plans,
       network: transport,
-      eventLimit: MAX_EVENTS - processedEvents
+      eventLimit: MAX_EVENTS - processedEvents,
+      ...replication === 0 && depth && { depth }
     });
     run.run();
     networkSamples.push(run.networkSamples());
@@ -8523,6 +8770,7 @@ function simulate(model, elaborated, namedConnectors, network, origins) {
     if (replication === 0) {
       ({ trace, traceTruncated } = run);
       timeline = run.availabilityTimeline();
+      linkOutages = run.linkOutages();
     }
   }
   const simulated = measurements.summary();
@@ -8542,16 +8790,18 @@ function simulate(model, elaborated, namedConnectors, network, origins) {
     traceTruncated,
     processedEvents,
     executionSequences: executions.result(),
+    ...depth && { queueDepth: depth.result() },
+    ...linkOutages.length > 0 && { linkOutages },
     ...timeline && { availabilityTimeline: timeline },
     ...unreachable.length > 0 && { unreachableOutputs: unreachable }
   };
 }
 
 // js/architecture-studio/definitions.ts
-var priorityOrder = [0 /* HostState */, 1 /* ServiceFinish */, 2 /* Terminal */, 3 /* Delivery */, 4 /* Timeout */].map((priority) => EventPriority[priority]);
+var priorityOrder = [0 /* HostState */, 1 /* ServiceFinish */, 2 /* Terminal */, 3 /* Delivery */, 4 /* LaneChoice */, 5 /* Timeout */].map((priority) => EventPriority[priority]);
 var kernelAxioms = {
   calendar: { title: "Event calendar", definition: "Run the earliest scheduled event. Break ties by priority and insertion order.", priorityOrder },
-  admission: { title: "Finite queue admission", definition: "An up host admits a request that can start immediately or has a free waiting place. A matched reply resumes its caller without a waiting place, ahead of queued arrivals. The earliest eligible queued job gets the next free lane." },
+  admission: { title: "Finite queue admission", definition: "An up host admits a request that can start immediately or has a free waiting place. A matched reply resumes its caller without a waiting place, ahead of queued arrivals. The earliest eligible queued job gets the next free lane; a host that schedules by priority or deadline chooses after the tick's deliveries, among every job admitted by then." },
   execution: { title: "Service on a processor lane", definition: "An admitted handler holds its logical instance. Its selected service duration occupies one host lane. Release the lane before processing emissions." },
   state: { title: "Local state transition", definition: "Prefer a guard matching state and request class, then state, class, and the default. Commit the next state at service completion." },
   timer: { title: "Local timer", definition: "Schedule admission to a local input with the same request identity. The host epoch invalidates timers left behind by a failure." },
@@ -9535,11 +9785,11 @@ function planTactic2(model, request) {
     throw error;
   }
 }
-function analyzeArchitecture(model, options = {}) {
+function analyzeArchitecture(model, options = {}, measure2 = {}) {
   const experiment2 = { ...model?.experiment, ...options };
   const snapshot2 = { ...model, experiment: experiment2 };
   const expansion = requireModel(snapshot2, true);
-  const result = runExecutable(expansion.model, expansion.namedConnectors, expansion.network, expansion.sourceMap.instances);
+  const result = runExecutable(expansion.model, expansion.namedConnectors, expansion.network, expansion.sourceMap.instances, measure2);
   restoreObservationAddresses(result, snapshot2);
   return {
     ...result,
@@ -9558,9 +9808,9 @@ function restoreObservationAddresses(result, authored2) {
     }
   }
 }
-function runExecutable(executable, namedConnectors, network, origins) {
+function runExecutable(executable, namedConnectors, network, origins, measure2 = {}) {
   const compiled = elaborateArchitecture(executable);
-  const result = simulate(executable, compiled, namedConnectors, network, origins);
+  const result = simulate(executable, compiled, namedConnectors, network, origins, measure2);
   return { ...result, exact: { ...result.exact, services: analyzeServiceLaws(executable, namedConnectors, network) } };
 }
 function analyzeExactArchitecture(model) {

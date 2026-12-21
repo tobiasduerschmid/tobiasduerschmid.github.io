@@ -75,3 +75,37 @@ test('a target larger than the free area aligns its top-left corner with the are
     revealDelta({ left: 0, top: 0, width: 600, height: 500 }, box, walls),
     { dx: 108, dy: 72 });
 });
+
+test('a pan that would leave a control with less than 24 px to press beside a panel goes a little further', async () => {
+  const { clearPan } = await insets;
+  const area = { left: 140, top: 60, width: 500, height: 500 };
+  const palette = { left: 10, top: 300, width: 120, height: 60 };
+  const target = { left: 300, top: 600, width: 200, height: 80 };
+  // The plain reveal moves everything up 132 px; the control would then sit beside the palette's right edge with only a
+  // 10 px wide strip of it uncovered.
+  const control = { left: 100, top: 450, width: 40, height: 30 };
+  const base = { dx: 0, dy: -132 };
+  const delta = clearPan({ base, target, area, controls: [control], obstacles: [palette] });
+  const moved = { left: control.left + delta.dx, top: control.top + delta.dy };
+  const clear = moved.left + control.width <= palette.left || moved.left >= palette.left + palette.width
+    || moved.top + control.height <= palette.top || moved.top >= palette.top + palette.height;
+  const wholly = moved.left >= palette.left && moved.left + control.width <= palette.left + palette.width
+    && moved.top >= palette.top && moved.top + control.height <= palette.top + palette.height;
+  assert.ok(clear || wholly, `the control at ${JSON.stringify(moved)} is clear of the palette or wholly under it`);
+  // Of the pans that do it, the shortest: 10 px to the left puts the control wholly under the palette.
+  assert.deepEqual(delta, { dx: -10, dy: -132 });
+  assert.ok(target.left + delta.dx >= area.left && target.left + target.width + delta.dx <= area.left + area.width
+    && target.top + delta.dy >= area.top && target.top + target.height + delta.dy <= area.top + area.height, 'the target stays in view');
+  assert.deepEqual(clearPan({ base, target, area, controls: [], obstacles: [palette] }), base, 'without controls in the way the reveal is unchanged');
+});
+
+test('a control that only a long extra pan would clear leaves the reveal as it is, so the drawing does not jump', async () => {
+  const { clearPan } = await insets;
+  const area = { left: 140, top: 60, width: 500, height: 500 };
+  const palette = { left: 10, top: 300, width: 120, height: 200 };
+  const target = { left: 300, top: 600, width: 200, height: 80 };
+  // Under the palette's middle: clearing it, or covering it wholly, takes at least 60 px more.
+  const control = { left: 60, top: 520, width: 100, height: 30 };
+  const base = { dx: 0, dy: -132 };
+  assert.deepEqual(clearPan({ base, target, area, controls: [control], obstacles: [palette] }), base);
+});

@@ -104,3 +104,28 @@ test('a warm spare is added, stands by and takes over', async ({ page }) => {
   await expect(takeover).toBeVisible();
   expect(contrastRatio(...await outlineContrast())).toBeGreaterThanOrEqual(3);
 });
+
+/** The design with the warm spare already applied as a saved tactic. */
+function withWarmSpare() {
+  return { ...spareReadyDesign(), title: 'Gated worker with a warm spare', tacticApplications: [{ id: 'warmSpare', request: {
+    id: 'replicate-and-distribute', instanceId: 'worker', ingressConnectionId: 'handoff', replicas: [{ id: 'spare', host: 'Spare', standby: true }],
+  } }] };
+}
+
+test('Deployment draws the warm spare on its host as standing by, and a replicated component can still be selected', async ({ page }) => {
+  const studio = await openDesign(page, withWarmSpare());
+  await chooseView(studio, 'Deployment');
+  const spare = canvas(studio).locator('[data-diagram-node="replica:spare"]');
+  await expect(spare).toContainText('«warm spare»');
+  await expect(spare).toContainText('Stands by for worker');
+  // The tactic places the copy, not the student: its card is text, with nothing to edit.
+  await expect(spare.getByRole('button')).toHaveCount(0);
+  await a11yCheckpoint(page, 'Deployment with a warm spare', studioAudit);
+
+  for (const name of ['worker', 'gate']) {
+    await button(canvas(studio), name).click();
+    await expect(field(properties(studio), 'Instance ID'), `${name} is selected`).toHaveValue(name);
+    await button(canvas(studio), name).press('Enter');
+    await expect(field(properties(studio), 'Instance ID')).toHaveValue(name);
+  }
+});

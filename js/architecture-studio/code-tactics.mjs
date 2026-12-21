@@ -118,6 +118,9 @@ export function applyTactics(model, applications, sources) {
         applyTypeEdit(types, edit);
         continue;
       }
+      // A replica of a watched component also gets the watchdog's attachments, an edit of a named connector. The code
+      // of a tactic shows components and connections only, so that edit is left out of it.
+      if (edit.collection !== 'instances' && edit.collection !== 'connections') continue;
       const origin = sources?.[edit.collection]?.[edit.id];
       const path = list(origin?.scope);
       if (path.length) {

@@ -9,9 +9,11 @@ const repeated = empty => ({ repeat: true, empty });
 const required = { required: true };
 const typedId = (key, domain) => [id(), ':', id(key, domain)];
 
+const crash = record(['At', ['atMs', milliseconds], 'For', ['forMs', milliseconds]]);
 const component = record(typedId('type', 'componentType'), [
   property('Host', 'host', symbolReference('host')), property('WaitingCapacity', 'queue', number), property('Stream', 'streamId', text),
   property('MeanFailure', 'mttfMs', nullable(milliseconds, 'never')), property('Startup', 'startupMs', milliseconds),
+  slot('Crash', 'crashes', crash, repeated('Crashes')),
 ], { optionalBody: true });
 
 const binding = record([id('role', 'assemblyHostRole'), 'To', id('host', 'host')]);

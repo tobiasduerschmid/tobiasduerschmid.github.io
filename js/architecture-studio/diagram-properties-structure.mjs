@@ -1,7 +1,7 @@
 import { diagramEndpoints } from './diagram-model.mjs';
 import { diagramScope } from './diagram-projection.mjs';
 import {
-  editRows, fieldGrid, idOptions, node, numberField, readFields, selectField, setOptions, subgroup, wrapField,
+  fieldGrid, idOptions, node, numberField, readFields, selectField, setOptions, setTimeRows, subgroup, wrapField,
 } from './editor-forms.mjs';
 import { choices, disclosure, fieldValues, identifierField } from './diagram-properties-controls.mjs';
 import { typeUseCount } from './type-rules.mjs';
@@ -51,8 +51,12 @@ function lifecycleGroup(form, record) {
   help.id = `${fields.mttfMs.control.id}-help`;
   fields.mttfMs.control.setAttribute('aria-describedby', help.id);
   group.append(fieldGrid(fields), help);
+  const crashes = setTimeRows(group, record.crashes ?? [], {
+    help: 'A crash at a set time is the same in every run; its host stays up.', label: 'crash at a set time',
+    start: 'Crashes at (ms)', length: 'Restarted after (ms)',
+  });
   form.append(group);
-  return () => readFields(fields);
+  return () => ({ ...readFields(fields), crashes: crashes.read() });
 }
 
 /**
@@ -150,7 +154,9 @@ function hostProperties(form, record, { model }) {
     mttrMs: numberField('Mean time to repair (ms)', record.mttrMs, { optional: true }),
   };
   failure.append(fieldGrid(reliability), node('p', 'Leave both times empty for an always-up host.', 'studio-help'));
-  const outages = outageRows(failure, record.outages ?? []);
+  const outages = setTimeRows(failure, record.outages ?? [], {
+    help: 'An outage at a set time is the same in every run.', label: 'outage at a set time', start: 'Starts at (ms)', length: 'Lasts (ms)',
+  });
   const energy = disclosure('Power');
   const power = {
     idleW: numberField('Idle power (W)', record.idleW, { max: 1e9 }),
@@ -163,21 +169,6 @@ function hostProperties(form, record, { model }) {
     const values = readFields({ ...main, ...reliability, ...power });
     return { ...values, scheduling: storedScheduling(values.scheduling), outages: outages.read() };
   };
-}
-
-/** The host's outages at a set time as editable rows; `read` returns them, or undefined when there are none. */
-function outageRows(parent, initial) {
-  parent.append(node('p', 'An outage at a set time is the same in every run.', 'studio-help'));
-  const { rows } = editRows(parent, {
-    label: 'outage at a set time', initial,
-    createDefault: () => ({ atMs: null, forMs: null }),
-    make(group, outage) {
-      const fields = { atMs: numberField('Starts at (ms)', outage.atMs), forMs: numberField('Lasts (ms)', outage.forMs) };
-      group.append(fieldGrid(fields));
-      return { read: () => readFields(fields) };
-    },
-  });
-  return { read: () => (rows.length ? rows.map(row => row.read()) : undefined) };
 }
 
 /** A line is a connector too: its two ends are the source and destination roles, its mode is its connector type. */

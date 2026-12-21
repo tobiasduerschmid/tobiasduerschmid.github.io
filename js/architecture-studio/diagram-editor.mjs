@@ -135,6 +135,10 @@ export function mountDiagramEditor(root, host) {
   // The node to bring clear of the panels once they have been measured with the Properties card that its selection
   // opened (renderSelection), and the node last brought clear, so a redraw of the same selection does not pan again.
   let pendingReveal;
+  // While a selection just brought into view settles (the panels it opens are measured), a panel change keeps the
+  // drawing's controls clear of the panels; the student's next key or press ends that.
+  let settling = false;
+  for (const kind of ['pointerdown', 'keydown']) root.addEventListener(kind, () => { settling = false; }, { capture: true });
   let revealed;
   const ancestors = [];
   // The control that opened the Code view, where Back from its first step returns focus, and the panel it is in when
@@ -456,7 +460,8 @@ export function mountDiagramEditor(root, host) {
     if (id === revealed) return;
     revealed = id;
     pendingReveal = id;
-    if (id) surface.reveal(id);
+    settling = Boolean(id);
+    if (id) surface.reveal(id, { fresh: true });
   }
 
   /** The component type of the selected element: the type itself in Components, a component's type elsewhere. */
@@ -568,6 +573,8 @@ export function mountDiagramEditor(root, host) {
     properties.flush();
     selection = next;
     renderSelection();
+    const item = selection && selectedItem(graph, selection);
+    host.selected?.(item?.record?.id !== undefined ? { kind: item.kind, id: item.record.id } : null);
   }
 
   function remove(target = selection) {
@@ -808,6 +815,7 @@ export function mountDiagramEditor(root, host) {
       surface.setObstacles(rects);
       placeEmptyCanvas();
       if (pendingReveal) surface.reveal(pendingReveal);
+      else if (revealed && settling) surface.keepClear(revealed);
       pendingReveal = undefined;
       placeSelectionToolbar();
     },
@@ -817,6 +825,11 @@ export function mountDiagramEditor(root, host) {
     showDiagram: dsl.showDiagram,
     flushProperties: properties.flush,
     cancelGesture: surface.cancel,
+    /** Set the canvas's zoom, as a share of 100 % from the zoom it shows now, or fit the drawing (`'fit'`). */
+    zoomTo(value) {
+      if (value === 'fit') surface.fit();
+      else surface.zoom(value);
+    },
     markProblems(next) {
       if (problems === next) return;
       problems = next;

@@ -83,7 +83,7 @@ function overview(result) {
 }
 
 /** `outages`: the hosts' outages at a set time in the first run, which the exact laws leave out. */
-function exactAnalysis(exact, outages) {
+function exactAnalysis(exact, outages, crashes) {
   const contents = [element('h3', 'Exact model calculations')];
   if (exact.handlers.length) {
     contents.push(table('Exact handler durations', ['Component input', 'Guard state', 'Request class', ...durationColumns, 'Variance (ms²)'],
@@ -94,6 +94,7 @@ function exactAnalysis(exact, outages) {
       exact.hosts.map(host => [host.id, percent(host.availability), number(host.mttfMs), number(host.mttrMs), percent(host.survival)])));
   }
   if (outages?.length) contents.push(element('p', 'The exact laws leave out outages at a set time; the simulated results include them.'));
+  if (crashes?.length) contents.push(element('p', 'The exact laws leave out crashes at a set time; the simulated results include them.'));
   if (exact.services?.length) {
     const statuses = { calculated: 'Calculated', 'exceeds-state-limit': 'Exceeds state limit', 'numerically-ill-conditioned': 'Numerically ill-conditioned',
       'covers-host-failures-only': 'Unavailable: exact laws cover host failures only',
@@ -357,8 +358,12 @@ export function renderStudioResults(container, result, context = {}) {
   const sequences = result.executionSequences && renderExecutionSequences(result.executionSequences, result.experiment.seed, context);
   const summary = renderResultSummary(result, { ...context, workloadExecutions: sequences?.workloadExecutions });
   const measurements = allMeasurements(container, [overview(result), ...milestoneAnalysis(result.simulated.workloads),
-    ...exactAnalysis(result.exact, result.availabilityTimeline?.outages), ...simulatedAnalysis(result.simulated), ...styles]);
-  container.replaceChildren(...summary, ...(sequences ? [sequences.section] : []), measurements, traceView(result, context));
+    ...exactAnalysis(result.exact, result.availabilityTimeline?.outages, result.availabilityTimeline?.crashes), ...simulatedAnalysis(result.simulated), ...styles]);
+  measurements.dataset.studioResultSection = 'measurements';
+  const trace = traceView(result, context);
+  trace.dataset.studioResultSection = 'trace';
+  if (sequences) sequences.section.dataset.studioResultSection = 'sequences';
+  container.replaceChildren(...summary, ...(sequences ? [sequences.section] : []), measurements, trace);
 }
 
 function connectorSummary({ reference, type, kind, attachments, elements }) {

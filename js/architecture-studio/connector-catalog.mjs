@@ -23,7 +23,7 @@ export const typedConnectorKinds = Object.freeze([
   entry('pipe', 'Pipe',
     'Carries items from one writer to one reader in order, and the writer waits while the pipe is full.'),
   entry('message-queue', 'MessageQueue',
-    'Holds items from any number of producers until its one consumer is ready, and drops new items while it is full.'),
+    'Holds items from any number of producers until its one consumer is ready and drops new items while it is full; customized to one place that drops the oldest item, it keeps only the newest.'),
   entry('competing-queue', 'CompetingQueue',
     'Holds items from producers and hands each one to the next ready consumer, so the consumers share the work.'),
   entry('publish-subscribe', 'PublishSubscribe',

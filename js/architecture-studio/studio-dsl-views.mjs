@@ -30,6 +30,7 @@ const link = record([id()], [
   property('Latency', 'latencyMs', milliseconds, required),
   property('Bandwidth', 'bandwidthMbps', measured(number, 'Mbps'), required),
   property('Bidirectional', 'bidirectional', alternatives(true, false)),
+  slot('Outage', 'outages', outage, repeat('Outages')),
 ]);
 const bandwidth = measured(number, 'Mbps');
 const site = record([id()], [
@@ -38,6 +39,7 @@ const site = record([id()], [
 const siteLink = record([id()], [
   property('From', 'from', symbolReference('site'), required), property('To', 'to', symbolReference('siteDestination'), required),
   property('Latency', 'latencyMs', milliseconds, required), property('Bandwidth', 'bandwidthMbps', bandwidth, required),
+  slot('Outage', 'outages', outage, repeat('Outages')),
 ]);
 const eventSize = record([id('event', 'event'), ['bytes', measured(number, 'B')]]);
 const deploymentFields = record([], [

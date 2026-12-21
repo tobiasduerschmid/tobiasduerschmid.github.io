@@ -1,0 +1,60 @@
+/* A mission of an embedding page (js/architecture-studio/editor-mission.mjs): what the mission does not show yet is not
+   there at all, so neither a pointer nor the keyboard reaches it, and the note the page puts beside a part it reveals.
+   The note's colors are the Studio's tokens, which html.dark-mode sets for the dark theme (architecture-studio.css); its
+   edge is the ring's color (architecture-studio-highlight.css). Print shows no note. */
+
+.architecture-studio .studio-mission-hidden { display: none !important; }
+
+/* What would replace the opening design is not offered in a mission, as on an exercise page, and no view pops out. */
+.architecture-studio[data-studio-mission] :is(
+  .studio-example-picker, [data-studio-new], .studio-file-picker, [data-studio-popout-view], [data-studio-popout-properties],
+  [data-studio-help-tour], [data-studio-help-exercise]
+) {
+  display: none;
+}
+
+.architecture-studio .studio-mission-callout {
+  position: absolute;
+  inset: 0 auto auto 0;
+  z-index: 31;
+  box-sizing: border-box;
+  max-inline-size: min(24em, 80vw);
+  margin: 0;
+  padding: .6em .8em;
+  border: 1px solid var(--studio-border);
+  border-inline-start: 6px solid var(--studio-tour-ring);
+  border-radius: .5em;
+  background: var(--studio-surface);
+  color: var(--studio-text);
+  box-shadow: 0 0 0 2px var(--studio-bg), 0 4px 14px rgba(16, 38, 61, .3);
+}
+
+html.dark-mode .architecture-studio .studio-mission-callout { box-shadow: 0 0 0 2px var(--studio-bg), 0 4px 14px rgba(0, 0, 0, .6); }
+
+.architecture-studio .studio-mission-callout h2 {
+  margin: 0 0 .2em;
+  font-size: 1em;
+  font-weight: 700;
+}
+
+.architecture-studio .studio-mission-callout p { margin: 0 0 .5em; }
+
+.architecture-studio .studio-mission-callout:focus-visible,
+.architecture-studio .studio-mission-callout button:focus-visible {
+  outline: 3px solid var(--studio-focus, var(--studio-tour-ring));
+  outline-offset: 2px;
+}
+
+/* Said to screen readers when a note appears; the note itself is on screen. */
+.architecture-studio .studio-mission-announce {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media print {
+  .architecture-studio .studio-mission-callout { display: none !important; }
+}

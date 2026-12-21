@@ -64,7 +64,7 @@ In this chapter and in the lecture, the monitoring component of ping-echo and he
 
 **What it does:** a component that waits for a reply treats a reply that does not arrive within a set time as a fault, and raises an exception instead of waiting forever. The book lists timeout as one form of the broader tactic *exception detection*; Architecture Studio calls it "Exception detection by timeout".
 
-**When to reach for it:** whenever one component calls another across a process or network boundary. Without a timeout, a caller waiting on a crashed or hung callee stops responding too, and the failure spreads backward through every caller.
+**When to reach for it:** whenever one component calls another across a process or network boundary. Without a timeout, a caller waiting on a crashed or hung callee stops responding too, and the failure spreads backward through every caller. In Architecture Studio you can try it by giving the network link between caller and callee an outage at a set time: the messages wait on the link, and only the caller's timeout keeps it responsive meanwhile.
 
 **Cost:** a timeout cannot distinguish "dead" from "slow". If it is too short, slow but healthy replies are treated as failures and trigger needless recovery; if it is too long, callers stay blocked on a component that really did fail.
 
@@ -187,7 +187,7 @@ Instead of detecting and recovering from faults, some tactics stop faults from o
 
 **Cost:** while the component is out of service, the system has less capacity. If the component has no replica, its removal is itself an outage, so the restart has to be scheduled for a quiet time or combined with redundancy.
 
-**Example:** a web server pool restarts one server at a time every night, so leaking processes never run long enough to exhaust memory.
+**Example:** a web server pool restarts one server at a time every night, so leaking processes never run long enough to exhaust memory. In Architecture Studio, a crash at a set time on one component, with the time until it is restarted, shows what such a planned restart costs while the rest of its host keeps serving.
 
 # Performance Tactics
 
@@ -328,7 +328,7 @@ These tactics accept the demand as it is and make the resources handle it better
 
 **When to reach for it:** when waiting requests must not consume unlimited memory, or when a long wait is worse than a quick rejection. It is often paired with [limit event response](#limit-event-response).
 
-**Cost:** the queue size trades waiting time against rejected requests. A small queue keeps waiting times short but rejects more requests; a large queue rejects fewer but lets them wait longer. Architecture Studio's recorded tactic "Increase waiting capacity" moves the queue size toward the large end.
+**Cost:** the queue size trades waiting time against rejected requests. A small queue keeps waiting times short but rejects more requests; a large queue rejects fewer but lets them wait longer. Architecture Studio's recorded tactic "Increase waiting capacity" moves the queue size toward the large end, and its Results show how deep each queue got over time and when it first turned a request away, so you can see whether the queue ever filled.
 
 **Example:** a print server holds at most 50 jobs; a 51st job is refused with "printer busy, try again later".
 

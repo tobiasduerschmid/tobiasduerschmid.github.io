@@ -51,7 +51,7 @@ export const tourStudio = {
 };
 
 /** The diagram targets an element of the script may be drawn as, in the order they are tried. */
-function diagramTargets(element) {
+export function diagramTargets(element) {
   const [[kind, name]] = Object.entries(element);
   const node = id => ({ kind: 'node', id });
   if (kind === 'type') return [node(`type:${name}`)];

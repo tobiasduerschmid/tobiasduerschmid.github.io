@@ -228,11 +228,12 @@ export function planTactic(model: ArchitectureModel, request: TacticRequest) {
 }
 
 /** Run a fault, workload, and timing experiment on a version 1 architecture. */
-export function analyzeArchitecture(model: ArchitectureModel, options: AnalysisOptions = {}): AnalysisResult {
+export function analyzeArchitecture(model: ArchitectureModel, options: AnalysisOptions = {},
+  measure: { queueDepth?: boolean } = {}): AnalysisResult {
   const experiment = { ...model?.experiment, ...options };
   const snapshot = { ...model, experiment };
   const expansion = requireModel(snapshot, true);
-  const result = runExecutable(expansion.model, expansion.namedConnectors, expansion.network, expansion.sourceMap.instances);
+  const result = runExecutable(expansion.model, expansion.namedConnectors, expansion.network, expansion.sourceMap.instances, measure);
   restoreObservationAddresses(result, snapshot);
   return {
     ...result,
@@ -254,9 +255,9 @@ function restoreObservationAddresses(result: AnalysisResult, authored: Architect
 }
 
 function runExecutable(executable: ArchitectureModel, namedConnectors: readonly ResolvedConnector[], network: PhysicalNetwork,
-  origins?: AssemblyExpansion['sourceMap']['instances']): AnalysisResult {
+  origins?: AssemblyExpansion['sourceMap']['instances'], measure: { queueDepth?: boolean } = {}): AnalysisResult {
   const compiled = elaborateRouting(executable);
-  const result = simulate(executable, compiled, namedConnectors, network, origins);
+  const result = simulate(executable, compiled, namedConnectors, network, origins, measure);
   return { ...result, exact: { ...result.exact, services: analyzeServiceLaws(executable, namedConnectors, network) } };
 }
 

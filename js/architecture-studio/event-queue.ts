@@ -3,6 +3,11 @@ export enum EventPriority {
   ServiceFinish,
   Terminal,
   Delivery,
+  /**
+   * A host that schedules by priority or deadline chooses what a free lane takes next only after every delivery and
+   * arrival of the same tick, so that jobs released together are ranked together.
+   */
+  LaneChoice,
   Timeout,
 }
 

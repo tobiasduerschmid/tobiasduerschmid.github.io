@@ -24,12 +24,12 @@ export interface DefinitionNode {
   children: string[];
 }
 
-const priorityOrder = [EventPriority.HostState, EventPriority.ServiceFinish, EventPriority.Terminal, EventPriority.Delivery, EventPriority.Timeout]
+const priorityOrder = [EventPriority.HostState, EventPriority.ServiceFinish, EventPriority.Terminal, EventPriority.Delivery, EventPriority.LaneChoice, EventPriority.Timeout]
   .map(priority => EventPriority[priority]);
 
 const kernelAxioms = {
   calendar: { title: 'Event calendar', definition: 'Run the earliest scheduled event. Break ties by priority and insertion order.', priorityOrder },
-  admission: { title: 'Finite queue admission', definition: 'An up host admits a request that can start immediately or has a free waiting place. A matched reply resumes its caller without a waiting place, ahead of queued arrivals. The earliest eligible queued job gets the next free lane.' },
+  admission: { title: 'Finite queue admission', definition: 'An up host admits a request that can start immediately or has a free waiting place. A matched reply resumes its caller without a waiting place, ahead of queued arrivals. The earliest eligible queued job gets the next free lane; a host that schedules by priority or deadline chooses after the tick\'s deliveries, among every job admitted by then.' },
   execution: { title: 'Service on a processor lane', definition: 'An admitted handler holds its logical instance. Its selected service duration occupies one host lane. Release the lane before processing emissions.' },
   state: { title: 'Local state transition', definition: 'Prefer a guard matching state and request class, then state, class, and the default. Commit the next state at service completion.' },
   timer: { title: 'Local timer', definition: 'Schedule admission to a local input with the same request identity. The host epoch invalidates timers left behind by a failure.' },

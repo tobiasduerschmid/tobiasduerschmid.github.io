@@ -238,13 +238,16 @@ function checkHosts(hosts, report) {
     for (const field of ['idleW', 'activeW', 'downW']) {
       checkQuantity(host[field], `${path}.${field}`, report, { max: 1e9 });
     }
-    if (host.outages !== undefined) checkOutages(host.outages, `${path}.outages`, report);
+    if (host.outages !== undefined) checkSetTimes(host.outages, `${path}.outages`, report, 'Outages of one host must not overlap.');
   }
   return indexById(hosts, report);
 }
 
-/** A host's outages at a set time: each starts at or after 0 and lasts a while; two may touch but not overlap. */
-function checkOutages(outages, path, report) {
+/**
+ * A host's outages or a component's crashes at a set time: each starts at or after 0 and lasts a while; two may touch
+ * but not overlap.
+ */
+function checkSetTimes(outages, path, report, overlap) {
   const valid = [];
   for (const [outage, itemPath] of rows(outages, path, report, 16)) {
     checkQuantity(outage.atMs, `${itemPath}.atMs`, report);
@@ -256,7 +259,7 @@ function checkOutages(outages, path, report) {
   valid.sort((first, second) => first.outage.atMs - second.outage.atMs);
   for (let index = 1; index < valid.length; index += 1) {
     const { atMs, forMs } = valid[index - 1].outage;
-    if (valid[index].outage.atMs < atMs + forMs) report(valid[index].itemPath, 'Outages of one host must not overlap.');
+    if (valid[index].outage.atMs < atMs + forMs) report(valid[index].itemPath, overlap);
   }
 }
 
@@ -275,6 +278,7 @@ function indexPorts(instances, types, hosts, report) {
     }
     if (instance.startupMs !== undefined && !isTime(instance.startupMs, 0)) report(`${path}.startupMs`, 'Enter a startup time of 0 ms or more.');
     if (instance.standby !== undefined && instance.standby !== true) report(`${path}.standby`, 'Mark a warm spare with true, or leave the mark out.');
+    if (instance.crashes !== undefined) checkSetTimes(instance.crashes, `${path}.crashes`, report, 'Crashes of one component must not overlap.');
     const stream = instance.streamId ?? instance.id;
     if (instance.streamId !== undefined && (typeof stream !== 'string' || !stream || stream.length > 512)) {
       report(`${path}.streamId`, 'Use a stable routing or behavior stream identity up to 512 characters.');

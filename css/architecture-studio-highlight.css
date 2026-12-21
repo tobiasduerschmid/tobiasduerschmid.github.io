@@ -1,0 +1,75 @@
+/* The highlight that points at a part of the Studio: a ring around the target and a caption beside it, over everything
+   in the workspace, never in the way of the pointer (the layer in _includes/architecture-studio.html, placed by
+   js/architecture-studio/tour-highlight.mjs). A guided tour rings what its narration is about; a page that embeds the
+   Studio with a mission rings a part it reveals, with a note beside it (the note's looks are
+   architecture-studio-mission.css). Print shows no ring. */
+
+.architecture-studio {
+  /* The ring and its label: an orange no other Studio state uses, at least 3:1 against the light and dark surfaces it
+     can sit on (the label's text against it: 6.1:1 in the light theme, 9.2:1 in the dark). */
+  --studio-tour-ring: #a84300;
+  --studio-tour-ring-text: #fff;
+}
+
+html.dark-mode .architecture-studio {
+  --studio-tour-ring: #ffb366;
+  --studio-tour-ring-text: #142130;
+}
+
+/* The highlight: a ring around the target and a caption beside it, over everything in the workspace, never in the way
+   of the pointer. Placed by tour-highlight.mjs. */
+.architecture-studio .studio-tour-highlight {
+  position: absolute;
+  inset: 0 auto auto 0;
+  z-index: 30;
+  pointer-events: none;
+}
+
+.architecture-studio .studio-tour-ring {
+  position: absolute;
+  box-sizing: border-box;
+  /* As wide as the gap the ring keeps around its target (tour-highlight.mjs), so it frames the target edge to edge. */
+  border: 4px solid var(--studio-tour-ring);
+  border-radius: .5em;
+  /* A light wash of the ring's colour marks the whole target, not only its edge; text under it keeps its contrast. */
+  background: color-mix(in srgb, var(--studio-tour-ring) 9%, transparent);
+  /* Outside the ring: a halo of the page's own background, which keeps the ring apart from a dark or busy edge, then
+     a wide soft band of the ring's colour, which is what the eye catches first. */
+  box-shadow: 0 0 0 2px var(--studio-bg), 0 0 0 7px color-mix(in srgb, var(--studio-tour-ring) 38%, transparent);
+}
+
+.architecture-studio .studio-tour-label {
+  position: absolute;
+  display: block;
+  inline-size: max-content;
+  max-inline-size: min(22em, 80vw);
+  margin: 0;
+  padding: .2em .6em;
+  border-radius: .35em;
+  background: var(--studio-tour-ring);
+  color: var(--studio-tour-ring-text);
+  font-size: 1em;
+  font-weight: 700;
+  line-height: 1.35;
+  /* The same halo as the ring's, and a shadow that lifts the caption off whatever lies under it. */
+  box-shadow: 0 0 0 2px var(--studio-bg), 0 3px 10px rgba(16, 38, 61, .35);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* A ring that has just moved pulses twice and then rests: movement draws the eye to the new place, and nothing keeps
+     moving while the student reads. */
+  .architecture-studio .studio-tour-ring.is-pulsing { animation: studio-tour-pulse .8s ease-out 2; }
+}
+
+@keyframes studio-tour-pulse {
+  0% { box-shadow: 0 0 0 2px var(--studio-bg), 0 0 0 4px var(--studio-tour-ring); }
+  70% { box-shadow: 0 0 0 2px var(--studio-bg), 0 0 0 18px transparent; }
+  100% { box-shadow: 0 0 0 2px var(--studio-bg), 0 0 0 7px color-mix(in srgb, var(--studio-tour-ring) 38%, transparent); }
+}
+
+@media print {
+  .architecture-studio .studio-tour-highlight { display: none !important; }
+}
+
+/* A ring with no caption (an embedding page's note stands beside it instead) shows no empty label. */
+.architecture-studio .studio-tour-label:empty { display: none; }

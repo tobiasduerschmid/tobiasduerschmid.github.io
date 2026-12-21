@@ -262,6 +262,8 @@ export function mountDiagramProperties(root, host) {
     status.setAttribute('role', 'status');
     form.append(status);
     openInvalidDetails(form);
+    // In a mission of an embedding page: only the fields it shows of this kind of element.
+    host.exercise?.reduceProperties?.(form, item.kind);
     root.replaceChildren(heading, form);
     live.bind(form, read, status);
   }

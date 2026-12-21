@@ -98,6 +98,28 @@ html.dark-mode .architecture-studio {
   font-variant-numeric: tabular-nums;
 }
 
+/* Queue depth over time: one bar per step, as tall as the depth against the place's capacity. */
+.architecture-studio .studio-depth-strip {
+  display: flex;
+  align-items: flex-end;
+  gap: 1px;
+  inline-size: 16em;
+  block-size: 2.2em;
+  background: var(--studio-bar-track);
+  border: 1px solid var(--studio-border);
+  border-radius: .25em;
+}
+.architecture-studio .studio-depth-strip > span {
+  flex: 1;
+  block-size: var(--studio-depth);
+  background: var(--studio-bar);
+}
+.architecture-studio .studio-depth-steps > p {
+  margin: .3em 0 0;
+  max-inline-size: 40em;
+  font-variant-numeric: tabular-nums;
+}
+
 .architecture-studio .studio-compare-with-slot:empty { display: none; }
 .architecture-studio .studio-compare-with-block {
   margin-block-start: .65em;
@@ -351,7 +373,7 @@ html.dark-mode .architecture-studio {
   .architecture-studio :is(.studio-compare-with, .studio-finding .studio-actions, .studio-sensitivity > :is(.studio-help, .studio-actions, .studio-sensitivity-status)) { display: none !important; }
   .architecture-studio :is(.studio-finding, .studio-latency, .studio-meter) { break-inside: avoid; print-color-adjust: exact; }
   /* The print reset clears every background; the bars are data, so they keep their fill. */
-  .architecture-studio :is(.studio-latency-typical, .studio-meter > span) { background: var(--studio-bar) !important; }
+  .architecture-studio :is(.studio-latency-typical, .studio-meter > span, .studio-depth-strip > span) { background: var(--studio-bar) !important; }
   .architecture-studio :is(.studio-latency-within, .studio-latency-worst) { background: var(--studio-text) !important; }
   /* The band is data: its fills and patterns print, and a band stays whole on its page. */
   .architecture-studio :is(.studio-availability-band, .studio-availability-legend) { print-color-adjust: exact; }

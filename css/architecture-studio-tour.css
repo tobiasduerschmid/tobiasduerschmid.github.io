@@ -3,21 +3,9 @@
 
    The panel is one of the Studio's floating panels (.studio-float: the surface, edge, radius and shadow tokens of
    architecture-studio-workspace.css), in the bottom row's stack just above the status line, at the bottom centre. Its
-   colors are the Studio's tokens, which html.dark-mode sets for the dark theme (architecture-studio.css). The ring has
-   a color of its own, set for both themes below. Text is paragraph size; the subtitle, the narration being spoken, is
-   the largest text in the panel. Print shows no tour. */
-
-.architecture-studio {
-  /* The ring and its label: an orange no other Studio state uses, at least 3:1 against the light and dark surfaces it
-     can sit on (the label's text against it: 6.1:1 in the light theme, 9.2:1 in the dark). */
-  --studio-tour-ring: #a84300;
-  --studio-tour-ring-text: #fff;
-}
-
-html.dark-mode .architecture-studio {
-  --studio-tour-ring: #ffb366;
-  --studio-tour-ring-text: #142130;
-}
+   colors are the Studio's tokens, which html.dark-mode sets for the dark theme (architecture-studio.css). The ring and
+   its color are architecture-studio-highlight.css's, shared with an embedding page's notes. Text is paragraph size; the
+   subtitle, the narration being spoken, is the largest text in the panel. Print shows no tour. */
 
 .architecture-studio .studio-tour-panel {
   display: flex;
@@ -435,57 +423,6 @@ html.dark-mode .architecture-studio {
   .architecture-studio .studio-tour-turn { max-block-size: 38vh; }
 }
 
-
-/* The highlight: a ring around the target and a caption beside it, over everything in the workspace, never in the way
-   of the pointer. Placed by tour-highlight.mjs. */
-.architecture-studio .studio-tour-highlight {
-  position: absolute;
-  inset: 0 auto auto 0;
-  z-index: 30;
-  pointer-events: none;
-}
-
-.architecture-studio .studio-tour-ring {
-  position: absolute;
-  box-sizing: border-box;
-  /* As wide as the gap the ring keeps around its target (tour-highlight.mjs), so it frames the target edge to edge. */
-  border: 4px solid var(--studio-tour-ring);
-  border-radius: .5em;
-  /* A light wash of the ring's colour marks the whole target, not only its edge; text under it keeps its contrast. */
-  background: color-mix(in srgb, var(--studio-tour-ring) 9%, transparent);
-  /* Outside the ring: a halo of the page's own background, which keeps the ring apart from a dark or busy edge, then
-     a wide soft band of the ring's colour, which is what the eye catches first. */
-  box-shadow: 0 0 0 2px var(--studio-bg), 0 0 0 7px color-mix(in srgb, var(--studio-tour-ring) 38%, transparent);
-}
-
-.architecture-studio .studio-tour-label {
-  position: absolute;
-  display: block;
-  inline-size: max-content;
-  max-inline-size: min(22em, 80vw);
-  margin: 0;
-  padding: .2em .6em;
-  border-radius: .35em;
-  background: var(--studio-tour-ring);
-  color: var(--studio-tour-ring-text);
-  font-size: 1em;
-  font-weight: 700;
-  line-height: 1.35;
-  /* The same halo as the ring's, and a shadow that lifts the caption off whatever lies under it. */
-  box-shadow: 0 0 0 2px var(--studio-bg), 0 3px 10px rgba(16, 38, 61, .35);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  /* A ring that has just moved pulses twice and then rests: movement draws the eye to the new place, and nothing keeps
-     moving while the student reads. */
-  .architecture-studio .studio-tour-ring.is-pulsing { animation: studio-tour-pulse .8s ease-out 2; }
-}
-
-@keyframes studio-tour-pulse {
-  0% { box-shadow: 0 0 0 2px var(--studio-bg), 0 0 0 4px var(--studio-tour-ring); }
-  70% { box-shadow: 0 0 0 2px var(--studio-bg), 0 0 0 18px transparent; }
-  100% { box-shadow: 0 0 0 2px var(--studio-bg), 0 0 0 7px color-mix(in srgb, var(--studio-tour-ring) 38%, transparent); }
-}
 
 @media print {
   .architecture-studio :is(.studio-tour-panel, [data-studio-tour-skip-link], .studio-tour-highlight) { display: none !important; }

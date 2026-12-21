@@ -96,3 +96,32 @@ test('monitoring work goes first under a policy', async () => {
     assert.equal(workerWatch(await analyzed(backloggedWorker(scheduling))).wrongSuspicions, 0, scheduling);
   }
 });
+
+/**
+ * Three requests released together at 0 ms to one idle lane: A (4 ms of work, deadline 10 ms), B (3 ms, 6 ms) and
+ * C (2 ms, 3 ms). Each has its own input, so each takes its own time.
+ */
+function releasedTogether(scheduling) {
+  const requests = [['A', 4, 10], ['B', 3, 6], ['C', 2, 3]];
+  return {
+    version: 1, title: 'Released together',
+    types: [{
+      id: 'Worker',
+      inputs: requests.map(([id]) => ({ id: `take${id}`, event: 'Request' })),
+      outputs: requests.map(([id]) => ({ id: `done${id}`, event: 'Request' })),
+      handlers: requests.map(([id, durationMs]) => ({ input: `take${id}`, outcomes: [{ probability: 1, durationMs, emit: [`done${id}`] }] })),
+    }],
+    instances: [{ id: 'worker', type: 'Worker', host: 'cpu', queue: 8 }],
+    hosts: [{ id: 'cpu', slots: 1, mttfMs: null, mttrMs: null, idleW: 0, activeW: 0, downW: 0, ...(scheduling !== 'arrival' && { scheduling }) }],
+    connections: [],
+    workloads: requests.map(([id, , deadlineMs]) => ({
+      id, target: `worker.take${id}`, completion: `worker.done${id}`, schedule: 'once', startMs: 0, intervalMs: null, untilMs: null, deadlineMs,
+    })),
+    experiment: { horizonMs: 20, replications: 1, seed: 17 },
+  };
+}
+
+test('a free lane chooses among every job that arrived at the same instant', async () => {
+  assert.deepEqual(meanLatencies(await analyzed(releasedTogether('arrival'))), { A: 4, B: 7, C: 9 }, 'first come, first served');
+  assert.deepEqual(meanLatencies(await analyzed(releasedTogether('deadline'))), { A: 9, B: 5, C: 2 }, 'earliest deadline first');
+});

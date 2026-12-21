@@ -719,4 +719,22 @@ export function renderStudioForms(root, model, context) {
   renderExperiment(root, model, context);
 }
 
+/**
+ * Outages or crashes at a set time (a host's, a link's, a component's) as editable rows; `read` returns them, or undefined when
+ * there are none.
+ */
+export function setTimeRows(parent, initial, { help, label, start, length }) {
+  parent.append(node('p', help, 'studio-help'));
+  const { rows } = editRows(parent, {
+    label, initial,
+    createDefault: () => ({ atMs: null, forMs: null }),
+    make(group, outage) {
+      const fields = { atMs: numberField(start, outage.atMs), forMs: numberField(length, outage.forMs) };
+      group.append(fieldGrid(fields));
+      return { read: () => readFields(fields) };
+    },
+  });
+  return { read: () => (rows.length ? rows.map(row => row.read()) : undefined) };
+}
+
 export { actions, button, editRows, fieldGrid, idOptions, node, numberField, readFields, selectField, setOptions, subgroup, textField, wrapField };

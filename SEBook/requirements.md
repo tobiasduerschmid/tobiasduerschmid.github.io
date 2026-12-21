@@ -173,7 +173,7 @@ The response measure is what turns a scenario into a test. The other parts tell 
 
 The numbers in a response measure come from stakeholders, not from the architect's imagination. If you propose a number that nobody has agreed to yet, mark it as a proposal and confirm it, rather than presenting it as a requirement.
 
-[Architecture Studio](/SEBook/tools/architecture-studio) lets you write a scenario in exactly these six parts, link it to a workload, and run a simulation that checks its response measure against a design.
+[Architecture Studio](/SEBook/tools/architecture-studio) lets you write a scenario in exactly these six parts, link it to a workload, and run a simulation that checks its response measure against a design. Its results also give the longest gap between completions, so a response measure such as "no gap between updates exceeds 200 ms" can be read straight from the run.
 
 ### Common Mistakes
 

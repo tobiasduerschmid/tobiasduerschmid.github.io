@@ -75,12 +75,21 @@ function matchLocations(entries, query) {
   return entries.filter(({ text }) => terms.every(term => text.includes(term))).sort((a, b) => rank(a) - rank(b));
 }
 
+/** The Studio view (a `data-studio-view` id) that draws a diagram view of a found location. */
+function studioViewOfLocation(view) {
+  if (view.kind === 'topology') return view.concern ? 'availability' : 'topology';
+  if (view.kind === 'deployment') return 'deployment-diagram';
+  if (view.kind === 'workload') return 'workload-diagram';
+  return 'library';
+}
+
 /**
  * Search authored diagram locations and pass the chosen target to the shared reveal operation. Every `[data-studio-find]`
  * button opens the search (the run panel's, and the Menu's on a phone); closed without a choice, it returns focus to
- * the button that opened it, or to another that is on screen when that one is not.
+ * the button that opened it, or to another that is on screen when that one is not. Only locations in a view `showsView`
+ * accepts are listed (an embedding page's mission may hide views).
  */
-export function mountStudioFind(root, { readModel, reveal, beforeOpen }) {
+export function mountStudioFind(root, { readModel, reveal, beforeOpen, showsView = () => true }) {
   const openers = [...root.querySelectorAll('[data-studio-find]')];
   const dialog = root.querySelector('[data-studio-find-dialog]');
   const form = dialog.querySelector('form');
@@ -127,7 +136,7 @@ export function mountStudioFind(root, { readModel, reveal, beforeOpen }) {
     invoker = from;
     beforeOpen();
     chosen = false;
-    entries = designLocations(readModel());
+    entries = designLocations(readModel()).filter(entry => showsView(studioViewOfLocation(entry.target.view)));
     query.value = '';
     render();
     dialog.showModal();

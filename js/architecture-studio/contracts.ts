@@ -77,6 +77,14 @@ export interface ComponentInstance {
   startupMs?: number;
   /** A warm spare: a replica that Replicate and distribute added, standing by until it takes over. */
   standby?: true;
+  /** Crashes at a set time, the same in every run: crashed at `atMs`, restarted `forMs` later. */
+  crashes?: ComponentCrash[];
+}
+
+/** A planned crash of a component: it crashes at `atMs` and is restarted `forMs` later, then serves after its startup. */
+export interface ComponentCrash {
+  atMs: number;
+  forMs: number;
 }
 
 /** How a host's free lane picks its next waiting job. `arrival` (the default) takes the oldest admitted job. */
@@ -356,6 +364,30 @@ export interface AvailabilityTimeline {
   omitted: number;
   /** The hosts' outages at a set time inside the horizon; absent when no host has one. */
   outages?: { host: string; fromMs: number; toMs: number }[];
+  /** The components' crashes at a set time inside the horizon; absent when no component has one. */
+  crashes?: { component: string; fromMs: number; toMs: number }[];
+
+}
+
+/** The first run's waiting places over time (analyzeArchitecture's `queueDepth` option). */
+export interface QueueDepth {
+  /** Where the buckets start (the observation window's start) and how long each is. */
+  fromMs: number;
+  bucketMs: number;
+  places: {
+    /** A component occurrence, or a named connector's reference. */
+    id: string;
+    kind: 'component' | 'connector';
+    /** Its waiting places: a component's waiting capacity, or the connector's buffer capacity. */
+    capacity: number;
+    maxDepth: number;
+    /** When it first reached its deepest. */
+    maxAtMs: number;
+    /** When it first refused or dropped an item for want of room; null when it never did. */
+    firstLossMs: number | null;
+    /** The deepest it got in each bucket. */
+    series: number[];
+  }[];
 }
 
 /** One named connector occurrence, identified by its scoped reference. Items count by the request's arrival in the window. */
@@ -395,6 +427,8 @@ export interface SimulatedObservation {
   deadlineProbability: MeanEstimate;
   latency: ObservedDuration;
   latencyDistribution: ObservedLatencyBin[];
+  /** The longest time between two successive first observations inside the window, worst over the runs. */
+  longestGap: { ms: number; fromMs: number } | null;
 }
 
 export interface SimulatedWorkload {
@@ -418,6 +452,8 @@ export interface SimulatedWorkload {
   repairs: number;
   censoredRepairs: number;
   throughputPerSecond?: MeanEstimate;
+  /** The longest time between two successive completions inside the window, worst over the runs, and when it began. */
+  longestGap?: { ms: number; fromMs: number } | null;
   offeredPerSecond?: MeanEstimate;
   completionRateFraction?: MeanEstimate;
   missionReliability?: MeanEstimate;
@@ -518,6 +554,9 @@ export interface AnalysisResult {
   styles?: StyleDiagnostic[];
   /** The first run's availability over time, when a component or its host can fail or a watchdog runs. */
   availabilityTimeline?: AvailabilityTimeline;
+  queueDepth?: QueueDepth;
+  /** The network links' outages at a set time inside the horizon; absent when no link has one. */
+  linkOutages?: { link: string; fromMs: number; toMs: number }[];
   /** Offered but unobserved outputs with no structural path even with all devices up. */
   unreachableOutputs?: { workloadId: string; milestoneId?: string }[];
 }

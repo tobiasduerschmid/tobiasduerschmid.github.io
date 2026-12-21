@@ -136,8 +136,10 @@ function timelineContent(timeline) {
   axis.append(element('span', '0 ms'), element('span', `${tableMs(timeline.horizonMs)} ms`));
   const intervals = table('Availability intervals, first run', ['Element', 'State', 'From (ms)', 'To (ms)'],
     bands.rows.flatMap(row => row.segments.map(segment => [row.id, stateWords[segment.state], tableMs(segment.fromMs), tableMs(segment.toMs)])));
-  const outages = (timeline.outages ?? []).map(outage =>
-    element('p', `Outage of ${outage.host} from ${tableMs(outage.fromMs)} ms to ${tableMs(outage.toMs)} ms.`));
+  const outages = [...(timeline.outages ?? []).map(outage =>
+    element('p', `Outage of ${outage.host} from ${tableMs(outage.fromMs)} ms to ${tableMs(outage.toMs)} ms.`)),
+  ...(timeline.crashes ?? []).map(crash =>
+    element('p', `Crash of ${crash.component} from ${tableMs(crash.fromMs)} ms to ${tableMs(crash.toMs)} ms.`))];
   return [
     heading('h4', 'Availability over time, first run', id),
     element('p', `Each band runs from 0 to ${tableMs(timeline.horizonMs)} ms of the first run. The table after the bands lists the same intervals.`, 'studio-help'),
@@ -145,6 +147,12 @@ function timelineContent(timeline) {
     ...(bands.omitted > 0 ? [element('p', omittedText(bands.omitted), 'studio-availability-omitted')] : []),
     intervals,
   ];
+}
+
+/** Mark `nodes` as the part `id` of the Availability section (embedding-mission.mjs, resultSections); returns them. */
+function part(id, nodes) {
+  for (const node of nodes) node.dataset.studioResultSection = id;
+  return nodes;
 }
 
 /**
@@ -160,6 +168,7 @@ export function renderAvailabilitySection(result, context) {
   node.setAttribute('aria-labelledby', id);
   node.append(heading('h3', 'Availability', id),
     element('p', 'Uptime is the share of the run in which a component was serving. Time to repair runs from going down to serving again: the time until a watchdog decided to restart it, its startup time, and any time waiting for its host. Replicas are added onto the component they copy.', 'studio-help'),
-    availabilityTable(rows), ...sparesTable(rows), ...watchdogContent(result, watches), ...timelineContent(result.availabilityTimeline));
+    ...part('availability-table', [availabilityTable(rows)]), ...part('warm-spares', sparesTable(rows)),
+    ...part('watchdogs', watchdogContent(result, watches)), ...part('availability-timeline', timelineContent(result.availabilityTimeline)));
   return [node];
 }
