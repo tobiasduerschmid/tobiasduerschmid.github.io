@@ -86,8 +86,8 @@ function captions(story, shot, playback, startScore) {
   const groups = countCaptions[shot.id] ?? [];
   for (const [i,[start,end,label]] of groups.entries()) {
     // A group can begin just before speech resumes. Carry its note
-    // alongside the narration instead of flashing a standalone caption.
-    const carry = end-start < 1.5 && lines.find(line => line.narration && line.start === end);
+    // alongside the speech instead of flashing a standalone caption.
+    const carry = end-start < 1.5 && lines.find(line => line.start === end);
     const line = carry || lines.find(line => line.narration && line.start < end && start < line.end);
     if (!line) {
       sounds.push([start,end,label]);

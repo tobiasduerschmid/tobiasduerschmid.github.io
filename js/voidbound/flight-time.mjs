@@ -1,5 +1,5 @@
 import { sceneTime, timing } from './edit.mjs';
-import { jumpCommand, impact as pilotWarning } from './flight-clock.mjs';
+import { jumpCommand, collapseStart, fieldOff, hullStrike } from './flight-clock.mjs';
 
 // Match velocity at the final camera mark, then coast within a safe range
 // even if a silent reader stays on the shot indefinitely.
@@ -16,21 +16,20 @@ const drawIn = -.03;
 export const ignition = contact - drawIn, cutoff = 6.61;
 const impact = 6, dolly = .34;
 const coastSpeed = .061, ramp = .18, boost = .64;
-const braking = cutoff - impact;
 const separation = 300;
 
 // Register the point where the light bends and the apparent aperture
 // overtakes the camera on both paths. These times use the retimed shot.
 const opening = .25, extent = 2150, peak = .115, settle = .345;
 // The hull clears the bow wave before the tracking camera catches up.
-// Depth is in scene units. Beta describes the camera relative to the
-// local gas only. Never substitute the fictional transit speed here.
+// Beta is an optical proxy for the view through the bubble. It is
+// neither the ship's local speed nor the impact velocity.
 const release = .047, capture = .19, leadDistance = 525;
 const maxBeta = .96;
 export const particleRate = 2.8;
 const focalLength = 1470;
 export const cameraBeta = t => maxBeta * ease((t - ignition - release) / (opening - release))
-  * (1 - ease((t - impact) / braking));
+  * (1 - ease((t - collapse) / braking));
 
 export function frequencyRatio(beta, radius) {
   const cosine = focalLength / Math.hypot(focalLength, radius);
@@ -57,7 +56,7 @@ export function driveBeam(t) {
 // The edit accelerates its clock during the count. Invert it once at
 // equally spaced film instants so cruise covers equal distances per beat.
 // Preserve the short entry and hit the rock on the first audible thud.
-const hit = lead + pilotWarning - .42;
+const hit = lead + hullStrike;
 const cruise = lead + jumpCommand + 1.3;
 const marks = Float64Array.from({ length:129 }, (_,i) =>
   sceneTime('crossing',cruise + (hit-cruise)*i/128));
@@ -81,26 +80,35 @@ export function jumpTime(seconds) {
   return marks[0] + (impact-marks[0])*beat;
 }
 
-export const warpEntry = t => ease((t - ignition) / opening);
+// Convert the same voice marks as the effects stem through both camera
+// clocks. Only the optical flow brakes here. Hull recoil still starts at 6.
+const collapse = jumpTime(sceneTime('crossing', lead + collapseStart));
+export const emerged = jumpTime(sceneTime('crossing', lead + fieldOff));
+const braking = emerged - collapse;
+
+// The aperture recedes to a point as the field falls. Stars, debris and
+// the hull remain separate so the collapse never scales the whole picture.
+export const fieldLoss = t => ease((t - collapse) / braking);
+export const warpEntry = t => ease((t - ignition) / opening) * (1 - fieldLoss(t));
 export const warpRadius = t => extent * warpEntry(t);
 export function warpStretch(t) {
   const age = t - ignition;
   return ease((age - drawIn) / (peak - drawIn)) * ease((settle - age) / (settle - peak));
 }
 
-// Integral of a smoothstep velocity ramp. The rock interrupts the
-// drive, leaving a small residual drift. Fragments keep their launch speed.
+// Integrate the optical velocity through the collapse for continuous
+// camera travel. The remaining drift tracks the local debris field.
 function distanceRamp(elapsed, duration) {
   const x = Math.max(0,Math.min(1,elapsed/duration));
   return duration*x*x*x*(1-.5*x) + Math.max(0,elapsed-duration);
 }
 
 export function tunnelSpeed(time) {
-  return coastSpeed + boost*(ease((time-ignition)/ramp)-ease((time-impact)/braking));
+  return coastSpeed + boost*(ease((time-ignition)/ramp)-ease((time-collapse)/braking));
 }
 
 export function tunnelTravel(time) {
-  return coastSpeed*time + boost*(distanceRamp(time-ignition,ramp)-distanceRamp(time-impact,braking));
+  return coastSpeed*time + boost*(distanceRamp(time-ignition,ramp)-distanceRamp(time-collapse,braking));
 }
 
 export function jumpDistance(time) {
@@ -116,7 +124,8 @@ export function jumpApproach(time) {
 // shutter interval and the momentum inherited when a fragment tears free.
 export const jumpTravel = `
 const float ignition = ${ignition};
-const float cutoff = ${cutoff};
+const float collapseAt = ${collapse};
+const float emergedAt = ${emerged};
 const float coastSpeed = ${coastSpeed};
 const float ramp = ${ramp};
 const float boost = ${boost};
@@ -128,7 +137,7 @@ vec2 apertureCenter(float t) {
 }
 const float particleRate = ${particleRate};
 float cameraBeta(float t) {
-  return ${maxBeta}*smoothstep(${release},${opening},t-ignition)*(1.-smoothstep(6.,cutoff,t));
+  return ${maxBeta}*smoothstep(${release},${opening},t-ignition)*(1.-smoothstep(collapseAt,emergedAt,t));
 }
 float frequencyRatio(float beta, vec2 ray) {
   float f = ${focalLength.toFixed(1)};
@@ -137,7 +146,9 @@ float frequencyRatio(float beta, vec2 ray) {
   float cosine = dot(normalize(course),normalize(course+vec3(ray,0.)));
   return sqrt(1.-beta*beta)/(1.-beta*cosine);
 }
-float warpEntry(float t) { return smoothstep(0.,${opening},t-ignition); }
+float warpEntry(float t) {
+  return smoothstep(0.,${opening},t-ignition)*(1.-smoothstep(collapseAt,emergedAt,t));
+}
 float warpRadius(float t) { return ${extent.toFixed(1)}*warpEntry(t); }
 float warpStretch(float t) {
   float age = t-ignition;
@@ -151,10 +162,10 @@ float distanceRamp(float elapsed, float duration) {
   return duration*x*x*x*(1.-.5*x)+max(0.,elapsed-duration);
 }
 float tunnelSpeed(float t) {
-  return coastSpeed+boost*(smoothstep(ignition,ignition+ramp,t)-smoothstep(6.,cutoff,t));
+  return coastSpeed+boost*(smoothstep(ignition,ignition+ramp,t)-smoothstep(collapseAt,emergedAt,t));
 }
 float tunnelTravel(float t) {
-  return coastSpeed*t+boost*(distanceRamp(t-ignition,ramp)-distanceRamp(t-6.,cutoff-6.));
+  return coastSpeed*t+boost*(distanceRamp(t-ignition,ramp)-distanceRamp(t-collapseAt,emergedAt-collapseAt));
 }
 float jumpDistance(float t) {
   return ${leadDistance.toFixed(1)}*smoothstep(${release},${capture},t-ignition)

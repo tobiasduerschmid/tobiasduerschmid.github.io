@@ -8,7 +8,7 @@ float enginePower(float bank, float t) {
   float burn = .72+.18*smoothstep(.14,3.9,t);
   if (phase==2.) {
     // Malik opens the throttle on "Jumping now". The bells cut out in
-    // succession when the impact interrupts the drive.
+    // succession as the impact cuts electrical power after emergence.
     float throttle = smoothstep(${ignition}-.16,${ignition}+.21,t);
     float surge = .22+.81*throttle;
     burn = mix(surge,.025,smoothstep(6.+bank*.08,${cutoff},t));

@@ -1,7 +1,8 @@
-import { width, height } from './receiver-surfaces.mjs';
+import { mandibleShader } from '../face-engine/skeleton.mjs';
+import { width, height, surfaces } from './receiver-surfaces.mjs';
 import { focus, lens } from './receiver-rig.mjs';
-import { cornea } from './crew-eyes.mjs';
-import { lipShape, mouthShader, speechWeights } from './crew-mouth.mjs';
+import { cornea } from '../face-engine/eyes.mjs';
+import { lipShape, mouthShader, speechWeights } from '../face-engine/mouth.mjs';
 import { radioSun } from './scene-sun.mjs';
 
 // The neutral plate is projected from a telephoto camera onto the rest
@@ -11,7 +12,7 @@ uniform float phase;
 uniform float speaking;
 uniform vec4 lips;
 uniform vec3 mandible;
-uniform vec3 tissue;
+uniform vec4 tissue;
 uniform float dental;
 ${lipShape}
 float lipSpan(float u) {
@@ -34,13 +35,15 @@ layout(location=4) in float closing;
 ${speechControls}
 ${speechWeights}
 out float lipPosition;
-out float oralEdge;
+centroid out float oralEdge;
+centroid out vec3 dentalRay;
 uniform vec4 eyes;
 uniform float lidTarget;
 uniform vec4 action;
 uniform vec4 emotion;
 uniform vec4 shaping;
-uniform vec3 joint;
+layout(location=5) in vec4 bindPoint;
+${mandibleShader}
 ${projection}
 uniform mat4 skull;
 uniform mat4 chestBone;
@@ -49,11 +52,12 @@ uniform mat4 forearm;
 uniform mat4 sleeve;
 uniform mat4 upperBrace;
 uniform mat4 lowerBrace;
-out vec2 st;
+centroid out vec2 st;
+out vec2 texturePoint;
 out vec3 world;
 out vec3 neutral;
-out vec4 expression;
-out vec2 crease;
+centroid out vec4 expression;
+centroid out vec2 crease;
 out vec2 upperLid;
 out float coverage;
 flat out float layer;
@@ -69,6 +73,7 @@ vec3 camera(vec3 p) {
 // surface has its own depth interval so a passing wrist can occlude
 // the harness even when their fitted depths are very close.
 void projectPoint(vec3 point, float order) {
+  texturePoint=st;
   world=point;
   layer=order;
   float depth=lens-point.z;
@@ -79,7 +84,9 @@ void projectPoint(vec3 point, float order) {
 
 void body(vec4 bind,bool captain) {
   float chest=weights.x;
+  float neck=lid.x;
   vec3 suit=mix(neutral,(chestBone*bind).xyz,chest);
+  suit=mix(suit,(skull*bind).xyz,neck);
   if (!captain) {
     suit=mix(suit,(sleeve*bind).xyz,weights.y);
     vec3 support=mix((upperBrace*bind).xyz,(lowerBrace*bind).xyz,weights.w);
@@ -88,7 +95,7 @@ void body(vec4 bind,bool captain) {
     suit=mix(suit,neutral,smoothstep(592.,625.,rest.y)*smoothstep(628.,684.,rest.x));
   }
   float edge=(1.-smoothstep(captain?590.:615.,677.,rest.y))*smoothstep(-80.,12.,rest.x);
-  coverage=edge*smoothstep(0.,.21,max(chest,max(weights.y,weights.z)));
+  coverage=edge*smoothstep(0.,.21,max(max(chest,neck),max(weights.y,weights.z)));
   projectPoint(mix(neutral,suit,edge),0.);
 }
 
@@ -104,7 +111,17 @@ void main() {
   expression=vec4(0.);
   crease=upperLid=vec2(0.);
   lipPosition=oralEdge=0.;
+  dentalRay=vec3(0.);
   vec4 bind=vec4(p,1.);
+  if (band>=8.) {
+    vec3 at=(skull*bind).xyz;
+    if (band==8.) {
+      vec3 gravity=vec3(0.,1.,0.);
+      at+=30.*lid.w*(gravity-mat3(skull)*gravity);
+    }
+    projectPoint(at,1.);
+    return;
+  }
   if (band==5.) {
     body(bind,captain);
     return;
@@ -123,7 +140,11 @@ void main() {
     return;
   }
   if (band==7.) {
-    projectPoint((skull*bind).xyz,3.);
+    expression.xy=weights.xy;
+    // The root is tucked behind the grip. Only the outer part of
+    // the boom comes forward far enough to pass in front of it.
+    float order=mix(1.5,3.,smoothstep(322.,339.,rest.x));
+    projectPoint((skull*bind).xyz,order);
     return;
   }
   // Lids approach a common arc on the cornea. Only the eye between the
@@ -140,7 +161,7 @@ void main() {
   float upper=lid.x;
   float lower=upper-span;
   float tension=max(0.,emotion.z)+.46*min(0.,emotion.z);
-  float lidFollow=(1.-blink)*clamp(.32*lidTarget-.07*eyes.w+.22*tension,-.043,.39);
+  float lidFollow=(1.-blink)*clamp(.26*lidTarget-.07*eyes.w+.19*tension,-.043,.34);
   float drop=closing*blink+span*lidFollow;
   float lift=(closing-span)*blink-span*(1.-blink)*clamp(.21*tension-.08*lidTarget,-.07,.13);
   float scale=1.-p.z/lens;
@@ -167,7 +188,7 @@ void main() {
   upperLid=vec2(-upper+drop*(1.-above),rest.y-lower);
   if (band==0.) {
     float fixedBrow=smoothstep(.05,.73,blink)*smoothstep(11.,23.,upperLid.x/k);
-    st.y+=drop*above*mix(-.23*smoothstep(0.,6.*k,-upper),1.,fixedBrow);
+    st.y+=drop*above*fixedBrow;
   }
   // The brow continues past the outer canthus. Both sides of the
   // bridge share the frown, without pulling the lash corners up with it.
@@ -206,57 +227,82 @@ void main() {
   // Both shots use the same anatomical axes. The lower arch and the
   // chin rotate together. The apparent depth of a receding beard is
   // not the length of the mandible.
-  vec3 front=captain ? vec3(-.36,0.,.933) : vec3(.38,0.,.925);
-  vec3 across=vec3(front.z,0.,-front.x);
-  vec3 arm=p-camera(joint);
-  float jawArea=1.-smoothstep(.92,2.36,abs(lip.y));
-  float hinge=smoothstep(1.,39.,margin);
-  vec2 lever=vec2(arm.y,dot(arm,front));
+  // Each head is tilted. Resolve the hinge travel and the cheek pulls
+  // in the skull's frame, including the lateral part of a jaw drop.
+  float cant=captain ? -.18 : -.206;
+  vec2 lateral=normalize(vec2(1.,cant));
+  vec3 down=vec3(-lateral.y,lateral.x,0.);
+  float yaw=captain ? -.36 : .38;
+  vec3 front=vec3(yaw*lateral,sqrt(1.-yaw*yaw));
+  float hinge=smoothstep(0.,36.,margin);
   float seal=clamp(-action.y,0.,1.)*(1.-speaking);
   float breath=max(0.,action.y)*(1.-speaking);
   // Calibrate the hinge against the recorded rest opening. In the
   // engineering plate the mouth is already open. A seal must lift
   // the chin into place instead of inflating the two lip surfaces.
   float bindGape=captain ? .012 : .051;
-  float angle=.145*mandible.x+.045*breath-bindGape*(seal+speaking);
-  vec2 travel=rotateBone(-angle)*lever-lever;
-  vec3 bone=front*(travel.y+k*(4.9*mandible.z+4.*mandible.x*mandible.x))
-            +vec3(0.,travel.x,0.)+across*(5.4*k*mandible.y);
-  p+=bone*(opening*hinge*jawArea);
-
+  float angle=(captain?.145:.16)*mandible.x+.045*breath-bindGape*(seal+speaking);
+  vec3 bone=hingeTravel(bindPoint.xyz,angle,
+    2.45*mandible.z+2.*mandible.x*mandible.x,2.7*mandible.y);
+  p+=bone*(opening*hinge*bindPoint.w);
   // Close the measured interval between the two wet edges first.
   // Lip rounding and the seal act independently of the hinge so an M
   // can close on a moving jaw without moving the moustache or nose.
   float wet=bell(margin/(captain?17.:26.));
   float open=lipSpan(lip.y);
-  float offset=((captain?.45:.33)-opening)*lip.z*(seal+speaking)*wet;
-  offset+=breath*aperture*(7.8*opening-.8)*wet;
+  float offset=breath*aperture*(7.8*opening-.8)*wet;
   float spread=mix(open,aperture,.66*lips.z*smoothstep(0.,16.,margin));
-  float upperTravel=3.6*lips.x+5.*tissue.x-1.7*tissue.y+1.5*shaping.z;
-  offset+=k*(22.*opening*spread*lips.x-open*upperTravel)*(1.-hinge);
+  float peak=bell((abs(lip.y)-.29)/.23);
+  float upperTravel=3.6*lips.x+(4.8+2.1*peak)*tissue.x-1.7*tissue.y+1.5*shaping.z;
+  float clearance=23.5*lips.x*(1.-.058*bell(lip.y/.2)+.035*lip.y);
+  float lipLift=upperExcursion(clearance,upperTravel,mandible.x,tissue.xy);
+  offset+=k*(opening*spread*clearance-open*lipLift)*(1.-hinge);
   float squeeze=captain ? seal : action.w;
-  float press=clamp(squeeze+.4*shaping.z,0.,1.)*(1.-smoothstep(.003,.14,lips.x))*aperture;
-  offset-=.26*oralEdge*press*bell(margin/15.);
-  p.y+=scale*offset*(margin<0.?wet:1.);
+  // The margins already meet at zero aperture. Let the vermilion
+  // compress gradually, without tugging the skin into the seam.
+  float release=captain ? .14 : .23;
+  float press=clamp(squeeze+.4*shaping.z,0.,1.)*(1.-smoothstep(.003,release,lips.x))*aperture;
+  offset-=(captain?.26:.13)*oralEdge*press*bell(margin/15.);
+  // The measured bind opening is vertical in image coordinates. First
+  // seal it in that frame, then articulate along the tilted mandible.
+  float sealShift=((captain?.45:.33)-opening)*lip.z*(seal+speaking)*wet;
+  p.y+=scale*sealShift;
+  p+=down*scale*offset*(margin<0.?wet:1.);
   p.z-=2.25*k*press*bell(margin/10.);
   float purse=wet*bell(lip.y*.81);
   float rounding=.31*lips.z+.69*shaping.x;
-  // In the bay the opening is foreshortened. Gather the modiolus on
-  // either side of the lip ring as the centre rolls forward on O and W.
-  float roundVowel=captain ? 0. : smoothstep(.26,.8,lips.z)*smoothstep(.02,.21,lips.x);
+  // The closer view already gets lateral travel from the forward roll
+  // of the lips. Don't apply the full displacement again in-plane.
+  float roundVowel=(captain?.48:1.)*smoothstep(.26,.8,lips.z)*smoothstep(.02,.21,lips.x);
   p+=front*k*purse*(6.1*shaping.y+4.1*rounding-2.2*shaping.z+3.2*roundVowel);
-  p.x+=k*purse*lip.y*(8.1*lips.y-9.5*rounding+2.7*shaping.w-6.8*roundVowel);
+  float stretch=7.1*lips.y-8.4*rounding+2.7*shaping.w-4.1*roundVowel;
+  p.xy+=lateral*k*purse*lip.y*stretch*(captain?1.:.66);
   p.z-=3.1*k*opening*dental*wet*open*smoothstep(.07,.24,lips.x);
-  p.y-=corner*k*9.3*(lips.w+.45*lip.y*tissue.z);
+  // Keep the corners supported by the cheeks as the centre drops.
+  // A rounded vowel releases the corner pull even in a tense smile.
+  float draw=lips.w+.45*lip.y*tissue.z;
+  float dropCorner=3.4*mandible.x*(1.-lips.y)*(1.-rounding);
+  float mobile=corner*smoothstep(-16.,0.,margin);
+  p-=down*k*9.3*draw*(corner-.73*mobile*rounding);
+  p+=down*mobile*k*(dropCorner-2.6*tissue.w);
+  p.xy+=lateral*mobile*k*lip.y*(1.8*tissue.w-1.6*rounding);
   float cheek=bell((abs(lip.y)-1.21)/.74)*bell((margin+29.)/32.);
-  float liftCheek=lips.w+.19*lips.y+action.z;
-  p.y-=5.2*k*liftCheek*cheek;
+  float pad=smoothstep(1.,1.47,abs(lip.y));
+  float liftCheek=lips.w+mix(.19*lips.y,.31*tissue.w,pad)+action.z;
+  p-=mix(vec3(0.,1.,0.),down,pad)*5.2*k*liftCheek*cheek;
   p.z+=3.9*k*liftCheek*cheek;
   p.y-=corner*action.z*6.;
   p.z+=corner*action.z*2.9;
-  p=mix(upperFace,p,speech);
+  p=mix(upperFace,p,speech*weights.y);
+  if (band==3.) {
+    // Invert projection before applying the skull pose. The upper teeth
+    // now stay fixed even when the corners stretch or the lips purse.
+    vec2 center=captain ? vec2(373.5,369.) : vec2(423.5,308.8);
+    vec2 local=focus+(p.xy-focus)/(1.-p.z/lens)-center;
+    dentalRay=vec3(dot(local,lateral)*(captain?1.09:1.71),dot(local,down.xy)/k,clearance*open);
+  }
 
-  projectPoint((skull*vec4(p,1.)).xyz,1.);
+  projectPoint(mix((chestBone*bind).xyz,(skull*vec4(p,1.)).xyz,weights.x),1.);
 }`;
 
 export const receiverFragment = `#version 300 es
@@ -268,11 +314,12 @@ uniform vec2 resolution;
 uniform float time;
 uniform vec4 eyes;
 uniform vec4 action;
-in vec2 st;
+centroid in vec2 st;
+in vec2 texturePoint;
 in vec3 world;
 in vec3 neutral;
-in vec4 expression;
-in vec2 crease;
+centroid in vec4 expression;
+centroid in vec2 crease;
 in vec2 upperLid;
 in float coverage;
 flat in float layer;
@@ -281,7 +328,8 @@ flat in float surface;
 out vec4 color;
 
 in float lipPosition;
-in float oralEdge;
+centroid in float oralEdge;
+centroid in vec3 dentalRay;
 float bell(float x) { return exp2(-x*x); }
 uniform vec3 posture;
 ${speechControls}
@@ -334,16 +382,82 @@ float lightPool(vec2 q,vec2 radius) {
 // Restore material revealed by movement in a closer depth interval.
 vec3 underlay(vec3 image,vec4 field) {
   if (field.g<=0.) return image;
-  vec2 offset=field.ba*255.-128.;
+  // Continue Mara's cheek behind the pickup in rest coordinates. Nearest
+  // visible pixels below the boom belong to the neck or the black collar.
+  // Sample skin along the cheek tangent so its grain moves with the jaw.
+  if (phase>.5 && layer==1. && st.x>348. && st.x<405. && st.y>328. && st.y<359.) {
+    float line=343.+.13*(st.x-370.);
+    float edge=st.y-line;
+    // Behind the rounded tip the nearest skin lies *beside* the grille.
+    // Keep the highlight and shadow continuous into the visible chin.
+    vec3 cheek=atlas(vec2(st.x+4.,line-11.-.46*(edge+9.)));
+    vec3 chin=atlas(vec2(402.+.6*(400.-st.x),st.y));
+    float falloff=smoothstep(-10.,11.,edge);
+    vec3 skin=mix(cheek*(.98-.26*falloff),chin,smoothstep(385.,399.,st.x));
+    return mix(image,skin,field.g*(1.-smoothstep(399.,403.,st.x)));
+  }
+  // Pick a single valid donor. Interpolating the offsets on either
+  // side of a finger can point straight back into the hidden hand.
+  ivec3 cell=clamp(ivec3(st,layer),ivec3(0),textureSize(bindings,0)-1);
+  vec2 offset=texelFetch(bindings,cell,0).ba*255.-128.;
   float d=length(offset);
-  vec2 sampleAt=st+offset*(1.+1.45/max(d,1.));
+  // A zero vector in a fully covered area means no donor was in
+  // range. Do not fall through to the original photograph of the head.
+  if (d<.5) return field.g>.99 ? vec3(.041,.026,.023) : image;
+  vec2 sampleAt=st+offset;
+  // The throat is extended vertically. Filter along the rim and into
+  // clean skin below it, so that neither pores nor the shadow at the
+  // edge of the chin stretch into vertical streaks as the head lifts.
+  vec2 throat=phase<.5 ? vec2(${surfaces('signal').throat}) : vec2(${surfaces('blackout').throat});
+  if (layer==0. && st.x>=throat.x && st.x<throat.y && abs(offset.x)<.5 && offset.y>0.) {
+    float spread=smoothstep(0.,11.,d);
+    sampleAt.y+=spread*2.;
+    vec2 uv=vec2((sampleAt.x+752.)/1672.,1.-sampleAt.y/941.);
+    vec2 radius=vec2(3.5*spread/1672.,0.);
+    vec3 centre=textureLod(plate,uv,.55+1.45*spread).rgb;
+    vec3 sides=textureLod(plate,uv+radius,2.).rgb+textureLod(plate,uv-radius,2.).rgb;
+    vec3 shadow=mix(centre,.5*sides,.6*spread)*(1.-.32*smoothstep(0.,21.,d));
+    return mix(image,shadow,field.g);
+  }
   vec2 uv=(sampleAt+vec2(752.,0.))/vec2(1672.,941.);
   vec3 fabric=textureLod(plate,vec2(uv.x,1.-uv.y),min(1.3,d*.105)).rgb;
   return mix(image,fabric,field.g);
 }
 
 void main(){
+  if (surface==7.) {
+    // The pickup is opaque, with its own volume and a metal ferrule.
+    // Its specular highlights are in the room, independent of the skin.
+    vec3 normal=normalize(cross(dFdy(world),dFdx(world)));
+    if (normal.z<0.) normal=-normal;
+    vec3 key=normalize(vec3(.72,-.73,.38));
+    vec3 halfWay=normalize(key+vec3(0.,0.,1.));
+    float spec=pow(max(0.,dot(normal,halfWay)),32.);
+    float rim=pow(max(0.,dot(normal,normalize(vec3(-.47,-.82,.33)))),5.);
+    float metal=bell((expression.x-1.)*2.);
+    float grille=smoothstep(2.05,3.,expression.x)*(.55+.45*sin(12.*expression.y));
+    vec3 rubber=vec3(.035,.044,.047)*(.71+.53*normal.z+.78*metal);
+    color=vec4((rubber+vec3(.055,.098,.12)*rim+vec3(.55,.42,.31)*spec)*(1.-.43*grille),1.);
+    return;
+  }
   vec4 field=texture(bindings,vec3(st/vec2(${width}.,${height}.),layer));
+  vec4 material=texture(bindings,vec3(st/vec2(${width}.,${height}.),
+    float(textureSize(bindings,0).z-1)));
+  if (surface==8.) {
+    float alpha=material.b;
+    if (alpha<.003) discard;
+    vec2 uv=vec2((st.x+752.)/1672.,1.-max(.5,st.y)/941.);
+    vec3 hair=underlay(texture(plate,uv,-.18).rgb,field);
+    hair=mix(hair,vec3(.042,.034,.03),material.g);
+    hair=fibres(hair,st);
+    color=vec4(hair*alpha,alpha);
+    return;
+  }
+  // The camera flips Y. A reversed triangle is the underside of
+  // the head, which has no independent colour in this camera. Never
+  // project the visible chin a second time onto that winding.
+  if (layer==1. && surface<7. && (gl_FrontFacing || material.a>.5)) discard;
+  if (surface==9. && material.g<.5) discard;
   float weight=field.r*max(coverage,field.g);
   // The foreground desk is fixed to the camera. It occludes the
   // moving cuff and its underlay along the same soft, sloping edge.
@@ -352,27 +466,61 @@ void main(){
     float edge=691.+.044*(screen.x-552.);
     weight*=1.-smoothstep(edge-13.,edge+2.,screen.y);
   }
-  // Reserve a strip of the hair texture beyond the top of the frame.
-  // The mapping is fixed in the bind pose, even on a deep nod.
-  vec2 source=st;
-  if (phase<.5 && layer==1.) source.y+=14.*(1.-smoothstep(-14.,93.,st.y));
+  // Coverage needs an interior sample. Use pixel centres for colour
+  // derivatives so multisample coverage cannot switch the mip level.
+  vec2 source=texturePoint;
   vec2 uv=(source+vec2(752.,0.))/vec2(1672.,941.);
   uv.y=1.-uv.y;
   vec3 image=texture(plate,clamp(uv,0.,.9994),-.26).rgb;
   vec3 detail=image-textureLod(plate,clamp(uv,0.,.998),1.16).rgb;
   float sharp=smoothstep(1180.,2800.,resolution.x);
   image+=clamp(detail*(.14+.23*sharp),-.049,.049);
-  vec3 n=normalize(cross(dFdx(world),dFdy(world)));
-  vec3 base=normalize(cross(dFdx(neutral),dFdy(neutral)));
-  if (weight<.001) discard;
+  vec3 n=normalize(cross(dFdy(world),dFdx(world))+vec3(0.,0.,.00001));
+  vec3 base=normalize(cross(dFdy(neutral),dFdx(neutral))+vec3(0.,0.,.00001));
+  if (weight<.001 && !(layer==0. && st.y<315.)) discard;
   vec3 sun=phase<.5 ? normalize(vec3(windowSun-(focus+vec2(752.,0.)),-lens)) :
                       normalize(vec3(.83,-.5,.32));
   vec3 monitor=normalize(vec3(-.88,.06,.41));
   float cold=dot(n-base,monitor), warm=dot(n-base,sun);
   vec3 delta=vec3(.16,.51,.85)*cold+vec3(.9,.57,.25)*warm;
   float skinLight=smoothstep(95.,196.,st.y);
-  image*=1.+clamp(delta,-.18,.18)*mix(.17,1.,skinLight);
+  image*=1.+clamp(delta,-.14,.14)*mix(.17,1.,skinLight);
   image=underlay(image,field);
+  if (layer==1. && surface<7.) {
+    // Preserve the helix and the temple. Only areas actually behind
+    // the hair or receiver lie in contact shadow. Never borrow screen
+    // colour from the window or the pilot light for the hidden scalp.
+    vec3 shadow=phase<.5 ? vec3(.106,.068,.053) : vec3(.072,.038,.024);
+    image=mix(image,shadow,max(material.r,material.g));
+  }
+  if (layer==0. && st.y<315.) {
+    // Extend the defocused cabin behind the full crown. Feather outside
+    // the source silhouette so a nod can't expose a second painted bun.
+    bool bridge=phase<.5;
+    float left=bridge?113.:147., right=bridge?688.:538.;
+    float extent=smoothstep(left-56.,left,st.x)*(1.-smoothstep(right,right+58.,st.x));
+    float top=bridge?214.:207.;
+    float transition=1.-smoothstep(top,top+66.,st.y);
+    float fade=extent*transition;
+    vec3 l=textureLod(plate,vec2((left+723.)/1672.,uv.y),5.).rgb;
+    vec3 r=textureLod(plate,vec2((right+788.)/1672.,uv.y),5.).rgb;
+    vec3 background=mix(l,r,smoothstep(left,right,st.x));
+    if (bridge) background=mix(background,vec3(.092,.088,.082),.48);
+    // The former outline is a hole in the torso. Blend continuously
+    // across it, even where the previous head was fully opaque.
+    float backdrop=phase<.5 ? 1.-smoothstep(220.,265.,st.x) : 0.;
+    float feather=max(fade,backdrop*extent*(1.-smoothstep(254.,312.,st.y)));
+    image=mix(image,background,feather);
+    weight=mix(weight,extent,feather);
+  }
+  if (layer==1. && surface<7. && surface!=1. && surface!=3.) {
+    float scale=phase<.5 ? 1. : .69;
+    vec2 at=(st-(phase<.5 ? vec2(377.,249.) : vec2(403.,238.)))/scale;
+    vec2 region=at/vec2(146.,185.);
+    float face=1.-smoothstep(.8,1.13,length(region));
+    image=complexion(image,at,vec2(lipPosition,oralEdge/scale),face,n);
+    image=fibres(image,source);
+  }
   if(surface==1.) {
     bool captain=phase<.5;
     bool left=st.x<(captain?334.:403.);
@@ -383,7 +531,7 @@ void main(){
     // In engineering the plate looks up past the camera. The two
     // instruments sit below her hands, well below that starting ray.
     float pitch=eyes.y*(.56+.16*max(0.,eyes.y));
-    if (!captain) pitch+=.07+.08*max(0.,eyes.y);
+    if (!captain) pitch=.04+.80*pitch+.16*smoothstep(.38,.94,eyes.y);
     vec2 travel=iris.zw*vec2(.63*eyes.x,pitch);
     image=eyeSurface(image,iris,lamp,travel,expression.y,expression.z,expression.w);
     image*=1.-.55*smoothstep(.55,1.,expression.w);
@@ -407,12 +555,8 @@ void main(){
     if (speaking>0.) {
       // The same aperture in the common dental frame for both views.
       float u = lipPosition, v = expression.y;
-      float open = lipSpan(u);
-      float span = lips.x*open*23.;
-      float x = u*(55.+7.1*lips.y-11.5*lips.z);
-      float y = span*v-(3.8*lips.x+5.1*tissue.x-1.8*tissue.y)*open;
-      vec3 light=phase<.5 ? vec3(.65,.63,.61) : vec3(.87,.80,.77);
-      image=mix(image,cavity(u,v,vec3(x,y,span))*light,speaking);
+      vec3 light=phase<.5 ? vec3(.75,.71,.66) : vec3(.91,.85,.80);
+      image=mix(image,cavity(u,v,dentalRay)*light,speaking);
     }
   }
   vec3 emission=vec3(0.);

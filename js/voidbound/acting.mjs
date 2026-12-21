@@ -4,21 +4,16 @@ function pose(gazeX, gazeY, turn, nod, brow, smile, lean = 0, expression = {}) {
   return { gazeX, gazeY, turn, nod, brow, smile, lean, arch:0, tilt:0, asymmetry:0, squint:0, ...expression };
 }
 
-// The solver also reports lip spread on a wide vowel as a smile. Fade
-// that contribution out as the actor starts to frown, without a jump
-// in the lip corners when the expression passes through neutral.
-export function speakingSmile(intent, pull, weight) {
-  const restraint = pull > 0 ? ease(-intent / .12) : 0;
-  return intent + weight * pull * (.46 - .38 * restraint);
-}
-
 const rest = pose(0, 0, 0, 0, 0, 0);
-const explain = pose(-.12, .06, -.04, .03, .12, .04);
-const insist = pose(-.06, .02, -.09, .14, -.21, -.12, .1, { squint:.21, arch:-.16 });
-const reassure = pose(-.09, .12, .02, .09, .14, .24, .12, { squint:.12, asymmetry:.13 });
+// The interviewer is at the lens. Pick slightly different points on
+// their face when the thought changes. Instrument marks stay in cabin space.
+export const listenerMark = { gazeX:-.26, gazeY:.14 };
+const explain = pose(-.24, .14, -.04, .03, .12, .04);
+const insist = pose(-.29, .11, -.09, .14, -.21, -.12, .1, { squint:.21, arch:-.16 });
+const reassure = pose(-.23, .17, .02, .09, .14, .24, .12, { squint:.12, asymmetry:.13 });
 const question = pose(.13, -.03, .10, -.06, .28, -.06, .1, { tilt:.26, squint:-.16 });
 const alarm = pose(-.18, -.12, -.03, -.13, .42, -.28, -.68, { squint:-.42, arch:.16 });
-const warning = pose(-.03, .09, -.06, .07, -.28, -.21, .08, { squint:.14, arch:-.15 });
+const warning = pose(-.24, .12, -.06, .07, -.28, -.21, .08, { squint:.14, arch:-.15 });
 const exhausted = pose(-.26, .46, -.08, .25, -.16, -.16, .56, { squint:.29, tilt:-.17 });
 
 // The rail indicators are below the engineer's left hand. The second
@@ -38,7 +33,7 @@ const hope = pose(-.03, -.09, -.02, -.10, .25, .16);
 // Sophia is photographed in three-quarter view looking up into the room.
 // Keep the same lens target as she recalls the night and leans closer.
 // These are actor coordinates, before the entire shot is mirrored.
-const address = pose(-.60, .49, -.21, .065, .06, .10);
+const address = pose(-.60, .49, -.21, .065, .06, .17, 0, { asymmetry:.04 });
 const recall = pose(-.69, .53, -.14, .13, .08, .29, -.21, { squint:.09, asymmetry:.11 });
 const welcome = pose(-.57, .47, -.18, .085, .16, .37, .13, { squint:.09, asymmetry:.12 });
 const skyward = pose(.09, -.32, .035, -.105, .32, .23, .03, { squint:-.16 });
@@ -55,7 +50,7 @@ const wonder = pose(.44, -.21, .18, -.17, .37, .32, .03, { squint:-.23, tilt:.11
 const tender = pose(-.31, .43, -.15, .15, .15, .31, .15, { squint:.17, arch:.19, asymmetry:.11 });
 const uncertain = pose(-.29, .12, -.09, .09, -.08, -.16, .39, { arch:.27, tilt:-.14 });
 const confide = pose(-.29, .12, -.09, .075, .19, .07, .48);
-const eyeContact = pose(-.27, .086, -.08, .015, .03, -.03);
+const eyeContact = pose(listenerMark.gazeX, listenerMark.gazeY, -.08, .015, .03, -.03);
 const resolve = pose(-.25, .08, -.10, .115, -.11, -.14);
 
 // The flight controls are below the lens. The pilot has the clock
@@ -105,6 +100,10 @@ const opening = {
   'shipyard-3': take([curious, ['scared', apprehensive, -.23], ['dim', concern], ['built', address],
     ['go', discovery]], intent, composed),
   'shipyard-4': take([discovery, ['lunar', recall], ['named', delighted]], composed, fond),
+  // Hold the lens while each listener appears on the other side.
+  'preface-0': take([address, ['father', recall], ['concerned', concern]], fond, uneasy),
+  'preface-1': take([address, ['shown', awe], ['paradise', welcome]], composed, fond),
+  'preface-2': take([address, ['aliens', study], ['curious', curious], ['meet', welcome]], intent, fond),
   'preface-3': take([welcome, ['possible', curious], ['you', delighted]], fond, composed),
   'preface-4': take([delighted, ['controls', address], ['barrier', concern]], composed, determined),
   // Mara calls the architect away from the console to the sunrise.
@@ -122,11 +121,13 @@ const opening = {
   'crossing-2': take([eyeContact, ['seconds', controls], ['jumping', flightClock]], determined, focused),
   'crossing-3': take([flightClock, ['twelve', overdue]], focused, uneasy),
   'crossing-4': take([overdue, ['rock', alarm]], uneasy, shaken),
-  'arrival-dark-1': take([windowView, ['star', question]], uneasy, intent),
+  'arrival-dark-1': take([windowView, ['where', question]], uneasy, intent),
+  'arrival-dark-2': take([controls, ['orbit', readLog], ['above', windowView], ['something', disbelief]], focused, uneasy),
   // Sophia watches the light through the window while it counts, and
   // turns to her father only when she can say what it is doing.
-  'arrival-dark-2': take([windowView, ['wait', disbelief], ['next', windowView]], focused, intent),
-  'arrival-dark-3': take([windowView, ['we', promise], ['here', relief], ['but', danger, -.14]], intent, uneasy),
+  'arrival-dark-3': take([windowView, ['prime', question], ['star', windowView]], focused, intent),
+  'arrival-dark-4': take([windowView, ['wait', disbelief], ['next', windowView]], focused, intent),
+  'arrival-dark-5': take([windowView, ['we', promise], ['here', relief], ['but', danger, -.14]], intent, uneasy),
 
   // The captain checks the backup as Mara traces the fault.
   'air-loss-0': take([panel, ['breaker', checkFault], ['oxygen', radio]], uneasy, focused),
@@ -165,6 +166,7 @@ const performances = {
 
   // Dead Air. Mara checks the supplies, Minho remembers the darkened deck.
   'intro-0-engineer': [panel, ['drill', remember], ['different', question]],
+  coast: [panel, ['ten', readLog], ['stops', alarm], ['controller', eyeContact], ['rail', warning]],
   outage: [warning, ['rail', checkFault], ['stayed', compare], ['host', explain], ['we', eyeContact], ['deploy', hope]],
   drill: [explain, ['second', compare], ['never', regret], ['shared', warning]],
   wiring: [panel, ['independent', readLog], ['same', reassure]],
@@ -244,9 +246,11 @@ const inflections = {
   'distress-1': [['half', soften], ['what', concede]],
   'crossing-0': [['out', soften]],
   'crossing-2': [['jumping', underline]],
-  'arrival-dark-1': [['star', challenge]],
-  'arrival-dark-2': [['wait', realise], ['eleven', underline]],
-  'arrival-dark-3': [['finally', realise]],
+  'arrival-dark-1': [['where', challenge]],
+  'arrival-dark-2': [['four', underline], ['something', realise]],
+  'arrival-dark-3': [['prime', realise]],
+  'arrival-dark-4': [['wait', realise], ['eleven', underline]],
+  'arrival-dark-5': [['finally', realise]],
   'charter-0': [['fans', catchBreath]],
   'air-loss-0': [['oxygen', underline]],
   'air-loss-1': [['backup', realise]],
@@ -275,6 +279,7 @@ const inflections = {
   home: [['look', soften], ['second', realise]],
 
   'intro-0-engineer': [['different', challenge]],
+  coast: [['ten', underline], ['stops', catchBreath], ['controller', underline]],
   outage: [['stopped', underline], ['live', realise], ['deploy', soften]],
   drill: [['never', concede], ['fails', underline]],
   wiring: [['independent', underline], ['same', soften]],
@@ -333,7 +338,7 @@ function inflect(result, clip, seconds, starts) {
 // Start at the listener, look once at the source of the answer and come
 // back to the listener. A personal question can hold the eyes down instead.
 const listenFor = {
-  outage: checkFault, drill: regret, wiring: compare, deck: remember,
+  coast: panel, outage: checkFault, drill: regret, wiring: compare, deck: remember,
   'air-need': resolve, budget: readLog, beacon: listen, clock: flightClock,
   deadline: resolve, queue: panel, timings: readLog, archive: regret,
   orders: readLog, 'lost-ack': search, intent: disbelief, arrival: readLog,
@@ -354,8 +359,8 @@ export function listeningPose(person, reply, progress, duration = 1.8) {
   const head = ease((progress-start-.045)/.2)*(privateThought ? 1 : 1-ease((progress-.8)/.28));
   const beat = ease((progress-start+.08)/.16)*(1-ease((progress-.66)/.32));
   const acknowledgement = privateThought ? 0 : ease((progress-.63)/.11)*(1-ease((progress-.74)/.23));
-  const look = person === 'captain' ? -.22 : -.26;
-  const answer = pose(look+eyes*(target.gazeX-look), .09+eyes*(target.gazeY-.09),
+  const { gazeX:look, gazeY:down } = listenerMark;
+  const answer = pose(look+eyes*(target.gazeX-look), down+eyes*(target.gazeY-down),
     -.07+head*(target.turn+.07), target.nod*head+(checking ? .042 : .09)*acknowledgement,
     .08+beat*(target.brow-.06), -.045+beat*target.smile*(privateThought ? .24 : .44));
   answer.arch = privateThought ? .21*beat : -.08*beat;

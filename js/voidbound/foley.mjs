@@ -1,6 +1,6 @@
 import { recordingRevision } from './interviewer.mjs';
 import { dims } from './count.mjs';
-import { jumpStart } from './flight-clock.mjs';
+import { collapseStart, fieldOff, hullStrike, jumpStart } from './flight-clock.mjs';
 import { timing } from './edit.mjs';
 import { prologue } from './narrative.mjs';
 import { openingAudio } from './opening-cues.mjs';
@@ -35,12 +35,13 @@ export const soundCaptions = {
   distress: [[openingAudio.distress.starts[1]-.94,openingAudio.distress.starts[1]+.2,'Radio crackles']],
   crossing: [
     [jumpStart,jumpStart+3.62,'Jump drive surges'],
-    [openingAudio.crossing.starts[4]-.45,openingAudio.crossing.starts[4]+.2,'Rock hits the hull'],
-    [openingAudio.crossing.duration,openingAudio.crossing.duration+1.56,'Drive cuts out'],
+    [collapseStart,fieldOff,'Drive cuts out'],
+    [hullStrike,openingAudio.crossing.starts[4]+.2,'Rock hits the hull'],
+    [openingAudio.crossing.duration,openingAudio.crossing.duration+1.35,'Hull groans'],
   ],
   // The fans wind down in the shot's opening silence, before Mara calls.
-  charter: [[-2.6,-.1,'Fans wind down']],
-  'air-loss': [[-1.10,-.07,'Electrical sparks crackle']],
+  charter: [[.12 - timing('charter').lead/1000,-.05,'Fans wind down']],
+  'air-loss': [[-timing('air-loss').lead/1000,-.07,'Electrical sparks crackle']],
 };
 
 const times = ['once', 'twice', 'three times', 'four times', 'five times', 'six times',

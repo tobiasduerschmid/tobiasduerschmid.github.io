@@ -19,7 +19,7 @@ for (const shot of selection) if (!Object.hasOwn(moments,shot)) throw new Error(
 
 await mkdir(directory, { recursive: true });
 const browser = await chromium.launch({ args: process.platform === 'darwin'
-  ? ['--enable-gpu', '--use-angle=metal'] : ['--enable-unsafe-swiftshader'] });
+  ? ['--mute-audio','--enable-gpu', '--use-angle=metal'] : ['--mute-audio','--enable-unsafe-swiftshader'] });
 try {
   const page = await browser.newPage({ reducedMotion: 'reduce', viewport: { width: 1920, height: 1080 } });
   await page.goto(new URL('/games/stargazer/', site).href);
@@ -27,6 +27,10 @@ try {
     const { createVista } = await import('/js/voidbound/vista.mjs');
     const film = createVista(() => {}, 3840);
     window.captureStill = async (shot, time, windowOnly = false) => {
+      if (shot==='signal' || shot==='blackout') {
+        const { prepareCharacterMaps } = await import('/js/voidbound/character-material.mjs');
+        if ((await prepareCharacterMaps()).includes(null)) throw new Error('Missing crew detail texture');
+      }
       // The sky and the 4K film use separate contexts. Read only the
       // canvas mounted by this capture, including shots after the bridge.
       const stage = document.createElement('div');

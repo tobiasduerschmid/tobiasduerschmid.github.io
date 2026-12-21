@@ -4,10 +4,11 @@ import { playable } from './meta-performance.mjs';
 import { openingAudio } from './opening-cues.mjs';
 import { openingSources } from './opening-sources.mjs';
 import { openingPerformances } from './speech-cues.mjs';
-import { accentTimes, direction, speakingSmile, subtext } from './acting.mjs';
+import { direction, listenerMark } from './acting.mjs';
+import { planLine, speakCloseup } from './delivery.mjs';
 import { speakingEyes, watchListener } from './attention.mjs';
 import { lidFollow } from './eye-motion.mjs';
-import { articulation, solvedPose, speechPauses } from './articulation.mjs';
+import { articulation } from './articulation.mjs';
 
 function ease(x) {
   const t = Math.min(1, Math.max(0, x));
@@ -106,7 +107,9 @@ function listeners(shot) {
       const window = mark.person === 'pilot' ? ease((t-at+.17)/.13) : 0;
       const panel = mark.person === 'pilot' ? 1-ease(t/.12) : 0;
       const colleague = mark.person === 'engineer' ? ease((t-at+.11)/.1)-ease((t-at-1.17)/.15) : 0;
-      return { look:-.09+.43*window+.37*colleague, down:.035+.4*panel-.24*window };
+      const { gazeX:x, gazeY:y } = listenerMark;
+      return { look:x+(.34-x)*window+(.28-x)*colleague,
+        down:y+(.435-y)*panel-(.205+y)*window };
     };
     const eyes = watchListener(mark.person,i,focus,[mark.reaction-mark.start,at]);
     // Sophia owns the left corner. Everyone she introduces shares the right.
@@ -123,11 +126,11 @@ export function coverage(shot, tracks = new Map()) {
 
 // The primary camera cuts to each listener. The portrait overlay keeps
 // Sophia's narration continuous in the opposite corner through the cuts.
-export function portraitCuts(shot, tracks = new Map()) {
-  return compose(shot,tracks,true);
+export function portraitCuts(shot, tracks = new Map(), settings) {
+  return compose(shot,tracks,true,settings);
 }
 
-function compose(shot,tracks,includeNarrator) {
+function compose(shot,tracks,includeNarrator,settings) {
   if (!matchesCut(shot)) return [];
   const { starts } = openingAudio[shot.id];
   const rollCall = listeners(shot);
@@ -139,7 +142,7 @@ function compose(shot,tracks,includeNarrator) {
     const end = lineEnd(shot,i);
     // Stay on Sophia watching the light between her counts. Leave the
     // mouth at rest in the gap.
-    const holdReaction = !!shot.count;
+    const holdReaction = !!shot.count && person === 'hana';
     const previous = holdReaction ? findLast(cuts, cut => cut.person === person) : cuts.at(-1);
     // The private answer and the public command share a recording,
     // but the camera leaves Minho's console between them.
@@ -162,8 +165,7 @@ function compose(shot,tracks,includeNarrator) {
       const clip = shot.id+'-'+i;
       const track = tracks.get(clip);
       const start = starts[i], end = lineEnd(shot,i);
-      return { clip, track, start, end, narration:shot.lines[i].narration, pauses:speechPauses(clip,start,end),
-        accents:accentTimes(clip, openingPerformances[clip]?.[1]) };
+      return planLine({ clip, track, start, end, narration:shot.lines[i].narration },settings?.[clip]);
     });
     cut.breaths = breathMarks(cut);
     cut.eyes = speakingEyes(cut.person,cut.lines,time => intent(shot,cut,time));
@@ -183,63 +185,6 @@ function breathMarks(cut) {
     }
   }
   return marks;
-}
-
-// Hold a reaction beyond the accented syllable, including the silence
-// before a reply. The marks are relative to the recorded word onsets.
-function reaction(pose, clip, seconds, marks) {
-  const after = (word, offset, span) => Number.isFinite(marks[word])
-    ? ease((seconds-marks[word]/100-offset)/span) : 0;
-  if (clip === 'lost-0') {
-    // This memory begins fondly. She is serious by the end of it.
-    const change = after('changed',-.24,.83);
-    pose.smile -= .24*change;
-    pose.inner += .32*change;
-    pose.press += .22*change;
-  } else if (clip === 'shipyard-3') {
-    const fear = after('scared',-.24,.5)-after('built',-.29,.71);
-    // Hold the worry in the inner brows as she steadies her voice.
-    // The head straightens before the resolve in “we built”.
-    pose.inner += .54*fear;
-    pose.squint -= .11*fear;
-    pose.incline -= .51*fear;
-    pose.press += .20*fear;
-  } else if (clip === 'distress-1') {
-    // Half a lifetime of watching softens her, then the open question worries her.
-    pose.smile += .09*(after('half',-.05,.6)-after('not',-.1,.56));
-    pose.inner += .13*after('what',-.08,.55);
-  } else if (clip === 'crossing-0') {
-    const answer = after("let's",.08,.46);
-    pose.incline -= .33*answer;
-    pose.smile += .13*answer;
-    pose.lean += .31*after('out',-.11,.57);
-  } else if (clip === 'arrival-dark-3') {
-    // The count has come out right. Hold the breath through “eleven”
-    // and let it go only once she can tell her father.
-    // Her eyes return to the window as the distance sinks in.
-    const release = after('finally',-.11,.73)-after('but',-.18,.48);
-    pose.smile += .12*release;
-    pose.inner += .23*release;
-    pose.press *= 1.-release;
-    pose.lean -= .33*release;
-  } else if (clip === 'air-loss-2') {
-    const doubt = after('yesterday',-.21,.66);
-    pose.inner += .17*doubt;
-    pose.press += .23*after('myself',.09,.41);
-  }
-}
-
-function expression(id, i, time) {
-  const clip = id+'-'+i;
-  const { starts, duration } = openingAudio[id];
-  const keys = openingPerformances[clip]?.[1];
-  const t = time - starts[i];
-  const pose = {
-    ...direction(clip, t, (starts[i+1] ?? duration)-starts[i], keys),
-    ...subtext(clip, t, keys),
-  };
-  if (keys) reaction(pose,clip,t,keys);
-  return pose;
 }
 
 function posture(shot, cut, time, pose) {
@@ -266,37 +211,15 @@ function posture(shot, cut, time, pose) {
   };
 }
 
-// The solver often begins mid-vowel and ends with a relaxed, open jaw.
-// Prepare the lips just ahead of the sound and release them into the pause.
-// Use time on the recording throughout, including after seeking or replay.
-function speak(face, line, time) {
-  const { clip, start, end, track } = line;
-  const t = time-start;
-  const weight = ease((t+.09)/.14)*ease((end-time)/.11);
-  const solved = track && weight ? solvedPose(track,t) : null;
-  const mouth = articulation(clip,t,.8,solved,end-start);
-  for (const key in mouth) face[key] = weight*mouth[key];
-  if (!solved) return;
-
-  // Keep the authored emotion. The audio model's raised brow at rest
-  // would otherwise make even a quiet line sound like a question.
-  const expression = ease((t+.09)/.32)*ease((end-time)/.29);
-  face.brow += expression*.43*(solved.brow-.35);
-  face.arch += expression*.55*solved.arch;
-  face.tilt += expression*.62*solved.tilt;
-  face.squint += expression*.57*solved.squint;
-  face.smile = speakingSmile(face.smile, solved.smile, expression);
-  face.asymmetry += expression*solved.asymmetry;
-}
-
 function intent(shot, cut, time) {
   const index = Math.max(0, findLastIndex(cut.lines,line => time >= line.start));
   const next = cut.lines[index+1];
-  const pose = expression(shot.id, cut.indices[index], time);
+  const pose = cut.lines[index].intent(time);
   if (next) {
     const following = cut.indices[index+1];
-    const target = expression(shot.id, following, next.start);
     const pause = Math.max(.01,shot.lines[following].pause);
+    if (time<=next.start-Math.max(.38,pause)) return pose;
+    const target = next.intent(next.start);
     const handoff = span => ease(1+(time-next.start)/span);
     const mix = handoff(pause);
     // A returning brow takes longer than the shortest edit between two
@@ -341,13 +264,17 @@ function listeningFace(cut, time) {
     breath:.46+.12*Math.sin(elapsed*1.31) };
 }
 
+function speakingLine(cut,time) {
+  return findLast(cut.lines,item => time >= item.start-.09) ?? cut.lines[0];
+}
+
 export function performanceAt(shot, cut, time) {
   if (cut.listening) return listeningFace(cut, time);
   const pose = intent(shot,cut,time);
-  const face = { ...pose, ...posture(shot,cut,time,pose), ...cut.eyes(time) };
-  const line = findLast(cut.lines,item => time >= item.start-.09) ?? cut.lines[0];
-  speak(face, line, time);
-  return face;
+  const line = speakingLine(cut,time);
+  const base = { ...pose, ...posture(shot,cut,time,pose), ...cut.eyes(time) };
+  return cut.person === 'hana' || cut.person === 'engineer' || line.clip === 'crossing-0'
+    ? speakCloseup(line,time,base) : line.speak(time,base);
 }
 
 // Cross the recording splice while holding the same head and eyeline.
@@ -366,7 +293,7 @@ export function privateReply(shot, cuts, time) {
 }
 
 // Mara stays in frame through the captain's replies. Carry the feeling
-// into the silence, but let speak() release the lips on the last sound.
+// into the silence and release the lips on the last sound.
 export function engineeringPose(shot, cuts, time) {
   const take = cuts.find(cut => cut.person === 'engineer' &&
     time > cut.start-.54 && time < cut.end+.62);

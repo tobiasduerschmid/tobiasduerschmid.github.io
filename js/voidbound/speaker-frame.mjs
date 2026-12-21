@@ -1,29 +1,47 @@
-// Use the same framing for the animated camera and the software player.
-// On a wide screen the subtitles leave room on both sides. Otherwise the
-// picture ends at the top of the captions, including when text is zoomed.
-export function speakerFloor(frame, caption) {
-  if (!frame.height) return 0;
-  const margin = Math.min(caption.left-frame.left,frame.right-caption.right);
-  if (frame.width > frame.height && margin >= frame.width*.21) return 1;
-  return Math.max(0,(caption.top-frame.top)/frame.height);
+const shoulder = .82;
+const insetRatio = .005;
+
+// Measure once at layout time. Normalised bounds let the GPU buffer and the
+// still player share the same camera even at different pixel densities.
+export function measureSpeakers(film, caption) {
+  const frame = film.getBoundingClientRect();
+  const copy = caption.getBoundingClientRect();
+  const { width, height } = frame;
+  if (!width || !height) return { floor:0, limit:0 };
+  const margin = Math.min(copy.left-frame.left,frame.right-copy.right)/width;
+  const beside = width > height && margin >= .21;
+  const room = beside ? height : Math.max(0,copy.top-frame.top);
+  const controls = film.parentElement.querySelector('.opening-tools');
+  const label = caption.parentElement.querySelector('.crew-name');
+  // Leave a two-line nameplate above the tallest listener. Reserve it for
+  // the entire shot so the faces never change scale between introductions.
+  const headroom = controls.getBoundingClientRect().bottom-frame.top
+    + (label ? 4.5*parseFloat(getComputedStyle(label).fontSize) : 0);
+  const available = Math.max(0,room-headroom)/(shoulder*width);
+  const layout = { floor:room/height, limit:Math.min(available,beside ? margin-insetRatio : .49) };
+  if (label) {
+    const { top } = speakerFrame(width,height,layout);
+    label.style.setProperty('--portrait-rise', (copy.top-frame.top-top)+'px');
+  }
+  return layout;
 }
 
 // Midpoints of the two eyes in each 724-unit portrait, before acting.
 // Meet Mara's eyeline by cropping a little more shoulder at the floor.
 const rollCallEyes = { captain:204, pilot:206, engineer:219 };
 
-export function speakerFrame(width, height, floor = 1, cut) {
+export function speakerFrame(width, height, { floor = 1, limit = 1 } = {}, cut) {
   // Crop into the shoulders at the edge of the frame. Leaving the entire
   // feathered texture visible against the sky makes it look suspended.
   const room = height*floor;
   const upright = width <= height;
-  const size = upright ? Math.min(.46*width,.48*room)
-    : Math.min(.215*width,.44*height,.56*room);
+  const size = upright ? Math.min(.49*width,.56*room,limit*width)
+    : Math.min(.25*width,.51*height,.62*room,limit*width);
   const eye = cut?.listening ? rollCallEyes[cut.person] : undefined;
   const drop = (rollCallEyes.engineer-(eye ?? rollCallEyes.engineer))/724;
-  const visible = size*(.82-drop);
+  const visible = size*(shoulder-drop);
   const top = room-visible;
-  return { top, size, visible, inset:width*.005, anchor:top+size*.91 };
+  return { top, size, visible, inset:width*insetRatio, anchor:top+size*.91 };
 }
 
 function ease(x) {

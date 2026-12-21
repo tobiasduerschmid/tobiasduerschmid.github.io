@@ -3,7 +3,7 @@ import { orbitShutter } from './scene-sun.mjs';
 import { timing, blackout } from './edit.mjs';
 import { soundCaptions } from './foley.mjs';
 import { transmissionVoice } from './sound.mjs';
-import { speakerFloor } from './speaker-frame.mjs';
+import { measureSpeakers } from './speaker-frame.mjs';
 import { filmLimit } from './render-budget.mjs';
 
 // The still player needs neither the GPU pipeline nor the software one.
@@ -72,7 +72,7 @@ let cameraOffset = 0;
 let fadeOut;
 let portraits;
 let portraitLoad;
-let portraitBottom = 1;
+let portraitLayout;
 let stills, loadingStills;
 
 // Software and reduced-motion playback share the actor cut list. Start
@@ -95,7 +95,8 @@ function release() {
 
 // A manual cut can interrupt a close-up or recorder clock. Keep
 // the foreground at its last spoken frame while the camera carries on.
-// On phones only the camera is cropped, so dissolve both layers as a group.
+// On phones only the camera is cropped. Keep the two layers separate so
+// we can retire an interrupted speaker before the new one appears.
 function heldPicture(camera) {
   if (!portraits || !narration || narration.remaining() <= 0 || !film.width || !film.height) return camera;
   const foreground = document.createElement('canvas');
@@ -148,8 +149,13 @@ function dissolve() {
     release();
     return;
   }
+  const duration = timing(shot.id).dissolve;
+  // A manual skip can move the same narrator to the opposite corner.
+  // Clear her old image while the outgoing scenery is still opaque.
+  hold.querySelector('canvas.flight')?.animate({ opacity: [1, 0] },
+    { duration: Math.min(180,duration*.15), easing:'ease-out', fill:'forwards' });
   fade = hold.animate({ opacity: [1, 0] },
-    { duration: timing(shot.id).dissolve, easing: 'ease-in-out', fill: 'forwards' });
+    { duration, easing: 'ease-in-out', fill: 'forwards' });
   fade.onfinish = event => {
     if (event.target === fade) release();
   };
@@ -200,12 +206,18 @@ function fit(canvas) {
   // The longest subtitle and wrapped controls set the space available
   // for each shot. Measure on layout changes, never on the speech clock.
   if (canvas === film && canvas.clientHeight) {
-    portraitBottom = speakerFloor(canvas.getBoundingClientRect(),caption.getBoundingClientRect());
+    portraitLayout = measureSpeakers(canvas,caption);
   }
   // Keep the background at full resolution. The transparent effects layer is fill-rate limited.
   const widthLimit = Math.min(filmLimit(),narrow.matches || shot?.scene === 'jump' && !portraits ? 1600
     : canvas === film && portraits ? Infinity : 1920);
-  const ratio = Math.min(window.devicePixelRatio, widthLimit / canvas.clientWidth, widthLimit * 9 / 16 / canvas.clientHeight);
+  // The portrait layer follows the screen, unlike the 16:9 space camera.
+  // Turn its pixel budget upright on phones so fine lashes and lip edges
+  // survive compositing without increasing the maximum buffer area.
+  const upright = canvas === film && portraits && canvas.clientHeight > canvas.clientWidth;
+  const across = upright ? canvas.clientHeight : canvas.clientWidth;
+  const down = upright ? canvas.clientWidth : canvas.clientHeight;
+  const ratio = Math.min(window.devicePixelRatio, widthLimit / across, widthLimit * 9 / 16 / down);
   const width = Math.round(canvas.clientWidth * ratio);
   const height = Math.round(canvas.clientHeight * ratio);
   if (canvas.width !== width || canvas.height !== height) {
@@ -325,7 +337,7 @@ function draw(now) {
       if (opening && narration && portraits) fit(canvas);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
     }
-    if (opening && narration && gpu) portraits?.(ctx,shot,voiceTime,portraitBottom,true);
+    if (opening && narration && gpu) portraits?.(ctx,shot,voiceTime,portraitLayout,true);
     if (!opening && gpu) drawTransmission(now, voice);
     if (opening && (gpu || fallback)) displayed = { scene, seconds, count, receiver };
     if (opening && gpu) dissolve();
@@ -334,7 +346,7 @@ function draw(now) {
     // can finish after the playback deadline, even during the first line.
     if (opening && narration && vista && !fallback && !portraitLoad) {
       portraitLoad = 'loading';
-      import('./closeup.mjs').then(module => module.createCloseups()).then(draw => { portraits = draw; })
+      import('./closeup.mjs').then(module => module.createCloseups(shot)).then(draw => { portraits = draw; })
         .catch(() => { /* The ship camera and captions can play without a portrait. */ })
         .finally(() => { portraitLoad = 'complete'; refresh(); });
     }
@@ -429,6 +441,7 @@ export function activateMotion() {
   document.addEventListener('visibilitychange', refresh);
   narrow.addEventListener('change', refresh);
   const resize = new ResizeObserver(refresh);
+  resize.observe(openingStage.querySelector('.opening-tools'));
   resize.observe(caption.parentElement);
   for (const canvas of frames.keys()) resize.observe(canvas);
   const observer = new MutationObserver(refresh);

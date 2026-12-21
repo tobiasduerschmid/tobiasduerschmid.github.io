@@ -1,6 +1,6 @@
 import {
   cameraBeta, frequencyRatio, particleRate, contact, cutoff, driveBeam, ignition, jumpApproach, jumpDistance, jumpTime, tunnelSpeed, tunnelTravel,
-  warpEntry, warpRadius, warpStretch,
+  emerged, fieldLoss, warpEntry, warpRadius, warpStretch,
 } from './flight-time.mjs';
 
 const rift = new Image();
@@ -190,6 +190,15 @@ function drive(ctx, x, y, angle, radius, time, power) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);
+  // The plate already contains a lit nozzle. Shade the throat as its
+  // electrical feed fails, or a bright core remains after the plume dies.
+  if (time > 6) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.scale(1, 1.13);
+    bloom(ctx, 0, 0, radius*3.6, radius*3.6, '#071120', smooth(6,cutoff,time));
+    ctx.restore();
+  }
   bloom(ctx, 0, 0, 107, 91, '#09efdd', power * 0.47);
   bloom(ctx, 0, 0, radius * 2.5, radius * 2, '#a9ffff', power * 0.87);
   // Project a hot, narrow core inside the wider expanding plume.
@@ -260,9 +269,12 @@ function fragment(ctx, x, y, index, age) {
 
 function rupture(ctx, time, failure) {
   if (!failure) return;
-  bloom(ctx, 961, 448, 144, 132, '#ff6025', failure * 0.89);
-  bloom(ctx, 961, 448, 220, 4, '#ffc47c', failure * 0.71);
-  // Fragments coast past the slowing hull at their release velocity.
+  const age = time - 6;
+  const heat = smooth(0,.05,age)*Math.exp(-2.4*age) + failure*.42;
+  bloom(ctx, 961, 448, 144, 132, '#ff6025', heat);
+  bloom(ctx, 961, 448, 47, 38, '#fff2da', heat);
+  bloom(ctx, 961, 448, 220, 4, '#ffc47c', heat*.74);
+  // Fragments drift away at their release velocity.
   for (let i = 0; i < 130; i++) {
     const t = time - 6.05 - seed(i) * 2.81;
     if (t <= 0 || t >= 1.24) continue;
@@ -374,7 +386,7 @@ function lensEdge(ctx, rim, radius, stretch) {
   ctx.restore();
 }
 
-function crossing(ctx, time, travel, failure, drop, layered) {
+function crossing(ctx, time, travel, drop, layered) {
   const beta = cameraBeta(time);
   const entry = warpEntry(time);
   const radius = warpRadius(time);
@@ -385,7 +397,13 @@ function crossing(ctx, time, travel, failure, drop, layered) {
     const scale = Math.sqrt((1-beta)/(1+beta));
     ctx.fillStyle = '#020611';
     ctx.fillRect(0,-drop,1672,941);
+    ctx.save();
+    if (fieldLoss(time) > 0) {
+      ctx.translate(1672,0);
+      ctx.scale(-1,1);
+    }
     ctx.drawImage(stars,1466*(1-scale),209-388*scale,1672*scale,1120*scale);
+    ctx.restore();
     const charge = smooth(contact, ignition + .04, time);
     const halo = 48 + 150 * charge;
     ctx.save();
@@ -401,7 +419,7 @@ function crossing(ctx, time, travel, failure, drop, layered) {
     if (layered) sky(ctx, travel, drop);
     else ctx.clearRect(0, 0, 1672, 941);
     ctx.globalCompositeOperation = 'lighter';
-    whirlpool(ctx, time, travel, failure);
+    whirlpool(ctx, time, travel, fieldLoss(time));
     if (beta > 0) {
       // Approximate the shader with one radial color blend over the gas.
       const grade = ctx.createRadialGradient(1466,209,0,1466,209,1800);
@@ -419,7 +437,10 @@ function crossing(ctx, time, travel, failure, drop, layered) {
     ctx.restore();
   }
   ctx.globalCompositeOperation = 'lighter';
-  if (rim) lensEdge(ctx, rim, radius, warpStretch(time));
+  if (rim) {
+    const loss = fieldLoss(time);
+    lensEdge(ctx, rim, radius, warpStretch(time) + 1.6*loss*(1-loss));
+  }
   starTrails(ctx, time, travel, drop);
 }
 
@@ -515,21 +536,29 @@ export function jumpFlight(ctx, seconds, width = 1672) {
   ctx.save();
   ctx.translate(0, drop);
   ctx.save();
-  crossing(ctx, time, travel, failure, drop, layered);
+  crossing(ctx, time, travel, drop, layered);
   ctx.restore();
   ctx.save();
   if (layered) projectShip(ctx, scale);
+  // In ship coordinates the last fragment keeps moving even after
+  // the view down the corridor has come to rest.
+  if (time > emerged && time < 6) {
+    const approach = (time-emerged)/(6-emerged);
+    ctx.globalAlpha = smooth(0,.4,approach);
+    fragment(ctx, 961 + 525*(1-approach), 448 - 209*(1-approach), 9, time-5);
+    ctx.globalAlpha = 1;
+  }
   ctx.globalCompositeOperation = 'lighter';
-  const thrust = .3 + .68*smooth(.061, .68, velocity) - .27*smooth(6, cutoff, time);
+  const thrust = (.3 + .68*smooth(.061, .68, velocity))*(1-smooth(6, cutoff, time));
   reflections(ctx, time, travel, failure, thrust);
   rupture(ctx, time, failure);
   ctx.restore();
   ctx.globalCompositeOperation = 'lighter';
   if (layered) openPassage(ctx, time, scale);
   const visible = smooth(0, 180, warpRadius(time));
-  bloom(ctx, 1466, 209, 185 + 607 * failure, 126 + 391 * failure, '#ffac55', visible*(.32 + .66 * failure));
-  bloom(ctx, 1466, 209, 96 + failure * 128, 58 + failure * 104, '#ffecbd', visible*.83);
-  bloom(ctx, 1466, 209, 449 + failure * 552, 4 + failure * 5, '#ffbd77', visible*.66);
+  bloom(ctx, 1466, 209, 185, 126, '#ffac55', visible*.32);
+  bloom(ctx, 1466, 209, 96, 58, '#ffecbd', visible*.83);
+  bloom(ctx, 1466, 209, 449, 4, '#ffbd77', visible*.66);
   ctx.restore();
 
   // Keep the sky opaque above the old CSS plate, even under the captions.

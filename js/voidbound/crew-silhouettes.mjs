@@ -1,14 +1,18 @@
 // Paths follow the original 724-unit cameras. Trace the hair separately
 // from the skin and hardware so only the locks can pick up stray light.
 const hana = {
-  hair: `M272 425 C265 411 253 407 238 394
-    Q222 383 211 355 Q189 343 179 307 C168 280 133 267 142 228
+  nape: 'M272 425 Q273 381 260 352 L409 422 Q448 450 456 465 L455 482',
+  jawline: 'Q398 466 336 433 Q303 410 281 369 Q277 351 259 358 Z',
+  roots: 'Q533 244 526 214 Q495 194 480 196 Q467 230 446 228 Q435 213 431 193 Q404 186 368 219 Q330 258 282 315 L276 310 Q252 253 223 249 Q203 247 207 282 Q211 338 259 358 Z',
+  equipment: 'M224 291 Q253 252 266 318 Q266 346 239 322 Z',
+  hair: `M259 358 Q233 353 211 348
+    Q189 343 179 307 C168 280 133 267 142 228
     Q137 202 154 173 C145 145 168 105 203 77
     C227 36 269 8 325 4 Q375 0 410 13
-    C474 31 512 85 536 125 C553 165 560 213 552 255
-    Q550 276 556 295 Q547 287 539 295`,
-  body: `C541 319 530 373 502 422
-    C489 445 483 460 458 461 L455 497
+    C474 31 512 85 536 125 C548 161 549 203 535 244`,
+  cheek: `C548 314 529 374 500 421
+    C484 448 480 460 458 462`,
+  body: ` L455 497
     Q478 508 502 545 L528 565 Q549 576 569 583
     C620 600 679 620 701 655 Q717 680 724 719
     V724 H0 V657 Q9 636 24 624
@@ -16,39 +20,61 @@ const hana = {
     Q248 482 270 484 Q278 457 272 425 Z`,
 };
 
+// Follow the coil itself. The cyan light in the gaps between the outer
+// curls belongs to the cabin in the source photograph.
+const curls = `M236 470 Q217 461 187 478 Q201 453 177 446
+  Q190 425 169 419 Q184 402 168 398 Q160 396 158 372
+  Q137 366 133 343 Q123 318 143 294 Q121 270 152 235
+  Q132 222 154 187 Q145 170 159 147
+  C126 164 103 134 118 100 Q124 79 143 72
+  C127 41 167 16 199 20 Q215 16 236 19`;
+
 const engineer = {
-  hair: `M236 470 Q205 470 200 454 L191 463 Q198 446 180 428 Q164 421 178 401
-    Q147 400 155 366 Q118 343 125 312 Q107 282 141 242
-    Q109 221 137 179 C94 168 83 134 108 99 Q100 49 152 21
-    Q199 2 236 16 Q287 20 318 9 Q391 0 412 17 Q494 19 534 105
+  nape: 'M236 470 L245 333 L486 407 L487 448',
+  jawline: 'Q418 459 356 432 Q306 411 274 363 L270 438 L236 470 Z',
+  jawShadow: {start:398,end:476,path:'M487 448 Q418 459 356 432 Q306 411 274 363 L270 438'},
+  roots: 'Q552 228 525 177 Q490 76 405 77 Q361 75 330 143 Q303 185 276 221 Q262 287 272 352 L274 470 Z',
+  cable: 'M230 350 Q252 383 287 401 Q294 419 310 420 L345 423 L360 430 Q366 440 403 441 Q417 435 408 412 L364 406 L345 409 Q270 390 245 341 Z',
+  equipment: 'M174 245 Q189 209 214 222 Q249 220 266 296 Q277 373 236 376 Q168 372 174 245 Z',
+  wisps: [[175,.19],[263,.11],[343,.045],[518,.055],[575,.13]],
+  hair: `${curls} Q287 20 318 9 Q391 0 412 17 Q494 19 534 105
     Q567 144 550 181 Q579 210 568 226 Q608 241 595 278
     Q609 281 581 311 Q607 335 575 335 Q557 347 589 380 Q584 406 585 422
-    Q574 439 578 464 C568 449 554 428 550 407 L531 427`,
-  body: `Q525 436 487 448 L488 478 Q541 487 572 510
+    Q578 439 578 464 C565 426 549 412 557 365 Q562 340 556 304`,
+  cheek: `Q546 307 545 332 C544 393 535 438 487 448`,
+  body: ` L488 478 Q541 487 572 510
     L582 521 L586 533 L594 539 L596 554 L621 545 L674 556
     L685 566 L724 585 V724 H0 V619 L44 594 L56 592
     Q58 570 85 567 L97 554 L165 538 L190 540 L202 493 Z`,
 };
 
 const captain = {
-  hair: `M176 470 Q141 454 147 418 Q121 397 129 369
+  nape: 'M176 470 Q192 442 184 328 L258 339 L438 427 L482 470',
+  jawline: 'Q373 468 301 438 Q251 407 233 361 Q195 386 163 351 L169 404 L201 465 Z',
+  roots: 'Q531 175 510 129 Q478 38 342 64 Q277 81 255 179 L234 242 L242 284 Q211 210 163 268 Q141 337 163 351 Q178 367 202 371 L201 465 Z',
+  hair: `M201 465 Q178 463 159 444 Q130 419 143 392 Q121 372 129 343 L143 330
     Q112 352 122 321 Q100 282 111 249 Q96 219 110 193
     Q105 162 121 141 Q126 103 158 79 Q170 46 208 44
-    Q243 5 298 2 Q357 0 397 9 Q437 15 450 49
+    Q225 19 281 9 Q343 -2 397 10 Q437 15 450 49
     Q485 20 524 62 Q556 100 546 156
     Q568 188 562 221 L566 240 Q563 267 544 257`,
-  body: `Q548 288 537 351 L535 395
-    Q532 439 506 461 Q495 471 482 470 L482 514
+  cheek: `Q548 288 537 351 L535 395
+    Q532 439 506 461 Q495 471 482 470`,
+  body: ` L482 514
     Q524 529 524 546 L528 609 L557 615 L724 676
     V724 H0 V582 L67 569 L148 557 L159 534 Z`,
 };
 
 const pilot = {
+  nape: 'M248 363 Q377 356 521 415 L522 460',
+  jawline: 'Q459 479 339 441 Q279 427 250 360 Q198 351 198 269 Z',
+  roots: 'Q517 62 443 60 Q345 54 297 136 Q272 183 265 278 Q225 241 198 269 Z',
   hair: `M198 269 Q187 245 185 214 Q175 178 195 130 L205 119 Q199 109 221 86
     Q233 55 277 34 Q297 16 348 12 Q376 2 406 8
     Q473 10 512 76 Q546 113 555 171`,
-  body: `Q565 191 561 219 C562 239 580 257 575 300 L569 335
-    Q569 392 550 433 Q546 452 522 460 L520 514
+  cheek: `Q565 191 561 219 C562 239 580 257 575 300 L569 335
+    Q569 392 550 433 Q546 452 522 460`,
+  body: ` L520 514
     Q569 536 559 580 L560 597 L621 621 L650 644
     Q671 642 724 679 V724 H0 V618 Q24 576 73 593
     Q86 574 110 577 L160 567 L191 568 Q201 551 208 525
@@ -56,31 +82,5 @@ const pilot = {
     Q201 350 198 303 Q197 288 198 269 Z`,
 };
 
-// Rasterize once at texture upload. Mip filtering then gives the same
-// antialiased edge when the actor moves, turns or scales down on a phone.
-// Red is solid coverage. Green limits strand recovery to the hairline.
-export function silhouetteAtlas(plate, limit) {
-  const portraits = plate.width === plate.height ? [hana] : [engineer, captain, pilot];
-  const canvas = document.createElement('canvas');
-  canvas.height = Math.min(1448, Math.floor(limit / portraits.length));
-  canvas.width = canvas.height * portraits.length;
-  const ctx = canvas.getContext('2d', { alpha:false });
-  if (!ctx) return;
-  ctx.scale(canvas.height/724,canvas.height/724);
-  ctx.lineJoin = 'round';
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.fillStyle = '#f00';
-  for (const { hair, body } of portraits) {
-    ctx.fill(new Path2D(hair + ' ' + body));
-    const locks = new Path2D(hair);
-    // Fifteen nested strokes add up to 255 at the contour. The other
-    // channel keeps the hard coverage of the face and clothing untouched.
-    ctx.strokeStyle = 'rgb(0,17,0)';
-    for (let radius=1; radius<=15; radius++) {
-      ctx.lineWidth = 2*radius;
-      ctx.stroke(locks);
-    }
-    ctx.translate(724,0);
-  }
-  return canvas;
-}
+export const crewMasks = [engineer,captain,pilot];
+export const soloMask = [hana];

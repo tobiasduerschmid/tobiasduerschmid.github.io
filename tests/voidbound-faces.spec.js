@@ -3,14 +3,20 @@ const { test, expect } = require('@playwright/test');
 test('a fast handoff to crew keeps the portrait above the fullscreen bridge', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/games/stargazer/');
-  const skip = page.getByRole('button', { name:'Skip intro' });
-  const interview = page.getByRole('button', { name:'Interview crew' });
-  // Open the interview in the same task, before the browser completes
-  // Skip's asynchronous fullscreen request.
-  await skip.evaluate((button, next) => {
-    button.addEventListener('click', () => next.click(), { once:true });
-  }, await interview.elementHandle());
-  await skip.click();
+  await expect(page.getByRole('button', { name:'Skip intro' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name:'Continue', exact:true }).click();
+  const interview = page.getByRole('dialog', { name:/Dead Air/ })
+    .getByRole('button', { name:'Crew interviews' });
+  // Dead Air loads asynchronously. Start the real fullscreen transition
+  // on the interview gesture so the dialog opens before it completes.
+  await interview.evaluate(button => {
+    button.addEventListener('click', () => {
+      const root = document.documentElement;
+      (root.requestFullscreen ?? root.webkitRequestFullscreen)?.call(root);
+    }, { once:true, capture:true });
+  });
+  await interview.click();
   const room = page.frameLocator('iframe[title="Crew interviews"]');
   await expect(room.getByRole('button', { name:'Reduce motion' })).toBeVisible();
   test.skip(!await page.evaluate(() => document.fullscreenElement || document.webkitFullscreenElement),
@@ -61,11 +67,26 @@ test('a lowered jaw carries the visible chin even when the lips meet', async ({ 
         }
         throw new Error('Missing chin for ' + person);
       }
-      contours[person] = { rest:edge(0,0), sealed:edge(.44,0), vowel:edge(.44,.64) };
+      // Sample across the exposed throat into the background, below the
+      // moving underside of the chin. Hold breathing and head pose fixed.
+      const [front, top] = { hana:[456,482], engineer:[488,469],
+        captain:[482,491], pilot:[521,481] }[person];
+      function throat() {
+        const pixels = new Uint8Array(32*8*4);
+        gl.readPixels(front-24,724-top-8,32,8,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+        return pixels;
+      }
+      const resting = edge(0,0);
+      const baseline = throat();
+      const sealed = edge(.44,0);
+      const vowel = edge(.44,.64);
+      const drift = throat().reduce((sum,value,i)=>sum+Math.abs(value-baseline[i]),0);
+      contours[person] = { rest:resting, sealed, vowel, drift:drift/baseline.length };
     }
     return contours;
   });
   for (const [person, chin] of Object.entries(contours)) {
+    expect.soft(chin.drift, person + ' throat stability').toBeLessThan(.1);
     expect.soft(chin.sealed-chin.rest, person + ' jaw travel').toBeGreaterThan(3);
     expect.soft(Math.abs(chin.vowel-chin.sealed), person + ' lip independence').toBeLessThan(2);
   }

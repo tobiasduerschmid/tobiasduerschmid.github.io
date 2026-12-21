@@ -2,13 +2,15 @@ import { recordingRevision } from './interviewer.mjs';
 import { flightClock } from './flight-clock.mjs';
 import { speakerFrame, inPicture, portraitOpacity } from './speaker-frame.mjs';
 import { portraitLight } from './portrait-light.mjs';
-import { createRig } from './crew-actor.mjs';
+import { portraitCamera } from './crew-actor.mjs';
+import { prepareCharacterMaps } from './character-material.mjs';
 import { crewRevision } from './crew-shaders.mjs';
-import { faces, depthBytes } from './crew-geometry.mjs';
+import { faces } from './crew-geometry.mjs';
 import { portraitCuts, engineeringPose, openingTracks, performanceAt, privateReply } from './opening-acting.mjs';
 import { direction } from './acting.mjs';
 import { articulation } from './articulation.mjs';
 import { constrainedDevice } from './render-budget.mjs';
+import { passages } from './narrative.mjs';
 
 // Pin the selected animation for an entire scene. A late or missing
 // download must never replace a speaking face in the middle of a word.
@@ -27,38 +29,39 @@ async function recordings(name) {
   }
 }
 
-async function plates(name, bytes, signal) {
+async function plates(name, signal) {
   const image = new Image();
   image.src = new URL('../../assets/voidbound/'+name+'.webp',import.meta.url).href;
   signal.addEventListener('abort', () => { image.removeAttribute('src'); }, { once:true });
-  const buffer = fetch(new URL('../../assets/voidbound/'+name+'-depth.bin',import.meta.url),{ signal })
-    .then(response => response.ok ? response.arrayBuffer() : null);
-  const [depth] = await Promise.all([buffer,image.decode()]);
-  if (depth?.byteLength !== bytes) throw new Error('Missing depth for '+name);
-  return [image,new DataView(depth)];
+  await image.decode();
+  return image;
 }
 
 // One private drawing buffer serves both sets of fitted meshes. Load and
 // warm the geometry before the flight recording so it never pops into a shot.
-export async function createCloseups() {
+export async function createCloseups(firstShot) {
   const compact = constrainedDevice();
   const canvas = document.createElement('canvas');
   const gl = canvas.getContext('webgl2',{alpha:true,depth:true,antialias:true});
   if (!gl) return;
+  void prepareCharacterMaps(compact);
   // A stalled optional portrait must never block the flight recording.
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 7000);
+  // A save can resume directly at a repair. Warm the reel that is
+  // actually playing first, then prepare the other one in the background.
+  const later = Object.values(passages).some(shot => shot.id===firstShot?.id);
   const [crew, hana, bundle] = await Promise.all([
-    plates('crew',depthBytes,controller.signal).catch(() => null),
-    plates('hana',depthBytes/3,controller.signal).catch(() => null),
-    recordings('performances'),
+    plates('crew',controller.signal).catch(() => null),
+    plates('hana',controller.signal).catch(() => null),
+    recordings(later ? 'cutaways' : 'performances'),
   ]).finally(() => clearTimeout(timer));
   let actors, scientist;
   const draw = person => person === 'hana' ? scientist : actors;
   function restore() {
     if (gl.isContextLost()) return;
-    actors = crew && createRig(gl,...crew,true,compact);
-    scientist = hana && createRig(gl,...hana,true,compact);
+    actors = crew && portraitCamera(gl,crew,true,compact);
+    scientist = hana && portraitCamera(gl,hana,true,compact);
     const neutral = { ...direction(null), ...articulation(null,0,0), blink:0, breath:0 };
     for (const [person,face] of Object.entries(faces)) draw(person)?.(face,neutral);
   }
@@ -66,19 +69,18 @@ export async function createCloseups() {
   canvas.addEventListener('webglcontextrestored', restore);
   restore();
   const marks = new WeakMap();
-  let narration;
-  recordings('cutaways').then(tracks => { narration = tracks; });
+  const available = { ...bundle };
+  recordings(later ? 'performances' : 'cutaways').then(tracks => Object.assign(available,tracks));
   function cuts(shot) {
     if (!marks.has(shot)) {
-      const tracks = shot.id === 'preface' ? {...bundle,...narration} : bundle;
-      marks.set(shot, portraitCuts(shot, openingTracks(shot,tracks)));
+      marks.set(shot, portraitCuts(shot, openingTracks(shot,available)));
     }
     return marks.get(shot);
   }
   // Only the movie owns a transparent overlay. Standalone renders may
   // composite into an existing picture and must never erase its pixels.
   const damage = [];
-  function paint(ctx, shot, time, floor = 1, overlay = false) {
+  function paint(ctx, shot, time, bounds, overlay = false) {
     if (overlay) {
       for (const [x,y,w,h] of damage) ctx.clearRect(Math.floor(x)-1,Math.floor(y)-1,Math.ceil(w)+3,Math.ceil(h)+3);
       damage.length = 0;
@@ -89,19 +91,21 @@ export async function createCloseups() {
       const clock = flightClock(ctx,time);
       if (overlay && clock) damage.push(clock);
     }
+    // Standalone renders can specify just the top of the caption strip.
+    const layout = typeof bounds === 'number' ? { floor:bounds } : bounds;
     const sequence = cuts(shot);
     for (const [index,cut] of sequence.entries()) {
       if (inPicture(shot,cut)) continue;
       const opacity = portraitOpacity(sequence,index,time);
       const actor = draw(cut.person);
       if (!opacity || !actor) continue;
-      const { top, anchor, size, inset, visible } = speakerFrame(width,height,floor,cut);
+      const { top, anchor, size, inset, visible } = speakerFrame(width,height,layout,cut);
       if (size < 1) return;
       const radio = shot.id === 'distress' && cut.person === 'hana';
       // Retain oversampling for eyelids and consonants on small screens.
       // On low-memory devices avoid a second full 2x multisample pass.
-      const density = compact ? 1.25 : 2;
-      const pixels = Math.ceil(Math.min(1024,Math.max(size,Math.min(512,density*size))));
+      const density = compact ? 1.32 : 2;
+      const pixels = Math.ceil(Math.min(compact ? 768 : 1536,density*size));
       if (canvas.width !== pixels || canvas.height !== pixels) canvas.width = canvas.height = pixels;
       const light = portraitLight(shot,time,{
         width, height, inset, size, anchor, mirrored:cut.placement === 'right',
@@ -109,6 +113,7 @@ export async function createCloseups() {
       actor(faces[cut.person],performanceAt(shot,cut,time),light,radio);
       ctx.save();
       ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
       ctx.globalAlpha = opacity;
       if (cut.placement === 'right') {
         ctx.translate(width,0);

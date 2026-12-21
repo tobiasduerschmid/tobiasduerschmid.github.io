@@ -23,11 +23,11 @@ rng = np.random.default_rng(4427)
 
 def edit():
     source = """
-      import {foleyCues} from './js/voidbound/foley.mjs';
+      import {foleyCues, soundCaptions} from './js/voidbound/foley.mjs';
       import {dims, dimLength} from './js/voidbound/count.mjs';
       import {sceneTime} from './js/voidbound/edit.mjs';
       import {prologue} from './js/voidbound/narrative.mjs';
-      import {jumpStart} from './js/voidbound/flight-clock.mjs';
+      import {jumpStart, collapseStart, fieldOff, hullStrike} from './js/voidbound/flight-clock.mjs';
       import {openingAudio} from './js/voidbound/opening-cues.mjs';
       // Locate selected discharges in the animation, undoing the speed ramp.
       const sparks = [0, 1, 3, 5, 9].map(n => {
@@ -41,7 +41,11 @@ def edit():
       const ends = Object.fromEntries(prologue.map(({id}) =>
         [id, foleyCues[id].lines[0] + openingAudio[id].duration]));
       console.log(JSON.stringify({...foleyCues, sparks, count, dim: dimLength, ends,
-        jump: foleyCues.crossing.lines[0] + jumpStart}));
+        jump: foleyCues.crossing.lines[0] + jumpStart,
+        collapse: foleyCues.crossing.lines[0] + collapseStart,
+        fieldOff: foleyCues.crossing.lines[0] + fieldOff,
+        strike: foleyCues.crossing.lines[0] + hullStrike,
+        breaker: foleyCues.charter.lines[0] + soundCaptions.charter[0][0]}));
     """
     return json.loads(subprocess.check_output(['node', '--input-type=module', '-e', source], cwd=ROOT))
 
@@ -162,40 +166,45 @@ def first_contact(mix, cues):
 
 
 def crossing(mix, cues):
-    _, order, countdown, ten, hit = cues['crossing']['lines']
+    _, order, _, ten, _ = cues['crossing']['lines']
     jump = cues['jump']
-    stop = cues['arrival-dark']['start'] - 1.41
+    # The rush falls away on “twelve”. Leave a beat of quiet before
+    # the dry impact, then let the damaged structure ring into blackout.
+    stop = cues['fieldOff']
+    collapse = cues['collapse']
+    hit = cues['strike']
     drive(mix, order + 2.34, jump, -26)
     t = time(stop - jump)
-    stress = ease((t + jump - hit) / 4)
+    stress = ease((t + jump - collapse) / (stop - collapse))
     shaft = 55 + .86*t + 58*stress + .32*np.sin(6.4*t)
     tremor = oscillator(shaft) + .42 * oscillator(2.04 * shaft)
     tremor += .18 * oscillator(3.12 * shaft) + .13 * oscillator(4.07 * shaft)
-    env = edges(t, .25, .058) * np.interp(t+jump, [jump, ten-2, ten, hit, stop], [.91, 1, .46, .45, .94])
+    env = edges(t, .25, stop - collapse) * np.interp(t+jump, [jump, ten-2, ten, collapse], [.91, 1, .46, .45])
     pressure = .75 * air(t, 38, 112) + .39 * air(t, 95, 332)
     place(mix, jump, env * (tremor + pressure), -31)
     for side in [-.87, .87]:
         swell = np.sin(t * 1.85 + side * 1.4) + .6 * np.sin(t * 3.77)
         wake = air(t, 160, 710) + (.26 + stress * .17) * air(t, 710, 2230)
         place(mix, jump, env * wake * (.8 + .25 * swell), -37, side)
-    for offset, scale, pan in [(-4.18, 155, .52), (-.17, 218, -.48), (0, 71, -.15), (.085, 94, .37)]:
-        impact(mix, stop + offset, scale, -23 if scale < 100 else -30, pan)
+    groan = cues['ends']['crossing']
+    for offset, scale, pan in [(-.17, 218, -.48), (0, 71, -.15), (.085, 94, .37)]:
+        impact(mix, groan + offset, scale, -23 if scale < 100 else -30, pan)
     t = time(2.18)
     steel = .64 * oscillator(52 + 45*np.exp(-13*t)) + .66 * air(t, 63, 214)
     steel += .55 * air(t, 250, 2030) * np.exp(-13*t)
     # A wake of hull resonances lingers after the motor has been cut.
     for pitch, gain in [(317, .18), (517, .09), (929, .06)]:
         steel += oscillator(pitch - 1.8*t) * gain
-    place(mix, stop, edges(t, .008, .65) * np.exp(-2.5*t) * steel, -23)
+    place(mix, groan, edges(t, .008, .65) * np.exp(-2.5*t) * steel, -23)
     # A rock strikes the hull just before Malik shouts.
-    impact(mix, hit - .42, 58, -16, .32)
-    impact(mix, hit - .38, 131, -22, -.2)
-    discharge(mix, hit - .3, -27, .4)
+    impact(mix, hit, 58, -16, .32)
+    impact(mix, hit + .04, 131, -22, -.2)
+    discharge(mix, hit + .12, -27, .4)
 
 
 def outage(mix, cues):
     # The breaker trips in the silence before Mara's call, as the caption says.
-    breaker = cues['charter']['lines'][0] - 2.6
+    breaker = cues['breaker']
     start = cues['arrival-dark']['start'] + 2.4
     t = time(breaker + 3.4 - start)
     coast = np.maximum(0, t - (breaker - start))

@@ -25,7 +25,7 @@ const recognition = .25;
 // group after it. A group without a word follows the previous one.
 const cues = {
   lost: { named: [[3, 'twice'], [4, 'three'], [4, 'five']] },
-  'arrival-dark': { counted: [[2, 'seven'], [3, 'eleven']] },
+  'arrival-dark': { counted: [[4, 'seven'], [5, 'eleven']] },
 };
 
 function onset(id, [line, word]) {

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en" class="dark-mode">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="tdm-reservation" content="1">
+  <meta name="robots" content="noai, noimageai, noarchive">
+  <meta name="darkreader-lock">
+  <meta name="dcterms.rights" content="Text and data mining rights reserved. Any training requires prior written permission.">
+  <title>Facial performance · Stargazer</title>
+  <link rel="stylesheet" href="/css/audition.css">
+  <link rel="stylesheet" href="/css/print-light.css" media="print">
+  <script src="/print.mjs"></script>
+  <script type="module" src="/audition.mjs"></script>
+</head>
+<body>
+  <a class="skip" href="#preview">Skip to preview</a>
+  <header>
+    <div><span class="eyebrow">Stargazer</span><h1>Facial performance</h1></div>
+    <label>Recording
+      <select id="line"></select>
+    </label>
+    <button id="theme" type="button">Light mode</button>
+  </header>
+  <main>
+    <section id="preview" tabindex="-1" aria-label="Performance preview">
+      <canvas width="1024" height="1024" role="img" aria-label="Character preview"></canvas>
+      <fieldset id="transport" disabled aria-label="Playback">
+        <input type="range" id="seek" min="0" step=".001" value="0" aria-label="Position in recording">
+        <div class="row">
+          <button class="accent" id="play" type="button">Play</button>
+          <button id="rewind" type="button">Rewind</button>
+          <label class="switch"><input id="sound" type="checkbox"> Sound</label>
+          <span id="time"></span>
+        </div>
+      </fieldset>
+      <p id="transcript"></p>
+      <div id="message" role="status">Loading performance…</div>
+    </section>
+    <fieldset class="controls" id="editor" disabled aria-label="Performance settings">
+      <div class="row">
+        <h2>Expression</h2>
+        <select id="cue" aria-label="Cue"></select>
+      </div>
+      <div id="cue-fields">
+        <div class="pair">
+          <label>Emotion<select id="emotion"></select></label>
+          <label>Start at<select id="at"></select></label>
+        </div>
+        <div id="expression"></div>
+      </div>
+      <p id="empty" hidden>Play or scrub to a word, then add an expression cue.</p>
+      <div class="row actions">
+        <button type="button" id="inspect">Inspect expression</button>
+        <button type="button" id="add">Add cue</button>
+        <button type="button" id="remove">Remove cue</button>
+      </div>
+      <h2>Speech</h2>
+      <div id="speech"></div>
+      <div class="row">
+        <button class="accent" type="button" id="copy">Copy settings</button>
+        <button type="button" id="reset">Reset line</button>
+      </div>
+      <details>
+        <summary>View settings</summary>
+        <pre id="settings"></pre>
+      </details>
+      <div role="status" id="feedback"></div>
+    </fieldset>
+  </main>
+</body>
+</html>

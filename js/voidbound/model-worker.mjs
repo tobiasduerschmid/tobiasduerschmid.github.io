@@ -4,13 +4,13 @@ import { buildShip } from './wanderer-geometry.mjs';
 import { receiverMesh } from './receiver-geometry.mjs';
 import { surfacePixels } from './character-layers.mjs';
 
-self.onmessage = ({ data: scene }) => {
+self.onmessage = ({ data: { scene, compact } }) => {
   if (scene === 'ship') {
     const ship = buildShip();
     self.postMessage(ship,[ship.points.buffer]);
     return;
   }
-  const mesh = receiverMesh(scene);
+  const mesh = receiverMesh(scene,compact);
   const pixels = surfacePixels(scene,new OffscreenCanvas(1,1));
   self.postMessage({ ...mesh, pixels },[mesh.points.buffer,mesh.indices.buffer,pixels.buffer]);
 };

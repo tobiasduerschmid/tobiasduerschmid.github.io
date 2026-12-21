@@ -5,7 +5,7 @@ The offline tools animate interview and bridge recordings and the on-camera line
 ## Prepare Unreal Editor
 
 1. Create a project in Unreal Engine 5.9 with **MetaHuman Animator**, **Python Editor Script Plugin** and **Editor Scripting Utilities** enabled. Restart the editor after enabling plugins. The default workflow reads curves directly from a [solved audio performance](https://dev.epicgames.com/documentation/unreal-engine/API/Plugins/MetaHumanAnimatorScripting/UMetaHumanAnimatorScriptingSubsy-/GenerateAnimatio-_1). You can use a blank project without assembling a character. Check [Epic’s licensing terms](https://www.metahuman.com/license?lang=en-US) before using the tools.
-2. Put `solve.py` and `voidbound_curves.py` from `scripts/voidbound-metahuman/` alongside the `Audio/` directory. Use a working path without spaces for the script and its arguments. Keep the original take IDs, leading silence and durations. Each file must be mono 48 kHz, 16-bit PCM with its sample count in `Audio/manifest.json`.
+2. Copy `solve.py` and `voidbound_curves.py` from `scripts/voidbound-metahuman/` into a fresh working directory outside the checkout. Use a path without spaces. From that directory, run `python3 -B solve.py --prepare --wav-dir Audio --speech-dir /path/to/assets/voidbound/speech --ffmpeg /path/to/ffmpeg`. This decodes the recordings to mono 48 kHz, 16-bit PCM and records each MP3 fingerprint, waveform fingerprint and sample count in `Audio/manifest.json`.
 3. In that directory, run `python3 solve.py --wav-dir Audio --check-input` with Python 3.9 or newer. Add `--speech-dir /path/to/assets/voidbound/speech` to compare the source MP3 fingerprints with the manifest. Check them after a script change even if the take IDs stayed the same.
 
 ## Preview one performance
@@ -43,7 +43,7 @@ Close the editor and run the same job without any `--clip` argument. Choose a fr
 python3 solve.py --wav-dir Audio --check-output --output Tracks
 ```
 
-After validation, copy the contents of `Tracks/` to `assets/voidbound/metahuman/` and rebuild the game. Include `index.json` and every take listed in it. Check all three voices in the game before publishing. Keep Unreal project files and source audio outside the web export.
+After validation, copy the contents of `Tracks/` to `assets/voidbound/metahuman/` and rebuild the game. For a complete export, include `index.json` and every take listed in it. For a partial export with `--clip`, copy only the updated performance files and keep the full index. Run `node --test scripts/tests/voidbound-delivery.test.js` from the checkout to catch a stale take, even when its duration matches. Check all three voices in the game before publishing. Keep Unreal project files and source audio outside the web export.
 
 ## Regenerate the prologue
 
@@ -60,7 +60,9 @@ node --test scripts/tests/voidbound.test.js scripts/tests/voidbound-expressions.
 
 The last command verifies the source mix, extracted audio and all 26 controls before publishing the curves and the line fingerprints. The mastering script hashes each line's PCM before MP3 encoding so a retake preserves the fingerprints of its neighbours. Scenes prepared from older masters can use fingerprints from a verified cache replay, or the extracted waveform when no prior fingerprint is available.
 
-To replace one solve, pass `--clip preface-5` to both `solve` and `combine`. Run `prepare` in a fresh workspace after the retake. The exporter keeps solves whose own line is still current. Add new performances to `DIRECTION` in `opening.py`. The exporter uses `coverage` from `js/voidbound/opening-acting.mjs` to put primary speakers in `opening-performances.json` and save other takes in `opening-cutaways.json`. The player loads the second file in the background for Sophia's continuous narration alongside the three listeners.
+To replace one solve, pass `--clip preface-5` to both `solve` and `combine`. Run `prepare` in a fresh workspace after the retake. The exporter keeps solves whose own line is still current. Add new performances to `DIRECTION` in `opening.py`.
+
+The exporter uses `coverage` from `js/voidbound/opening-acting.mjs` to put the opening's primary speakers in `opening-performances.json`. It saves Sophia's narration over the three listeners and the crew's replies after repairs in `opening-cutaways.json`. The player loads the opening performances first for a new game and the cutaways first when resuming at a repair. It fetches the other file in the background and keeps the selected animation for the whole scene. Run `node --test scripts/tests/voidbound-passage-faces.test.js` to check the post-repair performances against the published recordings.
 
 For a visual review, play with motion enabled. Sophia should meet the viewer’s eyes as she narrates, glance up at seven, then return to the viewer for eleven. During roll call, Mara, Malik and the captain appear in turn and listen silently. Sophia returns for “And you are our software architect.” Check her private call on a narrow screen. During the jump, the camera stays with the ship for the count. In “Under another sun”, Sophia watches the light with her mouth at rest between counts. In the engineering bay, the same figure should speak, listen and steady the microphone.
 

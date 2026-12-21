@@ -64,16 +64,21 @@ function solveArm({shoulder,elbow,wrist},base,target) {
 }
 
 // The folded arm bears weight at the elbow. Seat it as close to the
-// support as the upper arm allows. Solve the remaining reach from that
-// point to the receiver, flexing the wrist instead of sliding the cuff.
-function supportedReach(raised,base,contact,pad) {
-  const {shoulder,elbow,wrist}=raised;
+// support as the upper arm allows. The grip fixes the wrist angle so
+// the contact point sweeps an arc about the moving elbow. Swing the
+// forearm sideways at a constant depth relative to the elbow. The neck
+// accommodates the remaining distance to the fingertip.
+function supportedReach({shoulder,elbow},base,contact,wanted) {
   const upper=minus(elbow,shoulder);
   const supported=unit(minus(elbow,base));
   const hinge=add(base,supported,Math.hypot(...upper));
   const sleeve=rigid(shoulder,base,swing(upper,supported));
-  const [forearm,hand]=solveArm({shoulder:elbow,elbow:wrist,wrist:contact},hinge,pad);
-  return {sleeve,forearm,hand};
+  const reach=minus(contact,elbow);
+  const target=minus(wanted,hinge);
+  const angle=Math.atan2(target[1],target[0])-Math.atan2(reach[1],reach[0]);
+  const rotate=turn(0,0,angle);
+  const forearm=rigid(elbow,hinge,rotate);
+  return {sleeve,forearm,hand:forearm,pad:add(hinge,rotate(reach))};
 }
 
 function arm({shoulder,elbow,wrist}) {
@@ -84,28 +89,33 @@ export function receiverRig(actor) {
   const neck=camera(actor.neck), contact=camera(actor.tip);
   const raised=arm(actor);
   const brace=actor.brace && arm(actor.brace);
-  const ribs=camera(actor.ribs);
+  // With one arm almost straight against the desk the shoulders bear
+  // weight. Inhale around the shoulder line so the chest expands below
+  // it without driving the supporting arm through full extension.
+  const ribs=brace ? add(raised.shoulder,minus(brace.shoulder,raised.shoulder),.5) : camera(actor.ribs);
   return ([pitch,yaw,roll,breath],pressure) => {
     // One thoracic frame carries the root of the neck and both
     // shoulders. Transfer a little weight towards the supported side
     // while reaching. The torso follows, never leads, the eyes.
-    const turnChest=turn(-.013*breath,.13*yaw,brace ? .009*pressure : .08*roll);
-    const lifted=add(ribs,[0,-3.7,1.4],breath);
+    const turnChest=brace ? turn(.016*breath,.055*yaw,.003*pressure)
+                          : turn(-.013*breath,.13*yaw,.08*roll);
+    const lifted=add(ribs,brace ? [0,-.8,1.1] : [0,-3.7,1.4],breath);
     const carry=point => add(lifted,turnChest(minus(point,ribs)));
     const chest=rigid(ribs,lifted,turnChest);
     const turnNeck=turn(pitch,yaw,roll);
     const rotate=v => turnChest(turnNeck(v));
     const base=carry(neck);
-    const skull=rigid(neck,base,rotate);
-
-    // The pad and radio occupy one point. A slight wrist turn changes
-    // pressure, but never scales a knuckle or slides a finger along the ear.
+    // Looking down the console, the neck inclines into the turn over
+    // the fixed shoulder girdle. This carries the grip along its arc.
+    if (brace) base[0]-=85*Math.sin(yaw);
     const pad=add(base,rotate(minus(contact,neck)));
     if (brace) {
-      const reach=supportedReach(raised,carry(raised.shoulder),contact,pad);
+      const {pad:seat,...reach}=supportedReach(raised,carry(raised.shoulder),contact,pad);
+      const skull=rigid(contact,seat,rotate);
       const [upperBrace,lowerBrace]=solveArm(brace,carry(brace.shoulder),brace.wrist);
       return {skull,chest,...reach,upperBrace,lowerBrace};
     }
+    const skull=rigid(neck,base,rotate);
     const pivot=turn(.34*pitch+.007*pressure,.40*yaw+.012*pressure,
       .55*roll-.009*pressure);
     const grip=v => turnChest(pivot(v));

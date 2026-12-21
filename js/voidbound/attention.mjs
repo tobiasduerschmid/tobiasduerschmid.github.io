@@ -1,17 +1,27 @@
 // Use the same fixation and saccade planner as the Mars Friends cast.
 // Here the target is a physical point on the bridge, or the other speaker.
 import { eyeTrack } from '../stakeholder-interview/portrait-eyes.mjs';
+import { listenerMark } from './acting.mjs';
 import { lidFollow } from './eye-motion.mjs';
 import { recordedBlinks } from './articulation.mjs';
-import { closeupReaction } from './closeup-reactions.mjs';
 
 const ease = t => t <= 0 ? 0 : t >= 1 ? 1 : t*t*(3-2*t);
 const pace = { captain:.38, engineer:.55, pilot:.68, hana:.51 };
 
-export function watchListener(person, seed, focus = () => ({ look: -.09, down:.035 }), accents = []) {
-  return eyeTrack(focus, {
+// Plan small eye movements around the listener even in a three-quarter
+// portrait. The shared planner leaves distant points alone.
+export function watchListener(person, seed, focus, accents = []) {
+  const { gazeX:x, gazeY:y } = listenerMark;
+  const track = eyeTrack(t => {
+    const { look=x, down=y } = focus?.(t) ?? {};
+    return { look:look-x, down:down-y, lock:.30 };
+  }, {
     seed, listening:true, gaze:pace[person], accents,
   });
+  return t => {
+    const { look, down, blink } = track(t);
+    return { look:look+x, down:down+y, blink };
+  };
 }
 
 // The solver only hears the recording. If it blinks just after a big
@@ -83,21 +93,16 @@ function lidPosition(blinks, time) {
 }
 
 /** Sample on the recording clock, even after a jump back or a dropped frame. */
-export function speakingEyes(person, lines, wanted) {
+export function speakingEyes(person, lines, target) {
   const start = lines[0].start;
   const stresses = lines.flatMap(line => line.accents.map(at => line.start+at));
   let seed = 0;
   for (const letter of lines[0].clip) seed = (seed*31+letter.charCodeAt(0)) % 65521;
-  const reaction = closeupReaction(lines);
-  const target = reaction ?? wanted;
   const blinks = blinkPlan(lines,stresses,seed,target);
-  // The listener stands just off the lens. Plan small changes of fixation
-  // relative to that face, while a distant panel remains a single target.
-  // When Sophia addresses the audience, centre the Mars fixation
-  // planner on the lens, not on the interviewer beside the camera.
+  // Sophia's narration uses a different camera angle.
   const narrating = lines[0].narration;
-  const listenerX = narrating ? -.60 : person === 'captain' ? -.2 : -.23;
-  const listenerY = narrating ? .49 : .08;
+  const listenerX = narrating ? -.60 : listenerMark.gazeX;
+  const listenerY = narrating ? .49 : listenerMark.gazeY;
   const eyes = eyeTrack(t => {
     const time = start+t;
     const {gazeX:look, gazeY:down} = target(time);
@@ -107,14 +112,14 @@ export function speakingEyes(person, lines, wanted) {
     // another dart on it can reverse the gaze twice in half a second.
     const recalling = narrating && Math.hypot(look-listenerX, down-listenerY) > .065;
     const direct = recalling || t < .52 || time > lines.at(-1).end-.62;
-    const lock = direct || stresses.some(at => time >= at-.29 && time < at+.37) ? 1 : narrating ? .62 : .23;
+    const lock = direct || stresses.some(at => time >= at-.29 && time < at+.37) ? 1 : narrating ? .67 : .44;
     return { look:look-listenerX, down:down-listenerY, lock };
   }, {seed, gaze:pace[person]});
   return time => {
     const t = time-start;
     const {look,down} = eyes(t);
     const follow = listenerY+lidFollow(eyes,t,down);
-    return { ...reaction?.(time), gazeX:look+listenerX, gazeY:down+listenerY, follow,
+    return { gazeX:look+listenerX, gazeY:down+listenerY, follow,
       blink:lidPosition(blinks,time) };
   };
 }

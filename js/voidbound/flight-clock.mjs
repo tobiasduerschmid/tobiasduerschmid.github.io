@@ -2,7 +2,7 @@ import { openingAudio } from './opening-cues.mjs';
 import { openingPerformances } from './speech-cues.mjs';
 
 // The jump clock follows the pilot's spoken count and stops at twelve,
-// where a rock strikes the ship.
+// just as the bubble starts to collapse.
 const { starts } = openingAudio.crossing;
 function onWord(index, word) {
   return starts[index] + openingPerformances['crossing-'+index][1][word]/100;
@@ -14,6 +14,12 @@ const ten = onWord(3,'ten');
 const numbers = [ten-10,ten,onWord(3,'eleven'),onWord(3,'twelve')];
 /** The pilot shouts that a rock has hit the ship. */
 export const impact = starts[4];
+
+// All three marks are on the voice clock. Debris disrupts the boundary
+// on “twelve”. The field is down before the fragment reaches the hull.
+export const collapseStart = numbers.at(-1);
+export const hullStrike = impact - .42;
+export const fieldOff = hullStrike - .17;
 
 // Give the listener the same information as the pilot, one beat at a time.
 // A transcript can still use the unbroken original line.

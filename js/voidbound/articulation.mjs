@@ -1,5 +1,5 @@
 import { performances, openingPerformances } from './speech-cues.mjs';
-import { facialControls, sampleCurve } from './meta-performance.mjs';
+export { solvedPose } from '../face-engine/speech.mjs';
 
 // Mandible travel, lip spread, rounding, upper teeth against lower lip, tongue tip.
 // A small set of visible gestures covers sounds made inside the mouth.
@@ -51,16 +51,22 @@ function gestures(track) {
     }
     const tail = release[sound];
     const split = tail && end-at > 8 ? Math.round(at+.6*(end-at)) : end;
-    keys.push({ at, end:split, sound, shape:targets.get(sound) ?? targets.get('AH') });
+    keys.push({ at, end:split, sound, vowel:/^[AEIOU]/.test(sound), shape:targets.get(sound) ?? targets.get('AH') });
     if (split < end) keys.push({ at:split, end, shape:targets.get(tail) });
   }
   // Prepare a seal over a longer interval after a sustained vowel.
   // When stops come in quick succession, reserve part of the interval
   // for the previous release even if several phones fall in between.
   let previousEnd = -Infinity;
-  for (const key of keys) {
+  for (const [i,key] of keys.entries()) {
     if (!bilabial(key.sound)) continue;
-    key.attack = Math.max(4,Math.min(12.5,.55*(key.at-previousEnd)));
+    // An unstressed vowel may only last 50 ms. Beginning a full
+    // 125 ms closure there would erase the vowel and the end of
+    // the preceding word. Leave the onsets of held vowels alone.
+    const prev = keys[i-1];
+    const approach = prev?.vowel
+      ? Math.max(6,1.1*(key.at-prev.at)) : 12.5;
+    key.attack = Math.max(4,Math.min(12.5,approach,.55*(key.at-previousEnd)));
     previousEnd = key.end;
   }
   // Two seals can swallow a short vowel between words.
@@ -71,7 +77,6 @@ function gestures(track) {
         vowel.shape[0] < .25 || vowel.end-vowel.at >= 14) continue;
     const ramp = Math.max(3,(vowel.end-vowel.at)/2);
     keys[i-1].release = keys[i+1].attack = ramp;
-    vowel.reopen = ramp;
   }
   return keys;
 }
@@ -103,11 +108,12 @@ function breathRelease(t, at, end) {
 
 // Coarticulation leads the audio by 25 ms. A bilabial consonant seals
 // only the aperture. A genuine pause also relaxes the jaw and tongue.
-function lips(keys, t, duration) {
+function lips(keys, first, t, duration) {
   let weight = 0, jaw = 0, wide = 0, round = 0, dental = 0, tongue = 0, seal = 0, quiet = 0;
   let breath = 0, separation = 0, contact = 0, hiss = 0, ridge = 0, restJaw = 0;
   let biteContact = 0, gather = 0, stretch = 0;
-  for (const { at, end, shape, sound, attack, release, reopen } of keys) {
+  for (let i=first; i<keys.length; i++) {
+    const { at, end, shape, sound, attack, release, vowel }=keys[i];
     if (at > t+14 || at >= duration*100) break;
     if (end < t-11) continue;
     const [open, spread, pucker, bite, tip] = shape;
@@ -148,8 +154,11 @@ function lips(keys, t, duration) {
       const lead = release ? 0 : Math.min(5.2, Math.max(1.35, .62*(end-at-4.5)));
       const opening = ease((t-end+lead)/(release ?? 9.8));
       seal += (1-seal)*ease((t-at+attack)/(attack+1))*(1-opening);
-    } else if (reopen) {
-      separation = Math.max(separation,.36*open*ease((t-at)/reopen)*ease((end-t)/reopen));
+    } else if (vowel) {
+      // The captured seal can start before the actual stop, particularly
+      // on a quick IY. Restore a little clearance on the vowel itself.
+      // The phonetic seal below still takes priority over that opening.
+      separation = Math.max(separation,Math.min(.22,.8*open)*influence);
     } else if (sound === 'SIL' && end-at > 8) {
       // A recording that starts in silence has no preceding vowel to
       // release. Within a phrase the heavier jaw settles more slowly.
@@ -170,58 +179,32 @@ function lips(keys, t, duration) {
 // In a close-up the chin has mass. It follows a broad arc across a syllable,
 // trailing the lips by about one frame. Do not pull the chin all the way
 // up to close the lips between two open vowels.
-function chin(keys, t) {
-  let sum = 0, weight = 0;
-  for (const { at, end, shape } of keys) {
+function chin(keys, first, t) {
+  let sum = 0, weight = 0, contact = 0, closure = 0;
+  for (let i=first; i<keys.length; i++) {
+    const { at, end, shape, sound }=keys[i];
     if (at > t+17) break;
     if (end < t-16) continue;
     const influence = ease((t-at+17)/20)*ease((end-t+16)/20);
     sum += influence*shape[0];
+    if (sound==='N' || sound==='T' || sound==='D') contact += influence;
+    if (bilabial(sound)) closure += (1-closure)*influence;
     weight += influence;
   }
-  return sum/Math.max(.5,weight);
+  return { gap:sum/Math.max(.5,weight), support:contact/Math.max(1,weight), closure };
 }
 
-// Filter the solve once, before fitting the curve tangents. Otherwise
-// every little reversal of the raw 30 Hz keys leaves a hitch in the
-// interpolated motion. Widths are in frames, independent of display rate.
-// The jaw has inertia, the lips lead, and expressions develop over more
-// than one phoneme. Exact closures and blinks stay on their own clocks.
-const response = {
-  mandible:2.05, lateral:2.16, forward:2.16, raise:1.38, depress:1.52,
-  jaw:1.47, wide:1.78, round:1.73, funnel:1.76, pucker:1.73, compression:1.42,
-  dimple:1.6, smile:2.3, asymmetry:2.1, squint:1.8, brow:2.6, tilt:2.6, arch:2.6,
-};
-const takes = new WeakMap();
-
-function smoothChannel(frames, key, width = .82) {
-  const radius = Math.ceil(2.5*width);
-  const weights = Array.from({ length:radius+1 }, (_, i) => Math.exp(-.5*(i/width)**2));
-  return Float32Array.from(frames, (frame, i) => {
-    let sum = frame[key], mass = 1;
-    for (let j=1; j<=radius; j++) {
-      const before = frames[Math.max(0,i-j)], after = frames[Math.min(frames.length-1,i+j)];
-      sum += weights[j]*(before[key]+after[key]);
-      mass += 2*weights[j];
-    }
-    return sum/mass;
-  });
-}
-
-function prepareTake(track) {
-  const frames = track.channels.jawOpen.map((_, i) => facialControls(track, i/track.fps));
-  return Object.keys(frames[0]).map(key =>
-    [key, key === 'blink' ? track.channels.eyeBlink : smoothChannel(frames, key, response[key])]);
-}
-
-export function solvedPose(track, seconds) {
-  if (track.channels.jawOpen.length < 5) return facialControls(track, seconds);
-  if (!takes.has(track)) takes.set(track,prepareTake(track));
-  const cursor = Math.max(0,Math.min(seconds,track.duration))*track.fps;
-  const i = Math.floor(cursor);
-  const pose = {};
-  for (const [key, values] of takes.get(track)) pose[key] = sampleCurve(values,i,cursor-i);
-  return pose;
+// Some solves put the vowel's entire jaw drop inside a preceding P.
+// Ease into the clearance available under the closing lips. Scale all
+// axes together on the slower chin window, so the weight of the jaw
+// carries through the rapid lip contact and follows the next vowel.
+function constrainJaw(mouth, gap, closure) {
+  if (!closure) return;
+  const clearance = .21+.75*gap;
+  const scale = 1/Math.sqrt(1+closure*(mouth.mandible/clearance)**2);
+  mouth.mandible *= scale;
+  mouth.lateral *= scale;
+  mouth.forward *= scale;
 }
 
 // An audio solve can begin in mid-blink or suggest several closures
@@ -249,12 +232,25 @@ export function recordedBlinks(track) {
   return blinks;
 }
 
+// Only the local phones can affect this sample. Search by end so a held
+// vowel or a long silence also survives a seek into the middle of it.
+function firstGesture(keys, earliest) {
+  let low=0, high=keys.length;
+  while (low<high) {
+    const mid=(low+high)>>>1;
+    if (keys[mid].end<earliest) low=mid+1;
+    else high=mid;
+  }
+  return low;
+}
+
 export function articulation(clip, seconds, energy = .8, solved = null, duration = Infinity) {
   const keys = keysFor(clip);
   const t = seconds*100 + 2.5;
+  const first = firstGesture(keys,t-3-16);
   const { jaw, wide, round, dental, tongue, seal, quiet, restJaw, breath, separation,
-    contact, hiss, ridge, biteContact, gather, spread } = lips(keys,t,duration);
-  const mandible = chin(keys,t-3);
+    contact, hiss, ridge, biteContact, gather, spread } = lips(keys,first,t,duration);
+  const { gap:mandible, support, closure } = chin(keys,first,t-3);
   const gap = jaw*.69+mandible*.31;
   // Without captured lip motion, let the corners lead the vowel. The
   // lips gather over a longer interval than the jaw takes to open.
@@ -270,7 +266,10 @@ export function articulation(clip, seconds, energy = .8, solved = null, duration
   // that an audio solve can miss, particularly contact with the incisors.
   for (const key in mouth) {
     if (solved?.[key] != null) {
-      if (key === 'tongue') mouth[key] = Math.max(.83*tongue, solved.tongue);
+      // The captured jaw is a single rigid transform. Mixing the
+      // phonetic gap into one axis also changes the path of the chin.
+      if (key === 'mandible' || key === 'forward' || key === 'lateral') mouth[key] = solved[key];
+      else if (key === 'tongue') mouth[key] = Math.max(.83*tongue, solved.tongue);
       // A full solve provides both the gap and the lip shape. Keep a
       // little phonetic anticipation in it. A jaw-only take drives just
       // the recorded channels, leaving local vowel shapes intact.
@@ -300,8 +299,14 @@ export function articulation(clip, seconds, energy = .8, solved = null, duration
   // open. The jaw bone carries through the contact at its own pace.
   mouth.jaw -= .62*ridge*Math.max(0,mouth.jaw-.18);
   mouth.tongue = Math.max(mouth.tongue,.61*ridge*(1-quiet));
+  // Retain clearance behind the incisors for the tongue at an alveolar
+  // contact. Anticipate it over the weight-bearing chin's longer window.
+  if (solved?.mandible != null) {
+    mouth.mandible += support*(1-restJaw)*.086*(1-mouth.mandible)**4;
+    constrainJaw(mouth,mandible,closure);
+  }
   mouth.jaw += .65*hiss*(.155*(1-quiet)-mouth.jaw);
-  mouth.mandible += .14*hiss*(.10*(1-restJaw)-mouth.mandible);
+  if (solved?.mandible == null) mouth.mandible += .14*hiss*(.10*(1-restJaw)-mouth.mandible);
   mouth.wide += .44*hiss*(.48*(1-quiet)-mouth.wide);
   mouth.dental = Math.max(mouth.dental,.43*hiss*(1-quiet));
   // TH briefly parts the lips around the tongue. At M, P and B the
@@ -310,7 +315,7 @@ export function articulation(clip, seconds, energy = .8, solved = null, duration
   mouth.wide *= 1-.42*seal;
   mouth.compression = Math.max(mouth.compression,seal);
   mouth.jaw += breath*(.04-mouth.jaw);
-  mouth.jaw = Math.max(mouth.jaw,separation)*(1-seal);
+  mouth.jaw = Math.max(mouth.jaw,separation*(1-quiet))*(1-seal);
   mouth.dental *= 1-seal;
   mouth.tongue = Math.max(Math.min(.67,mouth.tongue),contact*(1-quiet))*(1-seal);
   return mouth;

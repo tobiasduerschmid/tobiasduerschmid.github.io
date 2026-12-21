@@ -200,7 +200,7 @@ test('a still introduction needs no editor, motion tracks or planet textures', a
   });
   await bridge(page);
   await expect(button(page, 'Continue')).toBeVisible();
-  await expect(page.locator('#next-step')).toHaveText('Next: ask Mara what stopped when rail A tripped');
+  await expect(page.locator('#next-step')).toHaveText('Next: ask Mara what went dark during the jump');
   expect(heavy).toEqual([]);
 });
 
@@ -533,7 +533,7 @@ test('crew voices are opt-in and can be stopped during a conversation', async ({
   await expect(button(page, 'Play voice')).toBeVisible();
 });
 
-test('the introduction shows each speaker on one side and keeps the counting star clear', async ({ page }) => {
+test('the introduction shows each speaker on one side and keeps the Prime Star clear', async ({ page }) => {
   test.skip(!await prepareRenderingTest(page), 'The still fallback has no facial motion.');
   await page.goto('/games/stargazer/');
   const samples = await page.evaluate(async () => {
@@ -544,31 +544,43 @@ test('the introduction shows each speaker on one side and keeps the counting sta
     const frame = document.createElement('canvas');
     const ctx = frame.getContext('2d', { willReadFrequently:true });
     const views = [];
+    function measure(id, line, width, height, captionTop, start, span) {
+      const pixels = ctx.getImageData(start,0,span,height).data;
+      let left = width, right = 0, top = height, bottom = 0, area = 0;
+      for (let i = 0; i < span * height; i++) {
+        if (pixels[i*4+3] < 128) continue;
+        const x = start + i % span, y = Math.floor(i / span);
+        left = Math.min(left,x);
+        right = Math.max(right,x);
+        top = Math.min(top,y);
+        bottom = Math.max(bottom,y);
+        area++;
+      }
+      const fill = area / ((right-left+1)*(bottom-top+1));
+      views.push({ id, line, width, fill, area:area/(width*height), side:left>width/2 || right<width/2,
+        rightHalf:left > width/2,
+        clearOfCaptions:bottom < captionTop*height,
+        lowerEdge:(bottom+1)/(captionTop*height), aboveHorizon:top < height*.55 });
+    }
     // The long scene heading and wrapped controls put the progress bar
     // above the midpoint on a short phone.
     for (const [width, height, captionTop] of [[1280, 720, 1], [1024, 600, .62], [360, 720, 1], [320, 640, .47]]) {
       frame.width = width;
       frame.height = height;
-      for (const [id, line] of [['lost',0], ['shipyard',1], ['preface',0], ['preface',4], ['distress',0], ['distress',1], ['arrival-dark',3], ['kite',0]]) {
+      for (const [id, line, offset = 1] of [
+        ['lost',0], ['shipyard',1], ['preface',0], ['preface',1], ['preface',2], ['preface',4],
+        ['distress',0], ['distress',1], ['arrival-dark',0], ['arrival-dark',1,.4],
+        ['arrival-dark',2], ['arrival-dark',3], ['arrival-dark',4], ['arrival-dark',5], ['kite',0],
+      ]) {
         const shot = prologue.find(item => item.id === id);
         ctx.clearRect(0,0,width,height);
-        paint(ctx, shot, openingAudio[id].starts[line] + 1, captionTop);
-        const pixels = ctx.getImageData(0,0,width,height).data;
-        let left = width, right = 0, top = height, bottom = 0, area = 0;
-        for (let i = 0; i < width * height; i++) {
-          if (pixels[i*4+3] < 128) continue;
-          const x = i % width, y = Math.floor(i / width);
-          left = Math.min(left,x);
-          right = Math.max(right,x);
-          top = Math.min(top,y);
-          bottom = Math.max(bottom,y);
-          area++;
-        }
-        const fill = area / ((right-left+1)*(bottom-top+1));
-        views.push({ id, line, width, fill, area:area/(width*height), side:left>width/2 || right<width/2,
-          rightHalf:left > width/2,
-          clearOfCaptions:bottom < captionTop*height,
-          lowerEdge:(bottom+1)/(captionTop*height), aboveHorizon:top < height*.55 });
+        paint(ctx, shot, openingAudio[id].starts[line] + offset, captionTop);
+        // During the roll call Sophia narrates on the left and a silent
+        // listener appears on the right. Both must fit independently.
+        if (id === 'preface' && line < 3) {
+          measure(id,line,width,height,captionTop,0,width/2);
+          measure(id,line,width,height,captionTop,width/2,width/2);
+        } else measure(id,line,width,height,captionTop,0,width);
       }
     }
     return views;
@@ -587,6 +599,7 @@ test('the introduction shows each speaker on one side and keeps the counting sta
     expect(fill, view).toBeLessThan(.9);
     // The star shines in the upper left of the first shot.
     if (id === 'lost') expect(sample.rightHalf, view).toBe(true);
+    if (id === 'arrival-dark') expect(sample.rightHalf, view).toBe(line === 0 || line === 2);
   }
 });
 

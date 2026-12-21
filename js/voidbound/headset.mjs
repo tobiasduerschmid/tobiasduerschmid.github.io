@@ -1,0 +1,49 @@
+// The boom is fixed to the earcup, ahead of the movable jaw. Cross
+// sections are centre, radius and material in the engineering camera.
+// The cable curves in depth towards the mouth and ends in a crimp,
+// a collar and a rounded pickup with its own end grille.
+const sections = [
+  // The hinge sits inside the earcup. The stem passes behind the
+  // index finger before it emerges between her first two knuckles.
+  [298,303,168,2.75,0],[300,307,169,2.55,1],[303,312,170,2.12,0],
+  [307,319,172,1.9,0],[312,324,174,1.8,0],[316,326.3,176,1.7,0],
+  [320,328,179,1.7,0],[325,330,183,1.72,0],[333,333.5,188,1.74,0],
+  [341,336.4,192,1.76,0],[349,338.9,196,1.78,0],[357,341,199,1.8,0],
+  [363,342,201,1.85,0],[363.5,342,201,2.9,1],[365,342.3,202,3,1],
+  [368.1,342.7,203,3,1],[369,342.8,203,2.6,0],[370,343,203,3.6,0],
+  [371,343.1,204,5.2,2],[372,343.2,204,6.2,2],[374,343.4,204,7.1,2],
+  [377,343.7,205,7.5,2],[388,344.9,205,7.5,2],[390,345.1,205,7.36,2],
+  [390.5,345.2,205,7.18,0],[391,345.3,205,7.36,2],[392,345.4,205,7.28,2],
+  [395,345.7,205,6.55,2],[397,345.9,205,5.0,2],[398.3,346.1,205,3.1,3],
+  [398.7,346.2,205,.01,3],
+];
+
+// Mara's interview camera sees the entire cable and the rear of the cup.
+// Dimensions include the collar around the capsule and the grille bevel.
+export const interviewBoom = [
+  [236,345,104,6,1],[245,357,124,5,1],[251,367,136,4.2,0],
+  [265,380,156,4.1,0],[283,391,171,4,0],[303,399,186,4,0],
+  [323,405,198,4,0],[330,407,201,4.3,0],[333,408,202,6,1],
+  [336,409,203,6,1],[338,410,204,10,2],[341,411,205,14.4,2],
+  [345,412,205,15,2],[396,414.7,216,15,2],[397,414.8,216,14.6,0],
+  [398,414.9,216,15,2],[401,415,217,15,2],[405,415.5,217,14.3,2],
+  [407,415.8,217,13,2],
+  [409,416,217,11,2],[411,416.3,217,7,3],[412,416.4,217,.01,3],
+];
+
+export function microphone(add, profile=sections) {
+  const segments=56;
+  for (const [i,[x,y,z,r,finish]] of profile.entries()) {
+    const a=profile[Math.max(0,i-1)], b=profile[Math.min(profile.length-1,i+1)];
+    const azimuth=Math.atan2(b[1]-a[1],b[0]-a[0]);
+    const tilt=Math.atan2(b[2]-a[2],Math.hypot(b[0]-a[0],b[1]-a[1]));
+    const dx=Math.cos(azimuth), dy=Math.sin(azimuth);
+    for (let j=0;j<=segments;j++) {
+      const angle=j*2*Math.PI/segments;
+      const side=r*Math.cos(angle), front=r*Math.sin(angle);
+      const along=-front*Math.sin(tilt);
+      add([x+dx*along-dy*side,y+dy*along+dx*side,z+front*Math.cos(tilt),
+        7,finish,angle],segments+1,i && j);
+    }
+  }
+}

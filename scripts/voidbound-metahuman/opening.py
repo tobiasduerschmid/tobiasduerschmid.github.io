@@ -59,8 +59,10 @@ DIRECTION = {
     "crossing-2": ("CONFIDENCE", .26),
     "arrival-dark-0": ("FEAR", 0.24),
     "arrival-dark-1": ("FEAR", .17),
-    "arrival-dark-2": ("SURPRISE", .17),
-    "arrival-dark-3": ("HAPPINESS", .32),
+    "arrival-dark-2": ("FEAR", .15),
+    "arrival-dark-3": ("SURPRISE", .18),
+    "arrival-dark-4": ("SURPRISE", .17),
+    "arrival-dark-5": ("HAPPINESS", .32),
     "charter-0": ("FEAR", .2),
     "air-loss-0": ("CONFIDENCE", .16),
     "air-loss-1": ("CONFUSION", .22),
@@ -71,6 +73,17 @@ DIRECTION = {
     "kite-2": ("NEUTRAL", 0.0),
     "your-watch-0": ("CONFIDENCE", .26),
     "your-watch-1": ("HAPPINESS", .17),
+    # The bridge reports and the short films after repairs use different
+    # recordings. Give each line in the films its own facial performance.
+    "restored-0": ("HAPPINESS", .22),
+    "restored-1": ("SURPRISE", .13),
+    "decoded-0": ("HAPPINESS", .18),
+    "decoded-1": ("CONFIDENCE", .21),
+    "inbound-0": ("CONFIDENCE", .18),
+    "inbound-1": ("HAPPINESS", .13),
+    "safe-dock-0": ("HAPPINESS", .22),
+    "voice-dock-0": ("HAPPINESS", .27),
+    "chart-dock-0": ("SURPRISE", .18),
 }
 
 

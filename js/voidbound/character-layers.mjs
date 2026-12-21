@@ -1,51 +1,10 @@
+import { borders, underJaw } from '../face-engine/borders.mjs';
 import { surfaces, width, height } from './receiver-surfaces.mjs';
-
-// A photograph supplies colour only where a surface was visible in the
-// rest pose. Build a small displacement field into its visible border so
-// revealing a few pixels at a joint never exposes a second painted limb.
-// All tables are computed at load, independent of the playback frame rate.
-function borders(pixels, covered, width, height) {
-  const size = width*height;
-  // Two chamfer sweeps propagate the nearest visible material along the
-  // surface. Store a relative coordinate so subpixel motion stays smooth.
-  const cost = new Uint8Array(size);
-  const limit = 3*32;
-  const step = (i,j,distance) => {
-    const next = cost[j]+distance;
-    if (next >= cost[i]) return;
-    cost[i] = next;
-    const dy = Math.round((j-i)/width);
-    pixels[i*4+2] = pixels[j*4+2]+j-i-dy*width;
-    pixels[i*4+3] = pixels[j*4+3]+dy;
-  };
-  for (let i=0; i<size; ++i) {
-    const at = i*4;
-    pixels[at+1] = covered[i];
-    pixels[at+2] = pixels[at+3] = 128;
-    if (!covered[i] && pixels[at] === 255) continue;
-    cost[i] = limit;
-    const x = i%width;
-    if (x) step(i,i-1,3);
-    if (i < width) continue;
-    step(i,i-width,3);
-    if (x) step(i,i-width-1,4);
-    if (x+1<width) step(i,i-width+1,4);
-  }
-  for (let i=size-1; i>=0; --i) {
-    if (!cost[i]) continue;
-    const x = i%width;
-    if (x+1<width) step(i,i+1,3);
-    if (i+width>=size) continue;
-    step(i,i+width,3);
-    if (x) step(i,i+width-1,4);
-    if (x+1<width) step(i,i+width+1,4);
-  }
-}
 
 // Back to front in bind order. R is coverage, G is occlusion by nearer
 // objects, BA is the offset to visible material on this same object.
 export function surfacePixels(scene, canvas) {
-  const {head,arm,microphone} = surfaces(scene);
+  const {head,arm,microphone,receiver,hair,throat} = surfaces(scene);
   const outlines = [null,head,arm];
   if (microphone) outlines.push(microphone);
   canvas.width = width;
@@ -53,7 +12,7 @@ export function surfacePixels(scene, canvas) {
   const ctx = canvas.getContext('2d',{ willReadFrequently:true });
   const covered = new Uint8Array(width*height);
   const stride = width*height*4;
-  const pixels = new Uint8Array(stride*outlines.length);
+  const pixels = new Uint8Array(stride*(outlines.length+1));
   for (let layer=outlines.length-1; layer>=0; --layer) {
     const bytes = pixels.subarray(layer*stride, (layer+1)*stride);
     const path = outlines[layer] && new Path2D(outlines[layer]);
@@ -64,15 +23,57 @@ export function surfacePixels(scene, canvas) {
       for (let i=0; i<bytes.length; i+=4) bytes[i]=mask[i+3];
     } else bytes.fill(255);
     if (layer+1<outlines.length) borders(bytes,covered,width,height);
-    if (!path) continue;
+    if (!path) {
+      underJaw(bytes,covered,width,height,...throat);
+      continue;
+    }
     // The painted rim light extends beyond a limb's silhouette.
     // Keep this fringe out of the donor pool for the next surface,
     // including when the arm exposes a previously hidden seam.
     ctx.lineJoin = 'round';
-    ctx.lineWidth = 5;
+    // Each filtered jaw sample spans several texels at the oblique
+    // edge. Keep the whole footprint on clean throat, including at
+    // the reduced resolution used during a heavy scene.
+    ctx.lineWidth = layer===1 ? 14 : 5;
     ctx.stroke(path);
+    // The fringe overhangs the face. It must also be excluded from
+    // the torso even when a curl lies outside the skin silhouette.
+    if (layer===1) {
+      const locks=new Path2D(hair);
+      ctx.fill(locks);
+      ctx.stroke(locks);
+    }
     const exclusion = ctx.getImageData(0,0,width,height).data;
     for (let i=0; i<covered.length; ++i) covered[i]=Math.max(covered[i],exclusion[i*4+3]);
+  }
+  // Keep hair, radio and skin mutually exclusive. The arm and
+  // microphone still occlude each of these skull-bound materials.
+  const owners=pixels.subarray(stride*outlines.length);
+  for (const [channel,path] of [hair,receiver].entries()) {
+    ctx.clearRect(0,0,width,height);
+    const contour=new Path2D(path);
+    ctx.fill(contour);
+    if (path===hair) {
+      // Derive all three masks from the same line. Retain a small
+      // underlap of untextured scalp to absorb parallax at the roots.
+      const core=ctx.getImageData(0,0,width,height).data;
+      for (let i=0;i<stride;i+=4) owners[i]=core[i+3];
+      ctx.globalCompositeOperation='destination-out';
+      ctx.lineWidth=12;
+      ctx.stroke(contour);
+      ctx.globalCompositeOperation='source-over';
+      const interior=ctx.getImageData(0,0,width,height).data;
+      for (let i=0;i<stride;i+=4) owners[i+3]=interior[i+3];
+      ctx.fill(contour);
+      ctx.globalAlpha=.19;
+      for(let i=1;i<=7;i++) {
+        ctx.lineWidth=2*i;
+        ctx.stroke(contour);
+      }
+      ctx.globalAlpha=1;
+    }
+    const matte=ctx.getImageData(0,0,width,height).data;
+    for (let i=0;i<stride;i+=4) owners[i+(channel===0?2:1)]=matte[i+3];
   }
   return pixels;
 }

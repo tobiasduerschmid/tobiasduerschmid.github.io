@@ -1,5 +1,5 @@
 import { portraitCuts } from './opening-acting.mjs';
-import { inPicture, speakerFloor, speakerFrame } from './speaker-frame.mjs';
+import { inPicture, measureSpeakers, speakerFrame } from './speaker-frame.mjs';
 
 // Use the film's actual cuts, including the silent listeners during roll call.
 // No animation frames, facial track downloads or canvas context are required.
@@ -35,6 +35,8 @@ export function portraitStills(film, caption) {
     for (const [person,image] of images) {
       if (!active.some(c => c.person === person)) image.remove();
     }
+    const frame = film.getBoundingClientRect();
+    const layout = measureSpeakers(film,caption);
     for (const cut of active) {
       const image = portrait(cut.person);
       // Preserve the primary subject of the cut while the narrator
@@ -46,9 +48,7 @@ export function portraitStills(film, caption) {
         image.removeAttribute('data-narrator');
         image.dataset.speaker = cut.person;
       }
-      const frame = film.getBoundingClientRect();
-      const floor = speakerFloor(frame,caption.getBoundingClientRect());
-      const { size, inset, top, visible:height } = speakerFrame(frame.width,frame.height,floor,cut);
+      const { size, inset, top, visible:height } = speakerFrame(frame.width,frame.height,layout,cut);
       const mirror = cut.placement === 'right';
       if (size < 1) image.remove();
       else {

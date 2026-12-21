@@ -6,7 +6,7 @@ test.use({
     ? ['--enable-gpu', '--use-angle=metal'] : ['--enable-unsafe-swiftshader'] },
 });
 
-test('space stretches on “now” and the drive loses power at impact', async ({ page }) => {
+test('space stretches on “now”, the corridor closes, then the rock hits', async ({ page }) => {
   await page.goto('/games/stargazer/');
   const frames = await page.evaluate(async () => {
     const { createVista } = await import('/js/voidbound/vista.mjs');
@@ -16,8 +16,8 @@ test('space stretches on “now” and the drive loses power at impact', async (
     const word = (index, name) => timing('crossing').lead / 1000 + openingAudio.crossing.starts[index]
       + openingPerformances['crossing-' + index][1][name] / 100;
     const zero = word(3, 'ten') - 10;
-    // The count stops at twelve. The strike starts the pilot's next line.
-    const impact = timing('crossing').lead / 1000 + openingAudio.crossing.starts[4];
+    const { hullStrike } = await import('/js/voidbound/flight-clock.mjs');
+    const impact = timing('crossing').lead / 1000 + hullStrike;
     const host = document.createElement('div');
     const sample = document.createElement('canvas');
     sample.width = 960;
@@ -79,9 +79,9 @@ test('space stretches on “now” and the drive loses power at impact', async (
       };
     }
     const now = word(2, 'now');
-    return [now - 1, now - .38, now, now + .45, zero + 1, zero + 3, zero + 10, impact + .25, impact + 2.4].map(snapshot);
+    return [now - 1, now - .38, now, now + .45, zero + 1, zero + 3, zero + 10, impact - .08, impact + .67, impact + 2.82].map(snapshot);
   });
-  const [before, launch, now, entry, one, three, ten, strike, drift] = frames;
+  const [before, launch, now, entry, one, three, ten, emerged, strike, drift] = frames;
   expect(before.nearBow, 'beam rests before the pilot gives the signal').toBeLessThan(7);
   expect(launch.nearBow, 'light travels out from the nose').toBeGreaterThan(26);
   expect(launch.nearGate, 'the beam has yet to reach the gate').toBeLessThan(7);
@@ -100,5 +100,29 @@ test('space stretches on “now” and the drive loses power at impact', async (
   expect(strike.x, 'advance through the strike').toBeGreaterThan(ten.x);
   expect(drift.exhaust, 'engine trails die down after the strike').toBeLessThan(strike.exhaust * .3);
   expect(ten.shift, 'forward light shifts blue during cruise').toBeGreaterThan(10);
-  expect(drift.shift, 'warm corridor returns as the drive fails').toBeLessThan(-10);
+  expect(emerged.throat, 'the bright passage closes before contact').toBeLessThan(.65 * ten.throat);
+  expect(emerged.exhaust, 'the ship still has power on emergence').toBeGreaterThan(drift.exhaust);
+  expect(drift.shift, 'warm starlight after the field collapses').toBeLessThan(-10);
+});
+
+test('the Ship library explains the emergency exit on request and returns to the lesson', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/games/stargazer/');
+  const button = name => page.getByRole('button', { name, exact: true });
+  await button('Skip intro').click();
+  await button('Ship library').click();
+  await button('Ask the ship’s library').click();
+  const library = page.getByRole('dialog', { name: 'Ship library' });
+  const lesson = library.getByRole('heading', { name: /Fault isolation/ });
+  await expect(lesson).toBeVisible();
+  await button('How did we survive the jump?').click();
+  await expect(library.getByRole('heading', { name: 'Flight recorder' })).toBeVisible();
+  await expect(library).toContainText(/drive shut down.*fragment hit/i);
+  await button('How did we get into orbit?').click();
+  await expect(library).toContainText(/thruster burn.*400 kilometres/i);
+  await button('What did the rock damage?').click();
+  await expect(library).toContainText(/main antenna.*power line.*short-range antenna/i);
+  await button('Back to lesson').click();
+  await expect(lesson).toBeVisible();
 });

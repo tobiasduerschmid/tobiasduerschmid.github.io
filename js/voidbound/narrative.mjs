@@ -63,8 +63,8 @@ export const prologue = [
     id: 'crossing', scene: 'jump', location: 'Stargazer  /  First interstellar jump', title: 'Twelve seconds',
     lines: [
       line('captain', 'Let’s go and find out.'),
-      line('captain', 'All hands, brace for the jump. Malik, take us to the counting star. A quarter light-year out. No closer.', 1.05),
-      line('pilot', 'Twelve light-years in twelve seconds. Jumping now.', .6),
+      line('captain', 'All hands, brace for the jump. Malik, take us to the Prime Star. A quarter light-year out. No closer.', 1.05),
+      line('pilot', 'Twelve light-years in twelve seconds. Jumping now.', .715),
       line('pilot', 'Ten seconds. Eleven. Twelve.', 9.65),
       line('pilot', 'Captain, a rock just hit our ship!', .36),
     ],
@@ -74,10 +74,12 @@ export const prologue = [
     // The ship arrives mid-count. Sophia knows which prime comes next.
     count: [7, 11],
     lines: [
-      line('pilot', 'Drive’s off. The antenna’s gone. I don’t know where we are.'),
-      line('captain', 'Could this maybe be the counting star?', .8),
-      // The bridge light dims seven, then eleven times in these silences.
-      line('hana', 'Seven. Wait. Next is eleven.', 3.3),
+      line('pilot', 'Emergency exit. The drive’s offline. We’ve lost the main antenna.'),
+      line('captain', 'Where are we?', .42),
+      line('pilot', 'The guidance system caught us in a parking orbit. Four hundred kilometres above… something.', .49),
+      // Sophia recognises the pattern as the first group unfolds.
+      line('hana', 'Could that be the Prime Star?', .88665),
+      line('hana', 'Seven. Wait. Next is eleven.', .37795),
       line('hana', 'Eleven. We are finally here. But we’re too close.', 5),
     ],
   },

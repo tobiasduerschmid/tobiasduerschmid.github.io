@@ -112,7 +112,10 @@ vec3 streamers(vec2 ray, float travel, float speed, float failure) {
 
 // A quiet field of distant stars in the same direction as the nose.
 // Close particles are separate, so they can smear during the exposure.
-vec3 homeSky(vec2 p, vec2 ray, float timeInShot) {
+vec3 normalSky(vec2 p, vec2 ray, float timeInShot) {
+  // A different star field emerges behind the receding boundary.
+  bool arriving = timeInShot >= collapseAt;
+  if (arriving) p += vec2(914.,-268.);
   vec2 q = rotate(.28)*p;
   q.y -= 422.;
   float band = exp2(-abs(q.y)/116.);
@@ -125,7 +128,7 @@ vec3 homeSky(vec2 p, vec2 ray, float timeInShot) {
   sky += vec3(.76,.84,1.)*smoothstep(.917,1.,star)*(.16+.57*band);
   if (timeInShot < contact) return sky;
   float charge = smoothstep(contact,ignition+.04,timeInShot);
-  float halo = 13.+charge*45.;
+  float halo = arriving ? 112. : 13.+charge*45.;
   sky += charge*vec3(.97,.62,.32)*.7/(1.+dot(ray,ray)/(halo*halo));
   sky += charge*vec3(1.,.88,.79)*(exp2(-length(ray)*.16)+.45*exp2(-abs(ray.y)/2.-abs(ray.x)/153.));
   return sky;
@@ -147,12 +150,12 @@ void main() {
   float t = time;
   float travel = tunnelTravel(t);
   float speed = tunnelSpeed(t);
-  float failure = smoothstep(6., 8.4, t);
+  float failure = smoothstep(collapseAt, emergedAt, t);
   vec2 p = vec2(uv.x, 1. - uv.y) * vec2(1672., 941.);
   vec2 ray = p-apertureCenter(t);
   float opening = warpRadius(t);
   float radius = length(ray/vec2(1.,.82));
-  float width = 4.+opening*.029;
+  float width = 4.+opening*(t >= collapseAt ? .095 : .029);
   float lens = warpStretch(t)*smoothstep(0.,26.,opening);
   float shape = .5;
   float curve = (radius-opening)/width;
@@ -172,10 +175,10 @@ void main() {
     // In stereographic sky coordinates radius is proportional to tan(θ/2).
     // Inverse aberration samples farther out as stars crowd ahead.
     float scale = sqrt((1.+beta)/(1.-beta));
-    outside = homeSky(p+ray*(scale-1.-.24*fold),ray,t);
+    outside = normalSky(p+ray*(scale-1.-.24*fold),ray,t);
   }
   if (curve > 24. || opening == 0.) {
-    color = vec4(outside,1.);
+    color = vec4(outside*(1.-.76*smoothstep(7.82,8.7,t)),1.);
     return;
   }
   ray *= 1.-.14*fold;

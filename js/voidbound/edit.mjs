@@ -3,20 +3,20 @@ import { jumpStart } from './flight-clock.mjs';
 
 // Milliseconds to settle into the shot, hold the last reaction and dissolve
 // the outgoing frame. The score opens the film over the star before Sophia
-// speaks. Leave the longest silence after the hard arrival. The handles fit
-// the film to its score: trim them evenly above the default hold before any pause.
+// speaks. Shorten the holds after the jump to fit the emergency report
+// into the score, keeping both silent groups of pulses in full.
 const beats = {
   lost:           [ 410,  590, 1400],
   shipyard:       [ 390,  590, 1400],
   preface:        [ 390,  580, 1000],
   distress:       [ 390,  590, 1200],
   crossing:       [ 390, 1400,  570],
-  'arrival-dark': [1800,  590, 1800],
-  charter:        [3000,  590, 1300],
-  'air-loss':     [1000,  590, 1020],
-  kite:           [ 390,  590, 1080],
+  'arrival-dark': [ 950,  390,  920],
+  charter:        [1500,  390, 1100],
+  'air-loss':     [ 950,  390,  940],
+  kite:           [ 320,  390,  930],
   reunion:        [1670, 2600, 1590],
-  'your-watch':   [ 390,  590, 1410],
+  'your-watch':   [ 320,  440, 1030],
 };
 
 export const blackout = 1350;

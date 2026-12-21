@@ -88,8 +88,10 @@ const opening = {
     said('[shocked, shouting over noise] Captain, a rock just hit our ship!', 175),
   ],
   'arrival-dark': [
-    said('[out of breath, rattled] Drive’s off. The antenna’s gone. [uneasy, lost] I don’t know where we are.', 170),
-    'hushed, hopeful, unsure',
+    said('[shaken, clipped] Emergency exit. The drive’s offline. [urgent, focused] We’ve lost the main antenna.', 182),
+    'low, urgent, controlled',
+    said('[confident, crisp, matter-of-fact] The guidance system caught us in a parking orbit. [brisk, precise] Four hundred kilometres [hesitates] above… [quietly, suddenly unsure] something.', 172),
+    said('[quietly, wondering] Could that be the Prime Star?', 176),
     said('[barely breathing, counting] Seven. [sharp, intrigued] Wait. [certain, curious] Next is eleven.'),
     said('[realising, delighted] Eleven! [warm, moved] We are finally here! [quieter, worried] But we’re too close.', 0, true),
   ],

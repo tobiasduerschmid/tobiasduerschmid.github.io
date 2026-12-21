@@ -1,3 +1,4 @@
+import { drawLayers } from '../face-engine/hair-layers.mjs';
 import { surfaceAtlas, surfacePixels } from './character-layers.mjs';
 import { receiverRig } from './receiver-rig.mjs';
 import { receiverMesh, receiverStride } from './receiver-geometry.mjs';
@@ -6,6 +7,15 @@ import { openingAudio } from './opening-cues.mjs';
 import { openingPerformances } from './speech-cues.mjs';
 import { sceneTime, timing } from './edit.mjs';
 import { channelGaze } from './eye-motion.mjs';
+import { characterMaterial } from './character-material.mjs';
+import { faces } from './crew-geometry.mjs';
+import { expressivePose } from '../face-engine/expression.mjs';
+
+// The blocking and the voice can recruit the same muscle. Apply only
+// the available travel when they agree. Opposing actions cancel normally.
+function combine(a,b) {
+  return a+b*(a*b>0 ? 1-Math.abs(a) : 1);
+}
 
 function ramp(t, from, to) {
   if (to <= from) return t >= from ? 1 : 0;
@@ -27,7 +37,10 @@ function hold(t, begin, arrive, release, end) {
 function captain(t) {
   const down = hold(t,1.22,1.36,5.97,6.13);
   const listen = hold(t,.31,1.51,5.97,7.86);
-  const bow = hold(t,1.48,2.38,6.22,7.55);
+  // With his finger already planted, the eyes can scan the display
+  // without the wrist following every change of attention. Hold one
+  // inclination until her voice draws him back up.
+  const bow = hold(t,1.51,2.71,6.26,7.78);
   // He was expecting a routine call. The word “daughter” stops the
   // downward turn, then he presses the earpiece to listen in private.
   const name = hold(t,2.59,2.92,3.21,3.84);
@@ -46,27 +59,28 @@ function captain(t) {
   const inhale = .3*hold(t,-.4,1.08,1.42,3.78)+.81*catchBreath+.26*name
     -.25*sigh+.43*hold(t,9.63,10.65,11.36,12.84)+.61*hold(t,13.04,13.66,13.78,15.15);
   // A held gaze while she asks, then a small nod as he decides.
-  // His eyes lead the upward turn into the reply.
+  // He meets Sophia on the camera side of the display as he answers.
   const locate = hold(t,8.33,8.46,10.74,10.88);
   const relief = hold(t,7.35,8.07,8.58,9.61);
   const question = ramp(t,11.06,11.86);
   const weigh = hold(t,9.48,10.54,10.99,11.90);
-  const nod = hold(t,13.18,13.52,13.55,14.16);
+  const nod = hold(t,13.23,13.66,13.71,14.45);
   const answer = ramp(t,13.37,14.14);
   const meet = ramp(t,13.25,13.39);
-  const lids = blink(t,1.33,.203)+blink(t,5.92,.225)+blink(t,10.69,.265);
+  // The early part of the camera move runs faster than real time.
+  const lids = blink(t,1.33,.32)+blink(t,5.92,.263)+blink(t,10.69,.265);
   return {
-    head: [-.066*bow+.021*name-.014*brace+.052*recognize-.031*sigh+.006*inhale+.014*relief-.039*weigh-.023*nod+.014*answer,
-      .045*bow+.012*grip-.041*recognize+.024*weigh+.017*question,
-      .019*listen+.018*strain-.012*recognize+.019*relief+.014*question, inhale+.29*relief],
-    eyes: [-.46*down-.16*scan+.32*find+.14*search-.19*locate-.23*question-.14*meet,
-      .63*down+.06*scan-.47*find+.15*sigh+.18*locate+.17*question-.27*meet,
-      lids, .48*recognize-.14*listen+.34*name-.15*strain-.29*sigh+.12*relief-.12*question+.14*answer],
-    action: [.43*listen+.68*grip+.18*strain+.25*catchBreath+.21*relief+.26*question,
-      .03+.19*name-1.08*brace+.40*catchBreath+.09*sigh-.47*relief-.99*weigh-.32*question,
-      -.07*listen+.05*sigh+.31*relief-.15*weigh-.18*question+.22*answer, recognize],
-    emotion: [.25*name+.21*recognize+.32*weigh+.41*question-.24*answer, .18*search-.11*question,
-      .18*strain+.29*relief+.18*weigh-.1*catchBreath, .14*recognize],
+    head: [-.028*bow+.014*recognize-.009*weigh-.015*nod+.005*answer,
+      .019*bow-.014*recognize+.009*question,
+      .009*listen-.006*recognize+.008*question, .39*inhale],
+    eyes: [-.39*down-.13*scan+.26*find+.09*search-.14*locate-.15*question+.91*meet,
+      .48*down+.05*scan-.31*find+.08*sigh+.13*locate+.12*question-.09*meet,
+      lids, .38*recognize-.10*listen+.21*name-.12*strain-.24*sigh+.07*relief-.09*question+.1*answer],
+    action: [.21*listen+.52*grip+.16*question,
+      .03-.73*brace+.11*catchBreath-.45*weigh-.31*question,
+      -.05*listen+.04*sigh+.19*relief-.08*weigh-.12*question+.15*answer, recognize],
+    emotion: [.35*name+.23*recognize+.39*weigh+.48*question-.43*answer, .21*search-.15*question,
+      .24*strain+.36*relief+.22*weigh-.14*catchBreath+.11*answer, .22*recognize-.17*answer],
   };
 }
 
@@ -144,6 +158,8 @@ export function engineeringPose(t) {
   const count = hold(t,twenty-.19,twenty+.25,reserve-.03,reserve+.42);
   // Finish on the reserve gauge. It stays there through the dissolve.
   const gauge = ramp(t,reserve-.12,reserve+.03);
+  // Her raised eyeline meets the camera between instrument checks.
+  const contact = (1-check)*(1-glance)*(1-log)*(1-gauge);
   const sink = ramp(t,reserve+.09,reserve+.8);
   const press = ramp(t,reserve+.03,reserve+.6);
   const report = .66*hold(t,-.4,jump-.2,jump,breaker+.63)
@@ -159,23 +175,27 @@ export function engineeringPose(t) {
         -.054*recall+.016*resolve+.019*count-.075*sink,
       .072*turn-.045*failure+.051*refuse+.028*recall+.046*sink,
       -.026*listen+.021*failure-.012*refuse+.016*recall, breath],
-    eyes: [-.87*check+.22*readout+.68*glance-.12*steady-.66*log+.13*resolve-.79*gauge,
-      1.07*check+.9*glance-.09*listen+.91*log-.13*count+1.02*gauge,
+    eyes: [-.87*check+.22*readout+.68*glance-.12*steady-.66*log+.13*resolve-.79*gauge+.44*contact,
+      1.07*check+.9*glance-.09*listen+.91*log-.13*count+1.02*gauge+.22*contact,
       blinkAt, .15*listen-.26*brace-.26*failure+.17*steady+.29*count-.26*sink+.22*question],
     action: [listen+.1*brace+.48*failure+.32*resolve-.21*sink, .07-.25*brace+.23*failure+.12*breath-.16*steady,
       -.12*brace-.16*failure-.11*doubt-.23*sink,press],
-    emotion: [.21*question+.16*doubt+.26*count+.49*sink, .18*question-.11*doubt+.13*count,
-      .12*brace+.17*failure+.09*doubt+.1*steady-.21*count+.16*sink, -.11*failure-.14*sink],
+    // The question lands while she checks the gauge. The inner brows
+    // lift as she remembers the test, then settle into concentration.
+    emotion: [.33*question+.29*doubt+.24*recall+.31*count+.53*sink,
+      .24*question-.17*doubt+.12*recall+.13*count,
+      .17*brace+.26*failure+.13*doubt+.16*steady-.25*count+.17*sink,
+      -.16*failure+.16*recall-.18*sink],
   };
 }
 
-function upload(gl, scene, prepared) {
-  const { actor, points, indices } = prepared ?? receiverMesh(scene);
+function upload(gl, scene, prepared, compact) {
+  const { actor, points, indices, hairCount, axes } = prepared ?? receiverMesh(scene,compact);
   const array = gl.createVertexArray();
   gl.bindVertexArray(array);
   gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER,points,gl.STATIC_DRAW);
-  for (const [index,width,offset] of [[0,4,0],[1,4,4],[2,4,8],[3,4,12],[4,1,16]]) {
+  for (const [index,width,offset] of [[0,4,0],[1,4,4],[2,4,8],[3,4,12],[4,1,16],[5,4,17]]) {
     gl.enableVertexAttribArray(index);
     gl.vertexAttribPointer(index,width,gl.FLOAT,false,receiverStride*4,offset*4);
   }
@@ -184,10 +204,12 @@ function upload(gl, scene, prepared) {
   gl.bindVertexArray(null);
   gl.bindBuffer(gl.ARRAY_BUFFER,null);
   const layers=surfaceAtlas(gl,prepared?.pixels ?? surfacePixels(scene,document.createElement('canvas')));
-  return { actor, layers, rig:receiverRig(actor), array, count:indices.length };
+  return { actor, axes, layers, rig:receiverRig(actor), array, hairCount, count:indices.length,
+    type:indices.BYTES_PER_ELEMENT===4 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT };
 }
 
-export function createReceiver(gl, compile) {
+export function createReceiver(gl, compile, compact=false) {
+  const material=characterMaterial(gl,compact);
   const pass = compile(gl,receiverFragment,receiverVertex);
   if (!pass) throw new Error('Listening performance program unavailable');
   let uniforms;
@@ -195,7 +217,7 @@ export function createReceiver(gl, compile) {
   const sightlines = new Map([captain, restored, engineeringPose].map(act => [act, channelGaze(act)]));
   function prepare(scene, prepared) {
     if (scene !== 'signal' && scene !== 'blackout') return;
-    if (!models.has(scene)) models.set(scene,upload(gl,scene,prepared));
+    if (!models.has(scene)) models.set(scene,upload(gl,scene,prepared,compact));
     return models.get(scene);
   }
   function draw(seconds, textures, scene='signal', speech) {
@@ -205,7 +227,7 @@ export function createReceiver(gl, compile) {
     const u = pass.uniforms;
     if (!uniforms) {
       uniforms = {};
-      for (const name of ['bindings','eyes','action','joint','nose','speaking','chestBone',
+      for (const name of ['bindings','eyes','action','anatomy','nose','speaking','chestBone',
           'skull','handBone','forearm','sleeve','upperBrace','lowerBrace',
           'lips','tissue','mandible','dental','tongue','posture','emotion','shaping','lidTarget']) {
         uniforms[name] = gl.getUniformLocation(pass.program,name);
@@ -216,6 +238,7 @@ export function createReceiver(gl, compile) {
     const act = !isCaptain ? engineeringPose : speech?.restored ? restored : captain;
     const performance = act(seconds);
     gl.useProgram(pass.program);
+    material(pass.program,scene);
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D_ARRAY,model.layers);
     gl.uniform1i(uniforms.bindings,1);
@@ -224,14 +247,19 @@ export function createReceiver(gl, compile) {
     gl.uniform1i(u.plate,0);
     // Speech uses the sound clock. The hand, eyes and weight bearing
     // arm keep following the shot's slower camera choreography.
-    const face = speech ?? {};
+    const response=faces[isCaptain ? 'captain' : 'engineer'].response;
+    const face = expressivePose({...speech,blink:performance.eyes[2]},response);
     // Retain the eyeline and blinks of the wide shot. Let the recorded
     // phrase colour the expression without moving the whole body.
     if (!isCaptain || face.reply) {
-      performance.eyes[3] += .67*(face.brow ?? 0);
-      if (!isCaptain) performance.action[3] += face.press ?? 0;
-      performance.head[0] -= .046*(face.nod ?? 0);
-      performance.head[2] += .021*(face.incline ?? 0);
+      performance.eyes[3] = combine(performance.eyes[3],.67*face.brow);
+      if (!isCaptain) performance.action[3] = combine(performance.action[3],face.press);
+      // The private reply has its own decision nod. Adding the
+      // portrait's nod here would articulate that same beat twice.
+      if (!isCaptain) {
+        performance.head[0] -= .046*(face.nod ?? 0);
+        performance.head[2] += .021*(face.incline ?? 0);
+      }
     }
     // The shot is a tight three-quarter view with both hands engaged.
     // Keep the large turn in the eye line and let the neck follow it.
@@ -253,8 +281,8 @@ export function createReceiver(gl, compile) {
     performance.eyes[1] = gaze.down+pitch;
     gl.uniform1f(uniforms.lidTarget,gaze.follow+pitch);
     const [inner,tilt,squint,arch]=performance.emotion ?? [0,0,0,0];
-    gl.uniform4f(uniforms.emotion,inner+(face.inner ?? 0),tilt+(face.tilt ?? 0),
-      squint+(face.squint ?? 0),arch+(face.arch ?? 0));
+    gl.uniform4f(uniforms.emotion,combine(inner,face.inner),combine(tilt,face.tilt),
+      combine(squint,face.squint),combine(arch,face.arch ?? 0));
     gl.uniform4f(uniforms.shaping,face.pucker ?? 0,face.funnel ?? 0,face.compression ?? 0,face.dimple ?? 0);
     // The oblique lens foreshortens small openings. Preserve contact
     // and the full-open pose while recovering the softer syllables.
@@ -264,12 +292,12 @@ export function createReceiver(gl, compile) {
     const rest = listen*(1-Math.min(1,performance.action[3]))*
       (.135+.045*performance.head[3]+.18*Math.max(0,performance.action[1]));
     const gap = (face.jaw ?? 0)+rest;
-    // Preserve both contact and full gape. The narrower projected
-    // vowel in the engineering camera needs more vertical clearance.
+    // The engineering plate is already parted. Keep the recorded
+    // aperture close to the solve even on strongly rounded vowels.
     const round = face.round ?? 0;
-    const opening = isCaptain ? .36 : .48+.49*round*round;
+    const opening = isCaptain ? .36 : .14+.18*round*round;
     gl.uniform4f(uniforms.lips,gap*(1+opening*(1-gap)),face.wide ?? 0,round,face.smile ?? 0);
-    gl.uniform3f(uniforms.tissue,face.raise ?? 0,face.depress ?? 0,face.asymmetry ?? 0);
+    gl.uniform4f(uniforms.tissue,face.raise ?? 0,face.depress ?? 0,face.asymmetry ?? 0,face.cheekPull ?? 0);
     gl.uniform3f(uniforms.mandible,(face.mandible ?? 0)+rest*.72,face.lateral ?? 0,face.forward ?? 0);
     gl.uniform3f(uniforms.posture,performance.head[0],performance.head[1],performance.head[3]);
     gl.uniform1f(uniforms.dental,face.dental ?? 0);
@@ -278,17 +306,14 @@ export function createReceiver(gl, compile) {
     gl.uniform1f(u.time,seconds);
     gl.uniform1f(u.phase,isCaptain ? 0 : 1);
     gl.uniform2f(u.resolution,gl.drawingBufferWidth,gl.drawingBufferHeight);
-    gl.uniform3fv(uniforms.joint,actor.joint);
+    gl.uniformMatrix3fv(uniforms.anatomy,false,model.axes);
     for (const key of ['eyes','action']) gl.uniform4fv(uniforms[key],performance[key]);
     gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
-    gl.enable(gl.BLEND);
-    gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
     gl.bindVertexArray(array);
-    gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_SHORT,0);
+    drawLayers(gl,count,model.hairCount,model.type);
     gl.bindVertexArray(null);
     gl.disable(gl.DEPTH_TEST);
-    gl.disable(gl.BLEND);
     gl.blendFunc(gl.ONE,gl.ZERO);
   }
   draw.prepare = prepare;

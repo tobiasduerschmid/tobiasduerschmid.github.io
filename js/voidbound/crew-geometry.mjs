@@ -1,6 +1,15 @@
+import { microphone, interviewBoom } from './headset.mjs';
+import { crewMasks, soloMask } from './crew-silhouettes.mjs';
+import { headFor } from './portrait-heads.mjs';
+import { defineFace } from '../face-engine/profile.mjs';
+export { portraitModel, stride as vertexSize } from '../face-engine/portrait-model.mjs';
+export { eyelid } from '../face-engine/geometry.mjs';
+
 // The 724-unit portraits were painted in different
 // poses. Coordinates are in each region's own camera, y down, depth toward us.
 // Each eye follows the actual lash and waterline [x, upper y, lower y].
+// Iris entries end with the neutral displacement from the photographed
+// iris. Tune each eye separately for the near and far side of the face.
 // Skin bounds are [row, left, right], inside the hairline, headset and
 // collar. Fringe and lip lines are alternating x,y pairs. The fringe
 // traces locks crossing the eyebrows that should only turn with the skull.
@@ -10,8 +19,17 @@
 // A separate jaw envelope crosses the visible chin into the shadow on
 // the neck. Each joint gives the hinge centre and forward X component
 // in the three-quarter view. The upper lip belongs to the skull.
-export const faces = {
+const portraits = {
   hana: {
+    throat: [458,461],
+    receiver:{center:[248,302,80],radii:[13,24,13],angle:-.54},
+    response:{brow:.21,cheek:.42,corner:.26},
+    portraitFill:.91, lipTint:.74, softness:.82,
+    radius:32, jawRadius:136, jawAngle:.163, clearance:20, separation:.1,
+    lipSlope:-1.35, lipArc:[.22,-.82],
+    teeth:[8,.255,-.021,2.42], ridge:[452,207,0,0], browDistance:51, browRange:4.6,
+    browWeight:.85, gazeRest:.42, restLift:1, eyeLight:.96, sideLit:true, collar:605,
+    irises:[[399,245,11.7,11.35,397.2,242.9,-5.24,1.37],[503,242,9.45,10.35,503.7,240.3,-.38,1.07]],
     outline: [[0,269,407],[13,235,439],[32,208,471],[69,176,505],[125,151,539],
       [157,144,548],[208,140,556],[261,167,552],[293,195,548],[337,221,532],
       [385,241,517],[411,259,507],[445,271,487],[456,197,472],[465,173,456],
@@ -19,7 +37,7 @@ export const faces = {
       [573,35,571],[597,19,616],[616,0,663],[657,0,724]],
     // The cheek needs the full distance from the nose to the lip
     // seam to take up a smile without buckling under the nostrils.
-    column: 3, temple: [362,246], nose: [426,493,340,32],
+    column: 0, temple: [362,246], nose: [426,493,340,32],
     joint: [345,261,39,.38],
     jaw: [[306,302,526],[382,310,540],[419,332,527],
       [447,359,506],[471,408,487],[491,432,457]],
@@ -34,9 +52,22 @@ export const faces = {
       [[358,252,252],[368,245,251],[378,240,252],[390,236,254],[401,235,255],[410,237,255],[417,244,254],[422,255,255]],
       [[481,253,253],[486,244,252],[494,237,251],[503,234,251],[512,234,250],[519,238,249],[524,248,248]],
     ],
-    lips: [408,376, 417,375, 427,375, 440,374, 451,375, 461,376, 471,375, 481,374, 491,373, 498,374],
+    // Follow the dark contact line between the rolls. On the far side
+    // it passes just below the small reflected light on the upper lip.
+    lips: [408,375.5, 414,375.4, 426,376.1, 440,375.3, 450,374.9, 462,376.35,
+      470,375.95, 478,374.1, 485,374.15, 491,373.8, 498,372.8],
   },
   engineer: {
+    throat: [487,448],
+    receiver:{center:[218,300,87],radii:[47,77,28],angle:-.28},
+    pickup:add=>microphone(add,interviewBoom),
+    response:{brow:.48,cheek:.29,corner:.34},
+    diode:[226,301], ridge:[444,179,371,-.044],
+    // Boom, cable and capsule, including clearance at compact resolution.
+    boom: [[352,236,257],[376,252,284],[396,277,327],[404,291,366],
+      [409,301,401],[416,318,412],[428,351,413],[441,362,410],[445,393,404]],
+    lowerLidRest:1.26,
+    irises:[[373.5,218,12.5,12.9,379.1,217.3,-5.4,3.81],[501,215.5,11,11.8,503.6,213.9,-6.1,3.17]],
     outline: [[0,227,395],[26,142,451],[66,103,512],[115,89,539],[149,96,555],
       [176,133,560],[224,118,573],[264,122,605],[300,118,600],[361,156,595],
       [408,166,582],[431,187,584],[463,183,562],[469,228,521],[485,211,555],
@@ -48,8 +79,8 @@ export const faces = {
       [436,367,508],[454,407,496],[488,439,477]],
     fringe: [310,205, 323,154, 350,118, 413,74, 465,91, 499,131, 529,177],
     skin: [[100,364,464],[146,333,505],[182,315,525],[224,312,534],[280,307,551],
-      [350,310,544],[369,323,544],[387,405,540],[416,410,537],[438,410,518],
-      [450,410,499],[462,410,483],[475,417,475]],
+      [350,310,544],[369,315,544],[387,327,540],[416,352,537],[438,376,518],
+      [450,395,499],[462,410,483],[475,417,475]],
     head: [[0,111,485],[110,79,579],[254,96,622],[363,106,620],[431,172,590],[466,310,505]],
     eyes: [
       [[337,229,229],[346,221,227],[357,215,227],[371,211,228],[383,213,228],[394,219,228],[405,229,229]],
@@ -58,6 +89,12 @@ export const faces = {
     lips: [402,355, 414,355, 430,350, 445,345, 457,343, 469,344, 479,343, 490,343, 500,346, 508,351, 514,352],
   },
   captain: {
+    throat: [482,470],
+    response:{brow:.32,cheek:.38,corner:.19},
+    teeth:[11.4,.34,.076,5.1], lipSlope:2.5, separation:.42, eyeLight:.51,
+    ridge:[430,165,365,.093],
+    lowerLidRest:2.13,
+    irises:[[364,197,12.3,12.8,369.7,194.7,-6.8,3.32],[494,210,11.1,12,499.4,209.4,-7.15,3.74]],
     outline: [[0,327,416],[12,273,443],[39,216,456],[45,200,501],[76,167,529],
       [113,132,545],[159,116,545],[191,104,556],[239,104,561],[280,105,545],
       [307,112,545],[347,121,539],[389,139,531],[421,147,525],[449,156,515],
@@ -78,6 +115,11 @@ export const faces = {
     lips: [380,351, 395,349, 412,344, 430,339, 442,340, 454,342, 466,343, 475,346, 484,353, 490,356],
   },
   pilot: {
+    throat: [522,460],
+    response:{brow:.33,cheek:.36,corner:.28},
+    teeth:[10,.29,.025,4.12], shoulder:8, eyeLight:.7, ridge:[475,167,0,0],
+    lowerLidRest:1.95,
+    irises:[[391.5,203,12,12.5,396.8,201.5,-6.35,3.18],[527,207,11,11.7,531.7,205.6,-6,3.08]],
     outline: [[0,345,405],[12,293,446],[34,252,475],[72,219,516],[110,197,541],
       [159,179,557],[221,178,561],[264,196,574],[301,197,576],[332,210,570],
       [357,243,568],[406,251,561],[440,253,548],[462,254,522],[476,238,522],
@@ -98,186 +140,6 @@ export const faces = {
   },
 };
 
-// Cubic segments keep the lid and lip tangents continuous as they close.
-// Flatten at a change in slope so a highlight never crosses a margin.
-function curved(t, width, a, b, left, right) {
-  const step = b-a;
-  function tangent(delta) {
-    return step*delta <= 0 ? 0 : 2*step*delta/(step+delta);
-  }
-  const start = tangent(left*width), end = tangent(right*width);
-  return a + t*step + t*(1-t)*((1-t)*(start-step) + t*(step-end));
-}
-
-function heightAt(points,x,blend = false) {
-  if (x <= points[0]) return points[1];
-  for (let i=2; i<points.length; i+=2) {
-    if (x <= points[i]) {
-      const f = (x-points[i-2])/(points[i]-points[i-2]);
-      if (!blend) return points[i-1]+(points[i+1]-points[i-1])*f;
-      const slope = j => (points[j+1]-points[j-1])/(points[j]-points[j-2]);
-      return curved(f,points[i]-points[i-2],points[i-1],points[i+1],
-        i>2 ? slope(i-2) : 0, i+2<points.length ? slope(i+2) : 0);
-    }
-  }
-  return points.at(-1);
-}
-
-export function eyelid(eyes,x) {
-  const lid = eyes[x < (eyes[0].at(-1)[0]+eyes[1][0][0])/2 ? 0 : 1];
-  const left = lid[0][0], right = lid.at(-1)[0];
-  const at = Math.min(right, Math.max(left,x));
-  let i = 1;
-  while (lid[i][0] < at) i++;
-  const [x0,top,bottom] = lid[i-1], [x1,a,b] = lid[i];
-  const t = (at-x0)/(x1-x0);
-  function interpolate(y0,y1,col) {
-    const slope = j => (lid[j][col]-lid[j-1][col])/(lid[j][0]-lid[j-1][0]);
-    return curved(t,x1-x0,y0,y1,slope(Math.max(1,i-1)),slope(Math.min(lid.length-1,i+1)));
-  }
-  const upper = interpolate(top,a,1), lower = interpolate(bottom,b,2);
-  // The globe stops at the corners. The last few lashes extend
-  // past them, so keep the signed distance beyond the aperture.
-  const width = right-left;
-  const along = (at-left)/width;
-  // The closed margins make one shallow arc between the corners.
-  // Following the open waterline all the way down would also copy
-  // the tear duct's sharp bend into the moving upper lashes.
-  const closed = lid[0][1]+(lid.at(-1)[1]-lid[0][1])*along + .105*width*along*(1-along);
-  return [upper, lower, lower-upper, 2*(x-left)/width-1, closed-upper];
-}
-
-// scripts/fit-voidbound.py measures depth and skull influence on a 4px
-// lattice. Sample both at each vertex, including the subpixel lip seams.
-const side = 182;
-export const depthBytes = 3 * side * side * 4;
-export const vertexSize = 14;
-
-function smooth(t) {
-  const u = Math.max(0,Math.min(1,t));
-  return u*u*(3-2*u);
-}
-
-function margin(contour,x,y) {
-  let i = 1;
-  while (i < contour.length-1 && contour[i][0] < y) i++;
-  const [start,left,right] = contour[i-1];
-  const [end,l,r] = contour[i];
-  const t = Math.max(0,Math.min(1,(y-start)/(end-start)));
-  return Math.min(x-left-t*(l-left),right+t*(r-right)-x);
-}
-
-// Keep spoken expressions inside the face. The depth estimator can mistake
-// individual locks for the background. Rotate those around a common skull,
-// preserving the measured relief of the nose, cheeks and chin.
-function rig(face, depth, x, y) {
-  const [z,foreground] = sample(depth,face.column===3 ? 0 : face.column,x,Math.max(0,y));
-  const edge = Math.min(margin(face.skin,x,y),y-face.skin[0][0],face.skin.at(-1)[0]-y);
-  const skin = smooth(edge/19);
-  // Keep the cabin behind the performer stationary even when the depth
-  // map groups a bright instrument or a patch of sky with a lock of hair.
-  const head = Math.max(foreground,smooth(1+margin(face.head,x,y)/67))
-    *smooth(1+margin(face.outline,x,y)/42);
-  const cap = 113 - 21*((x-face.temple[0])/266)**2 - 12*((y-205)/219)**2;
-  return [cap+(z-cap)*smooth((edge+25)/62),head,skin];
-}
-function sample(depth, column, x, y) {
-  const u = Math.min(side-1, x/4), v = Math.min(side-1, y/4);
-  const a = Math.min(side-2, Math.floor(u)), b = Math.min(side-2, Math.floor(v));
-  const index = 4 * ((column*side + b)*side + a);
-  function row(offset) {
-    const left = depth.getUint16(offset,true);
-    return left + (depth.getUint16(offset+4,true)-left)*(u-a);
-  }
-  function field(i) {
-    const top = row(i);
-    return top + (row(i+4*side)-top)*(v-b);
-  }
-  return [field(index)/128-64, field(index+2)/65535];
-}
-
-// A raised brow cannot pull on the hair that crosses it. Measure
-// clearance to adjacent strands too, so the brow doesn't rise into
-// sharp peaks in the narrow spaces between locks.
-function hairline({fringe,fringeBlend},x) {
-  if (!fringe) return 0;
-  if (fringeBlend) return heightAt(fringe,x,true);
-  let boundary = heightAt(fringe,x);
-  for (let i=0;i<fringe.length;i+=2) {
-    const dx = x-fringe[i];
-    boundary = Math.max(boundary,fringe[i+1]-dx*dx/52);
-  }
-  return boundary;
-}
-
-// Even the small projection passes through every measured lip and
-// eyelid landmark. Both grids use the same depth field and joint weights.
-function portraitColumns(face, compact) {
-  const columns = new Set();
-  for (let x=0; x<=312; x+=compact ? 8 : 6) columns.add(x);
-  for (let x=317; x<=565; x+=compact ? 2 : 1) columns.add(x);
-  for (let x=570; x<=726; x+=compact ? 8 : 6) columns.add(x);
-  columns.add(726);
-  for (const eye of face.eyes) for (const [x] of eye) columns.add(x);
-  for (let i=0; i<face.lips.length; i+=2) columns.add(face.lips[i]);
-  return [...columns].sort((a,b)=>a-b);
-}
-
-// Shared borders keep the skin watertight. The tessellation concentrates
-// around the eyelids and lips, with separate rows for cornea and oral cavity.
-export function bust(face, depth, compact = false) {
-  const lips = face.lips;
-  const middle = (lips[0]+lips.at(-2))/2;
-  const half = middle-lips[0];
-  const columns = portraitColumns(face, compact);
-  const rows = compact ? [29, 7, 28, 9, 43] : [39, 12, 34, 14, 69];
-  const height = rows.reduce((n,r)=>n+r+1,0);
-  // Allocate the upload buffers once. Growing two JS arrays per face
-  // used to leave several full meshes for GC at the first spoken line.
-  const points = new Float32Array(columns.length*height*vertexSize);
-  const triangles = new Uint16Array((columns.length-1)*(height-rows.length)*6);
-  let vertex=0, index=0;
-  for (let c=0;c<columns.length;c++) {
-    const x = columns[c];
-    const [lash,sill,span,offset,closing] = eyelid(face.eyes,x);
-    // The lids meet on the same cornea. Retain the measured depth around
-    // the orbit but give both margins the same closing depth at each x.
-    const cornea = rig(face,depth,x,(lash+sill)/2)[0];
-    const line = heightAt(lips,x,true);
-    const fringe = hairline(face,x);
-    const bounds = [-20,lash,sill,line,line,726];
-    const u = (x-middle)/half;
-    const lip = Math.max(0,1-u*u);
-    for (let band=0;band<rows.length;band++) {
-      const steps = rows[band];
-      for (let k=0;k<=steps;k++) {
-        // Spend the existing vertex budget on lash and lip margins.
-        const t = k/steps;
-        const v = band===0 ? t*(1.76-.76*t) : band===4 ? t*(.28+.72*t)
-          : band===2 ? t+t*(1-t)*(2*t-1)*.61 : t;
-        const y = bounds[band]+v*(bounds[band+1]-bounds[band]);
-        const i = vertex++;
-        const [relief,skull,skin] = rig(face,depth,x,y);
-        const socket = smooth(span/5)*smooth(1-Math.max(0,lash-y,y-sill)/20);
-        const h = y-line;
-        // The depth field is too coarse to separate the lip rolls. Fit
-        // convex vermilion and a recessed contact line at mesh resolution.
-        const roll = h < 0 ? (h+6)/7 : (h-8)/8;
-        const profile = lip * (3.4*Math.exp(-roll*roll) - 1.4*Math.exp(-h*h/10));
-        const z = relief+socket*(cornea-relief)+profile;
-        const muscle = skin*smooth((y-fringe)/(face.fringeBlend ?? 24));
-        const jaw = y < 290 ? 0 : smooth(.5+Math.min(margin(face.jaw,x,y),face.jaw.at(-1)[0]-y)/40);
-        points.set([x,y,z,band, v,u,h, y-lash,span,offset,closing, skull,muscle,jaw],i*vertexSize);
-        if (c && k) {
-          const prev = i-height;
-          triangles.set([prev-1,i-1,i, prev-1,i,prev],index);
-          index += 6;
-        }
-      }
-    }
-  }
-  // Keep the dental arch in this mesh's coordinates. A different mouth
-  // height can put the teeth completely outside the aperture.
-  const mouthFrame = [half, heightAt(lips,middle,true)];
-  return { points, triangles, mouthFrame };
-}
+export const faces = Object.fromEntries(Object.entries(portraits).map(([name,measurement])=>
+  [name,defineFace({...measurement,model:headFor(name),
+    masks:name==='hana'?soloMask:crewMasks})]));

@@ -5,7 +5,7 @@ export const openingAudio = {
   "preface": {"duration": 36.452, "starts": [0.0, 7.192, 12.224, 18.93, 24.315, 31.152]},
   "distress": {"duration": 11.438, "starts": [0.0, 3.522]},
   "crossing": {"duration": 28.141, "starts": [0.0, 2.53, 9.522, 22.311, 25.6]},
-  "arrival-dark": {"duration": 23.715, "starts": [0.0, 4.976, 10.644, 19.299]},
+  "arrival-dark": {"duration": 27.681, "starts": [0.0, 4.605, 5.885, 12.031, 14.611, 23.265]},
   "charter": {"duration": 4.74, "starts": [0.0]},
   "air-loss": {"duration": 14.696, "starts": [0.0, 4.54, 6.77, 12.027]},
   "kite": {"duration": 14.0, "starts": [0.0, 4.26, 9.68]},
@@ -23,8 +23,8 @@ export const openingRecordings = {
   "shipyard": "d3302ffcb342236261d79c763265c0f58fb4e178476ed8a8ab015ed3d854a893",
   "preface": "53c58d52397c6c40dceb2f8486fc8b937b1e7c0fcbdabe589e73ffd12db96935",
   "distress": "e58d003b03659b87988cb41ca6ca84aa23ea690dd520bfa530d74117b8a28f50",
-  "crossing": "e775a2475d777d285943e18aebe25e3c92a639533aa97be37d8302f27be53b7b",
-  "arrival-dark": "cc54810546c7f8c641f371d38aa65d37933ff37819a060674e8f0bd894354808",
+  "crossing": "736f32c91163501ca21174d3901fb408e5de0a9ae11f718b84d06667e9d4a40b",
+  "arrival-dark": "79f046bc863c9e01862346f2fed4000006f8586b72ae7d65bcc5f67ed8e1674e",
   "charter": "abd8830f047460bc1e5e78e4c30e4989fd2426c6a8e5514a935ebffa8e68ff53",
   "air-loss": "979b52c11b5d451c8c1d2ce42dd5541e099ba9a44e07ca7956da2466149e6a20",
   "kite": "3ea2961f048ec30749513503867a9622a7dacaf5ee5b8bdcbfa8a859acdd64ff",
@@ -37,4 +37,4 @@ export const openingRecordings = {
   "voice-dock": "d3096bf6c9abef0f851649bcb9824fce7d557780465f39d456230a789ab126e3",
   "chart-dock": "92ce74baaafe3e9675ae112fada6fde6cdec3128c7f4431055a13023cec10b30",
 };
-export const recordingRevision = '?mix=a7c3c41537e5b65e';
+export const recordingRevision = '?mix=09140ce8122a92d4';

@@ -79,11 +79,10 @@ test('the private reply moves Minho’s own mouth without pulling his ear or fin
   expect(nose).toBe(0);
 });
 
-test('Mara’s grip follows the headset while the supporting fingers stay on the console', async ({ page }) => {
-  const camera = await prepareCamera(page);
-  const motions = await camera.evaluate(async render => {
+function trackLandmarks(camera,scene,times,points) {
+  return camera.evaluate(async (render,{scene,times,points}) => {
     async function capture(seconds) {
-      const ctx = await render('air-loss',seconds,-1);
+      const ctx = await render(scene,seconds,-1);
       return ctx.getImageData(0,0,920,757).data;
     }
     const first = await capture(0);
@@ -102,17 +101,47 @@ test('Mara’s grip follows the headset while the supporting fingers stay on the
       return offset;
     }
     const samples = [];
-    for (const t of [1.4,2.4,6.8,8.2,11.8,16.5,17.3]) {
+    for (const t of times) {
       const frame = await capture(t);
-      samples.push({
-        tip:locate(frame,338,319), joint:locate(frame,291,307), radio:locate(frame,296,276),
-        cuff:locate(frame,197,603), sleeve:locate(frame,187,621),
-        palm:locate(frame,792,634), thumb:locate(frame,703,677), nail:locate(frame,797,704),
-      });
+      samples.push(Object.fromEntries(Object.entries(points).map(([name,[x,y]]) =>
+        [name,locate(frame,x,y)])));
     }
     return samples;
+  },{scene,times,points});
+}
+
+test('the captain listens on the private channel without rocking his head and wrist', async ({ page }) => {
+  const camera = await prepareCamera(page);
+  const samples = await trackLandmarks(camera,'distress',[0,1.5,2.7,4.5,6,7.6,9,10.7,12.2,13.7],{
+    nose:[342,300], grip:[626,314], receiver:[560,245],
+  });
+  // At this scale the earpiece light is about ten pixels wide. He
+  // looks up when Sophia speaks, but the grip should stay within it.
+  for (const key of ['nose','grip','receiver']) {
+    const heights = samples.map(frame => frame[key][1]);
+    const travel = Math.max(...heights)-Math.min(...heights);
+    expect(travel,key).toBeLessThan(10);
+    expect(travel,key).toBeGreaterThan(1);
+  }
+  for (const {grip,receiver} of samples) {
+    expect(Math.hypot(grip[0]-receiver[0],grip[1]-receiver[1])).toBeLessThan(3);
+  }
+});
+
+test('Mara’s grip follows the headset while the supporting fingers stay on the console', async ({ page }) => {
+  const camera = await prepareCamera(page);
+  const motions = await trackLandmarks(camera,'air-loss',[1.4,2.4,6.8,8.2,11.8,15.1,16.5,17.3],{
+    tip:[338,319], joint:[291,307], radio:[296,276],
+    cuff:[197,603], sleeve:[187,621],
+    palm:[792,634], thumb:[703,677], nail:[797,704],
   });
   const separation = ([x,y],[u,v]) => Math.hypot(x-u,y-v);
+  // Fixed bone lengths alone allow an apparent contraction if the arm
+  // swings towards the lens. With the grip held, the tip and cuff
+  // seam are two high-contrast ends of the same reach in the picture.
+  const spans = motions.map(({tip,cuff}) =>
+    Math.hypot(338-197+tip[0]-cuff[0],319-603+tip[1]-cuff[1]));
+  expect(Math.max(...spans)-Math.min(...spans)).toBeLessThan(3);
   expect(Math.max(...motions.map(m => Math.hypot(...m.tip)))).toBeGreaterThan(4);
   for (const {tip,joint,radio,cuff,sleeve,palm,thumb,nail} of motions) {
     expect(separation(tip,joint)).toBeLessThan(2.5);

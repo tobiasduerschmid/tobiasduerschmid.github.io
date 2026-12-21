@@ -5,6 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import subprocess
 import sys
 from tempfile import TemporaryDirectory
 from uuid import uuid4
@@ -36,6 +37,26 @@ def read_json(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def prepare(args):
+    """Decode each take from the very bytes that identify its facial track."""
+    if not args.speech_dir:
+        raise ValueError("--prepare requires --speech-dir")
+    args.wav_dir.mkdir(parents=True, exist_ok=False)
+    manifest = {}
+    for clip in DIRECTION:
+        data = (args.speech_dir / f"{clip}.mp3").read_bytes()
+        pcm = subprocess.check_output([
+            args.ffmpeg, "-v", "error", "-i", "pipe:0", "-ac", "1",
+            "-ar", "48000", "-f", "s16le", "pipe:1",
+        ], input=data)
+        with wave.open(str(args.wav_dir / f"{clip}.wav"), "wb") as wav:
+            wav.setparams((1, 2, 48000, 0, "NONE", "not compressed"))
+            wav.writeframes(pcm)
+        manifest[clip] = dict(samples=len(pcm) // 2, sourceSha256=hashlib.sha256(data).hexdigest(),
+                              pcmSha256=hashlib.sha256(pcm).hexdigest())
+    (args.wav_dir / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+
+
 def check_audio(path, entry, speech_dir):
     with wave.open(str(path), "rb") as wav:
         if (wav.getframerate(), wav.getsampwidth(), wav.getnchannels()) != (48000, 2, 1):
@@ -44,6 +65,8 @@ def check_audio(path, entry, speech_dir):
         pcm = wav.readframes(samples)
         if samples != entry["samples"] or len(pcm) != samples * 2 or not any(pcm):
             raise ValueError(f"Truncated, empty or wrong-length take: {path}")
+        if "pcmSha256" in entry and hashlib.sha256(pcm).hexdigest() != entry["pcmSha256"]:
+            raise ValueError(f"Audio data changed after preparation: {path}")
     if not re.fullmatch(r"[a-f0-9]{64}", entry["sourceSha256"]):
         raise ValueError(f"Missing source fingerprint for {path}")
     if speech_dir:
@@ -169,15 +192,20 @@ def export_tracks(args, durations, directions):
         yield clip, track
 
 
-def check_output(folder, durations):
+def check_output(folder, durations, manifest=None):
     index = read_json(folder / "index.json")
-    if index.get("clips") != list(durations):
-        raise ValueError("The index must list exactly the requested takes in manifest order")
+    # The web index can prioritize bridge lines while the solver groups by mood.
+    if sorted(index.get("clips", [])) != sorted(durations):
+        raise ValueError("The index must list each requested take exactly once")
     for clip, duration in durations.items():
-        curves.validate(read_json(folder / f"{clip}.json"), clip, duration)
+        track = read_json(folder / f"{clip}.json")
+        curves.validate(track, clip, duration)
+        if manifest and track.get("sourceSha256") != manifest[clip]["sourceSha256"]:
+            raise ValueError(f"{clip} was solved from a different recording")
 
 
 def publish(args, durations, directions=DIRECTION):
+    manifest = read_json(args.wav_dir / "manifest.json")
     output = args.output.resolve()
     if output.exists():
         raise FileExistsError(f"Choose a fresh output directory. {output} already exists.")
@@ -188,16 +216,19 @@ def publish(args, durations, directions=DIRECTION):
         batch.mkdir()
         for clip, track in export_tracks(args, durations, directions):
             curves.validate(track, clip, durations[clip])
+            track["sourceSha256"] = manifest[clip]["sourceSha256"]
             text = json.dumps(track, separators=(",", ":"), allow_nan=False)
             (batch / f"{clip}.json").write_text(text, encoding="utf-8")
         (batch / "index.json").write_text(json.dumps({"clips": list(durations)}), encoding="utf-8")
-        check_output(batch, durations)
+        check_output(batch, durations, manifest)
         batch.rename(output)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--prepare", action="store_true", help="Create a fresh WAV directory from the game MP3s")
+    parser.add_argument("--ffmpeg", default="ffmpeg")
     mode.add_argument("--check-input", action="store_true")
     mode.add_argument("--check-output", action="store_true")
     parser.add_argument("--wav-dir", required=True, type=Path)
@@ -206,14 +237,16 @@ def main():
     parser.add_argument("--face-mesh", help="Optionally export through an Animation Sequence on this face mesh")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
+    if args.prepare:
+        prepare(args)
     durations = recordings(args)
     print(f"Verified {len(durations)} recordings, {sum(durations.values()):.2f}s")
-    if args.check_input:
+    if args.check_input or args.prepare:
         return
     if not args.output:
         parser.error("--output is required for export and --check-output")
     if args.check_output:
-        check_output(args.output, durations)
+        check_output(args.output, durations, read_json(args.wav_dir / "manifest.json"))
     else:
         publish(args, durations)
     print(f"Verified {len(durations)} facial tracks in {args.output}")

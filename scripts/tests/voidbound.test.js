@@ -752,9 +752,14 @@ test('Sophia counts each group only after the bridge light has finished it', asy
   // The ship arrives mid-count. Sophia knows the next prime.
   assert.deepEqual(groups.map(group => group.length), [7, 11]);
   for (const [i, word] of ['seven', 'eleven'].entries()) {
-    const line = i + 2;
-    const silence = starts[line] - shot.lines[line].pause;
-    assert.ok(groups[i][0] >= silence, 'The light dims in the silence before her count');
+    const line = shot.lines.findIndex(part => part.words.toLowerCase().startsWith(word));
+    const first = i === 0 ? line - 1 : line;
+    assert.ok(groups[i][0] >= starts[first] - shot.lines[first].pause, 'The previous report has finished');
+    if (i === 0) {
+      assert.equal(shot.lines[first].words, 'Could that be the Prime Star?');
+      assert.ok(groups[i][0] < starts[first], 'She notices the light before asking');
+      assert.ok(starts[line] - shot.lines[line].pause < groups[i].at(-1), 'She finishes before the seventh dip');
+    }
     assert.ok(groups[i].at(-1) + dimLength < await spoken('arrival-dark', line, word),
       `The last dim ends before she says “${word}”`);
   }
@@ -998,7 +1003,7 @@ test('the game’s opening says exactly what the script file says', async () => 
   })));
 });
 
-test('the opening runs no longer than four minutes ten seconds', async () => {
+test('the emergency report keeps the opening within two seconds of its original score timing', async () => {
   const { prologue } = await import('../../js/voidbound/narrative.mjs');
   const { openingAudio } = await import('../../js/voidbound/opening-cues.mjs');
   const { timing } = await import('../../js/voidbound/edit.mjs');
@@ -1006,7 +1011,10 @@ test('the opening runs no longer than four minutes ten seconds', async () => {
     const { lead, tail } = timing(id);
     return sum + lead / 1000 + openingAudio[id].duration + tail / 1000;
   }, 0);
-  assert.ok(seconds <= 250, seconds.toFixed(1) + ' s');
+  // Compare the same cue sheet on both sides of the edit. The splice
+  // between the private answer and public order is unchanged.
+  const original = 224.573;
+  assert.ok(Math.abs(seconds - original) <= 2, seconds.toFixed(3) + ' s');
 });
 
 test('every on-screen prologue line moves its own mouth, and no stale solve is kept', async () => {
@@ -1057,16 +1065,20 @@ async function closeup(id, line, bundle = openingBundle) {
   return { ...scene, cut, tracks, at: time => performanceAt(scene.shot, cut, time) };
 }
 
-test('Sophia stays in one continuous shot while she counts, with her mouth at rest as the light dims', async () => {
+test('Sophia stays in one continuous shot from her question through both counts, resting between lines', async () => {
   const { dims, dimLength } = await import('../../js/voidbound/count.mjs');
-  const { cut, shot, starts, at } = await closeup('arrival-dark', 2);
+  const { cut, shot, starts, at } = await closeup('arrival-dark', 3);
   assert.equal(cut.person, 'hana');
-  assert.deepEqual(cut.indices, [2, 3]);
+  assert.deepEqual(cut.indices, [3, 4, 5]);
+  const [vowel] = await phones('arrival-dark', 3, 'AY');
+  assert.ok(at(vowel + .05).jaw > .1, 'She articulates “Prime”');
   for (const dim of dims(shot)) {
-    const watching = at(dim + dimLength / 2);
+    const time = dim + dimLength / 2;
+    if (time >= starts[3] && time < starts[4] - shot.lines[4].pause) continue;
+    const watching = at(time);
     assert.ok(watching.jaw < .03 && watching.mandible < .03, 'She watches the light without speaking');
   }
-  for (const line of [3]) {
+  for (const line of cut.indices.slice(1)) {
     const before = at(starts[line] - .001), after = at(starts[line] + .001);
     for (const key of ['nod', 'turn', 'jaw', 'mandible', 'blink']) {
       assert.ok(Math.abs(before[key] - after[key]) < .02, key + ' jumps at the start of line ' + line);
@@ -1115,16 +1127,16 @@ test('Sophia rests after “an answer.” and brings her tongue forward only for
 });
 
 test('Sophia leaves the beat between “Seven.” and “Wait.” silent', async () => {
-  const { at } = await closeup('arrival-dark', 2);
-  const seven = await spoken('arrival-dark', 2, 'seven');
-  const wait = await spoken('arrival-dark', 2, 'wait');
-  const [vowel] = await phones('arrival-dark', 2, 'EH');
+  const { at } = await closeup('arrival-dark', 4);
+  const seven = await spoken('arrival-dark', 4, 'seven');
+  const wait = await spoken('arrival-dark', 4, 'wait');
+  const [vowel] = await phones('arrival-dark', 4, 'EH');
   assert.ok(at(vowel + .03).jaw > .12, 'Open on “seven”');
-  const [silence] = (await phones('arrival-dark', 2, 'SIL')).filter(time => time > seven && time < wait);
+  const [silence] = (await phones('arrival-dark', 4, 'SIL')).filter(time => time > seven && time < wait);
   for (const time of [silence + .15, (silence + wait) / 2, wait - .12]) {
     assert.ok(at(time).jaw < .04, 'Leave the pause after “seven” silent');
   }
-  const [open] = await phones('arrival-dark', 2, 'EY');
+  const [open] = await phones('arrival-dark', 4, 'EY');
   assert.ok(at(open + .05).jaw > .2, 'Open on “wait”');
 });
 
@@ -1152,8 +1164,8 @@ test('Malik listens silently while Sophia names him, and seeking back restores h
 });
 
 test('Sophia turns from the window to her father on “We are finally here”, eyes before head', async () => {
-  const { at } = await closeup('arrival-dark', 3);
-  const dad = await spoken('arrival-dark', 3, 'we');
+  const { at } = await closeup('arrival-dark', 5);
+  const dad = await spoken('arrival-dark', 5, 'we');
   const window = at(dad - .3);
   const shift = at(dad + .02);
   const facing = at(dad + .9);

@@ -1,0 +1,58 @@
+// A photograph supplies colour only where a surface was visible in the
+// rest pose. Build a small displacement field into its visible border so
+// revealing a few pixels at a joint never exposes a second painted limb.
+// All tables are computed at load, independent of the playback frame rate.
+export function borders(pixels, covered, width, height) {
+  const size = width*height;
+  // Two chamfer sweeps propagate the nearest visible material along the
+  // surface. Store a relative coordinate so subpixel motion stays smooth.
+  const cost = new Uint8Array(size);
+  const limit = 3*32;
+  const step = (i,j,distance) => {
+    const next = cost[j]+distance;
+    if (next >= cost[i]) return;
+    cost[i] = next;
+    const dy = Math.round((j-i)/width);
+    pixels[i*4+2] = pixels[j*4+2]+j-i-dy*width;
+    pixels[i*4+3] = pixels[j*4+3]+dy;
+  };
+  for (let i=0; i<size; ++i) {
+    const at = i*4;
+    pixels[at+1] = covered[i];
+    pixels[at+2] = pixels[at+3] = 128;
+    if (!covered[i] && pixels[at] === 255) continue;
+    cost[i] = limit;
+    const x = i%width;
+    if (x) step(i,i-1,3);
+    if (i < width) continue;
+    step(i,i-width,3);
+    if (x) step(i,i-width-1,4);
+    if (x+1<width) step(i,i-width+1,4);
+  }
+  for (let i=size-1; i>=0; --i) {
+    if (!cost[i]) continue;
+    const x = i%width;
+    if (x+1<width) step(i,i+1,3);
+    if (i+width>=size) continue;
+    step(i,i+width,3);
+    if (x) step(i,i+width-1,4);
+    if (x+1<width) step(i,i+width+1,4);
+  }
+}
+
+// Extend the visible throat up from below the jaw, never sideways from
+// the hair, hand or face. Offsets live in the same signed byte interval
+// as borders(). When no donor is in reach, mark it explicitly as hidden.
+export function underJaw(pixels,covered,width,height,left=0,right=width) {
+  for (let x=left;x<right;x++) {
+    let lower=height;
+    for (let y=height-1;y>=0;y--) {
+      const i=y*width+x, k=i*4;
+      if (!covered[i]) lower=pixels[k]===255 ? y : height;
+      else if (pixels[k]) {
+        pixels[k+2]=128;
+        pixels[k+3]=lower<height && lower-y<=127 ? 128+lower-y : 128;
+      }
+    }
+  }
+}

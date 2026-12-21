@@ -74,13 +74,15 @@ Place: Stargazer / First interstellar jump
 
 Captain: Let's go and find out.
 
-Captain: All hands, brace for the jump. Malik, take us to the counting star. A quarter light-year out. No closer.
+Captain: All hands, brace for the jump. Malik, take us to the Prime Star. A quarter light-year out. No closer.
 
 Malik: Twelve light-years in twelve seconds. Jumping now.
 
-[The jump. The ship is inside the passage.]
+[The drive opens a corridor. Stargazer cruises inside the bubble.]
 
 Malik: Ten seconds. Eleven. Twelve.
+
+[Debris disturbs the forward boundary. The drive cuts out. As the ship emerges, a fragment strikes the hull.]
 
 Malik: Captain, a rock just hit our ship!
 
@@ -88,11 +90,15 @@ Malik: Captain, a rock just hit our ship!
 
 Place: Twelve light-years from Earth / First orbit
 
-Malik: Drive's off. The antenna's gone. I don't know where we are.
+Malik: Emergency exit. The drive's offline. We've lost the main antenna.
 
-Captain: Could this maybe be the counting star?
+Captain: Where are we?
 
-[The light on the bridge dims seven times.]
+Malik: The guidance system caught us in a parking orbit. Four hundred kilometres above… something.
+
+[The light on the bridge dims seven times. Sophia speaks as it dims.]
+
+Sophia: Could that be the Prime Star?
 
 Sophia: Seven. Wait. Next is eleven.
 

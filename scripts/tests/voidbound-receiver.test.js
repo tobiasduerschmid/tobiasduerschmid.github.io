@@ -79,6 +79,30 @@ test('Mara checks each instrument and meets the captain’s question with open e
   assert.ok(eyes(at(3,'air')).down > .5 && eyes(duration).down > .5, 'holds on the gauge');
 });
 
+test('Mara closes her lips over a moving jaw without a one-frame snap in the report', async () => {
+  const { prologue } = await import('../../js/voidbound/narrative.mjs');
+  const { openingAudio } = await import('../../js/voidbound/opening-cues.mjs');
+  const { portraitCuts, openingTracks, engineeringPose } = await import('../../js/voidbound/opening-acting.mjs');
+  const shot = prologue.find(s => s.id === 'air-loss');
+  const tracks = openingTracks(shot,require('../../assets/voidbound/opening-performances.json'));
+  const cuts = portraitCuts(shot,tracks);
+  const pose = t => engineeringPose(shot,cuts,t);
+  const frames = Array.from({length:Math.ceil(openingAudio[shot.id].duration*60)},(_,i) => pose(i/60));
+  assert.ok(frames.some(f => f?.jaw > .5), 'open vowels remain distinct');
+  assert.ok(frames.some(f => f?.compression > .99 && f.jaw < .001 && f.mandible > .1),
+    'pressed lips meet even with the jaw still lowered');
+  // At this framing full travel is about 17 pixels. Allow a change of
+  // one pixel per frame in opening speed, and less on the heavier bone.
+  for (const [key,limit] of [['jaw',.06],['mandible',.025]]) {
+    const values = frames.map(f => f?.[key] ?? 0);
+    for (let i=1; i<values.length-1; i++) {
+      const change = values[i+1]-2*values[i]+values[i-1];
+      assert.ok(Math.abs(change)<limit, key+' jumps at '+i+'/60 s');
+    }
+  }
+  assert.deepEqual(pose(1),frames[60], 'replaying a syllable restores the same pose');
+});
+
 test('the private answer releases into silence before the public command', async () => {
   const { prologue } = await import('../../js/voidbound/narrative.mjs');
   const { openingAudio } = await import('../../js/voidbound/opening-cues.mjs');

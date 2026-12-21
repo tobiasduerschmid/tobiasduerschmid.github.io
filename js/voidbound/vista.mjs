@@ -2,6 +2,7 @@ import { glassOutline, shutterCrops } from './scene-sun.mjs';
 import { renderBudget, deviceHints, filmWidth, lightingScale } from './render-budget.mjs';
 import { compile, preloadPass } from './shader-program.mjs';
 import { createReceiver } from './receiver-actor.mjs';
+import { prepareCharacterMaps } from './character-material.mjs';
 import { createRescue } from './rescue-webgl.mjs';
 import { createCabin } from './cabin-effects.mjs';
 import { planetShader } from './planet.mjs';
@@ -181,7 +182,7 @@ function betweenFrames() {
 
 // Optional warm-up. The normal synchronous constructors still work for
 // direct seeks, blocked module workers, and browsers without OffscreenCanvas.
-function prepareModel(name, signal) {
+function prepareModel(name, signal, compact) {
   if (!name || !window.Worker || (name !== 'ship' && !window.OffscreenCanvas)) return;
   return new Promise(resolve => {
     const worker = new Worker(new URL('./model-worker.mjs',import.meta.url),{ type:'module' });
@@ -197,7 +198,7 @@ function prepareModel(name, signal) {
     worker.onmessage = event => finish(event.data);
     worker.onmessageerror = cancel;
     worker.onerror = event => { event.preventDefault(); cancel(); };
-    worker.postMessage(name);
+    worker.postMessage({ scene:name, compact });
   }).catch(() => undefined);
 }
 
@@ -312,7 +313,7 @@ export function createVista(refresh, fixedWidth, { idleDock = false, windowOnly 
     if (scene === 'jump') debris ??= createJumpDebris(gl, buildPass);
     if (scene === 'bridge' && !windowOnly) drift ??= debrisField(gl, buildPass(gl, driftFragment, driftVertex));
     if (receivers.has(scene)) {
-      receiver ??= createReceiver(gl, buildPass);
+      receiver ??= createReceiver(gl, buildPass, budget.constrained);
       receiver.prepare(scene,prepared);
     }
     if (cabinScenes.has(scene)) cabin ??= createCabin(gl, buildPass);
@@ -376,6 +377,7 @@ export function createVista(refresh, fixedWidth, { idleDock = false, windowOnly 
     const flight = earth || warp || docking;
     const mask = 'glass';
     const keys = sceneKeys.get(scene);
+    if (!receiver && receivers.has(scene) && requested!==active) void prepareCharacterMaps(budget.constrained);
     let pending = false;
     for (const name of keys) {
       const pixels = asset(name);
@@ -565,7 +567,8 @@ export function createVista(refresh, fixedWidth, { idleDock = false, windowOnly 
     const stale = () => job.signal.aborted || active !== from || disabled || gl.isContextLost();
     const shipNeeded = !ship && (flightScenes.has(scene) || scene === 'yard');
     const actorNeeded = receivers.has(scene) && !receiver?.ready(scene);
-    const model = prepareModel(shipNeeded ? 'ship' : actorNeeded ? scene : null,job.signal);
+    if (actorNeeded) void prepareCharacterMaps(budget.constrained);
+    const model = prepareModel(shipNeeded ? 'ship' : actorNeeded ? scene : null,job.signal,budget.constrained);
     const keys = sceneKeys.get(scene).filter(key => !textures.has(key));
     keys.forEach(asset);
     const [source] = scenes[scene];

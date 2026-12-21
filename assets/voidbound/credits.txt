@@ -35,3 +35,8 @@ facial acting. Bridge and interview motion was generated from voice recordings
 with MetaHuman Animator in Unreal Engine 5.9. The WebGL player applies
 the exported controls to the original crew faces.
 https://dev.epicgames.com/documentation/metahuman/audio-driven-animation
+
+The crew skin, lip, strand and iris detail atlas was generated with OpenAI ImageGen for the original cast.
+The four neutral head sculpts were created locally in Unreal Engine 5.9 with MetaHuman Creator. Stargazer uses custom WebGL materials, hair and facial animation.
+https://www.metahuman.com/license
+Stargazer generates the individual brow, lash, hair, facial hair and lip textures locally from the crew artwork and hand-traced contours.

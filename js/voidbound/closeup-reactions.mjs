@@ -6,11 +6,9 @@ const beats = {
   'arrival-dark-0': [
     { gazeX:.18, gazeY:.54, nod:.17, turn:.08, brow:-.16, inner:-.21, press:.32, lean:.38 },
     // Finish the shutdown check before looking out in the pause.
-    ['off', { gazeX:.46, gazeY:-.16, nod:-.12, turn:.19, brow:.14, inner:.06, lean:-.19 }, .29],
-    ["antenna's", { gazeX:-.34, gazeY:.57, turn:-.15, nod:.2, squint:.1, lean:.35 }],
-    ['gone', { brow:.06, arch:.26, inner:.54, squint:-.19, smile:-.25, press:.48, incline:-.18 }],
-    ["don't", { gazeX:-.19, gazeY:.08, turn:-.08, nod:.02, squint:.12, press:.55, lean:.06 }],
-    ['where', { inner:.33, brow:-.12, arch:.09, incline:.1 }],
+    ['offline', { gazeX:.46, gazeY:-.16, nod:-.12, turn:.19, brow:.14, inner:.06, lean:-.19 }, .24],
+    ['lost', { gazeX:-.34, gazeY:.57, turn:-.15, nod:.2, squint:.1, lean:.35 }],
+    ['antenna', { brow:.06, arch:.26, inner:.54, squint:-.19, smile:-.25, press:.48, incline:-.18 }],
   ],
   'distress-0': [
     { gazeX:.19, gazeY:.4, nod:.13, turn:.07, inner:-.14 },
@@ -26,9 +24,8 @@ function travel(key) {
   return [-.11, .39];
 }
 
-export function closeupReaction(lines) {
-  const { clip, start } = lines[0];
-  if (lines.length !== 1 || !Object.hasOwn(beats,clip)) return null;
+export function closeupReaction(clip,start) {
+  if (!Object.hasOwn(beats,clip)) return null;
   const words = openingPerformances[clip]?.[1];
   const [initial,...changes] = beats[clip];
   const moves = changes.flatMap(([word,pose,delay=0]) => {

@@ -1,6 +1,6 @@
 import { riftSource } from './scene-sun.mjs';
 import { jumpCamera } from './departure.mjs';
-import { driveBeam } from './flight-time.mjs';
+import { driveBeam, emerged } from './flight-time.mjs';
 
 // All particle positions are functions of the film clock. No integration
 // buffer is required to reproduce a frame after a pause, cut or seek.
@@ -56,7 +56,9 @@ vec3 stationAt(vec3 freePoint, float t) {
 vec3 incomingAt(float id, float t, bool collision) {
   float crossing = collision ? 6. : 4.74+1.89*randomAt(id+4.);
   float age = t-crossing;
-  float distance = 2070.*(tunnelTravel(t)-tunnelTravel(crossing));
+  // A nearby fragment crosses the exposed hull under its own inertia.
+  // Do not brake it with the fading optical flow of the distant field.
+  float distance = collision ? 850.*age : 2070.*(tunnelTravel(t)-tunnelTravel(crossing));
   vec3 origin = keelSpace(breach)-keelSpace(centerline);
   if (!collision) {
     float side = randomAt(id+5.)>.35 ? 1. : -1.;
@@ -177,7 +179,7 @@ void main() {
   float id = 22000.+64.*float(gl_InstanceID);
   bool approach = gl_InstanceID < 22;
   bool collision = gl_InstanceID == 0;
-  float birth = approach ? 2.6 : releaseTime(id);
+  float birth = approach ? emergedAt : releaseTime(id);
   float age = time-birth;
   if (age <= 0. || (collision && time >= 6.)) {
     gl_Position = vec4(2.,2.,2.,1.);
@@ -197,7 +199,9 @@ void main() {
   }
   float weight = pow(randomAt(id+8.),2.);
   float size = 3.4+12.5*weight;
-  if (approach) size = (collision ? 21. : 4.8+13.4*weight)*smoothstep(0.,1.2,age);
+  // Reveal the local rock field only once the corridor has closed.
+  if (approach) size = (collision ? 21. : 4.8+13.4*weight)
+    *smoothstep(0.,.4*(6.-emergedAt),age);
   vec3 axis = normalize(vec3(randomAt(id+9.)-.5,.24+randomAt(id+10.),randomAt(id+11.)-.5));
   float angle = randomAt(id+12.)*.88 + age*(2.1+6.8*randomAt(id+13.))/(.76+weight);
   float c = cos(angle);
@@ -355,7 +359,7 @@ export function createJumpDebris(gl, compile) {
   if (!glow || !shards) throw new Error('Jump debris program unavailable');
   return (seconds, afterShip = false) => {
     const beam = afterShip && driveBeam(seconds);
-    if (afterShip && seconds <= 2.6 && !beam) return;
+    if (afterShip && seconds <= emerged && !beam) return;
     if (afterShip && !beam) {
       // Preserve the ship's depth buffer to occlude particles at the breach.
       gl.enable(gl.DEPTH_TEST);

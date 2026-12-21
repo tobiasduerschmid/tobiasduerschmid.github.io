@@ -43,18 +43,21 @@ test('the visible hull strike coincides with the first impact sound and the jump
   }
 });
 
-test('equal seconds of the count cover equal distance until the drive is hit', async () => {
+test('cruise is uniform until the boundary fails and the field is down before the hull strike', async () => {
   const { sceneTime, timing } = await import('../../js/voidbound/edit.mjs');
-  const { jumpTime, tunnelTravel, jumpDistance } = await import('../../js/voidbound/flight-time.mjs');
-  const { jumpCommand, impact } = await import('../../js/voidbound/flight-clock.mjs');
+  const { jumpTime, tunnelTravel, jumpDistance, cameraBeta } = await import('../../js/voidbound/flight-time.mjs');
+  const { jumpCommand, impact, collapseStart, fieldOff } = await import('../../js/voidbound/flight-clock.mjs');
   const at = time => jumpTime(sceneTime('crossing', timing('crossing').lead/1000+time));
   const distance = time => tunnelTravel(at(time+1))-tunnelTravel(at(time));
   const cruise = distance(jumpCommand+2);
   const hit = impact-.42;
   assert.ok(cruise > 0);
-  for (let t = jumpCommand+3; t <= hit-1; t += .25) {
+  for (let t = jumpCommand+3; t <= collapseStart-1; t += .25) {
     assert.ok(Math.abs(distance(t)/cruise-1) < .02, 'cruise speed changed at '+t);
   }
+  assert.ok(collapseStart < fieldOff && fieldOff < hit);
+  assert.ok(cameraBeta(at(collapseStart)) > 0);
+  assert.equal(cameraBeta(at(fieldOff)), 0, 'the optical shift has ended before the rock hits');
   assert.ok(distance(hit) < cruise);
   assert.ok(distance(hit+2) > 0 && distance(hit+2) < .3*cruise);
   const separation = time => jumpDistance(at(time+1))-jumpDistance(at(time));
@@ -105,6 +108,18 @@ test('an older cue sheet cannot put a different line in a speaker’s mouth', as
   }
 });
 
+test('the emergency report cuts back to Malik after the captain asks where they are', async () => {
+  const { coverage, portraitCuts } = await opening;
+  const arrival = (await story).prologue.find(s => s.id === 'arrival-dark');
+  for (const camera of [coverage, portraitCuts]) {
+    const cuts = camera(arrival);
+    assert.deepEqual(cuts.map(cut => cut.person), ['pilot', 'captain', 'pilot', 'hana']);
+    for (const [index, cut] of cuts.entries()) {
+      if (index) assert.ok(cut.start >= cuts[index-1].end, 'the last speaker has finished');
+    }
+  }
+});
+
 test('the pilot checks the instruments, looks up, then registers the antenna loss', async () => {
   const { coverage, openingTracks, performanceAt } = await opening;
   const shot = (await story).prologue.find(s => s.id === 'arrival-dark');
@@ -113,11 +128,11 @@ test('the pilot checks the instruments, looks up, then registers the antenna los
   for (const tracks of [new Map(), openingTracks(shot, bundle)]) {
     const take = coverage(shot, tracks).find(c => c.person === 'pilot');
     const at = (word, offset = 0) => performanceAt(shot, take, words[word] / 100 + offset);
-    const drive = at('off'), window = at("antenna's", -.24), loss = at('gone', .19);
+    const drive = at('offline'), window = at('lost', -.24), loss = at('antenna', .28);
     assert.ok(drive.gazeY > window.gazeY + .3, 'look up from the console');
     assert.ok(drive.nod > window.nod + .12, 'the head also lifts');
-    assert.ok(loss.inner > window.inner + .12, 'concern on “gone”');
-    assert.deepEqual(at('off'), drive, 'a seek restores the same look');
+    assert.ok(loss.inner > window.inner + .12, 'concern on “antenna”');
+    assert.deepEqual(at('offline'), drive, 'a seek restores the same look');
   }
 });
 
@@ -346,6 +361,26 @@ test('Sophia prepares a vowel through a short hesitation and releases a longer p
   }
 });
 
+test('Sophia releases closed consonants without a one-frame snap into the vowel', async () => {
+  const { portraitCuts, openingTracks, performanceAt } = await opening;
+  const shot = (await story).prologue.find(s => s.id === 'lost');
+  const cuts = portraitCuts(shot, openingTracks(shot, bundle)).filter(c => c.person === 'hana');
+  assert.ok(cuts.some(c => c.lines.length), 'Sophia narrates the discovery');
+  for (const cut of cuts) {
+    for (const {clip,start,end} of cut.lines) {
+      const frames = Array.from({length:Math.ceil((end-start)*60)},(_,i) =>
+        performanceAt(shot,cut,start+i/60).jaw);
+      assert.ok(Math.max(...frames) > .3,clip+' still articulates vowels');
+      // Full opening is about 20 portrait pixels. A change of two
+      // pixels per frame in speed reads as a jump at this camera size.
+      for (let i=1;i<frames.length-1;i++) {
+        const change = frames[i-1]+frames[i+1]-2*frames[i];
+        assert.ok(Math.abs(change)<.1,clip+' at frame '+i);
+      }
+    }
+  }
+});
+
 test('Sophia carries “one” into “night” with her tongue, keeping the lips parted for N', async () => {
   const { coverage, performanceAt, openingTracks } = await opening;
   const { openingPerformances } = await import('../../js/voidbound/speech-cues.mjs');
@@ -404,8 +439,8 @@ test('Sophia loses her smile on the private channel and finds it again on arriva
   }
   const memory = expression('distress-1','half');
   const unsure = expression('distress-1','what');
-  const relief = expression('arrival-dark-3','here');
-  const alarm = expression('arrival-dark-3','close');
+  const relief = expression('arrival-dark-5','here');
+  const alarm = expression('arrival-dark-5','close');
   assert.ok(alarm.smile < 0 && alarm.press > relief.press, 'the smile fades as she realises the ship is too close');
   assert.ok(memory.smile > .12 && unsure.smile < 0, 'let the smile go for the admission');
   assert.ok(unsure.inner > memory.inner, 'concern in the inner brows');

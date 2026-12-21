@@ -24,6 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 TAKES = ROOT / 'assets/voidbound/speech'
 ACTORS = {'drama3-mara', 'drama3-pilot', 'drama3-jules'}
 PRONUNCIATIONS = {
+    "kilometres": "K IH L AA M AH T ER Z",
     'queued': 'K Y UW D',
     'retries': 'R IY T R AY Z',
     'buoy': 'B UW IY',
@@ -40,6 +41,7 @@ PRONUNCIATIONS = {
 
 # Keep the spoken variant that best fits each take.
 ALTERNATES = {
+    "kilometres": "K IH L AH M IY T ER Z",
     'minho': 'M IH N HH OW',
     'buoy': 'B OY',
     "minho's": 'M IH N HH OW Z',
